@@ -20,6 +20,7 @@ type RouterSnapshot = {
     error?: unknown;
     _notFound?: boolean;
     loaderData?: unknown;
+    loaderDeps?: { via?: unknown };
   }[];
 };
 
@@ -38,6 +39,8 @@ function routeLocation(state: RouterSnapshot): LocaleNavigationLocation {
     current?.status === 'success' && current.routeId.startsWith('/subjects/')
       ? (current.loaderData as { paths?: Partial<PagePaths> } | undefined)?.paths
       : undefined;
+  const subjectVia =
+    current?.status === 'success' && current.routeId === '/subjects/$id_/$slug' ? current.loaderDeps?.via : undefined;
   const routeState = state.location.state;
   const key =
     routeState !== null && typeof routeState === 'object' && '__TSR_key' in routeState
@@ -51,6 +54,7 @@ function routeLocation(state: RouterSnapshot): LocaleNavigationLocation {
     visitKey: typeof key === 'string' ? key : state.location.href,
     supported: recognized && !notFound,
     ...(subjectPaths ? { subjectPaths } : {}),
+    ...(typeof subjectVia === 'string' ? { subjectVia } : {}),
   };
 }
 

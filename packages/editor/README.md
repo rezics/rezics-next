@@ -33,6 +33,17 @@ even when the page cannot scroll further up. Replacement controls are absent.
 [Why reveal the inline match](../../docs/research/product-visits/revealfind.md) ·
 [Shared Find implementation](src/components/editor-find.tsx)
 
+## Count a passage
+
+The [built-in outline](src/components/editor-outline.tsx) compares a text selection or Select All
+with the [current document](../../docs/editor.md#count-a-passage). A host that supplies its own
+inspection keeps that view. The word estimate still uses the document text with separators.
+
+While the outline is open, its deferred document scan records [character totals](src/components/editor-character-counts.ts)
+at each text node and every 512 code points. A selection change looks up two ProseMirror positions
+by binary search and counts at most 512 code points per endpoint. The index belongs to that document
+revision. The comparison clears while edits catch up. Nothing is saved.
+
 ## Locate a saved passage
 
 Use `findSnapshotPassages(snapshot, phrase, start, limit)` with an admitted snapshot. Start at zero.
@@ -44,6 +55,22 @@ Verify the document identity and saved version before passing a passage to the m
 `{ blockId, offset }` input restores a caret even if the block has shortened.
 [Studio’s chapter search](../../apps/web/src/studio/manuscript-contract.md#find-a-passage-in-saved-chapters)
 keeps passages in the author’s current visit.
+
+## Recheck glossary entries in Notes
+
+In an editable, saved Blocks note, choose **Import glossary** and **Rows with entry IDs**.
+Paste tab-separated ID, original and translation columns. An optional reading goes before the
+translation. Reuse the same IDs on the next pass, even if two originals are identical.
+Preview accepts up to 100 entries and 32 KiB at a time.
+
+**Matches draft** compares the exact original, reading, translation and both language tags
+in the open draft. **Differs from draft** shows both versions. **Compare manually in draft**
+shows only the pasted term when the ID is ambiguous or its block has other formatting or
+structure. Review changes in the editor and preview again after any edit. Only new IDs can be
+selected. One undo removes the batch. Saving follows the note’s usual settings.
+
+[Preview and append](src/components/editor-glossary-paste.ts) ·
+[Notes labels](../../apps/web/src/knowledge/glossary-copy.ts)
 
 ## Inline spoilers
 

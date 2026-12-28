@@ -28,7 +28,8 @@ the answer number **inside that file**. Each excerpt starts at #1. Enter the too
 and date yourself. Use YYYY-MM-DD for date order. Explain the use and complete
 the course form.
 [Try two identical prompts](../../../examples/opportunities/README.md#recover-two-answers-to-the-same-prompt)
-and one omitted question. [Deakin](https://www.deakin.edu.au/students/study-support/study-resources/artificial-intelligence/acknowledging-your-use)
+and one omitted question. Check a [revised writing block](transfers.md#find-an-answer-left-behind-on-a-different-branch)
+against the student’s own saved copy. [Deakin](https://www.deakin.edu.au/students/study-support/study-resources/artificial-intelligence/acknowledging-your-use)
 gives an example of disclosing prompts, outputs and where they were used.
 For [a Tsinghua programming project](https://edu.cs.tsinghua.edu.cn/ai-prog/course/project/)
 that needs complete AI interactions and Git history, a selected TXT cannot meet the requirement.
@@ -398,3 +399,169 @@ for the paragraph and result. Add the notice separately. [Save the assessment](.
 Reopen the project after revision. Use the fourth place for the changed paragraph. Does
 the argument still depend on the withdrawn result? A missing source does not say why
 it disappeared. Use the desk's usual tools for private submissions, PDFs or DOI lists.
+
+## Check the reason behind an answer
+
+### Rewrite the question missed twice this week
+
+**Direct.** [An Anki learner](https://forums.ankiweb.net/t/filtered-deck-for-recent-frequently-failed-cards/6091)
+wants ten difficult questions to revisit each weekend. Try a small deck from
+hosted passages. Enable the [Review log](../../../apps/web/src/library/continue/study.md#review-log)
+before grading. After a week use **Last 7 days → Most missed**. Look for a card
+missed twice ahead of another missed ten times last month and once this week.
+[Rewrite its prompt](../../../apps/web/src/library/continue/study.md#review-and-repair).
+**Practice these misses** leaves dates alone. Only the latest 256 saved grades
+across the deck survive, including retries. When the log leaves out a missed
+card, use **Practice all missed cards** to include older work. A missing date
+cannot place a miss in this week. Keep [desktop Anki](https://apps.ankiweb.net/)
+if the week exceeds that or [finding any recent miss](https://docs.ankiweb.net/manual/searching#answered)
+with `rated:7:1` suffices.
+
+### Check whose words appear in a judgment
+
+**Direct.** [A French student](https://www.juristudiant.com/forum/fiche-d-arret-la-pretention-des-parties-t28273_doc.pdf#page=1)
+had trouble separating the parties' arguments from the court's reasoning.
+[One workaround](https://www.juristudiant.com/forum/vocabulaire-d-un-fiche-d-arret-t12030.html)
+colours transitions in the text. In the Connect development extension save
+two public teaching extracts with headings intact in a [device set](../../products/applications/connect.md#build-a-research-set).
+[Find text](../../products/applications/connect.md#find-a-sentence) under
+**Saved text → Choose set**. Find the same phrase twice. Use **Highlight match**
+and name each speaker in a private note. Save both highlights. Next tutorial
+search **My notes** by speaker, then **Read in context**. Check your reading
+against the original. Keep [LibreOffice highlighting](https://help.libreoffice.org/latest/fr/text/shared/02/02160000.html)
+if a heading disappears or a marked copy answers as quickly.
+
+### Tell which question a short answer belongs to
+
+**Direct.** A [German coding guide](https://phka.bsz-bw.de/frontdoor/deliver/index/docId/619/file/Anhang_final_Filsinger.pdf#page=21)
+keeps the question when an answer needs it. Save an invented interview in
+a private notebook. Both “Was the bridge open?” and “Was the ferry running?”
+get “Yes.” On a separate analysis page in the notebook,
+[choose a passage in an exact revision](../../../apps/web/src/knowledge/public-reading.md#cite-a-passage-in-this-notebook).
+Filter for “Yes”, check the previous question, apply the reference and save.
+After a transcript correction, use **Go to cited block**. Can the next reader
+recover the original ferry answer? The cue may be shortened and only one
+block is cited. Use [Taguette](https://www.taguette.org/about.html) to code a longer exchange.
+
+### Revisit one line under two interpretations
+
+**Direct.** About four in ten pupils in [one Japanese class](https://www.nits.go.jp/jisedai/achievement/jirei/jirei75.html)
+reported difficulty justifying a reading from the text. A teacher can prepare
+a discussion privately. From **Library → Continue → Account bookmarks**,
+add one readable hosted passage twice to a [reading report](../../library/passage-notebook.md#reading-report).
+Choose **Include my comment** on each to explain how the same farewell
+could be a threat or a promise. Preview and save as a private memo.
+Next lesson open each numbered reference in Reader. Both should return to
+the same farewell even if it recurs later. Reading access and memo permissions
+are required. Keep [Hypothesis](https://web.hypothes.is/web-app-start/)
+if a single margin note suffices.
+
+## Prepare the next archive visit
+
+### Choose the right record for two relatives with the same name
+
+**Direct.** [A German family historian](https://forum.ahnenforschung.net/forum/thread/2892601-wie-benennt-ihr-eure-dateien/)
+found three siblings with the same given names. In a Browser development
+build with persistent local file access, [save two image links](../../products/applications/browser.md#build-a-comparison-from-saved-items)
+named `register.jpg` in workspace folders `016` and `032`. In **Notes → This workspace**
+[add a reference](../../../browser/docs/notes.md#collect-references) by searching
+`032 / register.jpg`. Save. Move that link to another workspace folder and
+open it again from the note after restarting. Check the original entry.
+Access may need approval again. Replacing the link leaves **Removed link**.
+Prefer [ordinary document links](https://help.libreoffice.org/latest/de/text/shared/02/09070300.html?DbPAR=SHARED)
+if the files must travel. Browser note backups omit these links.
+
+### Pack tomorrow's archive requests for a day offline
+
+**Combine.** [A travelling genealogist](https://cassmobfamilyhistory.com/2022/08/14/your-bucket-list-research-trip/)
+organizes requests by repository and makes documents available offline.
+In an unshared notebook you own, link each request list to the right parish
+index. [Export Markdown](../../products/personal/knowledge.md#take-selected-notebook-pages-with-you)
+for tomorrow's list and index. Check the destinations and **View Markdown**.
+Selecting a parent leaves children unchecked. Unzip privately and open
+the list in a local Markdown reader. At a second archive can you reach
+the right call number offline? Up to eight saved pages fit. Attachments
+stay behind and omitted targets may leave readable names. Keep a
+[local Obsidian vault](https://obsidian.md/pricing) if field edits must flow back.
+
+## Separate yesterday's words from today's correction
+
+### Keep my first impression without restoring a wrong quotation
+
+**Combine.** [A 微信读书 user](https://sspai.com/post/91586) separates
+quotations from personal responses and revises the latter before writing.
+[Another reader](https://forum-zh.obsidian.md/t/topic/27520) reports losing
+additions on refresh. In an unshared notebook put an invented transcription
+and a guess in separate paragraphs. In a draft review
+[cite the exact passage](../../../apps/web/src/knowledge/public-reading.md#cite-a-passage-in-this-notebook).
+Save both pages before revising.
+
+Change “after the rain” to “before the rain”. Change a guess about shelter
+to one about tides. Next week [recover just the earlier guess](../../../apps/web/src/knowledge/history-recovery.md#recover-one-paragraph)
+from history. Label it as an earlier thought. The corrected quotation should
+survive. The review still cites the old words. Check both before reusing it.
+History requires access. A shared book URL cannot restore private notes.
+Keep a [separate commentary file](https://github.com/zhaohongxuan/obsidian-weread-plugin)
+and dated copies if as quick.
+
+## Prepare a second lesson
+
+### Give a completed passage a different practice goal
+
+**Direct.** [A piano teacher](https://musicbyandrea.com/2020/08/14/onlinepianolessons/) duplicates the previous lesson slide
+and revises the goal for a piece. In a private Notes checklist mark
+“Blue book · Echo bars 5–8: hands separately” done. Leave rhythm from the
+red book open. Save both. Next lesson defer the rhythm exercise.
+Choose [Templates → Use open memo](../../products/personal/knowledge.md#repeat-a-checklist)
+and select only the blue book. In the editor add “hands together” to
+the new unchecked line. Save and check the previous goal remains on the old date.
+
+Next time change the bar numbers too. Keep the shared slide if it is as
+quick to prepare and read. Drop the exercise if yesterday's instruction
+reaches the next lesson.
+
+### Check a dropped word before retiming the whole lesson
+
+**Combine.** [A course author](https://forum.lingq.com/t/a-bug-the-timestamps-for-the-player-in-a-browser-and-in-an-android-do-not-match/2621205/5)
+heard different results on a phone after reviewing sentence times in a browser.
+[A second report](https://forum.lingq.com/t/imported-audio-issues-in-sentence-mode/2623007/5)
+describes different results with WAV and MP3. In the
+[local audio player](../../products/creation/assets.md#repeat-a-phrase),
+compare your own short WAV and MP3 at the same time and normal speed.
+Both should say “not today”. If both do, check playback on the target
+device before changing the lesson.
+
+Next time remove “not” from the export itself. Can the author identify the
+need to restore audio? Local success cannot verify another player.
+Stay with the [lesson editor](https://forum.lingq.com/t/editing-imported-lessons-how-to-use-the-lingq-lesson-editor/2622121)
+if retesting there is quicker.
+
+### Stop the listening prompt before the reply
+
+**Direct.** A [Korean teacher](https://apps.apple.com/kr/app/%EA%B3%B5%ED%94%8C-mp3-mp4-%EA%B5%AC%EA%B0%84-%EB%B0%98%EB%B3%B5-%EC%96%B4%ED%95%99%EA%B8%B0/id1425586608?see-all=reviews&platform=iphone#review-8447698091-title) paid for a repeat player and wanted
+to type both endpoints. [A learner](https://apps.apple.com/kr/app/%EA%B3%B5%ED%94%8C-mp3-mp4-%EA%B5%AC%EA%B0%84-%EB%B0%98%EB%B3%B5-%EC%96%B4%ED%95%99%EA%B8%B0/id1425586608?see-all=reviews&platform=iphone#review-7204742344-title) prepared many short sections.
+In the [local Audio player](../../products/creation/assets.md#repeat-a-phrase)
+open a four-second exercise. Loop 0.500–1.500 at normal speed. Leave two
+seconds to answer the question.
+
+Put a new introduction in tomorrow’s file. In B type Start 2.500 even
+though the old End is earlier. Complete End 3.500 before playing. Check
+that the instructor’s answer stays out and that A still plays its first
+question. Times must be kept separately. Use the existing player if the
+teacher needs the whole course of presets on a second device.
+
+## Check the source again
+
+### Catch a quotation that now belongs to a different section
+
+**Direct.** A [Highlighter for Safari reviewer](https://apps.apple.com/ca/app/highlighter-for-safari/id1385628859?see-all=reviews&platform=mac) reported that an
+update left a mark on a different topic. On a permitted page with two
+gardens, [save a selected passage on this device](../../products/applications/connect.md#keep-a-passage-in-context)
+in Connect. Both gates close at six. Save East Garden’s line.
+
+When East closes at eight, only West still says six. On the revised page
+choose **Find passage**. The single exact hit is selected. When neither
+saved side agrees, open **Surrounding text** and check the original
+heading. Keep both copies if needed. Compare against the offline copy
+even without a warning when the date matters. A match on one side can
+survive a change in meaning. Stop if a dated local copy is quicker.

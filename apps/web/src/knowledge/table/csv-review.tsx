@@ -11,6 +11,7 @@ import { available, cellLimit, convert, type Draft, type Field, type Sheet } fro
 import { memoSheetCopy } from './memo-sheet-copy';
 import type { Survey } from './memo-sheet';
 import { csvCopy } from './csv-copy';
+import { matchCopy } from './csv-match-copy';
 import { writeTable, type ResearchTable, type Property, type Study } from './records';
 
 const pageSize = 4;
@@ -122,7 +123,9 @@ export function CsvReview({
       {failed && <p role="alert">{sources ? memo.bad : words.bad}</p>}
       <div ref={list} tabIndex={-1} className="divide-y divide-border border-y border-border scroll-mt-20">
         {results.slice(start, start + pageSize).map(({ draft, index, row, errors }) => {
-          const source = sources ? `${memo.memo} ${sources[index]!.number}` : `CSV ${index + 1}`;
+          const source = sources
+            ? `${memo.memo} ${sources[index]!.number}`
+            : `${matchCopy[getLocale()].row} ${index + 1}`;
           return (
             <article key={index} className="space-y-2 py-2">
               <div className="flex flex-wrap items-center gap-2">
@@ -283,7 +286,7 @@ export function CsvCellEditor({
     <div data-cell className="grid content-start gap-1">
       <label className="grid gap-1">
         <span>
-          {label} · {prompt ? `#${column + 1} ${prompt}` : `CSV ${column + 1}`}
+          {label} · {prompt ? `#${column + 1} ${prompt}` : `${matchCopy[getLocale()].column} ${column + 1}`}
         </span>
         <Textarea
           className="min-h-12 max-h-44 scroll-my-24"

@@ -67,9 +67,11 @@ The device workflows below start in **Saved → On this device** when linked.
    If Connect finds the same content at that address, open the saved clip or
    choose **Save another copy** to keep both.
 2. From **Saved**, open the clip and follow the source link. On that page,
-   open Connect in the side panel and choose **Find passage**. If the words
-   changed or several places match, choose **Open offline copy**. Capture a
-   changed version separately to keep both.
+   open Connect in the side panel and choose **Find passage**. The only
+   remaining match may belong to another section. If Connect says the
+   surrounding text differs, expand **Surrounding text** and compare the
+   saved words with the page. If the words are missing or matches tie,
+   choose **Open offline copy**. Capture a changed version separately to keep both.
 3. To connect the clip to a work, choose **Link a Subject**. **Search this device**
    checks local material. **Look up** sends the reviewed query to REZICS. Compare
    titles and editions in the [Catalogue](../knowledge/catalogue.md) before linking.

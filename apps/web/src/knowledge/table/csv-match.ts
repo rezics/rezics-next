@@ -86,6 +86,17 @@ export function compareSheet(
   return { comparisons, absent, incomplete };
 }
 
+// Inspect only current, unblocked matches. A blank key cannot reach this point.
+// Report locations only. Saved values stay private.
+export function retainedCsvRows(comparisons: Comparison[], drafts: Draft[], fields: Field[]) {
+  return comparisons.flatMap(({ index, existing, block }) => {
+    if (block || !existing) return [];
+    const { cells } = drafts[index]!;
+    const blanks = fields.filter((field) => !cells[field.index]!.trim() && cell(existing, field.target).trim());
+    return blanks.length ? [{ index, id: existing.id, blanks }] : [];
+  });
+}
+
 export type Decisions = ReadonlyMap<number, readonly number[]>;
 
 export function applySheet(table: ResearchTable, comparisons: Comparison[], choices: Decisions) {

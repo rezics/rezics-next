@@ -250,3 +250,137 @@ translation. Long changes may exceed the [highlight limits](../../conversations.
 Count time spent coding and checking the next sample against [LibreOffice Compare](https://help.libreoffice.org/latest/zh-TW/text/shared/guide/redlining_doccompare.html).
 Keep the publisher's normal process if formatting takes longer than the review.
 The comparison provides neither anonymous assessment nor a quality score.
+
+## Check the scope of a typesetting quote
+
+### Count a submitted passage with two pricing rules
+
+**Combine.** [One ebook typesetter](https://clibo.tw/commissions/PxsgLl)
+excludes spaces, chapter headings and several other parts of the manuscript.
+[Another offer](https://rainrainsayhi.wixsite.com/rainrainsayhi/copy-of-%E5%A7%94%E8%A8%97-%E6%9B%B8%E5%B0%81%E6%8E%92%E7%89%88)
+includes spaces, punctuation and front matter in its first 20,000 characters.
+In Studio or a private notebook [select the body below the heading](../../editor.md#count-a-passage).
+Compare **Selection** with **Document** and read both counts. For separate
+passages, add only the agreed ranges. Repeat after adding a title and a
+full-width space. The two estimates should move differently.
+
+Count Unicode code points here. Some emoji add several. Keep the provider's
+specified counter for the final figure. [Google Docs](https://support.google.com/docs/answer/39003?hl=en)
+also counts selections. Skip the estimate if the provider already receives
+a clean copy and checking twice saves no revision.
+
+## Before sending another proof
+
+### Check a shared rule in both books
+
+**Combine.** [Onyx Path](https://theonyxpath.com/its-in-the-cards-monday-meeting-notes/)
+describes corrections that failed to reach finished files. Changing a
+[DriveThruRPG print file](https://help.drivethrupartners.com/hc/en-us/articles/12780799946647-Publishing-Partner-Conduct-Guidelines)
+can pause sales of that format and require another proof. In a private
+[Research table](../../knowledge/research-table.md#keep-a-working-table)
+use 13 shared rulings. Put a page in text fields A1 and B1 only after
+checking the respective PDFs. For round two add A2 and B2. Restore the
+old wording of rule 13 in book B only. Leave B2 blank. Filter both new
+fields by **Missing** and choose [Any missing](../../knowledge/research-table.md#find-incomplete-sources).
+**All missing** hides that failure. Keep assigned checks or
+[InDesign comments](https://helpx.adobe.com/indesign/desktop/collaborate-and-review/share-and-collaborate/import-pdf-comments.html)
+if they catch it as quickly.
+
+### Catch a duplicate comic page under the right filename
+
+**Direct.** [Toranoana](https://help.toranoana.jp/3338/) lists repeated
+pages among reasons to suspend sales and shipping.
+[Orange Koubou](https://www.orangekoubou.com/order/check_draft.php) asks
+for all the pages again on a reprint. In a disposable set of 24 TIFFs,
+put a copy of 07 under 19's correct name. With Bun and the checkout
+[index only this folder](../../../packages/distribution/LOCAL.md#index-and-refresh)
+into a fresh index outside it. [Find both entries](../../../packages/distribution/LOCAL.md#find-local-copies)
+with `find --library "$INDEX" --duplicates`. Check which page is wrong.
+Restore it and refresh. Try the wrong drawing with a changed page number
+next time. Different bytes escape detection. Keep visual proofing and
+[dupeGuru](https://dupeguru.voltaicideas.net/help/en/scan.html)
+if its content scan is as quick.
+
+### Omit just one of two identical names from a thank-you page
+
+**Combine.** [Rolling Coast](https://www.backerkit.com/c/projects/manadawn-tabletop-games/rolling-coast-a-mausritter-adventure-collection/updates/34105)
+asked backers to check their exported names and request changes or removals.
+[BackerKit](https://help.backerkit.com/article/654-how-do-i-let-backers-personalize-their-items)
+already supports preferred names and opting out. Try 14 fictional credits
+including two identical names. Use an order code in Source, a name in Title
+and a Print or Omit choice. For the next proof
+[match the CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by code. Correct one spelling and set the other to Omit. A blank or absent
+entry leaves the old name intact. Filter to Print and
+[export Current results](../../knowledge/research-table.md#send-selected-columns)
+with Title alone. Verify all 13 credits on the proof. Stop on any disclosure
+or if the original export is as easy to reconcile.
+
+### Catch a seventh chapbook poem in a collection
+
+**Direct.** [Terrapin Books](https://www.terrapinbooks.com/guidelines-manuscript-submission.html)
+lists a $25 reading fee and a six-poem limit across previous chapbooks
+combined. [A poet](https://www.chollaneedles.com/2019/03/tobi-alfier-organization.html)
+records publication details alongside each accepted poem. In a
+[Research table](../../knowledge/research-table.md#ask-a-question-about-each-source)
+keep one row per poem with the current title, book titles in Source and
+former titles in Finding. Add a Yes or No choice for previous chapbook
+publication. In [Totals](../../knowledge/research-table.md#reconcile-totals)
+start with six Yes answers. Investigate blanks separately. Replace a new
+poem with a retitled one from a second chapbook. Open the seven records
+and verify them against the books. Keep [Poetry Marketplace](https://poetrymarketplace.com/help/poets/your-desk/manuscript-and-acknowledgments)
+if it catches the seventh as quickly.
+
+## Edit an illustrated chapter
+
+### Correct one description when a drawing appears twice
+
+**Direct.** [Mio Sano](https://note.com/sanomio/n/n19283fa9ec30) and a manga artist
+used Miro to separate actions from dialogue while protecting surprises.
+[Auden Granger](https://audengranger.com/image-descriptions) describes a commission
+to write descriptions for comics. Try this invented proof with an editor.
+
+In a saved [Studio chapter](../../products/creation/studio.md#check-a-returned-chapter)
+with plain prose, repeat a drawing before and after the visitor reveals her name.
+Both descriptions give it away. In **Chapter review copy** choose only the first
+numbered description. Check the file before sharing. The editor can remove the
+name after ⟦ALT⟧. The second description stays hidden. On the same save, select
+the same line to compare. Apply that correction, save and check the outline.
+
+Next week add a page before both drawings. Use a fresh copy. Check the name
+is still present after the reveal. Reject a stale return or a moved image.
+Keep Miro if the editor needs to see the art or works as quickly there.
+The text file contains no drawings. This exercise cannot establish accessibility.
+
+## Check a pattern with volunteer testers
+
+### Choose a size for the next test after a gauge correction
+
+**Combine.** [One test knitter](https://www.reddit.com/r/BitchEatingCrafters/comments/1xkqdok/im_done_with_test_knits/) reported working to the wrong gauge
+on a top that came out too wide. [Andrea Rangel](https://www.andrearangel.com/tester-subscribe) pays for feedback
+and communication, with a two-hour cap per tester. Which size still needs
+evidence after changing the target?
+
+In a Research table give each tester an anonymous row, with choices for Size
+and Stitches per 10 cm after blocking. [Group stitches by size](../../knowledge/research-table.md#reconcile-totals).
+Try S at 18 twice, M at 20 and L unknown. No one tried XL. Start with
+a target of 18. Then change it to 20 and add the L result of 20. S has
+two returns but neither now matches. Check XL against the list of planned
+sizes. A missing tester creates no blank record. Ask the designer to check
+fit separately. Stay with the existing call sheet if it finds both needs.
+
+## Choose a replacement material
+
+### Check whether the next fabric keeps the pattern visible
+
+**Direct.** [Quilters](https://www.reddit.com/r/quilting/comments/1u1grfp/need_layout_help/) compare layouts in black and white.
+[One respondent](https://www.reddit.com/r/quilting/comments/1va3h5e/comment/p0j86ax/) paid $12 for a physical value checker.
+In [Asset tools → Image](../../products/creation/assets.md#inspect-a-local-file)
+open two opaque sRGB mockups with the same red `#FF0000` star. Compare
+dark green `#004C00` in A and green `#00D000` in B. Looking at the red
+channel alone gives the same answer for both.
+
+Choose **Channel → Grayscale**. Rounded [CSS values](https://www.w3.org/TR/filter-effects-1/#grayscaleEquivalent) of 54 and
+54 merge in A. In B, 54 and 149 separate. Restore color and compare
+actual swatches. A screen preview cannot measure dye, lighting or scale.
+Keep the phone camera if it works as well on the next substitution.

@@ -64,33 +64,53 @@ function status(result: Result | undefined, label: string) {
   }
 }
 
-export function ComparisonDialog({
-  name,
-  comparison,
-  onCancel,
-  onSource,
-  onSave,
-  onApply,
-}: {
+function changeLabel(change: ManuscriptChange, inspecting: boolean) {
+  if (change.changed)
+    return { mine: 'Changed in draft', disk: 'Changed on disk', both: 'Both changed' }[change.changed];
+  if (!change.edits.count) return inspecting ? 'Removed from draft' : 'Insertion';
+  if (!change.external.count) return inspecting ? 'Added to draft' : 'Deletion';
+  return inspecting ? 'Revised in draft' : 'Replacement';
+}
+
+type ComparisonProps = {
   name: string;
-  comparison: Review;
   onCancel: () => void;
   onSource: (line: number, progress?: Progress) => void;
-  onSave: () => void;
-  onApply: (draft: ReviewedDraft, signal: AbortSignal) => Promise<'applied' | 'invalid' | 'stale'>;
-}) {
-  const {
-    edits,
-    saved,
-    progress,
-    conflict: { externalSource, recoveryName },
-  } = comparison;
+} & (
+  | {
+      comparison: Review;
+      onSave: () => void;
+      onApply: (draft: ReviewedDraft, signal: AbortSignal) => Promise<'applied' | 'invalid' | 'stale'>;
+    }
+  | {
+      comparison?: never;
+      edits: string;
+      earlier: { name: string; source: string };
+      onSave?: never;
+      onApply?: never;
+    }
+);
+
+export function ComparisonDialog(props: ComparisonProps) {
+  const { name, comparison, onCancel, onSource, onSave, onApply } = props;
+  const inspecting = 'earlier' in props;
+  const edits = inspecting ? props.edits : props.comparison.edits;
+  const saved = comparison?.saved;
+  const progress = comparison?.progress;
+  const recoveryName = comparison?.conflict.recoveryName;
   const cancel = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const jumping = useRef(false);
-  const missing = externalSource === null && !recoveryName;
-  const external = missing ? saved : externalSource;
-  const label = recoveryName ? 'Recovery copy' : missing ? 'Last saved' : 'File on disk';
+  const missing = comparison?.conflict.externalSource === null && !recoveryName;
+  const external = inspecting
+    ? props.earlier.source
+    : missing
+      ? props.comparison.saved
+      : props.comparison.conflict.externalSource;
+  const draftLabel = inspecting ? 'Open draft' : 'Your edits';
+  const label = inspecting ? 'Earlier file' : recoveryName ? 'Recovery copy' : missing ? 'Last saved' : 'File on disk';
+  const draftName = inspecting ? name : undefined;
+  const earlierName = inspecting ? props.earlier.name : undefined;
   const result = useChanges(edits, external, missing || recoveryName ? undefined : saved, progress?.changes);
   const [position, setPosition] = useState(progress?.position ?? 0);
   const [whole, setWhole] = useState(false);
@@ -106,7 +126,7 @@ export function ComparisonDialog({
   const change = changes[position];
   const selected = !draft && !whole && change;
   const decision = draft?.decisions[position];
-  const interactive = change && !recoveryName && !missing;
+  const interactive = comparison && change && !recoveryName && !missing;
   const complete = choices.size === changes.length;
   const choice = choices.get(position);
   const blocked = issue === 'invalid' || issue === 'stale';
@@ -128,7 +148,7 @@ export function ComparisonDialog({
   }
 
   async function apply() {
-    if (!draft || pending.current) return;
+    if (!draft || pending.current || !onApply) return;
     const check = new AbortController();
     pending.current = check;
     setIssue(undefined);
@@ -172,15 +192,6 @@ export function ComparisonDialog({
       </Button>
     );
   }
-  const description = !change
-    ? ''
-    : change.changed
-      ? { mine: 'Changed in draft', disk: 'Changed on disk', both: 'Both changed' }[change.changed]
-      : !change.edits.count
-        ? 'Insertion'
-        : !change.external.count
-          ? 'Deletion'
-          : 'Replacement';
 
   function move(by: number) {
     setPosition((current) => Math.max(0, Math.min(changes.length - 1, current + by)));
@@ -216,7 +227,7 @@ export function ComparisonDialog({
         className="comparison-dialog flex h-[min(40rem,calc(100dvh-1rem))] max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] flex-col gap-2 overflow-y-auto p-4 sm:max-w-[min(68rem,calc(100%-2rem))] sm:gap-4 sm:p-6"
         showCloseButton={false}
         initialFocus={progress ? heading : cancel}
-        finalFocus={() => !jumping.current}
+        finalFocus={() => !inspecting && !jumping.current}
         onKeyDown={navigate}
       >
         {draft && decision ? (
@@ -295,7 +306,7 @@ export function ComparisonDialog({
           <>
             <div className="flex flex-wrap items-center justify-between gap-1">
               <DialogTitle ref={heading} tabIndex={-1} className="leading-tight font-semibold outline-none">
-                Compare file versions
+                {inspecting ? 'Compare manuscripts' : 'Compare file versions'}
               </DialogTitle>
               {change && (
                 <Button
@@ -316,17 +327,17 @@ export function ComparisonDialog({
                     onPrevious={position ? () => move(-1) : undefined}
                     onNext={position + 1 < changes.length ? () => move(1) : undefined}
                   >
-                    <strong className="text-sm text-foreground">{description}</strong> · {position + 1} of{' '}
-                    {changes.length}
+                    <strong className="text-sm text-foreground">{changeLabel(selected, inspecting)}</strong> ·{' '}
+                    {position + 1} of {changes.length}
                     <span className="sr-only">
-                      . Your edits, {location(selected.edits, edits.length)}. {label},{' '}
+                      . {draftLabel}, {location(selected.edits, edits.length)}. {label},{' '}
                       {location(selected.external, external!.length)}.
                     </span>
                   </PassageNavigation>
                 </div>
               )}
             </div>
-            {comparison.restarted && (
+            {comparison?.restarted && (
               <p role="status" className="text-sm">
                 {
                   { draft: 'Your draft changed.', disk: 'The file changed again.', both: 'Both versions changed.' }[
@@ -362,7 +373,8 @@ export function ComparisonDialog({
                 {selected && external !== null ? (
                   <>
                     <PassageView
-                      label="Your edits"
+                      label={draftLabel}
+                      fileName={draftName}
                       source={edits}
                       action={interactive && option('mine', 'Keep mine')}
                       part={selected.edits}
@@ -370,6 +382,7 @@ export function ComparisonDialog({
                     />
                     <PassageView
                       label={label}
+                      fileName={earlierName}
                       source={external}
                       action={interactive && option('disk', 'Use disk')}
                       part={selected.external}
@@ -378,15 +391,15 @@ export function ComparisonDialog({
                   </>
                 ) : (
                   <>
-                    <WholeText label="Your edits" source={edits} />
-                    <WholeText label={label} source={external} />
+                    <WholeText label={draftLabel} fileName={draftName} source={edits} />
+                    <WholeText label={label} fileName={earlierName} source={external} />
                   </>
                 )}
               </div>
             )}
             {selected && interactive && (
               <div className="flex flex-wrap items-center justify-between gap-1">
-                {selected.changed === 'both' && selected.saved && (
+                {saved !== undefined && selected.changed === 'both' && selected.saved && (
                   <Popover key={position}>
                     <PopoverTrigger render={<Button className="ui-control-sm" variant="ghost" size="sm" />}>
                       Last saved · {location(selected.saved, saved.length)}
@@ -428,20 +441,21 @@ export function ComparisonDialog({
               {selected && (
                 <Button
                   className="ui-control-sm me-auto"
-                  variant="ghost"
+                  variant={inspecting ? 'default' : 'ghost'}
                   size="sm"
                   onClick={() => {
                     jumping.current = true;
                     onSource(selected.edits.line, interactive ? { changes, position, choices } : undefined);
                   }}
                 >
-                  Go to Source
+                  {inspecting ? 'Go to draft' : 'Go to Source'}
                 </Button>
               )}
               <Button ref={cancel} className="ui-control-sm" variant="outline" size="sm" onClick={dismiss}>
-                {choices.size ? 'Discard choices' : 'Cancel'}
+                {inspecting ? 'Close' : choices.size ? 'Discard choices' : 'Cancel'}
               </Button>
-              {result !== undefined &&
+              {onSave &&
+                result !== undefined &&
                 (interactive ? (
                   selected && (
                     <Button

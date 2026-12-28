@@ -1,12 +1,14 @@
 import type { FicItem } from '@rezics/operations/fic';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState, type ReactNode } from 'react';
+import { ArrowDown } from 'lucide-react';
+import { useRef, useState, type ReactNode } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { subjectHref } from '../../subject/subject-href';
 import { FicCardStatus } from './community';
 import { ficCopy } from './copy';
+import type { ReadingMatches } from './discovery';
 import { editCopy } from './edit-copy';
 import { FicEditor } from './editor';
 import { ficDraft, ficReadiness } from './model';
@@ -18,7 +20,9 @@ import { FicDestination } from './source-notice';
 import { covered } from './today';
 import { control, useFic, useFicEdit, useFicVersion } from './visit';
 
-export function FicRecord({ id, close }: { id: string; close: () => void }) {
+type Selection = { notes?: ReadingMatches | undefined; close: () => void };
+
+export function FicRecord({ id, notes, close }: Selection & { id: string }) {
   const { refresh } = useFic();
   const result = useFicVersion(id);
   const locale = getLocale();
@@ -32,18 +36,20 @@ export function FicRecord({ id, close }: { id: string; close: () => void }) {
         </Button>
       </div>
     );
-  return <Version key={id + ':' + result.item.revision} item={result.item} close={close} />;
+  return <Version key={id + ':' + result.item.revision} item={result.item} notes={notes} close={close} />;
 }
 
-function Version({ item, close }: { item: FicItem; close: () => void }) {
+function Version({ item, notes, close }: Selection & { item: FicItem }) {
   const { refresh, viewer } = useFic();
   const [mode, setMode] = useState<'edit' | 'progress' | 'delete'>();
   const [show, reveal] = useState(false);
+  const jumpToNotes = useRef<() => void>(null);
   const locale = getLocale();
   const text = ficCopy[locale];
   const copy = readCopy[locale];
   const edit = editCopy[locale];
   const hidden = covered(item) && !show;
+  const matches = !hidden && notes?.revision === item.revision ? notes.indices : undefined;
   const back = () => setMode(undefined);
   if (mode === 'edit') return <FicEditor item={item} close={back} saved={back} reload={refresh} />;
   return (
@@ -75,6 +81,16 @@ function Version({ item, close }: { item: FicItem; close: () => void }) {
           </div>
         )}
         <Position item={item} />
+        {matches ? (
+          <Button type="button" variant="outline" className={control} onClick={() => jumpToNotes.current?.()}>
+            {text.readingNotes} · {matches.length}
+            <ArrowDown aria-hidden className="size-4" />
+          </Button>
+        ) : !hidden && notes ? (
+          <p role="status" className="text-muted-foreground">
+            {text.notesChanged}
+          </p>
+        ) : null}
       </header>
       {!hidden && item.reason && (
         <p className="text-base leading-relaxed whitespace-pre-wrap" dir="auto">
@@ -122,7 +138,7 @@ function Version({ item, close }: { item: FicItem; close: () => void }) {
             </div>
           )}
           <Facts item={item} />
-          <ReadingHistory item={item} />
+          <ReadingHistory item={item} jumpToNotes={jumpToNotes} matches={matches} progressOpen={mode === 'progress'} />
         </>
       )}
       {mode === 'delete' ? (

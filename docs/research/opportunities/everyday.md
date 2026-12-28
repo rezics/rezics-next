@@ -237,3 +237,226 @@ Next Friday, reopen a [saved search](../../../apps/web/src/knowledge/README.md#s
 for unfinished calls. Have the planner find two identical calls on different days.
 Checking the new one must leave the previous shift's record intact. Skip the copy
 if the planner wants one shared due date or an automatically recurring reminder.
+
+## Hand on a revised list
+
+### Credit the right household when the total still balances
+
+**Direct.** A buyer of a [$5 sale tracker](https://www.etsy.com/listing/1451982229/garage-sale-inventory-and-sales-tracker)
+used it for a multi-family sale and kept using it online.
+[People sharing stalls](https://www.reddit.com/r/CraftFairs/comments/1jndnyq)
+describe retaining tags by seller. In a Research table use one row per
+receipt line and integer cents in one currency. In the [sample](../../../examples/opportunities/README.md#which-household-sold-the-mugs)
+on R7, Red has 400 and
+Blue 600. Tomorrow a tag assigns the first line to Blue.
+[Compare the correction](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by receipt and line. Leave the seller out of the key. Change just the seller.
+[Trace Blue's 1,000](../../knowledge/research-table.md#reconcile-totals)
+to both rows. The till total never changed. Duplicate the line on another
+return. Resolve it with the tag. Keep separate checkouts or
+[The Garage Sale App](https://apps.apple.com/us/app/the-garage-sale-app/id6764306839)
+if they prevent the error. Limit this file to six households and 200 rows.
+
+### Call the right portrait groups after a cancellation
+
+**Direct.** A buyer of a [wedding photography bundle](https://www.etsy.com/listing/1414258240/wedding-photographer-shot-list-template)
+describes saving preparation time and using it with clients.
+[A photographer](https://www.reddit.com/r/WeddingPhotography/comments/1l0n7h7)
+received 24 groups. Give each shot a code in the [call sheet](../../../examples/opportunities/README.md#which-groups-should-the-usher-call).
+Keep caller, order and status separate
+from private explanations. Tomorrow one group drops out. In a Research table
+[compare the revised list](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by code. An absent row remains. Confirm the cancellation. Mark it, filter
+and sort. Leave that cancelled row checked. [Send only the code and names](../../knowledge/research-table.md#send-selected-columns)
+from **Current results**. Checked rows can include hidden shots.
+Keep the [free builder](https://www.sdubmedia.com/wedding-family-photo-list-builder/)
+if it is as quick. Stop if a private note escapes or a required group is missed.
+
+## Reuse the drawing next weekend
+
+### Match a model railway turnout to its lead under the board
+
+**Direct.** [A modeller](https://85a.uk/templot/archive/topics/topic_2547.php#p22470)
+labels servo leads and marks printed track plans. [MobaVer](https://www.modellbahn-verwaltung.ch/funktionen/infopad-anlagendokumentation.html)
+already documents connections. In the development version of
+[Worlds](../../products/knowledge/atlas.md#create-a-world), have a manager add
+two published Post maps to one atlas, a track plan and an underside photo.
+[Share progress between markers](../../../apps/web/src/atlas/studio.md#organize-the-journey)
+for one turnout and its lead. Publish to the Realm. With access to both
+Posts mark the turnout **Visited** on the release. Next weekend open the
+same private playthrough. Find the checked lead among four, including one
+with the same number on another board. Stop on any wrong match or if
+paper labels work as well. A second technician cannot see the check.
+
+### Check that a sewing pattern correction reached the right file
+
+**Combine.** [Closet Core](https://closetcorepatterns.com/pages/errata)
+reports a placket length change that missed the Letter/A4 download.
+Before the next release [name each approved PDF](../../../packages/distribution/INTAKE.md#inspect-a-release)
+in local intake with `--file`. Keep the private report. Use
+[`capture --local`](../../../packages/distribution/PROJECT.md#capture-a-selection)
+for the approved and proposed files with matching relative paths.
+[Compare the projects](../../../packages/distribution/PROJECT.md#compare-an-update-or-revisit-an-older-selection).
+On the first round keep one old file, then swap two variants in the
+second round. Inspect the drawings yourself. The same bytes can preserve
+an error. Prefer [FreeFileSync](https://freefilesync.org/manual.php?topic=comparison-settings)
+if content comparison suffices. Use the explicit file list. The local
+library scanner skips PDFs.
+
+### Explain one picture without revealing the next clue
+
+**Direct.** [SCRAP](https://scrapshuppan.com/books/inp_yb/) lets puzzle
+solvers [check a picture's name](https://scrapshuppan.com/illustration_puzzle/yhint/more_01/)
+separately from a solution hint. With posting and upload access, use an
+original drawing on a [Post map](../../products/community/boards.md#map-a-scene).
+Put each of two names in a marker note on a separate numbered spoiler layer.
+Reveal one and copy its [marker link](../../../apps/web/src/threads/subject-boards/maps.md#reading).
+Move the pictures in a new revision. Next week have solvers with access open
+the old link and look up one name without seeing the other. Stop on an
+unwanted reveal or if [H5P](https://h5p.org/image-hotspots) works as well.
+Use at most 20 layers. Anyone able to read the map can inspect the underlying
+data.
+
+## Bring an object back to the club
+
+### Check a locomotive after a model railway show
+
+**Direct.** [Delmarva's dispatcher](https://delmarvamodelrailroadclub.org/wp-content/uploads/2026/10/Delmarva-Timetable-2026-10.pdf#page=6)
+explains why a model locomotive's Digital Command Control address at a show may
+differ from the number painted on its side. [Model Rail Inventory](https://modelrail.app/#pricing)
+includes decoder records in a larger subscription.
+
+In a private Research table, give each engine a row per show. Use Title for an engine code,
+Source for the event and text fields for Home address, Show address and Home checked.
+[Save a view](../../knowledge/research-table.md#find-incomplete-sources)
+with Show address answered and Home checked missing. Try three engines at two shows.
+Change assignments and leave one home value unknown. Can the owner find the two known
+values without guessing the third? Confirm each on the actual equipment before marking it.
+Leave allocations with the dispatcher. Keep the club sheet if it is as quick.
+
+### Find the paint mix for an older squad
+
+**Direct.** An [Amsterdam club painter](https://amsterdamwar.game.blog/2022/01/08/just-cannon-fodder-how-a-bonapartist-speedpaints-space-marines/)
+recorded the finish for a secondhand army. [Another painter](https://www.reddit.com/r/minipainting/comments/hhn0ue/comment/fwb0srp/)
+suggested keeping swatches in case a colour disappears.
+
+In an existing editable private notebook, save a mix of two parts grey to one part brown.
+In a Research table [cite that passage](../../knowledge/research-table.md#check-the-source-of-a-finding)
+on the first squad's row. Change to three parts grey. Cite the revision on a second row.
+When adding figures next month, select both rows and
+[check revisions](../../knowledge/research-table.md#review-sources-across-records)
+without updating either. Retrieve both ratios and check a test piece.
+Keep [TableForge](https://www.tableforge.club/paint-recipes) and the swatches if they
+work as quickly. Stop on a wrong mix or lost access.
+
+### Name blind ink samples after the reveal
+
+**Combine.** A [pen group](https://www.reddit.com/r/fountainpens/comments/1gt459i/comment/lxjc3yi/)
+pooled surprise samples. A [collector](https://www.reddit.com/r/fountainpens/comments/17wrc4c/comment/k9javk0/)
+uses box and month on swatch cards. [Ink Flight](https://www.inkjournal.com/blogs/news/ink-flight-63-april-2022)
+explains seven inks in prose. Ask whether the host already has a reliable answer sheet.
+
+Try two rounds numbered 01 through 07. Record a card code in Title, round in Source,
+nib and impressions in Finding. Add Vial and Ink as text. When the host supplies a CSV,
+[match by Source and Vial](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+In round two, list 06 twice and omit 07. Expect five safe names. Check both unresolved
+cards and all earlier names. Stop on a wrong label, a changed impression or if writing on
+the physical cards is as quick.
+
+## Locate the right sample
+
+### Check the glaze display against a new batch
+
+**Combine.** [A potter](https://www.reddit.com/r/Pottery/comments/1oy4r7d/comment/np1y8n4/) could not explain why a sample and two mugs
+looked different. [Wellington Potters](https://www.wellingtonpotters.org.nz/news/february-2025#block-yui_3_17_2_1_1738305120694_44034)
+describes three bodies per glaze and a new Primo tile for each batch.
+Check the actual marks. A new tile on one hook says nothing about the others.
+
+In a Research table record Expected, Seen and Round as text. For three hooks
+expect P1, W1, S1 and confirm each. Next time add three new rows.
+Only P was renewed. Expect P2, W1, S1. Record P2, S1 and a blank.
+Filter to that round and [compare the two codes](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+One tile is on the wrong hook and one needs checking. Keep the previous round.
+Stop if marks are unreadable or a [numbered chart](https://suemcleodceramics.com/12-tips-for-managing-glazes-at-a-busy-pottery-studio/) is as quick.
+
+### Find the bobbin lent to another embroidery kit
+
+**Combine.** [A stitcher](https://www.reddit.com/r/CrossStitch/comments/1qhzjn0/comment/o0ovig1/) checks kits after borrowing thread.
+[Another](https://www.reddit.com/r/CrossStitch/comments/1regai7/comment/o7cefoz/) records where each colour lives separately from which
+projects need it. Try three kits. Give each physical bobbin its own row.
+Use a Bag choice and a Need or Done choice per project.
+[Save a board](../../knowledge/research-table.md#compare-and-return)
+for each project filtered to Need and grouped by Bag.
+
+Move 310-A from Fox to Moth. Update Bag and close the table. Before packing
+Fox again find A in Moth, leaving Owl's 310-B alone. Check the actual bag.
+A location says nothing about how much thread remains. Stop if a labelled
+card is as quick or try [Thread Organizer](https://play.google.com/store/apps/details?gl=us&hl=en&id=de.isegrim.threadorganizer) for a larger inventory.
+
+### Check that a rejected artwork has come home
+
+**Combine.** [An artist](https://www.reddit.com/r/ArtistLounge/comments/1k1svgu/comment/mo4hg55/) describes missing other opportunities
+while work is tied up. The [2026 Itami domestic rules](https://itami-im.jp/wp/wp-content/uploads/2026/03/2026Itami_International_Craft_Exhibition_JP.pdf#page=2)
+allow for a rejected work to come back with the accepted work in the same
+shipment. The planned returns for separate and combined shipments are
+months apart. [OpenCall](https://www.opencallartist.com/features#conflict-check) already helps check overlapping dates.
+
+Give two pieces the same parcel code in Source, another its own code.
+Save a Decision choice and a Received back text date.
+[Find rejections without a return date](../../knowledge/research-table.md#find-incomplete-sources).
+When the solo piece comes back, offer only that piece for October.
+Reopen after the combined return and record actual receipt before clearing
+the warning. Check custody separately. Keep [Artwork Archive](https://help.artworkarchive.com/en/articles/798956-getting-started-with-locations-in-artwork-archive#add-or-return-inventory-from-a-location-record)
+if the artist already records returns there.
+
+## Revisit an observing night
+
+### Check which comet a past observation belongs to
+
+**Combine.** [An observer](https://support.simulationcurriculum.com/hc/en-us/community/posts/29824816645655-Observing-Lists-Get-Corrupted-Fixed-Only-For-SkySafari-8#community_comment_41373670748823) reported about eighteen observations
+moving between two comets named PANSTARRS. [SkySafari's version notes](https://apps.apple.com/us/app/skysafari-8-pro/id6752672420)
+describe a correction for future updates. Start with older records only
+if the observer has independent designations and a way to match sightings.
+
+For five invented sightings use notebook codes in Source. Add Original and
+Current as text fields. [Compare an export](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by code. Try one reassignment, one match, one unknown original, one duplicate
+key and one omission. Apply only unambiguous observations of the current list.
+[Check the two fields](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+Expect one difference and three blanks. Next time resolve all but the unknown
+original. Leave it open. A 200-row sample cannot clear the entire sky log.
+Keep Calc if it highlights the same exceptions as quickly.
+
+### Decide which panel of a sky mosaic needs another exposure
+
+**Combine.** [An astronomy club](https://aaa.org/2025/07/01/the-stone-soup-of-astrophotography-how-the-gateway-telescope-collaboration-transformed-our-imaging/) coordinated a two-panel project
+in Discord. [An imager](https://app.astrobin.com/forum/topic/182923/mosaic/mosaic-how-to-load-acquisition-details-in-astrobin#post-224280) wanted to record panels separately.
+Try two groups of twelve equal exposures. In a private Research table
+give each batch a code. Add Panel as a choice and Kept, A and B as counts.
+After rejecting a cloudy batch, A has eighteen west and six east.
+[Group counts by panel](../../knowledge/research-table.md#reconcile-totals)
+before requesting the next six east frames.
+
+Reopen after that session. B uses twelve of each. Both versions total 24.
+Move B's new six to the rejected batch. The panel totals still agree.
+Inspect the actual input list. A sum cannot prove which frames were used.
+Keep the club log or [per-panel summaries](https://github.com/SteveGreaves/AstroBinUploader#example-4-wbpp-two-panel-mosaic) if they answer both questions.
+
+## Prepare a second review
+
+### Find the photograph that the last critic called 07
+
+**Combine.** In one [photography assessment](https://www.photography10kh.com/failed-lrps-submission/), 07 was a crab at an
+advisory session and a cathedral at the assessment. The [resubmission](https://www.photography10kh.com/my-successful-lrps-resubmission/)
+separates reprints from rearrangements. The photographer did not report
+editing the wrong picture.
+
+Try ten photographs A through J in a [Rank list](../../products/community/boards.md#keep-an-editable-copy).
+Keep a separate contact sheet with those codes. Download the editable file.
+Open it again, remove C, add K as the opener and exchange F with G and I with J.
+[Compare the earlier version](../../products/community/boards.md#revisit-a-ranking-after-reading-more).
+The critic’s G is now 06. The new 07 belongs to F.
+
+Check the print itself. Changed positions say nothing about a corrected
+halo. Keep stable labels and edit the same board. A fresh paste loses
+identity. Drop this exercise if the two contact sheets alone settle it.

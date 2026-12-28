@@ -1,0 +1,169 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 6,
+  "rows": [
+    {
+      "id": 1,
+      "title": "Couple with parents",
+      "source": "Wedding portraits",
+      "finding": "Crew only. Move the reflector after this shot.",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "P01",
+        "p2": 1,
+        "p3": "Steps usher",
+        "p4": "Required"
+      }
+    },
+    {
+      "id": 2,
+      "title": "All relatives",
+      "source": "Wedding portraits",
+      "finding": "Crew only. Use the wide lens.",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "P02",
+        "p2": 2,
+        "p3": "Steps usher",
+        "p4": "Required"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Couple with grandparents",
+      "source": "Wedding portraits",
+      "finding": "Crew only. Set two chairs on level ground.",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "P03",
+        "p2": 3,
+        "p3": "Steps usher",
+        "p4": "Required"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Couple with siblings",
+      "source": "Wedding portraits",
+      "finding": "Crew only. Check the light under the trees.",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "P04",
+        "p2": 4,
+        "p3": "Garden usher",
+        "p4": "Required"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Couple with cousins",
+      "source": "Wedding portraits",
+      "finding": "Crew only. Check the time before setting up.",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "P05",
+        "p2": 5,
+        "p3": "Steps usher",
+        "p4": "If time permits"
+      }
+    }
+  ],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Shot code",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Call order",
+      "type": "count"
+    },
+    {
+      "key": "p3",
+      "name": "Caller",
+      "type": "choice",
+      "options": [
+        "Steps usher",
+        "Garden usher"
+      ]
+    },
+    {
+      "key": "p4",
+      "name": "Plan",
+      "type": "choice",
+      "options": [
+        "Required",
+        "If time permits",
+        "Cancelled"
+      ]
+    }
+  ],
+  "views": [
+    {
+      "name": "Full schedule",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "p2",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Steps essentials",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p3": "Steps usher",
+          "p4": "Required"
+        },
+        "sort": "p2",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Garden essentials",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p3": "Garden usher",
+          "p4": "Required"
+        },
+        "sort": "p2",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    },
+    {
+      "name": "Cancelled shots",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p4": "Cancelled"
+        },
+        "sort": "p2",
+        "descending": false,
+        "board": false,
+        "group": "status"
+      }
+    }
+  ]
+}

@@ -1,11 +1,12 @@
 ---
 title: "REZICS Fic"
-description: "Keep a recommendation, wait for the right chapter and return to the friend who suggested it."
+description: "Track rereads, find an earlier note and return to a friend’s recommendation at the right chapter."
 ---
 
-Open **Products → Reading → Fic · Fanfiction with friends** or choose **Fic** in
+Open **Products → Reading → Fic · Fanfiction diary and recommendations** or choose **Fic** in
 [Lists](collections.md). The task address is `/collections?view=fic`. You can start with a name
-of your own, even if the work has no catalogue entry.
+of your own, even if the work has no catalogue entry. You can use **My shelf**
+without joining a group. Open **Find fic** to search your own reading notes.
 
 ## Keep a story
 
@@ -71,6 +72,8 @@ if you want to answer. Use **Private note** for thoughts you want to keep to you
 
 **My shelf** includes paused and stopped readings. Open a version to update progress,
 edit your note or correct a reading. **Start a new reading** keeps the earlier one.
+**My readings** counts up to 64 readings per version, including the first. At that limit
+you can still update an open reading or choose **Correct this reading** on an earlier one.
 Mark a finish date for each completed reading you want counted in **My year**.
 You can correct an undated finish. Review selected totals before copying a summary.
 
@@ -78,6 +81,19 @@ Use **Find fic** for your own words, relationship, warnings or length. Include o
 whole terms. `A / B`, `B / A` and `A & B` can describe three different choices. Unknown warnings
 stay separate from an explicit choice of none. Items still waiting for the original stay out of
 these results. From a work, character or comparison, **Find fic** starts with that exact entry.
+
+To resume a serial, search for a word from your note. In **Filters**, set **My reading status**
+to **Paused**. This checks the last reading you added, even when an earlier note matched.
+Choose **For later** for versions you haven't started. **Publication status** is what you
+recorded about the work. A paused reading can belong to a completed work.
+
+To find a scene again, write a **Private note** under **My readings**. Later, search
+**Find fic** for words you used. Open the version and choose **Matching reading notes**.
+Check the reading number and date if you used the same words twice. Choose **All readings**
+to include the others. Search again if the record changed. To find a note on another
+device, save it in your account and sign in to that account there. **This browser only**
+keeps notes in the original browser profile.
+Opening the story takes you to the saved address. It cannot locate a paragraph for you.
 
 In **Saved recommendations**, search current names of recommenders and groups.
 Continue to the next page when an earlier page has no matches. A single version can have
@@ -91,11 +107,13 @@ In **My shelf → Import and export**, choose **Prepare file** and download the 
 Each file holds up to 200 versions. Prepare another file when offered. These files contain
 your own links, ratings, notes and reading history. Keep them safe. Group references stay behind.
 For account records including those references, choose **Full private Library export with group
-references**. This opens the separate owner export at `/library/export`.
+references**. This opens the separate owner export at `/library/export`. Fic cannot import
+that archive.
 
-Open a Fic file, review the contents and select the versions to keep. Each creates a new entry,
-even if a name matches. You can stop after the current version. A retry in the same review
-keeps confirmed rows and retries an uncertain save. Check the shelf before starting a new import.
+Open one Fic diary file at a time, review the versions and select the ones to keep.
+Each creates a new entry, even if a name matches. You can stop after the current version.
+A retry in the same review keeps confirmed rows and retries an uncertain save. Check
+the shelf before starting a new import.
 
 If you may have saved some versions before, choose **Compare with my shelf**.
 Finish the check. An exact match includes your notes, ratings and every recorded reading.
@@ -105,6 +123,9 @@ can explain a difference. Check these entries yourself.
 **Uncheck matches across all pages** changes only the current selection. Check the number
 left before saving. Covered versions skip comparison and can still be selected. Cancel an
 unfinished check to go back to your choices. Run it again after edits elsewhere.
+
+A single link file from Connect opens **Keep one for later**. Check the address and
+give the story a name before saving.
 
 ## Authors and source reports
 

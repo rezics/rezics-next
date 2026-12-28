@@ -25,6 +25,7 @@ import { ReportResult } from './narrata-report-view';
 import { reportCopy } from './narrata-report-copy';
 import { coverageCopy } from './narrata-coverage-copy';
 import { trialCopy } from './narrata-trial-copy';
+import { PassageReason } from './narrata-trial-passage';
 import type { TrialBook, TrialPlay } from './narrata-trial-session';
 
 export function stepTitle(book: TrialBook, step: TrialStep) {
@@ -57,7 +58,12 @@ function fieldValue(book: TrialBook, condition: Condition, state: ReadonlyMap<st
   return ruleText(condition, counterTitle(book, key) + ' (' + (state.get(key) ?? 0) + ')');
 }
 
-function Simulation({ play, reset }: { play: TrialPlay; reset: (values: Visit['counters']) => void }) {
+function Simulation({
+  play,
+  reset,
+  editAssumptions,
+  pendingAssumptions,
+}: Pick<PlayProps, 'play' | 'reset' | 'editAssumptions' | 'pendingAssumptions'>) {
   const { frame, book, visits } = play;
   const copy = trialCopy(book.binding.locale);
   const chapter = frame.chapter;
@@ -79,6 +85,7 @@ function Simulation({ play, reset }: { play: TrialPlay; reset: (values: Visit['c
         <NativeDisclosure label={copy.assumptions}>
           <form
             className="grid gap-2"
+            onChange={editAssumptions}
             onSubmit={(event) => {
               event.preventDefault();
               const form = new FormData(event.currentTarget);
@@ -106,18 +113,25 @@ function Simulation({ play, reset }: { play: TrialPlay; reset: (values: Visit['c
           </form>
         </NativeDisclosure>
       )}
+      {pendingAssumptions && <p role="status">{copy.applyAssumptions}</p>}
     </div>
   );
 }
 
-function StateExplanation({ play }: { play: TrialPlay }) {
-  const { book, frame, visits } = play;
+function StateExplanation({
+  play,
+  view,
+  state,
+}: {
+  play: TrialPlay;
+  view: ReturnType<typeof passage>;
+  state: ReadonlyMap<string, number>;
+}) {
+  const { book, visits } = play;
   const { locale } = book.binding;
   const copy = trialCopy(locale);
   const rules = choiceCopy[locale];
   const current = visits.at(-1)!;
-  const view = passage(frame.chapter, current);
-  const state = stateOf(current);
   const previous = stateOf(visits.at(-2));
   const keys = new Set([...state.keys(), ...previous.keys()]);
   const back = current.returns.at(-1);
@@ -310,6 +324,8 @@ type PlayProps = {
   play: TrialPlay;
   busy: boolean;
   changed: boolean;
+  pendingAssumptions: boolean;
+  editAssumptions: () => void;
   recorded: boolean;
   choose: (ids: string[]) => void;
   jump: (address: TrialAddress) => void;
@@ -327,6 +343,8 @@ export function TrialPlayView({
   play,
   busy,
   changed,
+  pendingAssumptions,
+  editAssumptions,
   recorded,
   choose,
   jump,
@@ -341,16 +359,29 @@ export function TrialPlayView({
 }: PlayProps) {
   const phone = useIsMobile();
   const { book, frame, problem, visits, steps, selected, simulation } = play;
+  const current = visits.at(-1)!;
+  const view = passage(frame.chapter, current);
+  const state = stateOf(current);
+  const reason = !changed && (
+    <PassageReason
+      key={frame.row.occurrenceId + '/' + current.position.point}
+      play={play}
+      view={view}
+      pending={pendingAssumptions}
+      state={state}
+      describe={(condition) => fieldValue(book, condition, state)}
+      jump={jump}
+    />
+  );
   const explanation = (
     <>
-      <StateExplanation play={play} />
+      {!phone && reason}
+      <StateExplanation play={play} view={view} state={state} />
       <TrialTrace play={play} jump={jump} rewind={rewind} />
     </>
   );
   const { locale } = book.binding;
   const copy = trialCopy(locale);
-  const current = visits.at(-1)!;
-  const view = passage(frame.chapter, current);
   const { row } = frame;
   const fork = current.lastFork;
   const recordable = !problem && !simulation && steps.length > 0;
@@ -372,10 +403,18 @@ export function TrialPlayView({
     }),
     [book, steps],
   );
+  if (simulation && changed) return <p role="status">{copy.restartSimulation}</p>;
   return (
     <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(0,1fr)_minmax(15rem,32%)] md:gap-7">
       <div className="grid min-w-0 content-start gap-4">
-        {simulation && <Simulation play={play} reset={reset} />}
+        {simulation && (
+          <Simulation
+            play={play}
+            reset={reset}
+            editAssumptions={editAssumptions}
+            pendingAssumptions={pendingAssumptions}
+          />
+        )}
         {changed && (
           <div className="flex flex-wrap items-center gap-2 text-sm">
             <p>{copy.frozen}</p>
@@ -411,6 +450,7 @@ export function TrialPlayView({
           </h2>
         </div>
         <BranchComparison play={play} restoreOriginal={restoreOriginal} />
+        {phone && reason}
         {phone && (
           <NativeDisclosure key={steps.length} label={copy.state + ' · ' + copy.trace + ' ' + steps.length}>
             <div className="grid gap-4 py-3">{explanation}</div>
@@ -430,7 +470,7 @@ export function TrialPlayView({
           selection={selected}
           previous={play.previous}
           disclosure={disclosure}
-          disabled={busy}
+          disabled={busy || pendingAssumptions}
           visitKey={row.occurrenceId + '/' + steps.length + (play.branch ? '/branch' : '')}
           onChoose={choose}
         />

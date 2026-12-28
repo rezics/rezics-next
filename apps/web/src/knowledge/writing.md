@@ -356,6 +356,16 @@ opening the existing editor. Never turn a changed page into a verified link targ
 or include it in bulk selection. Copy only the requested local passage. A separate
 copy still goes through selection and confirmation.
 
+For an edited page, check the exact earlier [owner revision](reference-read.ts)
+only on request, once before showing the destination and again before opening
+it. Require its original title and full digest to match the recorded literal
+paragraphs. A managed link added during import changes the full digest and
+prevents this shortcut. Require an unpublished page. Recheck its current
+head against the outline and the version seen in this review. Show its
+actual title and identifiers.
+Keep edited results separate from comparisons and reusable destinations.
+The ordinary editor reads again under its own access rules.
+
 See [return and cost decisions](../../../../docs/research/product-visits/vaultreturn.md)
 and [source limits](../../../../docs/research/product-visits/vaultimport.md).
 [Backup restore](../../../../docs/knowledge/references.md#restore-authoring-files)

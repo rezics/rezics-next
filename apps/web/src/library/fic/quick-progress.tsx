@@ -17,6 +17,7 @@ import {
 } from './model';
 import { FicChoice, FicPointFields, formatChapter, formatFicPoint } from './point';
 import { readCopy } from './read-copy';
+import { covered } from './today';
 import { control, useFic, useFicEdit } from './visit';
 
 export function Position({ item }: { item: FicItem }) {
@@ -108,7 +109,17 @@ export function QuickProgress({
           <p>{edit.limit}</p>
         ) : (
           <>
-            {!current && size > 0 && <p className="font-medium">{copy.reread}</p>}
+            {!current && size > 0 && (
+              <p className="font-medium">
+                {copy.reread}
+                {!covered(item) && (
+                  <span className="whitespace-nowrap text-muted-foreground tabular-nums">
+                    {' '}
+                    · #{size + 1} / {FIC_READING_LIMIT}
+                  </span>
+                )}
+              </p>
+            )}
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               <label className="grid min-w-0 gap-1 font-medium">
                 {copy.position}

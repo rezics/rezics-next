@@ -3,7 +3,8 @@
 A club host needs to decide where two editions should stop. A student needs to reconstruct
 which answer influenced a paragraph. Try each task with a few entries before building an
 integration. These [Research tables](../../docs/knowledge/research-table.md) have
-up to four editable properties and saved views. Only Bingo preloads rows, one per square.
+up to four editable properties and saved views. Start with a blank file or practise
+[revising a list](#correct-a-list-after-someone-leaves) with fictional records.
 No account, public catalogue entry or particular source site is needed to open a file.
 
 ## Open a starter
@@ -43,7 +44,7 @@ question in **Finding** should stay with the first host. This example needs
 only a temporary table. The [group trial](../../docs/research/product-visits/opportunitytrials.md#change-the-date-and-the-host)
 also checks the actual copies and permissions.
 
-1. Open [Club](club.research-table.json). Choose **Import rows → Choose CSV file**.
+1. Open [Club](club.research-table.json). Choose **Import rows → Choose CSV, TSV or TXT**.
    Use the [two meetings](club.csv), check the seven column assignments and
    choose **Preview → Add records**. The first meeting ended with the last train
    leaving in chapter 4 of Blue and chapter 6 of Gold.
@@ -70,7 +71,7 @@ this table cannot update an earlier invitation.
 Mira and Nao each need six expressions. Both lists have twelve lines of data.
 Keep your working table private. These files contain invented names and counts.
 
-1. Open [Delivery](delivery.research-table.json). In **Import rows → Choose CSV file**,
+1. Open [Delivery](delivery.research-table.json). In **Import rows → Choose CSV, TSV or TXT**,
    bring in the [request](delivery-requested.csv). Leave **Append as new records**
    selected, check Title, Folder and Filename, then **Preview → Add records**.
    **Mira only** shows six rows. Keep that view open.
@@ -79,11 +80,11 @@ Keep your working table private. These files contain invented names and counts.
    to column 2. **Preview** compares the whole order. Five rows offer updates.
    The two Mira entries for `smile.png` disagree on size and both are blocked.
    The other five unmatched entries lack a Title for adding records.
-3. Expand **Absent from CSV**. Check #3, #5, #9, #10 and #11. Ask whether
+3. Expand **Absent from file**. Check #3, #5, #9, #10 and #11. Ask whether
    `Laugh.png` should have been `laugh.png` and whether a preview was intentional.
    Under **Missing key in table**, #12 has no filename. Ask what Nao's Surprise
    should be called before deciding whether it arrived.
-4. Select only the Bytes change for CSV 4. Choose **Review changes → Apply
+4. Select only the Bytes change for row 4. Choose **Review changes → Apply
    selected changes**. In **Zero bytes**, open Mira's Wink. The filename
    matched but the reported size is zero. Request a replacement. On the next
    return check again against the original agreement.
@@ -91,10 +92,101 @@ Keep your working table private. These files contain invented names and counts.
 The table reads the lists alone. Open the actual files separately to check
 which expression they show, their revision and whether they work.
 
+## Correct a list after someone leaves
+
+Use **Open table file** for each JSON and **Import rows → Choose CSV, TSV or TXT**
+for its revision. Both exercises use invented names. Opening a second table
+replaces the first. Download a private copy before switching.
+
+### Which household sold the mugs?
+
+1. Open [the sale](sale.research-table.json). In **All receipts → Totals** check
+   **Amount (cents)** grouped by **Seller**. Red has 800, Blue 600 and Yellow 300.
+2. The next morning someone finds blue tag 17 on receipt R7, line 1. Import
+   [the correction](sale-corrected.csv). Set **Match by** to **Receipt** and preview.
+   Both receipts repeat, blocking all four rows. Return to **Map columns**, set
+   **Also match by** to **Line** and preview again.
+3. Select the single seller change. Choose **Review changes → Apply selected changes**.
+   Return to **All receipts → Totals**. Red now has 400, Blue 1,000 and Yellow 300.
+   The total stays 1,700. Open Blue's sum. Both items belong to R7.
+   The identical mugs on R8 still belong to Red.
+
+### Which groups should the usher call?
+
+1. Open [the portrait list](portraits.research-table.json). Import
+   [the revised order](portraits-revised.csv) and match by **Shot code**.
+   Preview and expand **Absent from file**. P02 is missing. Select both order
+   changes, review and apply. **Steps essentials** still includes P02.
+2. The couple now confirms that the full family photo is cancelled. Open
+   **All relatives** and set **Plan** to **Cancelled**. Choose **Apply**.
+   In **Cancelled shots**, check P02. Switch back to **Steps essentials**.
+3. **Export CSV** offers the checked row, now hidden. Choose **Current results**.
+   Keep **Title**, clear **Year** and add **Shot code**. Preview two rows,
+   grandparents P03 then parents P01. Leave out P02 and all crew notes.
+
+## Check which version a contributor confirmed
+
+Open the [album table](proofs.research-table.json). The seven contributors
+have each replied twice. One master changed after its contributor listened.
+
+1. In **Totals**, summarize Required, select Confirmed as the **Second field**
+   and group by Item. No code is missing and no pair repeats. Under Master,
+   open [**Fields differ**](../../docs/knowledge/research-table.md#compare-two-fields-in-each-record).
+   Record 13 has T07-M2 due and T07-M1 confirmed.
+2. After a reply for T07-M2, update Confirmed in that record. Check **Undo**,
+   apply the correction again and return to **Totals**.
+3. Open the seven Booklet records and go to the second page. Change Required
+   on record 14 to T07-B2. Keep the old reply. Save a copy and reopen it.
+   Check the same two fields. Only the booklet needs a new reply.
+4. Clear Confirmed on record 14. Check **Blank**. A missing reply can no
+   longer appear under **Fields differ**. Keep the actual replies outside this
+   exercise. The table compares labels and sends nothing.
+
+## Check two used book listings
+
+A shop donated copy `007` and kept copy `7`. The title is the same and the
+total should be one. Keep the count made at the shelf separate from the seller
+report. Use one row per permanent code in a complete, small batch.
+
+1. Open [the shelf count](bookseller.research-table.json). In **Import rows**
+   choose **Separator → Tab**, then open [the first report](bookseller-first.tsv).
+   Choose **Match by → Source or page**. Map seller-sku to Source or page
+   and quantity to the Expected property. Preview without selecting anything.
+2. Both counts differ. The first line would remove the copy on the shelf, the
+   second would offer the donated one. Choose **Map columns → Discard edits**.
+   Applying the changes would replace the independent count. Check actual orders,
+   stock and listings in the seller tools. This exercise changes no listings.
+3. Repeat with [a later report](bookseller-checked.tsv). Look for two unchanged
+   rows. Try [an ambiguous report](bookseller-exceptions.tsv). The empty quantity
+   for `007` leaves the stored zero alone. Both lines for `7` are blocked.
+   Discard each preview. Check the saved counts again.
+
+A missing code or blank cell cannot confirm that a listing closed. Stop if a
+code is reused, if the report omits part of the batch or if a spreadsheet
+lookup with text keys already handles the exceptions.
+
+## Find the note missing from a new file
+
+Two cafés have the same name. The owner remembers a side gate. Can a new
+export lose that detail even if there are no changes to apply?
+
+1. Start in an empty temporary Research table. Choose **Import rows →
+   Choose CSV, TSV or TXT** and [the first list](places-first.csv). Map Note to
+   Finding, Title to Title and URL to Source or page. Preview and add both.
+2. Import [the later list](places-later.csv) with the same columns. Set
+   **Match by** to **Source or page**. The cafés have changed order.
+   Expect two unchanged rows, no updates and nothing absent.
+3. Expand **Rows with blank cells**. **Row 2 · #1** identifies the second
+   data row and the first saved record. Column 1 is Note. The west café still
+   has its old instruction. Decide separately whether it is still true.
+4. Return to **Map columns** and skip Note. Preview again. The warning list
+   disappears because that column is outside the comparison. Discard the
+   import from **Map columns** and check both saved instructions.
+
 ## Check two matching corrections
 
 You can try the table alone. Open [Beta notes](beta-notes.research-table.json).
-Choose **Import rows → Choose CSV file**, preview [the three decisions](beta-notes.csv)
+Choose **Import rows → Choose CSV, TSV or TXT**, preview [the three decisions](beta-notes.csv)
 and add them once. **Compare readers** puts the two West gate entries together.
 **After editing** leaves only A's concern about the deck. The decision on B's line
 does not settle A's question. A file saved here does not include the manuscript.
@@ -135,17 +227,19 @@ Use [three invented conversations](assignment.json) in
 You can do this signed out. The input contains extra replies and a question that must
 stay out of the handouts. Keep it separate. The tool label, dates and assignments are fictional.
 
-1. Open **Chart A · Count**. Choose **Select all messages → Review TXT → Choose exchanges**.
+1. Open **Chart A · Count**. Choose **Select all messages → Review TXT** privately.
+   The first preview contains the excluded reply. **Choose exchanges** starts empty.
    Select #1 + #2 and review the two messages again. Check the file before using
    **Download TXT**. Save it as `sheet-17.txt`. The reply says six more people signed in.
 2. Close the preview. Choose **All conversations → Discard changes**. This keeps the other
    conversations available. In **Chart B · Change**, repeat with #1 + #3. Save as `sheet-04.txt`.
    The reply says 25%. In each saved file, the answer is **#2**.
 3. Return to **Discussion · Cause**. Leave only **Include #2** checked. Use **Review TXT**.
-   The reply is now **#1** and the previous message is marked **[omitted]**. Save as
+   The reply is now **#1**. The previous message has an omission marker,
+   **[omitted]** in English. Save as
    `sheet-23.txt`. Check for the word `Private` in all three files. It should be absent.
 4. Open [AI use](ai-use.research-table.json) in a temporary table. Choose **Import rows →
-   Choose CSV file** and [three sample decisions](assignment.csv). Preview and add once.
+   Choose CSV, TSV or TXT** and [three sample decisions](assignment.csv). Preview and add once.
    In **By use**, find one used answer, one revision and one rejection. Check the filenames
    against the ones you kept. The separate reading status has no bearing on the decision.
 5. **Review missing details** returns no rows. Every field it checks has a value.
@@ -183,7 +277,7 @@ Only use material you are allowed to handle. Prepare any required blinding separ
 
 ## Check a review promise
 
-Open [Review dates](review-dates.research-table.json). Choose **Import rows → Choose CSV file**
+Open [Review dates](review-dates.research-table.json). Choose **Import rows → Choose CSV, TSV or TXT**
 and [nine invented dates and requests](review-dates.csv). Check the seven columns,
 then choose **Preview → Add records** once. Keep confidential material out of this exercise.
 
@@ -206,7 +300,7 @@ you enter. They cannot check file access, commitments or posting permissions.
 Use the blank [fair table](fair.research-table.json) with [16 invented rows](fair.csv).
 Keep the old shelf and the new list in the same table. These steps read no event catalogue.
 
-1. Open the blank table. Choose **Import rows → Choose CSV file**. Open the CSV once.
+1. Open the blank table. Choose **Import rows → Choose CSV, TSV or TXT**. Open the CSV once.
    Check seven column assignments in **Map columns**, then **Preview → Add records**.
    Verify the first title, *Last Train*, is in Box 2. Keep a private file.
 2. Choose **Whole shelf → Totals**. Summarize Title. Nine rows have repeated titles.
@@ -239,15 +333,19 @@ No external accounts, group membership or real stories are needed.
    of *Lantern Ferry* and the chapter requirement on the fourth row. Leave its details closed.
 2. Choose **Select this page → Save in this browser**. Check all four saved, then
    **Close file**. Each new import adds new entries, even with the same names.
-3. In **My year**, choose 2026 and **Show year**. Expect three finishes in February,
+3. In **Find fic**, search for `pier after rain`. Open the only result,
+   then **Matching reading notes**. Reading #1 names the ferryman. In #3 the
+   reader saw the ticket clerk. The translation and the covered story stay out.
+   Choose **All readings** to see the second reading as well.
+4. In **My year**, choose 2026 and **Show year**. Expect three finishes in February,
    July and October across two entries. Both finishes of the original are rereads
    because the first finish was in 2025. The translation has its own history.
    *A Ticket for Sunday* has no finish date. It stays out of the monthly totals.
-4. Open the same file again. Choose **Compare with my shelf**. Three entries match.
+5. Open the same file again. Choose **Compare with my shelf**. Three entries match.
    Select the page, then **Uncheck matches across all pages**. The covered fourth
    entry is still selected and was never compared. **Close file** without saving.
    Check the year still has three finishes.
-5. On **Today** open the suggestion for chapter eight of the novel. Episode eight of
+6. On **Today** open the suggestion for chapter eight of the novel. Episode eight of
    the animation still needs review. Keep **Show this time** closed. Imagine finishing
    the right chapter. Choose **Update progress → Use this point as my progress**,
    check the version and save. The covered story should now open.
@@ -262,6 +360,26 @@ Download the [shortlist](panel/shortlist.rezics-board.json) and the five files i
 Open the shortlist in Rank. In **Challenge → Group comparison**, add all five returns.
 Keep your own answer off. Compare two places with three. A tie can disagree with a
 preference even when nobody prefers the opposite order.
+
+Close the comparison. Use a second set of returns, keeping the fifth answer.
+
+| Second meeting | C | D |
+| --- | --- | --- |
+| [Return 1](panel/second-round/return-1.rezics-board.json) | 3 | 3 |
+| [Return 2](panel/second-round/return-2.rezics-board.json) | 3 | 3 |
+| [Return 3](panel/second-round/return-3.rezics-board.json) | 1 | 1 |
+| [Return 4](panel/second-round/return-4.rezics-board.json) | 1 | 1 |
+| [Return 5](panel/return-5.rezics-board.json) | 2 | 2 |
+
+Check that just five answers are included. Choose **Differences only**.
+Only A and B remain. Turn the filter off and compare C against D to see
+five ties. Each talk has exactly the same set of scores as before.
+
+For a separate check, add the [unfinished ballot](panel/control/unfinished.rezics-board.json)
+to the **original** five. Compare A and B. On A, return 4 says **Passed** and
+the new file says **Not yet ranked**. Only B has a score in the new file.
+Neither unavailable pair contributes a preference. Keep the two reasons separate
+when asking whether the panel has finished.
 
 ## Try a repeated observation
 

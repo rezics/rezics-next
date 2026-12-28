@@ -5,7 +5,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Download } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { downloadLocalBlob } from '../../shell/local-download';
 import { ficCopy } from './copy';
@@ -420,6 +420,7 @@ export function FicTransfer({ saved }: { saved: (id: string) => void }) {
   const { shelf } = useFic();
   const locale = getLocale();
   const labels = fileCopy[locale];
+  const help = useId();
   const [file, show] = useState<ReturnType<typeof readFicFile>>();
   const [invalid, setInvalid] = useState(false);
   const [pending, read] = useState(false);
@@ -453,11 +454,15 @@ export function FicTransfer({ saved }: { saved: (id: string) => void }) {
     <div className="max-w-2xl min-w-0 space-y-6">
       <section className="space-y-3">
         <h2 className="text-lg font-semibold">{labels.take}</h2>
-        <p className="max-w-prose leading-relaxed text-muted-foreground">{labels.help}</p>
+        <div id={help} className="max-w-prose space-y-3 leading-relaxed text-muted-foreground">
+          <p>{labels.help}</p>
+          {shelf.kind === 'device' && <p>{readCopy[locale].guest}</p>}
+        </div>
         <Input
           type="file"
           accept=".json,application/json"
           aria-label={labels.take}
+          aria-describedby={help}
           disabled={pending}
           onChange={(event) => {
             const selected = event.target.files?.[0];

@@ -1,8 +1,8 @@
+import { ChoiceField, type ChoiceFieldProps } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Slider } from '@rezics/ui/shadcn/slider';
 import { Download, Pause, Play } from 'lucide-react';
@@ -13,7 +13,7 @@ import type { PreviewReference } from '../catalogue';
 import { CellPosition, SheetDetails } from './sheet-details';
 import { cellRect, previewSettings, sheetComparison, type ImageSettings } from './sheet';
 import { demoSettings, readRaster, releaseRaster, type Raster } from './source';
-import { checker, isolateChannel, Viewport, type Channel } from './viewport';
+import { applyChannel, checker, Viewport, type Channel } from './viewport';
 
 type Props = {
   locale: string;
@@ -72,42 +72,11 @@ export default function ImageTool({ locale, file, settings, reference, side }: P
   );
 }
 
-function Picker<T extends string>({
-  label,
-  value,
-  items,
-  change,
-}: {
-  label: string;
-  value: T;
-  items: { value: T; label: string }[];
-  change: (value: T) => void;
-}) {
-  const id = useId();
+function Picker<T extends string>(props: ChoiceFieldProps<T>) {
   return (
-    <Field className="min-w-36 flex-1 gap-1">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select<T, false>
-        items={items}
-        value={value}
-        onValueChange={(next) => {
-          if (next) change(next);
-        }}
-      >
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            {items.map((item) => (
-              <SelectItem key={item.value} value={item.value}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectGroup>
-        </SelectContent>
-      </Select>
-    </Field>
+    <div className="min-w-36 flex-1">
+      <ChoiceField<T> {...props} />
+    </div>
   );
 }
 
@@ -203,7 +172,7 @@ function Editor({ locale, source, settings, file, reference, side }: Props & { s
     canvas.height = Math.max(1, Math.round(height * ratio));
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.drawImage(source, x, y, width, height, 0, 0, canvas.width, canvas.height);
-    isolateChannel(ctx, channel, 0, 0, canvas.width, canvas.height);
+    applyChannel(ctx, channel, 0, 0, canvas.width, canvas.height);
   }, [source, mode, channel, frame, grid]);
 
   function select(index: number, row = rowStart !== undefined) {
@@ -262,7 +231,7 @@ function Editor({ locale, source, settings, file, reference, side }: Props & { s
           <Picker<typeof mode>
             label={m.asset_media_view({}, o)}
             value={mode}
-            change={(value) => {
+            onValueChange={(value) => {
               setMode(value);
               setPlaying(false);
             }}
@@ -275,9 +244,10 @@ function Editor({ locale, source, settings, file, reference, side }: Props & { s
           <Picker<Channel>
             label={m.asset_media_channel({}, o)}
             value={channel}
-            change={setChannel}
+            onValueChange={setChannel}
             items={[
               { value: 'rgba', label: 'RGBA' },
+              { value: 'grayscale', label: m.asset_media_grayscale({}, o) },
               { value: 'r', label: m.asset_media_red({}, o) },
               { value: 'g', label: m.asset_media_green({}, o) },
               { value: 'b', label: m.asset_media_blue({}, o) },

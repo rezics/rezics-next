@@ -14,6 +14,7 @@ import {
   type RefObject,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { useAudioPair } from './audio/pair';
 import { acceptsFile, comparisonTools, tools, type PreviewReference, type Settings, type Tool } from './catalogue';
 
 // Browser-only engines are independent chunks. The surrounding Subject and file controls survive an engine failure.
@@ -63,8 +64,10 @@ function Preview({
   other,
   startEmpty,
   onSelection,
+  audioPair,
 }: {
   onSelection?: (selected: boolean) => void;
+  audioPair?: ReturnType<typeof useAudioPair> | undefined;
   trigger: RefObject<HTMLButtonElement | null>;
   other: RefObject<HTMLButtonElement | null>;
   side: 'A' | 'B' | undefined;
@@ -242,6 +245,11 @@ function Preview({
           </p>
         )}
       </div>
+      {audioPair?.summary && (
+        <div className="@min-[56rem]:hidden" role={side === 'B' ? 'status' : undefined}>
+          {audioPair.summary}
+        </div>
+      )}
       {input && (
         <EngineBoundary key={source.revision} locale={locale}>
           <Suspense fallback={loading}>
@@ -250,6 +258,8 @@ function Preview({
                 locale={locale}
                 side={side}
                 file={input === 'sample' ? null : input}
+                onSamples={side && !invalid ? audioPair?.[side] : undefined}
+                difference={audioPair?.cue}
                 settings={settings}
                 reference={input !== 'sample' && reference?.tool === source.tool ? reference : undefined}
               />
@@ -286,6 +296,8 @@ export function ToolWorkspace(props: Workspace) {
   const second = useRef<HTMLButtonElement>(null);
   const [compare, setCompare] = useState(false);
   const [selected, setSelected] = useState(!props.startEmpty);
+  const pair = useAudioPair(locale);
+  const audioPair = compare && props.tool === 'audio' ? pair : undefined;
   return (
     <div className="@container min-w-0 space-y-3">
       <div className="flex flex-wrap items-center gap-3">
@@ -304,9 +316,31 @@ export function ToolWorkspace(props: Workspace) {
           </Button>
         )}
       </div>
+      {audioPair?.summary && (
+        <div role="status" className="@max-[56rem]:hidden">
+          {audioPair.summary}
+        </div>
+      )}
       <div className={cn('grid min-w-0 grid-cols-1 gap-6', compare && '@min-[56rem]:grid-cols-2')}>
-        <Preview onSelection={setSelected} trigger={first} other={second} {...props} side={compare ? 'A' : undefined} />
-        {compare && <Preview startEmpty trigger={second} other={first} tool={props.tool} locale={locale} side="B" />}
+        <Preview
+          onSelection={setSelected}
+          trigger={first}
+          other={second}
+          {...props}
+          side={compare ? 'A' : undefined}
+          audioPair={audioPair}
+        />
+        {compare && (
+          <Preview
+            startEmpty
+            trigger={second}
+            other={first}
+            tool={props.tool}
+            locale={locale}
+            side="B"
+            audioPair={audioPair}
+          />
+        )}
       </div>
     </div>
   );

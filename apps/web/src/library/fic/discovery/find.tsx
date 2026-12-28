@@ -16,7 +16,7 @@ import type { FicShelf } from '../shelf';
 import { discoveryLabels, type Labels } from './copy';
 import type { FicOrigin } from './entry';
 import { Filters, filterTerms } from './filters';
-import { draftFromOrigin, findFic, initialFilter, type Filter, type Hit } from './match';
+import { draftFromOrigin, findFic, initialFilter, type Filter, type Hit, type ReadingMatches } from './match';
 import { useScan } from './scan';
 import { Status } from './status';
 
@@ -25,7 +25,7 @@ type Props = {
   visible?: boolean;
   shelf: FicShelf;
   origin?: FicOrigin | undefined;
-  onOpen: (item: FicItem) => void;
+  onOpen: (item: FicItem, notes?: ReadingMatches) => void;
   onAdd: (seed?: Partial<FicDraft>) => void;
 };
 
@@ -82,12 +82,13 @@ function Hits({
         {heading} · {rows.length}
       </h3>
       <ul className="divide-y border-y">
-        {rows.map(({ item, reasons }) => {
+        {rows.map(({ item, reasons, notes }) => {
           const missing = reasons.filter((line) => line.unknown).map((line) => t[line.field]);
+          const byReadingStatus = reasons.some((line) => line.field === 'readingStatus');
           const details = [
             item.fandom,
             item.language,
-            item.completion && t[item.completion],
+            item.completion && (byReadingStatus ? t.completion + ' · ' : '') + t[item.completion],
             item.words && t.words + ' ' + item.words,
           ].filter(Boolean);
           return (
@@ -97,7 +98,7 @@ function Hits({
                   data-fic-return={item.id}
                   type="button"
                   className="ui-touch-target inline-flex min-w-0 items-center text-start text-base font-semibold text-destination hover:underline"
-                  onClick={() => open(item)}
+                  onClick={() => open(item, notes)}
                 >
                   <bdi>{item.label}</bdi>
                 </button>
@@ -261,8 +262,8 @@ function SearchShelf({ locale, origin, shelf, onAdd, onOpen, visible }: Props) {
               t={t}
               rows={rows.filter((row) => row.result === kind)}
               peers={peers}
-              open={(item) => {
-                if (shelf.isCurrent()) onOpen(item);
+              open={(item, notes) => {
+                if (shelf.isCurrent()) onOpen(item, notes);
               }}
             />
           ))}

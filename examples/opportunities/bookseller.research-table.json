@@ -1,0 +1,35 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 3,
+  "rows": [
+    {
+      "id": 1,
+      "title": "By the Dunes",
+      "source": "007",
+      "finding": "Donated",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": 0
+      }
+    },
+    {
+      "id": 2,
+      "title": "By the Dunes",
+      "source": "7",
+      "finding": "On the shelf",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": 1
+      }
+    }
+  ],
+  "properties": [
+    {
+      "key": "p1",
+      "type": "count",
+      "name": "Expected"
+    }
+  ]
+}

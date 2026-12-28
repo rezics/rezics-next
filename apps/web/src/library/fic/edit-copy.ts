@@ -1,3 +1,4 @@
+import { FIC_READING_LIMIT } from '@rezics/operations/fic';
 import type { Locale } from '../../paraglide/runtime.js';
 
 export const editCopy = {
@@ -26,7 +27,7 @@ export const editCopy = {
     dates: 'Use a valid start date. The finish date must be on or after the start date.',
     correct: 'Correct this reading',
     deleteReading: 'Delete this reading',
-    limit: 'You have 64 readings for this version. Review the history before adding another.',
+    limit: `This version has reached its limit of ${FIC_READING_LIMIT} readings. You can still correct earlier readings.`,
     delete: 'Delete this version',
     consequence:
       'This removes your notes, rating, readings and links for this version. Group posts stay in their discussions.',
@@ -62,7 +63,7 @@ export const editCopy = {
     dates: '请填写有效的开始日期，读完日期不能早于开始日期。',
     correct: '更正本次记录',
     deleteReading: '删除这次阅读记录',
-    limit: '这个版本已记录 64 次阅读。请先整理阅读记录。',
+    limit: `此版本已达 ${FIC_READING_LIMIT} 次阅读上限，仍可更正记录。`,
     delete: '删除这个版本',
     consequence: '这个版本的笔记、评分、阅读记录和关联都会删除。小组帖子仍留在原讨论中。',
     confirm: '确认移除',
@@ -97,7 +98,7 @@ export const editCopy = {
     dates: '請填寫有效的開始日期，讀完日期不能早於開始日期。',
     correct: '更正這次紀錄',
     deleteReading: '刪除這次閱讀紀錄',
-    limit: '這個版本已記錄 64 次閱讀。請先整理閱讀紀錄。',
+    limit: `此版本已達 ${FIC_READING_LIMIT} 次閱讀上限，仍可更正紀錄。`,
     delete: '刪除這個版本',
     consequence: '此版本的筆記、評分、閱讀紀錄和關聯都會刪除。群組貼文仍保留在原討論中。',
     confirm: '確認移除',
@@ -132,7 +133,7 @@ export const editCopy = {
     dates: '開始日を確認してください。読了日は開始日以降にしてください。',
     correct: 'この読書記録を訂正',
     deleteReading: 'この読書記録を削除',
-    limit: 'この版は64件の上限に達しました。履歴を整理してください。',
+    limit: `この版の読書記録は上限の ${FIC_READING_LIMIT} 件に達しました。過去の記録は引き続き修正できます。`,
     delete: 'この版を削除',
     consequence: 'この版のメモ、評価、履歴、リンクが削除されます。グループの投稿は残ります。',
     confirm: '削除を確定',
@@ -167,7 +168,7 @@ export const editCopy = {
     dates: '시작일을 확인하세요. 완독일은 시작일보다 빠를 수 없어요.',
     correct: '이 읽기 기록 수정',
     deleteReading: '이 읽기 기록 삭제',
-    limit: '이 판본에 64개가 저장됐어요. 기록을 먼저 정리하세요.',
+    limit: `이 판본의 읽기 기록이 최대 ${FIC_READING_LIMIT}개에 도달했어요. 기존 기록은 계속 수정할 수 있어요.`,
     delete: '이 판본 삭제',
     consequence: '이 판본의 메모, 평점, 기록, 연결이 삭제돼요. 모임 게시글은 남아요.',
     confirm: '삭제 확인',
@@ -202,7 +203,7 @@ export const editCopy = {
     dates: 'Prüfe das Startdatum. Das Ende darf nicht davor liegen.',
     correct: 'Lesedurchgang korrigieren',
     deleteReading: 'Lesedurchgang löschen',
-    limit: 'Für diese Ausgabe sind 64 Lesedurchgänge gespeichert. Prüfe den Verlauf.',
+    limit: `Diese Ausgabe hat das Limit von ${FIC_READING_LIMIT} Lesedurchgängen erreicht. Du kannst frühere Einträge weiterhin korrigieren.`,
     delete: 'Ausgabe löschen',
     consequence:
       'Notizen, Wertung, Lesedurchgänge und Links dieser Ausgabe werden gelöscht. Gruppenbeiträge bleiben erhalten.',
@@ -238,7 +239,7 @@ export const editCopy = {
     dates: 'Vérifiez la date de début. La fin ne peut pas la précéder.',
     correct: 'Corriger cette lecture',
     deleteReading: 'Supprimer cette lecture',
-    limit: 'Cette version a atteint 64 lectures. Vérifiez l’historique.',
+    limit: `Cette version a atteint la limite de ${FIC_READING_LIMIT} lectures. Vous pouvez toujours corriger vos lectures précédentes.`,
     delete: 'Supprimer cette version',
     consequence:
       'Vos notes, avis, lectures et liens de cette version seront supprimés. Les publications restent dans le groupe.',
@@ -274,7 +275,7 @@ export const editCopy = {
     dates: 'Revisa el inicio. La fecha de fin no puede ser anterior.',
     correct: 'Corregir esta lectura',
     deleteReading: 'Eliminar esta lectura',
-    limit: 'Hay 64 lecturas para esta versión. Revisa el historial.',
+    limit: `Esta versión ha alcanzado el límite de ${FIC_READING_LIMIT} lecturas. Aún puedes corregir las lecturas anteriores.`,
     delete: 'Eliminar esta versión',
     consequence:
       'Se borrarán tus notas, valoración, lecturas y enlaces de esta versión. Las publicaciones seguirán en el grupo.',

@@ -83,7 +83,7 @@ repeated in another department.
 The [Airtable dedupe extension](https://support.airtable.com/articles/2534579068-dedupe-extension)
 can compare multiple fields before merging. For a survey, keep both reports.
 In **Station Days**, discard the CSV preview and check the Unpublished view.
-Summarize Station and **Also match by** Survey day. Thirteen records give no
+Summarize Station and choose Survey day as the **Second field**. Thirteen records give no
 repeated pair. Return to Table and clear filters. Of the fourteen records,
 numbers 7 and 8 share Pier and 08. The two inlet codes have a bar in different
 fields. Joining them with a bar would have produced a false pair.

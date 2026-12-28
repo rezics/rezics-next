@@ -19,7 +19,9 @@ had five reviewers score 60 proposals before deliberating over four slots.
 [Tokyo’s panel](https://note.com/fec_tokyo/n/n63a38cf16833) excluded self-scores.
 Keep scoring and conflicts with the committee. Try Rank for the final meeting.
 
-Send 12 shortlisted talk codes as a blank challenge and open five returns in
+Send 12 shortlisted talk codes as a blank challenge. Use tiers for ties.
+Have each reviewer choose **Pass** for a conflict and **Review answer file →
+Download answer** to preserve that choice. Open five returns in
 [Group comparison](../../products/community/boards.md#compare-a-groups-answers).
 In **Differences only**, the [overview](../../../apps/web/src/threads/subject-boards/rank-circle.tsx)
 puts choices with the most disputed pairs first. The
@@ -32,7 +34,8 @@ says a median would have fixed the ranking. Two reviewers who score A and B as 3
 then 1 and 0, agree on order. Rank will see no dispute between those talks.
 Try [five ballots and a contested third slot](../product-visits/opportunitytrials.md#decide-whether-to-discuss-a-third-slot).
 With two slots, the median suffices. With three, time a chair finding the reversal
-against opening the original scores. Count a tie mistaken for opposition as an error.
+against [the chair's scoring sheet](https://devfesttoulouse.fr/fr/actualites/les-coulisses-mai-2026).
+Count a tie mistaken for opposition as an error.
 Reject this approach if the chair needs score variance or verified reviewers. [Sessionize](https://sessionize.com/playbook/evaluation-modes-explained)
 already offers comparative review. Its [event pricing](https://sessionize.com/pricing/)
 is free for qualifying free community events and US$499 plus tax per professional event.
@@ -543,9 +546,263 @@ pieces by the same artist. Pair it with the round as text. Map a short update
 from an authorised CSV with just those three columns. Leave contact details,
 drafts and private explanations in their original channels.
 
-Open **Absent from CSV**. Check the round before querying a missing piece.
+Open **Absent from file**. Check the round before querying a missing piece.
 With two pieces in each of two rounds, a return covering both pieces in round
 two still leaves two absences in round one. Confirm extensions and withdrawals
 with the moderators before any private follow-up. The next time, check a late
 round-one reply against the same codes. Stop if chat reminders work or if the
 team needs a shared live roster. A row count alone cannot decide who continues.
+
+## Change routes or reset the room
+
+### Count a town's stamp once across two routes
+
+**Direct.** [Shimane's free rally](https://syamanami.jp/event/detail.php?id=4456)
+put five designs at ten stops. Two stops in one town gave the same stamp.
+At another event [an Expo visitor](https://note.com/oryoriarekore/n/n477050133118)
+made a separate stamp map. For a club publishing its own two route drawings
+in [Worlds](../../products/knowledge/atlas.md),
+[link the alternative markers](../../../apps/web/src/atlas/studio.md#organize-the-journey)
+for shared progress in one release. With a signed-in account check a stamp on
+Saturday. On Sunday reopen the same [private playthrough](../../../apps/web/src/atlas/progress.md#storage-and-return)
+in that browser. Check the other route. The partner stop should be checked,
+the next town still open. Keep the paper card for prize validation. Skip the
+guide if the group likes visiting every stop.
+
+### Reset a prop table between performances
+
+**Direct.** [A crew discussion](https://www.reddit.com/r/Theatre/comments/vr4it9/name_andor_format_for_propschanges_during_play/)
+recommends taped positions and a photograph. [Dramatics](https://dramatics.org/anything-but-routine/)
+describes the checks before each show. With permission to post in a restricted
+Realm, [mark a drawing](../../products/community/boards.md#map-a-scene) of the
+table. Name two similar letters by scene. During the matinee preset choose
+**Visited** for each confirmed position and [hide checked places](../../../apps/web/src/threads/subject-boards/maps.md#reading).
+For the evening start [another playthrough](../../../apps/web/src/atlas/progress.md)
+on the same revision. Renaming the first keeps its checks. Swap the letters
+during a rehearsal reset. Keep the photograph and [free checklist](https://www.propstable.com/props-list.html)
+if a substitute spots the swap equally fast. Private checks give no assurance
+about another person's work.
+
+### Test a different neighbour on the risers
+
+**Direct.** [Singers discuss](https://www.reddit.com/r/Choir/comments/1jorn94/how_do_choir_directors_choose_row_placement/)
+why their positions change. [One director](https://tedsvoiceacademy.com/riser-chart/)
+used magnets, notes and PowerPoint before building a $99.99 tool.
+For a small group, [open a Rank matrix](../../products/community/boards.md#make-a-board-in-rank).
+Label rows and places. Use one private rehearsal code per cell.
+[Save an editable copy](../../products/community/boards.md#keep-an-editable-copy).
+At the next rehearsal **Try another order**. Swap two singers where
+the sections meet, sing the same chord and **Compare with original** before
+adopting the change. A swap inside a single cell would be invisible.
+Use a [printable chart](https://bandsection.com/fr/plan-de-placement/chorale)
+if it works as well. Rank cannot compute spacing or vocal blend.
+
+## Look behind agreement
+
+### Ask why two teammates kept the same word
+
+**Direct.** [An editorial team](https://note.com/gc_story/n/n75c405ddc630)
+shared five values per person after a staff change.
+[Workshop participants](https://note.com/riasec/n/n5a7fb52220b6) chose the same
+card for different reasons. Make a tier list using the team's own words.
+[Send a blank challenge](../../products/community/boards.md#rank-independently-with-a-friend).
+Ask where “ownership” matters during a handoff. Let each person choose which
+reasons travel. Give a second facilitator two identical orders next week.
+One person would decide alone. The other would see the decision through review.
+In [Group comparison](../../products/community/boards.md#compare-a-groups-answers)
+leave **Differences only** off. Open the word and expand **Ranked in**.
+Would the facilitator ask who signs off? Keep [free Wevox](https://note.wevox.io/n/n851372d77da2)
+if the live conversation already does that. A private reason cannot be inferred
+from a position.
+
+## Check the music before the next engagement
+
+### Find a part missing from a return sheet
+
+**Direct.** The [Patuxent Jazz Band librarian](https://www.columbiabands.org/uploads/4/0/1/8/40183415/cbi_operating_procedures_final_02242025.pdf#page=29)
+numbers music and checks for missing originals. On rented music
+[Millennial Music Publishing](https://millennialmusicpublishing.com/orchestral-rental-agreement/)
+lists $75 per missing part for large symphonic works and $15 otherwise.
+[Import expected copies](../../knowledge/research-table.md#bring-in-a-spreadsheet)
+into a Research table with the set in Source and the copy code in a text
+property. Save the file. [Compare a later return](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+using both keys. Try 13 rows. Repeat A/T1 in place of B/T1, then reverse
+the swap on the second occasion. Check repeated and absent keys together.
+Look in the folders before contacting anyone. Keep a two-column lookup
+if the librarian catches both as quickly. Use at most 200 copies.
+
+### Catch an untimed duet before printing the programme
+
+**Direct.** [MTAC Hollywood](https://mtachollywood.org/guidelines-for-program-chairs/)
+asks chairs to combine applications and allow for transitions in about
+45–50 minutes. Use one Research table row per performance. A duet takes
+one row. Add Programme as a choice and Seconds as a count including
+changeover. In [Totals](../../knowledge/research-table.md#reconcile-totals)
+summarize Seconds by Programme. Open **Blank** to find missing durations.
+Zero counts as known. Twelve four-minute slots total 48 minutes. Add the
+three minutes for the duet on row 13 to reach 51. Save and reopen before
+printing. Try another festival. Keep the chair's sheet or a
+[recital calculator](https://www.cmuse.org/recital-program-length-calculator/)
+if it catches both overruns as quickly.
+
+### Give a substitute the right key and ending
+
+**Combine.** [A bassist](https://thepluckstudio.substack.com/p/how-to-quickly-prepare-for-the-gig)
+describes revising charts after a key change. A leader writing original
+cues in Markdown can try [Proof in Local Editor](../../products/applications/local-editor.md#make-a-chapter-proof)
+on an eligible private desktop build. Give each version a separate
+heading. Find repeated titles by parent. Put the gig date and key inside
+each selection because parent names can disappear. Check the last lines
+for private notes. Save the proof and verify it before sharing.
+Change only Saturday's ending and key. Can a substitute identify both
+versions? Stop on a wrong cue or exposed fee. Keep
+[BandHelper](https://www.bandhelper.com/tutorials/building_set_lists.html)
+if set order changes often. Proof follows source order.
+
+### Find the last part that needs an errata check
+
+**Combine.** [A conductor](https://www.james-ross.com/score-errors.html)
+asks contributors for the edition. [Whirlwind's publisher](https://whirlwind.manhattanbeachmusic.com/html/errata.html)
+distinguishes first and second printings. In a private
+[Notes checklist](../../products/personal/knowledge.md#finish-a-checklist)
+put printing, instrument and copy code on the parent task and bars 40–41
+on a child. Inspect two first-printing alto sax parts and save one
+completed check. Before the next rehearsal replace that copy with a corrected
+reprint. In **Review tasks** find the remaining open line even if its parent
+was checked. Verify the copy on paper. Stop if the librarian picks the wrong
+printing. Keep the publisher's sheet if one replacement settles the issue.
+
+## Agree on the work before a reading exchange
+
+### Compare two offers to read thirteen chapters
+
+**Combine.** A [Brazilian club member](https://www.reddit.com/r/EscritoresBrasil/comments/1iyb70c)
+described daily chapter quotas in one group and weekly feedback forms in another.
+A [writer offering a swap](https://www.reddit.com/r/EscritoresBrasil/comments/1tnfg48/)
+had 50,000 words in thirteen chapters. [FanficsLandia](https://fanficslandia.com/tema/zona-nexo-originales.61780/)
+allows several short reads in return for a longer one.
+
+For a voluntary exchange, keep the stories where they are. In Notes → Research table,
+record each chapter code, Reader as a single choice and Words as a count.
+[Summarize Words by Reader](../../knowledge/research-table.md#reconcile-totals).
+Try two invented sets of thirteen. Both totals show 40,000 but one group has a blank.
+Next week fill in 10,000 on the last row. Can the host spot the difference before
+anyone agrees? Ask about feedback separately. Keep the existing sheet if it catches
+both problems as quickly. Stop if someone feels obliged to participate.
+
+## Before sending offers to contributors
+
+### Resolve two offers without losing a willing substitute
+
+**Combine.** [Fox Tales](https://sunaosazine.carrd.co/#archived) allowed one regular
+zine role but let page artists volunteer as merchandise substitutes.
+[Other calls](https://stardustbrocadezine.carrd.co/#three) permit two roles.
+Check the actual call first.
+
+After judging, use fourteen invented application codes in Source. Add Person as text
+and Role and Offer as choices. Filter to Main. In **Totals** check
+[repeated person codes](../../knowledge/research-table.md#find-repeated-text)
+across all roles. Resolve A's writing and illustration offers. Keep B's page
+assignment and merchandise backup.
+
+When someone withdraws, ask B again. [Match a revised CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by application code to change just the two merchandise rows. Matching by person blocks B.
+Stop if B loses the page, identities leak or the original roster with
+[COUNTIFS](https://support.google.com/docs/answer/3256550) works as well.
+
+## Check what the audience will hear and see
+
+### Check for descriptive subtitles at the correct screening
+
+**Combine.** [A cinema producer](https://www.independentcinemaoffice.org.uk/accessibility-in-cinema-case-study-expanding-the-screen/)
+describes a customer expecting descriptions of speech and sound who
+instead saw translation alone. [Sidecard](https://www.sidecard.co.uk/guides) helps locate versions.
+For two shows of one title, keep an approved table with the show code in
+Source, Copy and Onscreen as text. Save a private copy of the plan.
+
+[Compare projection's report](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by show code. First substitute the translation-only copy for the evening.
+Then check a replacement against the original plan. A new Copy and an empty
+Onscreen still need a check. **Rows with blank cells** identifies a retained
+answer. If you select the new Copy, **Review changes** keeps the warning
+beside the selected change. Go back. Leave the plan alone. Have staff test a spoken line and a sound cue
+in the room. Stop if a missing observation ever counts as confirmation or
+the venue's current checks work as well.
+
+### Hear the right film on a returned headset
+
+**Combine.** [A cinema visitor](https://www.reddit.com/r/Blind/comments/1waphye/comment/p8oa03c/) heard narration
+for a different film. [Gloucester's launch](https://www.sightlosscouncils.org.uk/news/audio-description-guildhall-cinema/)
+used the main speakers. Check the individual receivers separately.
+
+On a private [reusable checklist](../../products/personal/knowledge.md#repeat-a-checklist),
+complete “R4 test clip in room A” and “R4 narration for Quay in room A”
+after staff check both. Keep the room and receiver before any colon.
+On the next shift choose both steps in **My templates**. Change the film
+to Vale. Start with both unchecked. If R4 plays the test clip but describes
+Quay next door, leave the second step open and alert projection. Keep the
+[venue test](https://www.cinema-technology.com/resources) and paper log if those work as well.
+This private list cannot provide shared sign-off.
+
+### Check which outlet still advertises the old date
+
+**Combine.** [A musician](https://www.reddit.com/r/musicians/comments/1ypic9v/comment/19ulean6wse6d/)
+found the band advertised a month early. Try two dates at one venue.
+Give each show three records with a show code in Source and text for
+Outlet, Booked and Listed. Record the band page, venue and poster.
+Move only the second date. [Compare new observations](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by code and outlet. Send the new observations to a fresh text field.
+Leave one venue date empty and one poster absent on the first show.
+
+After reopening, [compare Booked with the new field](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+The second venue listing is wrong. Two other observations are unknown.
+Confirm all three in person or on the original page. Keep the band's sheet
+or [Bandsintown review](https://help.artists.bandsintown.com/en/articles/7048779-imported-events) if as quick.
+This list cannot change a calendar or contact a promoter.
+
+## Hand the next cue to a different operator
+
+### Check which cues still start together after rehearsal
+
+**Combine.** A [Norwescon contestant](https://www.norwescon.org/documents/nwc_44/nwc44_onionsandroses_public.pdf#page=30) expected the prop in place
+before the introduction, followed by a joint lights and music cue.
+Music began before the prop reached the stage. A [Worldcon volunteer](https://www.techno-fandom.org/~hobbit/pix/hf08/d3/)
+describes sorting cue sheets backstage.
+
+For one custom act, number tiers on a [guest Rank board](../../products/community/boards.md#make-a-board-in-rank).
+Give each cue a unique name. Put simultaneous starts together. Download an
+editable copy. Let the relief operator change the sequence and [compare the
+earlier file](../../products/community/boards.md#revisit-a-ranking-after-reading-more).
+Check **On one board** and **Unplaced** first. **Disputed** can reveal
+the split even when an extra opening cue moved every number. Read the actual
+triggers aloud. Keep the marked sheet if it works as fast at both handoffs
+or if matching order is mistaken for matching timing.
+
+### Keep the cut for tonight separate from the next rehearsal
+
+**Combine.** In [The Theatre Podcast, 37:51–39:10](https://www.broadwaypodcastnetwork.com/podcasts/the-theatre-podcast-with-alan-seales/ep58-elliot-mattox-dana-steingold-ramone-owens-of-the-beelejuice-ensemble-part-1/68), performers describe
+rehearsing one version while playing another. The orchestra missed a decision
+and the dancers had to rush. Try a deputy who already keeps Notes.
+
+Write Departure, Bell 16 bars, Return and Bell 16 bars as four paragraphs.
+In Friday’s call note, [cite the second Bell in the exact revision](../../../apps/web/src/knowledge/public-reading.md#cite-a-passage-in-this-notebook).
+Change that Bell to 12 for rehearsal. In the call note use **Read in this
+notebook → Go to cited block**. Friday still needs 16. Check the music part
+with the conductor. After approval cite the 12-bar revision for Saturday.
+Rehearse 8. Give the deputy the 8-bar copy. Stop if they accept it for either
+show or if the marked book resolves the question faster.
+
+### Rehearse the new entrance into a scene that stayed fourth
+
+**Combine.** [A crew preserves codes across insertions](https://www.reddit.com/r/techtheatre/comments/1qjtuet/comment/o130hq4/).
+[QLab cue numbers](https://qlab.app/docs/v5/fundamentals/workspace/#cue-number) can be reassigned. Use unique text codes in
+two complete, flat running orders. Before sorting, freeze the previous
+cue code in an After column. Reserve START for the opener.
+[Compare the second file by Source](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+in a temporary table. A–B–C–D becomes A–C–B–D. D stays fourth but
+now follows B. Rehearse that join.
+
+Next time, is B cut or just hidden? A–C–D can be a partial export or a
+complete show. [Rundown Studio can hide a cue](https://rundownstudio.app/docs/sharing/csv/#hide-cues-from-exports). Never infer the
+previous cue from a filtered list. Stop without confirmation of scope or
+if preparing both columns takes longer than checking the book.

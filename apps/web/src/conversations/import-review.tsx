@@ -1,6 +1,7 @@
 import { archiveOccurrences, archiveText } from '@rezics/conversation-export';
 import type { DocumentNode } from '@rezics/document';
 import type { Conversation, ConversationMessage, ConversationSelection } from '@rezics/document/conversation';
+import { skippedWritingBlocks } from '@rezics/document/conversation-import';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -32,6 +33,10 @@ export function importDeparture(keepImport = false) {
   };
 }
 
+function sourceNotice(item: Pick<Imported, 'warnings'> | undefined) {
+  return item?.warnings.includes(skippedWritingBlocks) ? m.conversation_import_writing_blocks() : undefined;
+}
+
 export function ImportWarnings({
   warnings,
   item,
@@ -39,12 +44,14 @@ export function ImportWarnings({
   warnings: string[];
   item?: Pick<Imported, 'warnings' | 'media'>;
 }) {
-  const notes = item?.warnings ?? [];
-  if (!warnings.length && !notes.length && !item?.media) return null;
+  const notice = sourceNotice(item);
+  const notes = item?.warnings.filter((warning) => warning !== skippedWritingBlocks) ?? [];
+  if (!notice && !warnings.length && !notes.length && !item?.media) return null;
   return (
     <div className="flex min-w-0 items-start gap-2 text-sm leading-relaxed">
       <AlertTriangle aria-hidden className="mt-0.5 size-4 shrink-0" />
       <div className="min-w-0">
+        {notice && <p>{notice}</p>}
         {!!warnings.length && !notes.length && <p>{m.conversation_import_partial()}</p>}
         {!!notes.length && <p>{m.conversation_import_incomplete()}</p>}
         {!!item?.media && <p>{m.conversation_import_media({ count: String(item.media) })}</p>}
@@ -171,6 +178,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
     importDeparture(!!(control || review)),
   );
   const warning = !!(item.warnings.length || item.media || warnings.length);
+  const notice = sourceNotice(item);
 
   useEffect(() => reader.stop, [reader]);
   useLayoutEffect(() => {
@@ -242,7 +250,12 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
                 '.json'
               : m.conversation_local_preview()
           }
-          description={visitor ? m.conversation_visitor_leave() : m.conversation_import_handoff()}
+          description={
+            <>
+              {visitor ? m.conversation_visitor_leave() : m.conversation_import_handoff()}
+              {notice && <span className="block">{notice}</span>}
+            </>
+          }
         >
           <div className={row}>
             <Button type="button" variant="outline" onClick={() => show(undefined)}>
@@ -391,6 +404,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
           cancelLabel={entry && !matched ? m.conversation_all() : m.contribute_back()}
           imported={{
             currentId,
+            sourceNotice: notice,
             passage,
             match: review?.turns.at(-1) ?? (matched ? entry?.turn : undefined),
             ...(entry &&

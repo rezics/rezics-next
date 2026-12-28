@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeftIcon, ArrowRightIcon, SearchIcon } from 'lucide-react';
+import { ArrowLeftIcon, ArrowRightIcon, ExternalLinkIcon, SearchIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
@@ -9,6 +9,7 @@ import {
   type BookIsbnLookup,
 } from '../../books/catalogue/isbn-intake';
 import { readBookIsbn } from '../../books/catalogue/server';
+import { catalogueEntries } from '../../features/catalogue/catalogue-entry';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -93,6 +94,8 @@ export default function ShelfScan({
   const offset = visit?.offset ?? 0;
   const incomplete = result?.state === 'ambiguous' && !result.complete;
   const failed = result?.state === 'unavailable' || incomplete;
+  const contribution =
+    visit && result?.state === 'unknown' ? catalogueEntries.publication({ locale, isbn: visit.isbn }) : null;
 
   const recentEditions = recent.flatMap((item) => (item.receipt?.editionId ? [item.receipt.editionId] : []));
   const recentIds = recent.flatMap((item) => (item.receipt ? [item.receipt.id] : []));
@@ -179,6 +182,21 @@ export default function ShelfScan({
               {m.library_scan_next()} <ArrowRightIcon aria-hidden="true" />
             </Button>
           </div>
+          {contribution && (
+            <div className="flex flex-wrap items-center gap-x-4 text-sm">
+              <p className="text-pretty text-muted-foreground">{m.library_scan_missing_hint()}</p>
+              <a
+                href={contribution.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 max-w-full items-center gap-1 font-medium underline underline-offset-4"
+              >
+                {contribution.label}
+                <ExternalLinkIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="sr-only">{m.books_catalogue_new_tab()}</span>
+              </a>
+            </div>
+          )}
           {failed && (
             <Button variant="outline" className="ui-control" onClick={() => check(visit.isbn)}>
               {m.subject_view_retry()}

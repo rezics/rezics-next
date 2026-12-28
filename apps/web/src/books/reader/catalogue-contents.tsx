@@ -18,7 +18,7 @@ import { subjectViewHref } from '../../subject/subject-href';
 import { bookWorkReturn, hostedBookHref, parseCanonicalChapterHref } from './address';
 import { chapterRecordFragment } from './book-link';
 import { chapterReading, placementOrdinals, type ChapterPlacement, type ChapterSeek } from './catalogue-chapters';
-import { printedChapterPosition } from './chapter-number';
+import { enteredChapterPosition, printedChapterPosition } from './chapter-number';
 import { useChapterPlan } from './choose-chapters';
 import { ChapterSearch, type ChapterSearchEntry } from './chapter-search';
 import {
@@ -153,30 +153,38 @@ export function ChapterJump({
   locale,
   jump,
   active,
-  initialPosition,
+  requestedPosition,
+  missing,
 }: {
   locale: Locale;
   jump: (position?: string) => void;
   active: boolean;
-  initialPosition?: string | undefined;
+  requestedPosition?: string | undefined;
+  missing?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [invalid, setInvalid] = useState(false);
+  const [state, setState] = useState<'editing' | 'invalid' | 'submitted'>('submitted');
+  const invalid = state === 'invalid';
+  const gap = state === 'submitted' && missing && requestedPosition;
   const field = useId();
-  const error = useId();
+  const feedback = useId();
   const o = { locale };
   return (
     <form
       className="flex min-w-0 flex-1 flex-wrap items-center gap-2 px-2"
       onSubmit={(event) => {
         event.preventDefault();
-        const position = printedChapterPosition(input.current!.value.trim());
+        const position = enteredChapterPosition(input.current!.value, 128, (chapter) =>
+          m.atlas_reader_chapter({ chapter }, o),
+        );
         if (!position) {
-          setInvalid(true);
+          setState('invalid');
           input.current!.focus();
           input.current!.select();
           return;
         }
+        input.current!.value = position;
+        setState('submitted');
         jump(position);
       }}
     >
@@ -191,12 +199,11 @@ export function ChapterJump({
             inputMode="decimal"
             enterKeyHint="go"
             autoComplete="off"
-            maxLength={128}
-            defaultValue={initialPosition === '~' ? '' : initialPosition}
+            defaultValue={requestedPosition === '~' ? '' : requestedPosition}
             className="ui-touch-target px-1 text-center tabular-nums"
             aria-invalid={invalid || undefined}
-            aria-describedby={invalid ? error : undefined}
-            onChange={() => setInvalid(false)}
+            aria-describedby={invalid || gap ? feedback : undefined}
+            onChange={() => setState('editing')}
           />
           <InputGroupButton
             className="ui-touch-target"
@@ -216,7 +223,7 @@ export function ChapterJump({
           className="ui-touch-target px-2"
           onClick={() => {
             input.current!.value = '';
-            setInvalid(false);
+            setState('submitted');
             jump();
             input.current!.focus();
           }}
@@ -225,8 +232,13 @@ export function ChapterJump({
         </Button>
       )}
       {invalid && (
-        <p role="alert" id={error} className="basis-full text-sm text-destructive">
+        <p role="alert" id={feedback} className="basis-full text-sm text-destructive">
           {m.book_catalogue_number({}, o)}
+        </p>
+      )}
+      {gap && (
+        <p role="status" id={feedback} className="basis-full text-sm text-muted-foreground wrap-anywhere">
+          {m.book_catalogue_no_number({ position: gap }, o)}
         </p>
       )}
     </form>
@@ -299,7 +311,8 @@ export function CatalogueContents({
     <ChapterJump
       locale={o.locale}
       active={!!target}
-      initialPosition={target?.position}
+      requestedPosition={target?.position}
+      missing={!!missing && !target.statement}
       jump={(position) => {
         reset();
         jump.current = position ? document.activeElement : null;
@@ -325,14 +338,7 @@ export function CatalogueContents({
       >
         {online && <h4 className="px-2 text-sm font-medium">{m.book_catalogue_records({}, o)}</h4>}
         <ChapterSearch entry={discovery} jump={jumpControl} actions={(rows.length > 0 || plan.active) && plan.toggle}>
-          {missing &&
-            (target.statement ? (
-              <MissingChapterEntry locale={o.locale} />
-            ) : (
-              <p className="px-2 py-2 text-sm text-muted-foreground" role="status">
-                {m.book_catalogue_no_number({ position: target.position }, o)}
-              </p>
-            ))}
+          {missing && target.statement && <MissingChapterEntry locale={o.locale} />}
           {hasEarlier && (
             <Button
               type="button"

@@ -475,78 +475,79 @@ edit before **Save revision**. A newer save requires review again.
 
 ### Bring a Markdown page into a notebook
 
-In a new note with an empty body, choose a location first. Confirm it if
-asked, then choose **Import Markdown**. Select up to ten
-UTF-8 `.md` or `.markdown` files of up to 1 MiB and 10,000 lines each. Check the
-file number and opening words when two pages have the same name. Open one page
-and review it on your device. **Back** returns to the same selection.
+Start an empty note. Choose a location and confirm if asked.
+**Import Markdown** accepts up to ten UTF-8 `.md` or `.markdown`
+files of up to 1 MiB and 10,000 lines each. Distinguish identical names
+by file number and opening words. Review one locally. **Back** keeps
+the selection.
 
-**Formatted text** keeps ordinary headings, emphasis, lists, quotes and code.
-The first plain level-one heading can become the title. Otherwise the file name
-supplies it. A title you already typed stays in place. Link labels and image
-descriptions can remain, but link destinations and image files are left out.
-Check **View original Markdown** for paths you may need later.
+- **Formatted text** keeps ordinary headings, emphasis, lists, quotes
+  and code. For a missing title it uses the first plain level-one heading,
+  then the filename. Link labels and image descriptions can survive.
+  Check **View original Markdown** for omitted destinations and images.
+- **Markdown as text** keeps private addresses and paths. Use it for
+  pages over 128 KiB or unsupported features such as reference links
+  and pipe tables. Split anything above the editor limit.
 
-**Markdown as text** keeps the source, including private addresses and file paths.
-This is the fallback for pages over 128 KiB and unsupported formats such as
-reference links or pipe tables. Split the page if it exceeds the editor limit.
-
-Choose **Insert into draft**, edit the note, then **Confirm location** and **Save**.
-If someone shared the notebook, choose **Change location** to keep writing in
-another unshared notebook. Anyone granted access later can read the saved note.
+Choose **Insert into draft**, edit, **Confirm location** and **Save**.
+If the notebook became shared, choose **Change location** and another
+unshared notebook. Future readers with access can read saved pages.
 
 ### Bring a Markdown folder into a notebook
 
-Open your unshared notebook and choose **Import folder**. Choose a folder or
-a ZIP of the folder. Open **Skipped** and keep any attachments separately.
-Check the full paths and original text before selecting notes. Paths and
-addresses in your Markdown remain visible in the saved text.
+In your unshared notebook, choose **Import folder** and select the folder
+or ZIP. Check paths and text before selecting notes. Addresses in the
+text stay visible. Inspect **Skipped** and keep attachments separately.
 
-Choose **Review selection**. Each listed folder becomes a parent page. An
-arrow shows a live reference. Ambiguous links stay as text. A return link
-in a cycle can appear on a **Links** child page. For a Notion Markdown
-export, keep the subfolders and the exact filenames. A page and a folder
-with the same stem stay separate. CSV databases and media stay on your device.
+Notes uses a single shared visible outer folder as the ZIP root. Top-level
+`__MACOSX/` metadata still counts toward the 128 files and appears in
+**Skipped** without affecting that choice. Even a cover outside `Books/`
+can change `A.md` to `Books/A.md`. Restore the original layout before
+checking a transfer record.
 
-Choose **Download transfer record** before saving and again after each batch.
-Keep the newest file private. It lists paths even for unselected notes,
-account and destination IDs, fingerprints and available confirmations.
-Keep your Markdown separately. Check the notebook and choose **Create
-private pages** for up to 32 pages, including folders and links. Anyone
-granted access later can read them. **Review remaining files** checks the
-notebook again before you choose another batch.
+**Review selection** shows parent pages for folders and arrows for live
+references. Ambiguous links stay text. A cycle can put a return link on
+a **Links** child page. Keep exact Notion filenames and subfolders.
+Pages and folders with the same stem stay separate. CSV and media stay local.
 
-**Returning after an interruption.** While the notebook is still open,
-resume a pause or retry the same action after a missing reply. Leaving
-discards that retry. Open **Import folder** in the same notebook, choose
-the folder again and select **Check a transfer record**. Open **Verified
-pages** to inspect the actual destinations. A record saved before the
-reply can still help find a matching page. An older record knows nothing
-about later batches.
+**Download transfer record** before and after each batch. Keep the newest
+file private. It lists even unselected paths, account and destination IDs,
+fingerprints and available confirmations. Keep your Markdown too.
+Check the notebook. **Create private pages** saves up to 32 pages including
+folders and links. Future readers with access can read them.
+**Review remaining files** rechecks the notebook before another batch.
 
-Check the outline before choosing a separate copy of an unconfirmed,
-moved, edited or trashed page. A missing file never deletes a page.
-Selecting new files can link them to verified pages. To add a missing
-link from an earlier page, choose **Add a Links child page**. This keeps
-the original page intact. Open a saved page and choose **Read in this
-notebook** on a reference to follow it.
+**After an interruption** resume or retry a missing reply before leaving
+the notebook. Leaving discards the retry. To return, open the same folder
+in **Import folder** in that notebook. Choose **Check a transfer record**
+and inspect **Verified pages**. A record from before the reply may help
+locate a matching page. Older records exclude later batches.
 
-**When one file changes.** Choose the folder again and check the record
-you downloaded after saving. Find the full path, such as `North/Index.md`.
-Choose **Compare with saved page**. Move between differences and check
-the line numbers. **Copy these local lines** puts just the displayed
-local passage on your clipboard. **Open saved page** leaves the review.
-Check the current note, paste the part you want and save in the editor.
-Existing links still lead to this page.
+Check the outline before duplicating an unconfirmed, moved, edited or
+trashed page. Missing files never delete pages. New files can link to
+verified pages. For an earlier page, **Add a Links child page** keeps
+the original intact. Follow a reference with **Read in this notebook**.
 
-To keep both versions, choose **Select for a separate copy**, review the
-selection and confirm creation. Keep the original transfer record if you
-need to identify the earlier page again. The new record tracks the copy.
+**If one file changed** reopen the folder and check the post-save record.
+Find the full path, such as `North/Index.md`. **Compare with saved page**
+needs a confirmed page in the same unshared notebook. Review differences
+by line number. **Copy these local lines** copies only the displayed
+local passage. **Open saved page** leaves review. Check the note,
+paste and save. Existing links still work.
 
-Comparison needs a confirmed page in the same unshared notebook. If the
-saved page changed too, check its history before deciding what to keep.
-For a renamed file, check the old and new paths yourself. If the page
-moved, disappeared or can no longer be verified, check the outline again.
+To keep both, **Select for a separate copy**, review and confirm. The
+new record tracks the copy. Keep the old one for the original.
+
+**If you also edited the unpublished page** choose **Check edited page**
+when offered. Anyone can alter a record. Check the path, notebook and
+title. Use **Notebook details** for similar pages. **Open current page**
+leaves review without importing. Read your edits and page history.
+Import skips comparison and new links to edited pages.
+
+Notes rechecks the earlier revision and current location before opening.
+For a further change, go back and choose **Check again**. Use the outline
+for renames, moves or failed checks. Managed links can prevent a match
+because the record covers only the original text.
 
 ### Take selected notebook pages with you
 

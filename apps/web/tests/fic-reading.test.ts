@@ -74,6 +74,29 @@ test('a finished version gains a new reading and a correction does not replace t
   ).toBe('Year · 2026\nDated finishes\nRereads · 1');
 });
 
+test('the last reading sets personal status even when the cue and latest date belong to a different reading', () => {
+  const paused = { status: 'paused', startedAt: '2026-01-12', note: 'Clock tower' } as const;
+  const stopped = { status: 'dropped', startedAt: '2026-01-01' } as const;
+  const item: FicItem = { ...entry, completion: 'ongoing', readings: [paused, stopped] };
+  const filter: Filter = { ...initialFilter(), text: 'clock', completion: 'ongoing', readingStatus: 'paused' };
+  expect(findFic(item, filter)).toBeUndefined();
+  expect(findFic(item, { ...filter, readingStatus: 'dropped' })?.notes?.indices).toEqual([0]);
+  expect(findFic({ ...item, readings: [paused] }, filter)?.result).toBe('match');
+  expect(findFic(entry, { ...initialFilter(), readingStatus: 'later' })?.result).toBe('match');
+});
+
+test('a private cue locates every matching reading without disclosing the notes in search reasons', () => {
+  const read = { status: 'finished', startedAt: '2026-01-12', note: 'At the Café  Azul.' } as const;
+  const item = { ...entry, readings: [read, { ...read, note: 'A different scene' }, read] };
+  const filter = { ...initialFilter(), text: 'Cafe\u0301 azul' };
+  const found = findFic(item, filter);
+  expect(found?.notes).toEqual({ revision: item.revision, indices: [0, 2] });
+  expect(found?.reasons).toEqual([{ field: 'readingNotes', unknown: false }]);
+  expect(findFic({ ...item, label: 'Café Azul' }, filter)?.notes).toEqual(found?.notes);
+  expect(findFic({ ...item, waiting: point }, filter)).toBeUndefined();
+  expect(findFic({ ...item, waiting: point, canon: { ...point, chapter: 3 } }, filter)).toBeUndefined();
+});
+
 test('a pairing keeps its order and separators and a missing warning list cannot prove a negative', () => {
   const filter: Filter = {
     ...initialFilter(),

@@ -300,7 +300,7 @@ function SearchResults({
     <div data-slot="chapter-search-results" className="min-w-0" aria-busy={page.busy}>
       {through ? (
         <div className="space-y-1 px-2 py-3">
-          <h3 className="font-semibold">
+          <h2 className="font-semibold">
             {names.length === people.length && (
               <>
                 <bdi>{names.join(' · ')}</bdi>
@@ -310,7 +310,7 @@ function SearchResults({
             {copy.through} <bdi>{through.position}</bdi>
             {selection.stopNumber &&
               ' · ' + m.literary_edition_chapters_entry({ number: selection.stopNumber }, { locale })}
-          </h3>
+          </h2>
           <p className="text-sm text-muted-foreground">{copy.places}</p>
         </div>
       ) : (

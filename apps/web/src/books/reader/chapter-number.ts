@@ -30,3 +30,20 @@ export function printedChapterPosition(raw?: string) {
   const sign = match[1] === '-' && (integer !== '0' || fraction) ? '-' : '';
   return sign + integer + (fraction ? '.' + fraction : '');
 }
+
+/** Only reader input may include the current chapter label or fullwidth decimal characters. */
+export function enteredChapterPosition(raw: string, limit: number, label: (chapter: string) => string) {
+  const input = raw.trim();
+  const [prefix = '', suffix = ''] = label('#')
+    .split('#')
+    .map((part) => part.trim());
+  const number =
+    input.startsWith(prefix) && input.endsWith(suffix)
+      ? input.slice(prefix.length, input.length - suffix.length).trim()
+      : input;
+  // A field maxlength could silently truncate a pasted label to a different chapter.
+  if (number.length > limit) return;
+  return printedChapterPosition(
+    number.replace(/[０-９＋－．]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0)),
+  );
+}

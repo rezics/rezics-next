@@ -113,20 +113,21 @@ export function createTab(source: Source = wiki, selected = true) {
     const matches: number[] = [];
     for (let at = text.indexOf(exact); exact && at >= 0; at = text.indexOf(exact, at + 1)) matches.push(at);
     if (!matches.length) throw Error('This passage has changed or is missing. The saved text is intact.');
-    const nearby =
-      matches.length === 1
-        ? matches
-        : matches.filter(
-            (at) =>
-              text.slice(0, at).trimEnd().endsWith(prefix) &&
-              text
-                .slice(at + exact.length)
-                .trimStart()
-                .startsWith(suffix),
-          );
+    const rank = (at: number) =>
+      Number(!!prefix && text.slice(0, at).trimEnd().endsWith(prefix)) +
+      Number(
+        !!suffix &&
+          text
+            .slice(at + exact.length)
+            .trimStart()
+            .startsWith(suffix),
+      );
+    const score = Math.max(...matches.map(rank));
+    const nearby = matches.filter((at) => rank(at) === score);
     if (nearby.length !== 1) throw Error('Several passages match. Use the saved text to check them on the page.');
     highlight(exact, nearby[0]!);
     root.querySelector('mark')?.scrollIntoView({ block: 'nearest' });
+    return { kind: 'found', contextDiffers: score === 0 && !!(prefix || suffix) };
   };
 
   let cancelPick: (() => void) | undefined;

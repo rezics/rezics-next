@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 import { expect, test } from 'bun:test';
 import { documentText } from '../src/index.ts';
-import { importConversation } from '../src/conversation-import.ts';
+import { importConversation, skippedWritingBlocks } from '../src/conversation-import.ts';
+
+const turn = (role: string, text: string, parent: string | null, metadata = {}) => ({
+  parent,
+  message: { author: { role }, content: { content_type: 'text', parts: [text] }, metadata },
+});
 
 test('ChatGPT preserves competing answers across hidden nodes and keeps model evidence on its own turn', () => {
-  const turn = (role: string, text: string, parent: string | null, metadata = {}) => ({
-    parent,
-    message: { author: { role }, content: { content_type: 'text', parts: [text] }, metadata },
-  });
   const source = JSON.stringify({
     title: 'Sound',
     current_node: 'result',
@@ -18,7 +19,10 @@ test('ChatGPT preserves competing answers across hidden nodes and keeps model ev
       }),
       b: turn('assistant', 'Second answer', 'internal'),
       result: turn('tool', 'Private tool output', 'a'),
-      internal: turn('assistant', 'Private setup', 'user', { is_visually_hidden_from_conversation: true }),
+      internal: turn('assistant', 'Private setup', 'user', {
+        is_visually_hidden_from_conversation: true,
+        writing_blocks: { content: 'Private setup draft' },
+      }),
       user: turn('user', 'Where does the echo come from?', 'root'),
       root: turn('system', 'Private instructions', null),
     },
@@ -32,10 +36,36 @@ test('ChatGPT preserves competing answers across hidden nodes and keeps model ev
   ]);
   expect(conversation.messages[1]?.references).toEqual([{ title: 'Reference', url: 'https://example.org' }]);
   expect(JSON.stringify(conversation)).not.toContain('Private');
-  expect(warnings.length).toBeGreaterThan(0);
+  expect(warnings).toContain('Hidden context, tools or unsupported messages were omitted.');
+  expect(warnings).not.toContain(skippedWritingBlocks);
   expect(importConversation(source).conversation).toEqual(conversation);
   expect(() => importConversation(JSON.stringify({ mapping: { a: { parent: 'a' } } }))).toThrow();
   expect(() => importConversation('[' + source + ',' + source + ']')).toThrow();
+});
+
+test('ChatGPT warns once for skipped writing blocks on any visible branch without disclosing the draft', () => {
+  const read = (first?: unknown, other?: unknown) =>
+    importConversation(
+      JSON.stringify({
+        current_node: 'a',
+        mapping: {
+          user: turn('user', 'Increase from 24 to 30?', null),
+          a: turn('assistant', 'Six more.', 'user', { model_slug: 'a', writing_blocks: first }),
+          b: turn('assistant', '20 percent.', 'user', { model_slug: 'b', writing_blocks: other }),
+        },
+      }),
+    );
+  const baseline = read();
+  expect(baseline.warnings).toEqual([]);
+  expect(read([], { content: '' })).toEqual(baseline);
+  expect(read({}, [null, { content: '  ' }])).toEqual(baseline);
+  const draft = { content: 'Private correction to 25 percent.' };
+  const result = read(undefined, draft);
+  expect(result.warnings).toEqual([skippedWritingBlocks]);
+  expect(result.conversation).toEqual(baseline.conversation);
+  expect(JSON.stringify(result)).not.toContain('Private');
+  expect(read([{}, draft])).toEqual(result);
+  expect(read(draft, [draft])).toEqual(result);
 });
 
 test('Telegram separates speakers with the same name and keeps replies distinct from history', () => {

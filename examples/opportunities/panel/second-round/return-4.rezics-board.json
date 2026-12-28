@@ -1,0 +1,50 @@
+{
+  "inline": false,
+  "definition": "rezics.board",
+  "version": "1",
+  "payload": {
+    "kind": "tier",
+    "title": "Panel answer",
+    "rows": [
+      "5",
+      "4",
+      "3",
+      "2",
+      "1"
+    ],
+    "columns": [],
+    "slots": [],
+    "colors": [],
+    "items": [
+      {
+        "key": "4ec98049-1326-47f6-8b1b-0948656d56b9",
+        "label": "A · Lanterns",
+        "cell": -1
+      },
+      {
+        "key": "b8ae7141-66fd-4a11-ad2e-a3dff3e4ea5f",
+        "label": "B · Orchards",
+        "cell": 1
+      },
+      {
+        "key": "67bc5eb3-81ec-4197-a3b9-ede0be472abe",
+        "label": "C · Crossings",
+        "cell": 4
+      },
+      {
+        "key": "34d040f4-32dc-4eb3-ab69-78e496d9cf3c",
+        "label": "D · Drums",
+        "cell": 4
+      }
+    ],
+    "style": {},
+    "gap": 8
+  },
+  "fallback": "Panel answer",
+  "answer": [
+    {
+      "key": "4ec98049-1326-47f6-8b1b-0948656d56b9",
+      "pass": true
+    }
+  ]
+}

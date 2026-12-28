@@ -14,16 +14,21 @@ Use the exact input named in each case. A shared file extension guarantees very 
 ### Rescue the right reading date from a Goodreads export
 
 **Gated.** [A reader sees a dated book among undated reads after moving](https://www.reddit.com/r/TheStoryGraph/comments/1hveid7).
-With personal import access, open `/library/import-goodreads` and
-[review a personal CSV](../../library/import-goodreads.md#review-across-pages).
-Choose the edition and state explicitly. [Review Date Read](../../library/import-goodreads.md#reading-date)
-is a second decision. Try one exact day and one completed session.
-A supplied Read Count of two rules out filling a missing finish this way.
-No ratings, reviews or new catalogue records follow.
+With personal import access, open `/library/import-goodreads` and choose
+[Preview Goodreads by page](../../library/import-goodreads.md#review-across-pages).
+This sends the full UTF-8 CSV to private preview, up to 2 MiB and 5,000 rows.
+**Match all books** accepts 16 MiB and can also import ratings, reflections and dated readings.
 
-Try a collector resuming after rearranging a CSV. Can they [recover their choices](../../library/import-goodreads.md#save-and-resume)
-without applying one finish to two readings? Keep [StoryGraph's template](https://thestorygraph.freshdesk.com/support/solutions/articles/79000146300-bulk-import-template)
-in the comparison. Stop if the reader needs an unattended history transfer.
+After **Keep existing status** or **Apply to private Library**, choose
+[Review Date Read](../../library/import-goodreads.md#reading-date). Try one exact day and one
+completed reading of that edition missing a finish date. Any supplied Read Count must be 1.
+A repeated ISBN or matching title and author blocks correction on both rows.
+
+Choose **Save progress** and reorder the CSV. Select it again, open
+[Resume from saved progress](../../library/import-goodreads.md#save-and-resume) and load the saved JSON.
+Can the reader recheck the suggestions without applying one finish to two readings?
+Compare with [StoryGraph's template](https://thestorygraph.freshdesk.com/support/solutions/articles/79000146300-bulk-import-template).
+Stop if the reader needs an unattended history transfer.
 
 ### Preserve two screenings of the same film
 
@@ -133,8 +138,10 @@ or if changing viewers takes longer than finding the right bookmark.
 recommend an export. [Others](https://www.reddit.com/r/goodreads/comments/1x9sdk2/a_timely_reminder_to_backup_your_ratings/)
 care about ratings in particular. Decide what needs preserving. In the REZICS tracked shelf,
 select entries across two pages. [Export CSV](../../../apps/web/src/library/shelf/README.md#download-a-shelf-inventory)
-can include up to 100 distinct Subjects. Choose edition details and finish dates. Omit one item
-in the preview. Compare two same-titled editions and one blank date after the next export.
+can include up to 100 distinct Subjects. Choose edition details and finish dates. The finish
+column gives the latest recorded completion time. Marking a book completed can fill it even
+without a reported reading date. Omit one item in the preview. On the next export, compare
+two same-titled editions and a December finish recorded in January.
 
 This file is a private inventory. It leaves out ratings, notes and reading history.
 [Account data](../../products/platform/accounts.md#get-your-data-before-leaving) and the
@@ -148,13 +155,15 @@ plan when even one needed fact is missing.
 [Kobo offers annotation exports](https://help.kobo.com/hc/en-us/articles/29991333812631-Export-annotations-from-your-books).
 In REZICS, try **Export your Library → Passage Notebook** with 129 bookmarks
 across five editions. [Keep downloading](../../library/passage-notebook.md) until **Final file**.
-Preview the last file first under **Restore entries and labels** in an eligible account.
-Check the actual paragraph and a case where the recipient lacks access. A file grants no rights.
+Each file holds up to 128 bookmarks within 512 KiB. In an eligible account open
+**Restore entries and labels**. Start with the last file and preview up to 20 rows at a time.
+Check an accessible paragraph and try a different file for an unavailable one.
+A file grants no rights.
 
-After renaming a restored bookmark, try the file again. Reject a duplicate or an
-overwritten name. For editable observations use [Transfer passage notes](../../library/passage-notebook.md#transfer-passage-notes)
-separately. Routine device changes may only need sync. These files cannot recover
-Kindle or Kobo annotations.
+Restore one available bookmark, rename it and try its file again. Reject a duplicate or an
+overwritten name. Restored bookmarks get fresh IDs. [Transfer passage notes](../../library/passage-notebook.md#transfer-passage-notes)
+requires the same account and original bookmark. Routine device changes may only need sync.
+These files cannot recover Kindle or Kobo annotations.
 
 ### Move selected fic readings into a private account
 
@@ -238,12 +247,111 @@ backups or read JEX files.
 
 **Direct.** A [ChatGPT user](https://community.openai.com/t/conversation-rewound-after-editing-a-prompt-300-messages-disappeared-but-still-appear-in-search/1378627)
 found missing replies in search but opened an earlier conversation. Another participant
-found the final result only in an export. In Dialogue at `/studio/conversations`,
-[search across branches](../../conversations.md#find-an-exchange-across-branches) of
-an export with two identical titles and a repeated answer. Clear the date filter to include
-undated turns. Check the question just before the result.
+found the final result only in an export. In Dialogue at `/studio/conversations`, open an
+export with two identically titled chats and a repeated answer. Check **Import details**
+for skipped records. A single readable chat opens directly. Batch search needs both chats
+to load. Allow up to 8 MiB per source conversation and 2 MiB per converted record.
+
+[Search across branches](../../conversations.md#find-an-exchange-across-branches).
+Clear the date filter to include undated turns. Check the question just before the result.
 
 Choose **Select branch through → Preview on this device → Export JSON**.
 [Reopen the selection](../../products/personal/conversations.md#import-a-private-copy)
 on another device. Did it keep the intended answer without the other branch?
-A reply absent from the source file cannot be recovered here.
+A [writer reported](https://community.openai.com/t/data-export-regression-edited-writing-block-content-and-branch-ordering-metadata-missing-from-new-exports/1440692)
+that edits in a writing block could be missing from the conversation text.
+Compare the saved draft before quoting. Dialogue warns during selection and
+preview when a supported ChatGPT import skips supplied writing block text,
+even on another branch. The reviewed download omits both that text and the
+import warning. A reply absent from the source file cannot be recovered here.
+
+## Keep the missing context
+
+### Check which saved place lost its note
+
+**Direct.** A [traveller revisiting Taipei](https://karinka.hatenadiary.jp/entry/2023/09/23/152911)
+wanted the list of places in another app. A [Maps user](https://support.google.com/maps/thread/141023885?hl=en&msgid=150060773)
+got lists back but could no longer find their notes in Takeout. Keep an earlier private copy.
+From one [Saved CSV](https://www.routeconverter.com/formats/google-maps-saved-list/),
+take up to 200 rows starting under the header. Remove any description above it on a copy.
+
+Before the next trip, [compare by unique URL](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+Try [two cafés with the same name](../../../examples/opportunities/README.md#find-the-note-missing-from-a-new-file).
+A blank Note keeps the old Finding even on an unchanged row. An absent café is a separate check.
+Keep [csv-diff](https://github.com/simonw/csv-diff) if it is quicker. Stop on unstable keys.
+Neither tool can recover a note missing from both copies.
+
+### Keep a Telegram reply with the question it answered
+
+**Direct.** A [Telegram user](https://github.com/telegramdesktop/tdesktop/issues/28487)
+wanted messages in context during a huge export. For one permitted private conversation,
+use a small [single-chat JSON](https://core.telegram.org/import-export) with a top-level
+`messages` array. The account archive and the original download problem are outside this task.
+Open Dialogue as a visitor, check **Import details** and
+[review a text excerpt](../../products/personal/conversations.md#take-a-text-excerpt).
+
+Keep a ferry question and its reply. Omit a hotel message between them. In **Review TXT**,
+look for names and addresses before saving. Which sailing did they confirm?
+Next time, make the reply point to the omitted turn. Check the omission marker.
+Stop if anyone infers an answer from message order or learns the hotel.
+Keep [Telegram HTML](https://telegram.org/blog/export-and-more) for the full context.
+
+## Check the copy after a correction
+
+### Find a corrected highlight after a third export
+
+**Combine.** [A reader leaving Readwise and Reader](https://m.okjike.com/originalPosts/65b0f745a922aa28d0eed270)
+reports saving CNY 350 per year after archiving both. [Another edits notes
+during review](https://www.reddit.com/r/readwise/comments/1n3svs6/).
+[Readwise's Obsidian integration](https://docs.readwise.io/highlights/docs/exporting-highlights/obsidian)
+appends highlights and leaves previous exports alone. Try two
+[per-book Markdown files](https://docs.readwise.io/highlights/docs/exporting-highlights/markdown-csv)
+with similar quotations. In an unshared notebook you own,
+[import the folder](../../products/personal/knowledge.md#bring-a-markdown-folder-into-a-notebook)
+and save the transfer record.
+
+Correct one note at the source. Export separately with the same paths.
+In **Import folder → Check a transfer record**, compare with the saved page.
+Copy just the correction. Open the saved page, revise and save. Change the
+source again. **Check edited page** can lead back to the current private
+page after checking the earlier save and location. Check its title before
+opening the page and its history. Edited pages have no automatic comparison.
+If a managed link or a move prevents verification, use the outline.
+Keep [Meld](https://meldmerge.org/) for faster file comparisons or a one-time archive.
+
+### Reconstruct the first travel book after ordering the second
+
+**Combine.** A [Polarsteps traveller](https://www.reddit.com/r/Polarsteps/comments/1vg3bqj/photo_books/)
+considered splitting a long trip. [Reordering](https://support.polarsteps.com/hc/en-us/articles/32748981251090-Can-I-reorder-a-Travel-Book)
+uses the latest book. [Book edits](https://support.polarsteps.com/hc/en-us/articles/36644355370386-My-Travel-Book-doesn-t-reflect-the-changes-I-made-in-my-Trip)
+can differ from the trip. Before preparing volume two, record the approved
+selection from the preview. Use your own step codes in Source. For Harbour H1
+write “red then blue” in Finding. Give a later Harbour visit code H2.
+[Save the table](../../knowledge/research-table.md#keep-the-whole-table).
+
+Next year recreate the first volume by hand. Transcribe the proposed selection
+and [compare by step code](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
+Substitute H2 for H1 on purpose. Check the missing and new records. Restore H1
+with the pictures reversed and record “blue then red”. Only the text can
+reveal the swap. Inspect the preview before ordering. Keep screenshots if
+they work as quickly. Neither method restores a layout automatically.
+
+## Check what an old shelf meant
+
+### Recover a favourite after clearing out the print copy
+
+**Combine.** [A reader leaving Readee](https://note.com/pesca_shiz/n/n43604e9b05c0) paid for help with Notion
+and spent two days reconnecting a collection of over 2,000 items.
+[Another reader](https://hyprsnd191.hatenablog.com/entry/2026/03/16/172619) recovered one shelf but lost a second membership.
+Start with a [backup already saved](https://booklog.jp/hon/info/readee-import-guide). No Readee import is offered.
+
+In Library use [private labels](../../../apps/web/src/library/records.md#private-label-choices-on-a-subject)
+for two already tracked editions. Give both Keep and give only the print
+edition Best of 2024. Find it again after removing Keep from the print
+edition alone. Its favourite label must survive and the ebook must stay
+off the recommendation list. Check individual [copies](../../products/personal/library.md#record-something-you-have)
+separately. A label applies to the whole entry.
+
+Verify against the saved memberships. Never guess the parent of a repeated
+shelf name. Keep the [native backup](https://hyprsnd191.hatenablog.com/entry/2026/03/19/171756) or existing tags if they restore
+this second membership faster.

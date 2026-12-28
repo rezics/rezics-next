@@ -39,6 +39,40 @@ export function waveform(samples: Float32Array, left?: Float32Array) {
 
 const frequency = 48_000;
 
+export type Difference = { channel: number; frame: number };
+
+/** Compare decoded channels from frame zero. Playback can detach getChannelData views between turns. */
+export async function firstDifferences(a: AudioBuffer, b: AudioBuffer, signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (a.sampleRate !== frequency || b.sampleRate !== frequency) throw new RangeError();
+  if (a.numberOfChannels !== b.numberOfChannels) return 'layout' as const;
+  const common = Math.min(a.length, b.length);
+  const x = new Float32Array(16_384);
+  const y = new Float32Array(x.length);
+  const found: Difference[] = [];
+  let deadline = performance.now() + 4;
+  for (let channel = 0; channel < a.numberOfChannels; channel++) {
+    for (let offset = 0; offset < common; offset += x.length) {
+      if (performance.now() >= deadline) {
+        await new Promise<void>((resume) => window.setTimeout(resume, 0));
+        signal.throwIfAborted();
+        deadline = performance.now() + 4;
+      }
+      a.copyFromChannel(x, channel, offset);
+      b.copyFromChannel(y, channel, offset);
+      // The last copy can leave samples from the previous block beyond the common prefix.
+      const count = Math.min(common - offset, x.length);
+      let i = 0;
+      while (i < count && x[i] === y[i]) i++;
+      if (i < count) {
+        found.push({ channel, frame: offset + i });
+        break;
+      }
+    }
+  }
+  return found.sort((left, right) => left.frame - right.frame);
+}
+
 // An original four-second glass chime with alternating stereo accents and decaying overtones.
 export function chimeChannel(side: number) {
   const data = new Float32Array(4 * frequency);

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
@@ -12,6 +12,7 @@ import { csvCopy } from './csv-copy';
 import {
   applySheet,
   compareSheet,
+  retainedCsvRows,
   type Comparison,
   type Decisions,
   type KeyFields,
@@ -68,7 +69,7 @@ export function CsvReconcile({
   const words = csvCopy[getLocale()];
   const memo = sources && memoSheetCopy[getLocale()];
   const position = (index: number) =>
-    sources && memo ? memo.memo + ' ' + sources[index]!.number : 'CSV ' + (index + 1);
+    sources && memo ? memo.memo + ' ' + sources[index]!.number : labels.row + ' ' + (index + 1);
   const [choices, setChoices] = useState<Decisions>(() => new Map());
   const [editing, setEditing] = useState<{ index: number; visible: number[] }>();
   const [show, setShow] = useState(false);
@@ -79,6 +80,7 @@ export function CsvReconcile({
   const compare = () => compareSheet(table, drafts, fields, keyFields, copy, words.line);
   const { comparisons, absent, incomplete } = compare();
   const selected = comparisons.filter((item) => choices.has(item.index));
+  const retained = sources ? [] : retainedCsvRows(review ? selected : comparisons, drafts, fields);
   const additions = selected.filter((item) => !item.existing).length;
   const room = available(table);
   const blocked = (item: Comparison) => !!item.block || (!!sources && !item.existing && !room);
@@ -126,6 +128,19 @@ export function CsvReconcile({
     );
   }
 
+  const blankRows = retained.length > 0 && (
+    <ComparisonList label={labels.blankRows} rows={retained} hint={labels.blankRowsHint}>
+      {({ index, id, blanks }) => (
+        <li key={index} className="grid gap-x-3 gap-y-1 py-2 @xl:grid-cols-[9rem_1fr]">
+          <strong>
+            {position(index)} · #{id}
+          </strong>
+          <BlankColumns blanks={blanks} header={file.header} copy={copy} />
+        </li>
+      )}
+    </ComparisonList>
+  );
+
   return (
     <>
       <h3 className="scroll-mt-24 text-base font-semibold" ref={top} tabIndex={-1}>
@@ -143,7 +158,7 @@ export function CsvReconcile({
               </strong>
               <span className="text-muted-foreground">
                 {' '}
-                · CSV {field.index + 1}
+                · {labels.column} {field.index + 1}
                 {file.header[field.index] && (
                   <>
                     {' '}
@@ -174,6 +189,7 @@ export function CsvReconcile({
             {incomplete.length > 0 && (
               <TableOnly label={labels.incomplete} rows={incomplete} keyFields={keyFields} copy={copy} />
             )}
+            {blankRows}
             {!!same && (
               <label className="flex min-h-11 items-center gap-2">
                 <Checkbox
@@ -210,6 +226,7 @@ export function CsvReconcile({
           )}
           {words.room} · {room}
         </span>
+        {review && pages > 1 && blankRows}
       </div>
       {failed && <p role="alert">{memo?.bad ?? words.bad}</p>}
       <div className="divide-y divide-border border-y border-border">
@@ -225,6 +242,7 @@ export function CsvReconcile({
               source={sources?.[index]}
               header={file.header}
               canAdd={!sources || additions < room || choices.has(index)}
+              blanks={review ? retained.find((row) => row.index === index)?.blanks : undefined}
               chosen={choices.get(index) ?? []}
               choose={(columns) => {
                 const next = new Map(choices);
@@ -291,6 +309,37 @@ function TableOnly({
   keyFields: KeyFields;
   copy: TableCopy;
 }) {
+  return (
+    <ComparisonList label={label} rows={rows}>
+      {({ row, repeated }) => (
+        <li key={row.id} className="grid gap-x-3 gap-y-1 py-2 @xl:grid-cols-3">
+          <span className="font-semibold">
+            #{row.id} · <bdi>{row.title}</bdi>
+          </span>
+          {keyFields.map((field) => (
+            <span key={field.index}>
+              <span className="text-muted-foreground">{keyName(field, keyFields, copy)} · </span>
+              <Value value={cell(row, field.target)} />
+            </span>
+          ))}
+          {repeated && <span className="col-span-full">{matchCopy[getLocale()].ambiguous}</span>}
+        </li>
+      )}
+    </ComparisonList>
+  );
+}
+
+function ComparisonList<T>({
+  label,
+  rows,
+  hint,
+  children,
+}: {
+  label: string;
+  rows: T[];
+  hint?: string;
+  children: (row: T) => ReactNode;
+}) {
   const [page, setPage] = useState(1);
   const list = useRef<HTMLOListElement>(null);
   const pages = Math.ceil(rows.length / pageSize);
@@ -307,21 +356,9 @@ function TableOnly({
       </DialogTrigger>
       <DialogContent className="@container gap-3 sm:max-w-3xl">
         <DialogTitle>{title}</DialogTitle>
+        {hint && <p>{hint}</p>}
         <ol ref={list} tabIndex={-1} aria-label={label} className="scroll-mt-32 divide-y divide-border">
-          {rows.slice(start, start + pageSize).map(({ row, repeated }) => (
-            <li key={row.id} className="grid gap-x-3 gap-y-1 py-2 @xl:grid-cols-3">
-              <span className="font-semibold">
-                #{row.id} · <bdi>{row.title}</bdi>
-              </span>
-              {keyFields.map((field) => (
-                <span key={field.index}>
-                  <span className="text-muted-foreground">{keyName(field, keyFields, copy)} · </span>
-                  <Value value={cell(row, field.target)} />
-                </span>
-              ))}
-              {repeated && <span className="col-span-full">{matchCopy[getLocale()].ambiguous}</span>}
-            </li>
-          ))}
+          {rows.slice(start, start + pageSize).map(children)}
         </ol>
         {pages > 1 && (
           <CataloguePageNavigation
@@ -345,6 +382,29 @@ function TableOnly({
   );
 }
 
+function BlankColumns({ blanks, header, copy }: { blanks: Field[]; header: string[]; copy: TableCopy }) {
+  const labels = matchCopy[getLocale()];
+  return (
+    <div className="space-y-1">
+      {blanks.map((field) => (
+        <p key={field.index}>
+          <span className="text-muted-foreground">
+            {labels.column} {field.index + 1}
+            {header[field.index] && (
+              <>
+                {' '}
+                · <bdi>{header[field.index]}</bdi>
+              </>
+            )}
+          </span>
+          {' → '}
+          <bdi>{fieldName(field, copy)}</bdi>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function ComparisonRow({
   table,
   copy,
@@ -358,6 +418,7 @@ function ComparisonRow({
   header,
   canAdd,
   review,
+  blanks,
   chosen,
   choose,
   editing,
@@ -376,6 +437,7 @@ function ComparisonRow({
   header: string[];
   canAdd: boolean;
   review: boolean;
+  blanks: Field[] | undefined;
   chosen: readonly number[];
   choose: (columns: number[]) => void;
   editing: boolean;
@@ -559,6 +621,14 @@ function ComparisonRow({
             </div>
           );
         })
+      )}
+      {blanks && (
+        <div className="grid items-baseline gap-x-3 border-t border-border py-1 @xl:grid-cols-3">
+          <strong>{labels.keptFromTable}</strong>
+          <div className="@xl:col-span-2">
+            <BlankColumns blanks={blanks} header={header} copy={copy} />
+          </div>
+        </div>
       )}
     </article>
   );

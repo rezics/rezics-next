@@ -36,6 +36,7 @@ type Props = {
   savedSource?: SavedSource | undefined;
   imported?: {
     currentId: string | undefined;
+    sourceNotice?: string | undefined;
     match: number | undefined;
     passage?: ArchiveFocus['passage'];
     compare?: (index: number) => ReactNode;
@@ -293,6 +294,7 @@ export function SelectionForm({
       >
         <TranscriptReview
           visitor={visitor}
+          sourceNotice={imported?.sourceNotice}
           savedSource={savedSource}
           conversation={conversation}
           selection={selection}

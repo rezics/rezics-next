@@ -18,7 +18,8 @@ keep the whole manuscript on your computer.
 3. Choose **Save** to update the file or **Save As** to create a copy. Pick a new name
    for a copy. Save As leaves existing files alone.
 
-In a narrow window, open **File** for **New**, **Open**, **File links** and **Save As**.
+In a narrow window, open **File** for **New**, **Open**, **Compare with**,
+**File links** and **Save As**.
 **Save** stays on the toolbar.
 
 ## Write lists and tasks
@@ -262,6 +263,28 @@ Choose **New** or press **Ctrl+N** (**Command+N** on macOS). If you have unsaved
 changes, choose **Cancel** to keep editing or save them first. **Discard and Start New**
 leaves the file on disk alone and opens a blank **Untitled.md** in Source.
 You can’t undo back to the previous manuscript. The first **Save** asks for a new name.
+
+## Compare with an earlier file
+
+To check an author's rewrite, open the new manuscript first. Choose
+**Compare with → Choose earlier file** and select the previous UTF-8 `.md`
+or `.markdown` file up to 16 MiB. Check its folder in the picker if both
+versions have the same name. The editor uses your choice as the earlier version.
+
+- **Open draft** includes unsaved edits. **Earlier file** shows a read-only
+  snapshot. Press **Right** or **Left** to move between changes. Added and
+  removed passages describe what changed in the open draft.
+- **Go to draft** closes the comparison and moves to the changed line in
+  Source. For a removal, look at the gap before the next line or at the end.
+  **Back** returns to your previous position or preview. **Close** or **Esc**
+  leaves your position alone.
+- To read more context, choose **Full text**. Use **Show changes** to return
+  to the same change. If the [comparison limits](#design-and-limits) prevent
+  a list of changes, read the paged text and use **Find** after closing.
+
+Comparing files preserves both originals and your save destination. Choose
+the earlier file again to refresh it. If the draft changes during comparison,
+start again. A paused review of a save conflict keeps its own choices.
 
 ## When another program changed the file
 
@@ -515,7 +538,12 @@ Each proposal parses the original and proposed drafts in a worker and
 checks the expected positions and subheadings throughout the file.
 Applying checks the full source again. The same 16 MiB limit applies.
 
-[Compare](../../../apps/local-editor/src/manuscript-changes.ts) can separate
+[Compare with](../../../apps/local-editor/src/compare-file-dialog.tsx) uses the
+[read-only picker](../../../apps/local-editor/src/markdown-picker.tsx) and runs
+one direct comparison, preserving the original line endings and byte order mark.
+It drops the result on exit. A jump checks the open visit and draft text.
+
+[Save conflict comparison](../../../apps/local-editor/src/manuscript-changes.ts) can separate
 adjacent edits that a direct comparison would group. The desktop worker indexes
 up to three texts of 2,000,000 UTF-16 units and 80,000 lines each. It traces
 two paths from the saved text, each limited to 400 inserted or deleted lines

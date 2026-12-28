@@ -230,6 +230,17 @@ function mappedTranscript(
   return result;
 }
 
+export const skippedWritingBlocks =
+  'ChatGPT writing blocks were skipped. Check your saved draft before quoting a reply.';
+
+function hasWritingBlockText(blocks: unknown) {
+  const hasText = (block: unknown) => {
+    const content = record(block)?.content;
+    return typeof content === 'string' && /\S/.test(content);
+  };
+  return Array.isArray(blocks) ? blocks.some(hasText) : hasText(blocks);
+}
+
 function chatGpt(root: Row, mapping: Row, file?: ArchiveFile) {
   const chat = new Transcript('ChatGPT', label(root.title) ?? 'ChatGPT');
   return mappedTranscript(chat, mapping, root.current_node, (message, parent) => {
@@ -243,6 +254,7 @@ function chatGpt(root: Row, mapping: Row, file?: ArchiveFile) {
       (!message.channel || message.channel === 'final') &&
       (content?.content_type === 'text' || content?.content_type === 'multimodal_text')
     ) {
+      if (role === 'assistant' && hasWritingBlockText(metadata.writing_blocks)) chat.warn(skippedWritingBlocks);
       const text = partsText(content.parts, chat);
       const files = new Set<string>();
       for (const item of Array.isArray(metadata.attachments) ? metadata.attachments : []) {

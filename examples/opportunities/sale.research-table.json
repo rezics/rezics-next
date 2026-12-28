@@ -1,0 +1,134 @@
+{
+  "format": "rezics.research-table.v1",
+  "nextId": 5,
+  "rows": [
+    {
+      "id": 1,
+      "title": "Pair of mugs",
+      "source": "Tag 17",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "R7",
+        "p2": "1",
+        "p3": "Red",
+        "p4": 400
+      }
+    },
+    {
+      "id": 2,
+      "title": "Picnic basket",
+      "source": "Tag 18",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "R7",
+        "p2": "2",
+        "p3": "Blue",
+        "p4": 600
+      }
+    },
+    {
+      "id": 3,
+      "title": "Pair of mugs",
+      "source": "Tag 19",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "R8",
+        "p2": "1",
+        "p3": "Red",
+        "p4": 400
+      }
+    },
+    {
+      "id": 4,
+      "title": "Wooden puzzle",
+      "source": "Tag 20",
+      "finding": "",
+      "year": null,
+      "status": "queue",
+      "answers": {
+        "p1": "R8",
+        "p2": "2",
+        "p3": "Yellow",
+        "p4": 300
+      }
+    }
+  ],
+  "properties": [
+    {
+      "key": "p1",
+      "name": "Receipt",
+      "type": "text"
+    },
+    {
+      "key": "p2",
+      "name": "Line",
+      "type": "text"
+    },
+    {
+      "key": "p3",
+      "name": "Seller",
+      "type": "choice",
+      "options": [
+        "Red",
+        "Blue",
+        "Yellow"
+      ]
+    },
+    {
+      "key": "p4",
+      "name": "Amount (cents)",
+      "type": "count"
+    }
+  ],
+  "views": [
+    {
+      "name": "All receipts",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {},
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "p3"
+      }
+    },
+    {
+      "name": "Receipt R7",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p1": "R7"
+        },
+        "sort": "p2",
+        "descending": false,
+        "board": false,
+        "group": "p3"
+      }
+    },
+    {
+      "name": "Blue tags",
+      "view": {
+        "text": "",
+        "status": "",
+        "year": "",
+        "where": {
+          "p3": "Blue"
+        },
+        "sort": "p1",
+        "descending": false,
+        "board": false,
+        "group": "p3"
+      }
+    }
+  ]
+}

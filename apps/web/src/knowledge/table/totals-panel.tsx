@@ -79,6 +79,7 @@ export function TotalsPanel({
     known: words.known,
     missing: words.missing,
     repeated: m.knowledge_table_repeated_rows(),
+    different: words.different,
     sum: words.sum,
     low: m.library_insights_minimum(),
     high: m.library_insights_maximum(),
@@ -311,7 +312,7 @@ export function TotalsPanel({
             {measure?.type === 'text' && (
               <ChoiceField
                 wrap
-                label={labelsForMatch.second}
+                label={words.second}
                 items={[
                   { value: '', label: labelsForMatch.single },
                   ...eligible.map((p) => ({ value: p.key, label: measureLabel(p) })),
@@ -356,7 +357,9 @@ export function TotalsPanel({
                   {breakdown.map(({ value, cells }, g) => (
                     <tr
                       key={g}
-                      className="grid grid-cols-2 @min-[22rem]:grid-cols-3 items-end gap-x-2 py-3 first:bg-muted/50 @3xl:table-row"
+                      className={`grid grid-cols-2 items-end gap-x-2 py-3 first:bg-muted/50 @3xl:table-row ${
+                        second ? '@min-[29rem]:grid-cols-4' : '@min-[22rem]:grid-cols-3'
+                      }`}
                     >
                       <th scope="row" className="col-span-full py-1 text-start font-semibold @3xl:max-w-48 @3xl:py-3">
                         <bdi>{groupLabel(value)}</bdi>

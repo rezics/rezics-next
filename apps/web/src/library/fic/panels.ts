@@ -2,10 +2,11 @@ import type { FicDraft } from '@rezics/operations/fic';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ficQuery, type FicStart } from './address';
+import type { ReadingMatches } from './discovery';
 
 export type Section = 'today' | 'shelf' | 'find' | 'friends' | 'year';
 type Panel =
-  | { kind: 'item'; id: string }
+  | { kind: 'item'; id: string; notes?: ReadingMatches | undefined }
   | { kind: 'post'; id: string; version?: string | undefined; posted?: boolean }
   | { kind: 'new'; seed: Partial<FicDraft> }
   | { kind: 'ask' }

@@ -297,6 +297,12 @@ export const ParallelChapter: Story = {
   render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={parallelChapter} />,
 };
 
+const descriptions = prepareManuscript('descriptions');
+export const ReviewDescriptions: Story = {
+  name: 'Review two descriptions of the same drawing',
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={descriptions} />,
+};
+
 export const ConflictingChapter: Story = {
   name: 'Same title, conflicting edits',
   render: () => <ManuscriptPage scenario="conflict" />,

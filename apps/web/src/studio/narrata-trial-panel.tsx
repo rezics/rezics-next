@@ -59,6 +59,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   const [reporting, setReporting] = useState(false);
   const [open, setOpen] = useState(false);
   const [play, setPlay] = useState<TrialPlay>();
+  const [pendingAssumptions, setPendingAssumptions] = useState(false);
   const [audit, setAudit] = useState<DraftAudit>();
   const [, progress] = useReducer((n) => n + 1, 0);
   const [inspection, setInspection] = useState<Inspection>();
@@ -141,6 +142,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     setReporting(false);
     setOrigin(undefined);
     setInspection(undefined);
+    setPendingAssumptions(false);
     setPlay(next);
     if (!next.simulation && !listed(next)) paused.current = next;
   }
@@ -293,6 +295,8 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   useEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => {
+      // Editing an assumption retires an interrupted operation without taking focus from the input.
+      if (play?.simulation && !failure && panel.current?.querySelector('form:focus-within')) return;
       if (reporting && !play && reportReturn.current !== undefined) {
         const row = panel.current?.querySelector<HTMLButtonElement>('[data-report="' + reportReturn.current + '"]');
         reportReturn.current = undefined;
@@ -345,7 +349,6 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   const description = book?.overlay ? copy[book.overlay] + ' · ' + book.local.title : copy.session;
   const changed =
     play &&
-    !play.simulation &&
     (play.book.binding.local.body !== binding.local.body ||
       play.book.binding.outline.revision !== binding.outline.revision);
   return (
@@ -379,12 +382,13 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
         if (value || !binding.current()) return;
         const target = focus.current;
         focus.current = null;
+        if (target?.address.variantId && changed) return restore();
         if (target && editor.current && focusStoryBlock(editor.current, target.marker, target.address)) return;
         restore();
       }}
     >
       <div ref={panel} tabIndex={-1} data-private-writing className="grid min-w-0 scroll-mt-28 gap-3 py-1 outline-none">
-        {failure && (
+        {failure && !(play?.simulation && changed) && (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
             {failure.message}
             {failure.retry && (
@@ -520,6 +524,11 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
                   play={play}
                   busy={busy}
                   changed={!!changed}
+                  pendingAssumptions={pendingAssumptions}
+                  editAssumptions={() => {
+                    setPendingAssumptions(true);
+                    setFailure(undefined);
+                  }}
                   recorded={saved.some(({ key }) => key === activeRoute)}
                   choose={(ids) => run(async (signal) => show(await chooseTrial(play, ids, signal)))}
                   reset={(values) =>

@@ -129,13 +129,14 @@ export function FolderReview({
               </span>
             </label>
             <div className="ms-8">
-              {recovery?.findings.get(path) === 'changed' && (
+              {(recovery?.findings.get(path) === 'changed' || recovery?.edited.has(path)) && (
                 <Button
                   variant="outline"
                   className={knowledgeControl}
                   onClick={(event) => compare(path, event.currentTarget)}
                 >
-                  {m.knowledge_folder_compare()}
+                  {recovery.edited.has(path) ? m.knowledge_folder_check_edited() : m.knowledge_folder_compare()}
+                  <span className="sr-only"> · {path}</span>
                 </Button>
               )}
               {links.map(({ raw, target, ambiguous }, i) => (

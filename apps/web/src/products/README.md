@@ -45,7 +45,10 @@ content, switch to the wider search.
 
 - **Writing** includes New private note, Journal, Templates, notebooks, tables and drafts.
 - **Reading** takes you to books, saved passages and loans. For study cards,
-  open **Account bookmarks**, then choose **Study cards**. Start a
+  open **Account bookmarks**, then choose **Study cards**. **Review log**
+  finds this same entry. To keep a **fanfiction tracker** on your own,
+  choose **Fic → My shelf**. **Find fic** searches your earlier notes.
+  Start a
   [Reading plan](../library/collections/README.md#chapter-plans) from a work or a file.
   **Find a story for me** and **Routes and endings** share
   [Compare](../features/catalogue/subject-comparison/endings/README.md).
@@ -92,6 +95,10 @@ the receiving tool.
 
 - For `rezics-fic-link.json` from Connect, `rezics-fic.json` or a later part such as
   `rezics-fic-2.json`, go to **Fic → Import and export**. Check each part in Fic.
+- For a spreadsheet export, search for **TSV**, **semicolon** or its source.
+  Follow **Research table → Import rows**, set **Separator** before choosing the
+  file and [check the columns](../../../../docs/knowledge/research-table.md#bring-in-a-spreadsheet).
+  A `.tsv` name suggests this action. The reader still starts on **Comma**.
 - For `club.research-table.json` or another [starter](../../../../examples/opportunities/README.md),
   follow **Research table → Open table file**. The filename alone cannot validate a table.
 - For `rezics-unfinished-page.json`, open **New private note** in the same account.

@@ -4,12 +4,13 @@ import { rawBoundary, textSize } from './text-window.ts';
 
 type Props = {
   label: string;
+  fileName?: string;
   source: string | null;
   revealOnResize?: boolean;
   selection?: { from: number; to: number } | undefined;
 };
 
-export function WholeText({ label, source, selection, revealOnResize }: Props) {
+export function WholeText({ label, fileName, source, selection, revealOnResize }: Props) {
   const count = Math.ceil((source?.length ?? 0) / textSize);
   const [page, setPage] = useState(() => {
     if (!selection || !source) return 0;
@@ -61,7 +62,10 @@ export function WholeText({ label, source, selection, revealOnResize }: Props) {
   }
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-1" aria-label={label}>
-      <h3 className="font-semibold">{label}</h3>
+      <h3 className="font-semibold">
+        {label}
+        {fileName && <bdi title={fileName}>{fileName}</bdi>}
+      </h3>
       {source === null ? (
         <p>Text unavailable</p>
       ) : source === '' ? (

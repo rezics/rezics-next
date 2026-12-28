@@ -20,8 +20,10 @@ Give one version a personal label and save the reason. Add progress and a privat
 Keep a translation separate and start a new reading for a reread. Anyone sharing a browser
 profile can see its local records. Signing in opens a separate shelf.
 
-A [paid template](https://www.etsy.com/listing/4459780816/fanfiction-tracker-ao3-fanfictionnet)
-shows a competing offer. [Trace](https://www.tracefiction.com/) already tracks AO3 and
+[One Trace reviewer](https://apps.apple.com/us/app/trace-fanfiction-tracker/id6761776345?platform=iphone&see-all=reviews)
+reports choosing a year of private tracking. Another objected to learning
+the free limit late. [Compare personal retrieval first](../product-visits/fic.md#try-a-private-shelf-first).
+[Trace](https://www.tracefiction.com/) already tracks AO3 and
 FanFiction.net and offers [shared collections](https://www.tracefiction.com/terms).
 Find last month's recommendation in both tools and in a [simple log](../../../examples/opportunities/fic-log.research-table.json).
 If automatic tracking decides the choice, stop pitching manual entry. A public catalogue
@@ -30,20 +32,20 @@ listing can [upset the creator](https://www.reddit.com/r/FanFiction/comments/1bc
 ### Pass a recommendation around a small circle
 
 **Direct.** [A fan club runs separate polls for long and short works](https://www.reddit.com/r/HPharmony/comments/sfqy21).
-In [My groups](../../products/personal/fic.md#get-a-recommendation-at-the-right-time), choose
-a protected Realm and use invented works. Publish a request and a recommendation in your own
-words without a source link. Read the group name and who can see an answer. A mention is visible
-to the group. Personal ratings stay private. This audience can change with membership.
+Have managers [add the reader and confirm membership](../../products/community/realms.md#start-a-realm)
+in two protected Realms. Founders also need another manager to add them.
+In [My groups](../../products/personal/fic.md#get-a-recommendation-at-the-right-time), ask for
+an invented story. Recommend the same version in both groups without a link. Check who can
+see replies and mentions. Personal ratings stay private.
 
-Keep the same version from two groups. Ask a different host to continue the second round.
-Leave one group and try both links. The [reference](../../library/fic.md#what-stays-private)
-must check access again. The other discussion and the reader's own notes should survive.
-Use the [four-week comparison](../product-visits/fic.md). Count real exchanges separately from
-individual returns. Stop on unwanted exposure.
+Save the first recommendation privately. On the second choose **Save this recommendation →
+Match to a version on my shelf**. Select the first version and choose **Link to this version**.
+Have a reader with no other access leave one group. Reopen both [references](../../library/fic.md#what-stays-private).
+Only the remaining discussion should open. Check that private notes survived. Stop on unwanted exposure.
 
-[Fandom Shelf](https://fandomshelf.com/about) already advertises private libraries, recommendations
-and clubs. An assistant cannot supply the group's own history of trusted recommendations.
-The club may already have it in chat. If a pin works as well, keep it.
+Change hosts in the [four-week comparison](../product-visits/fic.md). Count exchanges separately
+from solo returns. [Fandom Shelf](https://fandomshelf.com/about) already offers clubs and
+recommendations. Keep a chat pin if it works as well.
 
 ### Return thanks to the author after a discussion
 
@@ -76,33 +78,32 @@ site automation or commercial outreach is needed for the trial.
 
 ### Count a year of reading across sites
 
-**Direct.** The [US Trace listing](https://apps.apple.com/us/app/trace-fanfiction-tracker/id6761776345)
-advertises a free tier through 100 stories and a US$24.99 annual subscription, including
-advanced statistics. That establishes an asking price.
-[WIP Inbox](https://wipinbox.com/) lists a year recap and CSV export on its free plan.
-Its $24 annual offer bundles custom shelves and notes. It uses forwarded subscription
-emails. Some readers may prefer to keep their inbox separate.
+**Direct.** [Trace](https://apps.apple.com/us/app/trace-fanfiction-tracker/id6761776345)
+lists 100 stories free and advanced statistics at US$24.99 annually.
+[WIP Inbox](https://wipinbox.com/) uses forwarded subscription emails. Its recap and CSV
+are free. Custom shelves and notes cost $24 annually.
 
-In [My year](../../../apps/web/src/library/fic/discovery/README.md#count-dated-finishes), finish
-the scan of the chosen Fic shelf. Include two versions from different sites, a cross-year
-reread and an undated finish. Correct missing dates before reviewing the totals to copy.
+Scan a Fic shelf spanning two sites in [My year](../../../apps/web/src/library/fic/discovery/README.md#count-dated-finishes).
+Undated finishes span all years, including covered stories. Only the first uncovered one
+gets a shortcut. For a covered version, open **My shelf** and choose **Show this time**
+when ready. Use **My readings → Correct this reading**. Leave uncertain dates blank.
+
 A [sample shelf](../../../apps/web/src/stories/lists/fic-discovery.stories.tsx) showed
-21 dated finishes across 19 entries with three rereads. A first reading can predate the year.
-[Try a smaller file](../../../examples/opportunities/README.md#rehearse-a-year-in-fic)
-in an empty profile. Both 2026 finishes of the original count as rereads.
-
-Only explicit records count. No site history is collected. Matching addresses never merge entries.
-The [Library summary](../../library/reported-year-summary.md) counts its own sessions.
-Reconcile the second month with a personal sheet. Stop if readers need automatic coverage
-or cannot explain a duplicate.
+21 dated finishes across 19 entries with three rereads. [Try the smaller file](../../../examples/opportunities/README.md#rehearse-a-year-in-fic)
+in an empty profile. The 2025 finish makes both 2026 finishes of the original rereads. Matching addresses
+never merge entries. The [Library summary](../../library/reported-year-summary.md) counts its own sessions.
+Compare month two with a personal sheet. Stop if readers need automatic tracking or cannot
+explain a duplicate.
 
 ### Hold a recommendation until the right chapter
 
 **Direct.** [An anime viewer](https://www.reddit.com/r/AO3/comments/qxuoke) finds manga spoilers
 among stories written before the episode they just watched. Instead of sorting by date, have
 a friend specify the edition and chapter in a [covered recommendation](../../products/personal/fic.md#get-a-recommendation-at-the-right-time).
-Finish episode eight, then chapter eight of that edition. Only the second matches.
-Choose whether to reveal the recommendation and, separately, its later remark.
+Save the recommendation. In **Update progress**, record episode eight of the adaptation,
+then chapter eight of the assigned edition. Only the second matches. **Peek once** lets
+the reader look early. Count a deliberate peek separately from a mistaken match.
+Opening the later remark takes a separate choice.
 
 Try a second story with two alternative routes. A route number alone does not place
 one before the other. Compare early disclosures and time to find the original exchange
@@ -127,12 +128,13 @@ or if entering the distinctions costs more time than it saves.
 **Combine.** [Fanfiction Companion](https://chromewebstore.google.com/detail/fanfiction-companion/kgkpgmoeljkpbijajogklomgkiijmije)
 advertises importing all open AO3 tabs to Notion. Try a reader who only wants one bookmark.
 In the development extension [Connect](../../products/applications/connect.md#take-a-story-link-to-fic),
-choose **Link for Fic**, check the whole public HTTPS address and download the link file.
-Queries and fragments are rejected. In Products, find `rezics-fic-link.json`, open Fic import
-and confirm the selected destination. Anyone with the file can see the address.
+choose **Link for Fic**. Check the public HTTPS address with its path, up to 2,048 characters.
+Queries and fragments are rejected. Switch tabs before **Download link file**. A different
+tab, window or address requires a fresh check. Anyone with the file can see the address.
 
-Switch to another tab before download. Check again before saving. The file carries neither
-chapter text nor a progress update. Time three returns against pasting a single address
+Choose **Open Fic import** and select `rezics-fic-link.json`. Only the address is filled in.
+Enter **My name for this fic** and check whether the save goes to this browser or your account.
+Time three returns against pasting a single address
 directly into [Fic](../../products/personal/fic.md#keep-a-story). Keep paste if it wins.
 Reject this handoff for unattended tracking.
 
@@ -140,53 +142,56 @@ Reject this handoff for unattended tracking.
 
 ### Host a bilingual readalong
 
-**Combine.** [Two readers of different languages](https://www.reddit.com/r/TheStoryGraph/comments/1f5w636)
-ask how to read together. A [WaniKani organizer's guide](https://community.wanikani.com/t/tips-for-running-a-wanikani-book-club/54622)
-shows the work behind a weekly schedule. [Lectura y Conciencia](https://www.lecturayconciencia.com/preguntas-frecuentes/)
-directs readers with a different edition to chapters and sections. That cheap alternative
-may already suffice. [One club](https://community.wanikani.com/t/%E3%81%82%E3%81%9A%E3%81%BE%E3%82%93%E3%81%8C%E5%A4%A7%E7%8E%8B-book-club-home-thread-%E3%83%BB-ongoing/76854)
-compared three- and four-volume editions. Matching month headings could save them
-from maintaining four page lists. A [Douban club](https://www.douban.com/group/topic/269099196/)
-revises the participation format on its return. [ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/)
-already lets a host map the stops by edition and export a schedule.
-[Bookclubs](https://bookclubs.com/bookclubber) lets free clubs schedule one upcoming meeting.
-Its Host plan offers multiple dates at US$60 a year. That price covers scheduling and
-other group features. Demand for edition matching remains open.
+**Combine.** [Two readers](https://www.reddit.com/r/TheStoryGraph/comments/1f5w636)
+want to read together across languages. [WaniKani hosts](https://community.wanikani.com/t/tips-for-running-a-wanikani-book-club/54622)
+schedule weekly readings across [different editions](https://community.wanikani.com/t/%E3%81%82%E3%81%9A%E3%81%BE%E3%82%93%E3%81%8C%E5%A4%A7%E7%8E%8B-book-club-home-thread-%E3%83%BB-ongoing/76854).
+[Shared chapter headings](https://www.lecturayconciencia.com/preguntas-frecuentes/) may suffice.
+A [Douban club](https://www.douban.com/group/topic/269099196/) revised its format on returning.
+[ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/) maps stops by edition.
+[Bookclubs](https://bookclubs.com/bookclubber) offers one upcoming meeting free or multiple dates
+with Host at US$60 yearly.
 
 [Compare contents](../../products/guides/books.md#compare-the-chapters-in-two-editions)
-and check the last scene in each copy. When one chapter becomes two,
-[select both parts](../../../apps/web/src/features/catalogue/README.md#following-a-split-chapter)
-on that side. For indexed chapters, use
-[Club assignment](../../products/personal/collections.md#plan-a-reading-club) to copy both
-stops into one public list entry or a group's [Realm schedule](../../products/community/realms.md#plan-a-reading-in-a-realm).
-Keep page references for a split chapter in the [club table](../../../examples/opportunities/club.research-table.json).
-Set two upcoming dates. Try one split chapter and move the second meeting.
-Count readers who reach the same scene without asking which page. Fail if the prompt or
-a public link exposes a private meeting.
+and verify the scene in both copies. For a split chapter,
+[select both indexed parts and their counterpart](../../../apps/web/src/features/catalogue/README.md#following-a-split-chapter).
+Choose **Review → Reading plan → All selected (3)**. The default pair omits one part.
+Check the order before
+[Club assignment](../../products/personal/collections.md#plan-a-reading-club) → **Copy text**.
+Add page numbers by hand to the copied line and [club table](../../../examples/opportunities/club.research-table.json).
+
+Have a manager set two [Realm meetings](../../products/community/realms.md#plan-a-reading-in-a-realm).
+Choose one edition per meeting. Fit both stops into **Reading assignment** within 300 characters.
+Move the second meeting. Count readers who find the right scene unaided. Stop if a prompt
+or public link exposes a private meeting.
 
 ### Prepare a question without sharing progress
 
 **Direct.** [StoryGraph](https://www.thestorygraph.com/) describes locking comments until the
-reader reaches a point. In REZICS [prepare for a meeting](../../products/personal/collections.md#prepare-for-a-meeting)
-from Reading dates. Save the question here, revisit the assignment and reveal the prompt
-when ready. A [public calendar copy](../../library/collections.md#a-calendar-for-selected-readings)
+reader reaches a point. In a public REZICS Collection, open the assigned entry under
+**Reading dates**. [Save a question](../../products/personal/collections.md#prepare-for-a-meeting)
+in **My progress and question**, revisit the assignment and reveal the prompt when ready.
+A Realm meeting can [link to the public entry](../../library/realm-clubs.md#connect-a-guide).
+Keep private meeting details out of that entry. A [public calendar copy](../../library/collections.md#a-calendar-for-selected-readings)
 leaves out the private preparation. [Account readings](../../library/collections.md#sync-selected-club-readings)
 sync by default when admitted. A guest save is visible to anyone using that browser.
 Signing in leaves those guest questions in place.
 
 Try copying one of two guest questions to its author's account. Stop if the other question
-comes along. Move a meeting after two readers have prepared. Can both recover their question
-and detect the move? Offer this to clubs comfortable with voluntary reveal. Hard progress
-locks require a different access model. A date cannot enforce one.
+comes along. Move a meeting after two readers have prepared. Update the Collection date
+and any linked Realm meeting separately. Can both readers recover their question and detect
+the move? Offer this only to clubs comfortable with voluntary reveal.
 
 ### Get loan copies back for the next meeting
 
-**Direct.** [Libib's lending desk](https://support.libib.com/libib/website/library/lending.html)
+**Direct.** [Libib's lending desk](https://support.libib.com/libib/website/lending.html)
 includes patron checkout. A host who owns the copies can use
-[Loans → Lent](../../library/loans.md#planning-a-reading-group) instead. Set a meeting cutoff,
-compare binding and borrower, extend only the agreed loan, then recheck undated loans.
+[Loans → Lent](../../library/loans.md#planning-a-reading-group). Enter the meeting day in
+**Due on or before**. Compare binding and borrower, then choose **Extend due date** on one
+agreed loan. Check the draft and submit. Choose **All dates** to see undated loans again.
+
 Take [due dates](../../library/loans.md#taking-due-dates-to-a-personal-calendar) to a personal
-calendar. For the second meeting, check that a late renewal disappeared from the original cutoff.
+calendar. Before the second meeting, reopen the original cutoff. A loan extended past that day
+should be gone from the results. Check its new date under **Loan details**.
 Decline the institutional use if staff need a shared patron system, holds or automatic reminders.
 
 ### Publish an order that revisits the same book
@@ -260,6 +265,9 @@ and [librarians distinguish duplicate copies](https://www.reddit.com/r/Libraries
 In [Check ISBN](../../products/personal/library.md#record-something-you-have), verify the binding,
 add another copy and mark its location. During a [shelf check](../../library/copies.md#check-a-shelf)
 match the copy identifier. Can a collector move the paperback without moving the lent hardback?
+On a complete miss, keep the scanner open and use **Add edition or release** in a new tab.
+[Check existing publications](../../library/copies.md#check-a-book-by-isbn) by title before proposing anything.
+The right edition might lack an ISBN. The link neither grants permission nor records a copy.
 [Libib's personal catalogue](https://www.libib.com/pricing) makes scanning alone a weak reason to pay.
 
 ### Read two translations in parallel
@@ -280,13 +288,15 @@ devices. The saved references still require access to both texts.
 
 **Direct.** A [reader wants to count rereads](https://www.reddit.com/r/TheStoryGraph/comments/1w7gu23).
 [Booklog](https://booklog.jp/hon/info/renew-dashboard-2026-07) already counts repeated
-readings in one month while listing the book once. Try that case with an undated finish.
-Open Reading Insights at `/library/insights`, choose the completion year and
-[review missing finish dates](../product-visits/missingfinish.md).
+readings in one month while listing the book once. Try a December reread recorded in January
+and an undated finish. At `/library/insights`, choose the year. **My reading** covers books.
+The **Reported completions** panel includes other media. Choose
+[Review missing finish dates · All years](../product-visits/missingfinish.md) and correct only
+the dates you know.
+
 A [year without a month](../../library/reading-insights.md#mounted-panel-contract)
-still counts for that year. Keep repeated sessions, distinct records and unknown dates
-separate. Ask the reader to explain why their December total differs from a shelf count.
-Check the [reported-year rules](../../library/reported-year-summary.md) before comparing apps.
+counts for that year alone. Ask why December's [reported finishes](../../library/reported-year-summary.md)
+can include the reread while the shelf shows January. Compare distinct books and readings separately.
 The value is correcting the record during the year. A once-a-year image alone is a weak subscription case.
 
 ### Keep a private score separate from a review
@@ -397,10 +407,10 @@ tag cannot rule out a theme. Use the source site's filters if completeness matte
 ### Choose the assigned translation among identical titles
 
 **Direct.** [Douban explains why one ISBN can return the wrong book](https://help.douban.com/tiaomu?app=4).
-Its [version list](https://book.douban.com/works/1007621) shows the problem a class
-can encounter. Start at the work's [Editions page](../../../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions).
-Filter by language, year, publisher and format where available. **Apply filters to next page**
-repeats that selection. Open the candidate and check the translator against the assignment.
+Its [editions of The Little Prince](https://book.douban.com/works/1142073) credit Ma Zhencheng
+and Zhou Kexi on different printings. On the [Editions page](../../../apps/web/src/features/catalogue/literary-reader/README.md#finding-and-comparing-editions),
+filter by language, year, publisher or format. **Apply filters to next page** keeps the filters.
+**More** clears them. Expand **Reading options** to check the translator.
 Before promising a reading link, check [what the entry lets the student read](../../catalogue/books.md).
 [Compare chapter lists](../../../apps/web/src/features/catalogue/README.md#comparing-edition-contents)
 where available. Missing catalogue entries do not prove an abridgement.
@@ -433,13 +443,20 @@ For a class that must follow all corrections, keep the teacher's live schedule.
 ### Keep a changed reading date on a family calendar
 
 **Gap.** A [parent coordinating two schools](https://www.reddit.com/r/ProductivityApps/comments/1wtdxjg/)
-wanted to stop typing the same dates into a calendar. In **Reading dates**, choose two
-meetings for one book. [Save the plan when downloading](../../library/collections.md#a-calendar-for-selected-readings).
-Import into a test calendar. Move only the second meeting.
-**Compare saved plan** can help the reader find the change.
+wanted to stop typing the same dates into a calendar. A [gcalcli user](https://github.com/insanum/gcalcli/issues/784)
+reported that a second import had duplicated or skipped a changed event.
 
-The external event is still old. [Review the existing calendar](../product-visits/calendarout.md)
-and replace only the affected occurrence by hand. Keep a live feed from the school
+Give two meetings for one chapter distinct **Chapter or section** labels,
+such as “Chapter 2 · A” and “Chapter 2 · B”. In **Reading dates**,
+[save the plan when downloading](../../library/collections.md#a-calendar-for-selected-readings).
+Move B alone. Use **Compare saved plan** before replacing the old plan.
+Share [B’s exact public entry](../../library/collections.md#share-a-public-occurrence)
+with the old and new dates. The host cannot tell who has already corrected
+an [imported event](../product-visits/calendarout.md). Have two members
+check one stale copy and one they corrected earlier. Edit only the stale one.
+Stop if A changes or B appears twice.
+
+Keep a live feed from the school
 when updates or cancellations must arrive automatically.
 [Outlook distinguishes an import from a subscription](https://support.microsoft.com/en-us/outlook/import-or-subscribe-to-a-calendar-in-outlook-com-or-outlook-on-the-web).
 The downloaded plan supplies no subscription.
@@ -462,14 +479,100 @@ A separately uploaded chapter also needs independent evidence of the relationshi
 ### Return to a paragraph inside a long offsite fic
 
 **Gap.** An [AO3 reader](https://www.reddit.com/r/AO3/comments/zzhc7o)
-kept losing their place in a single chapter of 75,000 words.
-[Connect](../../products/applications/connect.md#take-a-story-link-to-fic) can bring the
-work address into Fic. The chapter number alone gets this reader back to the beginning.
-A private cue in the reader's own words can help. Compare it with a browser tab
-that restores scroll position.
+kept losing their place in one 75,000-word chapter. A reply suggests a screenshot
+and Find. [Connect](../../products/applications/connect.md#take-a-story-link-to-fic) can bring
+the address into Fic. **Read on the original site** opens the saved address, which may
+lead to a landing page. The chapter number only records progress.
 
-Close the tab, change devices and try to recover the scene after an edit.
-[Progress in Fic](../../../apps/web/src/library/fic/README.md#read-privately)
-cannot return to an exact offsite paragraph. A hosted REZICS passage has its own
-address. Do not collect third-party page text or browsing activity to bridge this gap.
-Stop if manual cues are too slow.
+In [My shelf](../../../apps/web/src/library/fic/README.md#read-privately), open the version.
+Under **My readings**, choose **Start reading** or **Correct this reading**. Halfway through
+chapter one, leave **Fic chapter read through** blank. Save a **Private note** in your own
+words, like “Second visit to the pier, after the ferry leaves.” Fic cannot verify the paragraph.
+
+Try two invented stories with repeated scenes. Close the tab and edit one story.
+On another device, read the cue in the same account before visiting the site.
+Use [the date and number of each reading](#find-the-note-i-wrote-before-rereading-the-ending)
+to recover a private cue. Compare with a plain note and Find. Count wrong scenes and abandoned returns.
+Keep the simpler method if it works as well.
+
+## Return to a long catalogue
+
+### Find a chapter by number after losing your place
+
+**Direct.** A [reader of 极简阅读器](https://apps.apple.com/cn/app/id1660751056?platform=iphone&see-all=reviews)
+described scrolling through hundreds of chapters and later joining for a set of reading controls.
+Try a long indexed book in REZICS. Open [Contents → Chapter records → Go to chapter](../../../apps/web/src/books/reader/contents.md#chapters-and-online-reading),
+enter the number and check the title. A position can have several entries.
+Reading a text requires an accessible linked publication.
+
+In [The Lantern Ships](../../../apps/web/src/stories/book/works/the-lantern-ships.stories.tsx)
+find the last ferry at 1600. Next week paste the chapter label in the current
+interface language. In Chinese, try 第１６０１章. Choose the interlude among
+the two matches. Now try 1602. There is no entry. Stop on a wrong substitution or if Find in a full
+directory works just as well. Membership for the reading app gives no price for a shortcut.
+
+### Reorganize a shelf of imported comics
+
+**Gap.** A [buyer of 冰块阅读器](https://apps.apple.com/cn/app/id6740091263?platform=iphone&see-all=reviews)
+wanted to file existing volumes together and put two collections under a third.
+REZICS can [transfer entries between two manual lists](../../library/collection-editor.md#batch-removal-and-cross-collection-move)
+under one curator. A batch cannot move the files on a reader's device or nest their folders.
+
+For an existing reading order, sign in and open **My lists → Edit**. Check entries on one
+page. Choose **Review selected transfer**, the destination and the insertion point.
+After confirming, check notes and relative order. Repeat with six more volumes next week.
+Leave one of two identically titled extras behind. Include setup time. If the files are
+what matters, stay in the reader or [Files](https://support.apple.com/zh-cn/guide/iphone/iphab82e0798/ios).
+
+## Return to a particular reading
+
+### Find the note I wrote before rereading the ending
+
+**Direct.** [An AO3 reader](https://www.reddit.com/r/AO3/comments/1yu9g84/comment/19uq0tpricgg4/)
+keeps private reminders of scenes to reread. In [Fic](../../products/personal/fic.md#find-it-again),
+use an invented version you can already view. Under **My readings** save
+“pier after rain” on the first reading and again on the third, with
+different dates and guesses. Leave those words out of the title and version note.
+
+Later, use **Find fic**. Open the version once. Choose
+[Matching reading notes](../../../apps/web/src/library/fic/discovery/README.md#return-to-a-reading-note)
+and find the earlier guess by number and date. Correct it and search again.
+For a record you changed elsewhere, search afresh. A story still waiting
+for the original stays out of results. Browser-only notes stay in that profile.
+Compare with [a dated note in Keep](https://support.google.com/keep/answer/2888263?hl=en).
+Stop if readers cannot tell the readings apart. The original site's paragraph
+still requires a separate search.
+
+## Decide what a service receipt can answer
+
+### Check a charge after a book introduction went missing
+
+**Gated.** A [developer reported usage without visible output](https://community.openai.com/t/responses-api-empty-output-text-no-message-item-when-status-incomplete-due-to-max-output-tokens-reasoning-only-output/1373609/9).
+[Reasoning can use the output allowance](https://developers.openai.com/api/docs/guides/reasoning) before a visible reply.
+In a private installation already approved for [hosted AI](../product-visits/hosted-ai.md),
+a reader has requested a personalized introduction in Pick a book.
+Keep the quote ID. If the text disappears, follow **View Wallet history**
+and [inspect the matching entry](../../products/economy/wallet.md#check-a-hosted-ai-charge)
+under Hosted AI usage. Is it a completed charge or an unresolved hold?
+
+Check again tomorrow without placing another request. Leave the decision
+with the existing receipt if the reader can identify what needs review.
+The history cannot restore missing prose. This case grants no public access.
+
+## Decide which serial to resume
+
+### Recover a paused subscription read after chapters move
+
+**Direct.** [Readers rotate subscriptions](https://www.reddit.com/r/litrpg/comments/1v745lq/how_do_you_all_keep_track_of_a_series_read/)
+between writers. [An author moved 129 to 134 and 130 to 126](https://www.patreon.com/ravensdalestories/posts/chapter-numbers-159757644?l=ja-JP).
+A single offset would fail. In [Fic](../../products/personal/fic.md#find-it-again)
+record a chapter title, a short scene cue and where you were reading in
+a private note. Set that reading to Paused. Leave the publication state
+as you found it.
+
+Next month search **Find fic** for the service name and choose **Filters
+→ My reading status → Paused**. Try an earlier matching note on a version
+you later stopped. It should stay out. Open the right version and check
+the scene at the source before correcting progress. Pausing does not cancel
+an external subscription. Prefer a phone note or [MyFableVault](https://myfablevault.com/chapter-tracking)
+if they recover the next chapter with less work.

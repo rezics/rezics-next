@@ -470,7 +470,7 @@ also heard different results on headphones and a phone. Either report is a reaso
 check. A listening device, its settings or the export itself could change the result.
 
 In [Audio player](../../products/creation/assets.md#listen-for-a-missing-part-in-mono)
-loop the stereo transition and toggle **Listen in mono** as it repeats. Check a second export
+loop the transition and compare **Stereo** and **Mono** as it repeats. Check a second export
 in the other pane. In [four test notes](../../../apps/web/src/features/asset-tools/audio/README.md#listen-in-mono)
 only the last two cancel. The number of differing sample pairs cannot predict this.
 Compare with [Audacity's downmix](https://manual.audacityteam.org/man/tracks_menu_mix.html).
@@ -536,10 +536,351 @@ artist whether both lists already exist. Preparing them can take longer than che
 
 In the [twelve-file example](../../../examples/opportunities/README.md#check-an-illustration-delivery),
 [match Folder and Filename](../../knowledge/research-table.md#compare-a-revised-spreadsheet).
-Check both repeated names and expand **Absent from CSV**. Five complete pairs
+Check both repeated names and expand **Absent from file**. Five complete pairs
 are missing. One requested name is blank. Record only the zero size and ask
 for a replacement. Check it again when the next list arrives.
 
 Both sides must fit 200 rows each. Use UTF-8 CSV up to 3 MiB and byte counts
 through 999,999,999. Check the pictures separately for old revisions and duplicates
 under different names. Keep a folder checker when the artist starts from files.
+
+## Reuse a recording or an effect
+
+### Sing the same entrance with and without the guide
+
+**Direct.** The [Barbershop Harmony Society](https://www.barbershop.org/music/arrangements-and-learning-tracks/how-to-use-barbershop-learning-tracks)
+suggests removing an earbud. Its learning tracks put your part on the left.
+[Online Conductor](https://onlineconductor.com/pages/about) puts it on the right.
+On a permitted short recording, [loop the entrance](../../products/creation/assets.md#practise-one-part-of-a-split-recording)
+at normal speed. Listen to the guide through both ears, then switch to the
+other side and sing against the trio. Keep the timing and the gap between passes.
+Repeat with another song that reverses the sides. Stop if an earbud works as
+well. A voice present on both channels will remain audible.
+[PartPerfect](https://apps.apple.com/us/app/partperfect/id6759783879)
+also lets a singer adjust balance and record a take.
+
+### Give two teams the same sparkle in different colours
+
+**Direct.** [A game developer](https://www.reddit.com/r/gamedev/comments/nazvlv/)
+wants an emitter that exports a sprite sheet. One [¥800 effects pack](https://booth.pm/ja/items/9238243)
+reserves its four colour variants for RPG Maker MV sheets. In
+[Particle simulator](../../../apps/web/src/features/asset-tools/particles/README.md#interchange)
+pause, choose **Stardust** and save the preset. Export **Sprite sheet · 4×4 · 10 fps**.
+Change only **Style → Start** and **End** and export again. Both runs start at two
+seconds with the same seed. Ask another artist to add a third team next week.
+Have them load the preset, pause, then set the new colours. Editing resets
+the preview. The file alone omits playback position.
+Check the same moment in all three strips. Stop if the game needs custom particle
+shapes or a different grid. [Pixel FX Designer](https://codemanu.itch.io/particle-fx-designer)
+can import shapes.
+
+### Leave a released vocal loop out of the next search
+
+**Combine.** [A producer](https://www.reddit.com/r/WeAreTheMusicMakers/comments/n7cqfw/)
+keeps rediscovering used loops. [Sample Vault](https://docs.samplevault.ai/core-features/projects)
+can trace samples to Ableton Live sessions. For work across editors,
+[record the final source files](../../../packages/distribution/LOCAL.md#track-project-usage)
+with the repository commands `pins`, `capture --local` and `track` for each release.
+Refresh the index. Compare `find --kind audio --query vocal` with the same search
+plus `--unused`. A renamed copy disappears with the original. An altered render
+can remain. Only tracked files count. Listen before using one and check the licence
+separately. Keep a sampler's favourites if naming the files costs more than it saves.
+
+### Find the episodes that need another subtitle proof
+
+**Combine.** [LPSub](https://bbs.acgrip.com/thread-9396-1-1.html) reports different
+letter sizes at the same subtitle setting between versions 1.20 and 1.3x of a
+font family. A volunteer can use [Aegisub's collector](https://aegisub.org/docs/latest/fonts_collector/)
+and [pin the approved TTF or OTF files](../../../packages/distribution/LOCAL.md#track-project-usage)
+for each episode in the local repository tools. At the next correction, replace
+a font under its existing name and move a different file unchanged. In
+[`sync --full`](../../../packages/distribution/LOCAL.md#index-and-refresh)
+check the projects listed against the old bytes. Render an affected scene
+again. The report cannot tell which font a player installed or chose.
+Keep self-contained episode packs if those already reproduce each proof.
+
+## Check the files or edition behind a game
+
+### Check a fan translation against a game update
+
+**Direct.** [A Korean translator](https://steamcommunity.com/id/daybreak135/recommended/792300)
+explains why a patch stopped working after a game update.
+[A Japanese translator](https://steamcommunity.com/sharedfiles/filedetails/?id=3406803068)
+records the same problem on a different title. Before recommending a link,
+[open the precise release](../../catalogue/games.md#choose-a-release-for-a-language-or-patch).
+Under **Patches, language packs and other packages** compare two translations.
+Read **Also requires**. A single cited requirement and a single cited published
+version may settle the question. Try a newer translation aimed at an older
+build. An unknown result still needs the maintainer's advice. Keep a directory
+such as [Hanpe](https://hanpe.net/hanguls/all) if the evidence trails the
+announcements. Confirm installed versions and translated scenes separately.
+
+### Check a smaller model pack before delivery
+
+**Combine.** [CGTrader](https://help.cgtrader.com/hc/en-us/articles/21596874411281-No-missing-assets)
+expects all assets to be present. [Downtown City Kit](https://greanapple.itch.io/downtown-city-kit)
+uses a texture folder beside its models. Leave the master's folders intact.
+For each smaller edition [run intake](../../../packages/distribution/INTAKE.md#inspect-a-release)
+on the proposed delivery list in the repository. Include the model, buffers
+and just the textures the buyer will get. Omit one normal map from the list.
+Look for `missing` at its image pointer. Add the file and check the list again.
+Only supported references count, up to 64 files and 128 MiB per batch.
+Keep the [Khronos validator](https://github.com/KhronosGroup/glTF-Validator)
+on a clean export if the team has no use for the file and component records.
+
+### Keep the session open when a game starter exits
+
+**Direct.** [A strategy player](https://www.reddit.com/r/playnite/comments/1n0ss7r/)
+and [a mod user](https://www.reddit.com/r/playnite/comments/1lep6y9/) report losing
+playtime when a starter exits. For a linked local import on Windows x64, enable
+[Game Footprints](../../launcher/activity.md). Choose
+[Game session tracking → Track child processes](../../launcher/local-game.md#when-another-program-starts-the-game).
+Save near the end and check when the session and backup finish. A helper that
+stays open can extend the clock. On another evening hand off to a running
+client with **Confirm manually**. This defers backup and skips measured time.
+The choice lasts on this game page. Keep [Playnite](https://playnite.link/)
+if [tracking by process name](https://api.playnite.link/docs/manual/library/games/gameActions.html#tracking-mode)
+already works. These are proposed checks on a suitable build.
+
+### Check the installed store before buying an expansion
+
+**Combine.** [A player](https://www.reddit.com/r/DestinyTheGame/comments/1dc7snx/)
+has expansions across stores and little space. [Bungie](https://help.bungie.net/hc/en-us/articles/360049498031-Destiny-2-Cross-Save-Guide)
+explains what cross save leaves behind. On a connected device allowed to read
+private copies and game Subjects, open
+[Library sources → Games I own](../../launcher/library-sources.md#games-i-own).
+Choose **Owned on Steam → Installed only → Any source**, then **Steam**.
+If the only installation linked to the same base game is from Epic,
+the game appears only in the first view. Check later pages. Verify expansion
+rights at the store separately. Repeat after changing machines. Keep
+[DuplicateHider](https://github.com/felixkmh/DuplicateHider) if it already
+shows the right copy before checkout.
+
+## Before a demo or a store update
+
+### Decide which fixes to announce after a retest
+
+**Combine.** [Studio Élan](https://vnstudioelan.itch.io/upwards-rain/devlog/982700/101-onwards-rain-patch-notes)
+separates text box fixes from unresolved audio problems. A [studio hiring testers](https://itch.io/t/6794415/paid-4-6hr-usd-qa-tester-playtester-anime-raising-sim-vn-part-time-long-term)
+asks about regression work. In a Research table for build B keep each public
+title, issue ID in Source and build and result as text. Start with blank
+results. [Match the return](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by ID and build. Skip incoming titles. Try a blank result, two conflicting
+rows and a pass from build A. Leave all three issues open. Check evidence
+outside the table. [Export only confirmed fix titles](../../knowledge/research-table.md#send-selected-columns)
+to the editor. Recheck after a new delivery. Stop on any false claim,
+spoiler or extra work over [the usual rerun](https://support.testrail.com/hc/en-us/articles/16081372340628-Rerunning-test-cases).
+
+### Keep the ending artwork out of a game demo
+
+**Direct.** [A studio](https://itch.io/post/10283062) removed an unintended
+chapter from a build. [A Japanese developer](https://note.com/rakushi/n/n39b862844472)
+hired help with Steam submission. For a loose-file delivery
+[index two folders](../../../packages/distribution/LOCAL.md#index-and-refresh)
+as `full` and `demo` with the local Bun tools. Keep the index outside both.
+[Pin the withheld PNGs](../../../packages/distribution/LOCAL.md#track-project-usage)
+and track them as project `later`. Run
+`find --library "$INDEX" --source demo --used-by later`. A renamed copy matches.
+A different file with the original name stays out. Remove the copy from staging,
+refresh the demo and repeat. Check skipped files. Archives and altered images
+need another method. Use [Ren'Py exclusions](https://www.renpy.org/doc/html/build.html)
+when paths suffice. This check cannot establish what players can reach.
+
+### Decide which translated store claims need another review
+
+**Combine.** [Celestial Crowns](https://harlevin.itch.io/celestial-crowns/devlog/552069/june-27-update)
+announced partial voice acting. [A developer](https://www.reddit.com/r/gamedev/comments/t3bbs4/steam_store_page_translation_question/)
+paid for store translations even for a largely textless game. For a small
+commission [pin one passage](../../knowledge/research-table.md#check-the-source-of-a-finding)
+of a saved private brief to each Research table record. Match returns by
+phrase ID and locale. Change full voicing to partial in the brief. Keep
+playtime unchanged in another paragraph. [Review sources](../../knowledge/research-table.md#review-sources-across-records)
+across both languages. A newer document can affect both citations.
+Identify just the two voice claims for the next commission. Recheck
+after a second revision. Keep [Crowdin](https://support.crowdin.com/file-management/)
+if it already handles the changes. Approval and store edits stay with the team.
+
+## Before pressing a compilation
+
+### Check the master and booklet against separate replies
+
+**Direct.** [Fuji paid ¥7,000](https://note.com/fujigoko_7732/n/n79d40bf63f9e)
+to correct a jacket after printing. A [second organizer](https://note.com/yukue_records/n/nc05302932dbc)
+recommends checking lyrics with each contributor. Try the
+[seven-song example](../../../examples/opportunities/README.md#check-which-version-a-contributor-confirmed).
+In a Research table keep separate rows for each master and booklet entry.
+Record the version due and the version named in the latest explicit reply.
+
+In **Totals**, group by Item and [compare the two fields](../../knowledge/research-table.md#compare-two-fields-in-each-record).
+All fourteen replies are in. Only the seventh master has changed. After a new reply,
+revise just the booklet credit. Reopen the table and identify which confirmation is now stale.
+Read the actual reply before sending anything. Stop on a missed correction or if two
+filled cells and [EXACT](https://support.google.com/docs/answer/3094073) in the usual sheet work as well.
+
+## Carry a decision into a new release or visit
+
+### Recheck one of two identical terms after a translation update
+
+**Direct.** [零协会's volunteers](https://www.zeroasso.top/docs/community/workflow-translation/)
+reconsider names between announcement and release. Their [ParaTranz guide](https://www.zeroasso.top/docs/translate/Par/)
+shows a Korean term matching the wrong name. A [player](https://github.com/LocalizeLimbusCompany/LocalizeLimbusCompany/issues/508)
+asked about retaining an earlier game's translation alongside a later one.
+
+For an existing private list of disputed names, put a stable string ID in Source,
+original text in Title, translation in a text property and your reason in Finding.
+[Compare a revised CSV](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+by Source alone. Skip Finding. Reorder two identical originals with different meanings.
+Change one translation, then change its original in the next release. Can you retrieve
+the right reason both times? Keep team decisions in ParaTranz. Stop without stable IDs,
+over 200 entries or if [a spreadsheet](https://note.com/allgames_kari/n/n1fc620810daf)
+catches both as quickly.
+
+Already writing a glossary in a saved Blocks note? Recheck the same two
+terms under [Import glossary → Rows with entry IDs](../../../packages/editor/README.md#recheck-glossary-entries-in-notes).
+Paste the tab-separated ID, original and translation. Include a reading before
+the translation if needed. See which line differs from the current draft.
+Inspect reformatted entries by hand. Only new IDs can be added.
+Use at most 100 entries and 32 KiB per paste.
+
+### Find the artist behind an unmarked print
+
+**Direct.** An [Anime Expo visitor](https://www.reddit.com/r/animeexpo/comments/1unpc9q/)
+wanted to follow an artist after a one-day visit. An [Anime NYC buyer](https://www.reddit.com/r/AnimeNYC/comments/1f29orw/comment/ln6xzzu/)
+made a guess from two prints and [found a booth photo](https://www.reddit.com/r/AnimeNYC/comments/1f29orw/comment/ln6ysc3/)
+to check it.
+
+At the table in [signed-out Notes](../../products/personal/knowledge.md#try-notes-before-signing-in),
+write a visual detail, the public handle and how you checked it. Choose **Keep in this browser**.
+Wait for **Saved in this browser**. Next week shuffle the cards. Search **This browser** on the same
+trusted profile for two station prints. Who drew the red umbrella? Leave the green one unconfirmed.
+Repeat at the next fair. Stop on a false credit or if
+[captioning permitted photos](https://support.apple.com/en-us/guide/iphone/iph0edb9c18f/ios) is as quick.
+
+### Check whether one actor can voice two recurring roles
+
+**Combine.** [Dubbing director Yova Turnes](https://www.doblajevideojuegos.es/blog/entrevista-a-yova-turnes-director-de-doblajevideojuegos-en-la-revista-fase-extra/)
+describes keeping one actor's roles apart in a scene. [André Rinaldi](https://www.wdnbr.com/2023/06/as-dificuldades-da-direcao-para-dublagem.html)
+reads ahead in manga while waiting for episodes.
+
+Before later scripts arrive, open an indexed source edition with chapter appearances.
+In [Contents → Character trail](../../products/personal/collections.md#follow-one-or-two-characters),
+pick two roles and **Find shared chapters**. Check **Evidence** for both.
+Read the scenes in an authorized copy. A cast list alone cannot resolve this.
+
+Next round compare a pair who exchange lines and another who share a chapter but never meet.
+Check the actual script for changes. Stop if missing appearances hide a meeting or
+[ScreenWeaver's free grid](https://www.screenweaver.ai/es/tools/french-scene-breakdown)
+and ordinary search answer as quickly.
+
+### Find the shot still missing at a place already visited
+
+**Direct.** [A fan returning to Uji](https://tabi-log.blog.jp/archives/32243853.html)
+for retakes identified one shrine in episodes 1 and 9. [Another visitor](https://note.com/cinema__jack/n/n3e9ab01bae75)
+chose stops by favourite episode. With permission, draw a [Post map](../../products/community/boards.md#map-a-scene)
+with separate pins for the fireworks and the walk to the bridge. Link each to its episode.
+With [Search access](../../../apps/web/src/search/header.md#choosing-a-subject), select both readable
+episodes under **Subjects (optional)** on the public opening. Pins alone cannot index the post there.
+
+Signed in, mark only the fireworks **Visited**. Next week in the same browser use
+[Linked subjects](../../products/community/realms.md#find-a-discussion-by-subject)
+to return through episode 9. In the same revision and playthrough
+[hide visited pins](../../../apps/web/src/threads/subject-boards/maps.md#reading).
+Check the remaining shot. Keep [the existing guide](https://kbas.ifdef.jp/burari_eupho2.html)
+if it is as quick. Stop if camera alignment matters.
+
+### Catch last week's link behind the correct podcast title
+
+**Combine.** [A Japanese host](https://listen.style/p/e8dv4kcw/lsgh4gd9) recalls
+address and link errors. [A producer](https://www.reddit.com/r/podcasting/comments/1wu6rv3/podcasters_who_publish_regularly_what_actually/)
+copies links to four or five earlier episodes into a cohost's document.
+Try two language editions. Prepare only approved links in
+[visitor Notes](../../products/personal/knowledge.md#keep-a-file-instead).
+Choose **Keep a copy → REZICS document JSON**. Check each label and address.
+Choose **Include link destinations**.
+
+A signed-in cohost with memo creation access can [inspect that file](../../../apps/web/src/knowledge/memo-import.md)
+before saving. Check the same option again. Ordinary saved memo exports lose those destinations.
+Next week, point the correct English label to last week's recording.
+Keep [Copy as Markdown](https://support.google.com/docs/answer/12014036?hl=en)
+if the extra handoff saves no corrections. Check the actual host separately.
+
+## Put physical games back in order
+
+### Count reprints when a card back changes
+
+**Combine.** [Another Gate’s designers](https://note.com/anothergatetcg/n/n7792ea3650db#16a0f889-054b-467a-8382-53c558f20393) reported around twenty
+cards to revise. [A designer](https://www.reddit.com/r/BoardgameDesign/comments/1r145ip/comment/o4xqyg0/) gives identical copies one code.
+In [Research table](../../knowledge/research-table.md#compare-a-revised-spreadsheet)
+start with the last physically checked deck. Use Source for the design code.
+Record front, back and number of copies. Two cards called Ferry have
+codes `007` and `7`. Print two of the former and one of the latter.
+
+Next time change the back of `007` and increase `7` to two. Compare by
+Source. Two changes mean **three** double-sided prints. Check the unchanged
+quantity of `007` in **Edit record**. Verify sleeves before applying. Applying
+early hides a missed replacement on the next import. Keep layout and proofing
+in the design tool. Stop if [selective printing](https://decklab.ai/blog/reprint-only-the-cards-that-changed) handles both edits.
+
+### Reset one game box for a second campaign
+
+**Combine.** [Players have bought a second box](https://www.reddit.com/r/Gloomhaven/comments/1iuheni/comment/mfjuj6w/) to avoid repeated
+sorting. [Others like the shortage](https://www.reddit.com/r/Gloomhaven/comments/1socfjn/comment/ogs7yhl/) when a party holds the cards.
+Try this only for independent campaigns. Number each piece. Record the
+intended location for each campaign and a third text field for its last
+observed location. In [Totals](../../knowledge/research-table.md#compare-two-fields-in-each-record)
+compare Packed against B. Move the salve from Rin to Shop and find
+the rope whose location is blank.
+
+Ivo then buys the salve and packs the rope by mistake. Compare Packed
+against A. Give the salve to Rin and put the rope back. Comparing A
+and B alone misses the rope. Stop if numbered bags work as well or if
+maintaining the locations would mean duplicating the whole campaign.
+
+## Choose a recording to keep
+
+### Choose a source for each dropout on an audio tape
+
+**Combine.** [Collectors](https://taperssection.com/index.php?topic=166344.0)
+replay and splice damaged passages. [Two transfers](https://taperssection.com/index.php?topic=195058.0)
+can repeat an earlier fault perfectly. In the [local Audio player](../../products/creation/assets.md#repeat-a-phrase)
+open two permitted excerpts of at most five minutes and 32 MiB each.
+Find a distinct sound before the break and loop each rendition at 1×.
+
+Try a missing note in A, a deletion in B and a later silence in both.
+Use B for the first, A for the second and neither for the third.
+Find the next landmark afresh after a skip. A single time offset could
+select background noise. Keep the full sources. Compare with [region
+labels](https://manual.audacityteam.org/man/label_tracks.html) on a second pair. Stop if anyone accepts a shared dropout or
+if the editor alone is faster. REZICS does not repair the recording.
+
+### Check whether a blind audition still uses the chosen take
+
+**Direct.** [Trombonist Douglas Yeo](https://yeodoug.com/resources/audition_tape/auditiontape.html) describes returning days later to
+choose recordings. [A 2026 horn audition](https://mail.desmoinesmetroopera.org/documents/cms/docs/Orchestra/2026-Orchestra-Auditions/DMMO-2026-Section-Third-Horn-Audition-Packet.pdf#page=7) excluded identifying MP3
+metadata. Before changing a tag, keep the chosen take. Open it in A and
+the returned file in B using [Compare two audio exports](../../products/creation/assets.md#compare-two-audio-exports).
+Use aligned excerpts in the same layout within the local limits.
+
+After a rehearsal, substitute a same-length retake under the same
+filename. Inspect the first difference on each channel, including
+a change beyond the selected interval. Listen to both. Equal decoded
+samples at 48 kHz do not establish that the identifying tag is gone.
+Inspect the final file in [Kid3](https://kid3.kde.org/). Use the original editor if it
+checks the return faster or if the files require alignment.
+
+## Check the state left by an upgrade
+
+### Rehearse a rollback after a game changes names
+
+**Combine.** A [Keeper’s Toll developer](https://steamcommunity.com/app/2002220/discussions/0/6929409304782632990/)
+traced lost progress to an older Soul Survivors folder on a second PC.
+A fresh start had missed it. In an isolated test installation, [choose
+a dedicated save folder](../../launcher/local-game.md#locate-a-moved-game).
+With the game closed, back up the old state. After an upgrade leaves
+new progress, preview and restore the old state on that disposable copy.
+
+On the current receipt, [preview the replaced saves](../../launcher/saves.md#review-the-saves-replaced-by-a-restore).
+Distinguish what this return displaced from another similar backup.
+Verify progress in the game. Repeat with a new build. Do not use a live
+player save. Stop on any wrong target or if [Ludusavi](https://github.com/mtkennerly/ludusavi/blob/master/docs/help/redirects.md)
+and named copies suffice. An unrecorded overwrite is outside this trial.

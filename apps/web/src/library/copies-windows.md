@@ -1,9 +1,24 @@
 # Copy inventory windows
 
-The inventory keeps label lookup beside the results. Filters open for applied predicates or unavailable
-choices. Closing them keeps the applied scope and reset link visible. The native GET keeps the edition
-and resets the cursor. Location matching preserves exact text, including an empty string, separately from
-an unassigned location. Private locations and their cursors stay out of Subject return links.
+The inventory keeps Copy ID lookup beside the results. **Filters** opens on a failed read or unavailable
+choices. The current scope and reset link stay visible with the controls closed. **Work or edition** uses
+the [catalogue picker](copy-edition-picker.tsx). Only a chosen Subject ID enters the inventory GET. Use the
+current inventory’s matching summary or keep the applied ID alone when the title is unavailable. Never
+restore an old suggestion or ask for a second preview to label the applied filter.
+
+Reject malformed references locally. Reserve the 64-character warning for long titles.
+**Search all matches** can split namesakes across pages. Show the full ID even on a
+single-row page and keep it on the selected row until the filters are applied.
+Use the [picker’s selection context](../../../../packages/ui/docs/identity.md#entity-picker)
+for display only. Compact suggestions still compare their visible peers.
+
+Applying filters starts on page one. **All copies** clears the Subject, keeping the other filters.
+**Reset copy filters** does the reverse. Location matching preserves exact text, including an empty
+string, separately from an unassigned location. Private locations and their cursors stay out of Subject
+return links. In [Two releases on the same shelf](../stories/library/copies/library-copies.stories.tsx)
+choose the European release. The first [platform window](../../../../services/kernel/src/library/cost-copies.md#copy-inventory-by-native-kind-and-status)
+contains 100 other records. **More** reaches the owner's copy. Each move costs the same one bounded
+read as before. No browser scan or automatic page refill answers the filter.
 
 Compare location and notes beside [current loan status](loans-reading.md) to distinguish holdings of
 the same edition. Short ID endings distinguish rows unless they collide on the current page. In that case

@@ -15,7 +15,9 @@ Open **Lists** at `/collections`. Browse public Collections, sort by **Most foll
 or entry link. The curator may have included the same book twice. **Find this entry in the Collection**
 shows the entries near the one you opened. Choose a nearby entry to read its full note.
 
-Open a work and use **Back to collection** or browser Back. If the curator moved the entry, use
+Open a work and use **Back to collection** or browser Back. If you started from an entry link
+and changed language on the work, **Back to collection** opens that entry in the new interface
+language. The curator’s note keeps its original wording. If the curator moved the entry, use
 **Find this entry in the Collection** again. If a link no longer opens, check with the curator or
 return to public Collections.
 

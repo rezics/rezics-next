@@ -10,6 +10,8 @@ import {
   exactCopyStoryRead,
   holdingPlatforms,
   platformCopies,
+  regionalCopies,
+  regionalReleases,
   setCopiesStoryMode,
   type CopiesStoryMode,
 } from '../../../kernel/fake/copies-page-stories';
@@ -44,12 +46,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function prepareInventory(mode: CopiesStoryMode) {
+function prepareInventory(mode: CopiesStoryMode, inventory?: Parameters<typeof setCopiesStoryMode>[1]) {
   const release = prepareStoryServerRequests();
   const books = mode.startsWith('scan')
     ? prepareBookShowcase(mode === 'scan-compare' ? 'isbn-comparison' : 'rich')
     : undefined;
-  setCopiesStoryMode(mode);
+  setCopiesStoryMode(mode, inventory);
   setLoansStoryMode(
     mode === 'many' || mode.startsWith('scan') || (mode.startsWith('walk') && mode !== 'walk-morning')
       ? 'inventory'
@@ -93,6 +95,18 @@ async function closeHistory(scope: HTMLElement) {
 // Scan 9784991000027, then 9784991000010. In Compare the second binding shares the first ISBN.
 export const CheckIsbn: Story = { render: () => <CopiesStory mode="scan" /> };
 export const SharedIsbn: Story = { render: () => <CopiesStory mode="scan-compare" /> };
+// The publication editor's ISBN handoff starts with this same number. Try 9784991000034 for an incomplete read.
+export const UnlistedIsbn: Story = {
+  render: () => <CopiesStory mode="scan-compare" />,
+  async play(context) {
+    await ready(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_scan_check() }));
+    const input = await canvas.findByRole('textbox', { name: m.library_scan_input() });
+    await userEvent.type(input, '0-15-601219-7{Enter}');
+    await canvas.findByText(m.cite_intake_none());
+  },
+};
 export const InterruptedIsbn: Story = { render: () => <CopiesStory mode="scan-retry" /> };
 export const PagedIsbn: Story = { render: () => <CopiesStory mode="scan-pages" /> };
 
@@ -169,30 +183,37 @@ const otherViewer = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
 
 const otherArcade = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000828', name: holdingPlatforms[0].name };
 
-function preparePlatformInventory() {
-  const release = prepareInventory('platforms');
+function preparePlatformInventory(regional = false) {
+  const release = prepareInventory('platforms', regional ? regionalCopies() : undefined);
   const original = globalThis.fetch;
   globalThis.fetch = (async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), globalThis.location.href);
-    if (
-      url.pathname !== '/api/search/suggestions' ||
-      url.searchParams.get('filter') !== JSON.stringify({ type: { in: ['rezics:Platform'] } })
-    )
-      return original(input, init);
+    if (url.pathname !== '/api/search/suggestions') return original(input, init);
+    const platform = url.searchParams.get('filter') === JSON.stringify({ type: { in: ['rezics:Platform'] } });
+    if (!platform && url.searchParams.get('picker') !== 'subject') return original(input, init);
     const query = url.searchParams.get('q')?.toLowerCase() ?? '';
+    const options = platform
+      ? [...holdingPlatforms, otherArcade].map(({ id, name }) => ({ id, type: 'rezics:Platform', label: name }))
+      : regional
+        ? regionalReleases
+        : platformCopies.map(({ subject }) => subject).slice(0, 2);
+    const matches = options.filter(({ label }) => label.toLowerCase().includes(query));
+    const paged = regional && !platform && url.searchParams.has('page');
+    const offset = url.searchParams.has('cursor') ? 1 : 0;
     return Response.json({
-      subjects: [...holdingPlatforms, otherArcade]
-        .filter(({ name }) => name.toLowerCase().includes(query))
-        .map(({ id, name }) => ({
-          id,
-          type: 'rezics:Platform',
-          labels: { en: name },
-          aliases: {},
-          descriptions: {},
-          summary: null,
-          facts: {},
-        })),
-      types: { 'rezics:Platform': { en: 'Platform' } },
+      subjects: (paged ? matches.slice(offset, offset + 1) : matches).map(({ id, type, label }) => ({
+        id,
+        type,
+        labels: { en: label },
+        summary: null,
+      })),
+      types: {
+        'rezics:Platform': { en: 'Platform' },
+        'wd:Q20631656': { en: 'Video game release' },
+        'schema:VideoGame': { en: 'Video game' },
+        'schema:Book': { en: 'Book' },
+      },
+      next: paged && !offset && matches.length > 1 ? 'second-release' : null,
     });
   }) as typeof fetch;
   return () => {
@@ -200,6 +221,40 @@ function preparePlatformInventory() {
     release();
   };
 }
+
+function prepareRegionalInventory() {
+  return preparePlatformInventory(true);
+}
+
+// Search for Signals. The European copy is on the next platform page, behind the two Japanese copies.
+export const RegionalEditions: Story = {
+  name: 'Two releases on the same shelf',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={
+        pagePaths['library-copies'] +
+        '?platformId=' +
+        holdingPlatforms[0].id +
+        '&kind=physical&status=owned&location=Window%20shelf'
+      }
+      prepareFixture={prepareRegionalInventory}
+    />
+  ),
+};
+
+export const UnavailableEdition: Story = {
+  name: 'Shelf link to an unavailable edition',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-copies'] + '?subjectId=0192f3a0-6c1e-7b2a-9d4e-000000000839&location=Window%20shelf'}
+      prepareFixture={prepareRegionalInventory}
+    />
+  ),
+};
 
 function PlatformInventoryStory({ accountId }: { accountId: string }) {
   return (
@@ -240,6 +295,7 @@ export const PlatformInventory: Story = {
     expect(review.getByRole('link', { name: game.subject.label }).getAttribute('href')).not.toContain(game.platformId);
     await userEvent.click(review.getByRole('button', { name: m.library_copy_compare_close() }));
 
+    await userEvent.click(canvas.getByText(m.library_shelf_filters()));
     await userEvent.click(form().getByRole('button', { name: m.collection_workbench_clear_selection() }));
     await userEvent.click(form().getByRole('button', { name: m.library_copy_filter_apply() }));
     await waitFor(() => expect(item(secondGame)).toBeVisible());
@@ -247,6 +303,7 @@ export const PlatformInventory: Story = {
     expect(item(order)).toBeNull();
     expect(canvas.queryByText(game.platformAccount)).toBeNull();
 
+    await userEvent.click(canvas.getByText(m.library_shelf_filters()));
     const picker = () => form().getByRole('combobox', { name: m.library_copy_platform() });
     await userEvent.type(picker(), 'Juniper');
     const matches = await within(context.canvasElement.ownerDocument.body).findAllByRole('option', {
@@ -627,7 +684,7 @@ function RecoveryView({
   };
   return (
     <PatternStory visitor="Signed In" path={pagePaths['library-copies']}>
-      <div className="w-full max-w-4xl p-4">
+      <main className="w-full max-w-4xl p-4">
         <CopiesPage
           page={{
             signedIn: true,
@@ -638,7 +695,7 @@ function RecoveryView({
             addKey: copy.idempotencyKey,
           }}
         />
-      </div>
+      </main>
     </PatternStory>
   );
 }
@@ -678,7 +735,8 @@ export const LongLaterPage: Story = {
   render: () => <RecoveryView filtered long />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { level: 2 });
+    const copy = within(await canvas.findByRole('listitem'));
+    expect(copy.getByRole('heading', { level: 2 })).toBeVisible();
     await expect(await canvas.findByRole('link', { name: m.library_collections_first_page() })).toBeVisible();
     await expect(await canvas.findByRole('link', { name: m.library_copy_more() })).toBeVisible();
     expect(canvas.getByText(m.library_copy_history_notice())).toBeVisible();

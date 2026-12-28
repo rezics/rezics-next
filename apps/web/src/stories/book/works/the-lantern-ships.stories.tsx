@@ -6,6 +6,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { bodySearch, hostedBookHref, parseCanonicalChapterHref } from '../../../books/reader/address';
 import { sameSelection } from '../../../books/reader/source';
 import { chapterAddress } from '../../../books/reader/catalogue-contents';
+import { characterTrailCopy } from '../../../books/reader/character-trail-copy';
 import { m } from '../../../paraglide/messages.js';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
@@ -443,35 +444,85 @@ export const ProposeReading: Story = {
 export const Repeated: Story = {
   name: 'Interaction · return to another placement of the same chapter',
   tags: ['!dev', 'interaction'],
-  render: () => <Serial />,
+  render: () => <Serial history />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    const jump = await page.findByRole('textbox', { name: m.book_catalogue_jump() });
-    await userEvent.type(jump, '1600{Enter}');
+    // The reader's preferences can replace the initial Contents window.
+    const jumpField = () =>
+      waitFor(async () => {
+        await expect(searchVisit?.router.state.status).toBe('idle');
+        await expect(searchVisit?.queryClient.isFetching()).toBe(0);
+        return page.getByRole('textbox', { name: m.book_catalogue_jump() });
+      });
+    await userEvent.type(await jumpField(), '1600{Enter}');
     const placement = (number: number) =>
       canvasElement.querySelector(`[data-occurrence="${longSerial.membership(number)}"] a`);
     await waitFor(() => expect(placement(1600)).toHaveFocus());
     await userEvent.keyboard('{Enter}');
-    const book = await page.findByRole('combobox', { name: m.book_catalogue_parent() });
-    await waitFor(() => expect(book).toBeEnabled());
+    const book = await waitFor(async () => {
+      const field = page.getByRole('combobox', { name: m.book_catalogue_parent() });
+      await expect(field).toBeEnabled();
+      return field;
+    });
     await expectSelectValue(book, longSerial.membership(1600));
     await chooseSelectValue(book, longSerial.membership(16));
     await page.findByText(m.book_catalogue_previous());
     const parent = within(page.getByRole('navigation', { name: m.subject_contents() }));
     await userEvent.click(parent.getByRole('link'));
+    const field = await jumpField();
     await waitFor(() => expect(placement(16)).toHaveFocus());
 
-    const field = page.getByRole('textbox', { name: m.book_catalogue_jump() });
     await userEvent.clear(field);
-    await userEvent.type(field, '1601');
+    await userEvent.paste(m.atlas_reader_chapter({ chapter: '１６０２' }).replaceAll(' ', ''));
+    await userEvent.keyboard('{Enter}');
+    const gap = m.book_catalogue_no_number({ position: '1602' });
+    await expect(await page.findByText(gap)).toBeVisible();
+    await expect(placement(1603)).not.toHaveAttribute('aria-current');
+    await userEvent.clear(field);
+    await userEvent.paste(m.atlas_reader_chapter({ chapter: '16 01' }));
+    await userEvent.keyboard('{Enter}');
+    await expect(field).toHaveAccessibleDescription(m.book_catalogue_number());
+    await expect(page.queryByText(gap)).toBeNull();
+    await expect(field).toHaveFocus();
+    await userEvent.paste(m.atlas_reader_chapter({ chapter: '１６０１' }));
     await userEvent.click(page.getByRole('button', { name: m.book_catalogue_jump() }));
     await waitFor(() => expect(placement(1601)).toHaveFocus());
+    await expect(field).toHaveValue('1601');
     // The interlude has the same printed number and a distinct membership.
     await expect(placement(1602)).toBeVisible();
     await userEvent.click(page.getByRole('button', { name: m.book_catalogue_start() }));
     await waitFor(() => expect(placement(1)).toBeVisible());
     await expect(field).toHaveValue('');
     await expect(field).toHaveFocus();
+  },
+};
+
+export const RecapStop: Story = {
+  name: 'Interaction · choose the second entry at a repeated chapter number',
+  tags: ['!dev', 'interaction'],
+  render: () => <Serial trail="recap" guest />,
+  play: async ({ canvasElement }) => {
+    const copy = characterTrailCopy[getLocale()];
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: copy.recap }));
+    const field = dialog.getByRole('textbox', { name: copy.checkpoint });
+    await userEvent.type(field, '１６０２{Enter}');
+    const gap = m.book_catalogue_no_number({ position: '1602' });
+    await dialog.findByText(gap);
+    await userEvent.clear(field);
+    await userEvent.type(field, '①６０１{Enter}');
+    await expect(dialog.getByRole('alert')).toHaveTextContent(m.book_catalogue_number());
+    await expect(dialog.queryByText(gap)).toBeNull();
+    await userEvent.clear(field);
+    await userEvent.paste(m.atlas_reader_chapter({ chapter: ' ＋０１６０１．００ ' }));
+    await userEvent.keyboard('{Enter}');
+    const stop = (number: number) => copy.through + ' 1601 · ' + m.literary_edition_chapters_entry({ number });
+    await expect(await dialog.findByRole('button', { name: stop(1) })).toBeVisible();
+    await userEvent.click(dialog.getByRole('button', { name: stop(2) }));
+    const page = within(canvasElement);
+    await page.findByRole('heading', { level: 2, name: stop(2) });
+    await expect(await page.findByRole('link', { name: m.atlas_reader_chapter({ chapter: '1601' }) })).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: copy.leave }));
+    await page.findByRole('textbox', { name: m.book_catalogue_jump() });
   },
 };
 

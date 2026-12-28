@@ -115,7 +115,7 @@ export function holding(
     source: null,
     acquiredOn: null,
     disposedOn,
-    note: null,
+    note: null as string | null,
   };
 }
 export const platformCopies = [
@@ -125,20 +125,42 @@ export const platformCopies = [
   holding(827, book, 'digital', holdingPlatforms[1], 'LQ-9365', 'Family library', 'ordered'),
 ] as const;
 
+export const regionalReleases = [
+  { id: '0192f3a0-6c1e-7b2a-9d4e-000000000830', type: 'wd:Q20631656', label: 'Signals at Dusk · Japan' },
+  { id: '0192f3a0-6c1e-7b2a-9d4e-000000000831', type: 'wd:Q20631656', label: 'Signals at Dusk · Europe' },
+] as const;
+
+export function regionalCopies() {
+  const [japan, europe] = regionalReleases;
+  const physical = (serial: number, subject: typeof game, note: string) => ({
+    ...holding(serial, subject, 'physical', holdingPlatforms[0], 'JA-' + serial, 'Archive'),
+    note,
+  });
+  // On a platform-filtered shelf the next raw window can hold the only matching copy.
+  return [
+    physical(832, japan, 'JP 12 · Complete, including the map.'),
+    physical(833, japan, 'JP 12 · Missing the map.'),
+    ...Array.from({ length: 98 }, (_, index) =>
+      holding(834 + index, book, 'digital', holdingPlatforms[0], 'JA-' + (834 + index), 'Reading club'),
+    ),
+    physical(932, europe, 'EU 30 · Missing the manual. Registration card unverified.'),
+  ];
+}
+
 let holdings: readonly ReturnType<typeof holding>[] = platformCopies;
 
 function platformInventory(request: Request) {
   const query = new URL(request.url).searchParams;
   const owner = storyAccountId() === storyViewerId;
-  const copies = owner
-    ? holdings.filter(
-        (copy) =>
-          (['platformId', 'subjectId', 'kind', 'status', 'location'] as const).every(
-            (key) => !query.has(key) || query.get(key) === copy[key],
-          ) &&
-          (query.get('locationState') !== 'unassigned' || copy.location === null),
-      )
-    : [];
+  const matches = (copy: (typeof holdings)[number]) =>
+    (['platformId', 'subjectId', 'kind', 'status', 'location'] as const).every(
+      (key) => !query.has(key) || query.get(key) === copy[key],
+    ) &&
+    (query.get('locationState') !== 'unassigned' || copy.location === null);
+  const platform = query.get('platformId');
+  const rows = owner ? holdings.filter((copy) => (platform ? copy.platformId === platform : matches(copy))) : [];
+  const start = Number(query.get('cursor'));
+  const end = start + Number(query.get('limit') ?? 100);
   const facet = (ids: string[]) => ({
     state: 'available',
     choices: owner
@@ -152,8 +174,8 @@ function platformInventory(request: Request) {
   });
   return {
     status: 200,
-    copies,
-    next: null,
+    copies: rows.slice(start, end).filter(matches),
+    next: rows.length > end ? String(end) : null,
     filterOptions: {
       kinds: facet(['physical', 'digital']),
       statuses: facet([...new Set(holdings.map((copy) => copy.status))].sort()),
@@ -172,7 +194,25 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/subjects\/[^/]+$/,
     story: ({ request }) => {
       if (mode !== 'platforms') return;
-      const platform = holdingPlatforms.find(({ id }) => new URL(request.url).pathname.endsWith('/' + id));
+      const url = new URL(request.url);
+      const preview = url.pathname === '/v1/subjects/previews';
+      const target = preview ? url.searchParams.get('ids') : url.pathname.split('/').at(-1);
+      const release = regionalReleases.find(({ id }) => id === target);
+      if (release) {
+        const { id, type, label } = release;
+        if (!preview) return { status: 200, subject: { id, type, labels: { en: label } } };
+        const summary = {
+          id,
+          type,
+          types: [type],
+          label: { value: label, language: 'en' },
+          creativeWork: true,
+          cover: null,
+        };
+        return { status: 200, previews: [{ original: id, summary, artwork: [], typeLabel: 'Video game release' }] };
+      }
+      if (preview) return;
+      const platform = holdingPlatforms.find(({ id }) => id === target);
       if (!platform) return;
       return { status: 200, subject: { id: platform.id, type: 'rezics:Platform', labels: { en: platform.name } } };
     },

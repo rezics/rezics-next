@@ -1,10 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { choiceGridGroupClass, choiceGridItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Slider } from '@rezics/ui/shadcn/slider';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { Pause, Play, Repeat, RotateCcw } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
 import { readTrack, selection, type Region, type Track } from './signal';
@@ -12,10 +14,12 @@ import { readTrack, selection, type Region, type Track } from './signal';
 type Props = {
   locale: string;
   file: File | null;
+  onSamples?: ((samples: AudioBuffer | undefined) => void) | undefined;
+  difference?: number | undefined;
   settings?: { frameRate?: number; spriteColumns?: number; spriteRows?: number } | undefined;
 };
 
-export default function AudioTool({ file, locale }: Props) {
+export default function AudioTool({ file, locale, onSamples, difference }: Props) {
   const o = { locale: locale as never };
   const [read, setRead] = useState<{ file: File | null; track: Track | 'error' }>();
   useEffect(() => {
@@ -28,6 +32,13 @@ export default function AudioTool({ file, locale }: Props) {
     return () => request.abort();
   }, [file]);
   const track = read && read.file === file ? read.track : undefined;
+  const samples = file && track && track !== 'error' ? track.samples : undefined;
+  // Withdraw the previous reading before the new picker label can paint, even for a same-name replacement.
+  useLayoutEffect(() => {
+    if (!samples || !onSamples) return;
+    onSamples(samples);
+    return () => onSamples(undefined);
+  }, [samples, onSamples]);
   if (track === 'error') return <p role="alert">{m.asset_media_bad_audio({}, o)}</p>;
   if (!track)
     return (
@@ -36,17 +47,19 @@ export default function AudioTool({ file, locale }: Props) {
         <Skeleton className="h-60 w-full motion-reduce:animate-none" />
       </div>
     );
-  return <Player track={track} locale={locale} demo={!file} />;
+  return <Player track={track} locale={locale} demo={!file} difference={difference} />;
 }
 
 type Loop = 'off' | 'continuous' | 'gap';
+type Channel = 'stereo' | 'mono' | 'left' | 'right';
+type Output = { context: AudioContext; gain: GainNode; split: ChannelSplitterNode | null };
 
 function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: number) {
   const [state, setState] = useState<'idle' | 'starting' | 'playing' | 'error'>('idle');
   const [position, setPosition] = useState(0);
   const [volume, setVolume] = useState(65);
-  const [mono, setMono] = useState(false);
-  const output = useRef<{ context: AudioContext; gain: GainNode } | null>(null);
+  const [channel, setChannel] = useState<Channel>('stereo');
+  const output = useRef<Output | null>(null);
   const mark = useRef(0);
   const remaining = useRef(0);
   const ticket = useRef(0);
@@ -79,8 +92,8 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: num
         const gain = context.createGain();
         // Only explicit mode uses this count. The speaker mix averages a stereo pair.
         gain.channelCount = 1;
-        gain.connect(context.destination);
-        output.current = { context, gain };
+        const split = samples.numberOfChannels === 2 ? context.createChannelSplitter(2) : null;
+        output.current = { context, gain, split };
       }
       output.current.gain.gain.value = volume / 100;
       await output.current.context.resume();
@@ -95,8 +108,21 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: num
   }, [volume]);
 
   useEffect(() => {
-    if (state === 'playing' && output.current) output.current.gain.channelCountMode = mono ? 'explicit' : 'max';
-  }, [state, mono]);
+    if (state !== 'playing' || !output.current) return;
+    // Change the output after volume control. Leave the source and its next scheduled pass alone.
+    const { context, gain, split } = output.current;
+    gain.channelCountMode = channel === 'mono' ? 'explicit' : 'max';
+    if (split && (channel === 'left' || channel === 'right')) {
+      gain.connect(split);
+      split.connect(context.destination, channel === 'left' ? 0 : 1);
+    } else {
+      gain.connect(context.destination);
+    }
+    return () => {
+      gain.disconnect();
+      split?.disconnect();
+    };
+  }, [state, channel]);
 
   useEffect(() => {
     if (state !== 'playing' || !output.current) return;
@@ -147,49 +173,20 @@ function usePlayback(samples: AudioBuffer, region: Region, loop: Loop, rate: num
       source.disconnect();
     };
   }, [state, region, samples, loop, rate]);
-  return { state, position, seek, toggle, volume, setVolume, mono, setMono };
+  return { state, position, seek, toggle, volume, setVolume, channel, setChannel };
 }
 
-function TimeField({
-  label,
-  value,
-  min,
-  max,
-  onCommit,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onCommit: (value: number) => void;
-}) {
-  const id = useId();
-  const [draft, setDraft] = useState<string>();
-  return (
-    <Field className="min-w-24 flex-1 gap-1">
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Input
-        id={id}
-        type="number"
-        min={min}
-        max={max}
-        step={0.001}
-        value={draft ?? value.toFixed(3)}
-        onChange={(event) => setDraft(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault();
-            event.currentTarget.blur();
-          }
-        }}
-        onBlur={(event) => {
-          const number = event.currentTarget.valueAsNumber;
-          if (draft !== undefined && Number.isFinite(number)) onCommit(Math.max(min, Math.min(max, number)));
-          setDraft(undefined);
-        }}
-      />
-    </Field>
-  );
+// Keep untouched waveform times at their decoded precision. A typed start can cross
+// the old end while moving to another passage, so never sort or clamp this pair.
+type TimeDraft = { start: string | number; end: string | number; submitted?: boolean };
+
+function typedRegion(draft: TimeDraft, duration: number): Region | undefined {
+  if (draft.start === '' || draft.end === '') return;
+  const start = Number(draft.start);
+  const end = Number(draft.end);
+  // Subtracting two decimal times can round a one-millisecond interval down.
+  const minimum = Math.min(0.001, duration);
+  if (start >= 0 && end <= duration && end - start + Number.EPSILON * duration >= minimum) return { start, end };
 }
 
 function Control({
@@ -233,7 +230,17 @@ function Control({
   );
 }
 
-function Player({ track, locale, demo }: { track: Track; locale: string; demo: boolean }) {
+function Player({
+  track,
+  locale,
+  demo,
+  difference,
+}: {
+  track: Track;
+  locale: string;
+  demo: boolean;
+  difference: number | undefined;
+}) {
   const o = { locale: locale as never };
   const { samples, waves, peak } = track;
   const channels = useMemo(() => {
@@ -249,9 +256,13 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
   const { duration } = samples;
   const [loop, setLoop] = useState<Loop>('off');
   const gapId = useId();
-  const monoId = useId();
   const [rate, setRate] = useState(1);
   const [region, setRegion] = useState<Region>({ start: 0, end: duration });
+  const timeId = useId();
+  const [draft, setDraft] = useState<TimeDraft>();
+  const typed = draft && typedRegion(draft, duration);
+  const invalid = !!draft && !typed;
+  const showError = invalid && draft.submitted;
   const player = usePlayback(samples, region, loop, rate);
   const gap = (region.end - region.start) / rate;
   const seconds = gap < 0.001 ? '<0.001' : gap.toLocaleString(locale, { maximumFractionDigits: 3 });
@@ -265,8 +276,13 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
     return Math.min(1, Math.max(0, (x - rect.left) / rect.width)) * duration;
   };
   function choose(next: Region) {
+    setDraft(undefined);
     player.seek(next.start);
     setRegion(next);
+  }
+  function commitTimes() {
+    if (typed) choose(typed);
+    else if (draft) setDraft({ ...draft, submitted: true });
   }
   return (
     <div className="@container space-y-4">
@@ -354,7 +370,16 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
         change={player.seek}
       />
       <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" onClick={player.toggle}>
+        <Button
+          type="button"
+          disabled={invalid}
+          aria-describedby={showError ? timeId : undefined}
+          onClick={() => {
+            // Tapping Play need not blur a focused number field.
+            commitTimes();
+            void player.toggle();
+          }}
+        >
           {playing ? <Pause aria-hidden /> : <Play aria-hidden />}
           {playing ? m.asset_media_pause({}, o) : m.asset_media_play({}, o)}
         </Button>
@@ -374,13 +399,42 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
           <RotateCcw aria-hidden />
           {m.asset_media_reset({}, o)}
         </Button>
+        {difference !== undefined && (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-9 max-w-full whitespace-normal tabular-nums"
+            disabled={!!draft}
+            onClick={() => choose(selection(difference - 0.5, difference + 0.5, duration))}
+          >
+            {m.asset_media_pair_select({ seconds: difference.toLocaleString(locale, { minimumFractionDigits: 3 }) }, o)}
+          </Button>
+        )}
         {samples.numberOfChannels === 2 && (
-          <Field orientation="horizontal" className="w-auto gap-2">
-            <Checkbox id={monoId} checked={player.mono} onCheckedChange={(value) => player.setMono(value === true)} />
-            <FieldLabel htmlFor={monoId} className="min-h-11 cursor-pointer">
-              {m.asset_media_listen_mono({}, o)}
-            </FieldLabel>
-          </Field>
+          <ToggleGroup
+            value={[player.channel]}
+            aria-label={m.asset_media_channel({}, o)}
+            variant="outline"
+            spacing={0}
+            className={choiceGridGroupClass}
+            onValueChange={([value]) => {
+              if (value === 'stereo' || value === 'mono' || value === 'left' || value === 'right')
+                player.setChannel(value);
+            }}
+          >
+            <ToggleGroupItem value="stereo" className={choiceGridItemClass}>
+              {m.asset_media_stereo({}, o)}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="mono" className={choiceGridItemClass}>
+              {m.asset_media_mono({}, o)}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="left" className={choiceGridItemClass}>
+              {m.asset_media_listen_left({}, o)}
+            </ToggleGroupItem>
+            <ToggleGroupItem value="right" className={choiceGridItemClass}>
+              {m.asset_media_listen_right({}, o)}
+            </ToggleGroupItem>
+          </ToggleGroup>
         )}
         {loop !== 'off' && (
           <Field orientation="horizontal" className="w-auto gap-2">
@@ -396,22 +450,49 @@ function Player({ track, locale, demo }: { track: Track; locale: string; demo: b
         )}
       </div>
       {player.state === 'error' && <p role="alert">{m.asset_media_audio_error({}, o)}</p>}
-      <div className="grid items-center gap-5 @2xl:grid-cols-2">
+      <div className="grid items-start gap-5 @2xl:grid-cols-2">
         <div className="flex flex-wrap gap-2">
-          <TimeField
-            label={m.asset_media_start({}, o)}
-            value={region.start}
-            min={0}
-            max={Math.max(0, region.end - 0.001)}
-            onCommit={(start) => choose(selection(start, region.end, duration))}
-          />
-          <TimeField
-            label={m.asset_media_end({}, o)}
-            value={region.end}
-            min={Math.min(duration, region.start + 0.001)}
-            max={duration}
-            onCommit={(end) => choose(selection(region.start, end, duration))}
-          />
+          {(['start', 'end'] as const).map((key) => {
+            const value = (draft ?? region)[key];
+            const id = timeId + key;
+            return (
+              <Field key={key} className="min-w-24 flex-1 gap-1">
+                <FieldLabel htmlFor={id}>
+                  {key === 'start' ? m.asset_media_start({}, o) : m.asset_media_end({}, o)}
+                </FieldLabel>
+                <Input
+                  id={id}
+                  type="number"
+                  min={0}
+                  max={duration}
+                  step={0.001}
+                  value={typeof value === 'number' ? value.toFixed(3) : value}
+                  aria-invalid={showError}
+                  aria-describedby={showError ? timeId : undefined}
+                  onChange={(event) => {
+                    if (playing) player.seek(player.position);
+                    setDraft({ ...(draft ?? region), [key]: event.currentTarget.value });
+                  }}
+                  onBlur={commitTimes}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      event.currentTarget.blur();
+                    } else if (event.key === 'Escape' && draft) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setDraft(undefined);
+                    }
+                  }}
+                />
+              </Field>
+            );
+          })}
+          {showError && (
+            <FieldError id={timeId} className="basis-full">
+              {m.asset_media_time_range({ seconds: duration.toLocaleString(locale, { maximumFractionDigits: 3 }) }, o)}
+            </FieldError>
+          )}
         </div>
         <div className="grid gap-4 @sm:grid-cols-2">
           <div className="min-w-0 space-y-2">

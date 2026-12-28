@@ -34,6 +34,35 @@ test('same-page locale links preserve Subject, Search, and Collection query inte
   );
 });
 
+test('a work keeps only its admitted public Collection occurrence through a language round trip', () => {
+  const collection = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba2';
+  const member = '01a17a3b-6e78-73b5-9efd-f4cc070cc9e6';
+  const work = '/subjects/01a17a3b-0884-721b-91ef-d7ffd7bb58e4/';
+  const subjectPaths = { en: work + 'the-little-prince', de: work + 'der-kleine-prinz' };
+  const entry = (locale: string) =>
+    `/${locale}/collections/${collection}/members/${member}?layout=grid#collection-member-${member}`;
+  const query = (via: string) => `?q=reading%20club&via=${encodeURIComponent(via)}`;
+  const current = {
+    ...location(subjectPaths.en, query(entry('en')), '#about'),
+    subjectPaths,
+    subjectVia: entry('en'),
+  };
+  const german = (visit: LocaleNavigationLocation) =>
+    deriveLocaleDestinations(visit).find((choice) => choice.locale === 'de')!;
+  const switched = german(current);
+  expect(switched.href).toBe(`/de${subjectPaths.de}${query(entry('de'))}#about`);
+  const returning = { ...current, ...switched, subjectVia: entry('de') };
+  expect(deriveLocaleDestinations(returning).find((choice) => choice.locale === 'en')?.searchStr).toBe(
+    current.searchStr,
+  );
+
+  const rejected = { ...location(subjectPaths.en, query(entry('de'))), subjectPaths };
+  expect(german(rejected).searchStr).toBe('?q=reading%20club');
+  const other = `/en/collections/${collection}?cursor=next#collection-member-${member}`;
+  expect(german({ ...current, subjectVia: other, searchStr: query(other) }).searchStr).toBe(query(other));
+  expect(german({ ...current, pathname: '/search' }).searchStr).toBe(current.searchStr);
+});
+
 test('SSR destinations omit an unseen fragment while keeping the supported query', () => {
   const entries = deriveLocaleDestinations(location('/search/list', '?q=moon%20light', '#results'), false);
   expect(entries.find((entry) => entry.locale === 'ja')).toMatchObject({

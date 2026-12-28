@@ -1,5 +1,5 @@
 import type { FicDraft, FicItem } from '@rezics/operations/fic';
-import { ficReadiness } from '../model';
+import { ficReadiness, ficStatus, type FicStatus } from '../model';
 import type { FicOrigin } from './entry';
 
 export const fields = [
@@ -19,6 +19,7 @@ export type Filter = {
   text: string;
   origin?: FicOrigin | undefined;
   clauses: Clause[];
+  readingStatus: '' | FicStatus;
   completion: '' | 'complete' | 'ongoing';
   min: string;
   max: string;
@@ -31,6 +32,7 @@ export const initialFilter = (origin?: FicOrigin): Filter => ({
   text: '',
   origin,
   clauses: [],
+  readingStatus: '',
   completion: '',
   min: '',
   max: '',
@@ -86,6 +88,8 @@ export type Evidence = {
     | 'reason'
     | 'source'
     | 'note'
+    | 'readingNotes'
+    | 'readingStatus'
     | 'words'
     | 'completion'
     | 'original'
@@ -95,7 +99,10 @@ export type Evidence = {
   value?: string;
   unknown: boolean;
 };
-export type Hit = { item: FicItem; result: 'match' | 'unknown'; reasons: Evidence[] };
+
+/** A deletion can renumber later readings. Only use these indices for this revision. */
+export type ReadingMatches = { revision: number; indices: number[] };
+export type Hit = { item: FicItem; result: 'match' | 'unknown'; reasons: Evidence[]; notes?: ReadingMatches };
 
 /** Only the reader’s independent fields can participate. Never look at an associated Post or an offsite source. */
 export function findFic(item: FicItem, filter: Filter): Omit<Hit, 'item'> | undefined {
@@ -111,7 +118,12 @@ export function findFic(item: FicItem, filter: Filter): Omit<Hit, 'item'> | unde
     if (!linked) return;
     reasons.push({ field: 'original', unknown: false });
   }
+  if (filter.readingStatus) {
+    if (ficStatus(item) !== filter.readingStatus) return;
+    reasons.push({ field: 'readingStatus', unknown: false });
+  }
   const text = normal(filter.text);
+  let notes: ReadingMatches | undefined;
   if (text) {
     const keys = ['label', ...fields, 'source', 'reason', 'note'] as const;
     const found = keys.find((field) => {
@@ -119,8 +131,13 @@ export function findFic(item: FicItem, filter: Filter): Omit<Hit, 'item'> | unde
       if (value === undefined) return false;
       return (typeof value === 'string' ? [value] : value).some((part) => normal(part).includes(text));
     });
-    if (!found) return;
-    reasons.push({ field: found, value: filter.text.trim(), unknown: false });
+    const indices = item.readings?.flatMap(({ note }, index) => (note && normal(note).includes(text) ? [index] : []));
+    if (indices?.length) {
+      notes = { revision: item.revision, indices };
+      reasons.push({ field: 'readingNotes', unknown: false });
+    }
+    if (!found && !notes) return;
+    if (found) reasons.push({ field: found, unknown: false, ...(!notes && { value: filter.text.trim() }) });
   }
   if (filter.ready) reasons.push({ field: 'boundary', unknown: readiness !== 'ready' });
   if (filter.completion) {
@@ -151,5 +168,5 @@ export function findFic(item: FicItem, filter: Filter): Omit<Hit, 'item'> | unde
   }
   const unknown = reasons.some((line) => line.unknown);
   if (unknown && !filter.review) return;
-  return { result: unknown ? 'unknown' : 'match', reasons };
+  return { result: unknown ? 'unknown' : 'match', reasons, ...(notes && { notes }) };
 }

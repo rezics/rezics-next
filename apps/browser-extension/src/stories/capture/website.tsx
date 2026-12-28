@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { BrowserFrame } from '../browser-frame';
 import { ConnectStory } from '../connect-story';
 import { useRecord } from '../record';
-import { annotated, steam, wiki } from './fixtures';
+import { annotated, eastGarden, gardens, steam, wiki } from './fixtures';
 import { createCapture } from './runtime';
 import { createTab } from './tab';
 import './website.css';
@@ -26,19 +26,24 @@ function StoreArt() {
 }
 
 export interface WebsiteProps {
-  visit: 'passage' | 'template' | 'steam' | 'discussion' | 'denied' | 'changed' | 'missing';
+  visit: 'passage' | 'template' | 'steam' | 'discussion' | 'denied' | 'changed' | 'missing' | 'gardens';
 }
 
 export function Website({ visit }: WebsiteProps) {
   const store = visit === 'steam' || visit === 'denied';
+  const garden = visit === 'gardens';
   const source = store
     ? steam
-    : visit === 'changed'
-      ? { ...wiki, passage: 'Even near one another, ports often have different high-water times.' }
-      : wiki;
+    : garden
+      ? gardens
+      : visit === 'changed'
+        ? { ...wiki, passage: 'Even near one another, ports often have different high-water times.' }
+        : wiki;
   const record = useRecord();
   const [tab] = useState(() => createTab(source, visit === 'passage'));
-  const [services] = useState(() => createCapture(record, { tab, denyOnce: visit === 'denied' }));
+  const [services] = useState(() =>
+    createCapture(record, garden ? { tab, clips: [eastGarden] } : { tab, denyOnce: visit === 'denied' }),
+  );
   const mount = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     mount.current!.append(tab.root);
@@ -48,12 +53,12 @@ export function Website({ visit }: WebsiteProps) {
       tab.root.remove();
     };
   }, [tab]);
-  const openSaved = visit === 'discussion' || visit === 'changed';
+  const openSaved = garden ? eastGarden : visit === 'discussion' || visit === 'changed' ? annotated : undefined;
   const site = (
     <div className={store ? 'demo-article demo-store' : 'demo-article'}>
       <header>
         <strong>{source.site}</strong>
-        <span>{store ? 'Store / Adventure' : 'The free encyclopedia'}</span>
+        <span>{store ? 'Store / Adventure' : garden ? 'Walking guide' : 'The free encyclopedia'}</span>
       </header>
       {store && <StoreArt />}
       <div ref={mount} />
@@ -69,7 +74,7 @@ export function Website({ visit }: WebsiteProps) {
         captureServices={services}
         capture={{
           initialAction: store ? 'subjects' : openSaved ? 'saved' : visit === 'template' ? 'template' : 'selection',
-          initialClip: openSaved ? annotated : undefined,
+          initialClip: openSaved,
         }}
       />
     </BrowserFrame>

@@ -71,6 +71,7 @@ export const HistoricalChoices: Story = {
   render: () => <FilteredInventory />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(m.library_shelf_filters()));
     const kind = await canvas.findByRole('combobox', { name: m.library_copy_kind() });
     const form = canvas.getByRole<HTMLFormElement>('form', { name: m.library_copy_filters_active() });
     expect(kind).toHaveTextContent(`Papier ancien — ${m.library_copy_filter_available()}`);
@@ -104,6 +105,7 @@ export const HistoricalChoices: Story = {
 export const SelectedLabelMissing: Story = {
   render: () => <FilteredInventory missing />,
   async play({ canvasElement }) {
+    await userEvent.click(await within(canvasElement).findByText(m.library_shelf_filters()));
     const kind = await within(canvasElement).findByRole('combobox', { name: m.library_copy_kind() });
     expect(kind).toHaveTextContent(`lost-kind — ${m.library_copy_filter_unavailable()}`);
   },

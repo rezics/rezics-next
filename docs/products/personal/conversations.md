@@ -14,6 +14,11 @@ from **Private drafts**. The review runs on this device. Leaving the page clears
 1. Select a local export or paste JSON or a transcript with `## User` and `## Assistant` headings.
    For a Perplexity answer, choose that option under
    **Supported exports and limits** first.
+   If you edited a [ChatGPT writing block](https://help.openai.com/en/articles/20001246-working-with-writing-blocks-and-code-blocks-in-chatgpt),
+   compare the reply with your saved draft before quoting it. Dialogue flags
+   [writing block text it skips](../../../packages/conversation-export/README.md#what-the-reader-recognizes)
+   across all branches. The warning stays with the import. Keep the draft separately since
+   the original export itself may omit edits.
 2. For a batch, combine any of **Search titles or sources**, **Search visible message text**
    and **Message date (local)**. Search includes other branches. Use the day the message
    appeared in your device’s time zone. Clear the date and search again to include undated

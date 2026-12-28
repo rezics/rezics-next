@@ -22,7 +22,8 @@
           "status": "finished",
           "chapter": 6,
           "startedAt": "2025-12-19",
-          "finishedAt": "2025-12-26"
+          "finishedAt": "2025-12-26",
+          "note": "The pier after rain. I think the ferryman left the lamp."
         },
         {
           "status": "finished",
@@ -34,7 +35,8 @@
           "status": "finished",
           "chapter": 6,
           "startedAt": "2026-07-10",
-          "finishedAt": "2026-07-11"
+          "finishedAt": "2026-07-11",
+          "note": "The pier after rain. This time I noticed the ticket clerk carrying the lamp."
         }
       ]
     },
@@ -87,7 +89,8 @@
         "version": "Station of Rain · animation",
         "unit": "episode",
         "chapter": 8
-      }
+      },
+      "note": "I remember a pier after rain."
     }
   ]
 }

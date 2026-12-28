@@ -1,4 +1,5 @@
 import { deLocalizeHref, localizeHref, locales } from '../../paraglide/runtime.js';
+import { sharedCollectionMemberReturn } from '../../subject/collection-return';
 import type { PagePaths } from '../head';
 
 export type Locale = (typeof locales)[number];
@@ -11,6 +12,7 @@ export type LocaleNavigationLocation = Readonly<{
   visitKey: string;
   supported: boolean;
   subjectPaths?: Readonly<Partial<PagePaths>>;
+  subjectVia?: string;
 }>;
 
 export type LocaleDestination = Readonly<{
@@ -195,16 +197,31 @@ function localeHome(locale: Locale): LocaleDestination {
 }
 
 function canonicalSubjectPath(value: unknown) {
-  if (
-    typeof value !== 'string' ||
-    !value.startsWith('/subjects/') ||
-    /[\\?#\u0000-\u001f\u007f]/u.test(value)
-  )
+  if (typeof value !== 'string' || !value.startsWith('/subjects/') || /[\\?#\u0000-\u001f\u007f]/u.test(value))
     return undefined;
   const pathname = new URL(value, origin).pathname;
   const match = subjectPath.exec(pathname);
   if (!match || forbiddenPath(pathname)) return undefined;
   return { pathname, id: match[1], view: match[2] };
+}
+
+/** Only the exact occurrence admitted by the current work can follow it across languages. */
+function occurrenceSearch(location: LocaleNavigationLocation, search: string) {
+  const params = new URLSearchParams(search);
+  const [via, duplicate] = params.getAll('via');
+  if (!via || duplicate !== undefined || !locales.some((locale) => via.startsWith(`/${locale}/collections/`))) return;
+  const member = sharedCollectionMemberReturn(new URL(via, origin));
+  if (!member) return;
+  const admitted = member === via && via === location.subjectVia && via.startsWith(`/${location.locale}/`);
+  // Preserve the encoding of unrelated fields. A rejected occurrence must not become valid in its own locale.
+  const fields = search.slice(1).split('&').filter(Boolean);
+  const index = [...params.keys()].indexOf('via');
+  return (locale: Locale) => {
+    const next = fields.slice();
+    if (admitted) next[index] = `via=${encodeURIComponent(localizeHref(member, { locale }))}`;
+    else next.splice(index, 1);
+    return next.length ? `?${next.join('&')}` : '';
+  };
 }
 
 /** Unsupported and sensitive routes use the existing locale home as the explicit safe fallback. */
@@ -216,15 +233,18 @@ export function deriveLocaleDestinations(
   if (!address) return locales.map((locale) => localeHome(locale));
 
   const source = canonicalSubjectPath(location.subjectPaths?.[location.locale]);
+  const memberSearch =
+    source?.pathname === address.pathname && !source.view ? occurrenceSearch(location, address.searchStr) : undefined;
   return locales.map((locale) => {
     // Use the route owner's path only for the current canonical Subject and the same view.
     const target =
       source?.pathname === address.pathname ? canonicalSubjectPath(location.subjectPaths?.[locale]) : undefined;
     const pathname =
       target && target.id === source?.id && target.view === source?.view ? target.pathname : address.pathname;
-    const href = localHref(pathname, address.searchStr, address.hash, locale);
+    const searchStr = memberSearch && locale !== location.locale ? memberSearch(locale) : address.searchStr;
+    const href = localHref(pathname, searchStr, address.hash, locale);
     if (!href) return localeHome(locale);
-    return { locale, href, ...address, pathname, kind: 'page' };
+    return { locale, href, pathname, searchStr, hash: address.hash, kind: 'page' };
   });
 }
 

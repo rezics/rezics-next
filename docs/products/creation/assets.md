@@ -87,6 +87,11 @@ returns you to the item and releases both files.
 | Audio | Loop a section to hear the transition or [give yourself time to repeat it](#repeat-a-phrase). |
 | Particles | Move the emitter and step through the effect. |
 
+To see whether a shape stands out without colour, choose
+[Channel → Grayscale](../../../apps/web/src/features/asset-tools/image/README.md#compare-in-grayscale)
+in each image pane. Transparency stays visible over the checkerboard. Select a pixel
+to see its original colour and alpha. Choose **RGBA** to restore colour at the same zoom.
+
 For a texture, choose **3 × 3 tiles** and **Inspect joins**. Four corners meet at 1:1.
 Use the arrow keys to cross the join. On a 512 px wide texture, moving left from
 column 0 takes you to column 511. Zoom in or choose **Alpha** to examine the edge.
@@ -156,19 +161,51 @@ Repeat the phrase during **Your turn**. Changing speed changes both the pitch an
 length of the pause. Leave speed at 1× to hear the original pitch. Clear the checkbox
 to hear continuous repeats. **Pause** in the gap cancels the next play.
 
+To [move to another phrase](../../../apps/web/src/features/asset-tools/audio/README.md#move-to-another-passage),
+type either time first. Press Enter or leave the field. If Start is past the old End,
+enter the new End to enable **Play**. Press Escape in either field to cancel an unfinished edit.
+
 [Playback](../../../apps/web/src/features/asset-tools/audio/README.md#leave-time-to-answer)
 uses your selection. It records no response. Keep the times separately for your next visit.
+
+## Compare two audio exports
+
+In **Audio player**, open the approved take, choose **Add a second local file** and open
+the revised export in B. Use two mono or two stereo files that start together.
+[A vs B](../../../apps/web/src/features/asset-tools/audio/README.md#compare-two-files)
+compares both full clips as this browser decodes them at 48 kHz, even with a passage selected.
+It reports the first difference on each channel and any extra frames at the end.
+
+If the right channel first differs near 0.999 s, choose **Select around 0.999 s** in B,
+then **Right only → Play**. Try the same in A. A single changed sample can be inaudible.
+If one export has a longer lead-in, find the corresponding passage by ear in each.
+
+A match covers decoded samples. The files can still differ in their bytes and tags.
+For a blind audition, check the final file's tags separately.
 
 ## Listen for a missing part in mono
 
 In **Audio player**, open a local stereo clip. Select the transition you want to
-check and choose **Loop → Play**. Switch **Listen in mono** on and off while
-it plays. The player averages left and right. A voice or instrument can get much
+check and choose **Loop → Play**. Switch from **Stereo** to **Mono** and back
+while it plays. Mono averages left and right. A voice or instrument can get much
 quieter or disappear. Check the same section in a new export before delivery.
 
 The two waveforms and channel comparison still describe the [original clip](../../../apps/web/src/features/asset-tools/audio/README.md#compare-channels).
-Each pane has its own switch. A new file starts in its original mode. A mono recording
-needs no switch. The preview cannot repair the file or predict a listener's equipment.
+Each pane has its own choice. A new file starts in its original mode. A mono recording
+has no channel choices. The preview cannot repair the file or predict a listener's equipment.
+
+## Practise one part of a split recording
+
+Open a short stereo practice file in **Audio player**. Loop the entrance at normal
+speed. Try **Left only**, then **Right only**. Each sends the selected channel to both
+ears on stereo headphones. Check which one carries your part. Another recording may
+reverse them. Sing with the guide, then switch to the other voices without losing
+your place. **Stereo** restores the original pair.
+
+Try the [two recordings](../../../apps/web/src/features/asset-tools/audio/README.md#play-one-side-in-both-ears)
+with rising and falling notes. Change one pane while the other keeps its choice.
+The player leaves the file alone. A voice mixed into both sides remains audible.
+Use separate stems for independent control of several parts.
 
 ## Keep track of what you use
 
