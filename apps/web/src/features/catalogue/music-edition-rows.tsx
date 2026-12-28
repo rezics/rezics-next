@@ -307,6 +307,14 @@ export function MusicEditionRows(props: EditionProps) {
       ),
   );
   if (missing) retireChoice(missing.membership);
+  const previousCursor = useRef(address?.cursor);
+  useLayoutEffect(() => {
+    if (previousCursor.current === address?.cursor) return;
+    previousCursor.current = address?.cursor;
+    // A collapsed page can leave the old scroll position far below the editions.
+    if (pair.length && !local.length)
+      focusEdition(region.current?.closest('section')?.querySelector<HTMLElement>('h2, h3'));
+  }, [address?.cursor, local.length, pair.length]);
   useLayoutEffect(() => {
     if (lost && !pair.length) focusEdition(notice.current);
   }, [lost, pair.length]);
@@ -329,35 +337,37 @@ export function MusicEditionRows(props: EditionProps) {
       {pair.map((entry, index) =>
         local.includes(entry) ? null : (
           <div key={entry.membership} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <p role="status" className="min-w-0 flex-[1_1_15rem] font-medium">
+            <p role="status" className="min-w-0 flex-[1_1_18rem] font-medium">
               {index === 0 ? 'A' : 'B'} · <bdi>{entry.name}</bdi>
             </p>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="ui-control-sm"
-              disabled={!!navigation?.window.pending}
-              aria-description={entry.name}
-              onClick={() => {
-                setTarget(entry.membership);
-                navigation?.move(entry.position);
-              }}
-            >
-              {m.music_disctrack_jump({}, o)}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              className="ui-control-sm"
-              onClick={() => {
-                setPair([]);
-                focusEdition(region.current?.querySelector('button[aria-expanded]') ?? region.current);
-              }}
-            >
-              {pair.length === 1 ? m.music_edition_clear({}, o) : m.music_pressing_close({}, o)}
-            </Button>
+            <div className="flex flex-wrap items-center gap-x-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="ui-control-sm"
+                disabled={!!navigation?.window.pending}
+                aria-description={entry.name}
+                onClick={() => {
+                  setTarget(entry.membership);
+                  navigation?.move(entry.position);
+                }}
+              >
+                {m.music_disctrack_jump({}, o)}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="ui-control-sm"
+                onClick={() => {
+                  setPair([]);
+                  focusEdition(region.current?.querySelector('button[aria-expanded]') ?? region.current);
+                }}
+              >
+                {pair.length === 1 ? m.music_edition_clear({}, o) : m.music_pressing_close({}, o)}
+              </Button>
+            </div>
           </div>
         ),
       )}

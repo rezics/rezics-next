@@ -115,7 +115,7 @@ export function PressingTracks(props: PressingProps) {
             type="button"
             variant="outline"
             size="sm"
-            className="ui-control-sm max-w-full h-auto whitespace-normal wrap-anywhere"
+            className="ui-control-sm max-w-full h-auto text-balance whitespace-normal wrap-anywhere"
             aria-description={title}
             ref={selected?.opener ?? opener}
             onClick={() => {
