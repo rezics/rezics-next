@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { MAX_CONSENTED_SCOPES, MAX_CONSENTED_SCOPE_OCTETS } from '@rezics/auth-contract';
 import { AccessUnavailableError, throwAccessUnavailable } from './unavailable.ts';
 import type { AccessWork, AccessWorkAccounting } from './work.ts';
@@ -6,30 +7,36 @@ const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value
 const uuid = 'x'.repeat(36);
 const timestamp = 'x'.repeat(64);
 const bigint = '9'.repeat(19);
-// The workflow_approval schema bounds JSONB operation text, scope octets and
-// cardinality. Text columns need up to six JSON bytes per character; scope
-// strings need up to six per source octet, plus array/null/separator overhead.
-const approvalFields = {
-  route: 65535,
-  approvalId: uuid,
-  actorId: uuid,
-  clientId: '',
-  scopes: [],
-  requestedBy: '',
-  authnEpoch: bigint,
-  operationKey: '',
-  operation: {},
-  digest: 'x'.repeat(64),
-  createdAt: timestamp,
-  expiresAt: timestamp,
-  jwtExpiresAt: timestamp,
-  transactionId: uuid,
-};
-const approvalPayloadBytes =
-  6 * (1024 + 100 + 255 + MAX_CONSENTED_SCOPE_OCTETS) +
-  5 * MAX_CONSENTED_SCOPES +
-  Math.max(16384, MAX_CONSENTED_SCOPE_OCTETS + 2 * MAX_CONSENTED_SCOPES + 4096);
-const approvalBytes = bytes(approvalFields) + approvalPayloadBytes;
+
+function approvalProjection() {
+  return memoizedValue(approvalProjection, () => {
+    // The workflow_approval schema bounds JSONB operation text, scope octets and
+    // cardinality. Text columns need up to six JSON bytes per character; scope
+    // strings need up to six per source octet, plus array/null/separator overhead.
+    const approvalFields = {
+      route: 65535,
+      approvalId: uuid,
+      actorId: uuid,
+      clientId: '',
+      scopes: [],
+      requestedBy: '',
+      authnEpoch: bigint,
+      operationKey: '',
+      operation: {},
+      digest: 'x'.repeat(64),
+      createdAt: timestamp,
+      expiresAt: timestamp,
+      jwtExpiresAt: timestamp,
+      transactionId: uuid,
+    };
+    const approvalPayloadBytes =
+      6 * (1024 + 100 + 255 + MAX_CONSENTED_SCOPE_OCTETS) +
+      5 * MAX_CONSENTED_SCOPES +
+      Math.max(16384, MAX_CONSENTED_SCOPE_OCTETS + 2 * MAX_CONSENTED_SCOPES + 4096);
+    const approvalBytes = bytes(approvalFields) + approvalPayloadBytes;
+    return { approvalBytes, approvalPayloadBytes };
+  });
+}
 
 /** Policy for the public bounded-read primitive, preserving the first storage
  * failure rather than reclassifying it using a later wall-clock observation. */
@@ -65,7 +72,7 @@ export function approvalResolutionDeclaration(operation: ResolutionRead, input: 
   switch (operation) {
     case 'approval':
       rows = 2; // scalar time input and the exact immutable approval
-      projection = approvalBytes;
+      projection = approvalProjection().approvalBytes;
       break;
     case 'creation-receipt':
       keys = seeks = rows = receiptKeys;
@@ -78,7 +85,8 @@ export function approvalResolutionDeclaration(operation: ResolutionRead, input: 
         payloadState: 'minimized',
       });
       break;
-    case 'consumed-credential':
+    case 'consumed-credential': {
+      const { approvalBytes, approvalPayloadBytes } = approvalProjection();
       rows = 2;
       // The existing reader also returns to_jsonb(workflow_approval), including
       // consumption and generated attribution columns; both projections count.
@@ -112,6 +120,7 @@ export function approvalResolutionDeclaration(operation: ResolutionRead, input: 
           },
         });
       break;
+    }
     case 'client-anchor':
       projection = bytes({ context_id: uuid });
       break;

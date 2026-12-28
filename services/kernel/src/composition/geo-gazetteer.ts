@@ -21,8 +21,6 @@ import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { composeGeoReader, type KernelGeoDependencies } from './geo.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 
-const group = { 'geo:read': GEO_READ_GATE, 'geo:import': GEO_IMPORT_GATE, 'geo:manage': GEO_MANAGE_GATE } as const;
-
 export function readNativeGeoSelection(
   deps: {
     pool: Pool;
@@ -54,6 +52,7 @@ export function composeGeoGazetteer(deps: {
   clock: () => Date;
   projection: GeoSpatialProjection;
 }) {
+  const group = { 'geo:read': GEO_READ_GATE, 'geo:import': GEO_IMPORT_GATE, 'geo:manage': GEO_MANAGE_GATE } as const;
   const { pool, routeKey, access, projection, clock } = deps;
   const prepareSubjectRead = (actor: Actor, resource: Resource, deadline: number) =>
     accessCheck(access(), actor, 'subject:read', resource, { pool, deadline });

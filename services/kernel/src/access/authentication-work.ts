@@ -73,14 +73,18 @@ const checkout: AccessWork = Object.freeze({
 });
 
 /** One embedded public key proof, four SHA-256 values and expiration, one bodyless issuer verdict. */
-export const DEVICE_STATUS_WORK: AccessWork = Object.freeze({
-  keys: 1,
-  points: 2,
-  witnesses: 0,
-  rows: 1,
-  bytes: 272 + proofLimit,
-  emptySeeks: 0,
-});
+export function deviceStatusWork(): AccessWork {
+  return memoizedValue(deviceStatusWork, () =>
+    Object.freeze({
+      keys: 1,
+      points: 2,
+      witnesses: 0,
+      rows: 1,
+      bytes: 272 + proofLimit,
+      emptySeeks: 0,
+    }),
+  );
+}
 
 /** Current identity reads, each on its own released native checkout. */
 export function authenticationIdentityWorkBound(delegated: boolean): AccessWork {
@@ -113,7 +117,7 @@ export function authenticationWorkBound(token: string): AccessWork {
   return addAccessWork(
     authenticationVerificationWorkBound(token),
     authenticationIdentityWorkBound(true),
-    DEVICE_STATUS_WORK,
+    deviceStatusWork(),
   );
 }
 

@@ -23,8 +23,7 @@ type ResultRow = {
 };
 
 const unavailable = { status: 'unavailable' } as const;
-// Native actor discovery admits both roles for the account and its assigned principal.
-const subjectLimit = 4 * MEMBERSHIP_LIMIT + 3;
+let subjectLimit: number;
 const unstarted = [-1, '00000000-0000-0000-0000-000000000000'] as const;
 
 /** Private Access candidate merge. Every exact subject and applicable role has
@@ -48,6 +47,8 @@ export async function readResourceRoleCandidates(
   }>,
 ): Promise<Page> {
   const time = authoritativeTimeValue(at);
+  // Native actor discovery admits both roles for the account and its assigned principal.
+  subjectLimit ??= 4 * MEMBERSHIP_LIMIT + 3;
   if (
     !Number.isInteger(limit) ||
     limit < 1 ||

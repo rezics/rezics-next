@@ -30,7 +30,7 @@ export const createKernelCreditSearchSource: Host['createKernelCreditSearchSourc
 export const createKernelRuntimeDefaults: Host['createKernelRuntimeDefaults'] =
   host?.createKernelRuntimeDefaults ?? supervisorOnly;
 
-if (import.meta.main || httpListener) {
+async function runServerProcess() {
   const shutdown = new AbortController();
   const stop = () => shutdown.abort();
   if (httpListener) parentPort!.once('message', stop);
@@ -87,3 +87,10 @@ if (import.meta.main || httpListener) {
     }
   }
 }
+
+/** The listener isolate calls this after installing its SQL loader. Importing the server never starts it. */
+export async function runHttpListenerWorker() {
+  if (httpListener) await runServerProcess();
+}
+
+if (import.meta.main) await runServerProcess();
