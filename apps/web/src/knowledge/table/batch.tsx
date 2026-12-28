@@ -7,6 +7,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
+import { sourceCopy } from './source-copy';
 import { exportCopy } from './csv-export-copy';
 import { describeView } from './controls';
 import { useTableDeparture } from './editor';
@@ -71,11 +72,13 @@ export function SelectionBar({
   selected,
   clear,
   exportChecked,
+  sources,
   review,
 }: SelectionProps & {
   here: number;
   clear: () => void;
   exportChecked: () => void;
+  sources: (() => void) | undefined;
   review: () => void;
 }) {
   const outside = selected.size - matches.filter((row) => selected.has(row.id)).length;
@@ -90,13 +93,20 @@ export function SelectionBar({
           </span>
         )}
       </div>
-      <div className="grid w-full grid-cols-3 gap-1 @max-md:[&_button]:px-2 @max-md:[&_button]:text-center @md:flex @md:w-auto @md:flex-wrap">
+      <div
+        className={`grid w-full ${sources ? 'grid-cols-2' : 'grid-cols-3'} gap-1 @max-md:[&_button]:px-2 @max-md:[&_button]:text-center @md:flex @md:w-auto @md:flex-wrap`}
+      >
         <Button className={knowledgeControl} variant="ghost" onClick={clear}>
           {m.library_selection_clear()}
         </Button>
         <Button className={knowledgeControl} variant="outline" data-action="exportChecked" onClick={exportChecked}>
           {exportCopy[getLocale()].exportChecked}
         </Button>
+        {sources && (
+          <Button className={knowledgeControl} variant="outline" data-action="sources" onClick={sources}>
+            {sourceCopy[getLocale()].action}
+          </Button>
+        )}
         <Button className={knowledgeControl} data-action="batch" onClick={review}>
           {m.library_selection_review()}
         </Button>
