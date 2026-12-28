@@ -19,7 +19,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const members = ['01a2b408-0000-7000-8000-000000000221', '01a2b408-0000-7000-8000-000000000222'];
+const members = ['01a2b408-0000-7000-8000-f4cc00000221', '01a2b408-0000-7000-8000-f4cc00000222'];
 const discussion = largeBoardThread(2);
 const collectionId = exactCollectionShare.collection.id;
 const selected = 'Selected chapters · No. 5';
@@ -31,6 +31,7 @@ function afterword(index: 0 | 1): SharedChapter {
   const subjectId = longSerial.chapter(index ? 2005 : 2004);
   return {
     id: members[index]!,
+    readingWorkId: longSerial.id,
     subjectId,
     title: classicSummary(subjectId).label.value,
     destination: {
@@ -46,25 +47,52 @@ function afterword(index: 0 | 1): SharedChapter {
   };
 }
 
-function prepare() {
+// The same Chapter appears in two books of the series. It cannot bridge the two Works.
+function firstIce(index: 0 | 1): SharedChapter {
+  const subjectId = longSerial.chapter(2001);
+  const holderId = index ? longSerial.revised : longSerial.companion;
+  return {
+    id: members[index]!,
+    readingWorkId: index ? longSerial.id : longSerial.companion,
+    subjectId,
+    title: classicSummary(subjectId).label.value,
+    destination: {
+      state: 'available',
+      context: PAGE_GLOBAL_CONTEXT,
+      holderId,
+      holderTitle: classicSummary(holderId).label.value,
+      statement: longSerial.membership(index ? 2014 : 2004),
+      position: index ? '4' : '1',
+    },
+  };
+}
+
+function prepareReading(differentBooks: boolean) {
   prepareLongSerial();
   const releaseBooks = prepareClassicBookFixture();
   const releaseClub = editionFixture(
-    [afterword(0), afterword(1)],
+    differentBooks ? [firstIce(0), firstIce(1)] : [afterword(0), afterword(1)],
     readingNote({
       day: '2027-01-12',
-      chapter: selected,
-      prompt: 'What did the translator leave out of the selection?',
+      chapter: differentBooks ? 'The Winter Crossing · No. 1' : selected,
+      prompt: differentBooks ? 'Where does this voyage begin?' : 'What did the translator leave out of the selection?',
       discussion: { thread: discussion.id },
       challenge: { members, minimum: 2 },
     }),
-    { day: '2027-01-05', chapter: expanded, prompt: 'What changed in the archive notes?' },
+    {
+      day: '2027-01-05',
+      chapter: differentBooks ? 'Expanded edition · No. 4' : expanded,
+      prompt: 'What changed in the archive notes?',
+    },
   ).prepare();
   return () => {
     releaseClub();
     releaseBooks();
   };
 }
+
+const prepare = () => prepareReading(false);
+const prepareOtherBook = () => prepareReading(true);
 
 export const ReaderWithAnotherEdition: Story = {
   render: () => (
@@ -73,6 +101,17 @@ export const ReaderWithAnotherEdition: Story = {
       previewNewTabs
       path={'/collections/' + collectionId + '/members/' + members[0]}
       prepareFixture={prepare}
+    />
+  ),
+};
+
+export const SameChapterInAnotherBook: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      previewNewTabs
+      path={'/collections/' + collectionId + '/members/' + members[0]}
+      prepareFixture={prepareOtherBook}
     />
   ),
 };

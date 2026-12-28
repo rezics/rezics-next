@@ -101,6 +101,7 @@ import { ordinaryCollectionPagePlan } from './ordinary-read-bounds.ts';
 import { releaseNativeOwnerFilterRead } from './owner-filter-native-binding.ts';
 import { bindOwnerFilterRead, readBoundOwnerFilterPage, readOwnerFilterPage } from './owner-filter-plan.ts';
 
+import { publicReadingWork } from './reading-work.ts';
 import { readPublicCollectionMembers } from './public-collection-members.ts';
 import { grantCapable } from './account-grant.ts';
 import { readCollectionPreviews, type CollectionPreview } from './collection-preview.ts';
@@ -2038,15 +2039,20 @@ export function createCollectionReads(
       return source;
     };
     const original = await capture();
+    const revalidate = async () => {
+      if (JSON.stringify(await capture()) !== JSON.stringify(original)) throw notFound();
+    };
     const [member] = await discloseOccurrences(dependencies, owner ?? ANONYMOUS, [original.member], deadline, !!owner, {
       routeKey,
       languages,
-      async revalidate() {
-        if (JSON.stringify(await capture()) !== JSON.stringify(original)) throw notFound();
-      },
+      revalidate,
     });
     if (!member) throw notFound();
-    return { collection: original.collection, member };
+    const point = { collection: original.collection, member };
+    if (owner || member.destination?.state !== 'available') return point;
+    const readingWorkId = await publicReadingWork({ pool, access, actor: ANONYMOUS, routeKey, deadline }, member);
+    await revalidate();
+    return readingWorkId ? { ...point, readingWorkId } : point;
   }
 
   async function readSharedMemberContext(

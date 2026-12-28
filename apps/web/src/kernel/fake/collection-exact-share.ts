@@ -50,6 +50,7 @@ type PointRead = {
 type Disposition = 'public' | 'withdrawn' | 'private';
 export type SharedChapter = {
   id: string;
+  readingWorkId?: string;
   subjectId: string;
   title: string;
   destination: Extract<PresentedReadingDestination, { state: 'available' }>;
@@ -375,7 +376,16 @@ export const routes: FakeRoute[] = [
         await active.pendingDenial;
         return missing;
       }
-      return { status: 200, collection: sharedSummary(active), member, headers };
+      const target = readingTarget(member.note);
+      const readingWorkId =
+        target && !target.passage ? active.chapters?.find((chapter) => chapter.id === memberId)?.readingWorkId : undefined;
+      return {
+        status: 200,
+        collection: sharedSummary(active),
+        member,
+        ...(readingWorkId ? { readingWorkId } : {}),
+        headers,
+      };
     },
   },
   {

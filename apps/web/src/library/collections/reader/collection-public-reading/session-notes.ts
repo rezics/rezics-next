@@ -31,6 +31,7 @@ export const sessionNote = v.strictObject({
   guide: v.pipe(v.string(), v.maxLength(4096)),
   target: v.pipe(v.string(), v.maxLength(100)),
   placement: v.exactOptional(placement),
+  readingWorkId: v.exactOptional(id),
   passage: v.exactOptional(v.pipe(v.string(), v.check(validPassageCoordinates))),
   finished: v.boolean(),
   question: v.pipe(v.string(), v.maxLength(questionLimit)),

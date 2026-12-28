@@ -50,10 +50,10 @@ export async function readSessionFile(file: File): Promise<SessionNote> {
 }
 
 export function readingSession(
-  { collection, member }: SharedCollectionMember,
+  { collection, member, readingWorkId }: SharedCollectionMember,
   target: ReadingTarget,
 ): Session | undefined {
-  const stop = readingStop(collection.id, { ...member, target: memberTarget(member) }, target);
+  const stop = readingStop(collection.id, { ...member, target: memberTarget(member) }, target, readingWorkId);
   if (!stop || (stop.placement && !v.is(sessionNote.entries.placement, stop.placement))) return;
   return { ...stop, guide: collection.title, title: memberTitle(member), day: target.day };
 }

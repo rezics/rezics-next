@@ -122,7 +122,7 @@ export function EditionCorrespondence({
         .map(({ question: _question, finished: _finished, ...stop }) => stop),
     );
   }, [current, owner]);
-  if (!choices.length) return null;
+  if (!choices.length) return failed ? <p role="alert">{text.missing}</p> : null;
   const peers = identityPeers(
     choices,
     (row) => row.id,
@@ -152,6 +152,8 @@ export function EditionCorrespondence({
         signal,
       );
       if (signal.aborted) return;
+      // A stale shelf hint must disappear once the public pair no longer supports it.
+      if (!result) setChoices((rows) => rows.filter((row) => sessionKey(row) !== sessionKey(counterpart)));
       setPair(result);
       setFailed(!result);
       onChange(!!result?.confirmed);

@@ -1,5 +1,5 @@
 import { finishedReadingStop, readingPlacement, sameReadingStop, type ReadingStop } from './reading-stop.ts';
-import type { PresentedReadingDestination } from './resource.ts';
+import { isCollectionTarget, type PresentedReadingDestination } from './resource.ts';
 
 type Mark = ReadingStop & { finished: boolean };
 export type EditionReading = {
@@ -16,10 +16,14 @@ export type ReadingCorrespondence<T extends EditionReading = EditionReading> = {
 
 /** This only selects candidates from the current reader's shelf. It establishes no correspondence. */
 export function canCompareReadingEditions(current: ReadingStop, saved: Mark) {
-  const holder = current.placement?.split(':')[1];
-  const other = saved.placement?.split(':')[1];
+  const [context, holder] = current.placement?.split(':') ?? [];
+  const [otherContext, other] = saved.placement?.split(':') ?? [];
   return (
     saved.finished === true &&
+    isCollectionTarget({ family: 'subject', id: current.readingWorkId }) &&
+    current.readingWorkId === saved.readingWorkId &&
+    !!context &&
+    context === otherContext &&
     current.passage === undefined &&
     saved.passage === undefined &&
     current.target.startsWith('subject/') &&
@@ -36,6 +40,7 @@ function matches(expected: ReadingStop, point: EditionReading) {
     point.destination.state === 'available' &&
     Number.isSafeInteger(point.revision) &&
     point.revision > 0 &&
+    expected.readingWorkId === point.stop.readingWorkId &&
     sameReadingStop(expected, point.stop) &&
     point.stop.passage === undefined &&
     point.stop.placement === readingPlacement(point.destination)
@@ -53,16 +58,24 @@ export async function checkReadingCorrespondence<T extends EditionReading>(
   signal: AbortSignal,
 ): Promise<ReadingCorrespondence<T> | undefined> {
   signal.throwIfAborted();
+  if (choice.kind === 'confirm' && choice.reviewed.confirmed) return;
   const expected = choice.kind === 'review' ? choice.current : choice.reviewed.current.stop;
   const other = choice.kind === 'review' ? choice.counterpart : choice.reviewed.counterpart.stop;
   const revision = choice.kind === 'review' ? choice.revision : choice.reviewed.current.revision;
   const mark = saved(other.collectionId, other.id);
-  if (!mark || !sameReadingStop(other, mark) || !canCompareReadingEditions(expected, mark)) return;
+  if (
+    !mark ||
+    mark.readingWorkId !== other.readingWorkId ||
+    !sameReadingStop(other, mark) ||
+    !canCompareReadingEditions(expected, mark)
+  )
+    return;
   const [current, counterpart] = await Promise.all([
     read(expected.collectionId, expected.id, signal),
     read(other.collectionId, other.id, signal),
   ]);
   signal.throwIfAborted();
+  const latest = saved(other.collectionId, other.id);
   if (
     !current ||
     !counterpart ||
@@ -71,7 +84,8 @@ export async function checkReadingCorrespondence<T extends EditionReading>(
     current.revision !== revision ||
     (expected.collectionId === other.collectionId && current.revision !== counterpart.revision) ||
     (choice.kind === 'confirm' && counterpart.revision !== choice.reviewed.counterpart.revision) ||
-    !finishedReadingStop(counterpart.stop, saved(other.collectionId, other.id))
+    latest?.readingWorkId !== current.stop.readingWorkId ||
+    !finishedReadingStop(counterpart.stop, latest)
   )
     return;
   return { current, counterpart, confirmed: choice.kind === 'confirm' };
