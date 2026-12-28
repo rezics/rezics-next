@@ -648,7 +648,9 @@
         "services/kernel/src/access/private-subject-reader.ts",
         "services/kernel/src/access/subject-detail-read.ts",
         "services/kernel/src/access/subject-read-observation.ts",
-        "services/kernel/src/access/gates/economy-admission.ts"
+        "services/kernel/src/access/gates/economy-admission.ts",
+        "services/kernel/src/access/content-benefit.ts",
+        "services/kernel/src/access/post-listing-plan.ts"
       ],
       "allowedDependencies": [
         "access-policy",
