@@ -1,10 +1,43 @@
 # A private research table in Notes
 
-Choose **Research table** from [Notes](../products/personal/knowledge.md) at
-`/knowledge?view=table`. Start with **Add record**, **Add property**, **Import rows** or **Open table file**.
-Visitors and signed-in writers have the same file controls. The working table lives
-on this page. Anyone who can read a downloaded file can read its contents.
-Keep it somewhere private. There is no account save, publication, team access or transfer to a notebook.
+Open **Research table** from [Notes](../products/personal/knowledge.md).
+Choose a name under **My tables** to continue, or use **New table** to start a project.
+**Temporary table** lets you work without saving a project. Add a record, define
+a property, import rows or open a JSON backup. Opening a file always starts a
+temporary copy. To keep the work, choose a destination and confirm the name.
+
+## Keep a working table
+
+1. Choose **On this device** for a table in this browser profile. Check who can see it
+   before you choose **Keep on this device**. Anyone using this browser while signed
+   out can open guest tables. The app shows each signed-in account its own separate
+   list. Signing in does not claim a guest table. Use a trusted browser. Someone with
+   access to its stored data may be able to read the table. Clearing site data or
+   losing the profile removes this copy.
+2. With account access, **In my account** lists private tables for the current account.
+   **Save to account** sends the whole table, including private reference IDs, after
+   confirmation. Check the date and identifier when names repeat. Available actions
+   depend on permission. With **Read only**, edits stay on the page unless you keep
+   a separate copy. Reading a linked note always requires current permission.
+3. For [field observations](../research/product-visits/tablehome.md), create a table,
+   add a text property called Station and enter two observations. Choose **Board**,
+   use **Save view** and move one card to Reading. Applied changes, including imports
+   and undo, save automatically to the indicated location. Wait for **Saved**.
+   Drafts still need **Apply**. **My tables** returns to the list.
+4. Reopen the table. The device remembers the current filters, layout and page,
+   even without a named view. The account opens the most recently saved view on
+   page one, like a file. Use **Save view** to preserve a particular comparison.
+   Selection, review panels and undo history last only for this visit.
+5. Use the menu beside a name to **Rename**, **Duplicate** or **Delete table**.
+   Confirm the name and location before deleting. Deletion removes the whole
+   table and cannot be undone. Duplicating or saving to another location opens
+   an independent copy. The original stays where it was.
+
+Keep a [JSON backup](#keep-the-whole-table) somewhere private. If storage fails,
+protect unsaved changes with a file before leaving. If another visit changed the
+table, keep a separate copy and reopen the original to compare. If the account save
+is unconfirmed, check the list before trying again. The temporary option and file
+controls remain available without account table access.
 
 ## Ask a question about each source
 
@@ -54,7 +87,7 @@ number of affected records before removing its answers across the file.
 5. **Add records** appends the reviewed data in one undoable change. Each
    imported record gets a fresh number, even on repeat imports. Sort by
    Fish, open [Totals](#reconcile-totals) and follow the sum to a record.
-   Keep a table JSON copy to retain your work. Memos stay unchanged.
+   Keep a JSON backup. Memos stay unchanged.
    The table keeps no source IDs, tags, pins or capture and save times.
 
 ## Compare corrected memos
@@ -107,7 +140,7 @@ number of affected records before removing its answers across the file.
 4. **Add records** puts the included rows first in file order with fresh numbers.
    Repeated imports create separate records. The table shows all records again.
    Undo restores the previous data and view while retiring issued numbers.
-   Keep a JSON copy to save the result. See the
+   Keep a JSON backup. See the
    [spreadsheet comparison](../research/product-visits/tablemove.md).
 
 ## Compare a revised spreadsheet
@@ -257,7 +290,7 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    a missing card, or switch views. **Undo** restores the previous values,
    view, page and applied selection until the next edit. **Clear selection**
    leaves the data alone. Choose [Export selected](#send-selected-columns)
-   to make a handout. Keep a JSON copy to save changes. Opening a file
+   to make a handout. Keep a JSON backup. Opening a file
    starts a fresh selection and undo history. See
    [the two logs](../research/product-visits/boardbatch.md).
 
@@ -281,7 +314,7 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    prior values, view, page and applied selection. **Cancel** discards
    the proposal and keeps the original checks. To correct a record or
    change a property first, cancel and start a fresh review afterward.
-   Keep a JSON copy to retain the answers. See the
+   Keep a JSON backup. See the
    [reading group example](../research/product-visits/propertyfill.md).
 
 ## Send selected columns
@@ -332,14 +365,26 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    include everything you typed into ordinary fields.
    If delivery fails, select all the JSON and save it as UTF-8 with a `.json` extension.
 2. Check that the file arrived before choosing **I have my copy**. Keep another copy
-   after changes. Leaving, reloading, changing language or changing session clears
-   the visit. A browser may close without showing a warning.
-3. Return to **Research table** and choose **Open table file**. Check the file name,
+   after changes. Leaving, reloading, changing language or switching sessions clears
+   temporary work. A browser may close without showing a warning.
+3. Under **Temporary table**, choose **Open table file**. Check the file name,
    record count, first titles, properties and opening view. Replacing the table
    discards its changes. Cancel or choose a different file if any detail looks wrong.
    A rejected file leaves current work available to edit or download.
 
 ## File and work limits
+
+The [device library](../../apps/web/src/knowledge/table/device-tables.ts)
+stores up to 64 named tables per browser profile and viewer in IndexedDB.
+Names are trimmed single lines up to 64 UTF-16 units, distinct after NFC
+normalization and lowercasing. The list reads summaries only. A write checks
+the previous version and commits the summary and structured table together.
+The table must pass the same validation as a file. The active view is checked
+against its properties. Account operations use the
+[account adapter](../../apps/web/src/knowledge/table-account.ts) with paged
+summaries and version checks. Each open table sends at most one revision
+at a time, then catches up to the latest applied changes. No automatic action
+copies a table between locations.
 
 The [reader](../../apps/web/src/knowledge/table/records.ts) accepts a closed UTF-8 JSON
 object with `format` equal to `rezics.research-table.v1`, a positive safe integer `nextId`
@@ -441,8 +486,9 @@ the preview page. A single field already fails on the second day at one station.
 Two levels of lookup preserve each cell exactly. Each record contributes
 one position to one group, even when all 200 pairs repeat. Each displayed
 conflict lists up to four positions per side. Apply repeats the comparison,
-checks every selection and validates the full candidate. No upload, automatic
-save or notebook lookup occurs.
+checks every selection and validates the full candidate. The source file
+stays local. Only applied edits enter the working table and its chosen storage.
+Import never looks up a notebook.
 
 The [checked export](../../apps/web/src/knowledge/table/csv-export.tsx) resolves
 the same local selection against at most 200 stored records and compares it
