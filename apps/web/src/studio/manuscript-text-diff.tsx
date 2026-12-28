@@ -88,7 +88,7 @@ function align(left: string, right: string, locale: Locale) {
   return { before, after };
 }
 
-export function comparePassages(before: string, after: string, locale: Locale, excerpt = false) {
+export function comparePassages(before: string, after: string, locale: Locale, excerpt = false, excerptLength = 256) {
   let offset = 0;
   const length = Math.min(before.length, after.length);
   while (offset < length && before[offset] === after[offset]) offset++;
@@ -112,7 +112,9 @@ export function comparePassages(before: string, after: string, locale: Locale, e
   function display(text: string, runs: Run[] | undefined) {
     const result: Run[] = [];
     const end =
-      excerpt && text.length > start + 256 ? graphemes.segment(text).containing(start + 256)!.index : text.length;
+      excerpt && text.length > start + excerptLength
+        ? graphemes.segment(text).containing(start + excerptLength)!.index
+        : text.length;
     if (start) result.push({ text: excerpt ? '…' : text.slice(0, start), changed: false });
     let cursor = start;
     for (const run of runs ?? []) {

@@ -207,7 +207,7 @@ function BackupDialog({ visit, state, locale, author, done }: Props & { done: (r
       </div>
       {review ? (
         <>
-          <p tabIndex={-1} ref={heading} className="font-medium">
+          <p tabIndex={-1} ref={heading} className="font-medium scroll-mt-4">
             {new Date(review.created).toLocaleString(locale)}
             {review.base ? ' · ' + (review.matches ? copy.same : copy.older) : null}
           </p>
@@ -247,7 +247,7 @@ function BackupDialog({ visit, state, locale, author, done }: Props & { done: (r
             <Button
               type="button"
               className={control}
-              variant="outline"
+              variant={state.dirty ? 'default' : 'outline'}
               disabled={busy}
               onClick={() => void run('download')}
             >
@@ -298,6 +298,7 @@ function Preview({ state, review, locale }: Pick<Props, 'state' | 'locale'> & { 
         documentTextOutsideSpoilers(review.writing.body).join('\n'),
         locale,
         true,
+        88,
       ),
     [state, review, locale],
   );

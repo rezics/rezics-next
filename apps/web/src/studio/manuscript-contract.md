@@ -271,6 +271,46 @@ read, server selection, publishing grant or print service is involved.
 [Mounted examples](../stories/content/studio/studio-manuscript-export.stories.tsx) cover a private Book,
 a missing pin, interruption, 521 chapters, a multi-page proof and an order change before delivery.
 
+## Chapter backup
+
+Choose **Chapter backup** next to the writing status, then **Download backup**.
+This private JSON file contains the current chapter title and structured prose,
+including concealed writing. The file is unencrypted. Store it somewhere private
+that will survive losing this device. Check the browser's downloads. This is a
+[manual handoff](../../../../docs/research/product-visits/chapterrescue.md)
+of one working copy. Studio creates no automatic recovery record.
+
+Sign in again as the same author. Open the same Book, chapter placement and
+language, or return to the same draft through **Chapter drafts** if that was
+where you made the backup. A chapter without a first save can resume only in
+a blank new chapter of the same Book. **Review backup** compares the title
+and visible text with the open editor and shows the formatted file separately.
+A different saved base is read-only. A different target cannot open the preview.
+
+**Restore in editor** rechecks the current Book, any observed placement's outline
+revision and the saved chapter head. A changed visit, local edit or dismissed
+review expires the decision. A successful restore stages both fields in one
+working edit, keeping the licence, Subjects and existing save validator. Undo
+here before editing further to return to the exact pre-restore working copy.
+The editor's previous typing history is reset. Saving, pinning a version and
+publishing remain separate decisions.
+
+The [chapter file](chapter-checkpoint.ts) carries a format tag, time, title,
+canonical body string, target and saved-base fingerprints and a checksum.
+Fingerprints compare local inputs and detect mistakes. They do not authenticate
+a file. No read address, credentials or author profile come from the file.
+The target covers the author, catalogue, document, occurrence, language and
+translation role. The base also binds the saved revision and its canonical digest.
+Only the current editor supplies read and save addresses.
+
+One UTF-8 JSON file, including the envelope, may occupy at most 1 MiB. Use
+[portable writing](../threads/portable-writing.ts) for both directions. Require
+a canonical lossless round trip through the structured prose subset used for
+chapter paste, at most 20,000 nodes and the portable depth and expanded size
+bounds. Links, mentions, media and embedded components stop the download.
+Existing snapshot failure, conflict and uncertain-save controls remain available.
+Choosing a file never uploads it or resolves its references.
+
 ## Review a returned chapter
 
 [Chapter review copies](manuscript-review-file.ts) use the author’s saved chapter in the Web
