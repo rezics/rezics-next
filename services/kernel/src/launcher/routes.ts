@@ -35,14 +35,11 @@ import {
   reportResolution,
   reasonInput,
   cataloguePage,
-  catalogueRelease,
+  launcherRouteSchemas,
   handoffCreateInput,
-  handoffResolveInput,
   handoffSelection,
-  handoffTicket,
   packageId,
   packageQuery,
-  publishedRelease,
   releaseQuery,
   releaseReference,
 } from './contract.ts';
@@ -94,6 +91,7 @@ export function launcherDistributionRoutes(
   app: ReturnType<typeof createApp>,
   config: { pool: Pool; clock: () => Date; tokens: KeyRing },
 ) {
+  const { catalogueRelease, publishedRelease, handoffTicket, handoffResolveInput } = launcherRouteSchemas();
   const packageParams = t.Object({ packageId }, { additionalProperties: false });
   const failedRead = {
     400: problemSchema('invalid_request', 'invalid_cursor'),

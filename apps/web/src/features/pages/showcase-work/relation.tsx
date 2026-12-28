@@ -4,7 +4,7 @@ import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-
 import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref, subjectUrlForView } from '../../../subject/subject-href';
-import type { Related } from '../../../subject/types';
+import type { Related } from '../../../subject/read-contract';
 import { CandidateValue } from '../data';
 import { ItemCard } from '../cover-list';
 import { relationTargetHref } from '../edition-work';

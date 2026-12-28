@@ -9,6 +9,7 @@ import { PROFILE_ROUTE_MAX_LENGTH, PROFILE_ROUTE_PATTERN } from './profile.ts';
 import { PLAIN_TEXT } from './string-patterns.ts';
 import { validateComposition } from './validate.ts';
 
+import { ZONE_IMAGE_PURPOSES } from './zone-media.ts';
 import { UI_LOCALES, type ZoneLanguage } from './zone-language.ts';
 export { UI_LOCALES, zonePrimaryLanguage, pickZoneName, type ZoneLanguage } from './zone-language.ts';
 
@@ -21,7 +22,7 @@ export const MAX_ZONE_SCOPE = 16;
 export const ZONE_HEADER_MODES = ['replace', 'auto-hide'] as const;
 export type ZoneHeaderMode = (typeof ZONE_HEADER_MODES)[number];
 export const DEFAULT_ZONE_HEADER_MODE: ZoneHeaderMode = 'replace';
-export const ZONE_IMAGE_PURPOSES = ['zone-avatar', 'zone-header-artwork'] as const;
+export { ZONE_IMAGE_PURPOSES };
 export type ZoneImagePurpose = (typeof ZONE_IMAGE_PURPOSES)[number];
 export type ZoneImage = { id: string; format: 'webp' | 'avif'; width: number; height: number };
 

@@ -90,8 +90,9 @@ function safeFieldErrors(errors: readonly FieldError[] | undefined): FieldError[
 
 // Loss of an internal executor's reply tells the socket owner nothing
 // about the outcome. It cannot report either a rollback or a COMMIT.
-const lostReply = new ProblemError('internal_error');
+let lostReply: ProblemError | undefined;
 export function lostCommandReply(): Response {
+  lostReply ??= new ProblemError('internal_error');
   return problemResponse(lostReply, { method: 'POST', id: Bun.randomUUIDv7() });
 }
 
@@ -112,7 +113,9 @@ function effectStatus(
     return error.effectStatus;
   if (readOnly) return 'not_applicable';
   if (['GET', 'HEAD', 'OPTIONS'].includes(method.toUpperCase())) return 'not_applicable';
-  return error === lostReply || isUnconfirmedCommandCommit(error) ? 'unknown' : 'not_applied';
+  return (lostReply !== undefined && error === lostReply) || isUnconfirmedCommandCommit(error)
+    ? 'unknown'
+    : 'not_applied';
 }
 
 function hasInvalidToken(challenge: string): boolean {

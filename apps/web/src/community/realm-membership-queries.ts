@@ -1,4 +1,4 @@
-import type { FollowState } from '../library/follow-records';
+import type { FollowState } from '../library/follow-control';
 import { refreshFollowing } from '../library/mine-following-refresh';
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import { personalRead } from '../kernel/query';

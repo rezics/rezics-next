@@ -52,86 +52,6 @@ type RouteRequest = {
 };
 type PointCheck = (check: AchievementAuthorization) => Promise<void>;
 
-const closed = { additionalProperties: false } as const;
-const id = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', maxLength: 36 });
-const key = t.String({ pattern: '^[a-z][a-z0-9-]{0,47}(?![\\s\\S])' });
-const maximumVersion = 2_147_483_647;
-const version = t.Integer({ minimum: 1, maximum: maximumVersion });
-const queryVersion = t.String({ pattern: '^[1-9][0-9]{0,9}(?![\\s\\S])' });
-const versionKey = { key, version };
-const definitionAfter = t.String({ pattern: '^[a-z][a-z0-9-]{0,47}:[1-9][0-9]{0,9}(?![\\s\\S])' });
-const text = (maxLength: number) => t.String({ minLength: 1, maxLength, pattern: '^[^\\u0000]+$' });
-const title = text(100);
-const description = text(500);
-const count = t.Integer({ minimum: 0, maximum: MAX_ACHIEVEMENT_REQUIREMENT });
-const source = t.Union([t.Literal(ACHIEVEMENT_SOURCES[0]), t.Literal(ACHIEVEMENT_SOURCES[1])]);
-const requirement = t.Object({ source, count, required: count }, closed);
-const requirements = t.Array(requirement, { maxItems: ACHIEVEMENT_SOURCES.length });
-const correctionStatus = t.Union([t.Literal('revoked'), t.Literal('restored')]);
-const timestamp = t.String({ minLength: 1, maxLength: 40 });
-const reason = text(500);
-const display = { key, title, description, earnedAt: timestamp };
-const badge = t.Object(display, closed);
-const proofId = t.String({ pattern: '^[0-9a-f]{64}$', minLength: 64, maxLength: 64 });
-const notice = t.Object({ ...display, id: t.String({ minLength: 1, maxLength: 96 }), version, proofId }, closed);
-const evidence = t.Array(t.Object({ source, reference: id, occurredAt: timestamp }, closed), {
-  maxItems: ACHIEVEMENT_SOURCES.length * MAX_ACHIEVEMENT_REQUIREMENT,
-});
-const noticeProof = t.Object({ ...display, version, evidence }, closed);
-const settings = { profile: t.Boolean(), inbox: t.Boolean() };
-const calendarDate = t.String({ minLength: 10, maxLength: 10, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' });
-const activeWindow = t.Optional(t.Object({ startsOn: calendarDate, endsOn: calendarDate }, closed));
-const definition = {
-  ...versionKey,
-  title,
-  description,
-  hidden: t.Boolean(),
-  profileEligible: t.Boolean(),
-  inboxEligible: t.Boolean(),
-  approvedPosts: count,
-  adoptedCorrections: count,
-  activeWindow,
-};
-const definitionRow = t.Object(
-  {
-    ...definition,
-    state: t.Union([t.Literal('draft'), t.Literal('published'), t.Literal('retired')]),
-  },
-  closed,
-);
-const memberRow = t.Object(
-  {
-    ...versionKey,
-    title,
-    description,
-    hidden: t.Boolean(),
-    activeWindow,
-    requirements,
-    canShowProfile: t.Boolean(),
-    canShowInbox: t.Boolean(),
-    ...settings,
-    state: t.Union([t.Literal('in-progress'), t.Literal('earned'), t.Literal('revoked')]),
-    earnedAt: t.Optional(timestamp),
-    evidence: t.Optional(evidence),
-    corrections: t.Optional(
-      t.Array(t.Object({ status: correctionStatus, reason, occurredAt: timestamp }, closed), {
-        maxItems: ACHIEVEMENT_PAGE_SIZE,
-      }),
-    ),
-  },
-  closed,
-);
-const applied = t.Object({ ok: t.Literal(true) }, closed);
-const failures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('account_suspended', 'forbidden', 'platform_closed'),
-  404: problemSchema('not_found'),
-  409: problemSchema('conflict'),
-  413: problemSchema('content_too_large'),
-  503: problemSchema('deadline_exceeded', 'dependency_unavailable', 'overloaded', 'partition_unavailable'),
-};
-
 type Action = 'account:read' | 'account:update' | 'exposure:manage_read' | 'exposure:open';
 function detail(verb: string, action: Action, write = false) {
   const operator = action.startsWith('exposure:');
@@ -149,6 +69,86 @@ function detail(verb: string, action: Action, write = false) {
 
 /** Private trial routes. Holding the trial gate does not authorize platform operations. */
 export function achievementRoutes(app: ReturnType<typeof createApp>, deps: AchievementRouteDependencies) {
+  const closed = { additionalProperties: false } as const;
+  const id = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', maxLength: 36 });
+  const key = t.String({ pattern: '^[a-z][a-z0-9-]{0,47}(?![\\s\\S])' });
+  const maximumVersion = 2_147_483_647;
+  const version = t.Integer({ minimum: 1, maximum: maximumVersion });
+  const queryVersion = t.String({ pattern: '^[1-9][0-9]{0,9}(?![\\s\\S])' });
+  const versionKey = { key, version };
+  const definitionAfter = t.String({ pattern: '^[a-z][a-z0-9-]{0,47}:[1-9][0-9]{0,9}(?![\\s\\S])' });
+  const text = (maxLength: number) => t.String({ minLength: 1, maxLength, pattern: '^[^\\u0000]+$' });
+  const title = text(100);
+  const description = text(500);
+  const count = t.Integer({ minimum: 0, maximum: MAX_ACHIEVEMENT_REQUIREMENT });
+  const source = t.Union([t.Literal(ACHIEVEMENT_SOURCES[0]), t.Literal(ACHIEVEMENT_SOURCES[1])]);
+  const requirement = t.Object({ source, count, required: count }, closed);
+  const requirements = t.Array(requirement, { maxItems: ACHIEVEMENT_SOURCES.length });
+  const correctionStatus = t.Union([t.Literal('revoked'), t.Literal('restored')]);
+  const timestamp = t.String({ minLength: 1, maxLength: 40 });
+  const reason = text(500);
+  const display = { key, title, description, earnedAt: timestamp };
+  const badge = t.Object(display, closed);
+  const proofId = t.String({ pattern: '^[0-9a-f]{64}$', minLength: 64, maxLength: 64 });
+  const notice = t.Object({ ...display, id: t.String({ minLength: 1, maxLength: 96 }), version, proofId }, closed);
+  const evidence = t.Array(t.Object({ source, reference: id, occurredAt: timestamp }, closed), {
+    maxItems: ACHIEVEMENT_SOURCES.length * MAX_ACHIEVEMENT_REQUIREMENT,
+  });
+  const noticeProof = t.Object({ ...display, version, evidence }, closed);
+  const settings = { profile: t.Boolean(), inbox: t.Boolean() };
+  const calendarDate = t.String({ minLength: 10, maxLength: 10, pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' });
+  const activeWindow = t.Optional(t.Object({ startsOn: calendarDate, endsOn: calendarDate }, closed));
+  const definition = {
+    ...versionKey,
+    title,
+    description,
+    hidden: t.Boolean(),
+    profileEligible: t.Boolean(),
+    inboxEligible: t.Boolean(),
+    approvedPosts: count,
+    adoptedCorrections: count,
+    activeWindow,
+  };
+  const definitionRow = t.Object(
+    {
+      ...definition,
+      state: t.Union([t.Literal('draft'), t.Literal('published'), t.Literal('retired')]),
+    },
+    closed,
+  );
+  const memberRow = t.Object(
+    {
+      ...versionKey,
+      title,
+      description,
+      hidden: t.Boolean(),
+      activeWindow,
+      requirements,
+      canShowProfile: t.Boolean(),
+      canShowInbox: t.Boolean(),
+      ...settings,
+      state: t.Union([t.Literal('in-progress'), t.Literal('earned'), t.Literal('revoked')]),
+      earnedAt: t.Optional(timestamp),
+      evidence: t.Optional(evidence),
+      corrections: t.Optional(
+        t.Array(t.Object({ status: correctionStatus, reason, occurredAt: timestamp }, closed), {
+          maxItems: ACHIEVEMENT_PAGE_SIZE,
+        }),
+      ),
+    },
+    closed,
+  );
+  const applied = t.Object({ ok: t.Literal(true) }, closed);
+  const failures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('account_suspended', 'forbidden', 'platform_closed'),
+    404: problemSchema('not_found'),
+    409: problemSchema('conflict'),
+    413: problemSchema('content_too_large'),
+    503: problemSchema('deadline_exceeded', 'dependency_unavailable', 'overloaded', 'partition_unavailable'),
+  };
+
   async function run<T>(
     ctx: RouteRequest,
     resource: 'self' | 'platform',

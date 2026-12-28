@@ -28,7 +28,7 @@ import { CandidateReview, type CandidateTransport } from '../../subject/candidat
 import { subjectHref } from '../../subject/subject-href';
 import { nativeOperationAvailability } from '../../subject/candidates';
 import { m } from '../../paraglide/messages.js';
-import { editorLabels } from '../../threads/composer';
+import { editorLabels } from '../../editor/labels';
 import { CandidateValue } from '../pages/scalar-value';
 import { pageText, spoilerLevel } from '../pages/shared';
 import { SpoilerBlur } from '../pages/values';

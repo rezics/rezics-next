@@ -6,7 +6,7 @@ import type {
   EmailChangeProofPort,
 } from '@rezics/auth-contract';
 import type { EmailChangeManagement, createLifecycleInternals } from './lifecycle.ts';
-import { LifecycleDeniedError } from './contract/errors.ts';
+import { EmailChangeBarrierDeniedError, LifecycleDeniedError } from './contract/errors.ts';
 import { routeOf } from '../route/route.ts';
 
 type Lifecycle = Pick<
@@ -18,9 +18,6 @@ type Lifecycle = Pick<
   | 'readFenceState'
 >;
 const hex = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
-class EmailChangeBarrierDeniedError extends LifecycleDeniedError {
-  readonly status = 401;
-}
 function allowed(value: unknown): asserts value {
   if (!value) throw new EmailChangeBarrierDeniedError();
 }

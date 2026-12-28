@@ -1,4 +1,4 @@
-import starter from '../../../../../packages/definitions/presentation/book/zone.json';
+import starter from '@rezics/definitions/presentation/book/zone.json';
 import type { SubjectRead } from '@rezics/client';
 import {
   PAGE_GLOBAL_CONTEXT,

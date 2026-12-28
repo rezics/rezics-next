@@ -22,7 +22,7 @@ import { readTemplate, TemplateError } from './api';
 import { TemplateInfo } from './common';
 import { TemplatePicker } from './gallery';
 import { TemplateFill } from './insert-fill';
-import { transferAnswers } from './insert-launch';
+import { transferAnswers } from './answer-transfer';
 import { actionClass, ReadFailure, TemplateBoundary, templateReads, useTemplateVisit, useTemplateWrite } from './visit';
 
 export { TemplateFill } from './insert-fill';

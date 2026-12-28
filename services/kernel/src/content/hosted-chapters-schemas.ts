@@ -1,5 +1,6 @@
 import { t } from 'elysia';
-import { MAX_LANGUAGE_KEY_LENGTH, MAX_LANGUAGE_PREFERENCES_LENGTH } from '@rezics/definitions/language';
+import { MAX_LANGUAGE_KEY_LENGTH, MAX_LANGUAGE_PREFERENCES_LENGTH } from '@rezics/definitions/language-limits';
+import { memoizedValue } from '../memoized.ts';
 import { MAX_DOCUMENT_BYTES } from './document-limits.ts';
 import { HOSTED_DEPTH_LIMIT, HOSTED_PLACEMENT_LIMIT, HOSTED_PAGE_LIMIT } from './hosted-chapters-limits.ts';
 
@@ -10,11 +11,10 @@ export const HostedIdSchema = t.String({
 const nullableId = t.Union([HostedIdSchema, t.Null()]);
 const digest = t.String({ pattern: '^[0-9a-f]{64}$' });
 const title = t.String({ minLength: 1, maxLength: 256 });
-export const HostedLanguageKeySchema = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
-export const HostedLanguagePreferenceQueryFields = {
-  language: t.Optional(HostedLanguageKeySchema),
-  preferredLanguages: t.Optional(t.String({ minLength: 1, maxLength: MAX_LANGUAGE_PREFERENCES_LENGTH })),
-};
+export const HostedLanguageKeySchema = t.String({
+  minLength: 1,
+  maxLength: MAX_LANGUAGE_KEY_LENGTH,
+});
 const selectedLanguage = t.Optional(t.Union([HostedLanguageKeySchema, t.Null()]));
 export const HostedPostTargetSchema = t.Object(
   {
@@ -241,25 +241,42 @@ const selection = {
   kind: t.Optional(t.Union([t.Literal('structure'), t.Literal('publication')])),
 };
 export const HostedSelectionFields = selection;
-const paging = {
-  ...selection,
-  ...HostedLanguagePreferenceQueryFields,
-  cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-  limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|20)$' })),
-};
 export const HostedSelectionSchema = t.Object(selection, closed);
 /** The point GET alone may opt into the current published opening label. */
 export const HostedCatalogueQuerySchema = t.Object(
   { ...selection, includeTitle: t.Optional(t.Literal('1')), includeEstimates: t.Optional(t.Literal('1')) },
   closed,
 );
-/** Outline has no parent or navigation origin and reuses the bounded page wire. */
-export const HostedOutlineQuerySchema = t.Object(paging, closed);
-export const HostedChildrenQuerySchema = t.Object({ ...paging, parentId: t.Optional(HostedIdSchema) }, closed);
-export const HostedNavigationQuerySchema = t.Object(
-  { ...paging, direction: t.Union([t.Literal('previous'), t.Literal('next')]) },
-  closed,
-);
+
+export function hostedPagingSchemas() {
+  return memoizedValue(hostedPagingSchemas, buildHostedPagingSchemas);
+}
+
+function buildHostedPagingSchemas() {
+  const HostedLanguagePreferenceQueryFields = {
+    language: t.Optional(HostedLanguageKeySchema),
+    preferredLanguages: t.Optional(t.String({ minLength: 1, maxLength: MAX_LANGUAGE_PREFERENCES_LENGTH })),
+  };
+  const paging = {
+    ...selection,
+    ...HostedLanguagePreferenceQueryFields,
+    cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+    limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|20)$' })),
+  };
+  /** Outline has no parent or navigation origin and reuses the bounded page wire. */
+  const HostedOutlineQuerySchema = t.Object(paging, closed);
+  const HostedChildrenQuerySchema = t.Object({ ...paging, parentId: t.Optional(HostedIdSchema) }, closed);
+  const HostedNavigationQuerySchema = t.Object(
+    { ...paging, direction: t.Union([t.Literal('previous'), t.Literal('next')]) },
+    closed,
+  );
+  return {
+    HostedLanguagePreferenceQueryFields,
+    HostedOutlineQuerySchema,
+    HostedChildrenQuerySchema,
+    HostedNavigationQuerySchema,
+  };
+}
 
 const ownerScope = t.Object(
   {

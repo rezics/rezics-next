@@ -41,12 +41,15 @@ const PublishedCitationSchema = t.Union([
   t.Object({ state: t.Union([t.Literal('absent'), t.Literal('withheld')]) }, closed),
 ]);
 
-const ThemeSelectionSchema = t.Array(t.Object({ id: uuid, name: t.String({ minLength: 1, maxLength: 512 }) }, closed), {
-  maxItems: REVIEW_TAG_LIMIT,
-});
 export function ReadingPageReviewContextSchema() {
-  return memoizedValue(ReadingPageReviewContextSchema, () =>
-    t.Object(
+  return memoizedValue(ReadingPageReviewContextSchema, () => {
+    const ThemeSelectionSchema = t.Array(
+      t.Object({ id: uuid, name: t.String({ minLength: 1, maxLength: 512 }) }, closed),
+      {
+        maxItems: REVIEW_TAG_LIMIT,
+      },
+    );
+    return t.Object(
       {
         themes: t.Optional(t.Object({ author: ThemeSelectionSchema, automatic: ThemeSelectionSchema }, closed)),
         source: t.Object({ threadId: uuid, postId: uuid, revisionId: t.Union([uuid, t.Null()]) }, closed),
@@ -71,8 +74,8 @@ export function ReadingPageReviewContextSchema() {
         ),
       },
       closed,
-    ),
-  );
+    );
+  });
 }
 
 export type { ReadingPageReviewContext } from './contract/index.ts';

@@ -1,18 +1,17 @@
-import { withHeaders } from '@elysia/openapi';
 import { TextSnapshotSchema, type DocumentSnapshot } from '@rezics/document';
 import { t } from 'elysia';
 import type { TSchema } from 'typebox';
+import { memoizedValue } from '../../memoized.ts';
 import { customMethod, type createApp } from '../../http/route-metadata.ts';
 import { MAX_DOCUMENT_BYTES } from '../document-limits.ts';
 import { KNOWLEDGE_PAGE_LIMIT, type KnowledgeDependencies } from '../knowledge-model.ts';
 import {
   commandContext,
-  failures,
-  headers,
+  knowledgeHeaders,
+  knowledgeResponse as response,
   knowledgePageInput,
   operation,
   requireAccount,
-  responseHeaders,
   sessionComponent,
   writeRate,
   writeSecurity,
@@ -39,130 +38,151 @@ const views = '/v1/accounts/:accountId/knowledge/memo-views';
 const base = '/v1/accounts/:accountId/knowledge/memos';
 const entry = `${base}/:memoId` as const;
 const closed = { additionalProperties: false };
-const owner = t.Object({ accountId: uuid }, closed);
-const address = t.Object({ accountId: uuid, memoId: uuid }, closed);
-const snapshot = t.Unsafe<DocumentSnapshot>(TextSnapshotSchema);
 const nullableText = t.Union([t.String(), t.Null()]);
-const receipt = t.Object({ memoId: uuid, revisionId: uuid, versionId: uuid }, closed);
-const basis = t.Object({ expectedVersionId: uuid }, closed);
-const link = t.Union([
-  t.Object({ add: uuid }, closed),
-  t.Object({ remove: t.Integer({ minimum: 0, maximum: MEMO_SUBJECT_LIMIT - 1 }) }, closed),
-]);
-const tag = t.String({ minLength: 1, maxLength: MEMO_TAG_LENGTH });
-const organization = { pinned: t.Boolean(), tags: t.Array(tag, { maxItems: MEMO_TAG_LIMIT, uniqueItems: true }) };
-const changes = { pinned: t.Optional(organization.pinned), tags: t.Optional(organization.tags) };
-const edit = t.Object(
-  {
-    expectedVersionId: uuid,
-    body: t.Optional(snapshot),
-    link: t.Optional(link),
-    relation: t.Optional(
-      t.Union([t.Object({ add: uuid, expectedTargetVersionId: uuid }, closed), t.Object({ remove: uuid }, closed)]),
-    ),
-    ...changes,
-  },
-  { ...closed, minProperties: 2 },
-);
-const listQuery = t.Object(
-  {
-    ...KnowledgePageQuerySchema.properties,
-    state: t.Optional(t.Union([t.Literal('active'), t.Literal('trashed')])),
-  },
-  closed,
-);
-const instant = t.String({ format: 'date-time', minLength: 24, maxLength: 24 });
-const proof = t.String({ minLength: 1, maxLength: 512 });
-const filters = {
-  q: t.Optional(t.String({ minLength: 1, maxLength: MEMO_QUERY_LENGTH })),
-  tag: t.Optional(tag),
-  tasks: t.Optional(t.Union([t.Literal('open'), t.Literal('done'), t.Literal('any')])),
-  pinned: t.Optional(t.Boolean()),
-  from: t.Optional(instant),
-  until: t.Optional(instant),
-  order: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
-};
-const viewSet = t.Array(
-  t.Object(
+
+function memoSchemas() {
+  return memoizedValue(memoSchemas, buildMemoSchemas);
+}
+
+function buildMemoSchemas() {
+  const owner = t.Object({ accountId: uuid }, closed);
+  const address = t.Object({ accountId: uuid, memoId: uuid }, closed);
+  const snapshot = t.Unsafe<DocumentSnapshot>(TextSnapshotSchema);
+  const receipt = t.Object({ memoId: uuid, revisionId: uuid, versionId: uuid }, closed);
+  const basis = t.Object({ expectedVersionId: uuid }, closed);
+  const link = t.Union([
+    t.Object({ add: uuid }, closed),
+    t.Object({ remove: t.Integer({ minimum: 0, maximum: MEMO_SUBJECT_LIMIT - 1 }) }, closed),
+  ]);
+  const tag = t.String({ minLength: 1, maxLength: MEMO_TAG_LENGTH });
+  const organization = { pinned: t.Boolean(), tags: t.Array(tag, { maxItems: MEMO_TAG_LIMIT, uniqueItems: true }) };
+  const changes = { pinned: t.Optional(organization.pinned), tags: t.Optional(organization.tags) };
+  const edit = t.Object(
     {
-      id: uuid,
-      name: t.String({ minLength: 1, maxLength: MEMO_VIEW_NAME }),
-      filters: t.Object({ ...filters, alsoTag: t.Optional(tag) }, { ...closed, minProperties: 1 }),
+      expectedVersionId: uuid,
+      body: t.Optional(snapshot),
+      link: t.Optional(link),
+      relation: t.Optional(
+        t.Union([t.Object({ add: uuid, expectedTargetVersionId: uuid }, closed), t.Object({ remove: uuid }, closed)]),
+      ),
+      ...changes,
+    },
+    { ...closed, minProperties: 2 },
+  );
+  const listQuery = t.Object(
+    {
+      ...KnowledgePageQuerySchema.properties,
+      state: t.Optional(t.Union([t.Literal('active'), t.Literal('trashed')])),
     },
     closed,
-  ),
-  { maxItems: MEMO_VIEW_LIMIT },
-);
-const viewVersion = t.Union([uuid, t.Null()]);
-const searchQuery = t.Object(
-  {
-    topic: t.Optional(
-      t.Object(
-        {
-          memoId: uuid,
-          versionId: uuid,
-          slot: t.Integer({ minimum: 0, maximum: MEMO_SUBJECT_LIMIT - 1 }),
-          proof,
-        },
-        closed,
+  );
+  const instant = t.String({ format: 'date-time', minLength: 24, maxLength: 24 });
+  const proof = t.String({ minLength: 1, maxLength: 512 });
+  const filters = {
+    q: t.Optional(t.String({ minLength: 1, maxLength: MEMO_QUERY_LENGTH })),
+    tag: t.Optional(tag),
+    tasks: t.Optional(t.Union([t.Literal('open'), t.Literal('done'), t.Literal('any')])),
+    pinned: t.Optional(t.Boolean()),
+    from: t.Optional(instant),
+    until: t.Optional(instant),
+    order: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+  };
+  const viewSet = t.Array(
+    t.Object(
+      {
+        id: uuid,
+        name: t.String({ minLength: 1, maxLength: MEMO_VIEW_NAME }),
+        filters: t.Object({ ...filters, alsoTag: t.Optional(tag) }, { ...closed, minProperties: 1 }),
+      },
+      closed,
+    ),
+    { maxItems: MEMO_VIEW_LIMIT },
+  );
+  const viewVersion = t.Union([uuid, t.Null()]);
+  const searchQuery = t.Object(
+    {
+      topic: t.Optional(
+        t.Object(
+          {
+            memoId: uuid,
+            versionId: uuid,
+            slot: t.Integer({ minimum: 0, maximum: MEMO_SUBJECT_LIMIT - 1 }),
+            proof,
+          },
+          closed,
+        ),
       ),
-    ),
-    relations: t.Optional(
-      t.Object(
-        {
-          memoId: uuid,
-          direction: t.Union([t.Literal('outgoing'), t.Literal('incoming')]),
-        },
-        closed,
+      relations: t.Optional(
+        t.Object(
+          {
+            memoId: uuid,
+            direction: t.Union([t.Literal('outgoing'), t.Literal('incoming')]),
+          },
+          closed,
+        ),
       ),
-    ),
-    tagLookup: t.Optional(
-      t.Object({ prefix: t.String({ maxLength: MEMO_TAG_LENGTH }), after: t.Optional(tag) }, closed),
-    ),
-    dayBounds: t.Optional(t.Array(instant, { minItems: 2, maxItems: 32 })),
-    ...filters,
-    limit: t.Optional(t.Integer({ minimum: 1, maximum: KNOWLEDGE_PAGE_LIMIT })),
-    cursor: KnowledgePageQuerySchema.properties.cursor,
-  },
-  closed,
-);
-const saved = t.Object({ revisionId: uuid, savedAt: t.String(), excerpt: t.String() }, closed);
-const summary = t.Object(
-  {
-    ...saved.properties,
-    ...receipt.properties,
-    ...organization,
-    checklist: t.Optional(t.Object({ total: t.Integer({ minimum: 1 }), open: t.Integer({ minimum: 0 }) }, closed)),
-    createdAt: t.String(),
-    originalCapturedAt: t.Union([instant, t.Null()]),
-    deletedAt: nullableText,
-    restoreUntil: nullableText,
-  },
-  closed,
-);
-const detail = t.Object(
-  {
-    ...receipt.properties,
-    ...organization,
-    createdAt: t.String(),
-    originalCapturedAt: t.Union([instant, t.Null()]),
-    savedAt: t.String(),
-    body: snapshot,
-    sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
-    subjectSearch: t.Optional(
-      t.Array(t.Union([t.Object({ terminalId: uuid, proof }, closed), t.Null()]), { maxItems: MEMO_SUBJECT_LIMIT }),
-    ),
-    subjectIds: t.Array(t.Union([uuid, t.Null()]), { maxItems: MEMO_SUBJECT_LIMIT }),
-  },
-  closed,
-);
+      tagLookup: t.Optional(
+        t.Object({ prefix: t.String({ maxLength: MEMO_TAG_LENGTH }), after: t.Optional(tag) }, closed),
+      ),
+      dayBounds: t.Optional(t.Array(instant, { minItems: 2, maxItems: 32 })),
+      ...filters,
+      limit: t.Optional(t.Integer({ minimum: 1, maximum: KNOWLEDGE_PAGE_LIMIT })),
+      cursor: KnowledgePageQuerySchema.properties.cursor,
+    },
+    closed,
+  );
+  const saved = t.Object({ revisionId: uuid, savedAt: t.String(), excerpt: t.String() }, closed);
+  const summary = t.Object(
+    {
+      ...saved.properties,
+      ...receipt.properties,
+      ...organization,
+      checklist: t.Optional(t.Object({ total: t.Integer({ minimum: 1 }), open: t.Integer({ minimum: 0 }) }, closed)),
+      createdAt: t.String(),
+      originalCapturedAt: t.Union([instant, t.Null()]),
+      deletedAt: nullableText,
+      restoreUntil: nullableText,
+    },
+    closed,
+  );
+  const detail = t.Object(
+    {
+      ...receipt.properties,
+      ...organization,
+      createdAt: t.String(),
+      originalCapturedAt: t.Union([instant, t.Null()]),
+      savedAt: t.String(),
+      body: snapshot,
+      sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
+      subjectSearch: t.Optional(
+        t.Array(t.Union([t.Object({ terminalId: uuid, proof }, closed), t.Null()]), { maxItems: MEMO_SUBJECT_LIMIT }),
+      ),
+      subjectIds: t.Array(t.Union([uuid, t.Null()]), { maxItems: MEMO_SUBJECT_LIMIT }),
+    },
+    closed,
+  );
+  return {
+    owner,
+    address,
+    snapshot,
+    receipt,
+    basis,
+    tag,
+    changes,
+    edit,
+    listQuery,
+    instant,
+    viewSet,
+    viewVersion,
+    searchQuery,
+    saved,
+    summary,
+    detail,
+  };
+}
 
 function page<S extends TSchema>(schema: S) {
   return t.Object({ items: t.Array(schema, { maxItems: KNOWLEDGE_PAGE_LIMIT }), next: nullableText }, closed);
-}
-
-function response<S extends TSchema>(schema: S) {
-  return { 200: withHeaders(strictContentSchema(schema), responseHeaders), ...failures() };
 }
 
 function metadata(name: string, write = false) {
@@ -180,6 +200,25 @@ function metadata(name: string, write = false) {
 }
 
 export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
+  const { headers } = knowledgeHeaders();
+  const {
+    owner,
+    address,
+    snapshot,
+    receipt,
+    basis,
+    tag,
+    changes,
+    edit,
+    listQuery,
+    instant,
+    viewSet,
+    viewVersion,
+    searchQuery,
+    saved,
+    summary,
+    detail,
+  } = memoSchemas();
   return app
     .get(
       views,

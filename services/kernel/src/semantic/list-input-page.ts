@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import {
   anonymousSubjectObservationSql,
   type AnonymousSubjectReadObservation,
@@ -37,8 +38,12 @@ const withAccess = (text: string, deadline: string) => `WITH input AS MATERIALIZ
   SELECT input.*, CASE WHEN input.headers IS NOT NULL THEN
     ${anonymousSubjectObservationSql('$3::uuid[]::text[]', deadline)}
   END AS observation FROM input`;
-const openingWithAccess = withAccess(opening.sql, '$4');
-const guardedWithAccess = withAccess(guarded.sql, '$6');
+function openingWithAccess() {
+  return memoizedValue(openingWithAccess, () => withAccess(opening.sql, '$4'));
+}
+function guardedWithAccess() {
+  return memoizedValue(guardedWithAccess, () => withAccess(guarded.sql, '$6'));
+}
 
 async function readInput(
   client: AccessClient,
@@ -65,7 +70,7 @@ async function readInput(
       databaseDeadline
         ? {
             name: guard ? 'semantic_list_input_guarded_with_access_v1' : 'semantic_list_input_opening_with_access_v1',
-            text: guard ? guardedWithAccess : openingWithAccess,
+            text: guard ? guardedWithAccess() : openingWithAccess(),
             values: [...values, databaseDeadline],
           }
         : {

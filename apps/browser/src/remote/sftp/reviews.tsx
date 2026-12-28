@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { address, type Connection } from '../catalog';
+import { address, type Connection } from '../connection';
 import type { Directory, FolderChange } from './session';
 
 type Download = { folder: string; name: string; size: number; modified: number | null };

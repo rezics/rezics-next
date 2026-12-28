@@ -1,11 +1,4 @@
-// The account home has copied an open-fence page of locator obligations.
-export const SEMANTIC_LOCATOR_ADMITTED = 'com.rezics.semantic.erasure.locator-admitted.v1';
-
-export const SEMANTIC_LOCATOR_SCHEDULED = 'com.rezics.semantic.erasure.locator-scheduled.v1';
-
-// The terminal cursor commits either in its own command or alongside a proven empty reverse
-// membership. Payload minimization commits separately. A mixed envelope cannot certify a search cut.
-export const SEMANTIC_LOCATOR_ADVANCED = 'com.rezics.semantic.erasure.locator-advanced.v1';
+export { SEMANTIC_LOCATOR_ADMITTED, SEMANTIC_LOCATOR_ADVANCED, SEMANTIC_LOCATOR_SCHEDULED } from './events.ts';
 
 /** A terminal delivery commits a completed cursor on its original source home. Pair its terminal event
  * with that durable receipt and the original event epoch. The caller binds the home and source position. */

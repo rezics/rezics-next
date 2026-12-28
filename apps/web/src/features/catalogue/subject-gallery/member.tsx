@@ -6,7 +6,7 @@ import type { Reader } from '../../../subject/reader';
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { OverviewContext } from '../../pages/overview-context';
 import { pageText } from '../../pages/shared';
-import { withSubjectVisitReturn } from '../../pages/subject-visit-return';
+import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { candidateContext } from '../candidate-context';
 import { ArtworkReaderContext } from '../subject-artwork/session';
 import { SubjectArtwork } from '../subject-artwork/view';

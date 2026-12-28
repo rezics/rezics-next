@@ -23,7 +23,8 @@ import { ProgressPicker, type ProgressPickerSubject } from '../library/activity/
 import { fitsMemoAppend } from './memo-selection';
 import { useMemoPassage } from './memo-passage';
 import { useNotebookMemoReader, type NotebookMemoReader } from './memo-source';
-import { knowledgeEditorLabels, knowledgeSectionLabels } from './editor-labels';
+import { editorLabels } from '../editor/labels';
+import { knowledgeSectionLabels } from './editor-labels';
 import { privateDocumentHref } from './private-knowledge';
 import { placementLabels } from './placement-labels';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -4396,7 +4397,7 @@ function DocumentDraftFields({
   anchorSubjectId?: string;
 }) {
   const options = localeOptions(locale);
-  const labels = useMemo(() => knowledgeEditorLabels(), [locale]);
+  const labels = useMemo(() => editorLabels(), [locale]);
   const [pendingSnapshot, setPendingSnapshot] = useState(false);
   const [referencePending, setReferencePending] = useState(false);
   const [snapshotError, setSnapshotError] = useState(false);

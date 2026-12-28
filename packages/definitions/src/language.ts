@@ -1,6 +1,9 @@
-export const MAX_LANGUAGE_KEY_LENGTH = 63;
-export const MAX_LANGUAGE_PREFERENCES = 16;
-export const MAX_LANGUAGE_PREFERENCES_LENGTH = 1023;
+import {
+  MAX_LANGUAGE_KEY_LENGTH,
+  MAX_LANGUAGE_PREFERENCES,
+  MAX_LANGUAGE_PREFERENCES_LENGTH,
+} from './language-limits.ts';
+export { MAX_LANGUAGE_KEY_LENGTH, MAX_LANGUAGE_PREFERENCES, MAX_LANGUAGE_PREFERENCES_LENGTH };
 
 /** Canonical BCP 47 storage key; callers requiring exact spelling compare it with the input. */
 export function canonicalLanguageKey(value: unknown): string | null {

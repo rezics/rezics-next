@@ -1,4 +1,4 @@
-import type { FollowWriteInput, FollowWriteResult } from '../../library/follow-records';
+import type { FollowWriteInput, FollowWriteResult } from '../../library/follow-control';
 import type { ExpectedReader } from '../../session/expected-reader';
 import type { DiscoveryCommandRegistry } from '../discovery-personal-state';
 

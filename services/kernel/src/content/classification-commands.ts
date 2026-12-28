@@ -41,7 +41,7 @@ import {
   subjectTargets,
   validateFields,
 } from './discussion-classification.ts';
-import { DiscussionAssignmentInput, type AssignmentInput, type FieldsInput } from './classification-schemas.ts';
+import { classificationSchemas, type AssignmentInput, type FieldsInput } from './classification-schemas.ts';
 import configure from './classification-configure.sql';
 import source from './classification-source.sql';
 import assign from './classification-update.sql';
@@ -173,7 +173,7 @@ export async function classifyDiscussion(
   const realm = classificationRealm(realmId);
   const route = routeOf(threadId);
   if (route === null) throw new ContentNotFoundError();
-  if (!Value.Check(DiscussionAssignmentInput, input)) throw new ProblemError('invalid_request');
+  if (!Value.Check(classificationSchemas().DiscussionAssignmentInput, input)) throw new ProblemError('invalid_request');
   const body = structuredClone(input);
   // Bind the acting capacity into the receipt. Losing a grant cannot turn an earlier
   // management or delegated write into an author replay.

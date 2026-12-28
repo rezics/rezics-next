@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import { Compile } from 'typebox/compile';
+import { memoizedValue } from '../memoized.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
 import { readLauncherHandoffRelease } from './catalogue.ts';
@@ -7,11 +8,13 @@ import { handoffProof, type LauncherHandoffProof, type LauncherHandoffResolveInp
 
 const scope = 'launcher.release-handoff.v1';
 const lifetimeMs = 5 * 60_000;
-const proofCheck = Compile(handoffProof);
+function proofCheck() {
+  return memoizedValue(proofCheck, () => Compile(handoffProof));
+}
 
 function validProof(value: unknown): value is LauncherHandoffProof {
   return (
-    proofCheck.Check(value) &&
+    proofCheck().Check(value) &&
     Number.isSafeInteger(value.expiresAt) &&
     new Set(value.artifacts.map(({ platform, arch }) => `${platform}/${arch}`)).size === value.artifacts.length
   );

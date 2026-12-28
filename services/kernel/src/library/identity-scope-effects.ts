@@ -228,7 +228,7 @@ async function readPage(
     if (!receipt) return noEffect(null);
     const rows = (
       await tx.query<{ effect_key: string; disposition: IdentityReceivingDisposition; original: string }>(
-        libraryIdentityBoundedEffectPageSQL,
+        libraryIdentityBoundedEffectPageSQL(),
         [
           plan.route,
           plan.collection_id,

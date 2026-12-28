@@ -55,15 +55,6 @@ function recipient(input: { subject: GrantSubject }) {
   return grantSubject(input.subject);
 }
 
-const productGateActions = new Set<string>(Object.values(PLATFORM_PRODUCT_GATES));
-function isDirectPlatformGateAction(action: string): boolean {
-  return (
-    productGateActions.has(action) ||
-    action === 'gate:knowledge_collaboration' ||
-    (action.startsWith('gate:') && isGeoExposureGroup(action.slice(5)))
-  );
-}
-
 // Only the actual native command object can open Realm mutation presentation.
 // Keep its pool and Access root bound; copied methods and caller flags convey nothing.
 const nativeRealmCommands = new WeakMap<object, { pool: Pool; access: Access }>();
@@ -90,6 +81,15 @@ export function createGrantCommands(config: {
   managementAction: string;
   clock?: (() => Date) | undefined;
 }) {
+  const productGateActions = new Set<string>(Object.values(PLATFORM_PRODUCT_GATES));
+  function isDirectPlatformGateAction(action: string): boolean {
+    return (
+      productGateActions.has(action) ||
+      action === 'gate:knowledge_collaboration' ||
+      (action.startsWith('gate:') && isGeoExposureGroup(action.slice(5)))
+    );
+  }
+
   async function execute(
     context: GrantCommandContext,
     operation: 'create' | 'change' | 'revoke',

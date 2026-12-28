@@ -125,12 +125,29 @@ test('a moved story identifies the still-cited path at publication without chang
   f.commit(f.work, inventory, `| ${old}#Guest |`);
   git(f.work, 'push', 'origin', 'HEAD:dev');
   git(f.work, 'mv', old, 'apps/web/src/current.stories.tsx');
-  git(f.work, 'commit', '-m', 'Move the story');
+  mkdirSync(join(f.work, 'docs/architecture'), { recursive: true });
+  f.commit(
+    f.work,
+    'docs/architecture/modules.json',
+    JSON.stringify({
+      version: 1,
+      sourceRoots: [{ path: 'apps/web/src', extensions: ['.tsx'], exclude: ['**/*.stories.*'] }],
+      modules: [{ id: 'web', paths: ['apps/web/src/owned.tsx'] }],
+    }),
+  );
+  f.commit(f.work, 'apps/web/src/owned.tsx', 'export const page = true;');
+  f.commit(f.work, 'apps/web/src/unowned.tsx', 'export const orphan = true;');
+  mkdirSync(join(f.work, 'packages/new/src'), { recursive: true });
+  f.commit(f.work, 'packages/new/src/index.ts', 'export const value = 1;');
   const tip = git(f.work, 'rev-parse', 'HEAD');
   const result = f.finish();
   expect(result.status, result.message).toBe(0);
   expect(result.message).toContain(inventory + ':1');
   expect(result.message).toContain(old);
+  expect(result.message).toContain('apps/web/src/unowned.tsx');
+  expect(result.message).toContain('missing source root for packages/new/src');
+  expect(result.message).not.toContain('apps/web/src/owned.tsx');
+  expect(result.message).not.toContain('current.stories.tsx');
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 

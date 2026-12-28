@@ -7,11 +7,10 @@ import { strictContentSchema } from './schema-validation.ts';
 import {
   commandContext,
   failures,
-  headers,
+  knowledgeHeaders,
   knowledgePageInput,
   operation,
   requireAccount,
-  responseHeaders,
   sessionComponent,
   writeRate,
   writeSecurity,
@@ -145,6 +144,7 @@ function managementDetail(operationId: string, write = false) {
 }
 
 export function knowledgeCollaborationRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
+  const { headers, responseHeaders } = knowledgeHeaders();
   const schema = collaborationSchemas();
   return app
     .get(

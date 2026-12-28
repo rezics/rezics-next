@@ -115,7 +115,7 @@ export function collectionBulkRoutes(app: ReturnType<typeof createApp>, deps: De
       {
         params,
         query: bulkOutcomeQuerySchema,
-        response: { 200: strict(bulkOutcomePageSchema), ...failures() },
+        response: { 200: strict(bulkOutcomePageSchema()), ...failures() },
         detail: detail('library_operation.outcomes'),
       },
       async ({ actor, params, query, admission, job, set }) => {

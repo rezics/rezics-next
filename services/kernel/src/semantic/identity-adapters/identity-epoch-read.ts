@@ -1,3 +1,4 @@
+import { memoizedValue } from '../../memoized.ts';
 import { bindSqlOperands, correlateSql } from '../../database/pg-parameters.ts';
 import {
   IDENTITY_RATING_REVIEW_MAX_CONTROL_LOCATORS,
@@ -803,7 +804,9 @@ function directIdentityScopePage() {
     LIMIT 1) AS direct_scope FROM mapping`;
 }
 
-const directScopeSql = directIdentityScopePage();
+function directScopeSql() {
+  return memoizedValue(directScopeSql, directIdentityScopePage);
+}
 
 // Replace only the ordered Source input. Reuse the exact owner, dirty, directory,
 // pending and redirect evidence projection of the complete page.
@@ -819,10 +822,12 @@ function identityWindowQuery() {
     SELECT evidence.*,(SELECT checked FROM requested LIMIT 1) AS checked FROM evidence`;
 }
 
-const windowSql = identityWindowQuery();
+function windowSql() {
+  return memoizedValue(windowSql, identityWindowQuery);
+}
 
 function directScopeQuery(original: string, route: number) {
-  return { text: directScopeSql, values: [original, route, partitionOf(route)] };
+  return { text: directScopeSql(), values: [original, route, partitionOf(route)] };
 }
 
 type ReleasedIdentityMappingRow = {
@@ -863,7 +868,7 @@ async function readReleasedMappingPage(
       : selfPrefix !== undefined
         ? {
             name: 'semantic_identity_window_v1',
-            text: windowSql,
+            text: windowSql(),
             values: [keys, exactRoutes, [...sourceHomes], selfPrefix],
           }
         : {

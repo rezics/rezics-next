@@ -280,47 +280,51 @@ const revisionTermFields = t.Array(
   ),
   { maxItems: 3 },
 );
-export const RevisionDetailSchema = t.Object(
-  {
-    subject: t.String({ format: 'uuid' }),
-    revision: t.Object(
-      { revision: t.Integer({ minimum: 1 }), kind: t.String(), release: t.String() },
+export function RevisionDetailSchema() {
+  return memoizedValue(RevisionDetailSchema, () =>
+    t.Object(
+      {
+        subject: t.String({ format: 'uuid' }),
+        revision: t.Object(
+          { revision: t.Integer({ minimum: 1 }), kind: t.String(), release: t.String() },
+          { additionalProperties: false },
+        ),
+        change: t.Union([
+          t.Object({ kind: t.Literal('record') }, { additionalProperties: false }),
+          t.Object(
+            {
+              kind: t.Literal('terms'),
+              fields: revisionTermFields,
+            },
+            { additionalProperties: false },
+          ),
+          t.Object({ kind: t.Literal('candidate'), ...revisionCandidateFields }, { additionalProperties: false }),
+          t.Object(
+            {
+              kind: t.Literal('decision'),
+              ...revisionCandidateFields,
+              head: t.Integer({ minimum: 1 }),
+              verdict: t.Union([t.Literal('accept'), t.Literal('reject'), t.Literal('abstain')]),
+            },
+            { additionalProperties: false },
+          ),
+          t.Object(
+            {
+              kind: t.Literal('adoption'),
+              property: t.String(),
+              context: t.String({ format: 'uuid' }),
+              head: t.Integer({ minimum: 1 }),
+              mode: t.Union([t.Literal('inherit'), t.Literal('replace'), t.Literal('suppress')]),
+              selection: t.Array(revisionSelection, { maxItems: MAX_SLOT_SELECTION }),
+            },
+            { additionalProperties: false },
+          ),
+        ]),
+      },
       { additionalProperties: false },
     ),
-    change: t.Union([
-      t.Object({ kind: t.Literal('record') }, { additionalProperties: false }),
-      t.Object(
-        {
-          kind: t.Literal('terms'),
-          fields: revisionTermFields,
-        },
-        { additionalProperties: false },
-      ),
-      t.Object({ kind: t.Literal('candidate'), ...revisionCandidateFields }, { additionalProperties: false }),
-      t.Object(
-        {
-          kind: t.Literal('decision'),
-          ...revisionCandidateFields,
-          head: t.Integer({ minimum: 1 }),
-          verdict: t.Union([t.Literal('accept'), t.Literal('reject'), t.Literal('abstain')]),
-        },
-        { additionalProperties: false },
-      ),
-      t.Object(
-        {
-          kind: t.Literal('adoption'),
-          property: t.String(),
-          context: t.String({ format: 'uuid' }),
-          head: t.Integer({ minimum: 1 }),
-          mode: t.Union([t.Literal('inherit'), t.Literal('replace'), t.Literal('suppress')]),
-          selection: t.Array(revisionSelection, { maxItems: MAX_SLOT_SELECTION }),
-        },
-        { additionalProperties: false },
-      ),
-    ]),
-  },
-  { additionalProperties: false },
-);
+  );
+}
 
 const pageQuery = {
   limit: t.Optional(t.Numeric({ minimum: 1, maximum: 100, multipleOf: 1, default: 20 })),
@@ -622,23 +626,6 @@ const DecisionBody = t.Object(
 );
 const AdoptionMode = t.Union([t.Literal('inherit'), t.Literal('replace'), t.Literal('suppress')]);
 const SelectionRank = t.Union([t.Literal('normal'), t.Literal('preferred'), t.Literal('deprecated')]);
-const Selection = t.Array(
-  t.Object({ candidate: t.String({ format: 'uuid' }), rank: SelectionRank }, { additionalProperties: false }),
-  { maxItems: MAX_SLOT_SELECTION },
-);
-const AdoptionBody = t.Object(
-  {
-    context: EditorialBodyContext,
-    property: t.String({ minLength: 1 }),
-    target: t.Optional(t.String({ format: 'uuid' })),
-    sameAs: t.Optional(t.String({ minLength: 1 })),
-    key: t.Optional(t.String({ format: 'uuid' })),
-    mode: AdoptionMode,
-    selection: Selection,
-    expected_head: ExpectedHead,
-  },
-  { additionalProperties: false },
-);
 const acceptanceResponse = t.Object(
   {
     acceptance: t.Object(
@@ -654,31 +641,54 @@ const acceptanceResponse = t.Object(
   },
   { additionalProperties: false },
 );
-const adoptionResponse = t.Object(
-  {
-    adoption: t.Object(
+function adoptionSchemas() {
+  return memoizedValue(adoptionSchemas, () => {
+    const Selection = t.Array(
+      t.Object({ candidate: t.String({ format: 'uuid' }), rank: SelectionRank }, { additionalProperties: false }),
+      { maxItems: MAX_SLOT_SELECTION },
+    );
+    const AdoptionBody = t.Object(
       {
         context: EditorialBodyContext,
-        property: t.String(),
+        property: t.String({ minLength: 1 }),
+        target: t.Optional(t.String({ format: 'uuid' })),
+        sameAs: t.Optional(t.String({ minLength: 1 })),
+        key: t.Optional(t.String({ format: 'uuid' })),
         mode: AdoptionMode,
-        selection: t.Array(
-          t.Object(
-            {
-              candidate: t.String({ format: 'uuid' }),
-              rank: t.Union([t.Literal('normal'), t.Literal('preferred'), t.Literal('deprecated')]),
-            },
-            { additionalProperties: false },
-          ),
-          { maxItems: MAX_SLOT_SELECTION },
-        ),
-        head: t.Integer({ minimum: 1 }),
+        selection: Selection,
+        expected_head: ExpectedHead,
       },
       { additionalProperties: false },
-    ),
-    revision: t.Integer({ minimum: 1 }),
-  },
-  { additionalProperties: false },
-);
+    );
+    const adoptionResponse = t.Object(
+      {
+        adoption: t.Object(
+          {
+            context: EditorialBodyContext,
+            property: t.String(),
+            mode: AdoptionMode,
+            selection: t.Array(
+              t.Object(
+                {
+                  candidate: t.String({ format: 'uuid' }),
+                  rank: t.Union([t.Literal('normal'), t.Literal('preferred'), t.Literal('deprecated')]),
+                },
+                { additionalProperties: false },
+              ),
+              { maxItems: MAX_SLOT_SELECTION },
+            ),
+            head: t.Integer({ minimum: 1 }),
+          },
+          { additionalProperties: false },
+        ),
+        revision: t.Integer({ minimum: 1 }),
+      },
+      { additionalProperties: false },
+    );
+    return { AdoptionBody, adoptionResponse };
+  });
+}
+
 const ReasonModerationBody = t.Object(
   { reason: t.String({ minLength: 1, maxLength: 500 }) },
   { additionalProperties: false },
@@ -815,6 +825,7 @@ function subjectRoutes(
   app: ReturnType<typeof createApp>,
   { pool, routeKey, tokens, access, clock, viewerActionBindings, reading, checkIntroduction }: SubjectRouteDependencies,
 ) {
+  const { AdoptionBody, adoptionResponse } = adoptionSchemas();
   const subjectReading = reading ?? nativeSubjectReadingApplication();
   const writeSlots = httpWriteSessions(pool);
   // Only a queue hint. Leave preflight and invalid-key errors in the
@@ -2855,7 +2866,7 @@ function subjectRoutes(
       '/v1/subjects/:id/revisions/:revision',
       {
         params: t.Object({ id: t.String(), revision: t.Numeric({ minimum: 1, maximum: 2147483647, multipleOf: 1 }) }),
-        response: { 200: withHeaders(RevisionDetailSchema, cacheControl), ...listingErrors() },
+        response: { 200: withHeaders(RevisionDetailSchema(), cacheControl), ...listingErrors() },
         detail: {
           operationId: 'subject.read_revision',
           'x-exposure': 'public',

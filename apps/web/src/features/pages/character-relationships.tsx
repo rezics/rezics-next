@@ -9,7 +9,7 @@ import { useMemo, type MouseEvent, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { CHARACTER_QUALIFIER, VOICE_PROPERTY } from '../../subject/cast';
 import { subjectHref } from '../../subject/subject-href';
-import { CandidateValue } from './data';
+import { CandidateValue } from './scalar-value';
 import { spoilerLevel, type PageLink, type Related, type Snak } from './shared';
 import { SpoilerBlur } from './values';
 import {

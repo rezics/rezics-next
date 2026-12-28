@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { randomUUID } from 'node:crypto';
 import { sumBounds } from '@rezics/bounds';
 import { LifecycleDeniedError } from '../access/contract/errors.ts';
@@ -45,7 +46,10 @@ export function sharedSweep(root: string, at: Date, lane: 'recent' | 'recovery')
 
 // Only a skip optimization. Use the same point proof as the read path to
 // avoid one owner transaction for every already-current shared Collection.
-const current = `SELECT x.id, x.fence, r."captureId", r."committedRevision",
+function currentHeadsStatement() {
+  return memoizedValue(
+    currentHeadsStatement,
+    () => `SELECT x.id, x.fence, r."captureId", r."committedRevision",
        EXISTS (SELECT 1 FROM library.collection_title_index t
          WHERE (t.route,t.collection_id)=(x.route,x.id)) AS scheduled,
        r.basis->>'sourceFence' AS published, r.basis->'identity'->>'digest' AS observation
@@ -66,7 +70,9 @@ CROSS JOIN LATERAL (
     scope_id: "'collection-source'",
     identity: 'x.identity',
   })}
-) r`;
+) r`,
+  );
+}
 type Current = {
   id: string;
   fence: string;
@@ -85,6 +91,7 @@ export async function discoverSharedHeads(context: WorkContext, { after, cutoff 
     ...selectedCost(16 * width + 8, 2 * width + 1, 1, statementBytes(headers) + 512 * (width + 1)),
     candidateKeys: width,
   };
+  const current = currentHeadsStatement();
   const points = selectedCost(44 * width, 9 * width, 1, statementBytes(current) + 6144 * width);
   const ledger = new CollectionSourceLedger(
     { reservationId: randomUUID(), remaining: sumBounds(scan, points) },

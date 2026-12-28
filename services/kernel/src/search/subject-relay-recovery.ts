@@ -1,3 +1,5 @@
+import { SubjectRelayProofPending } from './operation-outcomes.ts';
+export { SubjectRelayProofPending };
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import { assertCompleteSearch } from './complete-search.ts';
@@ -151,15 +153,6 @@ function documentDigest(document: unknown): string {
   const json = canonicalize(document);
   if (json === undefined) throw new SearchUnavailableError('Search relay has an invalid original document');
   return createHash('sha256').update(json).digest('hex');
-}
-
-export class SubjectRelayProofPending extends SearchUnavailableError {
-  constructor(
-    message: string,
-    readonly missingIds?: readonly string[],
-  ) {
-    super(message);
-  }
 }
 
 function needsReplay(document: unknown, index: string, id: string, originalVersion: bigint): boolean | undefined {

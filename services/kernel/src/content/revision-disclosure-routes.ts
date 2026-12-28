@@ -37,8 +37,15 @@ import {
 } from './revision-disclosure-schemas.ts';
 import { HostedIdSchema } from './hosted-chapters-schemas.ts';
 
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
-const responseHeaders = { [SESSION_HEADER]: t.String(), 'cache-control': t.String() };
+function revisionHeaders() {
+  return memoizedValue(revisionHeaders, buildRevisionHeaders);
+}
+
+function buildRevisionHeaders() {
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() }, { additionalProperties: true });
+  const responseHeaders = { [SESSION_HEADER]: t.String(), 'cache-control': t.String() };
+  return { headers, responseHeaders };
+}
 
 function params() {
   return memoizedValue(params, () => t.Object({ id: HostedIdSchema }, { additionalProperties: false }));
@@ -158,6 +165,7 @@ export function revisionDisclosureRoutes(
   app: ReturnType<typeof createApp>,
   dependencies: RevisionDisclosureDependencies & ContentReadDependencies,
 ) {
+  const { headers, responseHeaders } = revisionHeaders();
   return app
     .get(
       '/v1/posts/:id/revisionDisclosure',
