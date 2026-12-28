@@ -17722,6 +17722,7 @@
   "rwdmfind_label": "在對話中尋找",
   "rwdmfind_latest": "回到最新訊息",
   "rwdmfind_older": "只搜尋已載入的訊息。選擇「載入較早的訊息」即可繼續往前尋找。",
+  "rwdmfind_outside": "已選取的相符項目不在目前載入的訊息中。請試試「{action}」。",
   "rwdmfind_scope": "只搜尋已載入的訊息。",
   "rwdmfind_unavailable": "傳送者無法使用",
   "rwdraftcontinue_changed": "開啟清單後，這份草稿已被修改。",

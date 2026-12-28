@@ -17722,6 +17722,7 @@
   "rwdmfind_label": "会話内を検索",
   "rwdmfind_latest": "最新のメッセージに戻る",
   "rwdmfind_older": "検索対象は読み込み済みのメッセージのみです。さらにさかのぼるには「以前のメッセージを読み込む」を選んでください。",
+  "rwdmfind_outside": "選択した検索結果は読み込み済みのメッセージに含まれなくなりました。「{action}」をお試しください。",
   "rwdmfind_scope": "検索対象は読み込み済みのメッセージのみです。",
   "rwdmfind_unavailable": "送信者を確認できません",
   "rwdraftcontinue_changed": "一覧を開いた後にこの下書きが変更されました。",

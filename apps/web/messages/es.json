@@ -17722,6 +17722,7 @@
   "rwdmfind_label": "Buscar en la conversación",
   "rwdmfind_latest": "Volver al mensaje más reciente",
   "rwdmfind_older": "Solo se busca en los mensajes cargados. Usa «Cargar mensajes anteriores» para buscar más atrás.",
+  "rwdmfind_outside": "La coincidencia seleccionada ya no está entre los mensajes cargados. Prueba con «{action}».",
   "rwdmfind_scope": "Solo se busca en los mensajes cargados.",
   "rwdmfind_unavailable": "Remitente no disponible",
   "rwdraftcontinue_changed": "Este borrador ha cambiado desde que abriste la lista.",
