@@ -5,7 +5,7 @@ export type BookChapterRoute = { href: string; chapter: string };
 export type LaunchRoute = SubjectRoute | BookChapterRoute;
 
 const subjectId = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu;
-const hostedId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+export const hostedId = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const bodyDigest = /^[0-9a-f]{64}$/u;
 const locales = new Set(['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'de', 'fr', 'es']);
 const slugShape = /^[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*$/u;

@@ -6,9 +6,9 @@ export function downloadConversation(
   format: ConversationFormat = 'json',
   side?: 'A' | 'B',
 ) {
-  const file = new Blob([writeConversation(conversation, format)], {
-    type: format === 'json' ? 'application/json' : 'application/octet-stream',
-  });
+  const type =
+    format === 'txt' ? 'text/plain;charset=utf-8' : format === 'json' ? 'application/json' : 'application/octet-stream';
+  const file = new Blob([writeConversation(conversation, format)], { type });
   downloadFile(file, (side ? 'conversation-' + side : 'conversation') + '.' + format);
 }
 

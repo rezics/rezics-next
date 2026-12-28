@@ -172,6 +172,15 @@ outside the filter. Open it in a browser and choose **Export CSV**.
 Keep the window active until **Save** opens. Choose a private folder and check the file
 before leaving the preview. If you cancel, you can request the file again.
 
+- In your Studio Book, choose **Export & print → Choose chapters**.
+  Check the opening, chapters and versions in [**Preview .txt**](../../../apps/web/src/studio/manuscript-workspace.md#prepare-a-reading-copy).
+  **Download .txt** suggests a name starting with `Studio-manuscript`. Rename copies
+  of different selections or translations before saving them together.
+- In Dialogue, [**Review TXT → Download TXT**](../personal/conversations.md#take-a-text-excerpt)
+  saves the reviewed excerpt as `transcript.txt`. Choosing **TXT → Download** in the
+  format menu takes the whole record as `conversation.txt`. In an editor this can
+  include other branches, names and spoilers. A published copy contains only the
+  material in that publication.
 - In **Notes → Templates**, check the fields and choose **Download labels**.
   `memo-template.txt` keeps [blank fields](../personal/knowledge.md#repeat-a-field-report).
   You can reuse it with **Open .txt template**.

@@ -30,7 +30,7 @@ const en = {
   blocked: 'Uncheck this chapter or change the file settings.',
   edit: 'Change selection',
   download: 'Download .txt',
-  requested: 'Download requested. Check your browser’s downloads or try again.',
+  requested: 'Download requested. Check for the file before closing. If it is missing, try again.',
   failed: 'The download couldn’t start. Allow downloads and try again.',
   empty: 'No chapters in this outline. The file contains only the opening and any part titles.',
   format:
@@ -75,7 +75,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     blocked: '请取消勾选本章或更改文件设置。',
     edit: '更改选择',
     download: '下载 .txt',
-    requested: '已请求下载。请查看浏览器的下载记录或重试。',
+    requested: '已请求下载。关闭前请确认文件已保存。如果找不到，请重试。',
     failed: '无法开始下载。请允许浏览器下载后重试。',
     empty: '目录中没有章节。文件只包含开篇和已有的分部标题。',
     format: '纯文本保留文字，包括隐藏的剧透，不含样式、链接地址和主题引用。提及他人时只保留 @。',
@@ -116,7 +116,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     blocked: '請取消勾選本章或變更檔案設定。',
     edit: '變更選擇',
     download: '下載 .txt',
-    requested: '已要求下載。請查看瀏覽器的下載紀錄或再試一次。',
+    requested: '已要求下載。關閉前請確認檔案已儲存。若找不到檔案，請再試一次。',
     failed: '無法開始下載。請允許瀏覽器下載後再試一次。',
     empty: '目錄中沒有章節。檔案僅包含開篇和現有的分部標題。',
     format: '純文字保留文字，包含隱藏的劇透，不含樣式、連結網址和主題參照。提及他人時僅保留 @。',
@@ -158,7 +158,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     blocked: 'この章のチェックを外すか、ファイル設定を変更してください。',
     edit: '選択を変更',
     download: '.txt をダウンロード',
-    requested: 'ダウンロードを要求しました。ブラウザーの履歴を確認するか、もう一度お試しください。',
+    requested: 'ダウンロードをリクエストしました。閉じる前にファイルを確認し、見つからなければもう一度お試しください。',
     failed: 'ダウンロードを開始できません。許可してからもう一度お試しください。',
     empty: '目次に章がありません。ファイルには冒頭と部の見出しのみが入ります。',
     format:
@@ -201,7 +201,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     blocked: '이 장의 선택을 해제하거나 파일 설정을 변경하세요.',
     edit: '선택 변경',
     download: '.txt 다운로드',
-    requested: '다운로드를 요청했습니다. 브라우저의 다운로드 목록을 확인하거나 다시 시도하세요.',
+    requested: '다운로드를 요청했습니다. 닫기 전에 파일이 저장됐는지 확인하세요. 파일이 없으면 다시 시도하세요.',
     failed: '다운로드를 시작할 수 없습니다. 다운로드를 허용하고 다시 시도하세요.',
     empty: '목차에 장이 없습니다. 파일에는 도입부와 부 제목만 포함됩니다.',
     format: '일반 텍스트에는 스포일러도 포함됩니다. 서식과 링크 주소, 주제 참조는 제외하며 멘션은 @로 표시합니다.',
@@ -243,7 +243,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     blocked: 'Wähle dieses Kapitel ab oder ändere die Dateieinstellungen.',
     edit: 'Auswahl ändern',
     download: '.txt herunterladen',
-    requested: 'Download angefordert. Prüfe die Downloads im Browser oder versuche es erneut.',
+    requested: 'Prüfe vor dem Schließen, ob die Datei gespeichert wurde. Falls sie fehlt, versuche es erneut.',
     failed: 'Der Download konnte nicht starten. Erlaube Downloads und versuche es erneut.',
     empty: 'Keine Kapitel im Verzeichnis. Die Datei enthält nur den Anfang und vorhandene Teiltitel.',
     format:
@@ -288,7 +288,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     blocked: 'Décochez ce chapitre ou modifiez les options du fichier.',
     edit: 'Modifier la sélection',
     download: 'Télécharger le .txt',
-    requested: 'Téléchargement demandé. Vérifiez les téléchargements du navigateur ou réessayez.',
+    requested: 'Téléchargement demandé. Vérifiez que le fichier est enregistré avant de fermer. Sinon, réessayez.',
     failed: 'Impossible de lancer le téléchargement. Autorisez les téléchargements et réessayez.',
     empty:
       'Aucun chapitre dans le sommaire. Le fichier contient uniquement le début et les éventuels titres des parties.',
@@ -333,7 +333,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     blocked: 'Desmarca este capítulo o cambia las opciones del archivo.',
     edit: 'Cambiar selección',
     download: 'Descargar .txt',
-    requested: 'Descarga solicitada. Revisa las descargas del navegador o vuelve a intentarlo.',
+    requested: 'Comprueba que el archivo se haya guardado antes de cerrar. Si falta, vuelve a intentarlo.',
     failed: 'No se pudo iniciar la descarga. Permite las descargas y vuelve a intentarlo.',
     empty: 'El índice no tiene capítulos. El archivo solo incluye el inicio y los títulos de las partes, si las hay.',
     format:
@@ -357,6 +357,8 @@ export function webManuscriptFormat(locale: Locale): ManuscriptFormat {
   const { whole, selected, attachment, credits } = exportCopy[locale];
   return {
     locale,
+    // A naming hint for both Electron window types. Desktop independently checks each Save request.
+    titleInFilename: typeof navigator === 'undefined' || !/\bElectron\/\d+\./u.test(navigator.userAgent),
     whole,
     selected,
     attachment,

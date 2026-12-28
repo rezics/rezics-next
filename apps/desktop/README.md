@@ -173,8 +173,16 @@ their producer’s filename, media type and page. Web decides which records to i
   [numbered parts](../web/src/knowledge/memo-export-panel.tsx), a [private writing draft](../web/src/knowledge/draft-recovery.tsx)
   on its notebook page and a [research comparison](../web/src/knowledge/research/working-file.ts).
 - [Chapter backups](../web/src/studio/chapter-checkpoint-view.tsx) and [text for review](../web/src/studio/manuscript-return-view.tsx)
-  inside a Studio book. [Profile links](../web/src/settings/profile-showcase-drafts.tsx)
-  belong to the personal profile editor.
+  inside a Studio book. For a [manuscript](../web/src/studio/manuscript-contract.md#export-a-private-manuscript)
+  allow up to 32 MiB of text at the opened Book or its drafts. Studio suggests
+  `Studio-manuscript`, an optional chapter number, range or `-selection`, a hyphen,
+  the last eight hex digits of the outline revision and `.txt`. Leave the Book title
+  and language out of the Desktop filename.
+- In Dialogue, [Review TXT](../web/src/conversations/transcript-review.tsx) offers
+  `transcript.txt` up to 4 MiB in the local review or editor. The [format menu](../web/src/conversations/transcript.tsx)
+  offers `conversation.txt` up to 8 MiB for the supplied record in an editor or a published
+  conversation. Both require plain text. [Why the distinction matters](../../docs/research/product-visits/manuscriptout.md)
+- [Profile links](../web/src/settings/profile-showcase-drafts.tsx) belong to the personal profile editor.
 - [Recipe versions](../web/src/features/catalogue/recipe-version-files.tsx) and
   [shopping lists](../web/src/features/catalogue/recipe-shopping-view.tsx) use separate JSON and text copies.
   [Exploration](../web/src/atlas/progress-sync.tsx) offers the device or cloud file in Library and the atlas reader.

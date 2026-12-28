@@ -1,4 +1,4 @@
-import { isSubjectId, isTrustedNavigation, parseSubjectLink } from './protocol';
+import { hostedId, isSubjectId, isTrustedNavigation, parseSubjectLink } from './protocol';
 import { workspaceLocale } from './workspace-menu';
 
 const id = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
@@ -10,6 +10,8 @@ const atlas = new RegExp('^/atlases/' + id + '$', 'u');
 const profile = new RegExp('^/accounts/' + id + '/profile$', 'u');
 const copyLabel = /^copy-([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\.txt$/u;
 const chapter = /^chapter-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.json$/u;
+const manuscriptText = /^Studio-manuscript(?:-selection|-([1-9]\d{0,15})(?:-([1-9]\d{0,15}))?)?-[a-f0-9]{8}\.txt$/u;
+const publication = new RegExp('^/conversations/' + id + '$', 'u');
 const preparation = /^reading-\d{4}-\d{2}-\d{2}-[a-f0-9]{8}(?:-with-question)?\.json$/u;
 // One part holds up to ten memos. A split appends .1 or .2 to the original (unpadded) number.
 const memoPart = /^part-(?:0[1-9]|[1-9]\d{1,5}|[1-9]\d{0,5}(?:\.[12]){1,4})-/u;
@@ -98,6 +100,70 @@ function chapterEditor(query: URLSearchParams) {
   return isSubjectId(chapterId) && isSubjectId(outline);
 }
 
+function manuscriptPage(query: URLSearchParams, filename: string) {
+  const name = manuscriptText.exec(filename);
+  if (!name || !hostedId.test(query.get('catalogueId') ?? '')) return false;
+  if (name[1] && !Number.isSafeInteger(Number(name[1]))) return false;
+  if (name[2] && (!Number.isSafeInteger(Number(name[2])) || Number(name[2]) <= Number(name[1]))) return false;
+  // Insights opens just the Book. The inventory and writing destinations carry the observed author.
+  if (query.size === 1) return true;
+  const epoch = query.get('ownerEpoch');
+  const cursor = query.get('cursor');
+  if (
+    !fields(query, ['catalogueId', 'ownerAccount', 'ownerEpoch', 'cursor', 'chapter', 'manuscript']) ||
+    (cursor !== null && (!cursor || cursor.length > 4096)) ||
+    !hostedId.test(query.get('ownerAccount') ?? '') ||
+    !epoch ||
+    !/^(0|[1-9]\d{0,15})$/u.test(epoch) ||
+    !Number.isSafeInteger(Number(epoch))
+  )
+    return false;
+  const chapterId = query.get('chapter');
+  const documentId = query.get('manuscript');
+  if (chapterId !== null) return (chapterId === 'drafts' || chapterId === 'new') && documentId === null;
+  return documentId === null || hostedId.test(documentId);
+}
+
+function dialogueText(path: string, query: URLSearchParams, hash: string, excerpt: boolean) {
+  if (path === '/studio/conversations') {
+    if (hash) return false;
+    // Visitors can review a selection. Only an opened editor can offer the complete record.
+    if (!query.size) return excerpt;
+    if (query.size === 1) {
+      const create = query.get('create');
+      return create === '1' || create === 'blank' || hostedId.test(query.get('draftId') ?? '');
+    }
+    return (
+      query.size === 3 &&
+      isSubjectId(query.get('fork')) &&
+      isSubjectId(query.get('revisionId')) &&
+      /^[\w-]{1,80}$/u.test(query.get('messageId') ?? '')
+    );
+  }
+  if (excerpt || !publication.test(path)) return false;
+  if (query.size && (query.size !== 1 || !isSubjectId(query.get('revisionId')))) return false;
+  if (!hash) return true;
+  if (hash.length > 4096 || !/^#message-[\w-]{1,80}(?:\?|$)/u.test(hash)) return false;
+  if (!hash.includes('?')) return true;
+  // A link to a specific passage can still open the public conversation's Download control.
+  const quote = new URLSearchParams(hash.slice(hash.indexOf('?') + 1));
+  const block = quote.get('block');
+  const offset = quote.get('offset');
+  const length = quote.get('length');
+  return (
+    quote.size === 4 &&
+    !!block &&
+    block.length <= 256 &&
+    !/[\u0000-\u001f\u007f]/u.test(block) &&
+    /^\d+$/u.test(offset ?? '') &&
+    Number.isSafeInteger(Number(offset)) &&
+    /^\d+$/u.test(length ?? '') &&
+    Number(length) >= 1 &&
+    Number(length) <= 240 &&
+    /^[0-9a-f]{64}$/u.test(quote.get('sha256') ?? '')
+  );
+}
+
 /** Only called for a user gesture in the active Web main frame. Web owns content and record access. */
 export function exportOnPage(webOrigin: string, page: string, filename: string, mediaType: string, totalBytes: number) {
   if (!isTrustedNavigation(page, { webOrigin, authOrigin: webOrigin })) return false;
@@ -142,17 +208,19 @@ export function exportOnPage(webOrigin: string, page: string, filename: string, 
     );
   }
   if (filename === 'rezics-cue-sheet.txt') return fits(64) && cueSheet(webOrigin, path, query, url.hash);
+  if (filename === 'transcript.txt' || filename === 'conversation.txt') {
+    const excerpt = filename === 'transcript.txt';
+    return fits(excerpt ? 4096 : 8192) && dialogueText(path, query, url.hash, excerpt);
+  }
   if (path === '/library/continue' || path === '/library/ratings') {
     const cursor = query.get('cursor');
     if (cursor && cursor.length <= 4096 && query.getAll('cursor').length === 1) query.delete('cursor');
   }
 
   if (path === '/studio') {
-    return (
-      (chapter.test(filename) || /^chapter-[\da-f]{12}\.txt$/u.test(filename)) &&
-      chapterEditor(query) &&
-      (!url.hash || url.hash === '#studio-book-' + query.get('catalogueId'))
-    );
+    if (url.hash && url.hash !== '#studio-book-' + query.get('catalogueId')) return false;
+    if (filename.startsWith('Studio-manuscript')) return fits(32 * 1024) && manuscriptPage(query, filename);
+    return (chapter.test(filename) || /^chapter-[\da-f]{12}\.txt$/u.test(filename)) && chapterEditor(query);
   }
   if (filename === 'rezics-links.json') {
     if (profile.test(path)) return !url.search && !url.hash;
