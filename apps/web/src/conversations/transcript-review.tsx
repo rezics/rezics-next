@@ -7,6 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { help, row } from './common';
 import { useDialogueMemo, type DialogueMemo } from './dialogue-memo';
+import type { SavedSource } from './draft-answer';
 import { MemoReview } from './memo-review';
 import { downloadFile } from './download';
 import { archiveReader } from './import-read';
@@ -164,7 +165,7 @@ function Prepared({
   );
 }
 
-type ReviewProps = Input & { disabled: boolean };
+type ReviewProps = Input & { disabled: boolean; savedSource?: SavedSource | undefined };
 
 export function TranscriptReview({ visitor, ...props }: ReviewProps & { visitor: boolean }) {
   // A guest file stays local even if a different tab signs in during review.
@@ -172,7 +173,7 @@ export function TranscriptReview({ visitor, ...props }: ReviewProps & { visitor:
 }
 
 function MemberReview(props: ReviewProps) {
-  const memo = useDialogueMemo();
+  const memo = useDialogueMemo(props.savedSource);
   return <Actions {...props} memo={memo} />;
 }
 

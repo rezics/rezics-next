@@ -91,6 +91,7 @@ const replies: Conversation = {
 
 type Scenario =
   | 'transcript'
+  | 'writing'
   | 'replies'
   | 'ordinary'
   | 'empty'
@@ -100,7 +101,7 @@ type Scenario =
   | 'lost-create'
   | 'find';
 
-function setup(scenario: Scenario) {
+function setup(scenario: Scenario, accountId = owner) {
   const drafts: ConversationDraft[] = Array.from(
     { length: scenario === 'empty' ? 0 : scenario === 'find' ? 36 : scenario === 'long' ? 33 : titles.length },
     (_, i) => ({
@@ -186,6 +187,26 @@ function setup(scenario: Scenario) {
       ],
     };
   }
+  if (scenario === 'writing') {
+    // Two paths repeat the prompt. Only the second owns the chosen reply.
+    drafts[0]!.publicId = null;
+    drafts[0]!.publicationId = null;
+    drafts[0]!.conversation = {
+      ...replies,
+      messages: [
+        ...replies.messages.slice(0, 37),
+        { ...exchange.messages[0]!, id: 'other-question', parentId: 'log-36' },
+        {
+          ...exchange.messages[1]!,
+          id: 'other-answer',
+          parentId: 'other-question',
+          body: fromPlainText('The west lens was replaced.'),
+        },
+        { ...exchange.messages[0]!, parentId: 'log-36' },
+        ...replies.messages.slice(40),
+      ],
+    };
+  }
   if (scenario === 'replies') drafts[0]!.conversation = replies;
   let nextDraft = drafts.length;
   const publications = new Map<string, PublishedConversation | null>();
@@ -193,7 +214,7 @@ function setup(scenario: Scenario) {
   let failedKey: string | null = null;
   let lost: { key: string; body: string; draft: ConversationDraft } | undefined;
   const prior = globalThis.fetch;
-  const path = '/v1/accounts/' + owner + '/conversations';
+  const path = '/v1/accounts/' + accountId + '/conversations';
   async function serve(...[input, init]: Parameters<typeof fetch>) {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
     const publicId = /^\/v1\/conversations\/([^/]+)$/.exec(url.pathname)?.[1];
@@ -346,6 +367,30 @@ function prepareWriting() {
     requests();
   };
 }
+
+function prepareAnswer() {
+  const release = prepareWriting();
+  const stop = setup('writing', knowledgeCreateAccount);
+  return () => {
+    stop();
+    release();
+  };
+}
+
+export const WriteFromAnswer: Story = {
+  parameters: {
+    admitted: ['knowledge_memo.create', 'knowledge_memo.read', 'knowledge_memo.list', 'knowledge_memo.revise'],
+  },
+  render: () => (
+    <PageStory
+      path={saved(getLocale())}
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      prepareFixture={prepareAnswer}
+    />
+  ),
+};
 
 export const WriteFromImport: Story = {
   parameters: {

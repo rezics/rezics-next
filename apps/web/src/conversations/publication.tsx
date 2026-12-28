@@ -109,6 +109,7 @@ export function Publication({ source, initialSelection, disabled, send, cancel }
         </FormSection>
       ) : (
         <SelectionForm
+          savedSource={'draft' in source ? { id: source.draft.id, revisionId: source.draft.revisionId } : undefined}
           conversation={conversation}
           selection={selection}
           update={(next) => {
