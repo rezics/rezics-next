@@ -2,7 +2,9 @@ import { portableWritingLimits } from '../threads/portable-writing';
 import { selectedMemoBody } from './memo-selection';
 
 export type ClipPassage = { location: string; text: string; annotation: string };
+export type Excerpt = { start: number; end: number; location: string };
 export type ReviewedClip = {
+  excerpts?: Excerpt[];
   title: string;
   citation: string;
   url: string;
@@ -112,7 +114,9 @@ export function clipDraft(clips: ReviewedClip[], title: string, defaultTitle?: s
       for (const piece of clip.passages) {
         if (!clip.selected.has(piece)) continue;
         if (piece.location) lines.push(piece.location);
-        if (piece.text) lines.push(piece.text);
+        if (clip.excerpts?.length && !piece.location) {
+          for (const { start, end, location } of clip.excerpts) lines.push(location, piece.text.slice(start, end));
+        } else if (piece.text) lines.push(piece.text);
         if (clip.selected.get(piece)) lines.push('My annotation', piece.annotation);
       }
       return lines.join('\n');

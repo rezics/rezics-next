@@ -9,6 +9,8 @@ import { m } from '../paraglide/messages.js';
 import { KnowledgeDestinationReview } from './authoring-controls';
 import type { KnowledgeAuthoringDestination } from './authoring';
 import { addClips, clipDraft, type ClipReview, type ReviewedClip } from './connect-clips';
+import { excerptLabels } from './connect-excerpt-labels';
+import { ConnectExcerpts } from './connect-excerpts';
 import { revisionAudience } from './revision-audience';
 import { RevisionLocation, type RevisionTarget } from './revision-destination';
 import { knowledgeControl } from './workspace';
@@ -61,11 +63,23 @@ export function PasteConnectClips(props: Props) {
           setOpen(true);
         }}
       >
-        {added ? <Check aria-hidden /> : <ClipboardPaste aria-hidden className={props.check ? 'max-sm:hidden' : undefined} />}
-        {props.check && !added && <span aria-hidden className="sm:hidden">Connect</span>}
+        {added ? (
+          <Check aria-hidden />
+        ) : (
+          <ClipboardPaste aria-hidden className={props.check ? 'max-sm:hidden' : undefined} />
+        )}
+        {props.check && !added && (
+          <span aria-hidden className="sm:hidden">
+            Connect
+          </span>
+        )}
         <span className={props.check ? 'max-sm:sr-only' : undefined}>{m.knowledge_clip_open()}</span>
       </Button>
-      {props.check && <span role="status" className="sr-only">{added ? m.knowledge_memo_append_added() : ''}</span>}
+      {props.check && (
+        <span role="status" className="sr-only">
+          {added ? m.knowledge_memo_append_added() : ''}
+        </span>
+      )}
       <ResponsiveDialog
         open={open}
         onOpenChange={setOpen}
@@ -111,7 +125,21 @@ function Option({
   );
 }
 
-function Source({ clip, index, update }: { clip: ReviewedClip; index: number; update: (clip: ReviewedClip) => void }) {
+function Source({
+  clip,
+  index,
+  update,
+  locale,
+  edit,
+}: {
+  clip: ReviewedClip;
+  index: number;
+  update: (clip: ReviewedClip) => void;
+  locale: string;
+  edit: () => void;
+}) {
+  const labels = excerptLabels(locale);
+  const article = clip.passages.length === 1 && !clip.passages[0]!.location && !!clip.passages[0]!.text.trim();
   return (
     <fieldset className="min-w-0 space-y-1 pb-2">
       <legend className="w-full text-sm font-medium">
@@ -119,6 +147,23 @@ function Source({ clip, index, update }: { clip: ReviewedClip; index: number; up
         <bdi>{clip.citation}</bdi>
       </legend>
       {clip.matches && <p className="font-medium">{m.knowledge_clip_match({ index: clip.matches })}</p>}
+      {article && (
+        <div className="flex flex-wrap gap-1">
+          <Button type="button" variant="outline" className={knowledgeControl} onClick={edit}>
+            {clip.excerpts?.length ? m.notes_week_edit() : labels.open}
+          </Button>
+          {!!clip.excerpts?.length && (
+            <Button
+              type="button"
+              variant="ghost"
+              className={knowledgeControl}
+              onClick={() => update({ ...clip, excerpts: [], selected: new Map(), includeURL: false })}
+            >
+              {labels.clear}
+            </Button>
+          )}
+        </div>
+      )}
       {clip.passages.map((piece, number) => (
         <div key={number}>
           <Option
@@ -130,13 +175,23 @@ function Source({ clip, index, update }: { clip: ReviewedClip; index: number; up
               update({ ...clip, selected, includeURL: !!selected.size && clip.includeURL });
             }}
           >
+            {article && !clip.excerpts?.length && (
+              <span className="block text-xs font-medium text-muted-foreground">{labels.full}</span>
+            )}
             {piece.location && <span className="block text-xs text-muted-foreground">{piece.location}</span>}
             <span
               dir="auto"
               className="block max-h-40 overflow-auto whitespace-break-spaces text-base leading-relaxed"
-              tabIndex={piece.text.length > 150 || piece.text.includes('\n') ? 0 : undefined}
+              tabIndex={clip.excerpts?.length || piece.text.length > 150 || piece.text.includes('\n') ? 0 : undefined}
             >
-              {piece.text || m.knowledge_clip_only()}
+              {clip.excerpts?.length
+                ? clip.excerpts.map((row) => (
+                    <span key={row.start} className="block mb-1">
+                      <span className="block text-xs text-muted-foreground">{row.location}</span>
+                      {piece.text.slice(row.start, row.end)}
+                    </span>
+                  ))
+                : piece.text || m.knowledge_clip_only()}
             </span>
           </Option>
           {piece.annotation && clip.selected.has(piece) && (
@@ -182,6 +237,7 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
     [],
   );
   const [review, setReview] = useState<ClipReview>({ clips: [], bytes: 0, lines: 0 });
+  const [editing, edit] = useState<ReviewedClip>();
   const [pasting, setPasting] = useState(true);
   const [input, setInput] = useState('');
   const [preview, setPreview] = useState<ReturnType<typeof clipDraft>>(null);
@@ -197,6 +253,7 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
   const { clips } = review;
 
   useLayoutEffect(() => {
+    if (editing) return;
     const target = pasting
       ? field.current
       : preview
@@ -205,7 +262,12 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
     target?.focus({ preventScroll: true });
     const region = target?.closest('fieldset') ?? target;
     region?.scrollIntoView({ block: 'start' });
-  }, [pasting, preview]);
+  }, [pasting, preview, editing]);
+
+  function update(clip: ReviewedClip, next: ReviewedClip) {
+    setError('');
+    setReview({ ...review, clips: clips.map((item) => (item === clip ? next : item)) });
+  }
 
   async function confirm() {
     if (!preview || props.disabled || pending.current) return;
@@ -238,6 +300,26 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
     setError('');
     setPasting(false);
   }
+
+  if (editing)
+    return (
+      <ConnectExcerpts
+        clip={editing}
+        index={clips.indexOf(editing)}
+        locale={locale}
+        done={(excerpts) => {
+          if (excerpts && (excerpts !== editing.excerpts || !editing.selected.size)) {
+            update(editing, {
+              ...editing,
+              excerpts,
+              selected: new Map([[editing.passages[0]!, false]]),
+              includeURL: false,
+            });
+          }
+          edit(undefined);
+        }}
+      />
+    );
 
   return (
     <div className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere]">
@@ -318,11 +400,18 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
             />
           )}
           {check && !props.target && (
-            <p>{m.knowledge_private_document_title()} · <bdi>{title || '—'}</bdi></p>
+            <p>
+              {m.knowledge_private_document_title()} · <bdi>{title || '—'}</bdi>
+            </p>
           )}
           <p>{check ? revisionAudience(locale).guard : m.knowledge_memo_insert_access()}</p>
           {busy && <p role="status">{m.knowledge_navigation_preparing()}</p>}
-          <Button type="button" className={knowledgeControl} disabled={busy || props.disabled} onClick={() => void confirm()}>
+          <Button
+            type="button"
+            className={knowledgeControl}
+            disabled={busy || props.disabled}
+            onClick={() => void confirm()}
+          >
             {check ? m.knowledge_memo_append_confirm() : m.knowledge_memo_insert_confirm()}
           </Button>
         </>
@@ -335,10 +424,12 @@ function Review(props: Props & { done: (body: DocumentSnapshot) => void }) {
                 key={index}
                 clip={clip}
                 index={index}
-                update={(next) => {
-                  setError('');
-                  setReview({ ...review, clips: clips.map((item) => (item === clip ? next : item)) });
+                locale={locale}
+                edit={() => {
+                  focus.current = index;
+                  edit(clip);
                 }}
+                update={(next) => update(clip, next)}
               />
             ))}
           </div>
