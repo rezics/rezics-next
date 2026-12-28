@@ -12,7 +12,6 @@ import { SubjectSourcesPage } from '../../features/catalogue/subject-sources-pag
 import { useSourcesRetry } from '../../features/catalogue/subject-sources-retry';
 import { RealmReadingMissing } from '../../features/pages/realm-reading-unavailable';
 import { isShelfRow, subjectShelfReturn } from '../../community/realm-reading-return';
-import type { SourcesResult } from '../../features/catalogue/subject-sources';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { canonicalRedirect, subjectHref } from '../../subject/subject-href';
@@ -20,9 +19,10 @@ import { sourceObservationSelection } from '../../features/catalogue/source-obse
 import type { SourceObservationRequest } from '../../features/catalogue/source-observation/contract';
 import { inspectSubjectSourceObservation } from '../../features/catalogue/source-observation/action';
 import { loadSourceUpdates, submitSourceUpdate } from '../../features/catalogue/source-updates-actions';
-import type { SourceUpdateReportsPort } from '../../features/catalogue/source-update-reports';
 import { SUMMARY_VISIT_ADDRESS_BYTE_CAP } from '../../features/pages/subject-summary-reading/visit';
 import { subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
+
+type SourcesResult = Awaited<ReturnType<typeof loadSubjectSources>>;
 
 const inspectSourceObservation = (request: SourceObservationRequest) =>
   inspectSubjectSourceObservation({ data: request });
@@ -191,7 +191,7 @@ function SourcesPresentation({
   const { id } = Route.useParams();
   const expectedReader = session.state === 'signed-in' ? session.subject : null;
   const currentSubject = result.kind === 'ready' && result.page.id === id && !realm && !returnTo;
-  const reports = useMemo<SourceUpdateReportsPort | undefined>(() => {
+  const reports = useMemo<React.ComponentProps<typeof SubjectSourcesPage>['reports']>(() => {
     if (!currentSubject || (session.state !== 'signed-out' && !expectedReader)) return undefined;
     const address = { id, locale, expectedReader: expectedReader ?? null };
     const read = () => loadSourceUpdates({ data: address, headers: csrfHeaders() });

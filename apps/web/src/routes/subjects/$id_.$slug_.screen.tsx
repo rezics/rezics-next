@@ -1,4 +1,4 @@
-import { specialistVisitHash } from '../../features/catalogue/correction-field-address';
+import { specialistVisitAddress } from '../../features/catalogue/specialist-visit-location';
 import { SpecialistVisit } from '../../features/catalogue/specialist-visit';
 import { createFileRoute, notFound, redirect, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -14,7 +14,7 @@ import {
 import { ScreenCurrentVisitRecovery } from '../../features/catalogue/screen-profile-session';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
-import { canonicalRedirect, keepSearch, subjectHref } from '../../subject/subject-href';
+import { canonicalRedirect, subjectHref } from '../../subject/subject-href';
 
 const canonicalScreen = createServerFn({ method: 'GET', strict: false })
   .validator((input: { id: string; slug: string; locale: string; search: string }) => {
@@ -51,14 +51,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/screen')({
   validateSearch: (input: Record<string, unknown>) => ({
     classificationHandoff: classificationHandoffSearch(input),
   }),
-  loader: ({ params, location }) =>
-    canonicalScreen({
-      data: {
-        ...params,
-        locale: getLocale(),
-        search: keepSearch('', location.searchStr, specialistVisitHash(location.hash)),
-      },
-    }),
+  loader: ({ params, location }) => canonicalScreen({ data: specialistVisitAddress(params, getLocale(), location) }),
   head: () => ({ meta: [{ title: m.screen_edit() }, { name: 'robots', content: 'noindex, nofollow' }] }),
   component: ScreenRoute,
 });
