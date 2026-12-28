@@ -11,7 +11,7 @@ export * from '@rezics/progress';
 /** Routed reference admission belongs to Library; the shared core receives identities as values. */
 export function parseSessionCreate(
   input: unknown,
-  descriptor?: ProgressUnitRules | 'syntax',
+  descriptor: ProgressUnitRules | 'syntax',
 ): ProgressOutcome<ProgressSessionCreate> {
   const parsed = parseValues(input, descriptor);
   if (!parsed.ok) return parsed;

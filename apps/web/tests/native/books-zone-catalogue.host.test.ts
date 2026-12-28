@@ -382,7 +382,7 @@ nativeTest(
       books.push({ id, title, genre });
     }
     await waitForBookPublication(books.map(({ id }) => id));
-    const configuration = copyStarter('book')!;
+    const configuration = { ...copyStarter('book')!, primaryLanguage: 'en' };
     const node = configuration.pages
       .find(({ route }) => route === 'works')!
       .document.content.find(({ props }) => props.id === 'works')!;
@@ -571,7 +571,7 @@ nativeTest(
     expect((await stack.kernel(`/v1/subjects/${outside}`)).status, 'negative control is a readable Subject').toBe(200);
 
     // Use the registered Books starter through the normal owner create and conditional configuration paths.
-    const configuration = copyStarter('book')!;
+    const configuration = { ...copyStarter('book')!, primaryLanguage: 'en' };
     expect(configuration.labels.en).toBe('Books');
     expect(configuration.scope).toContain('book/all');
     const { zone } = await payload<{ zone: { id: string; revision: string } }>(

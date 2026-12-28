@@ -148,8 +148,7 @@ function RealmSetupFormVisit({
   const addressChanged = address !== (realm?.address ?? '');
   const changed = settingsChanged || addressChanged;
   const active = caller.current();
-  const readReady = caller.binding.readReady ?? caller.binding.ready;
-  const commandReady = caller.binding.commandReady ?? caller.binding.ready;
+  const { readReady, commandReady } = caller.binding;
   const canReturn =
     loaded &&
     active &&

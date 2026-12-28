@@ -253,7 +253,7 @@ try {
   assert.match(installation.versionId, /^1\.21\.1-fabric0\.16\.14-[a-f\d]{20}$/u);
   assert.equal(installation.javaRuntime, `${runtimeKey}-${runtime.sha1}`);
   assert.equal(installation.javaMajor, 21);
-  assert.equal(await minecraft.requiredJavaMajor({ versionId: installation.versionId }), 21);
+  assert.equal(await minecraft.requiredJavaMajor(installation), 21);
   requests.length = 0;
   await preparation.start(id, 'repair');
   const reused = await expectState('ready');
@@ -705,7 +705,7 @@ if (process.argv.includes('-version')) {
       const record = JSON.parse(await readFile(loaderRecord(key), 'utf8'));
       assert.equal(record.javaMajor, version);
       assert.equal(record.javaRuntime, undefined);
-      const { loaderOutputsSha256, ...legacy } = record;
+      const { loaderOutputsSha256, ...incomplete } = record;
       assert.match(loaderOutputsSha256, /^[a-f\d]{64}$/u);
       const launch = () => custom.start(gamePath, record, { loader: selection.loader, settings: { java } });
       const expectsLoaderRepair = () =>
@@ -723,7 +723,7 @@ if (process.argv.includes('-version')) {
       const relative = `dev/rezics/patched-${selection.loader}/1.0/patched-${selection.loader}-1.0.jar`;
       const generated = join(gameResources, 'libraries', ...relative.split('/'));
       const versionRoot = join(gameResources, 'versions', record.versionId);
-      const cache = join(versionRoot, 'outputs.json');
+      const cache = join(versionRoot, 'processor-progress.json');
       const pinned = join(versionRoot, `outputs-${loaderOutputsSha256}.json`);
       assert.equal(
         createHash('sha256')
@@ -759,7 +759,7 @@ if (process.argv.includes('-version')) {
           (failure: unknown) => failure instanceof LaunchFailure && failure.issue.kind === 'account',
         );
         await assert.rejects(
-          custom.start(gamePath, legacy, { loader: selection.loader, settings: { java } }),
+          custom.start(gamePath, incomplete, { loader: selection.loader, settings: { java } }),
           (failure: unknown) => failure instanceof LaunchFailure && failure.issue.action === 'repair',
         );
         await loaderJobs.start(key, 'repair');
@@ -770,10 +770,10 @@ if (process.argv.includes('-version')) {
         });
         await assert.rejects(readFile(activeChild));
         await assert.rejects(
-          custom.start(gamePath, legacy, { loader: selection.loader, settings: { java } }),
-          (failure: unknown) => failure instanceof LaunchFailure && failure.issue.kind === 'account',
+          custom.start(gamePath, incomplete, { loader: selection.loader, settings: { java } }),
+          (failure: unknown) => failure instanceof LaunchFailure && failure.issue.action === 'repair',
         );
-        await writeJson(loaderRecord(key), legacy);
+        await writeJson(loaderRecord(key), incomplete);
         await loaderJobs.start(key, 'repair');
         assert.equal((await loaderJobs.wait(key))?.state, 'ready');
         assert.equal(

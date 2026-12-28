@@ -2,13 +2,7 @@ import type { Pool, PoolClient } from 'pg';
 import { lockNativeEconomyAdmission } from '../access/gates/economy-admission.ts';
 import { GLOBAL_CONTEXT } from '../access/gates/catalogue.ts';
 import { withBoundedCommandConnection } from '../database/pool.ts';
-import {
-  AssetSaleLedgerError,
-  createAssetSaleLedger,
-  calculateAssetSettlement,
-  type AssetSaleLedgerConfig,
-  type AssetSaleOrder,
-} from '../economy/storage/asset-sale.ts';
+import { AssetSaleLedgerError, type AssetSaleLedger, type AssetSaleOrder } from '../economy/asset-sale-contract.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { newId, routeOf } from '../route/route.ts';
 import type {
@@ -21,11 +15,12 @@ import type {
   ShopCommand,
   ShopOffer,
 } from './asset-shop-contract.ts';
-import { benefitKey, fingerprint, listedItems, priceCart, type Stock, type Listing } from './asset-shop-model.ts';
+import { benefitKey, fingerprint, listedItems, priceCart, type Listing } from './asset-shop-model.ts';
+import type { Stock } from './asset-shop-stock.ts';
 import { shopChunkBytes } from './asset-shop-contract.ts';
 import { listSubmissions, updateSubmission } from './asset-submissions.ts';
-import { validWindow, type AppliedPromotion } from '../economy/promotion-contract.ts';
-import { promotionContext } from '../economy/storage/promotion-redemption.ts';
+import { validWindow, type AppliedPromotion, type Promotion } from '../economy/promotion-contract.ts';
+import type { PriceContext } from '../economy/promotions.ts';
 import { assetSubscriptions } from './asset-subscriptions.ts';
 
 type Capture = {
@@ -39,7 +34,17 @@ type Capture = {
   feeBps: number;
   creators: Approval['creators'];
 };
-type Ledger = ReturnType<typeof createAssetSaleLedger>;
+type Ledger = AssetSaleLedger<PoolClient>;
+type PromotionReservation = Pick<PriceContext, 'counts' | 'now'> & {
+  consume(campaignId: string, checkoutId: string, discount: string): Promise<void>;
+};
+type PromotionContext = (
+  tx: PoolClient,
+  bookId: string,
+  buyerId: string,
+  rules: readonly Promotion[],
+  reserve: boolean,
+) => Promise<PromotionReservation>;
 type Order = {
   order_id: string;
   buyer_id: string;
@@ -96,13 +101,13 @@ function capture(
   return { offer: promise, stamp, quote, assetId, feeBps, binding, creators, key: benefitKey(offer), promotion };
 }
 
-export function createAssetShop(
+export function createAssetShopApplication(
   pool: Pool,
-  config: AssetSaleLedgerConfig,
+  ledger: Ledger,
   stock: Stock,
+  promotionContext: PromotionContext,
 ): AssetShopPort & AssetLicenseReader<PoolClient> {
-  const ledger = createAssetSaleLedger(config);
-  const { bookId, assetId, node, escrowAccountId, feeAccountId } = config;
+  const { bookId, assetId, node, escrowAccountId, feeAccountId, calculateAssetSettlement } = ledger;
   const { inventory, files } = stock;
   const { feeBps, promotions = [] } = inventory;
   if (
@@ -113,7 +118,7 @@ export function createAssetShop(
     throw new Error('Mismatched asset book.');
   const binding = fingerprint({ bookId, assetId, feeAccountId, escrowAccountId });
   const approved = new Map(inventory.offers.map((row) => [row.id, benefitKey(row)]));
-  const subscriptions = assetSubscriptions(config, inventory, binding, (tx, buyer) => gate(tx, buyer, true));
+  const subscriptions = assetSubscriptions(ledger, inventory, binding, (tx, buyer) => gate(tx, buyer, true));
 
   async function transact<T>(
     request: ShopRequest,

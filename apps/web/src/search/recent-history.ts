@@ -108,46 +108,45 @@ function cleanScope(raw: unknown): SearchScope | undefined {
     ...(typeof image === 'string' && image.startsWith('/media/') ? { image: image.slice(0, 2048) } : {}),
   };
 }
-export function readRecentHistory(storage: RecentStorage, bucket: string): RecentEntry[] {
-  const serialized = storage.getItem(recentHistoryKey(bucket));
-  try {
-    const parsed = JSON.parse(serialized ?? '[]');
-    const raw: unknown = Array.isArray(parsed) ? parsed : parsed?.entries;
-    if (!Array.isArray(raw)) return [];
-    return raw.slice(0, RECENT_HISTORY_LIMIT).flatMap((item) => {
-      if (
-        !item ||
-        typeof item !== 'object' ||
-        typeof item.query !== 'string' ||
-        typeof item.visitedAt !== 'number' ||
-        !Number.isFinite(item.visitedAt)
-      )
-        return [];
-      const languages = item.languages === undefined ? undefined : cleanLanguages(item.languages);
-      if (item.languages !== undefined && languages === undefined) return [];
-      let scope = cleanScope(item.scope);
-      if (scope && bucket.startsWith('account:')) scope = { kind: scope.kind, id: scope.id, name: '' };
-      // Corrupt scoped history must never silently become global history.
-      if (item.scope !== undefined && !scope) return [];
-      if (!isAdmittedRecentQuery(item.query)) return [];
-      const query = item.query;
-      if (item.syntax !== undefined && item.syntax !== 'advanced') return [];
-      if (!query.trim() && !scope) return [];
-      return [
-        {
-          id: recentId(query, scope, languages, item.syntax),
-          ...(item.syntax ? { syntax: item.syntax } : {}),
-          query,
-          ...(languages !== undefined ? { languages } : {}),
-          ...(scope ? { scope } : {}),
-          visitedAt: item.visitedAt,
-        },
-      ];
-    });
-  } catch {
-    return [];
-  }
+
+function recentEntries(raw: unknown, bucket: string): RecentEntry[] | undefined {
+  if (!Array.isArray(raw)) return;
+  return raw.slice(0, RECENT_HISTORY_LIMIT).flatMap((item) => {
+    if (
+      !item ||
+      typeof item !== 'object' ||
+      typeof item.query !== 'string' ||
+      typeof item.visitedAt !== 'number' ||
+      !Number.isFinite(item.visitedAt)
+    )
+      return [];
+    const languages = item.languages === undefined ? undefined : cleanLanguages(item.languages);
+    if (item.languages !== undefined && languages === undefined) return [];
+    let scope = cleanScope(item.scope);
+    if (scope && bucket.startsWith('account:')) scope = { kind: scope.kind, id: scope.id, name: '' };
+    // Corrupt scoped history must never silently become global history.
+    if (item.scope !== undefined && !scope) return [];
+    if (!isAdmittedRecentQuery(item.query)) return [];
+    const query = item.query;
+    if (item.syntax !== undefined && item.syntax !== 'advanced') return [];
+    if (!query.trim() && !scope) return [];
+    return [
+      {
+        id: recentId(query, scope, languages, item.syntax),
+        ...(item.syntax ? { syntax: item.syntax } : {}),
+        query,
+        ...(languages !== undefined ? { languages } : {}),
+        ...(scope ? { scope } : {}),
+        visitedAt: item.visitedAt,
+      },
+    ];
+  });
 }
+
+export function readRecentHistory(storage: RecentStorage, bucket: string): RecentEntry[] {
+  return readRecentDocument(storage, bucket).entries;
+}
+
 export function recentId(query: string, scope?: SearchScope, languages?: readonly string[], syntax?: 'advanced') {
   const identity = [scope?.kind ?? null, scope?.id ?? null, query];
   const parts: unknown[] = languages === undefined ? identity : [...identity, [...languages]];
@@ -191,7 +190,7 @@ export function writeRecentHistory(storage: RecentStorage, bucket: string, entri
   }
 }
 
-/** Queue metadata shares the delivered history key; old array values remain readable. */
+/** Pending changes and displayed entries belong to the same storage snapshot. */
 export type RecentDocument = {
   entries: RecentEntry[];
   removed: string[];
@@ -199,22 +198,24 @@ export type RecentDocument = {
   native?: unknown;
 };
 export function readRecentDocument(storage: RecentStorage, bucket: string): RecentDocument {
-  const entries = readRecentHistory(storage, bucket);
   try {
-    const raw = JSON.parse(storage.getItem(recentHistoryKey(bucket)) ?? '[]');
-    const hasNative = raw !== null && typeof raw === 'object' && !Array.isArray(raw) && Object.hasOwn(raw, 'native');
-    return {
-      entries,
-      removed: Array.isArray(raw?.removed)
-        ? raw.removed.filter((id: unknown) => typeof id === 'string').slice(0, RECENT_QUEUE_LIMIT)
-        : [],
-      ...(typeof raw?.clear === 'string' ? { clear: raw.clear } : {}),
-      ...(hasNative ? { native: raw.native } : {}),
-    };
+    const serialized = storage.getItem(recentHistoryKey(bucket));
+    const raw = serialized === null ? null : JSON.parse(serialized);
+    const entries = recentEntries(raw?.entries, bucket);
+    if (entries && Array.isArray(raw.removed)) {
+      return {
+        entries,
+        removed: raw.removed.filter((id: unknown) => typeof id === 'string').slice(0, RECENT_QUEUE_LIMIT),
+        ...(typeof raw.clear === 'string' ? { clear: raw.clear } : {}),
+        ...(Object.hasOwn(raw, 'native') ? { native: raw.native } : {}),
+      };
+    }
   } catch {
-    return { entries, removed: [] };
+    // Unavailable storage or an unreadable document supplies no queries or pending operations.
   }
+  return { entries: [], removed: [] };
 }
+
 export function writeRecentDocument(storage: RecentStorage, bucket: string, document: RecentDocument): void {
   const entries = document.entries.slice(0, RECENT_HISTORY_LIMIT).map((entry) => {
     // Account scope labels/actions must be hydrated again; browser history is never their authority.

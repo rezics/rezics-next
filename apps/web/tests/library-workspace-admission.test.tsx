@@ -34,7 +34,8 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createRouter, createRootRoute, createMemoryHistory, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 setLocale('en', { reload: false });
@@ -69,7 +70,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 function settle(client: InstanceType<typeof QueryClient>, subject: string, admitted: readonly string[] = groups) {
-  const enrolled = viewerExposureLifetime(client).getSnapshot();
+  const enrolled = browserObservation(client).getSnapshot();
   expect(enrolled.state).toBe('signed-in');
   if (enrolled.state !== 'signed-in') throw new Error('Viewer observation was not enrolled');
   const key = viewerExposureQuery(enrolled.observation).queryKey;
@@ -87,7 +88,7 @@ function fixture(subject = 'A', admitted: readonly string[] = groups) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   session(client, subject);
   client.setQueryData(['exposure', 'anonymous'], []);
-  const release = viewerExposureLifetime(client).subscribe(() => {});
+  const release = browserObservation(client).subscribe(() => {});
   settle(client, subject, admitted);
   return { client, release };
 }
@@ -235,7 +236,7 @@ test('Healthy actual scoped admission enables Library workspace journeys while f
     expect(label.originating!.isCurrent('library_label.rename')).toBe(true);
     const beforeError = label.originating!;
     await act(async () => {
-      const enrolled = viewerExposureLifetime(client).getSnapshot();
+      const enrolled = browserObservation(client).getSnapshot();
       if (enrolled.state !== 'signed-in') throw new Error('Expected enrolled viewer');
       client
         .getQueryCache()
@@ -747,7 +748,7 @@ test('catalogue, History and My ratings share retirement while read admission su
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const cacheSubscription = spyOn(client.getQueryCache(), 'subscribe');
   session(client, 'A', null);
-  const release = viewerExposureLifetime(client).subscribe(() => {});
+  const release = browserObservation(client).subscribe(() => {});
   settle(client, 'A');
   const work: Array<() => boolean> = [];
   const commands: Array<() => Promise<string>> = [];
@@ -833,17 +834,17 @@ test('catalogue, History and My ratings share retirement while read admission su
     });
     const same = client.getQueryData(['session']);
     const time = client.getQueryState(['session'])!.dataUpdatedAt;
-    const enrolled = viewerExposureLifetime(client).getSnapshot();
+    const enrolled = browserObservation(client).getSnapshot();
     await act(async () => {
       client.setQueryData(['session'], same, { updatedAt: time });
     });
-    expect(viewerExposureLifetime(client).getSnapshot()).not.toBe(enrolled);
-    const beforeRemoval = viewerExposureLifetime(client).getSnapshot();
+    expect(browserObservation(client).getSnapshot()).not.toBe(enrolled);
+    const beforeRemoval = browserObservation(client).getSnapshot();
     await act(async () => {
       client.removeQueries({ queryKey: ['session'], exact: true });
       session(client, 'A');
     });
-    expect(viewerExposureLifetime(client).getSnapshot()).not.toBe(beforeRemoval);
+    expect(browserObservation(client).getSnapshot()).not.toBe(beforeRemoval);
     expect(oldWork()).toBe(false);
   } finally {
     await page.close();

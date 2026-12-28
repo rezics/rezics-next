@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import type { FeedSelection } from './feed-contract.ts';
 import type { Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -11,8 +10,8 @@ import {
   FEED_RECENT_PRIVATE_LIMIT,
   isContentUuid,
   type FeedPosition,
+  type FeedSelection,
 } from './contract/index.ts';
-export { FEED_CURSOR_BYTES, type FeedPosition } from './contract/feed.ts';
 export const fingerprint = (value: unknown): string => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 
 export function feedBinding(

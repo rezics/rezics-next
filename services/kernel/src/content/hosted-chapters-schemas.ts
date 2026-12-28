@@ -2,7 +2,7 @@ import { t } from 'elysia';
 import { MAX_LANGUAGE_KEY_LENGTH, MAX_LANGUAGE_PREFERENCES_LENGTH } from '@rezics/definitions/language-limits';
 import { memoizedValue } from '../memoized.ts';
 import { MAX_DOCUMENT_BYTES } from './document-limits.ts';
-import { HOSTED_DEPTH_LIMIT, HOSTED_PLACEMENT_LIMIT, HOSTED_PAGE_LIMIT } from './hosted-chapters-limits.ts';
+import { HOSTED_DEPTH_LIMIT, HOSTED_PLACEMENT_LIMIT, HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 
 const closed = { additionalProperties: false } as const;
 export const HostedIdSchema = t.String({

@@ -38,7 +38,10 @@ const books = (limit: number) =>
 test('the package entry admits a Zone starter, names it for a reader and plans a paged list at its clamp', () => {
   expect(MAX_ZONE_PAGES).toBe(16);
   expect(validateZoneStarter(platformRegistry, starter, { filters: new Set(['books/fiction']) })).toEqual([]);
-  expect(pickZoneName({ labels: { ja: '本', en: 'Books' } }, 'de')).toEqual({ text: 'Books', lang: 'en' });
+  expect(pickZoneName({ primaryLanguage: 'en', labels: { ja: '本', en: 'Books' } }, 'de')).toEqual({
+    text: 'Books',
+    lang: 'en',
+  });
   expect(validateComposition(platformRegistry, books(24))).toEqual([]);
   const plan = planReads(platformRegistry, books(24), { subject: null });
   expect(plan.reads[plan.nodes.books!]).toMatchObject({ kind: 'search', body: { limit: 12 } });

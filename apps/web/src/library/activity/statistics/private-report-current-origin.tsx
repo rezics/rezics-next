@@ -1,7 +1,8 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../../../kernel/viewer-exposure';
+import { viewerExposureQuery, type ViewerExposure } from '../../../kernel/viewer-exposure';
+import { browserObservation } from '../../../reader/lifetime/index';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { sessionQuery, useSession } from '../../../session';
 
@@ -34,7 +35,7 @@ export function usePrivateReportOrigin(
     () => false,
   );
   const origin = useMemo(() => {
-    const lifetime = viewerExposureLifetime(client);
+    const lifetime = browserObservation(client);
     const id = crypto.randomUUID();
     let bound = address;
     let actual = address;

@@ -11,7 +11,7 @@ import {
   recordHostedVersionDepthChange,
   type HostedVersionDepthIndexes,
 } from './hosted-version-depth-aggregate.ts';
-import { HOSTED_DEPTH_LIMIT } from './hosted-chapters-limits.ts';
+import { HOSTED_DEPTH_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
   HostedVersionDraftPointError,
   type HostedVersionDraftPointAncestor,

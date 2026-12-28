@@ -11,7 +11,7 @@ import { constants, type Stats } from 'node:fs';
 import { copyFile, mkdir, rename, rm, statfs } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import * as v from 'valibot';
-import { hashArtifactFile, installedOverlayPanel, type ArtifactFingerprint } from './artifact.ts';
+import { hashArtifactFile, installedOverlayPanel, validFingerprint, type ArtifactFingerprint } from './artifact.ts';
 import { planModState } from './mod-state.ts';
 import type { MinecraftModTarget } from './modrinth.ts';
 import { checkLocalDirectory, fileInfo, readJson, writeJson } from './storage.ts';
@@ -29,7 +29,6 @@ export type Installed = InstalledPackage & {
   releaseId: string;
   requires: Constraint[];
   conflicts: Constraint[];
-  jarId?: string;
   jarIds?: string[];
   integrity?: ArtifactFingerprint;
   panel?: OverlayPanel;
@@ -53,9 +52,20 @@ type FileIssue = NonNullable<InstalledPackage['fileIssue']>;
 type ModStateTarget = MinecraftModTarget & { instanceId: string };
 const invalidJournal = 'The interrupted mod change could not be verified. Its files were kept.';
 
+export function hasModDetails(
+  record: Installed,
+): record is Installed & { jarIds: string[]; integrity: ArtifactFingerprint } {
+  return validFingerprint(record.integrity) && Array.isArray(record.jarIds) && record.jarIds.length > 0;
+}
+
 export function overlayPanelIssue(record: Installed): FileIssue | undefined {
   if (record.panel === undefined) return 'missing';
-  if (!installedOverlayPanel(record.id, record.panel, record.panelDigest)) return 'damaged';
+  if (!verifiedPanel(record)) return 'damaged';
+}
+
+export function verifiedPanel(record: Installed) {
+  if (!validFingerprint(record.integrity) || record.integrity.algorithm !== 'sha256') return;
+  return installedOverlayPanel(record.id, record.panel, record.panelDigest);
 }
 
 function installedView(record: Installed, fileIssue?: FileIssue): InstalledPackage {
@@ -67,11 +77,11 @@ function installedView(record: Installed, fileIssue?: FileIssue): InstalledPacka
     source,
     enabled,
     ...(source !== 'local' && { releaseId }),
-    ...(record.integrity && {
+    ...(hasModDetails(record) && {
       modDetails: {
         requires: record.requires,
         conflicts: record.conflicts,
-        jarIds: record.jarIds ?? (record.jarId ? [record.jarId] : []),
+        jarIds: record.jarIds,
         fileName: jarFile(record),
         integrity: {
           size: record.integrity.size,
@@ -102,7 +112,7 @@ export function verifyInstalled(packages: Installed[]) {
   const identifiers = new Map<string, string>();
   for (const record of packages) {
     if (!record.enabled) continue;
-    for (const id of record.jarIds ?? (record.jarId ? [record.jarId] : [])) {
+    for (const id of record.jarIds ?? []) {
       const already = identifiers.get(id);
       if (already !== undefined) throw new Error(`${record.title} and ${already} both provide mod ${id}.`);
       identifiers.set(id, record.title);
@@ -195,6 +205,7 @@ export class InstalledStore {
 
   private async inspectFile(record: Installed, signal?: AbortSignal): Promise<FileIssue | undefined> {
     if (!this.mods) return overlayPanelIssue(record);
+    if (!hasModDetails(record)) return 'damaged';
     const path = join(this.mods, jarFile(record));
     try {
       const info = await fileInfo(path);
@@ -202,9 +213,8 @@ export class InstalledStore {
       if (!info.isFile()) return 'unavailable';
       const integrity = record.integrity;
       if (
-        integrity &&
-        (info.size !== integrity.size ||
-          (await hashArtifactFile(path, integrity.size, integrity.algorithm, signal)) !== integrity.digest)
+        info.size !== integrity.size ||
+        (await hashArtifactFile(path, integrity.size, integrity.algorithm, signal)) !== integrity.digest
       ) {
         return 'damaged';
       }

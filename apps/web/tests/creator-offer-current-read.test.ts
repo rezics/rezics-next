@@ -15,7 +15,7 @@ const edition: EditionMetadata = {
   editionRevision: '019a2100-0000-7000-8000-000000000002',
   state: 'published',
   targetSubjectId: creatorOfferFixture.targetSubjectId,
-  creatorAccountId: '019a2100-0000-7000-8000-000000000003',
+  creatorAccountId: creatorOfferFixture.contentEdition!.creatorAccountId,
   revisionId: '019a2100-0000-7000-8000-000000000004',
   sha256: 'a'.repeat(64),
   licence: 'CC-BY-4.0',
@@ -71,7 +71,7 @@ mock.module('cloudflare:workers', () => ({
     },
   },
 }));
-const { readCreatorOfferEditor, readCreatorOffers } = await import('../src/routes/-creator-offer-read');
+const { readCreatorOfferEditorCurrent, readCreatorOffersCurrent } = await import('../src/routes/-creator-offer-read');
 const { readSubjectOffers } = await import('../src/checkout/subject-offers');
 const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
 const { viewerCredential } = await import('../src/session/request');
@@ -108,36 +108,38 @@ test('actual creator editor and list refuse retained request authority before an
     return nativeResponse(call);
   });
   try {
-    // The real preparation caches authority on this Request; its next real preparation returns absent.
-    expect((await readCreatorOfferEditor({ data: {} })).editor).toEqual({ kind: 'choose-edition' });
-    expect(viewerCredential(currentRequest)).toBe('Bearer current-seller-1');
+    // Each private read prepares a fresh copy. The next preparation on the same route returns absent.
+    expect((await readCreatorOfferEditorCurrent({ data: {} })).data.editor).toEqual({ kind: 'choose-edition' });
+    expect(viewerCredential(currentRequest)).toBeNull();
     expect(calls.map((call) => new URL(call.url).pathname)).toEqual(['/v1/platform/exposure']);
     calls.length = 0;
 
-    expect(await readCreatorOfferEditor({ data: { contentEditionId: edition.editionId } })).toEqual({
+    expect((await readCreatorOfferEditorCurrent({ data: { contentEditionId: edition.editionId } })).data).toEqual({
       editor: { kind: 'denied' },
       csrfToken: '',
       createKey: expect.any(String),
       selling: false,
     });
-    expect(await readCreatorOffers({ data: {} })).toEqual({
+    expect((await readCreatorOffersCurrent({ data: {} })).data).toEqual({
       page: { kind: 'denied' },
       schema: null,
       csrfToken: '',
       selling: false,
       keys: {},
     });
-    expect(viewerCredential(currentRequest)).toBe('Bearer current-seller-1');
+    expect(viewerCredential(currentRequest)).toBeNull();
     expect(preparations).toBe(3);
     expect(calls).toEqual([]);
     expect(identity).toHaveBeenCalledTimes(1);
     expect(identities).toBe(1);
 
     preparation = 'unavailable';
-    expect((await readCreatorOfferEditor({ data: { contentEditionId: edition.editionId } })).editor).toEqual({
+    expect(
+      (await readCreatorOfferEditorCurrent({ data: { contentEditionId: edition.editionId } })).data.editor,
+    ).toEqual({
       kind: 'unavailable',
     });
-    expect((await readCreatorOffers({ data: {} })).page).toEqual({ kind: 'unavailable' });
+    expect((await readCreatorOffersCurrent({ data: {} })).data.page).toEqual({ kind: 'unavailable' });
     expect(preparations).toBe(5);
     expect(calls).toEqual([]);
     expect(identity).toHaveBeenCalledTimes(1);
@@ -149,7 +151,7 @@ test('actual creator editor and list refuse retained request authority before an
   }
 });
 
-test('healthy default creator reads share one current credential and native private transport, including explicit headers without cookies', async () => {
+test('creator reads share one current credential and require a prepared browser subject', async () => {
   const calls: Request[] = [];
   const transport = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const call = new Request(input, init);
@@ -157,8 +159,8 @@ test('healthy default creator reads share one current credential and native priv
     return nativeResponse(call);
   });
   try {
-    const editor = await readCreatorOfferEditor({ data: { contentEditionId: edition.editionId } });
-    expect(editor).toEqual({
+    const editor = await readCreatorOfferEditorCurrent({ data: { contentEditionId: edition.editionId } });
+    expect(editor.data).toEqual({
       editor: { kind: 'ready', edition, schema: configuredPriceExample },
       csrfToken: 'private-csrf',
       createKey: expect.any(String),
@@ -166,8 +168,8 @@ test('healthy default creator reads share one current credential and native priv
     });
     currentRequest = request();
     preparation = 'active';
-    const list = await readCreatorOffers({ data: { cursor: 'signed/current+page' } });
-    expect(list).toEqual({
+    const list = await readCreatorOffersCurrent({ data: { cursor: 'signed/current+page' } });
+    expect(list.data).toEqual({
       page: { kind: 'ready', offers: [creatorOfferFixture], next: 'signed-next' },
       schema: configuredPriceExample,
       csrfToken: 'private-csrf',
@@ -194,20 +196,15 @@ test('healthy default creator reads share one current credential and native priv
     currentRequest = new Request('https://site.test/en/creator/offers', {
       headers: { authorization: 'Bearer explicit-seller' },
     });
-    expect((await readCreatorOfferEditor({ data: { contentEditionId: edition.editionId } })).editor).toEqual({
-      kind: 'ready',
-      edition,
-      schema: configuredPriceExample,
+    expect(
+      (await readCreatorOfferEditorCurrent({ data: { contentEditionId: edition.editionId } })).data.editor,
+    ).toEqual({
+      kind: 'denied',
     });
-    expect((await readCreatorOffers({ data: {} })).page).toEqual({
-      kind: 'ready',
-      offers: [creatorOfferFixture],
-      next: 'signed-next',
-    });
+    expect((await readCreatorOffersCurrent({ data: {} })).data.page).toEqual({ kind: 'denied' });
     expect(preparations).toBe(2);
     expect(identities).toBe(2);
-    expect(calls).toHaveLength(12);
-    expect(calls.slice(6).every((call) => call.headers.get('authorization') === 'Bearer explicit-seller')).toBe(true);
+    expect(calls).toHaveLength(6);
     expect(
       calls.every((call) => call.method === 'GET' && call.cache === 'no-store' && call.redirect === 'manual'),
     ).toBe(true);
@@ -236,7 +233,7 @@ test('private and public offer windows use the current account and keep their ow
   });
   setCreatorOffersStory('long-title');
   try {
-    const data = await readCreatorOffers({ data: {} });
+    const { data } = await readCreatorOffersCurrent({ data: {} });
     expect(data.page).toEqual(creatorOffersStoryPage('long-title'));
     expect(data.schema).toBeNull();
     expect(data.selling).toBe(true);

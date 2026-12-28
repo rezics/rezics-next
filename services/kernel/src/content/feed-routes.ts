@@ -7,7 +7,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { bindOperation } from '../http/operation-adapter.ts';
 import { FeedKindSchema, FeedPageSchema, FeedSelectionIdSchema } from './feed-contract.ts';
-import { FEED_CURSOR_BYTES } from './feed-cursor.ts';
+import { FEED_CURSOR_BYTES } from './contract/index.ts';
 import { createFeedReads, type FeedDependencies } from './feed.ts';
 
 export function feedRoutes(

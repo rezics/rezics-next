@@ -204,8 +204,6 @@ export type RealmSetupCallerBinding = {
   /** Read preparation can be healthy even when CSRF is unavailable for commands. */
   readonly readReady: boolean;
   readonly commandReady: boolean;
-  /** Compatibility alias for callers that use ready to mean write authority. */
-  readonly ready: boolean;
   readonly locale: string;
   readonly sessionSource: RealmSetupSessionSource | null;
   readonly sessionRevision: number;
@@ -312,7 +310,6 @@ export function standaloneRealmSetupLifetime() {
       csrfToken: null,
       readReady: true,
       commandReady: true,
-      ready: true,
       locale: 'en',
       sessionSource: null,
       sessionRevision: 0,

@@ -469,10 +469,7 @@ test('current locale translates nested placement and removal names while authore
     expect(getByRole(host, 'button', { name: partTitle, exact: true }).textContent).toBe(partTitle);
     expect(getByRole(host, 'button', { name: chapterTitle, exact: true }).textContent).toBe(chapterTitle);
     const details = await openResourceDetails(host, '構成のバージョン');
-    expect([...details.querySelectorAll('dt')].map((label) => label.textContent)).toEqual([
-      'カタログ',
-      '改訂',
-    ]);
+    expect([...details.querySelectorAll('dt')].map((label) => label.textContent)).toEqual(['カタログ', '改訂']);
     expect([...details.querySelectorAll('dd')].map((value) => value.textContent)).toEqual([
       'book-unchanged',
       'structure-unchanged',
@@ -718,7 +715,7 @@ test('chapter language form uses an inspected exact saved version and replays an
     bookPort,
   );
   const disconnect = controller.connect();
-  await controller.loadVersions();
+  await controller.navigateVersions('first');
   await controller.inspectVersion(historical.exact);
   const host = document.body.appendChild(document.createElement('main')),
     root = createRoot(host),

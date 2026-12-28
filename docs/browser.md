@@ -23,17 +23,12 @@ bun run browser:package
 Open `chrome://extensions`, enable developer mode and choose **Load unpacked**. Select
 `apps/browser-extension/dist` for Connect and `apps/browser-scripts/dist` for Scripts.
 The same files are packaged separately under `.temp/browser-packages/`. Extract each ZIP to its
-own permanent folder before loading it. Keep the same extension ID and profile across updates.
-Back up important data first. Removing a client or clearing its profile can remove local work.
+own folder before loading it. Removing a client or clearing its profile removes local work.
 
 Connect and Browser Workspace can [use the same REZICS sign-in](accounts/device-sync.md#use-the-same-account-in-browser-and-connect)
-with separate private libraries. Before replacing a path-identified unpacked Connect
-installation, export the [device library](../apps/browser-extension/README.md#private-library-backups)
-and save any other local work separately. An extension ID change creates a separate
-storage area. Keep the old installation until you have verified the copies.
-The unpacked [public identities](../packages/account-sync/src/identity.ts) must
-match the installed packages. For a store release use the registered item’s public
-key and verify its exact origin with the Website before enabling the account entry.
+with separate private libraries. The Website admits each extension only at its exact
+[public origin](../packages/account-sync/src/identity.ts). The installed package
+must use the matching public key.
 
 The toolbar or Alt+Shift+R opens Connect beside a page. Expand opens the saved conversation
 workspace in a separate tab. The tab does not inherit unsaved data. Scripts opens its own manager.

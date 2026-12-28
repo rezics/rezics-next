@@ -36,15 +36,15 @@ uses local IDs. In the [Web manager](../web/.storybook/README.md) open **REZICS 
 - **Website integration**. Select text, change templates, find quotes and compare editions on
   sample pages. Script examples use fixed SDK callbacks on the same article.
 
-Use fictional data. Reload resets simulated devices, tabs, files, connections and agent requests.
-No Chrome grants, external sends or script execution. Connect uses English. Inbox actions, filters
-and Fic review also follow Simplified or Traditional Chinese, Japanese, Korean, German, French and Spanish.
+Reload resets fictional devices, tabs, files, connections and requests. Preview cannot grant Chrome access,
+send externally or run scripts. Connect uses English. Inbox actions, filters and Fic review also support
+Simplified and Traditional Chinese, Japanese, Korean, German, French and Spanish.
 
-Inject host services into the installed [Workspace](../browser/src/workspace/Workspace.tsx),
-[Connect](src/connect.tsx) and [Scripts](../browser-scripts/src/scripts-manager.tsx) shells.
-Keep samples in [Workspace and Connect](src/stories/) or [Scripts stories](../browser-scripts/src/stories/).
-Review with the [catalogue](.storybook/main.ts). Package with manifests. Check grants,
-workers, isolated worlds and handoffs on installed clients.
+Inject services into [Workspace](../browser/src/workspace/Workspace.tsx), [Connect](src/connect.tsx)
+and [Scripts](../browser-scripts/src/scripts-manager.tsx). Keep examples in
+[Workspace and Connect](src/stories/) or [Scripts](../browser-scripts/src/stories/).
+Use the [catalogue](.storybook/main.ts) for review. Package manifests and verify grants, workers,
+isolated worlds and handoffs on installed clients.
 
 ## Panel and library design
 
@@ -72,25 +72,22 @@ Keep the selection bar above rows and sets accessible. **Clear** focuses the hea
 
 ## Finding saved work
 
-In **Web clipper → Subjects**, enter a term and choose **Search this device**. This action reads saved
-conversation titles and sources, clips and private notes on this device. Temporary imports stay in the
-view where you opened them. The separate **Look up** action sends the term to REZICS.
+**Web clipper → Subjects → Search this device** searches saved conversation titles and sources,
+clips and private notes. Temporary imports stay in their original view. **Look up** sends the term to REZICS.
 
-When both lists have several matches, switch between **Conversations** and **Clips and notes**.
-Each list keeps its own page. Try [Related survey](http://127.0.0.1:6011/?path=/story/connect-web-clipper--related-survey)
-with “Coast survey”. Open the Old ferry steps conversation from page two after inspecting the June 1 clip.
-The saved link opens one record in a workspace. Returning to Conversations loads the selection inventory.
+**Conversations** and **Clips and notes** retain independent pages. In
+[Related survey](http://127.0.0.1:6011/?path=/story/connect-web-clipper--related-survey),
+search “Coast survey”, inspect the June 1 clip and open Old ferry steps on conversation page two.
+The workspace opens that record. Return to Conversations for the selection inventory.
 
-[Related](src/capture/related.tsx) follows the clip library cursor. Its conversation search walks the
-[summary index](src/library-store.ts) by descending save time and ID. A search reads at most 64 summaries
-per transaction, yields between reads and stops after finding the next match beyond the 20 shown.
-Changing the term cancels the search. Run it again to include newly saved records.
+[Related](src/capture/related.tsx) uses the clip cursor. It walks the [conversation index](src/library-store.ts)
+by descending save time and ID, yielding every 64 summaries at most. Stop at the first match beyond 20.
+Editing cancels the search. Rerun to include fresh saves.
 
-For a long conversation, use [message search](src/message-choice.tsx) when choosing a branch, comparing
-replies or preparing context. Browse eight at a time or enter a message number such as `#10`, a speaker
-or words from the full message. Search in a preview uses only the reviewed copy and its displayed numbers.
-[Late branch](http://127.0.0.1:6011/?path=/story/connect-conversations--late-branch) follows the last of nine alternative
-answers back to the original question.
+[Message search](src/message-choice.tsx) covers branch selection, comparison and context. Browse eight
+at a time or find a number (`#10`), speaker or full-text phrase. Preview searches use the reviewed copy
+and its displayed numbers. Follow the ninth answer in
+[Late branch](http://127.0.0.1:6011/?path=/story/connect-conversations--late-branch) back to its question.
 
 ## Ownership
 
@@ -134,14 +131,15 @@ background listener. Closing Connect leaves the file for manual removal.
 
 ## Local clip library
 
-The side panel and `index.html?clips` read the same IndexedDB stores. The tab opens
-only saved material. A new capture compares the exact source address, mode and saved
-Markdown through one index lookup inside the write transaction. Title edits preserve
-the captured title for search. No lookup fetches the source page.
+The side panel and `index.html?clips` use one [IndexedDB schema](src/capture/saved.ts).
+Create clips, sets, selections and the three clip indexes together. The tab opens only
+saved material. New captures compare the exact source address, mode and saved Markdown
+in one index lookup during the write. Keep the captured title for search even when the
+reader renames the copy. No lookup fetches the source page.
 
-A second page previously scanned the first 20 matches again. Walk the descending
-`[captured, id]` index from the last displayed key. Each cancellable read examines
-at most 64 clips, retaining 20 summaries and one lookahead per page. A sparse text
+Walk the descending `[captured, id]` index from the last displayed key. Each
+cancellable read examines at most 64 clips, retaining 20 summaries and one
+lookahead per page. A sparse text
 search can still read the library once. A set page reads ten names and one lookahead
 in normalized name order. Each set holds up to 32 distinct IDs and its own revision.
 Compare revisions on replacement or deletion. Removing a clip never scans sets.
@@ -453,7 +451,7 @@ its [separate matching rules](../../packages/web-clipper/README.md#capture-and-r
 Each clip holds at most 48 non-overlapping ranges, each within a single
 part, and 512 UTF-16 units per note. The clip stores no extra quotation
 text. A write checks the revision in the existing transaction and replaces
-one bounded record. Old clips without ranges need no conversion.
+one bounded record.
 
 A clip with 21 marks exposes a failure in paging by clip alone. Seeking
 past its ID after 20 matches would lose the last one. The
@@ -475,8 +473,9 @@ Inspect the occupied Harbor clocks name, restore, then find the evening
 recording under Highlights. The story uses a sample file and in-memory stores.
 
 The [private JSON format](src/capture/backup.ts) carries saved copies and
-ordered sets. Set members are zero-based positions in the file. They never
-address device records. Check source admission, rebuild passage Markdown,
+ordered sets. Each copy requires both its captured and displayed titles.
+Set members use zero-based file positions. They never address device records.
+Check source admission, rebuild passage Markdown,
 validate the part, exact place and marks against the saved string and reject
 incomplete sets. Article Markdown remains text. Nothing in the file
 requests a site visit, grants permission or changes a template.
@@ -520,76 +519,45 @@ can still reject a write independently of these limits.
 
 [Choosing the next copy](../../docs/research/product-visits/readinginbox.md) compares two articles with the same address.
 
-In **Web clipper → New clip**, preview a passage, article or site template.
-Check **Add to Read later** before saving. Under **Saved → All clips**,
-use the bookmark with a plus beside any saved text to add it directly.
-A citation alone has no reading copy.
+In **Web clipper → New clip**, preview a passage, article or site template and check
+**Add to Read later** before saving. For saved text, use the bookmark plus under
+**Saved → All clips**. A citation alone has no reading copy.
 
-- Choose **Saved → Read later** in the panel or **Read later** in the library
-  tab. Search and filters still apply. Check the address and captured words.
-  The newest additions come first. Opening a row reads the saved text without
-  contacting the site. Article and template text retains its Markdown, including links as text.
-- Select words and choose **Save place**, or choose it first and pick a
-  line by character number. On an unqueued saved copy the command is
-  **Read later** and adds it to the queue. Reopening focuses the first
-  selected word. Change **Text size** for this profile. **Saved place**
-  returns from a highlight without moving the place. **Next** and **Previous**
-  remember the new part instead. Scrolling alone changes nothing.
-- **To read** shows unfinished copies. Choose **Unread** to start a new
-  one or **In progress** to resume. **Single part** limits any state to
-  copies that fit in one reader part, even across pages. Combine it with
-  a search, type, exact tag or annotation filter. **All** includes finished
-  copies. Opening a copy alone leaves its state unchanged.
-- Choose **Mark read & return** in the queue reader to keep the place and
-  return to your filtered page. If the copy leaves the list, focus moves
-  to the next row or the last remaining row. **Mark read** on its own stays
-  in the reader. **Mark unread & restart** clears your place.
-- From the queue use **Mark read** (double check) or, under **Read**, use
-  **Reopen** (curved arrow) to resume at the saved word. **Undo** beside the
-  last change restores the prior state until you change views or act on
-  another clip. If another panel changed that copy, refresh before deciding
-  again. These actions keep highlights, drafts and set selections.
-- **Clip details** opens the same clip for annotation, export and, in the
-  panel, **Find passage**. The source link opens the live page, which can
-  change or disappear. After a failed match, choose **Open offline copy**.
-  Use **New clip** on a changed page to keep a separate version.
-- **Remove from Read later** forgets the reading position and keeps the clip,
-  annotation and set references. Add it again to start over. **Delete local
-  clip** requires confirmation and removes the clip and its position. Sets
-  will show a missing entry. No automatic expiry or server sync applies.
-  Anyone using this profile can read the material. Clearing extension storage
-  or removing Connect can erase it.
+| Task | Action and result |
+| --- | --- |
+| Find a copy | Open **Saved → Read later** in the panel or **Read later** in the library tab. Search and filters apply, newest additions first. Check address and excerpt. Opening reads offline without changing state. Articles and templates keep Markdown, including links as text. |
+| Narrow the queue | **To read** includes **Unread** and **In progress**. **All** includes finished copies. **Single part** applies across pages with any state, search, type, exact tag or annotation filter. |
+| Resume | Select words and choose **Save place**, or choose it first and pick a line by character number. **Read later** also queues an unlisted copy. Reopening focuses the first selected word. **Saved place** returns from a highlight. **Next** and **Previous** remember the new part. Scrolling preserves position. **Text size** applies to this profile. |
+| Finish | **Mark read** stays in the reader. **Mark read & return** keeps the place and restores the filtered page. If the row disappears, focus the next or last remaining row. **Mark unread & restart** clears the place. |
+| Change state in the list | Use **Mark read** (double check) or **Read → Reopen** (curved arrow) to resume at the saved word. **Undo** restores the last change until you switch views or act on another clip. Refresh after a conflicting edit. Highlights, drafts and set selections survive. |
+| Compare with the site | Use **Clip details** for annotation, export and the panel’s **Find passage**. The live source can change or disappear. After a failed match use **Open offline copy**. **New clip** saves a separate version. |
 
-For a selected passage, choose **Read on another device** in the reader.
-Review the file, approve including the full address and save it. The file
-is plain JSON. Anyone holding it can read the citation, including title
-edits and any query or fragment, the exact passage and the part number.
-Only a private backup carries the exact place and read state.
-No annotation, surrounding text, tags, Subject link or set membership is
-included. Move the file privately. On the receiving device choose **Read
-later → Open passage file** (the file icon in a narrow panel). Check the source
-and text before **Save on device**. A file cannot prove where the words
-came from. Without surrounding text, repeated matches on a page can be
-ambiguous. Delete the file and any other copies separately.
+**Remove from Read later** clears the place and keeps the clip, annotation and set references.
+Requeue to restart. Confirming **Delete local clip** removes the copy and place. Sets show a missing entry.
+Anyone using the profile can read saved material. It has no automatic expiry or server sync.
+Clearing extension storage or removing Connect can erase it.
+
+Select a passage and choose **Read on another device**. Review and approve the full address.
+The plain JSON file exposes the citation, edited title, query and fragment, selected words and part number
+to anyone holding it. It omits surrounding text, annotations, tags, Subject and sets. Only a private backup
+carries exact place and read state. Transfer privately and delete each file copy separately.
+
+On the receiving device use **Read later → Open passage file** (file icon on narrow panels).
+Check source and text before **Save on device**. The file cannot prove origin, and identical passages
+can be ambiguous without context.
 
 ### Queue storage
 
-A clip captured months ago can be first in Read later. Filtering the capture
-timeline would examine every newer unqueued record to find it. The sparse
-IndexedDB index on `[reading.added, id]` only includes queued records. Seek from
-the last displayed key in descending order with the same 20-row page, lookahead
-and cancellable 64-record reads as the library. A sparse search visits at most
-the queued records in a stable traversal. Turning a part leaves the key intact.
-Reading position, membership, edits and deletion use the same clip revision
-check. A stale view must reopen before writing.
+Queue order can differ from capture order. Seek down the sparse IndexedDB index
+`[reading.added, id]` from the last displayed key. Use the library’s 20 rows, lookahead
+and cancellable 64-record reads. Even sparse matches visit at most the queued records in a
+stable traversal. Part turns preserve the key. Position, membership, edits and deletion check
+the same clip revision. Reopen stale views before writing.
 
-Split one bounded capture into parts of at most 1,200 UTF-16 units, preferring
-paragraphs, sentence endings and words. The same part survives a change of
-width. A place adds an optional absolute UTF-16 offset in this same text.
-Validate its part and character boundary before restore. The queue can
-filter by state before splitting matching text for a position label.
-A turn, draft checkpoint or place change rewrites one clip. Text size
-is a separate profile preference and never enters a transfer.
+Split at 1,200 UTF-16 units or fewer, preferring paragraphs, sentence endings and words.
+Parts survive width changes. Validate the part and character boundary of an optional absolute
+UTF-16 offset before restoring. Filter state before splitting for position labels. A turn, draft
+checkpoint or place change rewrites one clip. Profile text size stays out of transfers.
 [Reader comparison and limits](../../docs/research/product-visits/readlater.md)
 
 The file reader limits input to 300,000 bytes
@@ -599,29 +567,15 @@ It trusts no supplied record ID or markup.
 
 ### Design references
 
-- Raindrop documents [returning to highlights](https://help.raindrop.io/highlights)
-  with site access and [archived copies](https://help.raindrop.io/web-archive)
-  with a lifetime tied to the bookmark. Keep the source beside the saved
-  words. Connect avoids automatic site checks and background archiving.
-- Readwise Reader [splits views by location](https://docs.readwise.io/reader/docs/faqs/filtered-views)
-  and [distinguishes reading progress from the last location](https://docs.readwise.io/reader/docs/faqs).
-  Use a searchable queue with a return point. Avoid inferring completion
-  from scrolling or measuring reading speed.
-- [wallabag's guide](https://doc.wallabag.org/user/articles/) describes the
-  move from unread to archive. Its [2.6.12 controller](https://github.com/wallabag/wallabag/blob/2.6.12/src/Wallabag/CoreBundle/Controller/EntryController.php)
-  toggles archive state separately from deleting the record. Keep queue
-  removal separate from deletion here. A second archive would duplicate
-  the existing All clips view.
-
-These are documented operations and source observations. The local queue
-and explicit passage transfer are Connect design choices.
+[Queue and reading decisions](../../docs/research/product-visits/readlater.md#what-the-references-establish)
+compare Raindrop, Readwise Reader and wallabag. Preserve explicit passage transfers and local reading places.
+Removing a clip from the queue keeps it in All clips.
 
 ## Release acceptance
 
-Use a fresh Chromium profile and synthetic records. [Review cases](tests/review.test.ts) cover selection,
-media, redaction, reimport and independent prompts. [Archive cases](../../packages/conversation-export/tests/archive.test.ts)
-cover provider formats and malformed inputs. For interactive qualification record the browser version,
-package revision and the outcome of each applicable journey.
+Use a fresh Chromium profile and synthetic records. Record version, package revision and outcomes.
+See [review cases](tests/review.test.ts) for selection, media, redaction, reimport and independent prompts,
+and [archive cases](../../packages/conversation-export/tests/archive.test.ts) for formats and malformed input.
 
 1. With no network, import a numbered ChatGPT ZIP containing sibling answers. Cancel and retry. Select
    the current branch. Check the preview and extracted files for a distinct phrase and media from the

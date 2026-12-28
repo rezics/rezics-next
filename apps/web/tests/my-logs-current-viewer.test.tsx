@@ -265,7 +265,8 @@ test("My Logs immediately retires an old owner's history on observed viewer repl
     await import('@tanstack/react-router');
   const { sessionQuery, useSession } = await import('../src/session/query');
   const { LibraryApplicationBoundary } = await import('../src/session/library-application');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { Route } = await import('../src/routes/library/logs');
   const { requireSignedIn } = await import('../src/session/guard');
   const { m } = await import('../src/paraglide/messages.js');
@@ -282,7 +283,7 @@ test("My Logs immediately retires an old owner's history on observed viewer repl
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const viewer = (subject: string, csrfToken = 'csrf-one') => ({ state: 'signed-in', subject, csrfToken });
   client.setQueryData(sessionQuery.queryKey, viewer('A'));
-  const exposureLifetime = viewerExposureLifetime(client);
+  const exposureLifetime = browserObservation(client);
   const stopExposure = exposureLifetime.subscribe(() => {});
   const initialExposure = exposureLifetime.getSnapshot();
   if (initialExposure.state !== 'signed-in') throw new Error('Expected the enrolled My Logs viewer');

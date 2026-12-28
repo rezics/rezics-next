@@ -8,7 +8,7 @@ import {
   platformRegistry,
   type CompositionDocument,
   type MemberSource,
-  type ZoneStarter,
+  type ZoneConfiguration,
 } from '@rezics/composition';
 import bookZoneStarter from '../../../../packages/definitions/presentation/book/zone.json';
 import type { ZoneConfigurationResponse, ZoneResponse } from '../../src/zones/contract.ts';
@@ -1313,7 +1313,7 @@ for (const surface of ownerSurfaces) {
         ).toHaveLength(2);
         await fixture.grant('editor', ['zone:create'], GLOBAL_CONTEXT);
         await fixture.setup.openFeatures(['zone_sources']);
-        const configuration = structuredClone(bookZoneStarter) as ZoneStarter;
+        const configuration: ZoneConfiguration = { ...structuredClone(bookZoneStarter), primaryLanguage: 'en' };
         // The released saved scopes overlap the mounted public books. Recipes
         // come from the same public mount; no private owner predicate is published.
         for (const saved of configuration.scope) expect(fixture.release.definition.filters?.[saved]).toBeDefined();

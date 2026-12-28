@@ -40,7 +40,7 @@ export const stripeRecordedMoneyUnits: readonly StripeMoneyUnit[] = Object.freez
 export function isMoneyUnit(value: unknown): value is StripeMoneyUnit {
   return decodeRecordedMoneyUnit(value, stripeRecordedMoneyUnits).kind === 'known';
 }
-/** Absence in older generated DTOs and recordings stays UNKNOWN. No table backfill. */
+/** Only recognized recorded units establish scale. Never infer it from the currency. */
 export function recordedMoneyUnit(value: unknown): StripeMoneyUnit | null {
   const reading = decodeMoneyUnitEnvelope(value, stripeRecordedMoneyUnits);
   return reading.kind === 'known' ? (reading.unit as StripeMoneyUnit) : null;
@@ -82,11 +82,9 @@ export function parseMoneySchema(value: unknown): CommerceMoneySchema | null {
     configuredSaleCurrencies: value.configuredSaleCurrencies,
   };
 }
-/** The served editor binds the actual generated caller; an unbound port has no configuration facts. */
-export function createNativeMoneySchemaApi(client?: Pick<KernelClient, 'commerceMoney'>): MoneySchemaApi {
+export function createNativeMoneySchemaApi(client: Pick<KernelClient, 'commerceMoney'>): MoneySchemaApi {
   return {
     async read(authorization) {
-      if (!client) return { kind: 'unavailable' };
       try {
         const result = await client.commerceMoney.get({
           headers: { authorization },
@@ -100,4 +98,3 @@ export function createNativeMoneySchemaApi(client?: Pick<KernelClient, 'commerce
     },
   };
 }
-export const nativeMoneySchemaApi = createNativeMoneySchemaApi();

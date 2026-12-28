@@ -6,6 +6,7 @@ import {
   carriesSession,
   csrfTokenFromRequest,
   csrfTokenMatches,
+  isActiveSession,
   isAllowedSiteOrigin,
   isUnsafeRequest,
 } from './csrf.ts';
@@ -14,6 +15,12 @@ import { SESSION_UNAVAILABLE_CODE } from './unavailable';
 const credentials = new WeakMap<Request, string>();
 const subjects = new WeakMap<Request, string>();
 const csrfTokens = new WeakMap<Request, string>();
+
+/** Check the original render, then isolate this read from previously prepared session state. */
+export function freshPrivateRequest(request: Request): Request {
+  assertPublicCacheReadAllowed(request, 'session');
+  return new Request(request);
+}
 
 // Credential-using routes resolve before their first kernel call, outside any error
 // concealment. Page requests need no lookup. The boolean clears stale cookies.
@@ -42,9 +49,7 @@ export async function prepareSession(
   const store = env.SESSIONS.get(env.SESSIONS.idFromName(sessionStoreName(request, id, env)));
   if (requireCsrf && explicitAuthorization) {
     const session = await store.signedIn();
-    const signedIn = typeof session === 'boolean' ? session : session.signedIn;
-    const csrfToken = typeof session === 'boolean' ? null : session.csrfToken;
-    if (!signedIn || !csrfTokenMatches(csrfToken ?? undefined, await csrfTokenFromRequest(request)))
+    if (!isActiveSession(session) || !csrfTokenMatches(session.csrfToken, await csrfTokenFromRequest(request)))
       throw problem(403, 'forbidden', 'Forbidden');
     return false;
   }

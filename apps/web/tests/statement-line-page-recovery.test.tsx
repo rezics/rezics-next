@@ -21,7 +21,8 @@ const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterC
 const { CreatorStatementPage: StatementPage } = await import('../src/checkout/creator-statement-page');
 const { CreatorStatementCurrent } = await import('../src/checkout/creator-statements-current');
 const reads = await import('../src/checkout/creator-statements');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQuery } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, overwriteGetLocale, deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
@@ -62,7 +63,7 @@ async function mount(view: View, current = false, admitted = true) {
     subject: creatorStatementFixture.creatorAccountId,
     csrfToken: 'current-credential',
   });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const release = lifetime.subscribe(() => {});
   const admit = (open: boolean) => {
     const snapshot = lifetime.getSnapshot();

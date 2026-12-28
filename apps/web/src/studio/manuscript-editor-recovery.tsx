@@ -17,8 +17,7 @@ import {
   PortableWritingError,
   type WritingRepairs,
 } from '../threads/portable-writing';
-import { portableErrorText } from '../threads/portable-writing-controls';
-import { WritingRepairNotice, writingActionClass } from '../threads/portable-writing-preview';
+import { portableErrorText, WritingRepairNotice, writingActionClass } from '../threads/portable-writing-feedback';
 import { currentClipboard, writeCodeToClipboard } from '../threads/wide-document-copy';
 import type { ManuscriptBinding, ManuscriptEditorVisit } from './manuscript-editor-visit';
 

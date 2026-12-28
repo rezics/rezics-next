@@ -63,7 +63,7 @@ bytes under current access. Withdrawing the opening can block reading across rel
 ## Cost and integration boundaries
 
 Count physical SQL, authorization, locks, retained bytes, serialization and cleanup separately
-from logical tree changes. [One request](hosted-chapters-limits.ts) can replace 512 placements.
+from logical tree changes. [One request](contract/hosted-chapters-limits.ts) can replace 512 placements.
 Larger Books use [indexed edits](hosted-authoring.md#ordered-selection-model) and
 [bounded preparation](hosted-preparation.md#build-and-seal). [Reader pages](books-contract.md#bound-outline-navigation)
 check up to 20 placements plus one raw lookahead. Metadata reads fetch zero bodies. Opening a readable chapter

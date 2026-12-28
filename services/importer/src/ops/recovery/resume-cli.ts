@@ -558,13 +558,6 @@ export async function runResumeCli(argv: readonly string[], options: ImportCliOp
         const media = createMediaResolver({
           bindings: importer.session.bindings,
           port: mediaPort,
-          sleep: async (ms, mediaSignal) => {
-            throwIfAborted(mediaSignal);
-            await clock.sleep(ms);
-            throwIfAborted(mediaSignal);
-          },
-          pollAttempts: 5,
-          pollDelayMs: 1000,
         });
         const mediaResolver = {
           async resolve(input: {

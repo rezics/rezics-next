@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { isEarlierMinecraftRelease, overlayFrameLimit, parseOverlayOutput } from './index';
+import { isEarlierMinecraftRelease, overlayFrameLimit, overlaySessionFrameLimit, parseOverlayOutput } from './index';
 
 test('orders exact Minecraft releases numerically across both naming schemes', () => {
   expect(isEarlierMinecraftRelease('1.21.9', '1.21.11')).toBe(true);
@@ -11,7 +11,7 @@ test('orders exact Minecraft releases numerically across both naming schemes', (
 });
 
 test('accepts only versioned Overlay lifecycle and destination actions within the byte limit', () => {
-  const ready = { v: 1, type: 'ready' } as const;
+  const ready = { v: 1, type: 'ready', shortcut: 'ctrl-shift-space', sessionFrameLimit: overlaySessionFrameLimit } as const;
   const guide = { v: 1, type: 'open-destination', sessionId: 'fixture', destination: 'guide' } as const;
   expect(parseOverlayOutput(JSON.stringify(ready))).toEqual(ready);
   const alternate = { ...ready, shortcut: 'ctrl-shift-f10' } as const;

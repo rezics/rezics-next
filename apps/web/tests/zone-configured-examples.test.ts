@@ -36,6 +36,7 @@ import {
 test('every game list intersects its type with the chosen platform, including both ranked views', () => {
   for (const platform of [platformSubjectId, otherStore]) {
     const config = catalogueIndexZoneConfiguration({
+      primaryLanguage: 'en',
       source: { type: 'schema:VideoGame', scope: 'game/all', property: 'rezics:distributedOn', subjectId: platform },
       labels: { en: 'A game shop' },
       zoneId: platformZoneId,
@@ -174,6 +175,7 @@ test('a publisher can use the same catalogue and route readers into several seri
   const publisher = '0193cb00-0003-7000-8000-000000000120';
   const otherSeries = '0193cb00-0000-7000-8000-000000000110';
   const config = catalogueIndexZoneConfiguration({
+    primaryLanguage: 'en',
     source: { scope: 'book/editions', type: 'bf:Instance', property: 'schema:publisher', subjectId: publisher },
     labels: { en: 'Paper Boat Press' },
     sinceYear: 2025,
@@ -207,6 +209,7 @@ test('a publisher can use the same catalogue and route readers into several seri
 
 test('a software store omits year conditions when the type has no released date facet', () => {
   const config = catalogueIndexZoneConfiguration({
+    primaryLanguage: 'en',
     source: {
       scope: 'catalogue/software',
       type: 'schema:SoftwareApplication',

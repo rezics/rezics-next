@@ -1,6 +1,6 @@
 import { bodySearch, hostedBookHref, type HostedBookVisitInput } from '../../books/reader/address';
 import { samePublication } from '../../books/reader/source';
-import type { HostedBookVisit } from '../../books/reader/visit';
+import type { HostedBookVisit } from '../../books/reader/route';
 import type { Locale } from '../../paraglide/runtime.js';
 import { reportedChapter } from './manuscript';
 import type { ReporterHistoryEntry } from './model';

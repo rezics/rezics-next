@@ -150,8 +150,8 @@ describe('shared progress and journal rules', () => {
     expect(transition('active', 'complete')).toEqual({ ok: true, value: 'completed' });
     expect(changeIntent({ add: ['7', '1', '3'] })).toEqual({ add: ['1', '3', '7'] });
     expect(nextUnitCount(2, 1, 0)).toEqual({ ok: true, value: 3 });
-    expect(parseRecord('completed_units', { add: ['1'], remove: ['1'] }, { unit: 'episode', state: 'active' })).toEqual(
-      { ok: false, field: 'remove' },
-    );
+    expect(
+      parseRecord('completed_units', { add: ['1'], remove: ['1'] }, { unit: 'episode', state: 'active' }, 'syntax'),
+    ).toEqual({ ok: false, field: 'remove' });
   });
 });

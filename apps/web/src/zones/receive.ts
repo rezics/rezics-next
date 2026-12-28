@@ -8,6 +8,7 @@ type PageTemplate = { scope: 'route' | 'type' | 'base' | 'generic'; key: string 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const revisionPattern = /^[1-9][0-9]*$/;
 const visibility = new Set(['private', 'unlisted', 'public']);
+const maxNameLength = 80;
 /** Zone resource fields that never appear on the public page envelope. */
 const privateEnvelopeKeys = new Set([
   'ownerId',
@@ -57,7 +58,8 @@ function publicLabels(value: unknown): ZonePublic['labels'] | undefined {
   if (!isRecord(value) || Object.keys(value).some((key) => !(UI_LOCALES as readonly string[]).includes(key))) return;
   const labels: Record<string, string> = {};
   for (const [locale, text] of Object.entries(value)) {
-    if (typeof text !== 'string' || text.length === 0 || text.length > 80) return;
+    if (typeof text !== 'string' || text.length > maxNameLength * 2 || !text.trim() || [...text].length > maxNameLength)
+      return;
     labels[locale] = text;
   }
   return labels as ZonePublic['labels'];
@@ -100,6 +102,8 @@ export function receiveZonePublic(value: unknown): ZonePublic | undefined {
   const labels = publicLabels(value.labels);
   const appearance = appearanceTokens(value.appearance);
   const items = navigation(value.navigation);
+  const primaryLanguage =
+    value.primaryLanguage === null ? null : UI_LOCALES.find((key) => key === value.primaryLanguage);
   const headerMode = value.headerMode;
   const avatar = receiveZoneImage(value.avatar);
   const headerArtwork = receiveZoneImage(value.headerArtwork);
@@ -112,16 +116,15 @@ export function receiveZonePublic(value: unknown): ZonePublic | undefined {
     !visibility.has(value.visibility) ||
     !appearance ||
     !items ||
-    (headerMode !== undefined && !isZoneHeaderMode(headerMode)) ||
-    (value.primaryLanguage !== undefined &&
-      value.primaryLanguage !== null &&
-      (typeof value.primaryLanguage !== 'string' || !(UI_LOCALES as readonly string[]).includes(value.primaryLanguage)))
+    primaryLanguage === undefined ||
+    (headerMode !== undefined && !isZoneHeaderMode(headerMode))
   )
     return;
-  const zone: ZonePublic = {
+  return {
     id: value.id,
     revision: value.revision,
     labels,
+    primaryLanguage,
     visibility: value.visibility as ZonePublic['visibility'],
     appearance,
     ...(headerMode ? { headerMode } : {}),
@@ -129,10 +132,6 @@ export function receiveZonePublic(value: unknown): ZonePublic | undefined {
     ...(headerArtwork ? { headerArtwork } : {}),
     navigation: items,
   };
-  if (value.primaryLanguage !== undefined) {
-    zone.primaryLanguage = value.primaryLanguage as Exclude<ZonePublic['primaryLanguage'], undefined>;
-  }
-  return zone;
 }
 
 function template(value: unknown): PageTemplate | undefined {

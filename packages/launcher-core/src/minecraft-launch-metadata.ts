@@ -19,8 +19,8 @@ const hash = (bytes: Buffer | string) => createHash('sha256').update(bytes).dige
 export type MinecraftInstallation = {
   versionId: string;
   javaRuntime?: string;
-  javaMajor?: number;
-  launchMetadata?: v.InferOutput<typeof MetadataPins>;
+  javaMajor: number;
+  launchMetadata: v.InferOutput<typeof MetadataPins>;
   loaderOutputsSha256?: string;
 };
 
@@ -68,9 +68,8 @@ export async function pinLaunchMetadata(folder: MinecraftFolder, version: Resolv
 }
 
 function launchPins(installation: MinecraftInstallation) {
-  const pins = v.parse(MetadataPins, installation.launchMetadata);
-  if (pins[0]?.id !== installation.versionId) throw new Error('Minecraft launch metadata does not match the instance.');
-  return pins;
+  const pins = v.safeParse(MetadataPins, installation.launchMetadata);
+  if (pins.success && pins.output[0]?.id === installation.versionId) return pins.output;
 }
 
 type ProfilePlan = { status: MinecraftLaunchProfiles; replacements?: { file: string; descriptor: unknown }[] };
@@ -81,8 +80,8 @@ async function localProfilePlan(
   selection: MinecraftSelection,
   installation: MinecraftInstallation,
 ): Promise<ProfilePlan> {
-  if (!installation.launchMetadata) return { status: { state: 'unverified' } };
   const pins = launchPins(installation);
+  if (!pins) return { status: { state: 'unavailable', reason: 'source' } };
   const cache = join(folder.root, 'launch-metadata');
   await checkLocalDirectory(folder.root, 'Minecraft resources');
   await checkLocalDirectory(cache, 'Minecraft launch metadata');
@@ -134,8 +133,8 @@ export async function checkLaunchProfiles(
 }
 
 export async function readLaunchVersion(folder: MinecraftFolder, installation: MinecraftInstallation) {
-  if (installation.launchMetadata === undefined) return Version.parse(folder, installation.versionId);
   const pins = launchPins(installation);
+  if (!pins) throw new Error('Minecraft launch metadata does not match the instance.');
   const cache = join(folder.root, 'launch-metadata');
   await checkLocalDirectory(cache, 'Minecraft launch metadata');
   const profiles = await Promise.all(

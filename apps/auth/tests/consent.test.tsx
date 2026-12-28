@@ -29,7 +29,6 @@ test('consent reviews and decisions belong to the current visit and survive sign
     decisions: { allow: true, decline: true, switch_account: true },
   };
   const requestScope = 'openid offline_access library:read unknown openid';
-  dom.sessionStorage.setItem(`auth.consent.pending:${JSON.stringify([body.client_id, 'library:read'])}`, 'pending');
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -161,9 +160,6 @@ test('consent reviews and decisions belong to the current visit and survive sign
     expect(button('Approve')).toBeUndefined();
     await answer(12, 200, 'person-2');
     expect(host.textContent).toContain('An earlier approval result is unknown');
-    expect(host.textContent).toContain(
-      'An earlier submission is unresolved. This page cannot identify which account submitted it.',
-    );
     await flush(() => button('Approve')!.click());
     await answer(13, 503);
     expect(host.textContent).toContain('An earlier approval result is unknown');
@@ -182,7 +178,6 @@ test('consent reviews and decisions belong to the current visit and survive sign
     expect(calls[16]!.init?.signal?.aborted).toBe(true);
     await answer(16);
     expect(host.textContent).toBe('');
-    dom.sessionStorage.removeItem(`auth.consent.pending:${JSON.stringify([body.client_id, 'library:read'])}`);
   } finally {
     await flush(() => root.unmount());
     host.remove();

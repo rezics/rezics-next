@@ -288,7 +288,8 @@ test.skipIf(!process.env.GEO_TEST_DATABASE_URL)(
       // searches and Zone pages also need the first physical Search publication.
       await native.control.converge([tokyo, hachioji, dome], Date.now() + 240_000);
 
-      async function createZone(configuration: typeof cityZone | typeof venueZone) {
+      async function createZone(starter: typeof cityZone | typeof venueZone) {
+        const configuration = { ...starter, primaryLanguage: 'en' };
         const created = status<{ zone: { id: string; revision: string } }>(
           await post(author, '/v1/zones', { configuration, mounts: [], visibility: 'private' }),
           201,

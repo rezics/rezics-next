@@ -277,7 +277,6 @@ export function createImportCliApplication(host: ImportCliHost): ImportCliApplic
         return runDestinationCli(sub, {
           ...(bindings.signal ? { signal: bindings.signal } : {}),
           ...(bindings.testOrigin ? { testOrigin: bindings.testOrigin } : {}),
-          ...(bindings.instrumentDatabase ? { instrumentDatabase: bindings.instrumentDatabase } : {}),
         });
       case 'retention':
         return runRetentionCli(sub, {
@@ -727,13 +726,6 @@ async function executeOrdinaryImport(
     const media = createMediaResolver({
       bindings: importer.session.bindings,
       port: mediaPort,
-      sleep: async (ms, mediaSignal) => {
-        throwIfAborted(mediaSignal);
-        await clock.sleep(ms);
-        throwIfAborted(mediaSignal);
-      },
-      pollAttempts: 5,
-      pollDelayMs: 1000,
     });
     const mediaAdapter = {
       async resolve(input: {

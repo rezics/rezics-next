@@ -56,10 +56,12 @@ async function mount() {
     await import('@tanstack/react-router');
   const { CollectionPublicationPage, CollectionPublicationPageView } =
     await import('../src/library/collections/editor/publication/collection-publication-page');
-  const { collectionPublicationQuery, publicationCandidates } = await import('../src/library/collections/editor/publication/collection-publication');
+  const { collectionPublicationQuery, publicationCandidates } =
+    await import('../src/library/collections/editor/publication/collection-publication');
   const { publicationExample } = await import('../src/kernel/fake/collection-publication');
   const { sessionQuery } = await import('../src/session/query');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
   const previousLocale = getLocale;
@@ -70,7 +72,7 @@ async function mount() {
   document.body.append(host);
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const exposure = viewerExposureLifetime(client);
+  const exposure = browserObservation(client);
   const stopExposure = exposure.subscribe(() => {});
   const router = createRouter({
     routeTree: createRootRoute(),

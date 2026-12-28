@@ -9,8 +9,8 @@ export type PendingAccountOperationStepUp = {
   operationKey: string;
   operation: AccountOperation;
   returnTo: '/organizations/new' | '/account/delete';
-  /** Departure hint only. Older continuations may already have been submitted. */
-  submitted?: boolean;
+  /** A dispatch hint never authorizes replay. */
+  submitted: boolean;
 };
 
 export type AccountOperationStepUpSelection =
@@ -37,13 +37,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function hasExactKeys(value: Record<string, unknown>, required: string[], optional: string[] = []): boolean {
-  const keys = Object.keys(value);
-  return (
-    required.every((key) => Object.hasOwn(value, key)) &&
-    keys.length === required.length + optional.filter((key) => Object.hasOwn(value, key)).length &&
-    keys.every((key) => required.includes(key) || optional.includes(key))
-  );
+function hasExactKeys(value: Record<string, unknown>, required: string[]): boolean {
+  return Object.keys(value).length === required.length && required.every((key) => Object.hasOwn(value, key));
 }
 
 function isOperation(value: unknown, kind: AccountOperationStepUpKind): value is AccountOperation {
@@ -65,7 +60,7 @@ function isOperation(value: unknown, kind: AccountOperationStepUpKind): value is
 function isPending(value: unknown): value is PendingAccountOperationStepUp {
   if (
     !isRecord(value) ||
-    !hasExactKeys(value, ['version', 'kind', 'accountId', 'operationKey', 'operation', 'returnTo'], ['submitted']) ||
+    !hasExactKeys(value, ['version', 'kind', 'accountId', 'operationKey', 'operation', 'returnTo', 'submitted']) ||
     (value.kind !== 'organization' && value.kind !== 'delete')
   )
     return false;
@@ -78,7 +73,7 @@ function isPending(value: unknown): value is PendingAccountOperationStepUp {
     typeof value.operationKey === 'string' &&
     /^[a-f0-9]{32}$/.test(value.operationKey) &&
     value.returnTo === returnTargets[kind] &&
-    (value.submitted === undefined || typeof value.submitted === 'boolean') &&
+    typeof value.submitted === 'boolean' &&
     isOperation(value.operation, kind) &&
     (kind === 'organization' ||
       (value.operation as Extract<AccountOperation, { kind: 'delete' }>).accountId === value.accountId)
@@ -102,7 +97,7 @@ function canonicalPending(value: unknown): (PendingAccountOperationStepUp & { ve
     operationKey: value.operationKey,
     operation,
     returnTo: value.returnTo,
-    ...(typeof value.submitted === 'boolean' ? { submitted: value.submitted } : {}),
+    submitted: value.submitted,
     version: 1,
   };
 }
@@ -132,14 +127,14 @@ export function storePendingAccountOperationStepUp(input: Omit<PendingAccountOpe
   const candidate: unknown = input;
   if (
     !isRecord(candidate) ||
-    !hasExactKeys(candidate, ['kind', 'accountId', 'operationKey', 'operation'], ['submitted']) ||
+    !hasExactKeys(candidate, ['kind', 'accountId', 'operationKey', 'operation', 'submitted']) ||
     (candidate.kind !== 'organization' && candidate.kind !== 'delete') ||
     typeof candidate.accountId !== 'string' ||
     candidate.accountId.length === 0 ||
     candidate.accountId.length > maxAccountIdCodeUnits ||
     typeof candidate.operationKey !== 'string' ||
     !/^[a-f0-9]{32}$/.test(candidate.operationKey) ||
-    (candidate.submitted !== undefined && typeof candidate.submitted !== 'boolean')
+    typeof candidate.submitted !== 'boolean'
   )
     return false;
   const operation = canonicalOperation(candidate.operation, candidate.kind);
@@ -150,7 +145,7 @@ export function storePendingAccountOperationStepUp(input: Omit<PendingAccountOpe
     operationKey: candidate.operationKey,
     operation,
     returnTo: returnTargets[candidate.kind],
-    ...(typeof candidate.submitted === 'boolean' ? { submitted: candidate.submitted } : {}),
+    submitted: candidate.submitted,
     version: 1,
   });
   if (!pending) return false;

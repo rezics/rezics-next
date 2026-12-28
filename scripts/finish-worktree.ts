@@ -10,6 +10,7 @@ import {
   type DirectoryLease,
 } from './directory-lease.ts';
 import { fileRegistrations, MANIFEST_PATH, productionOwnership } from './architecture-map.ts';
+import { publishedImportIssues } from './architecture.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
 import { parseSharedMigrations } from '../services/kernel/scripts/migration-versions.ts';
@@ -466,6 +467,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
     const { base, tip } = publishedChange;
     const added: string[] = [];
     const removed: string[] = [];
+    const sources: string[] = [];
     const migrations: [string, string][] = [];
     try {
       const fields = git(
@@ -482,6 +484,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
       for (let i = 0; i + 1 < fields.length; i += 2) {
         if (fields[i] === 'A') added.push(fields[i + 1]!);
         if (fields[i] === 'D') removed.push(fields[i + 1]!);
+        else if (/\.[cm]?[jt]sx?$/.test(fields[i + 1]!)) sources.push(fields[i + 1]!);
         if (fields[i + 1]!.startsWith('services/')) migrations.push([fields[i]!, fields[i + 1]!]);
       }
       const stale = acceptanceReferences(root, removed, { commit: tip, env });
@@ -497,7 +500,7 @@ function finishWorktree(name: string, retirementOnly: boolean) {
     } catch {
       console.warn('Could not identify changed migration inputs. Publication and retirement succeeded.');
     }
-    if (added.length || removed.length) {
+    if (added.length || removed.length || sources.length) {
       try {
         const manifest = JSON.parse(git(root, 'show', tip + ':' + MANIFEST_PATH));
         let issues = 0;
@@ -511,6 +514,18 @@ function finishWorktree(name: string, retirementOnly: boolean) {
           if (++issues <= 8) console.warn(`Review ${MANIFEST_PATH} for ${file} — ${issue}`);
         }
         if (issues > 8) console.warn(`${issues - 8} more ownership issues. Use bun run guide --path <file>.`);
+        if (sources.length) {
+          const review = `bun scripts/architecture.ts --imports ${base} ${tip}`;
+          try {
+            const imports = publishedImportIssues(root, manifest, sources, base, tip, env, 1024);
+            for (const issue of imports.slice(0, 8)) console.warn('Review ' + issue);
+            if (imports.length > 8) console.warn(`${imports.length - 8} more import issues. See all with ${review}`);
+          } catch {
+            console.warn(
+              `Direct import review unavailable. Publication and retirement succeeded. Inspect with ${review}`,
+            );
+          }
+        }
       } catch {
         console.warn('Could not resolve production file registrations. Publication and retirement succeeded.');
       }

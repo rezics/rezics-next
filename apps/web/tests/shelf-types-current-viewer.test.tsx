@@ -136,7 +136,8 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
   const { sessionQuery } = await import('../src/session/query');
   const { LibraryApplicationBoundary } = await import('../src/session/library-application');
-  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+  const { browserObservation } = await import('../src/reader/lifetime/index');
   const { ShelfTypes } = await import('../src/library/shelf/shelf-types');
   const { m } = await import('../src/paraglide/messages.js');
   const { createRoot } = await import('react-dom/client');
@@ -146,7 +147,7 @@ test('Whole Shelf type chooser binds actual same-read viewer and cursor provenan
     subject,
     csrfToken: 'csrf',
   });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const release = lifetime.subscribe(() => {});
   function admit(admitted: string[]) {
     const current = lifetime.getSnapshot();

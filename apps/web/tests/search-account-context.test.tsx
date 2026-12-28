@@ -9,7 +9,8 @@ import { parseDiscoveryPage, type DiscoveryPage, type DiscoveryState } from '../
 import type { DiscoveryBoundPage } from '../src/search/discovery-personal-server';
 import type { FollowWriteInput, FollowWriteResult } from '../src/library/follow-records';
 import { discoveryExposureKey } from '../src/search/discovery-personal-capabilities';
-import { viewerExposureQuery, viewerExposureLifetime } from '../src/kernel/viewer-exposure';
+import { viewerExposureQuery } from '../src/kernel/viewer-exposure';
+import { browserObservation } from '../src/reader/lifetime/index';
 import { sessionQuery } from '../src/session/query';
 import { locales } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
@@ -129,7 +130,7 @@ test('mounted mixed Search retries original uncertain operands and permanently r
   const { window, host, root, client, close } = await mountDiscovery(returnTo);
   const session = (credential = 'credential') => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: credential });
-    const lifetime = viewerExposureLifetime(client).getSnapshot();
+    const lifetime = browserObservation(client).getSnapshot();
     if (lifetime.state === 'signed-in')
       client.setQueryData(viewerExposureQuery(lifetime.observation).queryKey, { subject: reader, admitted });
   };

@@ -1,8 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../src/kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../src/kernel/viewer-exposure';
+import { browserObservation } from '../../src/reader/lifetime/index';
 
 export function offerAdmission(client: QueryClient) {
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const release = lifetime.subscribe(() => {});
   function viewerKey() {
     const current = lifetime.getSnapshot();

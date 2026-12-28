@@ -27,7 +27,7 @@ existing panel until retry succeeded. Disabling, re-enabling and uninstalling th
 
 The packaged Launcher installed nine panels from an isolated HTTPS catalogue. The active session sent all
 eight displayed panels in a frame above 16 KiB. Extensions marked the ninth and promoted it into the same
-session when the first was disabled. An older sidecar received the fitting panels within 16 KiB. The production
+session when the first was disabled. The production
 Rust decoder accepted the captured current-sidecar frames, including a panel with repaired Unicode text. The
 bundled React view rendered all eight from each frame and preserved keyboard focus across the update in both themes.
 

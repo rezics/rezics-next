@@ -7,8 +7,7 @@ import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { assertPublicCacheReadAllowed } from '../security/page-cache';
+import { freshPrivateRequest, prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { UUID } from './price';
 import { benefitCreatorName, capturedBenefit } from './benefit';
 
@@ -39,8 +38,6 @@ export function sameEntitlementsAddress(a: EntitlementsAddress, b: EntitlementsA
   );
 }
 
-type PreparedRead<T> = { sessionSubject: string | null; page: T };
-
 async function prepareBuyer(request: Request, sessionEnv: Partial<SessionEnv>) {
   if (await prepareSession(request, sessionEnv)) return null;
   const authorization = viewerCredential(request);
@@ -51,7 +48,7 @@ async function prepareBuyer(request: Request, sessionEnv: Partial<SessionEnv>) {
   return { authorization, subject };
 }
 
-export function entitlementSearch(input: Record<string, unknown>): { cursor?: string } {
+function entitlementSearch(input: Record<string, unknown>): { cursor?: string } {
   const cursor = input.cursor;
   if (cursor === undefined || cursor === '') return {};
   if (typeof cursor !== 'string' || cursor.length > 4096) throw notFound();
@@ -81,30 +78,24 @@ function validRecord(row: BuyerEntitlement): boolean {
     (row.revokedAt === null || Number.isFinite(Date.parse(row.revokedAt))) &&
     (row.revokeReason === null || row.revokeReason === 'refund' || row.revokeReason === 'dispute') &&
     (row.summary === null || row.summary.id === row.targetSubjectId) &&
+    row.contentEdition !== undefined &&
+    row.contentPost !== undefined &&
     capturedBenefit(row.contentEdition, row.targetSubjectId, row.contentPost).kind !== 'unavailable'
   );
 }
 
 /** One owner-self keyset page; native code batches the disclosed summaries within this same bounded read. */
-export async function loadBuyerEntitlements(
+export async function loadBuyerEntitlementsCurrent(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { cursor?: string },
-): Promise<BuyerEntitlementsPage> {
-  return (await loadEntitlementsBody(client, request, sessionEnv, input)).page;
-}
-
-async function loadEntitlementsBody(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: { cursor?: string },
-): Promise<PreparedRead<BuyerEntitlementsPage>> {
-  const prepared = await prepareBuyer(request, sessionEnv);
-  if (!prepared) return { sessionSubject: null, page: { kind: 'denied' } };
+  input: { locale: string; cursor?: string },
+): Promise<BuyerEntitlementsCurrentRead> {
+  const requested: EntitlementsAddress = { kind: 'list', locale: input.locale, cursor: input.cursor ?? null };
+  const prepared = await prepareBuyer(freshPrivateRequest(request), sessionEnv);
+  if (!prepared) return { sessionSubject: null, requested, page: { kind: 'denied' } };
   const { authorization, subject: sessionSubject } = prepared;
-  const finish = (page: BuyerEntitlementsPage) => ({ sessionSubject, page });
+  const finish = (page: BuyerEntitlementsPage) => ({ sessionSubject, requested, page });
   try {
     const result = await client.entitlements.get({
       query: { limit: ENTITLEMENTS_PAGE_SIZE, ...(input.cursor ? { cursor: input.cursor } : {}) },
@@ -128,26 +119,19 @@ async function loadEntitlementsBody(
 }
 
 /** Native account equality, current grants and the purchase gate remain the authority for this exact record. */
-export async function loadBuyerEntitlement(
+export async function loadBuyerEntitlementCurrent(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  id: string,
-): Promise<BuyerEntitlementPage> {
-  return (await loadEntitlementBody(client, request, sessionEnv, id)).page;
-}
-
-async function loadEntitlementBody(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  id: string,
-): Promise<PreparedRead<BuyerEntitlementPage>> {
-  if (!UUID.test(id)) return { sessionSubject: null, page: { kind: 'denied' } };
-  const prepared = await prepareBuyer(request, sessionEnv);
-  if (!prepared) return { sessionSubject: null, page: { kind: 'denied' } };
+  input: { locale: string; id: string },
+): Promise<BuyerEntitlementCurrentRead> {
+  const { id, locale } = input;
+  const requested: EntitlementsAddress = { kind: 'detail', locale, id };
+  if (!UUID.test(id)) return { sessionSubject: null, requested, page: { kind: 'denied' } };
+  const prepared = await prepareBuyer(freshPrivateRequest(request), sessionEnv);
+  if (!prepared) return { sessionSubject: null, requested, page: { kind: 'denied' } };
   const { authorization, subject: sessionSubject } = prepared;
-  const finish = (page: BuyerEntitlementPage) => ({ sessionSubject, page });
+  const finish = (page: BuyerEntitlementPage) => ({ sessionSubject, requested, page });
   try {
     const result = await client.entitlements({ entitlementId: id }).get({
       headers: { authorization },
@@ -165,55 +149,23 @@ async function loadEntitlementBody(
   }
 }
 
-export const readBuyerEntitlements = createServerFn({ method: 'GET' })
-  .validator(validateInput)
-  .handler(async ({ data }): Promise<BuyerEntitlementsPage> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    return loadBuyerEntitlements(kernelClient(data.locale), getRequest(), env as Partial<SessionEnv>, data);
-  });
-
 function validateDetailInput(input: unknown) {
   const data = validateInput(input);
   if (!data.id) throw notFound();
   return { id: data.id, locale: data.locale };
 }
 
-function freshBuyerRequest() {
-  const request = getRequest();
-  assertPublicCacheReadAllowed(request, 'session');
-  return new Request(request);
-}
-
-export const readBuyerEntitlement = createServerFn({ method: 'GET' })
-  .validator(validateDetailInput)
-  .handler(async ({ data }): Promise<BuyerEntitlementPage> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    return loadBuyerEntitlement(kernelClient(data.locale), getRequest(), env as Partial<SessionEnv>, data.id);
-  });
-
 /** Fresh request maps ensure a skipped/refused preparation cannot certify retained associations. */
 export const readBuyerEntitlementsCurrent = createServerFn({ method: 'GET' })
   .validator(validateInput)
   .handler(async ({ data }): Promise<BuyerEntitlementsCurrentRead> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const result = await loadEntitlementsBody(
-      kernelClient(data.locale),
-      freshBuyerRequest(),
-      env as Partial<SessionEnv>,
-      data,
-    );
-    return { ...result, requested: { kind: 'list', locale: data.locale, cursor: data.cursor ?? null } };
+    return loadBuyerEntitlementsCurrent(kernelClient(data.locale), getRequest(), env as Partial<SessionEnv>, data);
   });
 
 export const readBuyerEntitlementCurrent = createServerFn({ method: 'GET' })
   .validator(validateDetailInput)
   .handler(async ({ data }): Promise<BuyerEntitlementCurrentRead> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const result = await loadEntitlementBody(
-      kernelClient(data.locale),
-      freshBuyerRequest(),
-      env as Partial<SessionEnv>,
-      data.id,
-    );
-    return { ...result, requested: { kind: 'detail', locale: data.locale, id: data.id } };
+    return loadBuyerEntitlementCurrent(kernelClient(data.locale), getRequest(), env as Partial<SessionEnv>, data);
   });

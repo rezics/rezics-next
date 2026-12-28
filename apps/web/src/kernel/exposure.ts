@@ -3,7 +3,8 @@ import { queryOptions, useQuery, QueryClient, QueryClientContext } from '@tansta
 import { createIsomorphicFn, createServerFn } from '@tanstack/react-start';
 import { Fragment, createElement, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { useSession } from '../session/query';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from './viewer-exposure';
+import { viewerExposureQuery, type ViewerExposure } from './viewer-exposure';
+import { browserObservation } from '../reader/lifetime/index';
 import { readAdmittedResult, type ExposureResult } from './exposure-read';
 
 export { readAdmitted, readAdmittedResult, type ExposureResult } from './exposure-read';
@@ -226,7 +227,7 @@ export const publicDiscussionExposureKey = anonymousQuery.queryKey;
 
 /** A staff gate grant cannot stand in for a current public opening. */
 export function publicDiscussionOpen(client: QueryClient): boolean {
-  const reader = viewerExposureLifetime(client).getSnapshot();
+  const reader = browserObservation(client).getSnapshot();
   if (reader.state === 'signed-in') {
     const personal = client.getQueryState<ViewerExposure>(viewerExposureQuery(reader.observation).queryKey);
     if (
@@ -253,7 +254,7 @@ export function publicDiscussionOpen(client: QueryClient): boolean {
 
 export function usePublicDiscussionAdmission(enabled: boolean): OperationAdmission {
   const client = useContext(QueryClientContext) ?? previewClient;
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const reader = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
   const active = enabled && (reader.state === 'signed-in' || reader.state === 'signed-out');
   const viewer = reader.state === 'signed-in' ? reader.observation : undefined;
@@ -284,7 +285,7 @@ export function useOperationAdmission(
   );
   // Keep the established session observer and its imperative CSRF transport initialization.
   useSession();
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const admission = useSyncExternalStore(lifetime.subscribe, lifetime.getSnapshot, lifetime.getServerSnapshot);
   const publicQuery = useQuery({ ...anonymousQuery, enabled: hydrated && admission.state === 'signed-out' }, client);
   const observation = admission.state === 'signed-in' ? admission.observation : undefined;

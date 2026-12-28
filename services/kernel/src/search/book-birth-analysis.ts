@@ -5,7 +5,7 @@ import {
   SearchAnalysisTokenLimitError,
 } from './engine-analysis.ts';
 import type { OpenSearch } from './opensearch.ts';
-import { BOOK_INDEX_COHORT_WIDTH } from './source.ts';
+import { BOOK_INDEX_COHORT_WIDTH } from './contract/indexing.ts';
 
 // Independent values in the installed analyzer have native UTF-16 offsets.
 // Require a complete, nonempty final value even when an entire Book emits no

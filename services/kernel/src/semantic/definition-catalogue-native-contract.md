@@ -28,6 +28,11 @@ advance the job. Rollback removes both effects and checkpoint; a lost reply cann
 command replay continues to use Core receipts. Mechanical work advances only an existing authorized build or intent;
 final publication always requires a fresh `definitions:activate` command.
 
+The first activation checkpoint at a position emits
+`com.rezics.definitions.catalogue.activation-checkpointed.v1` with the root, activation ID and position
+in the same transaction. A replay reads the retained result without adding another event. Only an
+authorized activation request can enqueue a wakeup or change the published head.
+
 ## Enrollment and withdrawal
 
 A new invisible build registers its enrollment row in its creation transaction. Historical unproven roots are never

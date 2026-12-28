@@ -130,7 +130,8 @@ mock.module('../src/library/bulk-operation-recovery-server', () => ({
 const { Route } = await import('../src/routes/library/operations/$id');
 const { createRoot } = await import('react-dom/client');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 
@@ -155,7 +156,7 @@ test('production route replaces three windows, retries exact reads independently
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const session = { state: 'signed-in', subject: 'viewer', csrfToken: 'csrf' };
   client.setQueryData(sessionQuery.queryKey, session);
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const readOnly = ['personal_library', 'library_operation.get', 'library_operation.outcomes'];
   const observe = (admitted = [...readOnly, 'library_operation.cancel']) => {
     const snapshot = lifetime.getSnapshot();

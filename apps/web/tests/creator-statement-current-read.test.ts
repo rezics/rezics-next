@@ -61,7 +61,8 @@ mock.module('cloudflare:workers', () => ({
     },
   },
 }));
-const { readCreatorStatements, readCreatorStatement } = await import('../src/checkout/creator-statements');
+const { readCreatorStatementsCurrent, readCreatorStatementCurrent } =
+  await import('../src/checkout/creator-statements');
 const { viewerCredential } = await import('../src/session/request');
 const { CreatorStatementsPage, StatementAmount } = await import('../src/checkout/creator-statements-page');
 const { CreatorStatementPage } = await import('../src/checkout/creator-statement-page');
@@ -83,14 +84,17 @@ test('default private statement reads use current credentials without caching or
     return respond(call);
   });
   try {
-    expect(await readCreatorStatements({ data: { cursor: 'signed/list+page' } })).toEqual({
+    expect((await readCreatorStatementsCurrent({ data: { locale: 'en', cursor: 'signed/list+page' } })).page).toEqual({
       kind: 'ready',
       payoutStatements: [statement],
       next: 'next-statement',
     });
     currentRequest = request();
     token = 'current-detail-viewer';
-    expect(await readCreatorStatement({ data: { id: statement.id, cursor: 'signed/line+page' } })).toEqual({
+    expect(
+      (await readCreatorStatementCurrent({ data: { locale: 'en', id: statement.id, cursor: 'signed/line+page' } }))
+        .page,
+    ).toEqual({
       kind: 'ready',
       statement,
       lines: { kind: 'ready', lines: [line], next: 'next-line' },
@@ -110,23 +114,31 @@ test('default private statement reads use current credentials without caching or
     ]);
 
     respond = () => Response.json({ code: 'not_found' }, { status: 404 });
-    expect(await readCreatorStatement({ data: { id: statement.id } })).toEqual({ kind: 'denied' });
+    expect((await readCreatorStatementCurrent({ data: { locale: 'en', id: statement.id } })).page).toEqual({
+      kind: 'denied',
+    });
     expect(calls).toHaveLength(4); // A denied point read never starts a line read.
     respond = (call) =>
       new URL(call.url).pathname.endsWith('/lines')
         ? Response.json({ code: 'forbidden' }, { status: 403 })
         : healthy(call);
-    expect(await readCreatorStatement({ data: { id: statement.id } })).toEqual({ kind: 'denied' });
+    expect((await readCreatorStatementCurrent({ data: { locale: 'en', id: statement.id } })).page).toEqual({
+      kind: 'denied',
+    });
     expect(calls).toHaveLength(6); // A line denial also conceals the already-read statement.
 
-    // The same Request still retains its old token; a refused preparation must win over it.
-    expect(viewerCredential(currentRequest)).toBe('Bearer current-detail-viewer');
+    // Each attempt owns a fresh preparation, even when the route Request is reused.
+    expect(viewerCredential(currentRequest)).toBeNull();
     preparation = 'absent';
-    expect(await readCreatorStatements({ data: {} })).toEqual({ kind: 'denied' });
-    expect(await readCreatorStatement({ data: { id: statement.id } })).toEqual({ kind: 'denied' });
+    expect((await readCreatorStatementsCurrent({ data: { locale: 'en' } })).page).toEqual({ kind: 'denied' });
+    expect((await readCreatorStatementCurrent({ data: { locale: 'en', id: statement.id } })).page).toEqual({
+      kind: 'denied',
+    });
     preparation = 'unavailable';
-    expect(await readCreatorStatements({ data: {} })).toEqual({ kind: 'unavailable' });
-    expect(await readCreatorStatement({ data: { id: statement.id } })).toEqual({ kind: 'unavailable' });
+    expect((await readCreatorStatementsCurrent({ data: { locale: 'en' } })).page).toEqual({ kind: 'unavailable' });
+    expect((await readCreatorStatementCurrent({ data: { locale: 'en', id: statement.id } })).page).toEqual({
+      kind: 'unavailable',
+    });
     expect(calls).toHaveLength(6);
     expect(preparations).toBe(8);
 
@@ -141,13 +153,13 @@ test('default private statement reads use current credentials without caching or
           headers: { location: 'https://another-principal.test/private' },
         },
       );
-    expect(await readCreatorStatements({ data: {} })).toEqual({ kind: 'unavailable' });
+    expect((await readCreatorStatementsCurrent({ data: { locale: 'en' } })).page).toEqual({ kind: 'unavailable' });
     expect(calls).toHaveLength(7);
     respond = (call) =>
       new URL(call.url).pathname.endsWith('/lines')
         ? Response.json({ code: 'overloaded' }, { status: 503 })
         : healthy(call);
-    expect(await readCreatorStatement({ data: { id: statement.id } })).toEqual({
+    expect((await readCreatorStatementCurrent({ data: { locale: 'en', id: statement.id } })).page).toEqual({
       kind: 'ready',
       statement,
       lines: { kind: 'unavailable' },
@@ -160,12 +172,31 @@ test('default private statement reads use current credentials without caching or
     expect(calls.every((call) => new URL(call.url).origin === 'https://kernel.test')).toBe(true);
     expect(responseHeaders.get('cache-control')).toBe('private, no-store');
     expect(responseHeaders.get('x-robots-tag')).toBe('noindex, nofollow');
+    const before = preparations;
+    const cursor = 'x'.repeat(4097);
+    expect(() => readCreatorStatementsCurrent({ data: { locale: 'en', cursor } })).toThrow();
+    expect(() => readCreatorStatementCurrent({ data: { locale: 'en', id: statement.id, cursor } })).toThrow();
+    expect(preparations).toBe(before);
+    respond = () => Response.json({ payoutStatements: [{ ...statement, creatorShareMinor: null }], next: null });
+    expect((await readCreatorStatementsCurrent({ data: { locale: 'en' } })).page).toEqual({ kind: 'unavailable' });
+    respond = (call) =>
+      new URL(call.url).pathname.endsWith('/lines')
+        ? Response.json({ lines: [{ ...line, currency: 'eur' }], next: null })
+        : healthy(call);
+    expect((await readCreatorStatementCurrent({ data: { locale: 'en', id: statement.id } })).page).toEqual({
+      kind: 'unavailable',
+    });
     for (const [status, code, kind] of [
       [400, 'invalid_cursor', 'error'],
       [409, 'stale_cursor', 'stale'],
     ] as const) {
       respond = () => Response.json({ code }, { status });
-      const point = await readCreatorStatement({ data: { id: statement.id, cursor: 'signed/line+page' } });
+      expect((await readCreatorStatementsCurrent({ data: { locale: 'en', cursor: 'signed/list+page' } })).page).toEqual(
+        { kind },
+      );
+      const point = (
+        await readCreatorStatementCurrent({ data: { locale: 'en', id: statement.id, cursor: 'signed/line+page' } })
+      ).page;
       expect(point).toEqual({ kind: 'unavailable' });
       const html = await render(
         createElement(CreatorStatementPage, {
@@ -181,7 +212,10 @@ test('default private statement reads use current credentials without caching or
       );
       respond = (call) =>
         new URL(call.url).pathname.endsWith('/lines') ? Response.json({ code }, { status }) : healthy(call);
-      expect(await readCreatorStatement({ data: { id: statement.id, cursor: 'signed/line+page' } })).toEqual({
+      expect(
+        (await readCreatorStatementCurrent({ data: { locale: 'en', id: statement.id, cursor: 'signed/line+page' } }))
+          .page,
+      ).toEqual({
         kind: 'ready',
         statement,
         lines: { kind },

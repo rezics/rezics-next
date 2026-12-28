@@ -59,7 +59,8 @@ const { createMemoryHistory, createRootRouteWithContext, createRouter, RouterPro
   await import('@tanstack/react-router');
 const { Root } = await import('../src/routes/__root');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const previousLocale = getLocale();
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -137,7 +138,7 @@ test('the installed root shell renders anonymously and follows admitted viewer r
   };
   const signIn = '/auth/sign-in?return_to=%2Fen%3Fq%3DPrince%26cursor%3Dnext%252Fpage';
   const admit = (subject: string) => {
-    const snapshot = viewerExposureLifetime(client).getSnapshot();
+    const snapshot = browserObservation(client).getSnapshot();
     if (snapshot.state !== 'signed-in' || snapshot.observation.subject !== subject)
       throw new Error(`Expected the installed reader observation for ${subject}`);
     client.setQueryData(viewerExposureQuery(snapshot.observation).queryKey, {

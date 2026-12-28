@@ -1,6 +1,6 @@
 # Record original parties and drain their data
 
-[Auth service](README.md) · [`creation-party-context`](src/creation-party-context.ts) · [`workflow-request-parties`](src/workflow-request-parties.ts) · [`erasure-role-upgrade`](src/erasure-role-upgrade.ts) · [`erasure-coverage`](src/erasure-coverage.ts)
+[Auth service](README.md) · [`creation-party-context`](src/creation-party-context.ts) · [`workflow-request-parties`](src/workflow-request-parties.ts) · [`erasure-phases`](src/erasure-phases.ts) · [`erasure-coverage`](src/erasure-coverage.ts)
 
 Record each party while the original approval and business inputs are available. Preserve those roles on replay. [Metadata rules](src/metadata-privacy-contract.md) explain what may be written or disclosed. [Erasure](erasure.md) owns terminal consumer evidence.
 
@@ -157,50 +157,33 @@ completion means known native work drained; complete inventory/local-copy proof
 still requires the coverage authority. Known copy retirement proceeds even while
 unknown coverage or proof publication is pending. Default recovery needs neither
 the original caller nor final participant acknowledgement. Consent retains its
-original 310-second cutoff. Version-zero role coverage keeps its existing historical
-recovery. Later phase inventories preserve completed old phases instead of
-restarting them; older completion markers cannot publish all-role proof.
-Raw client/contact metadata, foreign committed-result
-recovery, external sinks and universal shared history retain the separate gaps
-and owner contracts above; this deployment does not claim a terminal Auth ACK.
+original 310-second cutoff. When role discovery starts at version zero, the worker
+revisits the account once under its fence and keeps that cutoff and the
+original deletion evidence. An unclassified role still blocks coverage.
 
-## Native phase inventory upgrade
+Raw client/contact metadata, foreign committed-result recovery, external
+sinks and universal shared history retain their own contracts above. This
+deployment does not claim a terminal Auth ACK.
 
-`erasure-role-upgrade.ts` freezes the deployed inventory: phase 0 owns client
-traversal, subject phases 1–75 have literal store/role identities, 76–78 drain
-key assertions, public keys and counters, and 79–87 drain original request roles.
-Its 22 client subphases retain their original raw keys and ordering. Phase 88
-was the old native EOF. The closed adapter maps every old cursor identically,
-including an in-flight client and raw boundary; old EOF now starts appended
-coverage. Unknown versions, out-of-inventory phases and oversized boundaries
-refuse. `native_phase_version` versions interpretation, not custody evidence.
+## Native phase inventory
 
-One ordinary native page upgrades its obligation and checkpoints its source
-probes or actual work in the same transaction. No account list or bulk cursor rewrite is needed. The
-permanent obligation retains applicability, barrier/T, source handoff, committed
-user deletion and the original consent deadline. A completed old obligation is
-scheduled only for missing inventory; neither its completed phases nor its
-original tail timestamps are reset. Restore replay uses the same literal phase
-interpretation and independently checks that its current tail finished.
+[`erasure-phases.ts`](src/erasure-phases.ts) defines the persisted version 3
+positions. Phase 0 traverses clients. Phases 1–75 drain subject roles,
+76–78 drain key assertions, public keys and counters, and 79–87 drain
+workflow request roles.
+Each client starts with store seeks 0–21 and finishes at boundary 28. The
+account finishes at 102. Both the normal worker and restore replay reject an
+unsupported version, a position outside its inventory or a raw locator over
+1,024 bytes before draining a page. Restore keeps its own checkpoint and must
+finish its own tail. It preserves the original barrier, applicability, source
+handoff, user deletion and consent deadline.
 
-The Auth baseline installs database guards for page and producer versions.
-The Auth-owned pool tags each new lease with both the role-producer and
-phase-producer versions and resets both on release.
-An old lease in another pool/process remains refused after activation. Deployment
-EOF, an empty native table and an older `native_completed_at` cannot supply a
-current native or shared-copy completion proof.
-
-Native phase inventory 3 preserves all 89 saved v1 identities and the 22 client
-store subphases. Inventory 2 remains separately defined: positions 88/89 were
-unavailable creation/request placeholders and 90 was done. They are never
-interpreted as inventory 3 role seeks. A v2 placeholder or done marker resumes at
-the first missing creation boundary with an empty new raw boundary; its original
-cursor is retained in immutable `auth_erasure.native_phase_upgrade`. A v1 EOF
-also starts its new role at an empty seek boundary while retaining that saved
-EOF evidence; the identity adapter itself preserves the old cursor. Earlier
-positions, raw keys, client boundaries, applicability, barrier, T, user deletion
-and the original consent deadline remain unchanged. Old completion markers cannot
-certify these additional roles.
+The Auth baseline requires version 3 on every obligation. A worker locks the
+deployment marker for its transaction. The Auth pool tags each lease with
+the role and phase producer versions and resets them on release. Database
+guards reject incompatible workers and producers across processes. A phase
+number, an empty store or a deployment marker alone cannot prove native or
+shared-copy coverage.
 
 `NATIVE_CREATION_PARTY_PRODUCERS` in the original `creation-party-context.ts`
 module binds the actual `createStage` projection and its exact provisioning copy.
@@ -226,16 +209,11 @@ digest and `completeCopy` consumes that return. A terminal timestamp or SDK stat
 alone remains insufficient. Registration still requires its exact activation or
 expiry proof. Producer registration supplies no completion, receiving claim or ACK.
 
-No v2 cursor independently proves the new creation roles drained. Its request or
-done position can reach the first request phase only after the native deployment
-is drained, actual creation guards report no unknown source custody, and twelve
-bounded leading-role seeks prove the account's new creation ranges empty under
-its fence. That upgrade uses a separate ordinary page within the same budget.
-Otherwise it starts the first actual creation phase. Original placeholder raw
-boundaries are never used to seek a new role. Unknown creation custody stays at
-the first missing boundary when no known creation row can advance; known rows
-still use the ordinary native drains. A current fully classified deployment can
-advance normally. Neither old done nor deployment EOF alone certifies it.
+At phase 88, if creation coverage is incomplete and the first seek is empty,
+the worker checks up to twelve creation roles under the account fence. An account
+with no known creation row stays pending at that boundary while source custody
+is unknown. Known rows still drain through their own indexed phases. Retirement
+of a client also waits for creation coverage.
 
 Native role seeks project bounded raw locators only, take the same client locks,
 and reserve guard/child/checkpoint work within the 48-key/64-KiB page. Nested

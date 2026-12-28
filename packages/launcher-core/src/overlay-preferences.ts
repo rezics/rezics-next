@@ -4,15 +4,15 @@ import { fileInfo, readJson, writeJson } from './storage.ts';
 
 export async function openOverlayPreferences(dataDir: string) {
   const path = join(dataDir, 'overlay-preferences.json');
-  const file = await fileInfo(path).catch(() => undefined);
+  const file = await fileInfo(path).catch(() => null);
   const stored =
     file?.isFile() && file.size <= 1024
-      ? await readJson<{ enabled?: unknown; shortcut?: unknown }>(path).catch(() => undefined)
+      ? await readJson<Partial<OverlayPreferences>>(path).catch(() => undefined)
       : undefined;
-  const value: OverlayPreferences = {
-    enabled: typeof stored?.enabled === 'boolean' ? stored.enabled : true,
-    shortcut: isOverlayShortcut(stored?.shortcut) ? stored.shortcut : defaultOverlayShortcut,
-  };
+  const value: OverlayPreferences =
+    typeof stored?.enabled === 'boolean' && isOverlayShortcut(stored.shortcut)
+      ? { enabled: stored.enabled, shortcut: stored.shortcut }
+      : { enabled: file === undefined, shortcut: defaultOverlayShortcut };
   return {
     value,
     async save(preferences: OverlayPreferences) {

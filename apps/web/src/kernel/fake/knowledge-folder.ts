@@ -1,7 +1,7 @@
 import { manualDigest } from '../../knowledge/manual-file';
 import { fromPlainText, normalizeDocument, parseDocument, serializeDocument, withDocumentIds } from '@rezics/document';
 import {
-  admitReferenceManifest,
+  admitCommandReferences,
   writeReference,
   type KnowledgeReference,
   type ReferenceDraft,
@@ -301,7 +301,7 @@ export const routes: FakeRoute[] = [
           reason: 'notebook_shared',
         };
       const body = parseDocument(value.body);
-      const references = admitReferenceManifest(body, value.references);
+      const references = admitCommandReferences(body, value.references);
       if (
         !references ||
         !references.every(

@@ -39,7 +39,8 @@ const { createRouter, createRootRoute, createMemoryHistory, RouterContextProvide
 const copies = await import('../src/library/copies-actions');
 const copiesPresenter = await import('../src/library/copies-page');
 const notices = await import('../src/library/copies-undo');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { CopiesCurrent } = await import('../src/library/copies-current');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -104,7 +105,7 @@ function click(host: ParentNode, text: string) {
 
 test('Copies retains no A read/editor/Undo authority across pre-commit cache ABA and keeps bounded B recovery and exact uncertain edits', async () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const release = lifetime.subscribe(() => {});
   function observe(subject: string, token?: string) {
     client.setQueryData(['session'], viewer(subject, token));
@@ -249,9 +250,9 @@ test('Copies retains no A read/editor/Undo authority across pre-commit cache ABA
     );
     const submit = () =>
       act(async () => {
-        host.querySelector('[role="dialog"] form')!.dispatchEvent(
-          new window.Event('submit', { bubbles: true, cancelable: true }),
-        );
+        host
+          .querySelector('[role="dialog"] form')!
+          .dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
       });
     await submit();
     await act(async () => writes[0]!.work.reject(new Error('Uncertain B')));

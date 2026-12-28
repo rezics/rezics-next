@@ -44,16 +44,13 @@ and issue fingerprint. The owner range doubles as the sync journal. A local
 change commits there before notifying account sync. The shared control owns
 this account’s per-device setting, application data access, retries,
 tombstones and conflict review. A record carries only the issue fingerprint and
-a reviewed revision fingerprint or `true` for an unknown version. A delete makes
-the issue unread. No lookup of a received key can touch an unindexed mark, a
-different reader, a star or an author checkpoint.
+a reviewed revision fingerprint or `true` when a reader marks an opening
+without a comparable version. A removal makes the issue unread.
 
-Only [currently admitted openings](social.ts) can identify bare keys left by
-an earlier browser version. Recompute the key from the signed-in reader,
-writer and thread, then move a match into that reader’s range atomically.
-Keep an indexed revision if present and prefer a known revision to an unknown
-flag. Never infer the reviewed version from the current post. One native
-page requires up to five pairs of key lookups. There is no whole-store scan.
+For each [admitted opening](social.ts), recompute the key from the signed-in
+reader, writer and thread. Read up to five keys in one read-only transaction
+within the reader’s range. Opening a page never changes a mark or infers a
+reviewed version from a later post.
 
 Read at most 4,097 owner entries in one snapshot. Beyond 4,096, report capacity
 and keep local editing available. A truncated list would falsely imply removals.
@@ -73,18 +70,15 @@ A device sequence cannot establish save order on another device.
 
 The [star journal](issue-stars.ts) uses the same bounded snapshot pattern in
 its own reader range. Each record contains a writer account ID, a thread ID
-and the originating device’s save time or an explicit unknown. Validate the
-reader, writer and thread fingerprint on import. The timestamp orders the
-list and depends on the device clock. Two saves of the same opening retain
-the later time. A removal competing with a new save needs review.
+and the originating device’s save time. Validate the reader, writer and
+thread fingerprint on import. The timestamp orders the list and depends on
+the device clock. Two saves of the same opening retain the later time.
+A removal competing with a new save needs review.
 
-Only a matching earlier membership and reverse lookup can establish a previous
-save. Adopt that pair when the reader obtains the opening through current
-author access. A received save of the same item can replace a matching pair
-without uploading any local fields. Keep an old ordinal locally for an
-undated item. Save or remove the journal row and reverse lookup atomically.
-The reverse key includes the fingerprint so simultaneous or undated arrivals
-cannot overwrite one another or skip a page.
+Save or remove the journal row and the writer’s reverse lookup atomically.
+The reverse key includes the save time and issue fingerprint so simultaneous
+saves cannot overwrite one another or skip a page. Looking up membership
+is read-only.
 
 [Starred](issue-queue.ts) rechecks the directory, writer list and exact opening,
 then checks membership again before displaying the post. A failed read never

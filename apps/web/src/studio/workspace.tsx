@@ -21,7 +21,8 @@ import { Eye, History, PenLine, X } from 'lucide-react';
 import { WritingTitle, ScrolledTitle } from './writing-title';
 import { Input } from '@rezics/ui/shadcn/input';
 import { PostReadingBody } from '../threads/post-reading-body';
-import { uploadReplyImage, UploadRefusal } from '../threads/upload';
+import { uploadReplyImage } from '../threads/upload';
+import { UploadRefusal } from '../threads/upload-vocabulary';
 import { atlasEditor } from './atlas-editor';
 import type { BookOrganizerPort, StudioInput, StudioPort, StudioPresentation } from './contract';
 import { StudioController, type WorkingDocument } from './controller';
@@ -595,7 +596,8 @@ function StudioWorkbenchVisit({
     setHistoryVisited(true);
     setHistoryOpen(true);
     // A request belongs to this deliberate action, never to a render or an effect.
-    if (!state.versions && !state.historical && !state.versionNavigation.staged) void controller.loadVersions();
+    if (!state.versions && !state.historical && !state.versionNavigation.staged)
+      void controller.navigateVersions('first');
     if (keyboard) setFocusHistory(true);
   }
   useLayoutEffect(() => {

@@ -453,6 +453,7 @@ function harness(
   record: any = {
     kind: 'session',
     subject: 'person',
+    csrfToken: 'csrf',
     accessToken: 'access',
     accessExpiresAt: Date.now() + 600_000,
     refreshToken: 'refresh',
@@ -479,11 +480,15 @@ function harness(
   const stub = {
     async credential() {
       counts.credential++;
-      return record ? { status: 'active', accessToken: record.accessToken } : { status: 'absent' };
+      return record?.kind === 'session'
+        ? { status: 'active', accessToken: record.accessToken, subject: record.subject, csrfToken: record.csrfToken }
+        : { status: 'absent' };
     },
     async signedIn() {
       counts.signedIn++;
-      return Boolean(record);
+      return record?.kind === 'session'
+        ? { signedIn: true, subject: record.subject, csrfToken: record.csrfToken }
+        : { signedIn: false, csrfToken: null };
     },
     async create(value: any) {
       counts.create++;

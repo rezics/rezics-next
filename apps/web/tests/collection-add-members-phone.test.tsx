@@ -49,7 +49,8 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { CollectionAddMembers } = await import('../src/library/collections/editor/collection-add-members');
 const edits = await import('../src/library/collections/editor/collection-edit');
 const { addCollectionMemberRecord } = await import('../src/library/collections/collection-records');
@@ -210,7 +211,7 @@ async function mounted() {
     );
   const admit = async () => {
     await settle(() => {
-      const current = viewerExposureLifetime(client).getSnapshot();
+      const current = browserObservation(client).getSnapshot();
       expect(current.state).toBe('signed-in');
       if (current.state === 'signed-in')
         client.setQueryData(viewerExposureQuery(current.observation).queryKey, {
@@ -271,7 +272,7 @@ async function mounted() {
     admit,
     withdraw: () =>
       settle(() => {
-        const current = viewerExposureLifetime(client).getSnapshot();
+        const current = browserObservation(client).getSnapshot();
         expect(current.state).toBe('signed-in');
         if (current.state === 'signed-in')
           client.setQueryData(viewerExposureQuery(current.observation).queryKey, {

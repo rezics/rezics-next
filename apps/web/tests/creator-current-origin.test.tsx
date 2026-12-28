@@ -44,7 +44,8 @@ const { renderToStaticMarkup } = await import('react-dom/server');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { sessionQuery } = await import('../src/session/query');
 const buttons = await import('@rezics/ui/shadcn/button');
 const offers = await import('../src/checkout/creator-offers');
@@ -197,7 +198,7 @@ async function workspace(run: (page: Awaited<ReturnType<typeof mount>>) => Promi
 async function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: A, csrfToken: 'csrf-A' });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const keep = lifetime.subscribe(() => {});
   const admit = (admitted: string[] = ['selling', 'purchases'], subject?: string) => {
     const snapshot = lifetime.getSnapshot();

@@ -117,9 +117,17 @@ export async function withBoards<T>(
   }
 }
 
-export async function savedBoards(account?: BoardAccount, change?: BoardChange): Promise<Result> {
+export async function savedBoards(
+  account?: BoardAccount,
+  change?: BoardChange,
+  committed?: () => void,
+): Promise<Result> {
   try {
     return await withBoards<Result>(account, !!change, (rows, store) => {
+      const ready = (updated: SavedBoard[]): Result => {
+        if (change && committed) store.transaction.addEventListener('complete', committed, { once: true });
+        return { kind: 'ready', rows: updated };
+      };
       if (change) {
         const prior = change.previous;
         if (prior) {
@@ -142,10 +150,10 @@ export async function savedBoards(account?: BoardAccount, change?: BoardChange):
           };
           if (!validBoard(row, account)) return { kind: 'unavailable' };
           store.put(row);
-          return { kind: 'ready', rows: [row, ...rows.sort((a, b) => b.updated - a.updated)] };
+          return ready([row, ...rows.sort((a, b) => b.updated - a.updated)]);
         }
       }
-      return { kind: 'ready', rows: rows.sort((a, b) => b.updated - a.updated) };
+      return ready(rows.sort((a, b) => b.updated - a.updated));
     });
   } catch {
     return { kind: 'unavailable' };

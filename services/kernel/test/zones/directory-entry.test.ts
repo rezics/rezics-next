@@ -112,8 +112,8 @@ test('section links follow an alias to its primary route and a hidden alias leav
 });
 
 test('old configurations and withheld introduction maps still yield usable card metadata', () => {
-  const { introductions: _introductions, ...legacy } = configuration;
-  expect(projectZoneDirectoryEntry({ ...head, configuration: legacy })).not.toHaveProperty('introductions');
+  const { introductions: _introductions, ...withoutIntroduction } = configuration;
+  expect(projectZoneDirectoryEntry({ ...head, configuration: withoutIntroduction })).not.toHaveProperty('introductions');
   const hidden = projectZoneDirectoryEntry({ ...head, withholding: { '/introductions': {} } } as ZoneHead);
   expect(hidden).not.toHaveProperty('introductions');
   expect(projectZoneDirectoryEntry({ ...head, visibility: 'private' })).toBeUndefined();

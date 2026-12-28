@@ -18,7 +18,7 @@ import {
   type TableRead,
   type TableSaved,
 } from './table-account-wire';
-import { admitReferenceManifest, parseReferenceTarget } from './reference-model';
+import { admitCommandReferences, parseReferenceTarget } from './reference-model';
 import { inspectKnowledgeReference, type ReferenceInspection } from './reference-read';
 import {
   parseOrganizationRequest,
@@ -517,7 +517,7 @@ function createDocumentInput(value: unknown): Omit<KnowledgeDocumentCommand, 'au
     throw new Error('Invalid Knowledge document subjects');
   const expected = expectedSession(value);
   const body = documentBody(value.body);
-  const references = admitReferenceManifest(body, value.references);
+  const references = admitCommandReferences(body, value.references);
   if (!references) throw new Error('Invalid Knowledge reference manifest or component');
   return {
     ...expected,
@@ -615,7 +615,7 @@ function reviseInput(value: unknown): Omit<KnowledgeRevisionCommand, 'authorizat
   if (!Array.isArray(value.subjectIds) || value.subjectIds.length > 64 || !value.subjectIds.every(isKnowledgeId))
     throw new Error('Invalid Knowledge revision subjects');
   const body = documentBody(value.body);
-  const references = admitReferenceManifest(body, value.references);
+  const references = admitCommandReferences(body, value.references);
   if (!references) throw new Error('Invalid Knowledge reference manifest or component');
   return {
     ...expected,

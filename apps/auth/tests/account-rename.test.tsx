@@ -4,7 +4,7 @@ import { dirname } from 'node:path';
 import { act } from 'react';
 import {
   createRenameAttempt,
-  readRenameContinuation,
+  readRenameContinuationState,
   saveRenameContinuation,
   runRenameAttempt,
   RENAME_PROFILE,
@@ -136,7 +136,7 @@ for (const phase of ['initial', 'reload', 'renamed', 'conflict', 'step-up', 'han
     });
     expect(handoffs).toBe(phase === 'handoff' ? 1 : 0);
     expect(navigations).toBe(0);
-    expect(readRenameContinuation()).toEqual(saved);
+    expect(readRenameContinuationState()).toEqual({ kind: 'valid', value: saved });
     expect(ui.host.querySelector<HTMLInputElement>('#rename-handle')!.value).toBe('after');
     expect(ui.host.querySelector<HTMLInputElement>('#rename-confirm')!.checked).toBe(false);
     expect(ui.host.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
@@ -162,13 +162,19 @@ test('an observed matching handle keeps uncertain execution locked until native 
   expect(ui.host.querySelector<HTMLInputElement>('#rename-handle')!.disabled).toBe(true);
   expect(bodies[0]).toEqual({ operationKey: selected.operationKey, operation: selected.operation });
   expect(bodies[1]).toEqual({ ...bodies[0], reference: nativeReference });
-  expect(readRenameContinuation()?.operationKey).toBe(selected.operationKey);
+  expect(readRenameContinuationState()).toMatchObject({
+    kind: 'valid',
+    value: { operationKey: selected.operationKey },
+  });
   await send(ui.host);
   expect(ui.host.textContent).toContain(m.auth_rename_unknown());
   expect(ui.host.textContent).not.toContain(m.auth_rename_success({ handle: 'after' }));
   expect(bodies).toHaveLength(3);
   expect(bodies[2]).toEqual(bodies[1]);
-  expect(readRenameContinuation()?.operationKey).toBe(selected.operationKey);
+  expect(readRenameContinuationState()).toMatchObject({
+    kind: 'valid',
+    value: { operationKey: selected.operationKey },
+  });
 });
 test('departure stops the next browser stage and preserves a newer continuation', async () => {
   const selected = attempt(),
@@ -211,5 +217,5 @@ test('departure stops the next browser stage and preserves a newer continuation'
   );
   expect(result.kind).toBe('unavailable');
   expect(reads).toBe(0);
-  expect(readRenameContinuation()).toEqual(saved);
+  expect(readRenameContinuationState()).toEqual({ kind: 'valid', value: saved });
 });

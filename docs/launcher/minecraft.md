@@ -40,18 +40,18 @@ Changing the settings leaves the game's installation and save files in place.
 Before contacting the account service, Launcher checks the cached client, libraries, asset index and logging
 configuration needed for launch. Preparation saves the exact version and loader descriptors in a shared
 cache addressed by their digests. Play verifies those copies and resolves their version chain from the
-checked bytes. Verify and repair creates the same record for older instances. Play also verifies the
+checked bytes. Missing profile checksums require repair before Play. Play also verifies the
 published size and hash of every distinct indexed asset and
 each regular file in the installed managed Java manifest. The manifest must match the digest recorded for the
 instance before Launcher runs managed Java. Preparation and Play restore missing directories, published
 runtime links and executable permissions. Play restores this layout from the verified cache before probing Java,
 so an existing installation gets the same layout without downloading the runtime again. Older releases that
 read virtual assets get a named copy of each asset from the verified download cache. Preparation and Play
-fill missing names and replace damaged copies or old hard links. Editing a named copy leaves the downloaded
+fill missing names and replace damaged copies or hard links. Editing a named copy leaves the downloaded
 object available for repair. For Forge and NeoForge, Launcher verifies the generated loader files against the
 exact output list captured during preparation. The installation records the output list's digest, so a missing
-list or a change to its entries also opens repair. Older installations use their existing
-list until the next verification or repair saves the digest. A damaged or missing resource opens installation
+list, missing digest or a change to its entries opens repair. A first preparation can resume processors
+from its checkpoint. Play requires the verified output list. A damaged or missing resource opens installation
 repair from the launch report. An unusable managed Java runtime leads to repair, and a custom Java problem leads to
 the instance's Java settings.
 Each launch extracts the selected platform's native libraries from checked archives into a new temporary
@@ -60,7 +60,7 @@ recover when an older extracted cache is incomplete or blocked.
 
 Fabric preparation retains the library sizes and SHA-1 digests published in the profile. For a library
 without an inline digest, it reads the checksum on the official Maven repository. Both installation repair
-and Play use the resulting checksums. Verify and repair adds them to previously prepared Fabric instances.
+and Play use the resulting checksums.
 For libraries with a published SHA-1, preparation tries the provider URL first, then the two official Maven
 Central HTTPS endpoints. Each attempt starts with an empty staging file and must match the original checksum
 before it can replace a cached library. The same rule applies to Forge and NeoForge installer dependencies.
@@ -275,4 +275,4 @@ entry is written by atomic replacement. If interrupted, choose **Recheck local p
 the remaining files. A changed or absent local source cannot supply a replacement. On **Version**,
 choose **Open Installation for repair** to go to **Overview** without starting a download. Once
 connected, choose **Verify and repair** to check the installation and replace missing or damaged
-files. An installation without recorded checksums also needs an online verification to record them.
+files.

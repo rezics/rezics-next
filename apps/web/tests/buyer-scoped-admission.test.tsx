@@ -23,6 +23,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { createRoot } = await import('react-dom/client');
 const { flushSync } = await import('react-dom');
 const scoped = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const exposure = await import('../src/kernel/exposure');
 const orders = await import('../src/checkout/orders');
 const entitlements = await import('../src/checkout/entitlements');
@@ -142,7 +143,7 @@ async function mount(render: () => ReactNode, token: string | null = 'csrf-A', e
   client.setQueryData(['session'], viewer('A', token));
   client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: ['purchases'] });
   // Prepare exactly the installed lifetime/key; there is deliberately no legacy viewer entry.
-  const lifetime = scoped.viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const release = enroll ? lifetime.subscribe(() => {}) : () => {};
   const admit = (admitted: readonly string[] = ['purchases'], subject?: string) => {
     const snapshot = lifetime.getSnapshot();
@@ -803,7 +804,7 @@ test('Only a later deliberate action captures write credentials; null, rotation,
     // A new provider with the same subject cannot inherit an old provider's intent or pending receipts.
     provider = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     provider.setQueryData(['session'], viewer('A', null));
-    const lifetime = scoped.viewerExposureLifetime(provider);
+    const lifetime = browserObservation(provider);
     releaseProvider = lifetime.subscribe(() => {});
     const snapshot = lifetime.getSnapshot();
     if (snapshot.state !== 'signed-in') throw new Error('Expected enrolled replacement provider');

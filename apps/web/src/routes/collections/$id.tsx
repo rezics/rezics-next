@@ -23,7 +23,8 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { sessionQuery, useSession } from '../../session/query';
 import { useOperationAdmission } from '../../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../kernel/viewer-exposure';
+import { browserObservation } from '../../reader/lifetime/index';
 import { directoryForCollection } from '../../library/collections/directory/mine-collections-return';
 import { CollectionAccessState } from '../../library/collections/collection-access';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -126,7 +127,7 @@ function CollectionContent({ initialPage }: { initialPage?: CollectionPageResult
   const membersAdmitted = membersAdmission === 'available';
   const viewerId = state === 'signed-in' && subject ? subject : null;
   const canRead = state === 'signed-in' && viewerId !== null && Boolean(csrfToken) && getAdmitted && membersAdmitted;
-  const exposure = viewerExposureLifetime(queryClient).getSnapshot();
+  const exposure = browserObservation(queryClient).getSnapshot();
   const exposureKey =
     exposure.state === 'signed-in'
       ? viewerExposureQuery(exposure.observation).queryKey

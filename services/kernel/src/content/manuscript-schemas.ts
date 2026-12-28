@@ -2,7 +2,7 @@ import { DocumentSnapshotSchema, type DocumentSnapshot } from '@rezics/document'
 import { t } from 'elysia';
 import { memoizedValue } from '../memoized.ts';
 import { CONTENT_UTC_TIMESTAMP_PATTERN } from './contract/index.ts';
-import { HOSTED_PAGE_LIMIT } from './hosted-chapters-limits.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import { HostedDocumentTargetSchema, HostedIdSchema } from './hosted-chapters-schemas.ts';
 
 const closed = { additionalProperties: false } as const;

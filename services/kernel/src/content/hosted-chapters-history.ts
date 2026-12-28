@@ -6,8 +6,8 @@ import type { AnchoredPosition, ReadContext } from './model.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
 import { prepareManuscriptOpening } from './manuscript-disclosure.ts';
 import { prepareHostedPostOpening } from './hosted-chapters-disclosure.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
-  HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
   InvalidHostedStructureError,
   type HostedDependencies,

@@ -412,8 +412,9 @@ export const BrowseByCategory: Story = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.queryByText('Time loop')).toBeNull();
-    await userEvent.click(canvas.getByRole('combobox', { name: m.subject_work_tag_browse() }));
+    const browse = await canvas.findByRole('combobox', { name: m.subject_work_tag_browse() });
+    await expect(canvas.queryAllByRole('link', { name: /^Time loop/ })).toHaveLength(0);
+    await userEvent.click(browse);
     const genre = pageText(args.definitions!.properties['schema:genre']!.labels, getLocale()).text;
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: genre }));
     await expect(await canvas.findByText(m.subject_work_tag_empty_page())).toBeVisible();

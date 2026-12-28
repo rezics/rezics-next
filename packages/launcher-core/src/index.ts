@@ -1023,8 +1023,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       const id = upgrade && status.upgradeMode === 'copy' ? `game-${status.id}` : status.instanceId;
       const record = await instances.find(id).catch(() => null);
       if (record?.kind !== 'minecraft' || !record.installation) return undefined;
-      const committedId = record.lastPreparationId ?? (upgrade ? record.lastUpgradeId : undefined);
-      if (committedId !== status.id) return undefined;
+      if (record.lastPreparationId !== status.id) return undefined;
       if (upgrade && selection && !sameMinecraftSelection(record.minecraft, selection)) return undefined;
       return id;
     },

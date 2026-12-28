@@ -6,7 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { m } from '../paraglide/messages.js';
-import type { ReadingOutline } from './post-reading-outline';
+import type { ReadingOutline } from './post-reference-list';
 import type { PostReadingPosition } from './post-reading-position';
 
 // Per document, one active visit. The registration holds no document text and is removed on retirement.

@@ -60,6 +60,7 @@ async function privateDocument(overrides: Record<string, unknown> = {}) {
       title: 'A private note',
       language: 'en',
       canonicalBytes: bytes.toString('base64'),
+      references: [],
       sha256: createHash('sha256').update(bytes).digest('hex'),
       licence: 'LicenseRef-rezics-terms',
       subjectIds: [knowledgeSubjectId],

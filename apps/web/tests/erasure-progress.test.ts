@@ -209,7 +209,7 @@ test('explicit reload replaces sensitive observations and discards stale results
 
 const start = await import('../.storybook/react-start');
 let sessionCalls = 0;
-type Identity = boolean | { signedIn: true; subject: string; csrfToken: string };
+type Identity = { signedIn: false; csrfToken: null } | { signedIn: true; subject: string; csrfToken: string };
 const unavailableSession = async (): Promise<Identity> => {
   throw new Error('session unavailable');
 };
@@ -344,7 +344,7 @@ test('Default erasure page recovers an unavailable session through explicit read
     expect(host.querySelector('[aria-busy="true"]')).not.toBeNull();
     concealed();
     await act(async () => {
-      discovery.resolve(false);
+      discovery.resolve({ signedIn: false, csrfToken: null });
     });
     await settle();
     expect(host.querySelector('a')?.getAttribute('href')).toBe(

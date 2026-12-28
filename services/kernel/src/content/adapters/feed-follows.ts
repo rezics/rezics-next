@@ -1,6 +1,6 @@
 import type { AccountActor } from '../../request/access.ts';
 import { routeOf } from '../../route/route.ts';
-import { FEED_PAGE_LIMIT, type FeedItem, type FeedViewerFollows } from '../contract/feed.ts';
+import { FEED_PAGE_LIMIT, type FeedItem, type FeedViewerFollows } from '../contract/index.ts';
 import type { FeedNativeSuppliers } from './feed-capabilities.ts';
 
 /** Use only exact targets whose owners disclosed the selected feed rows. */

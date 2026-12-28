@@ -453,7 +453,10 @@ test('retry keeps its exact operands and a failed reading leaves no former publi
 });
 
 test('initial browser session discovery keeps an independently admitted public reading', async () => {
-  const session = spyOn(sessionState, 'readSessionState').mockResolvedValue({ state: 'signed-out', csrfToken: null });
+  const session = spyOn(sessionState, 'readSessionIdentity').mockResolvedValue({
+    state: 'signed-out',
+    csrfToken: null,
+  });
   const mounted = await mount(visitOf(knowledgeLiveRequest, knowledgeReady), knowledgeLiveRequest, {
     seedSession: false,
   });

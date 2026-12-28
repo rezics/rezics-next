@@ -200,7 +200,6 @@
   "auth_consent_history_first": "未解決の以前の結果",
   "auth_consent_history_latest": "直近の確認結果",
   "auth_consent_history_refused": "直近の承認は拒否されました。この拒否によって、以前の不明な結果が解決されることはありません。",
-  "auth_consent_history_unattributed": "以前の送信結果は未解決です。このページでは、どのアカウントが送信したかを特定できません。",
   "auth_consent_history_unknown": "以前の承認結果は不明で、すでに反映されている可能性があります。現在の権限を確認しても、その結果は判断できません。",
   "auth_consent_loading": "権限を読み込み中…",
   "auth_consent_lookup_limit": "この結果からは、以前の承認が反映されたかどうかも、どのアカウントが使われたかもわかりません。",

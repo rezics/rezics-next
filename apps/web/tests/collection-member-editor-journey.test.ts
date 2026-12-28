@@ -41,7 +41,8 @@ const { default: userEvent } = await import('@testing-library/user-event');
 const { LibraryQueryProvider } = await import('./helpers/library-query');
 const { Route } = await import('../src/routes/collections/$id');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { setLocale, getLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 const locale = getLocale();
@@ -272,7 +273,7 @@ async function visit(members: Member[], initialAdmission: boolean) {
     history: createMemoryHistory({ initialEntries: [address] }),
   });
   const invalidate = spyOn(router, 'invalidate').mockResolvedValue(undefined);
-  const exposure = viewerExposureLifetime(client);
+  const exposure = browserObservation(client);
   const stop = exposure.subscribe(() => {});
   dispose = () => {
     stop();

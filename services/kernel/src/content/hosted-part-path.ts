@@ -1,4 +1,4 @@
-import { HOSTED_DEPTH_LIMIT } from './hosted-chapters-limits.ts';
+import { HOSTED_DEPTH_LIMIT } from './contract/hosted-chapters-limits.ts';
 import type { OrderedHostedPlacement } from './hosted-chapters-model.ts';
 
 export type HostedPart = Readonly<{ occurrenceId: string; parentId: string | null; title: string }>;

@@ -9,7 +9,8 @@ import { setLibraryFollowingStoryMode } from '../../../kernel/fake/library-follo
 import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { sessionQuery } from '../../../session/query';
-import { viewerExposureLifetime, viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { viewerExposureQuery } from '../../../kernel/viewer-exposure';
+import { browserObservation } from '../../../reader/lifetime/index';
 
 import {
   countsReader,
@@ -362,7 +363,7 @@ export const BackToLibrary: Story = {
 function createJourney(client: QueryClient) {
   const viewer = { subject: 'count-story-viewer', csrfToken: 'count-story-session' };
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', ...viewer });
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const releaseAdmission = lifetime.subscribe(() => {});
   const snapshot = lifetime.getSnapshot();
   if (snapshot.state !== 'signed-in') throw new Error('Expected current viewer observation');

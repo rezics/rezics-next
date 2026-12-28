@@ -31,7 +31,8 @@ const { myLogsSearch } = await import('../src/library/activity/logs/my-logs');
 const server = await import('../src/library/activity/logs/logs-server');
 const { subjectOf } = await import('../src/library/reads');
 const { sessionQuery } = await import('../src/session/query');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale, localizeUrl, deLocalizeUrl } = await import('../src/paraglide/runtime.js');
 const { fullDateTime } = await import('../src/threads/byline-time');
@@ -79,7 +80,7 @@ async function mount(currentViewer = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(sessionQuery.queryKey, viewer('A'));
   client.setQueryData(['exposure', 'anonymous'], []);
-  const lifetime = viewerExposureLifetime(client);
+  const lifetime = browserObservation(client);
   const keep = lifetime.subscribe(() => {});
   const admit = (admitted = ['reading_progress']) => {
     const snapshot = lifetime.getSnapshot();

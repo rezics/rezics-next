@@ -288,14 +288,14 @@ test('sparse metadata pages show progress and exact comparison remains a separat
   );
   setLocale('en', { reload: false });
   const disconnect = controller.connect();
-  await controller.loadVersions();
+  await controller.navigateVersions('first');
   const html = () =>
     renderToStaticMarkup(createElement(StudioVersions, { controller, state: controller.snapshot(), presentation: {} }));
   expect(html()).toContain('No revisions were added on this page.');
   expect(html()).toContain('Next versions page');
   expect(html()).not.toContain('No revisions are available.');
   expect(comparisons).toHaveLength(0);
-  await controller.loadVersions(true);
+  await controller.navigateVersions('next');
   expect(new URL(calls[1]!.url).searchParams.get('cursor')).toBe('continue-native');
   await controller.inspectVersion(exact);
   expect(comparisons).toEqual([exact]);

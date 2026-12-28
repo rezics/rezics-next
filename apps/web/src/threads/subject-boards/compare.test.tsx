@@ -137,7 +137,7 @@ test('closing disclosure retires the selected comparison and the action on its p
     const { mountAuthoringFixture, setAuthoringFixtureLocale } = await import('../../../tests/helpers/authoring-mount');
     const { BoardCompare, ComparisonScope } = await import('./compare');
     const { renderSubjectExtension } = await import('./reader');
-    const { boardInput } = await import('./model');
+    const { boardInput } = await import('./editor-input');
     const { ConversationPostVisible } = await import('../conversation-visibility');
     const { m } = await import('../../paraglide/messages.js');
     setAuthoringFixtureLocale('en');

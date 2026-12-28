@@ -5,7 +5,8 @@ import { Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { challengeFormat, identity } from './challenge-model';
-import { boardNames, importBoardFile } from './model';
+import { boardNames } from './editor-input';
+import { importBoardFile } from './model';
 import { circleFileLimit, contribution, type Contribution } from './rank-circle-model';
 
 export function sourceName(source: Contribution) {

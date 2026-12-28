@@ -49,7 +49,8 @@ const { readPublicDiscussionLabels, readPublicDiscussionClassifications } =
 const { readManagedClassifications } = await import('../src/community/realm-community/managed-transport');
 const { readDiscussionSubjects } = await import('../src/community/realm-community/linked-subject-transport');
 const { publicDiscussionExposureKey, publicDiscussionOpen } = await import('../src/kernel/exposure');
-const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
+const { browserObservation } = await import('../src/reader/lifetime/index');
 
 test('private reply search keeps the opening query, reply filter and active order for discussions', async () => {
   const { searchBoard } = await import('../src/threads/board-selection-search');
@@ -199,7 +200,7 @@ test('classified listings batch starters and types and survive unavailable displ
 
 test('an account grant alone cannot open public browsing or survive an audience change', () => {
   const client = new QueryClient();
-  const readers = viewerExposureLifetime(client);
+  const readers = browserObservation(client);
   const stop = readers.subscribe(() => {});
   try {
     const exposure = { state: 'ready', admitted: ['realm_discussion_directory'] };

@@ -2,12 +2,8 @@ import { useContext, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useQuery, QueryClientContext, QueryClient } from '@tanstack/react-query';
 import { operationIsAdmitted } from '../../kernel/exposure';
 import type { OperationAdmission } from '../../kernel/exposure';
-import {
-  viewerExposureLifetime,
-  viewerExposureQuery,
-  type ViewerExposure,
-  type ViewerObservation,
-} from '../../kernel/viewer-exposure';
+import { viewerExposureQuery, type ViewerExposure } from '../../kernel/viewer-exposure';
+import { browserObservation, type BrowserReader } from '../../reader/lifetime/index';
 import { sessionQuery, useSession } from '../../session';
 import { getLocale } from '../../paraglide/runtime.js';
 
@@ -15,7 +11,7 @@ type Session = { state?: string; subject?: string | null; csrfToken?: string | n
 type Identity = { subject: string | null; generation: number; lifetime: string; active: boolean };
 type Snapshot = {
   identity: Identity;
-  observation: ViewerObservation | undefined;
+  observation: BrowserReader | undefined;
   admissionState: OperationAdmission;
   csrfToken: string;
   admitted: boolean;
@@ -41,7 +37,7 @@ const serverSnapshot: Snapshot = {
 
 /** Owning composition only: the shared lifetime supplies the actual enrolled exposure observation. */
 function ownerStore(client: QueryClient) {
-  const exposure = viewerExposureLifetime(client);
+  const exposure = browserObservation(client);
   let snapshot = { ...serverSnapshot, identity: identity(null) };
   let signature: readonly unknown[] = [];
   let mounted = false;
