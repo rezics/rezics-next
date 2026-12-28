@@ -426,6 +426,13 @@ folder. Unchecked parents have numbered folders without titles. Each
 Markdown file starts with the page title, including characters shortened
 or removed from the filename.
 
+Check the counts for headings in the body, checked tasks out of all
+exported tasks and code blocks. The file keeps heading levels, simple
+bullets, numbered steps and nested checklists. A typed `- [x]` example
+stays text. Code samples travel in plain fences without a language tag.
+Use **View Markdown** to inspect any omissions or simplifications.
+A list with extra paragraphs can become prose with literal task markers.
+
 Choose how to take the pages. Both actions check the saved pages and
 current access again. If something changed, review a fresh selection.
 
@@ -445,10 +452,13 @@ labels can still identify people or a project. Closing the dialog clears
 the selection. It cannot remove a copy you already made.
 
 Use a [native backup](../../knowledge/references.md#restore-authoring-files)
-when you need to restore writing. Markdown keeps visible prose and
-matching links within the selection. Other references become text.
-Attachments, spoilers, formatting, revision history and exact citation
-semantics do not travel. See the [worked example](../../research/product-visits/notebookout.md).
+when you need to restore writing. Only matching links within the selection
+travel as links. Other references become text. Expect losses in styles,
+tables and quotations. Attachments, spoilers, revision history and exact
+citation semantics stay out. Task-aware Markdown readers can show the
+checkboxes. Importing the file into a notebook can leave literal markers.
+See the [checklist and code example](../../research/product-visits/notebookformat.md)
+and the [linked folder example](../../research/product-visits/notebookout.md).
 
 ## Follow the evidence
 
