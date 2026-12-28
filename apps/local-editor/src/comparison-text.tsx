@@ -37,12 +37,14 @@ function difference(text: string, other: string) {
 
 export function PassageView({
   label,
+  fileName,
   source,
   part,
   other,
   action,
 }: {
   label: string;
+  fileName?: string;
   source: string;
   part: Passage;
   other: string;
@@ -69,8 +71,10 @@ export function PassageView({
   return (
     <section aria-label={label}>
       <div className="flex items-center justify-between gap-1">
-        <h3>
-          {label} <span>{line}</span>
+        <h3 className={fileName ? 'min-w-0 flex-1' : undefined}>
+          {label}
+          {fileName && <bdi title={fileName}>{fileName}</bdi>}
+          <span>{line}</span>
         </h3>
         {action}
       </div>

@@ -7,6 +7,7 @@ import { ArrowLeft, ChevronRight, FolderOpen } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 import { fileLinks, type FileLink } from './file-links.ts';
+import { useMarkdownPicker } from './markdown-picker.tsx';
 import { useManuscriptList } from './manuscript-list.ts';
 import type { PreviewPosition } from './manuscript-navigation.ts';
 import { excerpt } from './preview-excerpt.ts';
@@ -43,39 +44,11 @@ function Location({ link }: { link: FileLink }) {
 }
 
 function Review({ link, choose }: { link: FileLink; choose: RefObject<HTMLButtonElement | null> }) {
-  const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState('');
-  const [reading, setReading] = useState(false);
-  const [source, setSource] = useState<string>();
-  const [revision, setRevision] = useState(0);
+  const { picker, chooseFile, reading, error, copy } = useMarkdownPicker(1, link.name);
+  const source = useMemo(() => copy?.source.replace(/^\uFEFF/u, '').replace(/\r\n?/g, '\n'), [copy]);
   useLayoutEffect(() => {
     if (!reading) choose.current?.focus();
   }, [choose, reading]);
-
-  async function read(file: File) {
-    setSource(undefined);
-    setError('');
-    if (file.name !== link.name) {
-      const chosen = file.name.replace(/[\p{Cc}\p{Cf}]/gu, '�');
-      setError('You chose “' + chosen + '”. Choose “' + link.name + '” instead.');
-      return;
-    }
-    if (file.size > 1_048_576) {
-      setError('This file is over 1 MiB. Choose a smaller Markdown file.');
-      return;
-    }
-    setReading(true);
-    try {
-      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
-      if (text.includes('\0')) throw new Error();
-      setRevision((n) => n + 1);
-      setSource(text.replace(/\r\n?/g, '\n'));
-    } catch {
-      setError('Could not read this file. Choose a UTF-8 Markdown file.');
-    } finally {
-      setReading(false);
-    }
-  }
 
   return (
     <>
@@ -87,24 +60,13 @@ function Review({ link, choose }: { link: FileLink; choose: RefObject<HTMLButton
           </p>
           <Location link={link} />
         </div>
-        <input
-          ref={input}
-          type="file"
-          disabled={reading}
-          accept=".md,.markdown"
-          hidden
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            event.target.value = '';
-            if (file) void read(file);
-          }}
-        />
+        {picker}
         <Button
           className="ui-control"
           ref={choose}
           disabled={reading}
           variant={source === undefined ? 'default' : 'outline'}
-          onClick={() => input.current?.click()}
+          onClick={chooseFile}
         >
           <FolderOpen aria-hidden />
           {source === undefined ? 'Choose file…' : 'Choose again…'}
@@ -127,7 +89,7 @@ function Review({ link, choose }: { link: FileLink; choose: RefObject<HTMLButton
             <span className="text-muted-foreground">Chosen · </span>
             <bdi>{link.name}</bdi> · <strong>Folder unverified</strong>
           </p>
-          <ReferenceText key={revision} source={source} fragment={link.fragment} />
+          <ReferenceText key={copy?.revision} source={source} fragment={link.fragment} />
         </>
       )}
     </>

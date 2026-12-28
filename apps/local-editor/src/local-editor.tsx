@@ -8,6 +8,7 @@ import {
   ArrowRight,
   BookCheck,
   Eye,
+  FileDiff,
   FilePlus2,
   FolderOpen,
   History,
@@ -33,6 +34,7 @@ import { SourceEditor, type ManuscriptControls } from './source-editor.tsx';
 import { DiscardDialog } from './editor-dialog.tsx';
 import { ComparisonReturn, type PausedComparison, type Review } from './comparison-return.tsx';
 import { ComparisonDialog } from './comparison-dialog.tsx';
+import { CompareFileDialog } from './compare-file-dialog.tsx';
 import { ManuscriptNavigation } from './manuscript-navigation.ts';
 
 function describeFailure({ operation, reason }: LocalFailure): string {
@@ -70,6 +72,7 @@ type Dialog =
   | 'close'
   | 'history'
   | 'find'
+  | 'compare'
   | 'proof'
   | { move: MoveRequest }
   | { returning: PausedComparison }
@@ -119,6 +122,11 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
     manuscript.current?.focusView();
   }
 
+  function focusManuscript() {
+    if (manuscript.current?.covered()) manuscript.current.focusOutline();
+    else manuscript.current?.focusView();
+  }
+
   function run(action: () => Promise<void>, lockSource = false) {
     const settled = action();
     if (lockSource) flushSync(render);
@@ -126,10 +134,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
     void settled.then(() => {
       render();
       // A disabled or removed file command can leave keyboard focus on the page.
-      if (!state.current.dialog && document.activeElement === document.body) {
-        if (manuscript.current?.covered()) manuscript.current.focusOutline();
-        else manuscript.current?.focusView();
-      }
+      if (!state.current.dialog && document.activeElement === document.body) focusManuscript();
     });
   }
 
@@ -245,8 +250,15 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
       onSelect: () => replaceManuscript('open'),
     },
     {
+      label: 'Compare with…',
+      compactClass: 'max-[72rem]:px-1.5 max-[72rem]:[&>span:last-child]:hidden',
+      icon: <FileDiff />,
+      title: 'Compare with an earlier file',
+      onSelect: () => setDialog('compare'),
+    },
+    {
       label: 'File links',
-      keepLabel: true,
+      compactClass: '',
       icon: <Link2 />,
       title: isMac ? 'File links (⇧⌘L)' : 'File links (Ctrl+Shift+L)',
       shortcut: isMac ? 'Meta+Shift+L' : 'Control+Shift+L',
@@ -395,7 +407,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
             role="group"
             aria-label="File actions"
           >
-            <div className="flex min-[56rem]:hidden">
+            <div className="flex lg:hidden">
               <Menu
                 title="File actions"
                 sheetDescription={session.name}
@@ -412,11 +424,11 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                 entries={fileActions.map(({ label, icon, onSelect }) => ({ type: 'item', label, icon, onSelect }))}
               />
             </div>
-            <div className="hidden gap-0.5 min-[56rem]:flex">
-              {fileActions.map(({ label, icon, title, shortcut, keepLabel, onSelect }) => (
+            <div className="hidden gap-0.5 lg:flex">
+              {fileActions.map(({ label, icon, title, shortcut, compactClass, onSelect }) => (
                 <ToolbarButton
                   key={label}
-                  className={keepLabel ? undefined : 'lg:max-[75rem]:px-1.5 lg:max-[75rem]:[&>span:last-child]:hidden'}
+                  className={compactClass ?? 'max-[86rem]:px-1.5 max-[86rem]:[&>span:last-child]:hidden'}
                   label={label}
                   icon={icon}
                   compact
@@ -533,6 +545,16 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
       />
 
       {dialog === 'proof' && <ProofDialog session={session} onClose={() => setDialog(null)} />}
+      {dialog === 'compare' && (
+        <CompareFileDialog
+          session={session}
+          onClose={() => {
+            setDialog(null);
+            focusManuscript();
+          }}
+          onSource={(line) => manuscript.current?.revealLine(line)}
+        />
+      )}
       {(dialog === 'new' || dialog === 'open' || dialog === 'close') && (
         <DiscardDialog
           action={dialog}
