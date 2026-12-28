@@ -29,13 +29,15 @@ comparisons when the extra input key leaves the final custody and release reserv
 intact. A saved intent still needs independent replay. Terminal closure, winner
 verification and receiver acknowledgement retain their own checks.
 
-A cold Subject publication, prepared enrollment or statement facet repair can run up to
+A cold Subject publication, prepared enrollment or statement repair can run up to
 64 turns per delivery. After the fourth, twice the longest turn must fit inside the first
 two seconds of the delivery. Publication requires fresh evidence of a cold target from its
 last committed step or advancing fence drain. It commits a separate revision per turn.
-Prepared enrollment and statement repair can hold the lease while the same job commits
-enrollment, a statement page or a settlement advance. Recovery resumes the durable
-native frontier when the lease expires.
+Prepared enrollment and statement facets can hold the lease while the same job advances.
+For a prepared Subject hit page, a statement in the admitted filter must match a retained
+property dependency. The worker can continue only after committing a repair page or
+advancing a settlement frontier for that same adopted native execution. Attached readers
+keep the publication's coverage. Recovery resumes from the last commit on lease expiry.
 A retry or a handoff to the Book value builder gets its own revision. A missing
 [asset value generation](facets.md) can use the same single-batch delivery after the
 reader verifies START and retains the original job. Its deadline also ends at the
