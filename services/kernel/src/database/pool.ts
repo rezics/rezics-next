@@ -304,7 +304,12 @@ async function checkedOutConnection<T>(
 export async function beginTransaction(
   connection: PoolClient,
   client: Pick<PoolClient, 'query'>,
-  statement: 'BEGIN' | 'BEGIN ISOLATION LEVEL READ COMMITTED',
+  statement:
+    | 'BEGIN'
+    | 'BEGIN ISOLATION LEVEL READ COMMITTED'
+    | 'BEGIN ISOLATION LEVEL REPEATABLE READ'
+    | 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'
+    | 'BEGIN ISOLATION LEVEL SERIALIZABLE',
 ): Promise<void> {
   // An expired client can refuse dispatch synchronously before any SQL reaches the connection.
   const pending = client.query(statement);

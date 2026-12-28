@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import { deadlineClient, within, prepareReadDecisions } from './domain-ports.ts';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { authoritativeTimeValue, mintReadTime } from '../command/command.ts';
-import { withConnection } from '../database/pool.ts';
+import { beginTransaction, withConnection } from '../database/pool.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
 import type { ReadDecisions } from '../request/access.ts';
 import { readRealmPresentationHeads } from './active-realm-head.ts';
@@ -30,7 +30,7 @@ export async function realmDiscoverySnapshot<T>(
   return within(deadline, () =>
     withConnection(deps.pool, async (connection) => {
       const client = deadlineClient(connection, deadline);
-      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      await beginTransaction(connection, client, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
       try {
         const anchor = await readPartition(client, partition);
         if (!anchor) throw new CommandUnavailableError('contention', partition);

@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Release } from '@rezics/definitions';
 import { deadlineClient } from './access-port.ts';
 import type { RelationFacetMatch } from '../search/index.ts';
-import { withConnection } from '../database/pool.ts';
+import { beginTransaction, withConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import { zeroScopeWork } from '../search/contract/index.ts';
 import { currentOwnerClauseKey } from '../search/current-filter-plan.ts';
@@ -299,7 +299,7 @@ async function acceptedRelease(binding: OwnerFilterReadBinding, digest: string, 
   return ownerFilterBounded(work, { nativePoints: 1, statements: 3, bytes: 256 }, () =>
     withConnection(dependencies.pool, async (connection) => {
       const client = deadlineClient(connection, binding.input.deadline);
-      await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+      await beginTransaction(connection, client, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
       try {
         const [size] = await ownerFilterQuery<{ bytes: string; compressed: boolean }>(
           client,
@@ -428,7 +428,7 @@ export async function readNativeOwnerFilterClosure(
       const rows = await ownerFilterBounded(work, { nativePoints: 1, statements: 3, bytes: 256 }, () =>
         withConnection(dependencies.pool, async (connection) => {
           const client = deadlineClient(connection, deadline);
-          await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+          await beginTransaction(connection, client, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
           try {
             const rows = await ownerFilterQuery<NativeFactKey>(
               client,

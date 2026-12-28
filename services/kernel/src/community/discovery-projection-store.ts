@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { deadlineClient } from './domain-ports.ts';
 import { AccessUnavailableError, CommandUnavailableError } from '../access/unavailable.ts';
-import { withConnection } from '../database/pool.ts';
+import { beginTransaction, withConnection } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import type { CommandTransaction } from '../command/command.ts';
 
@@ -34,7 +34,7 @@ export async function discoverySnapshot<T>(
   if (!Number.isFinite(deadline) || budget.now() >= deadline) throw new AccessUnavailableError('deadline');
   return withConnection(pool, async (connection) => {
     const client = deadlineClient(connection, deadline);
-    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await beginTransaction(connection, client, 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
     try {
       const anchor = await readPartition(client, partition);
       if (!anchor) throw new CommandUnavailableError('moved', partition);
