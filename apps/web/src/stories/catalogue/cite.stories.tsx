@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { userEvent, within } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../.storybook/react-start';
+import { knowledgeCreateAccount } from '../../kernel/fake/knowledge-create-entry';
+import { prepareMemos } from '../../kernel/fake/knowledge-memos';
 import { m } from '../../paraglide/messages.js';
 import { projectFile, type Row } from '../../features/catalogue/cite/project';
 import { citationFinder } from '../../features/catalogue/cite/find';
@@ -124,6 +127,40 @@ export const PublicEditions: Story = {
       ratingsFixture="book-showcase-ratings"
       path={`/${getLocale()}/cite`}
       prepareFixture={sameNameEditions}
+    />
+  ),
+};
+
+function writingFixture() {
+  const requests = prepareStoryServerRequests();
+  const books = sameNameEditions();
+  const memos = prepareMemos('recent');
+  return () => {
+    memos();
+    books();
+    requests();
+  };
+}
+
+export const WriteInNotes: Story = {
+  parameters: {
+    admitted: ['knowledge_memo.create', 'knowledge_memo.read', 'knowledge_memo.list', 'knowledge_memo.revise'],
+    docs: {
+      description: {
+        story:
+          'Choose the relevant chapters and continue writing in a private memo. The synthetic account keeps its memos in memory.',
+      },
+    },
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      audienceFixture="book"
+      ratingsFixture="book-showcase-ratings"
+      path={`/${getLocale()}/cite`}
+      prepareFixture={writingFixture}
     />
   ),
 };

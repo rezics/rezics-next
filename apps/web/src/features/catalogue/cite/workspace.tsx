@@ -19,6 +19,7 @@ import { BookIntake } from './book-intake';
 import { EditionIntake } from './edition-intake';
 import { useEditionArrival } from './edition-visit';
 import { checkRows, maxCitations, openProject, projectFile, refreshRow, type ReadSource, type Row } from './project';
+import { MemoAction } from './memo-action';
 import { ProjectMerge } from './project-merge';
 import { ProjectReview } from './project-review';
 import type { Source } from './source';
@@ -550,6 +551,20 @@ export function CiteWorkspace({
             className="min-w-0 scroll-mt-24 space-y-2 border-t pt-5 outline-none lg:border-s lg:border-t-0 lg:ps-8 lg:pt-0"
           >
             <Bibliography
+              writing={
+                <MemoAction
+                  rows={rows}
+                  chapters={chapters}
+                  locked={active}
+                  origin={origin}
+                  read={read}
+                  refresh={setRows}
+                  start={() => {
+                    setOutput(false);
+                    setNotice('');
+                  }}
+                />
+              }
               chapters={chapters}
               arrange={() => {
                 setNotice('');

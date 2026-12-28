@@ -134,6 +134,34 @@ in a chapter to cite them. To delete a saved passage, first remove each use
 from the chapters and apply. Keep at least one citation or choose **Remove
 chapters and use list order** to return to citing the whole list once.
 
+## Write from selected chapters in Notes
+
+Choose **Save project** first to keep every passage. If your signed-in account
+can create, read and edit private memos, choose **Write in Notes**. Cite checks
+the public records again. A list without chapters appears as one chapter.
+
+1. Give the memo a title. Clear the chapters you want to leave out. Expand
+   **Saved passages** to remove an individual citation or keep a repeated
+   page in just one place. At least one citation must remain.
+2. Write an optional opening paragraph under each included chapter. Decide
+   whether to include chapter titles, your locations and any authors you added.
+   Check the preview for private wording in the text you keep.
+3. Read the markers against the bibliography. Original chapter numbers help
+   you find the excerpts. Source numbers start again at the first citation
+   you kept. If chapter 1 used the paperback first and chapter 2 starts with
+   the hardback, keeping only chapter 2 makes the hardback reference 1.
+4. Choose **Save as private memo** to create one editable copy. If the result
+   is uncertain, choose **Retry same save** while this Cite page is still open.
+   Once saved, choose **Open in Notes**, confirm leaving Cite and continue
+   writing in the [memo editor](../personal/knowledge.md).
+
+To fix a flagged source, cancel the review and edit it in Cite. You can also
+exclude its citations here. After two minutes, check the records again. The
+project file keeps your citation arrangement. Opening paragraphs belong only
+to this review and the resulting memo. Cancelling discards them. Later changes
+in either place leave the other copy alone. If you reorder the memo, check
+its numbering again.
+
 ## Add missing book authors
 
 If a book has no author credit, check the title page of your copy. Choose **Add author**
