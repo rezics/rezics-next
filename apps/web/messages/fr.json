@@ -489,6 +489,8 @@
   "asset_media_fps": "i/s locales",
   "asset_media_frames": "Images · {count}",
   "asset_media_gap": "Laisser {seconds} s entre les reprises",
+  "asset_media_grayscale": "Niveaux de gris",
+  "asset_media_grayscale_help": "La transparence est conservée en niveaux de gris.",
   "asset_media_green": "Vert",
   "asset_media_grid_changed": "La grille diffère de la fiche.",
   "asset_media_image": "Image seule",

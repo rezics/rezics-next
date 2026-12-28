@@ -489,6 +489,8 @@
   "asset_media_fps": "Local FPS",
   "asset_media_frames": "Frame count {count}",
   "asset_media_gap": "Leave {seconds} s after each play",
+  "asset_media_grayscale": "Grayscale",
+  "asset_media_grayscale_help": "Grayscale preserves transparency.",
   "asset_media_green": "Green",
   "asset_media_grid_changed": "The grid differs from the record.",
   "asset_media_image": "Single image",

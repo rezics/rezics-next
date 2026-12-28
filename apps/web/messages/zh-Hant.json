@@ -489,6 +489,8 @@
   "asset_media_fps": "本機 FPS",
   "asset_media_frames": "{count} 影格",
   "asset_media_gap": "每次播放後留出 {seconds} 秒",
+  "asset_media_grayscale": "灰階",
+  "asset_media_grayscale_help": "灰階預覽會保留透明度。",
   "asset_media_green": "綠色",
   "asset_media_grid_changed": "目前的格線與記錄不同。",
   "asset_media_image": "單張圖片",

@@ -87,6 +87,11 @@ returns you to the item and releases both files.
 | Audio | Loop a section to hear the transition or [give yourself time to repeat it](#repeat-a-phrase). |
 | Particles | Move the emitter and step through the effect. |
 
+To see whether a shape stands out without colour, choose
+[Channel → Grayscale](../../../apps/web/src/features/asset-tools/image/README.md#compare-in-grayscale)
+in each image pane. Transparency stays visible over the checkerboard. Select a pixel
+to see its original colour and alpha. Choose **RGBA** to restore colour at the same zoom.
+
 For a texture, choose **3 × 3 tiles** and **Inspect joins**. Four corners meet at 1:1.
 Use the arrow keys to cross the join. On a 512 px wide texture, moving left from
 column 0 takes you to column 511. Zoom in or choose **Alpha** to examine the edge.

@@ -489,6 +489,8 @@
   "asset_media_fps": "로컬 FPS",
   "asset_media_frames": "{count}프레임",
   "asset_media_gap": "재생할 때마다 {seconds}초 쉬기",
+  "asset_media_grayscale": "회색조",
+  "asset_media_grayscale_help": "회색조에서도 투명도는 유지됩니다.",
   "asset_media_green": "초록",
   "asset_media_grid_changed": "격자가 등록 정보와 다릅니다.",
   "asset_media_image": "단일 이미지",
