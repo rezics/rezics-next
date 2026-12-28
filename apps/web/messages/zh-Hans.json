@@ -9632,6 +9632,7 @@
   "library_film_exit_clear": "清空此影片核对列表？",
   "library_film_exit_discard": "舍弃并离开",
   "library_film_exit_erase": "清空列表",
+  "library_film_exit_file": "请将 CSV 和私人 JSON 文件一起保存。JSON 包含选择、日期及影片、版本和会话 ID。",
   "library_film_exit_help": "此 CSV 的本地选择将丢失。已保存的观影记录仍保留在日志中。",
   "library_film_exit_leave": "离开影片导入？",
   "library_film_exit_open": "舍弃并打开会话",

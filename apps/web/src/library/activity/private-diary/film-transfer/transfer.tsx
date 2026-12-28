@@ -37,14 +37,10 @@ export function FilmTransfer({ viewer, csrfToken, leave, departure }: Props) {
     [store, value, viewer, csrfToken],
   );
   if (value.subject !== viewer || !value.allowed.every(Boolean) || !reader.current()) return null;
-  return (
-
-      <Transfer key={value.dispatch.join('-')} owner={reader} leave={leave} departure={departure} />
-
-  );
+  return <Transfer key={value.dispatch.join('-')} owner={reader} leave={leave} departure={departure} />;
 }
 
-function Transfer({ owner, leave, departure }: Pick<Props,'leave'|'departure'> & { owner: Reader }) {
+function Transfer({ owner, leave, departure }: Pick<Props, 'leave' | 'departure'> & { owner: Reader }) {
   const router = useRouter();
   const live = useRef(false);
   useLayoutEffect(() => {
@@ -96,9 +92,14 @@ function Transfer({ owner, leave, departure }: Pick<Props,'leave'|'departure'> &
     focus?.scrollIntoView({ block: 'nearest' });
   }, [row, review, result, open, view.page]);
   const unresolved = !!command && (!result || result === 'uncertain');
-  const progress = result === 'uncertain' && command && row && review
-    ? new Map(decisions).set(row.number, { kind: 'inspect', sessionId: command.sessionId() || null, target: targetOf(review) })
-    : decisions;
+  const progress =
+    result === 'uncertain' && command && row && review
+      ? new Map(decisions).set(row.number, {
+          kind: 'inspect',
+          sessionId: command.sessionId() || null,
+          target: targetOf(review),
+        })
+      : decisions;
   function discard() {
     back();
     setRows(undefined);
@@ -111,9 +112,15 @@ function Transfer({ owner, leave, departure }: Pick<Props,'leave'|'departure'> &
     opener.current = null;
   }
   const { ask, prompt } = useFilmDeparture({
-    handle: departure, reader, name, rows, decisions, current: row,
+    handle: departure,
+    reader,
+    name,
+    rows,
+    decisions,
+    current: row,
     command: unresolved ? (busy ? 'pending' : 'uncertain') : null,
-    progress, discard,
+    progress,
+    discard,
   });
   function clear() {
     function finish() {
@@ -233,7 +240,7 @@ function Transfer({ owner, leave, departure }: Pick<Props,'leave'|'departure'> &
       refreshHistory();
     }
   }
-  return (
+  const dialog = (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger render={<Button className="ui-control" variant="ghost" />}>{title}</DialogTrigger>
       <DialogContent
@@ -257,12 +264,7 @@ function Transfer({ owner, leave, departure }: Pick<Props,'leave'|'departure'> &
             {rows?.length ? (
               <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <bdi className="font-medium">{name}</bdi>
-                <Button
-                  variant="outline"
-                  className="ui-control"
-                  disabled={busy}
-                  onClick={clear}
-                >
+                <Button variant="outline" className="ui-control" disabled={busy} onClick={clear}>
                   {m.library_progress_address_clear()}
                 </Button>
               </div>
@@ -363,11 +365,7 @@ function Transfer({ owner, leave, departure }: Pick<Props,'leave'|'departure'> &
                   reuse={reuse}
                 />
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    className="ui-control"
-                    variant="outline"
-                    onClick={() => skip(row)}
-                  >
+                  <Button className="ui-control" variant="outline" onClick={() => skip(row)}>
                     {m.library_goodreads_skip()}
                   </Button>
                   <Button className="ui-control justify-self-start" variant="outline" onClick={back}>
@@ -399,11 +397,7 @@ function Transfer({ owner, leave, departure }: Pick<Props,'leave'|'departure'> &
                             : m.library_diary_transfer_consent()}
                 </p>
                 {uncertain && !busy && command && rows && (
-                  <ProgressDownload
-                    reader={reader}
-                    rows={rows}
-                    decisions={progress}
-                  />
+                  <ProgressDownload reader={reader} rows={rows} decisions={progress} />
                 )}
                 {command?.sessionId() && (
                   <ResourceIdentifier label={m.library_progress_address_session()} value={command.sessionId()} />
@@ -464,7 +458,12 @@ function Transfer({ owner, leave, departure }: Pick<Props,'leave'|'departure'> &
           </>
         )}
       </DialogContent>
-      {prompt}
     </Dialog>
+  );
+  return (
+    <>
+      {dialog}
+      {prompt}
+    </>
   );
 }

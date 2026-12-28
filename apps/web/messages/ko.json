@@ -9632,6 +9632,7 @@
   "library_film_exit_clear": "이 영화 검토 목록을 비울까요?",
   "library_film_exit_discard": "버리고 나가기",
   "library_film_exit_erase": "목록 비우기",
+  "library_film_exit_file": "CSV와 비공개 JSON을 함께 보관하세요. JSON에는 선택 내용, 날짜, 영화와 버전 및 세션 ID가 포함됩니다.",
   "library_film_exit_help": "이 CSV에서 선택한 내용이 사라집니다. 저장한 관람 기록은 일지에 남습니다.",
   "library_film_exit_leave": "영화 가져오기에서 나갈까요?",
   "library_film_exit_open": "버리고 세션 열기",

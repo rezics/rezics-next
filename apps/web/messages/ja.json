@@ -9632,6 +9632,7 @@
   "library_film_exit_clear": "この映画の確認リストを消去しますか？",
   "library_film_exit_discard": "破棄して移動",
   "library_film_exit_erase": "リストを消去",
+  "library_film_exit_file": "CSV と非公開の JSON は一緒に保管してください。JSON には選択内容、日付、作品・版・セッションの ID が含まれます。",
   "library_film_exit_help": "この CSV の選択内容が失われます。保存済みの鑑賞記録は日記に残ります。",
   "library_film_exit_leave": "映画のインポートを終了しますか？",
   "library_film_exit_open": "破棄してセッションを開く",
