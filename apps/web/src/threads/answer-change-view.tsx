@@ -7,7 +7,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { AnswerFind } from './answer-find';
 import { alignedEdits, AnswerExcerpt, excerptFocus } from './answer-excerpt';
 import type { Hit } from './answer-text';
-import { ComparedText, comparePassages } from '../studio/manuscript-text-diff';
+import { comparePassages } from '../studio/manuscript-text-diff';
 import type { AnswerChange } from './answer-change';
 import type { ExactRevision, ExactRevisionState } from './exact-revision';
 import { exactRevisionHref } from './exact-revision-href';
@@ -46,8 +46,15 @@ export function AnswerChangeView({
   const [index, setIndex] = useState(0);
   const [find, setFind] = useState(false);
   const [hit, setHit] = useState<Hit>();
-  const [edit, setEdit] = useState(0);
   const findButton = useRef<HTMLButtonElement>(null);
+  const returnToFind = useRef(false);
+  useLayoutEffect(() => {
+    if (!find && returnToFind.current) {
+      returnToFind.current = false;
+      findButton.current?.focus();
+    }
+  }, [find]);
+  const [edit, setEdit] = useState(0);
   function reset() {
     setFind(false);
     setHit(undefined);
@@ -67,15 +74,13 @@ export function AnswerChangeView({
   useLayoutEffect(() => {
     if (!result || result === 'loading') return;
     status.current?.focus({ preventScroll: true });
+  }, [result, index]);
+  useLayoutEffect(() => {
+    if (!result || result === 'loading') return;
     const section = panel.current;
     if (section && section.offsetHeight < window.innerHeight - 160) section.scrollIntoView({ block: 'nearest' });
     else status.current?.scrollIntoView({ block: 'start' });
-  }, [result, index]);
-  useLayoutEffect(() => {
-    if (!hit && !edit) return;
-    status.current?.scrollIntoView({ block: 'start' });
-  }, [hit, edit]);
-  if (failure) throw failure;
+  }, [result, index, hit, edit]);
 
   async function compare() {
     if (!current() || pending.current) return;
@@ -121,10 +126,15 @@ export function AnswerChangeView({
     [pair, locale],
   );
   const edits = useMemo(() => (text ? alignedEdits(text) : []), [text]);
-  const first = useMemo(
-    () => pair && !hit && !edit && comparePassages(pair.left?.block ?? '', pair.right?.block ?? '', locale, true, 420),
-    [pair, hit, edit, locale],
-  );
+  const matchedIndex = hit && ready ? ready.changes.indexOf(hit.pair) : -1;
+  function jump() {
+    if (!current() || !hit || matchedIndex < 0) return;
+    const near = edits.findIndex((ranges) => ranges[hit.side].end > hit.start);
+    difference(matchedIndex);
+    setEdit(near < 0 ? Math.max(0, edits.length - 1) : near);
+    status.current?.focus({ preventScroll: true });
+  }
+  if (failure) throw failure;
   return (
     <div ref={panel} className="min-w-0 scroll-my-20 space-y-2 text-sm">
       <Button
@@ -170,10 +180,11 @@ export function AnswerChangeView({
                 body={recorded.body}
                 ready={ready}
                 show={setHit}
+                jump={matchedIndex >= 0 && !text?.limited ? jump : undefined}
                 close={() => {
                   setHit(undefined);
                   setFind(false);
-                  requestAnimationFrame(() => findButton.current?.focus());
+                  returnToFind.current = true;
                 }}
               />
             ) : (
@@ -247,12 +258,11 @@ export function AnswerChangeView({
                     </p>
                     {text &&
                       (entry ? (
-                        first ? (
-                          <ComparedText runs={i === 0 ? first.before : first.after} />
-                        ) : focus === undefined ? (
+                        focus === undefined ? (
                           <p>{m.answer_find_unaligned()}</p>
                         ) : (
                           <AnswerExcerpt
+                            fullContext={!hit && edits.length < 2}
                             text={entry.block}
                             runs={i === 0 ? text.before : text.after}
                             focus={focus}

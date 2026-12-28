@@ -5676,6 +5676,7 @@
   "error_heading": "Ein Fehler ist aufgetreten",
   "error_message": "Bitte versuchen Sie es erneut.",
   "answer_find_title": "In beiden Versionen suchen",
+  "answer_find_jump": "Änderungen in diesem Block anzeigen",
   "answer_find_edit": "Änderung {position} von {count}",
   "answer_find_before": "Vorherige Änderung in diesem Block",
   "answer_find_after": "Nächste Änderung in diesem Block",

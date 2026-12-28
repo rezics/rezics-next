@@ -5676,6 +5676,7 @@
   "error_heading": "Something went wrong",
   "error_message": "Please try again.",
   "answer_find_title": "Find in both revisions",
+  "answer_find_jump": "Show edits in this block",
   "answer_find_edit": "Edit {position} of {count}",
   "answer_find_before": "Previous edit in this block",
   "answer_find_after": "Next edit in this block",
