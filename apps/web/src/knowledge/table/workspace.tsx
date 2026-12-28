@@ -38,6 +38,8 @@ import { SelectionBar, BatchReview, pick, type Selection } from './batch';
 import { answerLabel, propertyLabel } from './labels';
 import { TotalsPanel } from './totals-panel';
 import { StudyViews } from './views';
+import { useTableAccount } from '../table-account';
+import { accountTables } from './account-library';
 import { deviceTables } from './device-tables';
 import { projectCopy } from './project-copy';
 import { ProjectPanel, type Enter, type Libraries } from './project-panel';
@@ -80,20 +82,35 @@ export function ResearchTablePage() {
 
 function TableWorkspace({ copy, owner }: { copy: TableCopy; owner: string }) {
   const device = useMemo(() => deviceTables(owner), [owner]);
-  const libraries: Libraries = { device, account: null };
-  const [visit, setVisit] = useState<{ location: Location; initial: Project | undefined; key: number }>({
+  const admission = useTableAccount();
+  const account = useMemo(() => (admission.access ? accountTables(admission.access) : null), [admission.access]);
+  const libraries: Libraries = { device, account, key: admission.key };
+  const [visit, setVisit] = useState<{
+    location: Location;
+    initial: Project | undefined;
+    key: number;
+    admission: string;
+  }>({
     location: 'device',
     initial: undefined,
     key: 0,
+    admission: admission.key,
   });
-  const enter: Enter = (location, initial) => setVisit({ location, initial, key: visit.key + 1 });
+  const enter: Enter = (location, initial) =>
+    setVisit({ location, initial, key: visit.key + 1, admission: admission.key });
+  // Retire account results when their admission is replaced, without discarding a local file.
+  const retired = visit.location === 'account' && (!account || visit.admission !== admission.key);
+  if (retired && visit.initial) {
+    enter('device');
+    return null;
+  }
   return (
     <TableVisit
       key={visit.key}
       copy={copy}
       visitor={owner === 'visitor'}
       libraries={libraries}
-      location={visit.location}
+      location={retired ? 'device' : visit.location}
       initial={visit.initial}
       enter={enter}
     />
@@ -146,8 +163,8 @@ function TableVisit({
   const focus = useRef<number | 'add' | 'results' | Panel['kind'] | null>(null);
   const current = { table, view, page };
   const save = useProjectSave(libraries[location]!, initial, current, location === 'device');
-  const dirty = initial ? save.changed || save.saving : table !== kept;
-  const home = !initial && !started && !dirty && !board && !editing && !panel;
+  const dirty = initial ? save.changed || save.saving || !!save.error : table !== kept;
+  const home = !initial && !started && !dirty && !board && !editing && !panel && !change;
   const controls = !editing && !panel;
   useTableDeparture(dirty, copy);
 
@@ -264,11 +281,17 @@ function TableVisit({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <PageHeading>{initial?.entry.name ?? copy.name}</PageHeading>
           {controls && !home && (
-            <ProjectPanel {...{ copy, visitor, home, location, libraries, enter, initial, current, save, dirty }} />
+            <ProjectPanel
+              key={libraries.key}
+              {...{ copy, visitor, home, location, libraries, enter, initial, current, save, dirty }}
+            />
           )}
         </div>
         {home && (
-          <ProjectPanel {...{ copy, visitor, home, location, libraries, enter, initial, current, save, dirty }} />
+          <ProjectPanel
+            key={libraries.key}
+            {...{ copy, visitor, home, location, libraries, enter, initial, current, save, dirty }}
+          />
         )}
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
           {initial ? (
@@ -297,7 +320,10 @@ function TableVisit({
             </div>
           )}
         </div>
-        {!initial && (
+        {initial && location === 'account' && save.writable && (
+          <p className="text-sm text-muted-foreground">{words.remote}</p>
+        )}
+        {(!initial || !save.writable) && (
           <p className="text-sm text-muted-foreground">
             {dirty && <strong className="text-foreground">{copy.unsaved} · </strong>}
             {copy.notice}

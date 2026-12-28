@@ -24,7 +24,7 @@ import { projectCopy } from './project-copy';
 import type { ProjectSave } from './project-save';
 
 type Action = { kind: 'rename' | 'duplicate' | 'remove'; item: Entry } | { kind: 'create' | 'rescue' | 'leave' };
-export type Libraries = { device: TableLibrary; account: TableLibrary | null };
+export type Libraries = { device: TableLibrary; account: TableLibrary | null; key: string };
 export type Enter = (location: Location, project?: Project) => void;
 type Props = {
   copy: TableCopy;
@@ -159,7 +159,7 @@ export function ProjectPanel({
               className={control}
               aria-label={m.knowledge_retry()}
               disabled={busy}
-              onClick={() => setRefresh((n) => n + 1)}
+              onClick={() => setPath([])}
             >
               <RefreshCw aria-hidden />
             </Button>
@@ -193,8 +193,10 @@ export function ProjectPanel({
               <>
                 <strong>{words.device}</strong> · {visibility}
               </>
-            ) : (
+            ) : library.can('revise') ? (
               words.remote
+            ) : (
+              words.readonly
             )}
           </p>
           {error && !action ? (
@@ -315,13 +317,13 @@ export function ProjectPanel({
             <ArrowLeft aria-hidden />
             {words.home}
           </Button>
-          {(!initial || save.error || !save.writable) && (
-            <Button className={control} onClick={() => prompt({ kind: 'rescue' }, 'device')}>
+          {(!initial || location === 'account' || save.error || !save.writable) && (
+            <Button className={control} disabled={save.saving} onClick={() => prompt({ kind: 'rescue' }, 'device')}>
               {words.keep}
             </Button>
           )}
-          {libraries.account?.can('create') && (!initial || save.error || !save.writable) && (
-            <Button className={control} onClick={() => prompt({ kind: 'rescue' }, 'account')}>
+          {libraries.account?.can('create') && (!initial || location === 'device' || save.error || !save.writable) && (
+            <Button className={control} disabled={save.saving} onClick={() => prompt({ kind: 'rescue' }, 'account')}>
               {words.upload}
             </Button>
           )}
@@ -347,6 +349,12 @@ export function ProjectPanel({
             {'item' in action && (
               <p>
                 <bdi className="font-semibold">{action.item.name}</bdi> · {copy.records} {action.item.count}
+                {target === 'account' && (
+                  <>
+                    {' '}
+                    · <bdi>{action.item.id.slice(-8)}</bdi>
+                  </>
+                )}
               </p>
             )}
             {needsName && (
@@ -387,7 +395,7 @@ export function ProjectPanel({
                   )}
                   {action.kind === 'rescue' && !!linkCount && (
                     <p>
-                      {copy.note} · {linkCount}. {copy.linkWarning}
+                      {copy.linkCount} · {linkCount}
                     </p>
                   )}
                 </div>
