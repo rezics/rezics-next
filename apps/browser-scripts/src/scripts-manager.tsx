@@ -12,7 +12,7 @@ import { DraftDecision, sameSource, startDraft, useEditorPosition, type Draft, t
 import type { ManagerState, Edit } from './catalogue';
 import { bundledNamespace, fileLimit, latest, readRelease, sameRelease, starter, type Release } from './release';
 import { Review, href, installationStatus, type StartResult } from './review';
-import { rejectedSave, SaveFeedback, type SaveFailure } from './save-feedback';
+import { rejectedSave, type SaveFailure } from './save-feedback';
 import { Editor, Guide, Inbox } from './tools';
 import { Services, useManagerServices, type ManagerServices } from './services';
 
@@ -354,21 +354,11 @@ function App({ mark }: { mark: string }) {
               field={field}
               draft={draft ?? startDraft()}
               book={state?.book}
-              feedback={
-                failure &&
-                state && (
-                  <SaveFeedback
-                    failure={failure}
-                    book={state.book}
-                    field={field}
-                    busy={busy}
-                    reload={() =>
-                      void run(
-                        async () => setState(await command({ type: 'load' })),
-                        (reloadError) => setFailure({ ...failure, reloadError }),
-                      )
-                    }
-                  />
+              failure={failure}
+              reload={() =>
+                void run(
+                  async () => setState(await command({ type: 'load' })),
+                  (reloadError) => setFailure((current) => current && { ...current, reloadError }),
                 )
               }
               dirty={dirty}

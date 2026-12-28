@@ -1,4 +1,4 @@
-import { type ReactNode, type Ref, useState } from 'react';
+import { type RefObject, useState } from 'react';
 import { ArrowUpRight, Download } from 'lucide-react';
 import { destination, grants, type Request } from '@rezics/browser-sdk';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
@@ -8,6 +8,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { sameRelease, starter } from './release';
 import type { Catalogue } from './catalogue';
+import { SaveFeedback, type SaveFailure } from './save-feedback';
 import { DraftName, sameSource, type Draft } from './draft';
 import { useManagerServices } from './services';
 
@@ -15,17 +16,19 @@ export function Editor({
   field,
   draft,
   book,
-  feedback,
+  failure,
+  reload,
   dirty,
   change,
   reset,
   save,
   busy,
 }: {
-  field: Ref<HTMLTextAreaElement>;
+  field: RefObject<HTMLTextAreaElement | null>;
   draft: Draft;
   book?: Catalogue;
-  feedback?: ReactNode;
+  failure?: SaveFailure;
+  reload: () => void;
   dirty: boolean;
   change: (text: string) => void;
   reset: (action: 'clear' | 'discard' | 'starter') => void;
@@ -53,7 +56,9 @@ export function Editor({
         </>
       }
     >
-      {feedback}
+      {failure && book && (
+        <SaveFeedback failure={failure} book={book} current={current} field={field} busy={busy} reload={reload} />
+      )}
       <Field>
         <div className="line">
           <FieldLabel htmlFor="script">JavaScript · .user.js</FieldLabel>
