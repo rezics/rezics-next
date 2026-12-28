@@ -285,9 +285,13 @@ export function KnowledgePublicationPanel({
     returnTo: HTMLElement | null = null,
   ) {
     cancelPresentation();
-    const owner = event.currentTarget;
+    if (event.detail !== 0) return null;
+    return presentWhileFocused(event.currentTarget, kind, returnTo);
+  }
+
+  function presentWhileFocused(owner: HTMLButtonElement, kind: PresentationKind, returnTo: HTMLElement | null) {
     const document = owner.ownerDocument;
-    if (event.detail !== 0 || document.activeElement !== owner) return null;
+    if (document.activeElement !== owner) return null;
 
     const request: PresentationRequest = {
       id: ++nextPresentationId.current,
@@ -603,20 +607,22 @@ export function KnowledgePublicationPanel({
             : m.knowledge_publication_acknowledged({}, options)
           : null;
   const readMessage =
-    readState === 'preparing'
-      ? m.knowledge_private_readback({}, options)
-      : readState === 'observed' && currentReceipt?.publicationId
-        ? m.knowledge_publication_observed({}, options)
-        : readState === 'changed'
-          ? m.knowledge_publication_changed({}, options)
-          : readState === 'unchanged'
-            ? m.knowledge_publication_unchanged({}, options)
-            : readState === 'unavailable'
-              ? m.knowledge_publication_check_failed({}, options)
-              : ['not-found', 'denied'].includes(readState)
-                ? failureText(readState)
-                : null;
-  const readFailed = ['unavailable', 'not-found', 'denied'].includes(readState);
+    readState === 'preview-denied'
+      ? m.knowledge_publication_preview_denied({}, options)
+      : readState === 'preparing'
+        ? m.knowledge_private_readback({}, options)
+        : readState === 'observed' && currentReceipt?.publicationId
+          ? m.knowledge_publication_observed({}, options)
+          : readState === 'changed'
+            ? m.knowledge_publication_changed({}, options)
+            : readState === 'unchanged'
+              ? m.knowledge_publication_unchanged({}, options)
+              : readState === 'unavailable'
+                ? m.knowledge_publication_check_failed({}, options)
+                : ['not-found', 'denied'].includes(readState)
+                  ? failureText(readState)
+                  : null;
+  const readFailed = ['preview-denied', 'unavailable', 'not-found', 'denied'].includes(readState);
   return (
     <section
       id="knowledge-publication"
@@ -862,9 +868,9 @@ export function KnowledgePublicationPanel({
                   onRetire(reason);
                   return;
                 }
+                if (comparisonButton.current) presentWhileFocused(comparisonButton.current, 'read', null);
                 setNeedsRead(true);
-                setReadState(reason === 'denied' ? 'idle' : reason);
-                if (reason === 'denied') setPreviewState({ source: previewSource.current, state: 'denied' });
+                setReadState(reason === 'denied' ? 'preview-denied' : reason);
               }}
             />
           ) : (
