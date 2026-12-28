@@ -27,7 +27,7 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
    If the repository already has a pre-push hook, have it run both checks on the same ref updates.
    After a push, review [changed cases and broken references](docs/development/delivery.md#reuse-a-decision),
    stale registrations, owner gaps, [imports and old exceptions](docs/architecture/README.md#changing-a-boundary),
-   [migration inputs](docs/development/checks/evidence.md#evidence-and-repair) and
+   [migrations and installers](docs/development/checks/evidence.md#evidence-and-repair) and
    [size changes against budgets](docs/development/documentation.md#budgets) for edited guides and their directories.
    These notices use the published revision outside both leases. Follow any hits with the owner.
 5. **Record completion.** Record the published commit, outcome and whether any checks ran. Retire task-owned stashes,

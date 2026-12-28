@@ -4,13 +4,13 @@ import { expect, test } from 'bun:test';
 import {
   KERNEL_DERIVED_NONCE_LABEL,
   derivedAction,
+  derivedDatabaseFingerprint,
   openApiCacheMatches,
   openApiSourceFingerprint,
   reusableDerivedDatabase,
   startThrowawayDatabaseContainer,
   throwawayDatabaseRunArgs,
 } from './derived.ts';
-import { migrationFingerprint } from './migration-versions.ts';
 import { cleanupStale } from './check.ts';
 import { dockerNetworkArgs } from '../../../scripts/compiler-database.ts';
 
@@ -23,7 +23,7 @@ test('SQL-only preparation retains the existing schema and contract actions', ()
   expect(() => derivedAction(['analysis', 'schema'])).toThrow('Unsupported derived arguments');
 });
 
-test('derived caches invalidate on migration, source, output, and container changes', () => {
+test('derived caches invalidate on installation, source, output, and container changes', () => {
   mkdirSync(resolve(repository, '.temp'), { recursive: true });
   const fixture = mkdtempSync(resolve(repository, '.temp', 'kernel-derived-test-'));
   const kernel = resolve(fixture, 'services/kernel');
@@ -41,10 +41,34 @@ test('derived caches invalidate on migration, source, output, and container chan
     const packageSource = resolve(fixture, 'packages/example/src/schema.ts');
     writeFileSync(packageSource, 'export const schema = 1;\n');
 
-    const firstMigrationFingerprint = migrationFingerprint([migration], kernel);
-    expect(migrationFingerprint([migration], kernel)).toBe(firstMigrationFingerprint);
+    const installer = resolve(kernel, 'scripts/migrations.ts');
+    const patch = 'patches/dbos.patch';
+    mkdirSync(resolve(fixture, 'patches'));
+    writeFileSync(installer, 'install();\n');
+    writeFileSync(resolve(fixture, patch), 'first schema');
+    writeFileSync(
+      resolve(kernel, 'package.json'),
+      JSON.stringify({ dependencies: { '@dbos-inc/dbos-sdk': '5.9.0' }, devDependencies: { dbmate: '2.39.0' } }),
+    );
+    const manifest = (patches: Record<string, string>) =>
+      writeFileSync(resolve(fixture, 'package.json'), JSON.stringify({ patchedDependencies: patches }));
+    const selected = { '@dbos-inc/dbos-sdk@5.9.0': patch };
+    manifest(selected);
+    const fingerprint = () => derivedDatabaseFingerprint(kernel, 'postgres');
+    const installation = fingerprint();
+    const state = { version: 2 as const, checkout: 'checkout', installation, container: 'container-id' };
+    const container = { id: 'container-id', running: true, checkout: 'checkout' };
+    manifest({ ...selected, '@dbos-inc/dbos-sdk@5.8.0': 'patches/unused.patch' });
+    expect(reusableDerivedDatabase(state, container, 'checkout', fingerprint())).toBe(true);
+    expect(reusableDerivedDatabase(state, { ...container, running: false }, 'checkout', installation)).toBe(false);
+    writeFileSync(resolve(fixture, patch), 'add workflow status index');
+    const patched = fingerprint();
+    expect(reusableDerivedDatabase(state, container, 'checkout', patched)).toBe(false);
+    writeFileSync(installer, 'migrateExisting();\n');
+    const changedInstaller = fingerprint();
+    expect(changedInstaller).not.toBe(patched);
     writeFileSync(resolve(kernel, migration), 'CREATE TABLE example (id bigint);\n');
-    expect(migrationFingerprint([migration], kernel)).not.toBe(firstMigrationFingerprint);
+    expect(fingerprint()).not.toBe(changedInstaller);
 
     const sources = openApiSourceFingerprint(kernel, fixture);
     writeFileSync(packageSource, 'export const schema = 2;\n');
@@ -53,12 +77,6 @@ test('derived caches invalidate on migration, source, output, and container chan
     expect(openApiCacheMatches({ version: 1, sources, output: contract }, sources, contract)).toBe(true);
     expect(openApiCacheMatches({ version: 1, sources, output: contract }, sources, 'edited-contract')).toBe(false);
     expect(openApiCacheMatches({ version: 1, sources, output: contract }, 'changed-source', contract)).toBe(false);
-
-    const state = { version: 1 as const, checkout: 'checkout', migrations: 'migration', container: 'container-id' };
-    const container = { id: 'container-id', running: true, checkout: 'checkout' };
-    expect(reusableDerivedDatabase(state, container, 'checkout', 'migration')).toBe(true);
-    expect(reusableDerivedDatabase(state, container, 'checkout', 'changed-migration')).toBe(false);
-    expect(reusableDerivedDatabase(state, { ...container, running: false }, 'checkout', 'migration')).toBe(false);
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
