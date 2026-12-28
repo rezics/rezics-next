@@ -380,11 +380,24 @@ a saved note starts ordinary editing. Sharing later can expose the saved passage
 ### Write from Connect
 
 [Copy a reviewed clip](../../../../docs/products/applications/connect.md#start-a-notebook-note)
-and open the existing Subject entry or notebook chooser. The [paste review](connect-insert.tsx)
-uses the owned blank editor and the same guarded first save as a saved memo, independent
-of memo permission. Closing or changing the destination discards the open review.
-Inserting preserves a custom title. One selected source can supply the default title.
-Changing the destination after insertion retains the draft and requires confirmation again.
+or a Reading note in Connect. Open **Paste from Connect** in a personal notebook.
+Use **Choose passages** and compare the positions of repeated words, then preview
+the selection. Closing or changing the destination discards the open review.
+The [paste review](connect-insert.tsx) is independent of memo permission.
+
+- A blank new note can take its suggested title from a single source. A custom title stays.
+- After typing, or on a saved Blocks page, **Add to end of draft** appends one
+  undoable edit. It preserves the title, earlier blocks and reference manifest.
+  Check the combined size before dispatch. [Why append at the end](../../../../docs/research/product-visits/appendclip.md)
+- For an append, recheck owner metadata and the unshared notebook. For a new note
+  with outline access also check the parent and structure. For a saved note check
+  the current head and exact placement as in [Add to a saved note](#add-to-a-saved-note).
+  The editor must still contain the reviewed draft.
+- Save separately. Changing location before creation retains the draft and
+  requires confirmation again. The protected first save and later revision checks
+  in the same visit survive undo and redo. A grant installed after review
+  blocks the protected save. Keep the edits and resolve notebook access before retrying.
+  Anyone given access later can read the saved writing.
 
 The [reader](connect-clips.ts) accepts the visible Markdown from
 [Connect](../../../browser-extension/README.md#prepare-a-clip-export), including
