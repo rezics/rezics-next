@@ -13,6 +13,7 @@ import { m } from '../../paraglide/messages.js';
 import { searchSessionOwner } from '../../search/search-session-owner';
 import { useSession } from '../../session/query';
 import { downloadLocalBlob } from '../../shell/local-download';
+import { shoppingProgress } from './recipe-shopping-totals';
 import { shoppingBlob, type Dish } from './recipe-shopping';
 
 type List = {
@@ -183,6 +184,7 @@ function ShoppingDeparture({ dishes, choosing, locale }: { dishes: Dish[]; choos
     setChecking(false);
     setNotice(m.recipe_leave_wrong({}, o));
   }
+  const { done, total } = shoppingProgress(dishes);
   const action = 'ui-control h-auto min-h-11 whitespace-normal';
   return (
     <AlertDialog
@@ -193,13 +195,19 @@ function ShoppingDeparture({ dishes, choosing, locale }: { dishes: Dish[]; choos
     >
       {decision && (
         <AlertDialogContent
+          className="max-h-[calc(100dvh-2rem)] overflow-y-auto [overflow-wrap:anywhere]"
           initialFocus={stay}
           finalFocus={() => (!leaving.current && decision.opener?.isConnected ? decision.opener : false)}
         >
           <AlertDialogHeader>
             <AlertDialogTitle>{m.recipe_leave_title({}, o)}</AlertDialogTitle>
+            {total > 0 && (
+              <p className="text-sm font-medium tabular-nums">
+                {m.recipe_shop_title({}, o)} ({dishes.length}) · {m.recipe_cook_progress({ done, total }, o)}
+              </p>
+            )}
             <AlertDialogDescription>
-              {choosing ? m.recipe_leave_choices({}, o) : m.recipe_leave_info({ count: dishes.length }, o)}
+              {choosing ? m.recipe_leave_choices({}, o) : m.recipe_leave_info({}, o)}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {!choosing && (
@@ -223,8 +231,10 @@ function ShoppingDeparture({ dishes, choosing, locale }: { dishes: Dish[]; choos
                   type="button"
                   className={action}
                   variant="outline"
-                  disabled={checking}
-                  onClick={() => file.current?.click()}
+                  aria-disabled={checking}
+                  onClick={() => {
+                    if (!checking) file.current?.click();
+                  }}
                 >
                   {m.recipe_leave_verify({}, o)}
                 </Button>

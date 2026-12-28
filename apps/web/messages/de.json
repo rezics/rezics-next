@@ -16067,7 +16067,7 @@
   "recipe_import_stale": "Deine Liste hat sich geändert. Öffne die Datei zum Vergleich erneut.",
   "recipe_import_apply": "Auswahl übernehmen",
   "recipe_leave_title": "Einkaufsliste verlassen?",
-  "recipe_leave_info": "Beim Verlassen gehen die Änderungen an deiner Liste mit {count} Gerichten verloren. Speichere shopping.json und wähle die Datei zur Prüfung aus. Der Kochfortschritt ist separat.",
+  "recipe_leave_info": "Beim Verlassen gehen deine Änderungen an der Einkaufsliste verloren. Speichere shopping.json und wähle diese Datei aus, um fortzufahren. Der Kochfortschritt ist separat.",
   "recipe_leave_choices": "Deine Auswahl ist noch offen. Bleibe hier und übernimm sie vor dem Speichern. Beim Verlassen gehen die Auswahl und alle Änderungen an der Liste verloren.",
   "recipe_leave_verify": "Datei prüfen und verlassen",
   "recipe_leave_requested": "Download angefordert. Wähle die erhaltene Kopie zur Prüfung aus.",

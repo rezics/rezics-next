@@ -16067,7 +16067,7 @@
   "recipe_import_stale": "清單已變更。請重新開啟檔案進行比較。",
   "recipe_import_apply": "套用所選內容",
   "recipe_leave_title": "離開購物清單？",
-  "recipe_leave_info": "離開會遺失這份含 {count} 道菜的清單的變更。請儲存 shopping.json，再選取該檔案核對後繼續。烹飪進度另行記錄。",
+  "recipe_leave_info": "離開會遺失購物清單的變更。請儲存 shopping.json，再選取該檔案繼續。烹飪進度另行記錄。",
   "recipe_leave_choices": "購物選項尚未套用。請留在此處，先套用再儲存。離開會遺失這些選項與清單的變更。",
   "recipe_leave_verify": "核對檔案並離開",
   "recipe_leave_requested": "已要求下載。請選取收到的檔案進行核對。",

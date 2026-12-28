@@ -17,6 +17,13 @@ export function shoppingGroups(dishes: Dish[]) {
   return groups;
 }
 
+export function shoppingProgress(dishes: Dish[]) {
+  const groups = shoppingGroups(dishes);
+  const rest = dishes.flatMap((item) => item.lines.filter((row) => !row.group));
+  const lines = [...rest, ...Array.from(groups.values(), (members) => members[0]!.row)];
+  return { groups, rest, done: lines.filter((row) => row.bought).length, total: lines.length };
+}
+
 export function totalAmount(members: Contribution[]) {
   if (members.length < 2) return;
   const unit = exactUnit(members[0]!.row);

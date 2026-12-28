@@ -16067,7 +16067,7 @@
   "recipe_import_stale": "Votre liste a changé. Rouvrez le fichier pour comparer.",
   "recipe_import_apply": "Appliquer la sélection",
   "recipe_leave_title": "Quitter la liste de courses ?",
-  "recipe_leave_info": "Vous perdrez vos modifications sur cette liste de {count} plats. Enregistrez shopping.json, puis sélectionnez ce fichier pour le vérifier et continuer. La progression en cuisine est indépendante.",
+  "recipe_leave_info": "En quittant, vous perdrez vos modifications. Enregistrez shopping.json et sélectionnez ce fichier pour continuer. La progression en cuisine est indépendante.",
   "recipe_leave_choices": "Des choix restent à appliquer. Restez ici et appliquez-les avant d’enregistrer. En quittant, vous perdrez ces choix et les modifications de la liste.",
   "recipe_leave_verify": "Vérifier le fichier et quitter",
   "recipe_leave_requested": "Téléchargement demandé. Sélectionnez la copie reçue pour la vérifier.",

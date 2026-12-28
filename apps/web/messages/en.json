@@ -16067,7 +16067,7 @@
   "recipe_import_stale": "Your list changed. Open the file again to compare it.",
   "recipe_import_apply": "Apply selection",
   "recipe_leave_title": "Leave this shopping list?",
-  "recipe_leave_info": "Your shopping changes will be lost (dishes: {count}). Save shopping.json, then choose that file to check it and continue. Cooking progress is separate.",
+  "recipe_leave_info": "Leaving clears your shopping changes. Save shopping.json and choose that file to continue. Cooking progress is separate.",
   "recipe_leave_choices": "Your shopping choices are still open. Stay and apply them before saving. Leaving discards these choices and any changes to the list.",
   "recipe_leave_verify": "Verify file and leave",
   "recipe_leave_requested": "Download requested. Choose the copy you received to verify it.",
