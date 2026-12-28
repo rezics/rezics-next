@@ -36,6 +36,35 @@ may see your entries. A view hides rows on screen only. A full backup keeps all 
 For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
 Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
 
+## Hand over the second meeting
+
+A substitute host needs the new date and two stopping points. A private
+question in **Finding** should stay with the first host. This example needs
+only a temporary table. The [group trial](../../docs/research/product-visits/opportunitytrials.md#change-the-date-and-the-host)
+also checks the actual copies and permissions.
+
+1. Open [Club](club.research-table.json). Choose **Import rows → Choose CSV file**.
+   Use the [two meetings](club.csv), check the seven column assignments and
+   choose **Preview → Add records**. The first meeting ended with the last train
+   leaving in chapter 4 of Blue and chapter 6 of Gold.
+2. For the second meeting the bell rings twice at the end of Blue chapter 5.
+   In Gold the bell rings on page 67 of chapter 7 and the next scene starts
+   on page 68. The meeting moves to 21 March. **Before sharing** finds only #4.
+   Set **Stop after** to `Page 67 · The bell rings twice` and **Meeting day** to
+   `2027-03-21`. Apply the edit. The view is empty. Is it safe to announce?
+3. In **Next meetings**, check #3. Blue still says 14 March. Set it to 21 March.
+   Check that both earlier rows still say 7 March. A missing-field filter cannot
+   find a date that looks complete but disagrees with another edition.
+4. Check #3 and #4 and choose [Export CSV](../../docs/knowledge/research-table.md#send-selected-columns).
+   Keep Title, remove Year and add Source or page, Meeting day, Edition and
+   Stop after. **Preview CSV** should show two rows and five columns.
+   Check the downloaded file for the string `Private`. It should be absent.
+   A full table file includes those questions.
+
+Give the substitute just those two lines. Ask when to meet and whether page 68
+belongs in this week's reading. Check any group calendar separately. A change in
+this table cannot update an earlier invitation.
+
 ## Check an illustration delivery
 
 Mira and Nao each need six expressions. Both lists have twelve lines of data.

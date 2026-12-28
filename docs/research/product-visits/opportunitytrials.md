@@ -54,7 +54,10 @@ if it never warrants a subscription.
 One club reads Blue through chapter 4 and Gold through chapter 6. A second stop falls halfway
 through a chapter in Gold. Use the same final scene in both editions as the answer key.
 Compare a pinned message and [ReadNext](https://www.readnextguide.com/tools/book-club-edition-planner/)
-with the [club table](../../../examples/opportunities/club.research-table.json).
+with the [club table handoff](../../../examples/opportunities/README.md#hand-over-the-second-meeting).
+In the local example I changed Gold first. **Before sharing** was empty while
+Blue still showed the old date. Checking both rows caught the mismatch. The
+download with five selected columns left both private questions out.
 
 1. A host checks the indexed pair, copies the [club assignment](../../products/personal/collections.md#plan-a-reading-club)
    and adds the page or section inside Gold by hand. Keep the private question off the shared line.
