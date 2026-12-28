@@ -1461,7 +1461,14 @@
         "services/kernel/src/semantic/account-erasure-source.ts",
         "services/kernel/src/semantic/scope-leaf-evidence.ts",
         "services/kernel/src/semantic/library-observation.ts",
-        "services/kernel/src/semantic/identity-public-output-capture.ts"
+        "services/kernel/src/semantic/identity-public-output-capture.ts",
+        "services/kernel/src/semantic/identity-epoch-mapping-follow.ts",
+        "services/kernel/src/semantic/identity-pending-library-source.ts",
+        "services/kernel/src/semantic/identity-pending-library-mapping.ts",
+        "services/kernel/src/semantic/identity-scope-committed-receipt.ts",
+        "services/kernel/src/semantic/identity-public-output-work.ts",
+        "services/kernel/src/semantic/title-sort-key.ts",
+        "services/kernel/src/semantic/private-catalogue-range.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -2405,7 +2412,8 @@
         "progress",
         "web-search-contract",
         "web-saved-query-presentation",
-        "geo-contract"
+        "geo-contract",
+        "web-account-reference"
       ],
       "capabilities": ["library-pages"]
     },
@@ -2645,6 +2653,41 @@
       "capabilities": ["search-pages"]
     },
     {
+      "id": "web-account-reference",
+      "kind": "contract",
+      "owner": "accounts",
+      "paths": ["apps/web/src/accounts/reference.ts", "apps/web/src/accounts/public-profile/handle.ts"],
+      "publicEntries": ["apps/web/src/accounts/reference.ts", "apps/web/src/accounts/public-profile/handle.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
+      "id": "web-publishing-references",
+      "kind": "UI/transport library",
+      "owner": "accounts",
+      "paths": [
+        "apps/web/src/accounts/publishing/contract.ts",
+        "apps/web/src/accounts/publishing/pairing.ts",
+        "apps/web/src/accounts/publishing/saved.ts"
+      ],
+      "publicEntries": [
+        "apps/web/src/accounts/publishing/contract.ts",
+        "apps/web/src/accounts/publishing/pairing.ts",
+        "apps/web/src/accounts/publishing/saved.ts"
+      ],
+      "allowedDependencies": ["client", "composition", "web-account-reference"],
+      "capabilities": []
+    },
+    {
+      "id": "web-account-confirmation",
+      "kind": "UI/transport library",
+      "owner": "accounts",
+      "paths": ["apps/web/src/accounts/confirmation-dialog.tsx"],
+      "publicEntries": ["apps/web/src/accounts/confirmation-dialog.tsx"],
+      "allowedDependencies": ["ui"],
+      "capabilities": []
+    },
+    {
       "id": "web-accounts",
       "kind": "UI/transport library",
       "owner": "accounts",
@@ -2662,7 +2705,18 @@
         "apps/web/src/accounts/public-profile/realm-windows/route.tsx",
         "apps/web/src/accounts/management/window-route.tsx",
         "apps/web/src/accounts/identity-lookup.ts",
-        "apps/web/src/accounts/profile-editor/request.ts"
+        "apps/web/src/accounts/profile-editor/request.ts",
+        "apps/web/src/account-verification/deadline.ts",
+        "apps/web/src/account-verification/links.ts",
+        "apps/web/src/accounts/account-choice.ts",
+        "apps/web/src/accounts/intervention-identity.tsx",
+        "apps/web/src/accounts/lifecycle-controls/status.ts",
+        "apps/web/src/accounts/preview/account-preview.tsx",
+        "apps/web/src/accounts/publishing/browser.ts",
+        "apps/web/src/accounts/publishing/summary.tsx",
+        "apps/web/src/accounts/resource-access/permission-presentation.ts",
+        "apps/web/src/accounts/resource-access/session-page.tsx",
+        "apps/web/src/accounts/staff-navigation/links.tsx"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -2674,9 +2728,21 @@
         "web-content",
         "web-library",
         "web-performance",
-        "web-search"
+        "web-search",
+        "web-account-reference",
+        "web-publishing-references",
+        "web-account-confirmation",
+        "web-performance-verification-contract"
       ],
-      "capabilities": ["account-pages"]
+      "capabilities": ["account-pages"],
+      "excludes": [
+        "apps/web/src/accounts/reference.ts",
+        "apps/web/src/accounts/public-profile/handle.ts",
+        "apps/web/src/accounts/publishing/contract.ts",
+        "apps/web/src/accounts/publishing/pairing.ts",
+        "apps/web/src/accounts/publishing/saved.ts",
+        "apps/web/src/accounts/confirmation-dialog.tsx"
+      ]
     },
     {
       "id": "web-performance-verification-contract",
@@ -2751,7 +2817,8 @@
         "apps/web/src/inbox/adapters/presentation.tsx",
         "apps/web/src/settings/actions.ts",
         "apps/web/src/settings/reading-preferences.ts",
-        "apps/web/src/settings/managed-read-deadline.ts"
+        "apps/web/src/settings/managed-read-deadline.ts",
+        "apps/web/src/settings/verification-evidence.tsx"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -2765,7 +2832,9 @@
         "web-library",
         "web-performance-verification-application",
         "web-performance-verification-contract",
-        "web-performance-verification-core"
+        "web-performance-verification-core",
+        "web-account-confirmation",
+        "web-publishing-references"
       ],
       "capabilities": ["account-settings"]
     },
@@ -2912,7 +2981,9 @@
         "web-accounts",
         "web-app",
         "web-library",
-        "web-search"
+        "web-search",
+        "web-account-reference",
+        "web-publishing-references"
       ],
       "capabilities": ["content-pages"]
     },
@@ -3394,7 +3465,10 @@
         "apps/web/src/subject/preview-lookup.ts",
         "apps/web/src/templates/api.ts",
         "apps/web/src/templates/address.ts",
-        "apps/web/src/templates/insert-launch.tsx"
+        "apps/web/src/templates/insert-launch.tsx",
+        "apps/web/src/staff/address.ts",
+        "apps/web/src/staff/workspace.tsx",
+        "apps/web/src/platform/exposure/groups.ts"
       ],
       "allowedDependencies": [
         "account-sync",
@@ -3432,7 +3506,9 @@
         "conversation-export",
         "geo-contract",
         "launcher-contract",
-        "reader"
+        "reader",
+        "web-account-reference",
+        "web-publishing-references"
       ],
       "capabilities": ["web-interface"]
     },
