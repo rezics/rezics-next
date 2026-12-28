@@ -34,7 +34,7 @@ account nor its bookmark ID addresses a write. Recipient account erasure removes
 The [export](../../services/kernel/src/library/passage-notebook.ts) retains the reading-progress
 gate and owner scopes. Each file uses version `1` of `https://rezics.com/formats/passage-notebook`
 and holds up to 128 rows within 512 KiB of compact UTF-8 JSON. The
-[canonical Library archive](export.md) keeps its separate 23 sections.
+[canonical Library archive](export.md) keeps its separate section inventory.
 
 `GET /v1/libraryPassageNotebook` returns `notebook` and `nextCursor`. Save only `notebook`.
 Pass the returned cursor unchanged as `cursor` for the next file until it is null. The

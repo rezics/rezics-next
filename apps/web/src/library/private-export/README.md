@@ -4,7 +4,7 @@ Web owns the signed-in `/library/export` visit, separately from public Collectio
 import writers. Commerce owns the capture, its source fence, authorization, expiry, limits and native record
 meanings. The [native contract](../../../../../docs/library/export.md) is authoritative for those details.
 
-Decision: exports use one canonical v1 model with the full 22-section owner-fact inventory,
+Decision: exports use one canonical v1 model with the full [owner-fact inventory](../../../../../docs/library/export.md#canonical-inventory-and-omissions),
 `private-library-owner-facts-v1` coverage and row/record-byte totals for every section. Journals retain
 `assessment: {meaningRevision: 1, units}` with units from 0 through 20 or `null`.
 
@@ -18,6 +18,7 @@ The inventory includes annotations, provenance, journals, VNDB upload/evidence, 
 `hostedReading` retains exact target Post and revision IDs, digest and optional nullable `bodyLanguage` as owner evidence. Recovery requires its own authority.
 `fic` contains each private Fic record, including the owner's notes, links and reading history.
 Post IDs confer no access. Protected group text and its attribution stay outside the file.
+`readingFeedback` keeps private and shared answers with their original sharing choice. Recovery never republishes them.
 Web keeps native record fields and meanings intact, including absent, null, invalid and zero provider values.
 
 - In the completed private capture's row preview, the current owner can select note rows and download a separate

@@ -8,6 +8,7 @@ import {
   type ArchiveValidationCode,
 } from '../../src/library/library-archive.ts';
 import { exportSections, libraryExportManifest } from '../../src/library/library-export-format.ts';
+import { newId } from '../../src/route/route.ts';
 
 const first = randomUUID(),
   second = randomUUID(),
@@ -311,6 +312,31 @@ test('hosted checkpoint evidence keeps default or selected body language beside 
   refuses(archive([{ ...manuscript, target_document_id: first }]), 'invalid_record');
   refuses(archive([{ ...checkpoint, bodyLanguage: 'en-us' }]), 'invalid_record');
   refuses(archive([{ ...checkpoint, target_sha256: 'other-body' }]), 'invalid_record');
+});
+
+test('reading feedback keeps unknown and explicit absence distinct and rejects invalid declarations', () => {
+  const item = {
+    section: 'readingFeedback' as const,
+    subjectId: newId(8),
+    revision: newId(9),
+    feedback: { pace: 'fast' },
+    shared: false,
+  };
+  const declaration = {
+    ...item,
+    subjectId: newId(8),
+    revision: newId(9),
+    feedback: { warnings: [] },
+    shared: true,
+    creatorCreditId: newId(8),
+  };
+  const rows = [item, declaration];
+  expect(decode(archive(rows)).records).toEqual(rows);
+  refuses(archive([item, { ...item, revision: newId(9) }]), 'duplicate_record');
+  refuses(archive([{ ...declaration, shared: false }]), 'invalid_record');
+  refuses(archive([{ ...declaration, feedback: item.feedback }]), 'invalid_record');
+  const warnings = ['mention', 'graphic'].map((intensity) => ({ warning: 'violence', intensity }));
+  refuses(archive([{ ...item, feedback: { warnings } }]), 'invalid_record');
 });
 
 test('raw upload, nesting, rows and record bytes are bounded before native admission', () => {

@@ -100,6 +100,7 @@ export {
   createHostedReadingReads,
   readHostedReadingExportPage,
 } from '../hosted-reading.ts';
+export { readingSignalsRoutes } from '../reading-signals-routes.ts';
 export { ficRoutes } from '../fic-routes.ts';
 export { hostedReadingRoutes } from '../hosted-reading-routes.ts';
 export { bindHostedReadingPort, requireHostedReadingPort } from '../hosted-reading-bind.ts';

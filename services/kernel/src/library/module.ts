@@ -111,6 +111,8 @@ export {
   validateHostedReadingClear,
   validateHostedReadingSave,
 } from './hosted-reading.ts';
+export { readReadingSignals } from './reading-signals.ts';
+export { readingSignalsRoutes } from './reading-signals-routes.ts';
 export { ficRoutes } from './fic-routes.ts';
 export { hostedReadingRoutes } from './hosted-reading-routes.ts';
 export { bindHostedReadingPort, requireHostedReadingPort } from './hosted-reading-bind.ts';

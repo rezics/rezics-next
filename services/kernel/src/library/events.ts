@@ -26,6 +26,16 @@ function memberChangedEvent() {
 
 /** Closed library events. Private updates identify the changed item without exposing its state. Collection events carry the collection id; a member fact carries its occurrence and native target. */
 export const LIBRARY_EVENTS = {
+  'com.rezics.library.reading-feedback.changed.v1': Type.Object({}, { additionalProperties: false }),
+  'com.rezics.library.reading-totals.changed.v1': Type.Object(
+    { subjectId: id, partition: Type.Integer({ minimum: 0, maximum: 4095 }) },
+    { additionalProperties: false },
+  ),
+  'com.rezics.library.reading-totals.applied.v1': Type.Object({ subjectId: id }, { additionalProperties: false }),
+  'com.rezics.library.reading-declaration.changed.v1': Type.Object(
+    { subjectId: id, revision: id },
+    { additionalProperties: false },
+  ),
   'com.rezics.library.bangumi.changed.v1': Type.Object(
     { operation: Type.String({ minLength: 1, maxLength: 32 }) },
     { additionalProperties: false },

@@ -37,6 +37,7 @@ export const EXPORT_SECTIONS = [
   'anilistEvidence',
   'hostedReading',
   'fic',
+  'readingFeedback',
 ] as const;
 export type ExportSection = (typeof EXPORT_SECTIONS)[number];
 export type ExportState = 'collecting' | 'ready' | 'stale' | 'cancelled' | 'expired' | 'limit';

@@ -199,6 +199,10 @@ example covers only the first change of authority.
 
 ### Progress, diaries and reading
 
+- [Book and edition feedback](../../apps/web/src/stories/subjects/literary-works/reading-signals.stories.tsx)
+  `#Book` `#Edition` `#ChangedElsewhere` `#Author`. Save privately, share, revise and remove an answer.
+  Compare unanswered warnings, explicit absence and reader reports with a verified declaration.
+  [Owner and erasure acceptance](../../services/kernel/test/library/erasure-owned-graph.test.ts) exercises isolation and withdrawal.
 - [Continue reader](../../apps/web/src/stories/library/continue/continue-reader.stories.tsx)
   `#RegionNavigation` `#DestinationNavigation` `#UnavailableRecovery`
 - [Library continue patterns](../../apps/web/src/stories/library/continue/library-continue-patterns.stories.tsx)

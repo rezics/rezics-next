@@ -2,9 +2,12 @@ import { isCollectionTarget, type CollectionTarget } from '@rezics/operations/re
 import { memoizedValue } from '../memoized.ts';
 import type { PoolClient } from 'pg';
 import type { FicItem } from '@rezics/operations/fic';
+import type { OwnReadingFeedback } from '@rezics/operations/reading-signals';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { presentFic } from './fic.ts';
 import ficExport from './fic-export.sql';
+import { presentReadingFeedback } from './reading-feedback.ts';
+import readingFeedbackExport from './reading-feedback-export.sql';
 import { readHostedReadingExportPage } from './hosted-reading.ts';
 import { exportSections, LIBRARY_EXPORT_LIMITS, type LibraryExportSection } from './library-export-format.ts';
 export { exportSections } from './library-export-format.ts';
@@ -36,6 +39,7 @@ type ExistingExportRecord = Record<string, unknown> & {
     | 'anilistUploads'
     | 'anilistEvidence'
     | 'fic'
+    | 'readingFeedback'
     | 'hostedReading'
   >;
 };
@@ -121,6 +125,7 @@ export type ExportRecord =
   | JournalExportRecord
   | ProviderExportRecord
   | ({ section: 'fic' } & FicItem)
+  | ({ section: 'readingFeedback' } & OwnReadingFeedback)
   | HostedReadingExportRecord;
 type SourceRow = Record<string, unknown> & { key: string };
 export type ExportSeek = {
@@ -308,6 +313,14 @@ export async function readExportSourcePage(
       limit: fetchRows,
     });
     rows = page.map((row) => ({ value: { key: row.id, ...presentFic(row) } }));
+  } else if (section === 'readingFeedback') {
+    const page = await nativeSourceQuery(client, readingFeedbackExport, {
+      route,
+      account_id: accountId,
+      after_id: seek.after || ZERO,
+      limit: fetchRows,
+    });
+    rows = page.map((row) => ({ value: { key: row.subject_id, ...presentReadingFeedback(row) } }));
   } else if (section === 'hostedReading') {
     rows = (await readHostedReadingExportPage(client, route, accountId, seek.after || ZERO, FETCH_ROWS())).map(
       (value) => ({ value }),
@@ -521,7 +534,8 @@ export async function readExportSourcePage(
       Object.hasOwn(queries(), section) ||
       section === 'journals' ||
       section === 'hostedReading' ||
-      section === 'fic'
+      section === 'fic' ||
+      section === 'readingFeedback'
     ) {
       seek.section++;
       seek.after = '';

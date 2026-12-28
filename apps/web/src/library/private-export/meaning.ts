@@ -1,8 +1,11 @@
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { signalCopy } from '../reading-signals/copy';
 import type { ExportFailureKind, ExportSection, ExportState } from './contract';
 
 export function exportSectionLabel(section: string): string {
   if (section === 'fic') return 'REZICS Fic';
+  if (section === 'readingFeedback') return signalCopy[getLocale()].add;
   if (section === 'entries') return m.library_export_section_entries();
   if (section === 'labels') return m.library_export_section_labels();
   if (section === 'assignments') return m.library_export_section_assignments();
@@ -76,6 +79,8 @@ export function exportSectionName(section: ExportSection): string {
       return m.library_export_name_hosted();
     case 'fic':
       return 'REZICS Fic';
+    case 'readingFeedback':
+      return signalCopy[getLocale()].add;
     case 'journals':
       return m.library_export_name_journals();
     case 'bangumiUploads':

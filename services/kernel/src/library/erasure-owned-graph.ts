@@ -22,6 +22,7 @@ import collectionHistory from './erasure-owned-collection-history.sql';
 import { purgeTerminalCollectionPage } from './collection-retention.ts';
 import { retireNativeCollectionCapturePage } from './native-source-custody.ts';
 import nativeCapture from './erasure-owned-native-source-capture.sql';
+import { purgeReadingFeedback } from './reading-feedback.ts';
 import nativeFences from './erasure-owned-native-source-fence.sql';
 import bulkTarget from './erasure-owned-bulk-target.sql';
 import { removeCopyArchivePage } from './copy-archive.ts';
@@ -91,6 +92,7 @@ export const OWNED_PHASES = [
   'passage_notebook_import',
   'collection_reading_choice',
   'fic',
+  'reading_feedback',
 ] as const;
 function childQueries(): {
   units: typeof units;
@@ -130,6 +132,7 @@ type Kind =
   | 'collection_archive_recovery'
   | 'library_archive_merge'
   | 'progress_discovery_generation'
+  | 'reading_feedback'
   | 'yearly_completion_goals';
 function isOwnedQueryKind(kind: Kind): kind is keyof ReturnType<typeof ownedQueries> {
   return Object.hasOwn(ownedQueries(), kind);
@@ -217,6 +220,31 @@ export async function purgeOwnedGraphPage(
     },
     async (tx): Promise<CommandResult<OwnedGraphPage>> => {
       const args = { route, account_id: accountId, after_id: after };
+      if (kind === 'reading_feedback') {
+        const page = await purgeReadingFeedback(tx, route, accountId);
+        // Deleting owner facts advances the native source fence. Clear it after the last page.
+        const removed = page.removed || (await nativeFences.run(tx, args)).length;
+        const value = {
+          kind,
+          removed,
+          parent: null,
+          retain: false,
+          blocked: false,
+          hasMore: page.removed > 0 || removed >= 98,
+        };
+        if (!removed) return noEffect(value);
+        return {
+          value,
+          events: [
+            ...page.events,
+            {
+              type: 'com.rezics.library.account-graph.purged.v1',
+              subject: accountId,
+              data: { accountId, kind, removed },
+            },
+          ],
+        };
+      }
       if (kind === 'copy_archive') {
         const root = (
           await tx.query<{ upload_id: string }>(

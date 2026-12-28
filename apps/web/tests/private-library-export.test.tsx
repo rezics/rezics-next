@@ -777,7 +777,7 @@ test('mixed captures and section totals refuse the final artifact', async () => 
   expect(terminalSnap.hasArtifact).toBe(false);
 });
 
-test('canonical export includes private Fic sessions and rejects superseded coverage', () => {
+test('canonical export includes private Fic sessions and reading feedback and rejects superseded coverage', () => {
   const producer = exportRecording();
   expect(producer.status.sections).toEqual([...EXPORT_SECTIONS]);
   const final = producer.pages.at(-1)!.manifest!;
@@ -785,6 +785,10 @@ test('canonical export includes private Fic sessions and rejects superseded cove
   expect(EXPORT_SECTIONS.slice(17, 21).map((section) => final.sectionTotals[section].rows)).toEqual([1, 2, 1, 1]);
   expect(final.sectionTotals.hostedReading.rows).toBe(1);
   expect(final.sectionTotals.fic.rows).toBe(1);
+  expect(final.sectionTotals.readingFeedback.rows).toBe(1);
+  expect(
+    producer.pages.flatMap((page) => page.records).find((record) => record.section === 'readingFeedback'),
+  ).toMatchObject({ feedback: { moods: ['lighthearted'], warnings: [] }, shared: false });
   expect(producer.pages.flatMap((page) => page.records).find((record) => record.section === 'fic')).toMatchObject({
     note: 'Read again in spring',
     warnings: [],

@@ -1,4 +1,5 @@
 import { EditionReadRetry, EditionReceipt } from './subject-entry-state-review/edition-result';
+import { ReadingFeedbackAction } from './reading-signals/action';
 import { audienceLabel } from './record-audience';
 import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { BookReadActionContext } from '../books/reader/book-read-action-context';
@@ -2402,6 +2403,9 @@ function SubjectLibrarySlotView({
             </Exposure>
           )}
         </div>
+      )}
+      {savedState?.role === 'dropped' && (subject.type === 'schema:Book' || subject.type === 'bf:Instance') && (
+        <ReadingFeedbackAction subjectId={subject.id} title={subject.label} />
       )}
       {result === 'conflict' && (
         <div role="alert" className="space-y-1 text-sm">

@@ -107,6 +107,8 @@ import { quotationSource, typeExtends } from '@rezics/definitions/contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { RelationDiscovery } from './relation-discovery';
 import { WorkAudienceStatus } from './work-audience';
+import { readingBylineProperty } from '@rezics/operations/reading-signals';
+import { ReadingSignalsPanel } from '../../library/reading-signals/panel';
 import { libraryProfile } from '../../library/profiles';
 import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } from './work-publication';
 import { BookRelatedWorks } from './book-related-works';
@@ -3082,6 +3084,42 @@ export function SubjectPage({
               ) : readingOverview ? (
                 <BookOverviewSections>
                   {editionRating}
+                  {bookOverview &&
+                    !framed &&
+                    read &&
+                    (read.subject.type === 'schema:Book' || read.subject.type === 'bf:Instance') && (
+                      <ReadingSignalsPanel
+                        key={read.subject.id}
+                        subjectId={read.subject.id}
+                        title={subjectPageTitle(page, locale)}
+                        edition={bookEdition}
+                        returnTo={
+                          currentAddress ||
+                          subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href
+                        }
+                        credits={
+                          realm
+                            ? []
+                            : (read.subject.statements['schema:author'] ?? []).flatMap((statement) => {
+                                if (
+                                  statement.rank === 'deprecated' ||
+                                  spoilerLevel(statement) > 0 ||
+                                  statement.value.type !== 'value' ||
+                                  typeof statement.value.content !== 'string' ||
+                                  !statement.qualifiers.every(
+                                    ({ property, value }) =>
+                                      value.type === 'value' &&
+                                      (readingBylineProperty(property.id) || property.id === 'rezics:spoilerLevel'),
+                                  )
+                                )
+                                  return [];
+                                const related = read.related[statement.value.content];
+                                const name = pageText(related?.labels, locale).text;
+                                return name ? [{ id: statement.id, name }] : [];
+                              })
+                        }
+                      />
+                    )}
                   {bookParts ? (
                     <>
                       {aboutArticle}

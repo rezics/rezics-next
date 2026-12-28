@@ -11,6 +11,7 @@ probe AS (
     EXISTS (SELECT 1 FROM library.bangumi_upload WHERE route=input.route AND account_id=input.account_id) AS bangumi_upload,
     EXISTS (SELECT 1 FROM library.diary_navigation WHERE route=input.route AND account_id=input.account_id) AS diary_navigation,
     EXISTS (SELECT 1 FROM library.collection_reading_choice WHERE route=input.route AND account_id=input.account_id) AS collection_reading_choice,
+    EXISTS (SELECT 1 FROM library.reading_feedback WHERE route=input.route AND account_id=input.account_id) AS reading_feedback,
     EXISTS (SELECT 1 FROM library.fic WHERE route=input.route AND account_id=input.account_id) AS fic,
     EXISTS (SELECT 1 FROM library.hosted_reading WHERE route=input.route AND account_id=input.account_id) AS hosted_reading,
     EXISTS (SELECT 1 FROM library.passage_bookmark_set WHERE route=input.route AND account_id=input.account_id) AS passage_bookmark_set,
@@ -77,6 +78,7 @@ FROM probe
 CROSS JOIN LATERAL (VALUES
   (diary_navigation, 'diary_navigation'::text),
   (fic, 'fic'::text),
+  (reading_feedback, 'reading_feedback'::text),
   (hosted_reading, 'hosted_reading'::text),
   (collection_reading_choice, 'collection_reading_choice'::text),
   (passage_bookmark_set, 'passage_bookmark_set'::text),

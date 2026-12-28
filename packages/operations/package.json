@@ -12,6 +12,7 @@
     "./paths": "./src/paths.ts",
     "./resource": "./src/resource.ts",
     "./fic": "./src/fic.ts",
+    "./reading-signals": "./src/reading-signals.ts",
     "./fic-source": "./src/fic-source.ts",
     "./fic-post": "./src/fic-post.ts"
   },

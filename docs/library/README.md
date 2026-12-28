@@ -14,6 +14,7 @@ decision below.
 | Decision | Owner and related contracts |
 | --- | --- |
 | What survives a change of state, edition identity or profile? | [Personal records and progress](records.md), [profile meaning](profile-consumers.md), [state history and recovery](entry-state-history.md) |
+| How can I record or share my experience of a book? | [Reader reports and verified author declarations](reading-signals.md) |
 | How can I keep a private recommendation without a catalogue match? | [Private Fic records](fic.md) |
 | Which work, edition or platform does someone hold? | [Copies, condition and personal assets](copies.md), [loans](loans.md), [Inventory](../inventory.md) |
 | What puts a work in Everything, a status list or Liked? | [Built-in membership](collections.md#built-in-membership), [labels](labels.md), [Liked](liked.md), [owner queries](owner-queries.md) |

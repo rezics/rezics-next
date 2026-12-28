@@ -6,6 +6,16 @@ Check every new private table, old generation, workflow key and materialized cop
 
 ## Retention inventory
 
+[Reading feedback](../../../../docs/library/reading-signals.md) retains only the current
+owner answer in `library.reading_feedback`. Replacement or deletion subtracts the old
+shared contribution in the owner transaction. [Erasure](reading-feedback-purge.sql)
+deletes up to 16 records in one page, issuing at most 16 counter updates and wakes,
+then drains the source fence. The owner probe includes this table. Counter rows hold
+versioned totals per Subject and source partition. A declaration pointer retains an
+opaque routed revision and delivery position. It discloses nothing without a current
+shared source and a verified author. Owner events omit answers. Delivery and shared
+receipt custody remain subject to the limits below.
+
 Each [private Fic record](../../../../docs/library/fic.md) lives in `library.fic` with its current
 reader-entered draft and version. The `library.fic_post` reverse lookup holds only IDs. Explicit
 deletion removes the parent and cascades to its references in one command. The replay result retains
