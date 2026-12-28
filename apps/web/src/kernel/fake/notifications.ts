@@ -156,7 +156,7 @@ function composeNotice(
           state: 'available' as const,
           threadId: item.threadId,
           postId: item.postId,
-          ...(item.kind === 'reply' && { place: { kind: 'global' as const } }),
+          ...((item.kind === 'reply' || item.kind === 'thread_watch') && { place: { kind: 'global' as const } }),
           ...(['answer_change', 'status_change', 'discussion_view'].includes(item.kind) && {
             place: {
               kind: 'realm' as const,
@@ -273,6 +273,37 @@ const largeInboxRows = Array.from(
     };
   },
 );
+
+// More than one mixed page precedes the watched replies. Two posts by the same
+// author land in the same second on page two of Unread → Watched replies.
+const watchRows = Array.from({ length: 45 }, (_, index): Parameters<typeof composeNotice>[0] => {
+  const kind = index < 21 ? (index % 2 ? 'reply' : 'mention') : 'thread_watch';
+  const post =
+    index === 41
+      ? recordedReply
+      : index === 42
+        ? recordedPosts.posts.find(
+            (candidate) => candidate.id !== recordedThread.thread.firstPost.id && candidate.id !== recordedReply.id,
+          )
+        : undefined;
+  return {
+    id: storyId(85_000 + index),
+    kind,
+    createdAt: new Date(
+      Date.UTC(2026, 10, 29, 15, 0, 0, 900) - (index === 42 ? 41 : index) * 60_000 - (index === 42 ? 100 : 0),
+    ).toISOString(),
+    unread: true,
+    summary: summaries[kind],
+    decisionId: null,
+    reportId: null,
+    actorId: post?.authorId ?? (index % 2 ? storyActor : recordedAccounts.accounts[0]!.id),
+    postId: post?.id ?? storyId(86_000 + index),
+    threadId: post?.threadId ?? storyId(87_000 + Math.floor(index / 2)),
+    threadTitle: post
+      ? recordedThread.thread.title
+      : largeInboxTopics[Math.floor(index / 2) % largeInboxTopics.length]!,
+  };
+});
 
 export const reportTitle = 'Page numbers missing in shared lists';
 const fixtureRows = {
@@ -424,12 +455,14 @@ const fixtureRows = {
 // Older than twelve pages of discussion activity, with both read states and distinct receipts.
 largeInboxRows.push(fixtureRows.mixed[1]!, fixtureRows.mixed[2]!);
 
-function currentInboxRows() {
+function currentInboxRows(fixture: string | null) {
+  if (fixture === 'reply-desk') return watchRows;
   return inboxVisit?.replyWithdrawn ? largeInboxRows.filter((row) => row.postId !== withdrawnReplyId) : largeInboxRows;
 }
 
 const originalReadStates = [
   ...largeInboxRows,
+  ...watchRows,
   fixtureRows.mixed[0]!,
   ...fixtureRows['thread-watch'],
   ...fixtureRows['discussion-alerts'],
@@ -456,6 +489,7 @@ const noticeDetail: FakeRoute = {
       ...fixtureRows['thread-watch'],
       ...fixtureRows['discussion-alerts'],
       ...largeInboxRows,
+      ...watchRows,
     ].find(({ id }) => id === match?.[2]);
     if (accountId && item) {
       if (inboxVisit?.replyWithdrawn && item.postId === withdrawnReplyId) return { status: 404, code: 'not_found' };
@@ -513,7 +547,8 @@ function seenAccessRows() {
 
 function fixtureUnreadCount(fixture: string | null) {
   if (!fixture) return;
-  if (fixture === 'large-inbox') return currentInboxRows().filter((row) => row.unread).length;
+  if (fixture === 'large-inbox' || fixture === 'reply-desk')
+    return currentInboxRows(fixture).filter((row) => row.unread).length;
   if (fixture === 'many') return 100;
   if (fixture === 'withheld-watch') return 2;
   const unread = (rows: readonly { unread: boolean }[]) => rows.filter((row) => row.unread).length;
@@ -560,10 +595,10 @@ const list: FakeRoute = {
     }
     const fixture = url.searchParams.get('fixture') ?? storyFixture(request);
     if (fixture === 'mixed') return listPage(request, mixedRows(), null);
-    if (fixture === 'large-inbox') {
+    if (fixture === 'large-inbox' || fixture === 'reply-desk') {
       const { selection, kind } = inboxPageSearch(Object.fromEntries(url.searchParams));
       const scope = kind ? `${selection}/${kind}` : selection;
-      const rows = currentInboxRows().filter(
+      const rows = currentInboxRows(fixture).filter(
         (row) => (!kind || row.kind === kind) && (selection === 'all' || row.unread),
       );
       const cursor = url.searchParams.get('cursor');
@@ -812,11 +847,13 @@ const seen: FakeRoute = {
     const fixture = storyFixture(request);
     if (
       fixture === 'large-inbox' ||
+      fixture === 'reply-desk' ||
       fixture === 'mixed' ||
       fixture === 'thread-watch' ||
       fixture === 'discussion-alerts'
     ) {
-      const rows = fixture === 'large-inbox' ? currentInboxRows() : fixtureRows[fixture];
+      const rows =
+        fixture === 'large-inbox' || fixture === 'reply-desk' ? currentInboxRows(fixture) : fixtureRows[fixture];
       const { through } = (await request.json()) as { through: string };
       const index = rows.findIndex((row) => row.id === through);
       if (index < 0) return { status: 404 };
@@ -878,6 +915,7 @@ const noticeSeen: FakeRoute = {
     const fixture = storyFixture(request);
     if (
       fixture === 'large-inbox' ||
+      fixture === 'reply-desk' ||
       fixture === 'mixed' ||
       fixture === 'discussion-alerts' ||
       fixture?.startsWith('report-') ||
@@ -888,8 +926,8 @@ const noticeSeen: FakeRoute = {
     ) {
       const path = new URL(request.url).pathname;
       const rows =
-        fixture === 'large-inbox'
-          ? currentInboxRows()
+        fixture === 'large-inbox' || fixture === 'reply-desk'
+          ? currentInboxRows(fixture)
           : fixture === 'discussion-alerts'
             ? fixtureRows[fixture]
             : fixture === 'mixed' || fixture?.startsWith('report-') || fixture === 'triage-journey'
@@ -980,7 +1018,10 @@ const discussionMute: FakeRoute[] = ['GET', 'PUT'].map((method) => ({
   story: async ({ request, match }) => {
     const fixture = storyFixture(request);
     if (
-      (fixture !== 'mixed' && fixture !== 'large-inbox' && fixture !== 'discussion-alerts') ||
+      (fixture !== 'mixed' &&
+        fixture !== 'large-inbox' &&
+        fixture !== 'reply-desk' &&
+        fixture !== 'discussion-alerts') ||
       match?.[1] !== recordedReply.threadId
     )
       return;

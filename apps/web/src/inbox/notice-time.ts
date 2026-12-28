@@ -32,7 +32,11 @@ export function repeatedNoticeTimes(items: readonly ResolvedNotice[], locale: st
   for (const notices of matching.values()) {
     if (notices.length < 2) continue;
     const replies = notices.filter(
-      (notice) => notice.kind === 'reply' && notice.target?.state === 'available' && notice.postId && notice.href,
+      (notice) =>
+        (notice.kind === 'reply' || notice.kind === 'thread_watch') &&
+        notice.target?.state === 'available' &&
+        notice.postId &&
+        notice.href,
     );
     const peers = identityPeers(
       replies,
