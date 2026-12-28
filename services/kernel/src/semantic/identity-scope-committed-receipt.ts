@@ -20,7 +20,7 @@ import { instrumentNativeCollectionWork, type NativeCollectionWork } from '../li
 import {
   currentCollectionKindInputAdmission,
   type CollectionKindPreparationLocator,
-} from '../library/collection-kind-work-admission.ts';
+} from '../library/collection-kind-admission.ts';
 import type { WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { identityScopeAddress } from './identity-scope-address.ts';

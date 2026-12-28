@@ -18,8 +18,8 @@ import { COLLECTION_KIND_INPUT_TERMS, invokeCollectionKindInput } from './collec
 import {
   currentCollectionKindInputAdmission,
   type CollectionKindPreparationLocator,
-  type CollectionKindWorkDefinition,
-} from './collection-kind-work-admission.ts';
+} from './collection-kind-admission.ts';
+import type { CollectionKindWorkDefinition } from './collection-kind-work-admission.ts';
 import readDefinition from './collection-kind-definition.sql';
 
 type Row = NonNullable<(typeof readDefinition)['~reylo']['element']>;
