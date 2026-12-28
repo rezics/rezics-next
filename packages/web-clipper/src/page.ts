@@ -33,7 +33,7 @@ export interface PageReading {
 export type PageResponse =
   | PageReading
   | { kind: 'picked'; selector: string; host: string }
-  | { kind: 'found' }
+  | { kind: 'found'; contextDiffers: boolean }
   | { kind: 'error'; message: string };
 
 /**
@@ -264,7 +264,7 @@ export async function visitPage(command: PageCommand, address: string): Promise<
       first.node.parentElement?.scrollIntoView({ block: 'center' });
       const rect = found.getBoundingClientRect();
       window.scrollBy({ top: rect.top - innerHeight / 3 });
-      return { kind: 'found' };
+      return { kind: 'found', contextDiffers: score === 0 && !!(prefix || suffix) };
     }
   }
 

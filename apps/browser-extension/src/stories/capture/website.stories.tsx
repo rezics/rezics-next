@@ -23,6 +23,18 @@ type Story = StoryObj<typeof meta>;
 
 export const WikipediaPassage: Story = { name: 'Clip a Wikipedia passage' };
 
+export const TwoGardens: Story = {
+  args: { visit: 'gardens' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Choose Find passage, then compare Surrounding text with the highlighted sentence. Which garden was saved?',
+      },
+    },
+  },
+};
+
 export const SiteTemplate: Story = {
   args: { visit: 'template' },
   parameters: {

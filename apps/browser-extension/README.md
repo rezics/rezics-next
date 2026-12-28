@@ -35,6 +35,9 @@ uses local IDs. In the [Web manager](../web/.storybook/README.md) open **REZICS 
   restrict hosts, inspect a failed registration or edit a draft.
 - **Website integration**. Select text, change templates, find quotes and compare editions on
   sample pages. Script examples use fixed SDK callbacks on the same article.
+  In [Two gardens](http://127.0.0.1:6011/?path=/story/website-integration-web-clipper--two-gardens),
+  choose **Find passage**. West Garden still closes at six. Open **Surrounding text** to check
+  which garden the reader saved.
 
 Reload resets fictional devices, tabs, files, connections and requests. Preview cannot grant Chrome access,
 send externally or run scripts. Connect uses English. Inbox actions, filters and Fic review also support

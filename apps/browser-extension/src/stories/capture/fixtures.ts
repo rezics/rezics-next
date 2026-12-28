@@ -18,6 +18,19 @@ export const wiki = {
 };
 export type Source = typeof wiki;
 
+export const gardens: Source = {
+  url: 'https://guide.example.org/walks',
+  site: 'Weekend walks',
+  title: 'Two gardens by the river',
+  author: 'Lina Reed',
+  published: '2026-05-15',
+  intro: 'East Garden now stays open later. Gates lock at eight. Use the orchard exit for the last tram.',
+  heading: 'West Garden',
+  passage: 'Gates lock at six.',
+  detail: 'Leave by the station exit to catch the ferry.',
+  closing: 'The footbridge between the gardens is open all summer.',
+};
+
 export const steam: Source = {
   url: 'https://store.steampowered.com/app/9316512/Tides/',
   site: 'Steam',
@@ -66,6 +79,24 @@ export function reading(source: Source): PageReading {
   const { title, site, author, published } = source;
   return { kind: 'reading', title, site, author, published, mode: 'citation', quote: null, parts: [], metadata: [] };
 }
+
+export const eastGarden: SavedClip = {
+  ...clip(
+    {
+      ...reading({ ...gardens, title: 'Riverside walks', published: '2026-05-10' }),
+      mode: 'selection',
+      quote: { exact: gardens.passage, prefix: 'East Garden', suffix: 'Use the orchard exit for the last tram.' },
+    },
+    gardens.url,
+    '2026-05-12T14:30:00Z',
+  ),
+  id: 'east-garden',
+  originalTitle: 'Riverside walks',
+  revision: 1,
+  subjectId: '',
+  note: '',
+  tags: '',
+};
 
 export const annotated: SavedClip = {
   ...clip(

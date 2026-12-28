@@ -458,12 +458,17 @@ export function Editor({
                     void run(async () => {
                       showRecovery(false);
                       try {
-                        await locate(value.url, value.quote!);
+                        const quote = value.quote!;
+                        const match = await locate(value.url, quote);
+                        if (!quote.prefix && !quote.suffix)
+                          return 'One match selected. No surrounding text was saved for comparison.';
+                        return match.contextDiffers
+                          ? 'One match selected. The surrounding text differs. Check the section.'
+                          : 'Passage selected in the current page.';
                       } catch (problem) {
                         showRecovery(true);
                         throw problem;
                       }
-                      return 'Passage selected in the current page.';
                     })
                   }
                 >
