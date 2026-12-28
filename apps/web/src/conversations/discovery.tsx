@@ -3,7 +3,7 @@ import { identityPeers } from '@rezics/ui/short-identifier';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowRight, FileUp, Search, LockKeyhole, MessageSquareText, Plus, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -14,7 +14,9 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/
 import { PageHeading } from '../shell/page-heading';
 import { readConversations, type Outcome, type Page, type Role } from './actions';
 import { readingHref, studioHref } from './addresses';
-import { DraftFinder, type DraftLookup } from './draft-finder';
+import { browserSessionOwner } from '../session/browser-state';
+import type { DraftPick } from './draft-comparison';
+import { DraftFinder, type DraftLookup, type DraftRetention } from './draft-finder';
 import { help, Read, row, SubjectLink, textLink, useSubjectLabels } from './common';
 
 export function newPosition(query = '') {
@@ -51,16 +53,30 @@ async function readWindow(scope: List, position: Position, signal: AbortSignal):
   }
 }
 
-export function Drafts({
-  accountId,
-  position,
-  remember,
-}: {
+type DraftProps = {
   accountId: string;
   position: Position;
   remember: (position: Position) => void;
-}) {
+};
+
+export function Drafts(props: DraftProps) {
+  const owner = useSyncExternalStore(
+    browserSessionOwner.subscribe,
+    browserSessionOwner.getSnapshot,
+    browserSessionOwner.getServerSnapshot,
+  );
+  return <PrivateDrafts key={owner.revision} {...props} />;
+}
+
+function PrivateDrafts({ accountId, position, remember }: DraftProps) {
+  // The first pick belongs to the mounted directory, outside the route's remembered position.
+  const [first, keep] = useState<DraftPick>();
   const label = m.conversation_workspace_find();
+  function filter(query: string) {
+    const next = newPosition(query);
+    if (first) next.lookup = { ids: [], phrase: position.lookup?.phrase ?? '' };
+    remember(next);
+  }
   const preset = useMemo(
     () => ({
       list: {
@@ -68,10 +84,10 @@ export function Drafts({
         label,
         scopeLabel: m.nav_drafts(),
         maxLength: 512,
-        onSubmit: (query: string) => remember(newPosition(query.trim())),
+        onSubmit: (query: string) => filter(query.trim()),
       },
     }),
-    [position.query, label, remember],
+    [position.query, position.lookup?.phrase, first, label, remember],
   );
   const inHeader = useRegisterHeaderSearchPreset(preset);
   return (
@@ -117,22 +133,30 @@ export function Drafts({
       {position.query && (
         <div className={row}>
           <bdi className="min-w-0 font-medium">{position.query}</bdi>
-          <Button type="button" size="sm" variant="ghost" onClick={() => remember(newPosition())}>
+          <Button type="button" size="sm" variant="ghost" onClick={() => filter('')}>
             <X aria-hidden />
             {m.header_search_clear()}
           </Button>
         </div>
       )}
-      <ConversationList key={position.query} scope={{ accountId }} position={position} remember={remember} />
+      <ConversationList
+        retention={{ first, keep }}
+        key={position.query}
+        scope={{ accountId }}
+        position={position}
+        remember={remember}
+      />
     </>
   );
 }
 
 function ConversationList({
+  retention,
   scope,
   position,
   remember,
 }: {
+  retention?: DraftRetention;
   scope: List;
   position: Position;
   remember: (position: Position) => void;
@@ -181,6 +205,7 @@ function ConversationList({
       >
         {(page) => (
           <Rows
+            retention={retention}
             page={page}
             accountId={'accountId' in scope ? scope.accountId : undefined}
             position={target}
@@ -199,6 +224,7 @@ function ConversationList({
   );
 }
 function Rows({
+  retention,
   page: { items, nextCursor },
   accountId,
   position,
@@ -206,6 +232,7 @@ function Rows({
   commit,
   rememberLookup,
 }: {
+  retention: DraftRetention | undefined;
   page: Page;
   accountId: string | undefined;
   position: Position;
@@ -278,8 +305,9 @@ function Rows({
           {m.conversation_lookup_title()}
         </Button>
       )}
-      {accountId && items.length > 0 && position.lookup ? (
+      {accountId && retention && (items.length > 0 || retention.first) && position.lookup ? (
         <DraftFinder
+          retention={retention}
           key={JSON.stringify(items.map((item) => [item.id, item.revisionId]))}
           items={items}
           accountId={accountId}
@@ -287,6 +315,7 @@ function Rows({
           peers={peers}
           remember={(lookup) => {
             restoreTrigger.current = !lookup;
+            if (!lookup) retention.keep(undefined);
             rememberLookup(lookup);
           }}
         />

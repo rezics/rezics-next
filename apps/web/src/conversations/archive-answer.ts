@@ -3,7 +3,7 @@ import { branchIds, type Conversation, type ConversationMessage } from '@rezics/
 import type { ArchiveFilter } from '@rezics/conversation-export';
 import type { Imported } from './archive.worker';
 
-export type PickedTurn = { index: number; turn: number };
+export type PickedTurn = { index: number; turn: number; side?: 'A' | 'B' };
 export type ArchivePick = PickedTurn &
   ArchiveFilter & {
     page: number;

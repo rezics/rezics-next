@@ -14,11 +14,16 @@ import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { browserSessionOwner, type BrowserSessionOwnerSnapshot } from '../session/browser-state';
 import { readDraft, type Failure } from './actions';
 import { archiveExcerpt, type ArchiveFocus } from './archive-occurrence';
-import { DraftChoices, choiceLabel, type DraftPick } from './draft-comparison';
+import { DraftChoices, RemoveChoice, choiceLabel, type DraftPick, type MatchExcerpt } from './draft-comparison';
 import { failure, field, help, Read, row } from './common';
 
 type Destination = { draftId: string; revisionId: string; focus: ArchiveFocus };
 export type DraftLookup = { phrase: string; ids: string[]; destination?: Destination };
+
+export type DraftRetention = {
+  first: DraftPick | undefined;
+  keep: (first: DraftPick | undefined) => void;
+};
 
 const limit = 3;
 
@@ -26,12 +31,14 @@ export function DraftFinder({
   items,
   accountId,
   lookup,
+  retention,
   peers,
   remember,
 }: {
   items: ConversationSummary[];
   accountId: string;
   lookup: DraftLookup;
+  retention: DraftRetention;
   peers: Map<string, readonly string[]>;
   remember: (next: DraftLookup | undefined) => void;
 }) {
@@ -84,6 +91,7 @@ export function DraftFinder({
             selected={selected}
             peers={peers}
             lookup={lookup}
+            retention={retention}
             open={open}
           />
         </>
@@ -95,6 +103,20 @@ export function DraftFinder({
             if (canSearch) submit(owner);
           }}
         >
+          {retention.first && (
+            <div className="grid min-w-0 justify-items-start gap-1 border-b pb-2">
+              <RemoveChoice
+                pick={retention.first}
+                remove={() => {
+                  retention.keep(undefined);
+                  area.current?.querySelector<HTMLInputElement>('input[type=search]')?.focus();
+                }}
+              />
+              <p className={help}>
+                <bdi>{retention.first.title}</bdi> · {m.conversation_lookup_kept()}
+              </p>
+            </div>
+          )}
           <p className={help}>{m.conversation_lookup_scope()}</p>
           <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex min-w-0 items-end gap-2 bg-background py-1">
             <label className={field + ' grow'}>
@@ -160,6 +182,7 @@ function DraftResults({
   selected,
   peers,
   lookup,
+  retention,
   open,
 }: {
   owner: BrowserSessionOwnerSnapshot;
@@ -168,9 +191,21 @@ function DraftResults({
   selected: ConversationSummary[];
   peers: Map<string, readonly string[]>;
   lookup: DraftLookup;
+  retention: DraftRetention;
   open: (destination: Destination) => void;
 }) {
-  const [picks, setPicks] = useState<DraftPick[]>([]);
+  const [picks, setPicks] = useState<DraftPick[]>(() => (retention.first ? [retention.first] : []));
+  const [search] = useState(() => Symbol());
+  const first = picks[0];
+  useLayoutEffect(() => retention.keep(first), [first, retention.keep]);
+  const [returned, restore] = useState<{ pick: DraftPick; excerpt: MatchExcerpt }>();
+  const [missing, alertMissing] = useState<Failure>();
+  const status = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!returned && !missing) return;
+    status.current?.focus({ preventScroll: true });
+    status.current?.scrollIntoView({ block: 'center' });
+  }, [returned, missing]);
   const [failed, setFailed] = useState(new Map<string, Failure>());
   const [positions, setPositions] = useState(new Map<string, Cursor>());
   function move(id: string, position: Cursor) {
@@ -183,9 +218,12 @@ function DraftResults({
     heading?.scrollIntoView({ block: 'center' });
   }
   function remove(pick: DraftPick) {
+    restore(undefined);
     setPicks((current) => current.filter((item) => item.draftId !== pick.draftId));
   }
   function choose(pick: DraftPick) {
+    restore(undefined);
+    alertMissing(undefined);
     const previous = picks.find((item) => item.draftId === pick.draftId);
     if (previous === pick) remove(pick);
     else if (previous) setPicks(picks.map((item) => (item === previous ? pick : item)));
@@ -196,11 +234,18 @@ function DraftResults({
       <DraftChoices
         owner={owner}
         accountId={accountId}
-        phrase={lookup.phrase}
-        picks={picks}
+        picks={
+          picks.length === 2 && picks[0]!.search !== picks[1]!.search
+            ? [
+                { ...picks[0]!, side: 'A' },
+                { ...picks[1]!, side: 'B' },
+              ]
+            : picks
+        }
         remove={(pick) => {
           remove(pick);
-          focus(pick.draftId);
+          if (selected.some((item) => item.id === pick.draftId)) focus(pick.draftId);
+          else focus(selected[0]!.id);
         }}
         invalidate={({ pick, reason }) => {
           remove(pick);
@@ -211,12 +256,55 @@ function DraftResults({
           });
           setFailed((current) => new Map(current).set(pick.draftId, reason));
         }}
-        returnTo={(pick) => {
+        returnTo={(pick, excerpt) => {
           const id = pick.draftId;
-          if (!failed.has(id)) move(id, { hit: pick.hit, occurrence: pick.occurrence });
-          focus(id);
+          const inGroup = selected.some((item) => item.id === id);
+          if (inGroup && (!excerpt || pick.search === search)) {
+            restore(undefined);
+            if (excerpt) move(id, { hit: pick.hit, occurrence: pick.occurrence });
+            focus(id);
+          } else if (excerpt) {
+            // Only the verified excerpt returns. Do not mount a fourth searched draft.
+            restore({ pick, excerpt });
+          } else alertMissing(failed.get(id) ?? 'unavailable');
         }}
       />
+      {(returned || missing) && (
+        <div ref={status} tabIndex={-1} className="grid min-w-0 justify-items-start gap-2 border-t py-3">
+          {returned ? (
+            <>
+              <h4 className="font-semibold">
+                <bdi>{returned.pick.title}</bdi> · {choiceLabel(returned.pick)}
+              </h4>
+              <bdi>
+                {returned.excerpt.before}
+                <strong>{returned.excerpt.match}</strong>
+                {returned.excerpt.after}
+              </bdi>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  open({
+                    draftId: returned.pick.draftId,
+                    revisionId: returned.pick.revisionId,
+                    focus: returned.pick.focus,
+                  })
+                }
+              >
+                <GitBranch aria-hidden />
+                {m.conversation_workspace_branch()} #{returned.pick.turn + 1}
+              </Button>
+            </>
+          ) : (
+            missing && (
+              <p role="alert">
+                {failure(missing)} {m.conversation_lookup_again()}
+              </p>
+            )
+          )}
+        </div>
+      )}
       {selected.map((item) => (
         <section key={item.id} data-result={item.id} className="grid min-w-0 gap-2 border-t py-3">
           <header className={row + ' justify-between'}>
@@ -250,10 +338,11 @@ function DraftResults({
                   draft={draft}
                   phrase={lookup.phrase}
                   position={positions.get(item.id)}
+                  search={search}
                   move={(position) => move(item.id, position)}
                   previous={lookup.destination}
                   number={items.indexOf(item)}
-                  choose={selected.length > 1 ? choose : undefined}
+                  choose={choose}
                   picks={picks}
                   open={open}
                 />
@@ -268,6 +357,7 @@ function DraftResults({
 
 function DraftMatches({
   position,
+  search,
   move,
   number,
   picks,
@@ -279,10 +369,11 @@ function DraftMatches({
   open,
 }: {
   position: Cursor | undefined;
+  search: symbol;
   move: (position: Cursor) => void;
   number: number;
   picks: DraftPick[];
-  choose: ((pick: DraftPick) => void) | undefined;
+  choose: (pick: DraftPick) => void;
   summary: ConversationSummary;
   draft: ConversationDraft;
   phrase: string;
@@ -327,10 +418,21 @@ function DraftMatches({
   const passage = { start: offsets[occurrence]!, length };
   const excerpt = archiveExcerpt(text, passage.start, length);
   const destination = { draftId: id, revisionId, focus: { id: message.id, passage } };
-  const pick = { ...destination, index: number, hit: index, turn, occurrence, total: offsets.length };
+  const pick = {
+    ...destination,
+    search,
+    phrase,
+    title: conversation.title,
+    index: number,
+    hit: index,
+    turn,
+    occurrence,
+    total: offsets.length,
+  };
   const previousPick = picks.find((item) => item.draftId === id);
   const selected =
-    previousPick?.revisionId === revisionId &&
+    previousPick?.phrase === phrase &&
+    previousPick.revisionId === revisionId &&
     previousPick.focus.id === message.id &&
     previousPick.focus.passage.start === passage.start;
   const label = selected
@@ -380,7 +482,7 @@ function DraftMatches({
           <GitBranch aria-hidden />
           {m.conversation_workspace_branch()} #{turn + 1}
         </Button>
-        {choose && (previousPick || picks.length < 2) && (
+        {(previousPick || picks.length < 2) && (
           <Button
             type="button"
             className="ui-control shrink"
