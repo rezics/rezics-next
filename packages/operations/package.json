@@ -9,10 +9,14 @@
     "./problem": "./src/problem.ts",
     "./entries": "./src/entries.ts",
     "./paths": "./src/paths.ts",
-    "./resource": "./src/resource.ts"
+    "./resource": "./src/resource.ts",
+    "./fic": "./src/fic.ts"
   },
   "scripts": {
     "check": "bun check --no-script -p tsconfig.json",
     "typecheck": "bun check --no-script -p tsconfig.json"
+  },
+  "dependencies": {
+    "typebox": "1.4.13"
   }
 }
