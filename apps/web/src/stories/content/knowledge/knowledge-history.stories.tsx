@@ -1,3 +1,4 @@
+import { parallelFixture, type ParallelScenario } from './parallel-writing-fixture';
 import { paragraphFixture, type RecoveryScenario } from './history-paragraph-fixture';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -54,6 +55,7 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   backlinks: 'available',
 };
 type Scenario =
+  | ParallelScenario
   | RecoveryScenario
   | 'Revisions'
   | 'MatchingRevisions'
@@ -234,6 +236,8 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
       }),
     },
   };
+  if (scenario === 'ParallelEdits' || scenario === 'ParallelRace' || scenario === 'ParallelLoss' || scenario === 'ParallelRetry')
+    return parallelFixture(fixture, original, scenario);
   return scenario === 'DraftFile' || scenario === 'LaterDraft' || scenario === 'DraftRace' || scenario === 'ParagraphRecovery' || scenario === 'ChangedHead' || scenario === 'InterruptedRecovery'
     ? paragraphFixture(fixture, original, scenario)
     : fixture;
@@ -249,7 +253,10 @@ function HistoryExample({ scenario }: { scenario: Scenario }) {
       return (
         <KnowledgePrivateAccessEntry
           address={{ kind: 'resume', notebookId, documentId }}
-          access={access}
+          access={scenario.startsWith('Parallel') ? {
+            ...access, collaborationRole: 'editor', createDocument: 'denied', createNotebook: 'denied',
+            listNotebooks: 'denied', publication: 'denied', history: 'unavailable', backlinks: 'denied',
+          } : access}
           locale={locale}
           operations={operations}
         />
@@ -261,7 +268,7 @@ function HistoryExample({ scenario }: { scenario: Scenario }) {
       routeTree: root.addChildren([route]),
       history: createMemoryHistory({ initialEntries: ['/visit'] }),
     });
-  }, [operations, locale]);
+  }, [operations, locale, scenario]);
   useEffect(() => () => client.clear(), [client]);
   return (
     <QueryClientProvider client={client}>
@@ -584,3 +591,8 @@ export const InterruptedRecovery: Story = { args: { scenario: 'InterruptedRecove
 export const DraftFile: Story = { args: { scenario: 'DraftFile' } };
 export const LaterDraft: Story = { args: { scenario: 'LaterDraft' } };
 export const DraftRace: Story = { args: { scenario: 'DraftRace' } };
+
+export const ParallelEdits: Story = { args: { scenario: 'ParallelEdits' } };
+export const ParallelRace: Story = { args: { scenario: 'ParallelRace' } };
+export const ParallelLoss: Story = { args: { scenario: 'ParallelLoss' } };
+export const ParallelRetry: Story = { args: { scenario: 'ParallelRetry' } };
