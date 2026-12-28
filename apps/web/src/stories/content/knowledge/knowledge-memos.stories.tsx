@@ -291,6 +291,50 @@ export const ConcurrentEdit: Story = {
   },
   render: screen('conflict'),
 };
+export const TaskDuet: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open Estuary survey. Check Call Robin under North bank, add the North tag and save. Another device checks the same words under South bank, adds South and pins the memo first. Review both calls before saving again.',
+      },
+    },
+  },
+  render: screen('task-duet'),
+};
+export const TaskRewritten: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Check Call Robin under North bank and save. Another device changes that task to Call Morgan and checks the South bank call. Compare the names before deciding which work is complete.',
+      },
+    },
+  },
+  render: screen('task-rewritten'),
+};
+export const TaskTags: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Add the North tag to Estuary survey without checking either task. Another device adds South first. Review the tags and open Saved revisions to see the unchanged writing.',
+      },
+    },
+  },
+  render: screen('task-tags'),
+};
+export const TaskRetry: Story = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Check Call Robin under North bank, add North and save. Another device completes the South bank call first. When you save again, it reopens that task and adds Follow-up. Review the latest state before the third save.',
+      },
+    },
+  },
+  render: screen('task-retry'),
+};
 export const TimelineUnavailable: Story = { render: screen('list-failed') };
 
 export const Archive: Story = {

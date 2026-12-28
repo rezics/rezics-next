@@ -1,6 +1,7 @@
 import {
   documentChecklist,
   documentText,
+  fromMarkdownWithTasks,
   fromPlainText,
   normalizeDocument,
   parseDocument,
@@ -214,6 +215,10 @@ function relationMemos(relations: MemoRelations) {
 
 type Scenario =
   | 'checklists'
+  | 'task-duet'
+  | 'task-rewritten'
+  | 'task-tags'
+  | 'task-retry'
   | 'relations'
   | 'relation-retry'
   | 'relation-changed'
@@ -233,6 +238,34 @@ type Scenario =
   | 'offline'
   | 'conflict'
   | 'list-failed';
+
+function taskConflict(mode: Scenario) {
+  if (mode !== 'task-duet' && mode !== 'task-rewritten' && mode !== 'task-tags' && mode !== 'task-retry') return;
+  const { body } = fromMarkdownWithTasks(
+    'Estuary survey\n\nNorth bank\n\n- [ ] Call Robin\n\nSouth bank\n\n- [ ] Call Robin',
+    'text',
+  );
+  const memo = entry(version(body, [], '2026-12-26T08:00:00.000Z'));
+  memo.tags = ['Estuary'];
+  const edits = mode === 'task-retry' ? ['task-duet', 'reopen'] : [mode];
+  function saveElsewhere() {
+    const edit = edits.shift();
+    if (!edit) return;
+    memo.tags = [...memo.tags, edit === 'reopen' ? 'Follow-up' : 'South'];
+    memo.versionId = crypto.randomUUID();
+    if (edit === 'task-tags') return;
+    memo.pinned = true;
+    const last = memo.revisions[0]!;
+    // Clone the saved document so even the renamed task keeps its original IDs.
+    const doc = structuredClone(last.body.doc);
+    const [north, south] = doc.content!.flatMap((block) => (block.type === 'taskList' ? block.content! : []));
+    south!.attrs!.checked = edit !== 'reopen';
+    if (edit === 'task-rewritten') north!.content![0]!.content = [{ type: 'text', text: 'Call Morgan' }];
+    memo.revisions.unshift(version(normalizeDocument({ ...last.body, doc }), last.subjectIds));
+  }
+  return { memo, saveElsewhere };
+}
+
 function setup(mode: Scenario) {
   const items =
     mode === 'find' || mode === 'tags'
@@ -359,6 +392,8 @@ function setup(mode: Scenario) {
   if (mode === 'relations' || mode === 'relation-retry' || mode === 'relation-changed')
     items.splice(0, items.length, ...relationMemos(relations));
   if (mode === 'checklists') items.splice(0, items.length, ...surveyMemos());
+  const survey = taskConflict(mode);
+  if (survey) items.splice(0, items.length, survey.memo);
   if (mode === 'tag-batch') {
     items.length = 0;
     const reports = [
@@ -405,6 +440,7 @@ function setup(mode: Scenario) {
   }
   return {
     items,
+    survey,
     relations,
     loseRelationReply: mode === 'relation-retry',
     changeSurvey: mode === 'relation-changed',
@@ -689,6 +725,17 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
       item.revisions.unshift(version(fromPlainText('A new reading from the other device.'), last.subjectIds));
       item.versionId = crypto.randomUUID();
     }
+    if (
+      visit.survey?.memo === item &&
+      request.method === 'PUT' &&
+      !action &&
+      !relation &&
+      input.link === undefined &&
+      !item.deletedAt &&
+      item.versionId === input.expectedVersionId &&
+      (input.body !== undefined || Array.isArray(input.tags) || typeof input.pinned === 'boolean')
+    )
+      visit.survey.saveElsewhere();
     if (item.versionId !== input.expectedVersionId) return stale;
     if (Boolean(item.deletedAt) !== (action === ':restore')) return missing;
     if (action === ':trash') item.deletedAt = new Date().toISOString();
