@@ -261,6 +261,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
 
   async function leaveTrail(request?: KnowledgeReadRequest, origin?: CitationOrigin) {
     setBusy(true);
+    if (origin) setNotice('');
     // Recheck both ends before changing the selection. A reference may have
     // disappeared even when both publications can still be read separately.
     const id = ++visit.current;
