@@ -7,7 +7,7 @@ import {
   type ReviewContextCandidate,
   type ReviewContextDependencies,
 } from '../content/review-context-eligibility.ts';
-import type { ReadContext } from '../content/model.ts';
+import type { ReadContext } from '../content/reads.ts';
 
 /** Native selection identity for the request bridge. This key alone grants no
  * population coverage, retention, budget or authority to a Source. */

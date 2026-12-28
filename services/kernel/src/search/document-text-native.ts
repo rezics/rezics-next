@@ -1,6 +1,6 @@
 import { readDocument, type DocumentReadDependencies, type DocumentView } from '../content/document-read.ts';
 import { MAX_DOCUMENT_BYTES } from '../content/document.ts';
-import type { ReadContext } from '../content/model.ts';
+import type { ReadContext } from '../content/reads.ts';
 import type { PageDocumentReference } from '@rezics/composition';
 import type { DocumentTextRead, PublicDocumentTextSource } from './document-text.ts';
 

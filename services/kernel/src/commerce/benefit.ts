@@ -13,7 +13,7 @@ import {
   readContentEditionMechanicalSaleAuthority,
   type ContentEditionConsentReader,
 } from '../content/edition-sale.ts';
-import type { ReadContext } from '../content/model.ts';
+import type { ReadContext } from '../content/reads.ts';
 import type { Access } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import type { CapturedContentEdition, CapturedContentPost, CheckoutDecision } from './model.ts';
