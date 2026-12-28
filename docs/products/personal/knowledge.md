@@ -318,6 +318,23 @@ link from an earlier page, choose **Add a Links child page**. This keeps
 the original page intact. Open a saved page and choose **Read in this
 notebook** on a reference to follow it.
 
+**When one file changes.** Choose the folder again and check the record
+you downloaded after saving. Find the full path, such as `North/Index.md`.
+Choose **Compare with saved page**. Move between differences and check
+the line numbers. **Copy these local lines** puts just the displayed
+local passage on your clipboard. **Open saved page** leaves the review.
+Check the current note, paste the part you want and save in the editor.
+Existing links still lead to this page.
+
+To keep both versions, choose **Select for a separate copy**, review the
+selection and confirm creation. Keep the original transfer record if you
+need to identify the earlier page again. The new record tracks the copy.
+
+Comparison needs a confirmed page in the same unshared notebook. If the
+saved page changed too, check its history before deciding what to keep.
+For a renamed file, check the old and new paths yourself. If the page
+moved, disappeared or can no longer be verified, check the outline again.
+
 ### Take selected notebook pages with you
 
 Save your edits, then open an unshared notebook you own and choose

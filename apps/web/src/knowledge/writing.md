@@ -265,6 +265,14 @@ belong to this visit. For another visit, [check the private record](folder-recov
 against the chosen source, fresh heads and current outline. Require actual parent
 membership before reuse. Recheck after each batch of up to 32 pages. A record
 never supplies a credential, replay key or permission to edit an existing page.
+
+For [changed Markdown files](../../../../docs/research/product-visits/folderchanges.md),
+require a receipt and a current unshared destination. Only the [comparison](folder-comparison.tsx)
+reads out the saved paragraphs. Check the path and ancestors again on entry and before
+opening the existing editor. Never turn a changed page into a verified link target
+or include it in bulk selection. Copy only the requested local passage. A separate
+copy still goes through selection and confirmation.
+
 See [return and cost decisions](../../../../docs/research/product-visits/vaultreturn.md)
 and [source limits](../../../../docs/research/product-visits/vaultimport.md).
 [Backup restore](../../../../docs/knowledge/references.md#restore-authoring-files)
