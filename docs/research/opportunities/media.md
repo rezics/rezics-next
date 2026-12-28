@@ -922,3 +922,20 @@ confirm both decisions before closing the queue. A blank can also remove
 a take from a filtered list. Keep the original playlist if it already
 handles the next batch, or if the listener needs automatic synchronization.
 The file makes no change in a music service.
+
+## Buy a complete edition
+
+### Price a boxed game before ordering separate parts
+
+**Direct.** A [collector](https://makaimuranotami.livedoor.blog/archives/86455696.html) paid ¥4,000 for a boxed game and
+another ¥1,500 including delivery for the missing manual. Later the
+same collector [bought boxes with their papers](https://makaimuranotami.livedoor.blog/archives/88546620.html). Try pricing
+one complete set against several listings for the same printing.
+
+Open [four rows](../../../examples/opportunities/follow-up/README.md#a-complete-game-or-separate-parts).
+[Total the delivered prices](../../knowledge/research-table.md#reconcile-totals)
+by buying route in one currency. Read every blank. A free card
+and an unpriced manual need different answers. When a photo arrives,
+check the edition and change just the manual. A quote of ¥600 favours
+the complete set. A confirmed inclusion at zero reverses that choice.
+Keep the calculator if it preserves the evidence as easily.

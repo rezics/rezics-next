@@ -66,6 +66,39 @@ Check both records again. The queue and favourites are both empty.
 Now clear one verdict. A blank can also keep the queue empty. Check
 **Both takes** before reporting that the listener decided on every recording.
 
+## A complete game or separate parts
+
+Open [the two offers](parts-sale.research-table.json). You want the cartridge,
+box, control card and 16-page manual in the JP2 printing. All prices include
+tax and shipping. In **Totals** summarize Delivered yen and group by Route.
+Compare the groups separately. The grand total buys both.
+
+1. **Parts** shows ¥3,110. The control card costs zero. Open **Blank** and
+   read record 4. Can you order yet?
+2. The first inspection finds only the card. Enter the delivered price of
+   the separate manual in record 4 and correct its Finding. Choose **Apply**.
+   Return to **Totals**. Parts cost ¥3,710. The complete set saves ¥210.
+3. Download the JSON and open that copy in a fresh table. A second inspection
+   finds the matching manual inside the box. Replace its cost with zero
+   and update the Finding. The separate parts now save ¥390.
+
+## Two searches for one barcode
+
+Open [the first list](june-03.research-table.json) on **Open searches**.
+North owns 00004. South owns 00040. The lead reviews a case after a volunteer
+and a clerk both fail to find that copy during the same disappearance.
+In **All searches** check which copy returned in May.
+
+1. In **Import rows** choose [the June 10 file](june-10.csv). Match by
+   Source or page, then also by Missing. Review the preview.
+2. Take the Found date on file row 1. On row 2 take just the Finding.
+   Reject the move to North. Add row 3 as a new search. Review the
+   two updates and one addition before applying them.
+3. **Open searches** still shows two books. Start again for 00004 at
+   North, record 4. Send 00040 at South to the lead, record 2.
+   Accepting the proposed branch change leaves the same count and
+   sends the lead to the wrong desk.
+
 ## A narrator who knows too much
 
 In [Local Editor](../../../docs/products/applications/local-editor.md#compare-with-an-earlier-file)

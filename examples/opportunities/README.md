@@ -38,9 +38,9 @@ may see your entries. A view hides rows on screen only. A full backup keeps all 
 For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
 Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
 
-[Six more return visits](follow-up/README.md) cover a Sunday substitution, a
-partial refund, revised card backs, a listening queue, a narrator's guess
-and a missing draft caption.
+[Eight more return visits](follow-up/README.md) cover a Sunday substitution,
+a partial refund, revised card backs, a listening queue, two ways to buy a
+game, recurring library searches, a narrator's guess and a missing draft caption.
 
 ## Hand over the second meeting
 

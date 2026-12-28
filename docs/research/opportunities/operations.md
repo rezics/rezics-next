@@ -347,7 +347,9 @@ On Wednesday, [compare a new CSV](../../knowledge/research-table.md#compare-a-re
 which closes the first search for 00004 and starts a new one for the
 same copy a week later. Match on barcode and Missing together. The old
 shelf checks in Finding belong to the first search. Save and check the
-next list. Repeated records for the same date need human review. Keep the
+next list. In [two searches for one barcode](../../../examples/opportunities/follow-up/README.md#two-searches-for-one-barcode)
+a wrong branch gives the right count. Check the desk too.
+Repeated records for the same date need human review. Keep the
 [library's own process](https://libguides.uark.edu/almaprimo/missing) if it already follows each disappearance.
 The table cannot decide when a library should replace the book.
 
