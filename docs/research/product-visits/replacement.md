@@ -8,73 +8,33 @@ and local examples establish different things. [Release scope](../../scope.md) g
 
 ## Keep working with personal knowledge
 
-After [importing a folder](vaultimport.md), check [links](../reading-and-writing/references.md) again [on return](vaultreturn.md).
-Compare [titles](findpage.md) with [saved text](pagebody.md) and trace [backlinks](linkdesk.md) to [each use](notepath.md).
-The second *Crossing* is the ferry. [Move its tasks](blockwrite.md), [arrange sections](pagecraft.md) or [recover a saved paragraph](revisiondesk.md).
-If Save stalls, [keep the unsaved writing](noterescue.md). History cannot recover words the server never received.
+**For a diary, keep the observation separate from the next action.**
+[Craft Quick Entry](../../../ref/web/memo-entry.md) suits a known destination. To [find an earlier report](../index/field-notes.md#find-the-right-report),
+keep only the clues you trust. An exact tag can find a site absent from the prose.
+An exact date can hide it if memory is off by a day.
 
-Next week, [build a child page from selected prompts](blankoutline.md).
-“Who will read?” can start blank with an unchecked box. “Sam’s concerns”
-names someone even when empty. Omit that branch.
-A clean master with instructions and references deserves a full copy.
+An unfinished task can qualify the whole memo. Two reports say “Pack the gauge”.
+One checked item has an open child. The other quotes Markdown in code.
+Only the first belongs in unfinished work. A weekly account can record the
+child’s status at review. For a working list, change the original.
 
-Forgot where the crew leaves the brass key? [Find text in saved pages](findcitation.md)
-from **Add reference** in your notebook. Three pages named *Shift report* mention it.
-The winter porter and summer supervisor follow different instructions.
-Check the passage in the current revision. Search needs access and misses unsaved edits.
+**For a notebook, decide whether tomorrow’s wording matters.**
+[Append the wheat field sighting](../index/field-notes.md#add-one-passage)
+when the reader needs the words as written. Check the unshared destination
+again at save. A later grant can expose the saved text. For a correction that
+should follow edits, [link one saved memo to another](memolinks.md) in the same account.
 
-Both shifts say the gate stayed open. [Cite the observation after 23:10](chooseblock.md).
-The 18:00 entry repeats the words. For tomorrow’s crew, link to the
-changing report and [find notes that follow it](liveuses.md). Check citation backlinks separately.
-The citation still requests last night’s version.
+The 18:00 and 23:10 reports agree about the gate. [Cite the observation after 23:10](chooseblock.md) to support last night’s
+departure. For tomorrow’s crew, link to the changing report and [find notes that follow it](liveuses.md).
+Inspect citation [backlinks](linkdesk.md) separately. A child outline can omit yesterday’s answers
+but a heading like “Sam’s concerns” still discloses a name.
+Copy a clean master when instructions and references matter.
 
-If only `North/Index.md` changed, use the completed transfer record to
-[compare the file with the saved page](folderchanges.md). Paste the new buoy check into that page.
-A separate copy leaves readers’ links pointing at yesterday’s directions.
-If both changed, inspect page history. A timestamp cannot tell you whether the
-writer still meant to forbid landing after dusk.
-
-[Setting a memo aside](memoreturn.md) works after a refused first save.
-If only the reply went missing, a new memo could duplicate the first.
-[Keep the wording of both drafts](draftcopy.md) and retry the same save.
-
-On two devices, check different tasks with identical wording.
-[Review both changes](taskduet.md) while the lists still match.
-Keep both checks and review the tags. **Apply to draft** leaves saving to you.
-If both devices rewrote the text differently, choose one version with its checks.
-Reconcile the rest yourself.
-
-[Check the saved source](passmemo.md) before copying a passage to an unshared notebook.
-After your opening sentence, [append the first quotation](firstpassage.md) without replacing the selection.
-[Add a second passage](assemble.md) before the first save. Keep your own words between
-the two and undo just the second. Later memo edits leave quotations unchanged.
-
-For a correction that should follow edits, [link one saved memo to another](memolinks.md) in the same account.
-The link follows the latest available version. Incoming references stay separate
-from Subjects and outgoing links. Trash hides the other memo. You can still unlink
-it at the source. Memo exports omit these links.
-
-[Craft Quick Entry](../../../ref/web/memo-entry.md) suits a known destination.
-To find a thought, keep clues you trust. In Memos, removing just
-1 December brought back *watchlist* tagged *movies*.
-For an Estuary correction, [require both tags](twolabels.md).
-Searching the prose misses labels. Correction alone includes Harbor.
-The exact tag Correction excludes Correction/2025.
-
-[Filter by task status](checklist.md) with the survey tag.
-Two memos say “Pack the gauge”. One checked task has an open child.
-The other quotes Markdown in code. Only the first has unfinished work.
-[Import a Memos bullet list](tasktransfer.md). Check nested tasks. Numbered examples keep their brackets as text.
-
-For “call Robin”, [check the matched line](taskmatch.md).
-A memo can match because someone still needs to wash their boots.
-The ferry crew owes a call under a checked parent. A weekly report can
-[record that open step](weekchecks.md) as text. Checking the original tomorrow
-leaves today’s report unchanged.
-
-[Choose the right occurrence](nextmatch.md) when three instructions say “Ring the bell”.
-Only Dusk needs “twice”. A match spanning paragraphs can explain the result
-without selecting editable words.
+**For a folder, keep the path and the saved destination.**
+If only `North/Index.md` changed, [compare the file with the saved page](folderchanges.md) and paste the buoy check into
+the existing page. A separate copy leaves readers following yesterday’s
+directions. If both changed, inspect history. A timestamp cannot tell you
+whether the writer still meant to forbid landing after dusk.
 
 For a trip report, [export the selected entries](memoarchive.md) to omit home addresses.
 Keep the Memos archive for recorded interviews and comment corrections.
@@ -93,11 +53,15 @@ Notes JSON cannot recover either.
 | [Anki and Readwise Mastery](relearn.md) distinguish practice from grading. [Choose questions](studyscope.md) and [hold one for a visit](studydefer.md) without changing its due date. Compare [a review log](studymemory.md) and [a deck transfer](deckmove.md). | Reloading returns the held question. An imported question has six grades and two misses. Both could be from last spring. Finding misses from the last seven days requires dates. |
 | [Shared manuals](../reading-and-writing/windows-teams.md) need [title lookup](findpage.md) and [editor handover](handover.md). An [owner’s departure](successor.md) may require a separate copy. | If the owner’s account is gone, a direct editor’s old link cannot recover the manual or authorize a lasting copy. |
 
-In Connect’s **Copy highlights**, the evening recording is at 446.
-After a note edit elsewhere, [review that saved copy again](freshhighlight.md).
-Reselect the occurrence and decide whether to include the note and full address.
-If it vanished, matching words at 375 or another capture at that URL cannot replace it.
-Each export rechecks the saved copy. Recipients keep files already sent.
+For [a course](../index/reading-notes.md), decide whether membership should change.
+Suppose you save four handpicked questions. Adding a fifth to one edition
+leaves it outside the course. A folder or rebuilt search suits a growing syllabus.
+Keep a separate copy of your explanation of a bookmark. The note stays in this browser.
+
+In Connect, a [seminar place](../index/reading-notes.md#read-a-seminar-in-order)
+returns to a part. If the same words appear twice there, use the individual
+article’s saved word. Before sending a changed annotation, [review that saved copy again](freshhighlight.md).
+An earlier recipient still has the old file.
 
 For a Dialogue handout, replace `Mira` with `Guest` and [search the final TXT](residual.md).
 A quote still says `MIRA`. If code in the next turn needs that spelling,
@@ -164,20 +128,17 @@ Find the conversation first. A miss covers only loaded messages.
 
 ## Publish, curate and return
 
-Before a proof, [choose one passage](studiofirst.md) from the local manuscript.
-Scrivener can split a file by outline. The correct *Night watch* still includes
-an editing note beneath the last line of dialogue. Trim the range before saving.
-Keep the master for chapters that depend on one another’s links.
+For a second telling of the dusk crossing, [copy one scene](../index/chapter-work.md#keep-the-original-scene).
+The source stays intact. For forty scenes in reading order, prefer a batch split
+on a working copy. Keep the master for chapters that depend on one another’s links.
 
-To retell the dusk crossing, [copy one scene](chapterstart.md) from the saved chapter
-into a blank chapter in the same Book. The noon crossing shares its heading.
-Check the letter and list, then save the draft separately. The original stays intact.
-For forty consecutive scenes in reading order, a batch split on a working copy
-avoids repeated decisions about where each scene ends.
+A writer who remembers only the rhyme can look for it in saved drafts.
+A translator promising continuity with a printed edition needs that exact edition.
+If two bell paragraphs read alike, [compare both changes](../index/chapter-work.md#review-a-newer-save)
+against the starting chapter. Moving the paragraphs can require a whole-version choice.
 
 Before switching devices, [back up the working chapter](chapterrescue.md) somewhere private off the device.
-A proof follows saved revisions and misses the new heading and bold sentence.
-The backup can restore both to the same target and saved base.
+A proof misses the new heading and bold sentence until you save.
 A newer save allows comparison only. For crashes before download, choose timed recovery.
 
 | Decision | Smallest change that can reverse it |

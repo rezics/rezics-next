@@ -36,88 +36,26 @@ in Notes. Append or correct rows. **Open table file** replaces the table from JS
 
 ## Follow a field report through Notes
 
-If Save stalls on two drafts, [keep separate text copies](../product-visits/draftcopy.md). What would confirm either save?
+A surveyor has a weekly summary, a working checklist and a notebook page.
+Which should change after the crew calls Robin?
 
-Open extracted [flomo HTML](../product-visits/flomo.md) in signed-in Notes. Two sightings differ only in time.
-Keep times as text and photos separately. Without time zones both appear
-under today in [Journal](../product-visits/datemap.md). Save one, skip one and [resume](../product-visits/importrecord.md). Which was saved?
-
-[Find a survey tag](../product-visits/tagdesk.md) absent from the text. [Replace it](../product-visits/tagbatch.md) across pages.
-Retry the same save if its reply is lost. Recheck changed reports.
-If [an uncertain date](../../../ref/web/memo-entry.md) empties the list, clear just the date. Did the tag, phrase and draft survive?
-
-In **Filters**, choose Estuary and [Also tagged](../product-visits/twolabels.md) Correction.
-Try **Continue search**. Compare short codes if excerpts and dates tie. Does Correction/2025 qualify?
-
-In **Show match**, [find “Ring the bell”](../product-visits/nextmatch.md) after Dusk. Which line opens for editing?
-Try a phrase spanning paragraphs. Does **12 / 12+** rule out another match?
-
-Return to the survey tag and [find unfinished tasks](../product-visits/checklist.md). Check only the parent.
-Compare **All tasks done** with **With any checklist**. Try `- [ ]` in code.
-[Import a Memos checklist](../product-visits/tasktransfer.md). “Charge recorder” is checked under “Walk the ridge”.
-Is “Parking is free” a task?
-
-Clear the tag. Search “call Robin” under **With unfinished tasks**.
-[Find the open call](../product-visits/taskmatch.md) in **Show match**. The river crew must wash its boots.
-Why is only the ferry crew’s third match open?
-
-Two memos begin “Weekend survey”. From a correction, [link the south bank](../product-visits/memolinks.md).
-Which memo lists the correction? Edit the report and follow the link again.
-
-[Start from a saved memo](../product-visits/passmemo.md) tagged Research or [write a sentence first](../product-visits/firstpassage.md) and select two words.
-Two memos ask the same pilot question. [Append a passage](../product-visits/assemble.md) from each.
-Undo the second and choose a line about the night train.
-What does **Back to saved memo** reopen?
-
-In New York, select 23 reports tagged `trip/2025` from October 29, 2026 onward.
-[Preview the second file](../product-visits/memoarchive.md). Why do ten entries span logs 16 to 29?
-Import it alone. Which dates and tags survive?
-
-[Set a new memo aside](../product-visits/memoreturn.md) to check the pilot’s drawing.
-Edit the pilot memo and **Switch drafts**. Which text needs a revision?
-Save both before leaving.
-
-Two tasks read alike. Check a different one on each device.
-[Review both changes](../product-visits/taskduet.md) and compare tags. **Apply to draft**, then **Save**.
-What if the phone reopens one before you save?
-
-From Products, sign in to Journal (`/knowledge?view=journal`).
-[Review up to ten memos](../product-visits/journal.md) for the week ending December 26, 2026.
-[Compare both North bank surveys](../product-visits/weekchecks.md). Which count still needs sending?
-Save the review today. Where can you check off step 1.1?
-
-In [Templates](../product-visits/memoform.md) (`/knowledge?view=templates`), reuse the questions.
-Which labels and tags travel? Check for yesterday’s answers.
-
-In [your unshared notebook](../product-visits/pagebody.md), [move a checked task](../product-visits/blockwrite.md) with its steps or [copy the second *Crossing* timetable](../product-visits/extractpage.md).
-Close the survey before linking it. Can you open the child?
-Next week, [start a blank outline](../product-visits/blankoutline.md). Keep “Who will read?” without
-“Sam volunteered.” Check headings for names. What happens to completed tasks?
-
-In **Add reference**, try [Find text for “brass key”](../product-visits/findcitation.md) across branches.
-Continue past an empty page. Which *Shift report* names the summer supervisor?
-**Choose a passage**. Check paragraph 29. Apply it to the draft.
-
-Both shifts say the gate stayed open. [Cite the paragraph after 23:10](../product-visits/chooseblock.md).
-Check [two uses of that citation](../product-visits/notepath.md) and return to the draft.
-In **Saved revisions**, [find live links](../product-visits/liveuses.md) in one notebook.
-Try **More** on an empty page. Which notes follow the changing report?
-
-If Save stalls, [download the changed writing](../product-visits/noterescue.md) before closing.
-The tide instruction and flag colour changed. Keep the blue flag and recover
-the lantern reminder. Which words still conflict?
+- In [Journal](field-notes.md#check-what-is-still-open), compare the two North bank surveys.
+  Check off the call after saving the summary. What should the summary still say?
+- In [Notes on two devices](field-notes.md#recover-the-right-draft), check different
+  tasks with identical wording. What if the phone reopens one before you save?
+- In [Monday’s report](field-notes.md#add-one-passage), append the second sighting
+  from Tuesday’s memo. Does the writer keep an unfinished sentence?
+  What if someone shares the notebook before confirmation?
+- In [the open editor](field-notes.md#check-the-source-of-a-sentence),
+  compare repeated instructions. Replace a single *beacon*. Which one is selected next?
 
 With edit and comparison access in the [test-only pilot](../../knowledge/access.md#private-notebook-collaboration-pilot), a colleague [saves the ferry rota first](../product-visits/parallelnotes.md).
 Both piers said “Call the harbour office.” Keep your new title, the key reminder
 and their radio call. Check the south pier in Preview. What if they deleted your paragraph?
 
-[Export selected pages](../product-visits/notebookout.md) as Markdown. Include *North / Quay* and both children named *Index*.
-Omit the crew ledger. Does the second link work? Without the ZIP, copy
-**View Markdown** files with numbered paths. Which folders become pages on import?
-
-In Local Editor select *flood tide* in the parent. Use [**File links**](../product-visits/linkedfile.md) for the second *Index*.
-Compare file numbers. For two `Index.md` files sharing a heading, verify
-the folder in the system picker. Can you return to *flood tide*?
+For the offline copy, [take both files called *Index*](field-notes.md#prepare-the-next-trip).
+In Local Editor, select *flood tide* in the parent and follow the second file.
+Does returning restore the words you selected?
 
 In a [public notebook](../product-visits/sitenav.md), [search the order](../product-visits/seriesfind.md). Reopen the lower of two identical readings via **Return to results**.
 Choose **Include notebook order**, check revisions and [copy the link](../product-visits/seriesreader.md).
@@ -205,6 +143,13 @@ at the match. Check your place in another occurrence of that chapter.
 | [Saved items](../../products/personal/saved.md) and [Follows](../../products/community/follows.md) | [Mastodon post actions](https://docs.joinmastodon.org/user/network/) distinguish saving, favouriting and amplifying | Start removing a reply. Add a note by phone. Can the laptop [remove the unseen note](../product-visits/safenote.md)? Do follows change? |
 | [Footprints](../../products/personal/footprints.md) and [Achievements](../../products/personal/achievements.md) | [Nextcloud Activity](https://docs.nextcloud.com/server/stable/user_manual/en/activity.html) filters by source. [Moodle badges](https://docs.moodle.org/405/en/Using_badges) carry criteria | [Select one Launcher run](../product-visits/runreview.md) beyond a damaged line. Does retry double time? Who awards recognition? |
 
+In Web Footprints, open a Launcher file. The first Switch save gets no reply. Keep the second
+run checked. [Inspect the Switch timeline](../product-visits/runinspect.md) without leaving review.
+A 20-minute run now shows 30 seconds. Is that a correction? Check Windows
+separately. Even a matching interval cannot confirm the first save.
+**Reload timeline** repeats the read. **Retry** repeats the original request.
+Leaving loses the local retry.
+
 ## Tell participation from authority
 
 - Try ABC, BCA and CAB in a [club ranking](../product-visits/rankcircle.md). A beats B, B beats C and C beats A
@@ -245,19 +190,12 @@ at the match. Check your place in another occurrence of that chapter.
 
 ## Keep local work intact
 
-In **Library → Continue → Account bookmarks**, try the [task comparisons](../product-visits/replacement.md).
-
-- Enable [Review log](../product-visits/studymemory.md) in **Study cards**. [Choose two translations](../product-visits/studyscope.md) with the same chapter title.
-  Miss a due question, recall it on retry and practice both. Check **Last 7 days**.
-  Open a [Study file](../product-visits/deckmove.md) elsewhere on the same account. Which dates travel?
-  [Set aside](../product-visits/studydefer.md) the French card. Is its English twin due? Reload and check both.
-- [Move one translation ahead](../product-visits/dictionary.md) and save both places with a [translation note](../product-visits/readingnotes.md).
-  Bookmarks follow the account. [Move the observation](../product-visits/pairtransfer.md) to another browser.
-  Import again with the translations reversed.
-- In a [reading report](../product-visits/shelfnotes.md), put the pair between two comments on one passage.
-  Remove the unchecked entry, move the pair and [restore the entry](../product-visits/reportdraft.md).
-  Include both comments. Import as one memo. Which words still need chapter access?
-  If Save fails, [select the text](../product-visits/reviewdelay.md) in review.
+In **Library → Continue → Account bookmarks**, compare
+[a note, a pair and a study set](reading-notes.md). One translation has two
+paragraphs where the other has one. Save both pairs, then practice just
+the French question. Which observations and dates travel to another browser?
+Use the [task comparisons](../product-visits/replacement.md#keep-working-with-personal-knowledge)
+to decide what needs a separate copy.
 
 In [Author updates](../product-visits/issuequeue.md), star a letter in **Reading queue**. Try **Select page** in Unread
 and mark that letter read separately. Find it in [Starred](../product-visits/authorqueue.md) after 200 newer posts.
@@ -282,25 +220,13 @@ Which is which?
 
 Before sharing, ask what recipients can reopen.
 
-- A [folder transfer record](../product-visits/vaultreturn.md) can recover an interrupted import.
-  It exposes even unselected paths. Keep the Markdown too.
-  Move the parent and try linking again.
-- With the record downloaded after saving, [compare a revised file](../product-visits/folderchanges.md) at `North/Index.md`.
-  The meeting place and buoy check changed. Copy just the dawn line.
-  Which page keeps *Start* working? What if someone edits that page?
-- In a blank Studio chapter, [choose a passage from a file](../product-visits/studiofirst.md). Select *Night watch* under East shore.
-  Line 28 looks like a heading inside code. Line 32 starts a private note.
-  Set **Last line** to 31. Apply Markdown and **Undo** before saving.
-- Try **New chapter** → [From chapter](../product-visits/chapterstart.md). Use **Copy scene** for the dusk crossing at blocks 50–54.
-  Do the letter and list survive? What happens if dusk becomes dawn under the same heading?
-- Retitle and add a bold sentence. [Download a chapter backup](../product-visits/chapterrescue.md) before switching devices.
-  Reopen that placement and language. Review both fields and **Restore in editor**.
-  Undo before typing. What if another author saved first?
-- Drafting *Night 19*, [open *Night 1* in Reference](../product-visits/studioindex.md). Find the thirteenth “bell”.
-  Which version appears after a new save? Rebuild an excerpt from
-  a [saved selection](../product-visits/outlineproof.md) after a move. Check order in the [EPUB proof](../product-visits/proofbook.md).
-  For a serial, [compare both outlines](../product-visits/releaseaudit.md) to the end. Three chapters say *The quay*.
-  Which signal changed? Which chapter moved? Check French separately.
+- With a private [folder transfer record](field-notes.md#bring-back-a-change),
+  compare the revised `North/Index.md` with its saved page.
+  Which page keeps *Start* working?
+- In Studio, [check a line from another chapter](chapter-work.md) beside *Night 19*.
+  What if the brass lantern becomes tin after the search?
+- Before changing devices, compare a [chapter backup with a proof](chapter-work.md#change-devices-or-send-a-proof).
+  Which one can restore a bold sentence that you have yet to save?
 - A [profile draft](../product-visits/showdraft.md) includes saved and proposed links.
   Replace the middle report in a [recommended notebook](../product-visits/seriesprofile.md). Publish the revised link.
   Which report does an old bookmark request? What stays in the file?
@@ -309,18 +235,10 @@ In Studio, replay a [playtest report](../product-visits/storyreport.md). Lending
 In [Choice coverage](../product-visits/storycoverage.md), **Try choice** for the stairs. Which earlier choice kept them open?
 **Return to original** and reopen coverage. Which routes remain?
 
-In Connect, check a clip for export. Find [the last mention of the bell](../product-visits/clipfind.md) in the oldest of three logs
-at one address. Find the keeper in **My notes**. Which clip stays checked in **Review**?
-
-From June’s survey, [compare saved copies](../product-visits/clipmerge.md) and pick May. June repeats “The lamp flashed twice”
-three times. Copy the evening highlight. Which copy keeps the private note?
-
-In **Copy highlights**, include a note and URL. Edit the note elsewhere.
-Choose **Copy Markdown**, then [review current highlights](../product-visits/freshhighlight.md).
-Which occurrence needs a new choice? Will the URL travel?
-
-[Collect the bell and the evening recording](../product-visits/highlightset.md) in **Reading note**. Put the recording first.
-Can you identify it without addresses or annotations?
+In Connect, [read April before July](reading-notes.md#read-a-seminar-in-order)
+even though July heads the queue. Save part 2 for the seminar.
+Which place survives reordering? What if the chosen clip disappears?
+[Compare the saved copies](reading-notes.md#quote-the-right-copy) before quoting.
 
 In Launcher or Overlay, focus **Open Atlas · r8**. If it [changes to revision 10](../product-visits/changedatlas.md), what does Enter open?
 Choose again. In Launcher, [recover a failed Atlas request](../product-visits/guiderecovery.md) after Overlay closes.
@@ -355,6 +273,14 @@ Recheck binding before each return.
 [Check the north shelf](../product-visits/inventorywalk.md). Mark the blue copy **Seen here** and skip the pencilled one.
 Recheck any move. [Cross an empty page](../product-visits/shelfcontinuity.md) and a failed read after copy 100.
 Which marks survive?
+
+Pause the check. [Choose the twelve copies going south](../product-visits/relocate.md) across two pages
+by binding and Copy ID. Leave the signed copy on loan and the spare at North.
+In **Move selected copies**, enter South. Choose **Review move**, then
+**Move ready copies** to confirm only the eligible locations.
+If two replies go missing, **Recheck remaining copies**. The pencil sketch
+reached South. The foldout map stayed at North. Which save still needs a retry?
+Stay until you resolve it. Each move saves separately and leaves loans alone.
 
 [Save a question](../product-visits/clubdesk.md) for one of two readings of chapter 2. [Take the question](../product-visits/clubcopy.md)
 to another browser privately. In Lists, **Check current reading**.
@@ -404,6 +330,10 @@ Keep its second use at 42:18. If it [moves to page two](../product-visits/credit
 
 Compare [track lists](../product-visits/trackorder.md). Find *Salt lens* on disc two and [check the insert](../product-visits/disctrack.md).
 Change the search. Which appearance does **Show in list** restore?
+In **Differences only**, select A position 1 and B position 21.
+[Open the track title at 21](../product-visits/trackback.md), return and inspect B position 2.
+Both positions use the same recording. Which source says disc two, track eleven?
+Does position 21 stay selected? A shared edition link leaves the comparison behind.
 
 Revisit a [play plan](../product-visits/backlog.md) on another device. Can you play that release here?
 In [Time played](../product-visits/playreturn.md), filter October by platform. Where did seven minutes go?
