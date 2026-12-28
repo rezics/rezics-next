@@ -14,6 +14,13 @@ export type Stmt = Snak & {
   references: { parts: Snak[] }[];
 };
 
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Check the spelling of a native identifier without imposing a UUID version. */
+export function hasUuidShape(value: string): boolean {
+  return uuid.test(value);
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
