@@ -42,7 +42,7 @@ export function PressingTracks(props: PressingProps) {
   const { title, overview, comparison, choose, pair, setPair, address, membership } = props;
   const opener = useRef<HTMLButtonElement>(null);
   const { position, paged, retireChoice } = props;
-  const selected = pair.some(
+  const selected = pair.find(
     (edition) =>
       edition.address.id === address.id &&
       edition.membership === membership &&
@@ -117,7 +117,7 @@ export function PressingTracks(props: PressingProps) {
             size="sm"
             className="ui-control-sm max-w-full h-auto whitespace-normal wrap-anywhere"
             aria-description={title}
-            ref={opener}
+            ref={selected?.opener ?? opener}
             onClick={() => {
               choose(undefined);
               setPair(

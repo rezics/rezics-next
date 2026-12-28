@@ -57,7 +57,7 @@ function EditionCheck({
   address: AlbumEditionAddress;
 }) {
   const instance = useId();
-  const [retired, setRetired] = useState(blocked);
+  const [retired, setRetired] = useState(false);
   useLayoutEffect(() => {
     if (blocked) setRetired(true);
   }, [blocked]);
@@ -94,6 +94,7 @@ function EditionCheck({
     body.subject.id === row.subject &&
     body.subject.type === row.summary?.type &&
     page.requestedReader === (cacheReader ?? null) &&
+    page.requestedRealm === overview.realm &&
     body.subject.context === address.context &&
     page.context?.id === address.context &&
     isMusicRelease(definitions, body.subject.type) &&
@@ -285,6 +286,7 @@ export function MusicEditionRows(props: EditionProps) {
   const overview = useContext(OverviewContext);
   const [pair, setPair] = useState<Pressing[]>([]);
   const [lost, setLost] = useState<string>();
+  const [target, setTarget] = useState<string>();
   const notice = useRef<HTMLParagraphElement>(null);
   const region = useRef<HTMLDivElement>(null);
   const retireChoice = useCallback((membership: string) => {
@@ -337,7 +339,10 @@ export function MusicEditionRows(props: EditionProps) {
               className="ui-control-sm"
               disabled={!!navigation?.window.pending}
               aria-description={entry.name}
-              onClick={() => navigation?.move(entry.position)}
+              onClick={() => {
+                setTarget(entry.membership);
+                navigation?.move(entry.position);
+              }}
             >
               {m.music_disctrack_jump({}, o)}
             </Button>
@@ -368,6 +373,7 @@ export function MusicEditionRows(props: EditionProps) {
         retireChoice={retireChoice}
         returnTo={returnTo}
         local={local}
+        target={target}
         lost={lost}
       />
       {pair[0] && pair[1] && overview?.subject && (
@@ -380,9 +386,9 @@ export function MusicEditionRows(props: EditionProps) {
           threshold={overview.reader.spoilerLevel}
           returnTo={returnTo}
           onClose={() => {
-            const opener = pair[1]?.opener.current;
+            const opener = pair[1]?.opener.current ?? pair[0]?.opener.current;
             setPair([]);
-            focusEdition(opener ?? region.current);
+            focusEdition(opener ?? region.current?.querySelector('button[aria-expanded]') ?? region.current);
           }}
         />
       )}
@@ -397,21 +403,27 @@ function EditionPage({
   label: groupLabel,
   locale,
   local,
+  target,
   pair,
   setPair,
   retireChoice,
   returnTo,
   lost,
-}: EditionProps & Pick<RecordingChoice, 'pair' | 'setPair' | 'retireChoice'> & {
-  returnTo: string;
-  local: Pressing[];
-  lost: string | undefined;
-}) {
+}: EditionProps &
+  Pick<RecordingChoice, 'pair' | 'setPair' | 'retireChoice'> & {
+    returnTo: string;
+    local: Pressing[];
+    target: string | undefined;
+    lost: string | undefined;
+  }) {
   const overview = useContext(OverviewContext);
   const [comparison, choose] = useState<Comparison>();
-  const [returning] = useState(() => local[0] && { address: local[0].address, membership: local[0].membership });
-  const selected = returning && rows.find(
-    (row) => row.subject === returning.address.id && row.statement === returning.membership,
+  const [returning] = useState(() => {
+    const entry = local.find((item) => item.membership === target) ?? local[0];
+    return entry && rows.find((row) => row.subject === entry.address.id && row.statement === entry.membership);
+  });
+  const expanded = rows.findLast((row) =>
+    local.some((entry) => row.subject === entry.address.id && row.statement === entry.membership),
   );
   const origin = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -428,7 +440,13 @@ function EditionPage({
           {m.music_edition_limit({}, o)}
         </p>
       )}
-      <MusicList selected={selected} rows={rows} label={groupLabel ?? m.subject_editions({}, o)} locale={locale} limit={3}>
+      <MusicList
+        selected={expanded}
+        rows={rows}
+        label={groupLabel ?? m.subject_editions({}, o)}
+        locale={locale}
+        limit={3}
+      >
         {(row, i) => {
           const key = row.subject + ':' + row.statement;
           const label = names[i];
@@ -481,10 +499,11 @@ function EditionPage({
                         variant="ghost"
                         size="sm"
                         className="ui-control-sm px-1.5"
-                        ref={row === selected ? origin : undefined}
+                        ref={row === returning ? origin : undefined}
                         aria-expanded={active}
                         aria-label={m.music_edition_check({}, o) + ' · ' + title}
                         onClick={() => {
+                          if (lost) setPair([]);
                           const next = active ? opened.filter((k) => k !== key) : [...opened.slice(-2), key];
                           if (local.some((entry) => !next.includes(entry.address.id + ':' + entry.membership)))
                             setPair([]);
