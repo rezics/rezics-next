@@ -162,7 +162,8 @@ will stop working. After confirmation the editor reads the remaining private dra
 
 [Choosing between saved copies](research/product-visits/dialoguefind.md) requires
 a different read from local archive search. **Find in messages** works on up to three
-drafts chosen on the current directory page. Changing pages clears the selection.
+drafts chosen on the current directory page. Changing pages clears the checkboxes.
+A passage explicitly chosen for comparison can outlast this search.
 The title filter, checkboxes and phrase field issue no requests for bodies. Submitting
 reads each chosen private draft by account and ID. Keep failures separate from empty
 results. A retry reads the affected draft again. If a read returns a newer revision
@@ -187,26 +188,33 @@ draft ID enters the address. The phrase stays out of requests and browser histor
 
 ### Compare passages from saved drafts
 
-[Which two passages?](research/product-visits/twodrafts.md) follows two results
-with the same directory title and the same parent number. Choose **Compare** at
-the desired occurrence in each of two drafts from one search. Moving to another
-hit leaves the choice in place. **Compare passages** requests exactly two
-[private reads](../apps/web/src/conversations/actions.ts) under the current account.
-Each costs up to another 2 MiB. Use the revision that supplied the hit, which may
-already differ from the directory summary.
+[Which two passages?](research/product-visits/twodrafts.md) follows two replies
+with the same directory title and parent number. [Different search terms](research/product-visits/pairfind.md)
+can locate answers to different questions. Choose **Compare** even when searching a
+single draft. Navigation among matches leaves a choice intact. A different passage
+from the same draft can replace that choice, never supply the other side.
 
-The [comparison](../apps/web/src/conversations/draft-comparison.tsx) checks draft
-and revision IDs, turn position and message ID, occurrence number, count and
-normalized span. Show the pair only after both succeed. A failed check removes
-that result and its choice. **Read again** searches just that draft and requires
-a fresh choice. Cancel stops waiting and ignores late responses. A change of
-session owner retires the active search and review.
+The mounted private directory keeps the first choice across **Back**, page changes
+and title filters. Retain just the IDs, title, phrase and positions needed to identify
+one occurrence. The second choice belongs to the current search. Either choice can
+be removed. Closing the finder, leaving the directory or retiring the session owner
+clears the comparison. Keep it out of the route's remembered finder position.
+
+**Compare passages** requests exactly two independent [private reads](../apps/web/src/conversations/actions.ts)
+under the current account, up to another 2 MiB each. The
+[comparison](../apps/web/src/conversations/draft-comparison.tsx) checks each side against
+its own phrase, draft and revision IDs, turn position, message ID, occurrence number,
+count and normalized span. Require the revision that supplied the hit even if the
+directory summary was older. Only show a pair after both checks succeed. Failure retires
+the affected choice and any corresponding result. **Read again** can retry a current
+row. Search afresh for a choice from another page. Cancel ignores late responses.
 
 Reuse the [archive comparison](../apps/web/src/conversations/archive-comparison.tsx)
-for the visible messages, bounded difference navigation and each side’s own
-prompt and ancestry. Keep the two draft and revision identifiers inspectable.
-**Return to result** restores the chosen occurrence in the finder. Leaving the
-results drops the pair. No private pair enters a file, address or saved index.
+for the visible messages, bounded difference navigation and each side’s own prompt
+and ancestry. Row numbers can repeat across searches, so label those sides A and B.
+Keep both draft and revision identifiers inspectable. **Return to result** restores
+a current occurrence in place. For a different search, focus its verified excerpt and
+offer **Read branch** without adding a fourth draft to the current search.
 
 ## Compare replies to one prompt
 
