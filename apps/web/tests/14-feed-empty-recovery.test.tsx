@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { FeedResults, type FeedResultsResult, type FeedResultsAvailability } from '../src/features/feed/feed-results';
 import { homeFeedRecoveryMessages } from '../src/features/feed/feed-empty-state';
-import { HomeFeed } from '../src/features/pages/home-feed';
+import { HomeFeed } from '../src/features/feed/home-feed';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 import { m } from '../src/paraglide/messages.js';
 

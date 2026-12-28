@@ -441,7 +441,7 @@ export const decisions: Decision[] = [
     choices: [
       {
         name: 'useContinuousList',
-        caller: 'apps/web/src/features/pages/home-feed.tsx',
+        caller: 'apps/web/src/features/feed/home-feed.tsx',
         label: 'Keep reading while scrolling',
         use: 'Keep reading as the next items load automatically. Preserve the current position and a keyboard action to continue.',
         example: 'pages-discovery-home--continuous',

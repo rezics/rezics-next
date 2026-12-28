@@ -27,7 +27,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('../src/threads/reactions', () => ({ changeReaction, readReaction }));
 
 const { createRoot } = await import('react-dom/client');
-const { HomeFeed } = await import('../src/features/pages/home-feed');
+const { HomeFeed } = await import('../src/features/feed/home-feed');
 const nativeFetch = spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected native request'));
 const original = homeFeedStoryPage().feedItems.find((item) => item.destination.kind === 'subject')!;
 const subjectId = original.destination.kind === 'subject' ? original.destination.id : '';

@@ -5,7 +5,7 @@ import { setLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { HomeFeed } = await import('../src/features/pages/home-feed');
+const { HomeFeed } = await import('../src/features/feed/home-feed');
 type CollectionCard = Extract<FeedItem['summary'], { card: unknown }>['card'];
 
 const collectionId = '00000000-0000-7000-8000-0000000000c1';

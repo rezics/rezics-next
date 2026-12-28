@@ -81,8 +81,8 @@ first visible surviving card at the same offset. Automatic continuation leaves f
 Explicit continuation focuses the first new row and Tab reaches its primary link without first
 covering its neighbors with a preview.
 
-[The feed window](../pages/home-feed-read.ts) serializes the reads. Keep the first occurrence of each
-item ID for display. [Each response](../pages/home-feed-batch.tsx) retains its own original Library,
+[The feed window](home-feed-window.ts) serializes the reads. Keep the first occurrence of each
+item ID for display. [Each response](home-feed-batch.tsx) retains its own original Library,
 Follow, reaction and freshness evidence. Refresh the issuing response after an action. Never join viewer
 facts across responses. The native examined-candidate bound remains 160 per request.
 

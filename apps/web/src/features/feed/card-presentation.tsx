@@ -7,7 +7,7 @@ import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from '../pages/home-feed-read';
-import { feedSubjectAbout, homeFollowingCollectionCover } from '../pages/home-feed-destination';
+import { feedSubjectAbout, homeFollowingCollectionCover } from './home-feed-destination';
 import { ReviewedSubjectLink, RecordedRating } from '../../threads/review-attribution';
 import { accountHref } from '../../subject/subject-href';
 import { exactRevisionHref } from '../../threads/exact-revision-href';

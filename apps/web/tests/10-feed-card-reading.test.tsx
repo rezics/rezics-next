@@ -7,9 +7,9 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FeedItem, HomeFeedResult } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { HomeFeed } = await import('../src/features/pages/home-feed');
+const { HomeFeed } = await import('../src/features/feed/home-feed');
 const { homeFeedItemPresentation } = await import('../src/features/feed/home-feed-item');
-const { homeFeedDestination, homeFeedTitle } = await import('../src/features/pages/home-feed-destination');
+const { homeFeedDestination, homeFeedTitle } = await import('../src/features/feed/home-feed-destination');
 const { homeFeedStoryPage } = await import('../src/kernel/fake/home-feed-stories');
 const { conversationDiscussion, conversationDiscussionReplies } = await import('../src/kernel/fake/board-conversation');
 const preparedFeedCardReading = (long = false) => [

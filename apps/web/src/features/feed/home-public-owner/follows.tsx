@@ -10,10 +10,10 @@ import {
   type FeedInput,
   type FeedItem,
   type FeedPage,
-  type FeedWindow,
   type HomeFeedResult,
 } from '../../pages/home-feed-read';
-import { homeFeedTitle } from '../../pages/home-feed-destination';
+import type { FeedWindow } from '../home-feed-window';
+import { homeFeedTitle } from '../home-feed-destination';
 
 const operations = ['follow.put', 'follow.delete'] as const;
 type OwnFollow = { targetType: 'collection' | 'realm'; following: boolean; follow: boolean; unfollow: boolean };

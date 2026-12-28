@@ -2,7 +2,7 @@ import { pickZoneName } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
 import { formatMyRealmsCurrent } from '../community/my-realms-current/native';
 import { realmHomePath } from '../community/realm-destination';
-import { homeFeedDestination, homeFeedTitle } from '../features/pages/home-feed-destination';
+import { homeFeedDestination, homeFeedTitle } from '../features/feed/home-feed-destination';
 import { readHomeFeedPage } from '../features/pages/home-feed-read';
 import type { ShellCommunity } from './community-navigation';
 

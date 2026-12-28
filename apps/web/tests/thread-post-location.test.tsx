@@ -10,7 +10,7 @@ import { threadLocation, threadSearch } from '../src/threads/thread-href';
 import { beginPostArrival } from '../src/threads/post-arrival';
 import { conversationDiscussion as thread, conversationDiscussionReplies } from '../src/kernel/fake/board-conversation';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
-import { homeFeedDestination } from '../src/features/pages/home-feed-destination';
+import { homeFeedDestination } from '../src/features/feed/home-feed-destination';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

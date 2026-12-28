@@ -11,13 +11,8 @@ import { act } from 'react';
 import { m } from '../src/paraglide/messages.js';
 import { renderToStaticMarkup } from 'react-dom/server';
 import pageData from '../../../scripts/page-data-sections.json';
-import {
-  createHomeFeedWindow,
-  homeFeedViewer,
-  readHomeFeedNavigationDescriptor,
-  type FeedInput,
-  type HomeFeedResult,
-} from '../src/features/pages/home-feed-read';
+import { createHomeFeedWindow, readHomeFeedNavigationDescriptor } from '../src/features/feed/home-feed-window';
+import { homeFeedViewer, type FeedInput, type HomeFeedResult } from '../src/features/pages/home-feed-read';
 import type { QuestionPointResult } from '../src/features/pages/home-feed-questions';
 import {
   homeFeedStoryPage,
@@ -119,7 +114,7 @@ mock.module('@tanstack/react-start/server', async () => ({
     headers[name] = value;
   },
 }));
-const { HomeFeed, HomeFeedConsumer } = await import('../src/features/pages/home-feed');
+const { HomeFeed, HomeFeedConsumer } = await import('../src/features/feed/home-feed');
 const { homePageQuery, readHomeKinds, readPrivateHomePage, readPublicHomePage, readHomeQuestions } =
   await import('../src/features/pages/home-queries');
 const { Home } = await import('../src/routes/-home');
@@ -1741,7 +1736,7 @@ test('Default Home keeps question details optional and recovers partial, refused
 });
 
 test('Default Home resolves one exact Realm and carries its identity through public and private mixed-feed requests while independently retiring changed head, address and viewer generations', async () => {
-  const { createHomeRealmSelection, homeRealmGeneration } = await import('../src/features/pages/home-feed-realms');
+  const { createHomeRealmSelection, homeRealmGeneration } = await import('../src/features/feed/home-feed-realms');
   const { readHomeRealmChoice } = await import('../src/features/pages/home-queries');
   const { homeStorySpace } = await import('../src/kernel/fake/home-feed-stories');
   const calls: Request[] = [];

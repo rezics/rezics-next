@@ -6,17 +6,16 @@ import type { KernelClient } from '@rezics/client';
 import type { HomeRealmResult } from '../src/features/pages/realm-lookup';
 import type { FeedInput, FeedItem, FeedPage, HomeFeedResult } from '../src/features/pages/home-feed-read';
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { HomeFeed, HomeFeedConsumer } = await import('../src/features/pages/home-feed');
-const { createHomeRealmSelection } = await import('../src/features/pages/home-feed-realms');
+const { HomeFeed, HomeFeedConsumer } = await import('../src/features/feed/home-feed');
+const { createHomeRealmSelection } = await import('../src/features/feed/home-feed-realms');
 const { discoveryCollectionCard } = await import('../src/kernel/fake/discovery-collection-card');
 const {
   createHomeFeedWindow,
-  HOME_FEED_LIMIT,
   homeFeedHistoryState,
   homeFeedNavigationDescriptor,
-  readHomeFeedPage,
   readHomeFeedNavigationDescriptor,
-} = await import('../src/features/pages/home-feed-read');
+} = await import('../src/features/feed/home-feed-window');
+const { HOME_FEED_LIMIT, readHomeFeedPage } = await import('../src/features/pages/home-feed-read');
 const { m } = await import('../src/paraglide/messages.js');
 
 const location = { origin: 'https://example.test', pathname: '/en/' };

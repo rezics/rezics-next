@@ -7,7 +7,7 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { HomeFilterDialogContext } from './home-feed-controls';
-import type { createHomeQuestionChoices } from './home-feed-questions';
+import type { createHomeQuestionChoices } from '../pages/home-feed-questions';
 
 type Choices = ReturnType<typeof createHomeQuestionChoices>;
 export function HomeFeedQuestionControl({

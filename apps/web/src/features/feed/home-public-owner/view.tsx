@@ -4,7 +4,7 @@ import {
   collectionPresentationChoices,
 } from '../../../shell/collection-presentation';
 import type { FeedItem } from '../../pages/home-feed-read';
-import { homeFeedDestination, isHomeFollowingCollection } from '../../pages/home-feed-destination';
+import { homeFeedDestination, isHomeFollowingCollection } from '../home-feed-destination';
 
 /** Only identify the public owner when it matches the admitted destination. */
 export function HomePublicOwnerContext({ item, locale }: { item: FeedItem; locale: string }) {

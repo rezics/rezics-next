@@ -1,8 +1,9 @@
 import { expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createHomeFeedWindow, type FeedInput, type HomeFeedResult } from '../src/features/pages/home-feed-read';
+import { createHomeFeedWindow } from '../src/features/feed/home-feed-window';
+import type { FeedInput, HomeFeedResult } from '../src/features/pages/home-feed-read';
 import { threadCommentsHref } from '../src/threads/thread-href';
-import { homeFeedDestination } from '../src/features/pages/home-feed-destination';
+import { homeFeedDestination } from '../src/features/feed/home-feed-destination';
 import { homeFeedItemPresentation } from '../src/features/feed/home-feed-item';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 
