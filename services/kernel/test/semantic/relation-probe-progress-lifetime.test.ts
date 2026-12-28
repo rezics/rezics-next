@@ -158,6 +158,10 @@ test('retained relation progress expires on its original budget and resumes an u
   t.mock.module('../../src/semantic/identity-subject-scope.ts', {
     namedExports: {
       prepareDirectIdentitySubjectScope: () => assert.fail('No singleton keyword was requested'),
+    },
+  });
+  t.mock.module('../../src/semantic/identity-subject-directory.ts', {
+    namedExports: {
       readIdentitySubjectScope: () => assert.fail('No singleton keyword was requested'),
     },
   });

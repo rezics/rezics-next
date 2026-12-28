@@ -42,7 +42,8 @@ import { AccountPassageBookmarks } from '../../../books/reader/account-passage-b
 import { DevicePassageBookmarks } from '../../../books/reader/device-passage-bookmarks-panel';
 import { HostedBookDiscussion } from '../../../books/reader/discussion';
 import { DownloadedBookChapters } from '../../../books/reader/downloaded-chapters';
-import { offlineChapterHref, OfflineBookVisitView } from '../../../books/reader/native-offline';
+import { offlineChapterHref } from '../../../books/reader/offline-visit';
+import { OfflineBookVisitView } from '../../../books/reader/native-offline';
 import {
   createOfflineHostedBookSource,
   offlineBookHref,

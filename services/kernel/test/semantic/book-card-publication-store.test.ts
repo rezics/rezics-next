@@ -2,8 +2,8 @@ import { expect, test } from 'bun:test';
 import { bundledDigest } from '@rezics/definitions/bundled';
 import { activeRelease, createActiveRelationReleaseObserver } from '../../src/semantic/definition-release-read.ts';
 import {
-  openingBookTermContentClose,
   openingBookTermMembership,
+  openingBookTermObservation,
   readBookFilterTermsOnIdentitySnapshot,
 } from '../../src/semantic/search-candidate-page.ts';
 import permissionTime from '../../src/access/permission-time.sql';
@@ -730,7 +730,7 @@ test('native Book candidate content rechecks a discarded scalar even when the op
     expect(openingBookTermMembership(initial!, { ...deps, access: { ...deps.access } }, [original])).toBe(false);
     const originalInputs = [...initial!.values()].flatMap(({ subjects }) => subjects).find(({ id }) => id === original);
     expect(originalInputs?.statements).toEqual([]);
-    const close = openingBookTermContentClose(initial!, observer, deps.deadline);
+    const close = openingBookTermObservation(initial!, observer, deps.deadline)?.content;
     expect(close).toBeDefined();
     expect(await clientRead(close!.onSnapshot)).toBe(true);
     expect((await selected(true)).rowCount).toBe(1);
@@ -738,7 +738,7 @@ test('native Book candidate content rechecks a discarded scalar even when the op
     expect(await clientRead(close!.onSnapshot)).toBe(false);
     expect(await close!.now()).toBe(false);
     const refreshed = await open();
-    const current = openingBookTermContentClose(refreshed!, observer, deps.deadline);
+    const current = openingBookTermObservation(refreshed!, observer, deps.deadline)?.content;
     expect(await clientRead(current!.onSnapshot)).toBe(true);
   } finally {
     await fixture.close();

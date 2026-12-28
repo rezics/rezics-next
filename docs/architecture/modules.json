@@ -1637,7 +1637,8 @@
         "services/kernel/src/semantic/identity-search-term-reader.ts",
         "services/kernel/src/semantic/public-filter-terminal-population.ts",
         "services/kernel/src/semantic/account-erasure-source-contract.ts",
-        "services/kernel/src/semantic/identity-pending-library-work.ts"
+        "services/kernel/src/semantic/identity-pending-library-work.ts",
+        "services/kernel/src/semantic/identity-subject-directory.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -4520,7 +4521,9 @@
         "apps/web/src/benchmarks/workspace.tsx",
         "apps/web/src/books/opening-count-review.tsx",
         "apps/web/src/books/reader/downloaded-chapters.tsx",
+        "apps/web/src/books/reader/native-offline.tsx",
         "apps/web/src/books/reader/progress.tsx",
+        "apps/web/src/books/reader/route-visit.ts",
         "apps/web/src/conversations/published-visit.tsx",
         "apps/web/src/conversations/studio-visit.tsx",
         "apps/web/src/conversations/subject-visit.tsx",

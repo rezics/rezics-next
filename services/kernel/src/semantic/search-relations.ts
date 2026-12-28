@@ -68,7 +68,8 @@ import {
   readRelease,
 } from './definition-release-read.ts';
 import { sourceTuple } from './fences.ts';
-import { prepareDirectIdentitySubjectScope, readIdentitySubjectScope } from './identity-subject-scope.ts';
+import { readIdentitySubjectScope } from './identity-subject-directory.ts';
+import { prepareDirectIdentitySubjectScope } from './identity-subject-scope.ts';
 import { prepareCharacterPersonPage } from '../search/character-person-voice.ts';
 import { anyCurrentMatch } from '../search/current-filter-plan.ts';
 import { indexedStatement } from './scope-leaf-selection.ts';

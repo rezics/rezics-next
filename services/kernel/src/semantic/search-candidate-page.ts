@@ -308,16 +308,6 @@ export function openingBookTermMembership(
   );
 }
 
-export function openingBookTermRelease(
-  terms: ReadonlyMap<number, SubjectSnapshot>,
-  observe: () => Promise<CurrentRelationRelease | null>,
-  deadline: number,
-): CurrentRelationRelease | undefined {
-  const native = bookTermReleases.get(terms);
-  if (native?.deadline === deadline && ownsActiveRelationReleaseObserver(native.pool, observe, deadline))
-    return native.release;
-}
-
 type BookTermContentClose = Readonly<{
   /** Recheck the complete original content on the supplied closing snapshot. */
   onSnapshot(client: AccessClient, activation?: ReleaseActivation): Promise<boolean>;
@@ -328,14 +318,15 @@ type BookTermContentClose = Readonly<{
   now(): Promise<boolean>;
 }>;
 
-export function openingBookTermContentClose(
+/** The opening Definitions head and its content check belong to the same candidate snapshot. */
+export function openingBookTermObservation(
   terms: ReadonlyMap<number, SubjectSnapshot>,
   observe: () => Promise<CurrentRelationRelease | null>,
   deadline: number,
-): BookTermContentClose | undefined {
+): Readonly<{ release: CurrentRelationRelease; content: BookTermContentClose }> | undefined {
   const native = bookTermReleases.get(terms);
   if (native?.deadline === deadline && ownsActiveRelationReleaseObserver(native.pool, observe, deadline))
-    return native.content;
+    return { release: native.release, content: native.content };
 }
 
 export function openingBookTermKeywordPage(
