@@ -4802,7 +4802,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         body: unknown;
         headers: unknown;
         params: {};
-        query: { query?: string; typeId?: string; locale?: never; limit?: number; cursor?: string; };
+        query: { query?: string; typeId?: string; locale?: 'de' | 'en' | 'es' | 'fr' | 'ja' | 'ko' | 'zh-Hans' | 'zh-Hant'; limit?: number; cursor?: string; };
         response: {
           200: { types: { typeId: string; releaseDigest: string; label: string; language: string | null; parents: string[]; description: string | null; descriptionLanguage: string | null; }[]; next: string | null; };
           400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
@@ -4819,7 +4819,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           body: unknown;
           headers: unknown;
           params: { typeId: string; };
-          query: { locale?: never; };
+          query: { locale?: 'de' | 'en' | 'es' | 'fr' | 'ja' | 'ko' | 'zh-Hans' | 'zh-Hant'; };
           response: {
             200: { typeId: string; releaseDigest: string; label: string; language: string | null; parents: string[]; description: string | null; descriptionLanguage: string | null; definition: Record<string, any>; properties: Record<string, Record<string, any>>; };
             400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
