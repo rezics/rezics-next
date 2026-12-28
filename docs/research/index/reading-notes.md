@@ -153,6 +153,13 @@ A new question about the same key stays outside the set until you add it.
   Open a [Study file](../product-visits/deckmove.md) elsewhere on the same account.
   Counts and schedules travel. Reloading clears the hold.
 
+On a longer **Practice all** round, mark both “Where did she find the key?”
+questions for later. [**Pause practice**](../product-visits/studybreak.md) with another answer showing.
+Reopen **Study cards** on the same account and choose **Resume practice**.
+Is the answer still visible? Finish the round, then compare both publication
+references in **Revisit marked cards**. This browser keeps one pause for
+seven days. Pause again to update your position.
+
 To take three of the four cards to class, open **Transfer cards** and
 choose [**Transfer a saved set**](../product-visits/settransfer.md). Keep the set file private.
 It includes the questions. In the second browser, bring over any missing
@@ -195,6 +202,13 @@ the seminar place. [Passage files](../../../apps/browser-extension/README.md#rea
 Check a clip for export. Find [the last mention of the bell](../product-visits/clipfind.md) in the oldest of three logs at one address.
 Find the keeper in **My notes**. Which clip stays checked in **Review**?
 
+To [mark the bell after dusk](../product-visits/clipmark.md), search “bell reached”.
+In the log with three matches, check the third in **Part 157**. Choose
+**Highlight match**, add a private note and **Save highlight**. If the note
+also says “bell reached”, where does the fourth match come from?
+In **Highlights**, select character 954 and inspect **Reading note**.
+Does the private note appear in the Markdown? Where does Read later resume?
+
 From June’s survey, [compare saved copies](../product-visits/clipmerge.md) and pick May. June repeats “The lamp flashed twice”
 three times. Copy just the evening highlight. A second capture at the same URL
 cannot establish which copy holds the private note.
@@ -220,6 +234,13 @@ at character 446 still lead the journal entries at 639, 47 and 599?
 Anyone using the profile can reopen the selection. Decide again whether
 to include the note, address or citation. If you plan to delete a source,
 review what to share and use **Save .md** first.
+
+After a correction, [reopen *Night crossing*](../product-visits/marksalvage.md).
+Of 32 highlights, 29 remain checked. The first three all say “Bell.”
+In **Changes** read the current note for number 2 at character 13.
+Keep it and choose **Recover 30 highlights**. Save the new order under
+another name. Can a fresh capture at the same address fill a deleted gap?
+For the old wording of the note you need an earlier copy that included it.
 
 Tomorrow’s bulletin repeats a warning at two crossings. In your own
 unshared notebook, edit the article you started yesterday. Choose

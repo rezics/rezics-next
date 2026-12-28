@@ -38,6 +38,14 @@ Reassess the claim. Can you cite both figures with all four places full?
 Reopen the file after a source disappears. **Check exact sources**.
 Which reasons and excerpts survive?
 
+Now start with two reports supporting the claim. A second file disputes
+the 12% reading and reports a 4% rise downstream. To [add just that counterexample](../product-visits/claimjoin.md),
+choose **Private working file → Choose a working file → Check exact sources**.
+Which passage is already here as number 2? Select *Downstream flood peaks*.
+Include the earlier reasoning and choose **Add selected sources**.
+The first two judgments stay yours. Does the new reading challenge the
+same claim? Decide again before drafting. To keep all three, save a fresh file.
+
 ## Keep the paper you started
 
 With all four readings available, [add the finding to your paper](../product-visits/claimsection.md).
