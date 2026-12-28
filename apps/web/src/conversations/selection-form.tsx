@@ -31,6 +31,7 @@ type Props = {
   titleLabel: string;
   previewTitle?: string | undefined;
   cancelLabel: string;
+  visitor?: boolean;
   imported?: {
     currentId: string | undefined;
     match: number | undefined;
@@ -53,6 +54,7 @@ export function SelectionForm({
   titleLabel,
   previewTitle,
   cancelLabel,
+  visitor = false,
   imported,
   error,
   disabled,
@@ -287,6 +289,7 @@ export function SelectionForm({
         }
       >
         <TranscriptReview
+          visitor={visitor}
           conversation={conversation}
           selection={selection}
           disabled={disabled || invalidRule || !selected.size}

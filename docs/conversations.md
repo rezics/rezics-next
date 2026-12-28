@@ -270,8 +270,8 @@ Use **Review TXT** in the selection for an import, a new working copy or a saved
 [Choosing the right handoff](research/product-visits/excerpts.md) explains how the recipient's
 task affects the file. A comparison starts with the named turns. A branch starts with its
 parent chain. With multiple endpoints and no chosen path, select the turns explicitly.
-A stale draft and unsaved changes to a saved draft allow local text review only. Preserve
-the recovery state on return. A file describes this device's copy at review time.
+A stale draft or unsaved edits can supply local text for TXT or a separate private memo.
+Keep publication disabled and preserve the recovery state on return. A file describes this device's copy at review time.
 
 The [file projection](../apps/web/src/conversations/transcript-file.ts) runs in a dedicated
 archive worker. It applies the native anonymous projection and literal replacements to the
@@ -324,6 +324,29 @@ scans one bounded output per query or case change. For a file of N UTF-16 units 
 nonempty term of L units, store at most floor(N / L) non-overlapping offsets as 32-bit
 integers. Movement reuses the offsets, consults at most 2,000 turn boundaries and
 highlights one range. It never scans other conversations.
+
+## Write a private memo
+
+[Review memo](research/product-visits/dialoguewriting.md) starts from the current
+selection or a prepared TXT subset. The account must have memo create and read
+access. A guest review stays local across sign-in elsewhere. Neither selecting
+messages nor reviewing the memo sends dialogue text.
+
+Use the [worker projection](../apps/web/src/conversations/transcript-file.ts)
+for aliases and redacted text. Inspect eight messages per page, with a running
+count across pages. A checkbox changes only the memo. Keep original turn numbers
+in source order. Point parent and reply labels only to checked turns. Mark missing
+targets as omitted. Only the writer’s title, optional introduction and checked
+sections become native headings and paragraphs. The original title, identifiers,
+link targets and unchosen text stay out. Literal URLs typed in message text can
+survive. Check the displayed words.
+
+The [adapter](../apps/web/src/conversations/dialogue-memo.ts) validates one text
+memo before requesting a private write. Retry an uncertain create with the same
+binding, key and body on the mounted selection. An acknowledged save can open
+the current memo through Notes’ in-memory return helper. Departure still protects
+the original file or draft. Leaving ends local retry and review state. No memo
+address enters a URL, and no conversation write or publication is involved.
 
 ## Review before publishing
 
