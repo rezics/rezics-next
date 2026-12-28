@@ -20,6 +20,7 @@ export function publicBookInputs(ids: readonly string[], positions: readonly str
     new Set(keys.map(({ id }) => id)).size !== keys.length
   )
     return;
+  const point = publicSubjectPointSql('k.route', 'k.id', { verifiedSingletonKeyword: '$2::uuid' });
   return {
     values: [JSON.stringify(keys), keyword],
     text: `WITH required AS MATERIALIZED (
@@ -31,7 +32,7 @@ export function publicBookInputs(ids: readonly string[], positions: readonly str
       -- title revision and the List owner's latest editorial write. Unrelated
       -- maintenance can advance this home between two page disclosures.
       SELECT k.id,k.tag,to_jsonb(point)-'position'-'covered' AS point,selection.witness,identity_guard,latest
-      FROM required k CROSS JOIN LATERAL (${publicSubjectPointSql('k.route', 'k.id', 'verified-singleton')}) point
+      FROM required k CROSS JOIN LATERAL (${point}) point
       CROSS JOIN LATERAL (
         SELECT g.generation,g.closure_incarnation,o.closure_state,n.transaction_id,
                m.epoch,m.source_revision,d.revision AS source_dirty,d.captured_revision
@@ -100,14 +101,6 @@ export function publicBookInputs(ids: readonly string[], positions: readonly str
             SELECT FROM core.consumer_checkpoint c
             WHERE (c.partition_no,c.consumer,c.epoch)=(k.route/16,'semantic_links',latest.epoch)
               AND c.position>=latest.position
-          )
-          AND NOT EXISTS (
-            SELECT FROM (
-              SELECT relation,target_subject_id,property FROM semantic.outbound_link
-              WHERE (route,subject_id)=(k.route,k.id) AND present AND context_id='${GLOBAL_SUBJECT_CONTEXT}'::uuid
-              ORDER BY property,filter_value,order_key,target_subject_id,statement_id LIMIT 9
-            ) l WHERE property NOT IN ('schema:keywords','schema:wordCount')
-                 OR (relation AND (target_subject_id<>$2::uuid OR property<>'schema:keywords'))
           )
           AND NOT EXISTS (
             SELECT FROM (
