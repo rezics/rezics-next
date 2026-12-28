@@ -29,10 +29,10 @@ import {
   CANONICAL_GENERATION_DELIVERED,
   CANONICAL_GENERATION_REBUILD_CONTINUED,
 } from '../semantic/canonical-generation-events.ts';
-import { SEMANTIC_LOCATOR_ADVANCED } from '../semantic/erasure-locator-receipt.ts';
 import {
   LINKS_CHANGED,
   LINKS_PROJECTED,
+  SEMANTIC_LOCATOR_ADVANCED,
   SUBJECT_PAGE_DEPENDENCIES_CHANGED,
   SUBJECT_PAGE_WORK_COMMITTED,
 } from '../semantic/events.ts';
