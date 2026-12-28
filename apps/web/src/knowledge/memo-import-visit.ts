@@ -404,8 +404,9 @@ export class MemoImportVisit {
       if (!eligible.has(row)) return false;
       if (reset) clocks.delete(row.number);
       else {
-        const choice = next && interpretClock(row.wallClock!, next.offset);
-        if (!choice || choice.instant !== next?.instant || choice.journalDay !== next.journalDay) return false;
+        if (!next) return false;
+        const choice = interpretClock(row.wallClock!, next.offset);
+        if (!choice || choice.instant !== next.instant || choice.journalDay !== next.journalDay) return false;
         clocks.set(row.number, choice);
       }
     }
