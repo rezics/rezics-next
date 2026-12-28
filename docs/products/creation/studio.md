@@ -24,6 +24,34 @@ outline unchanged until you review and confirm the new version. Use **Edit outli
 arrange chapters. When you are ready for readers, review the opening’s visibility and follow
 [Book publishing](publishing.md).
 
+## Manuscript overview
+
+In **Works**, open the **Organize** menu on an original book and choose **Manuscript
+overview**. You can also open it from the book or a chapter’s navigation. If the lists
+pause, choose **Continue comparison**. A failed page can be retried. Wait for the
+lists to finish before deciding which drafts need a place.
+
+- **Find a scene.** Search by title or enter `#42` for position 42 in either outline.
+  Parts count towards positions. Each use of a chapter has its own row. In **Other saved
+  drafts**, preview two identically titled drafts to tell them apart. A translation or a
+  draft at a hidden position may also appear here. Choose **Open saved draft** to write,
+  **Review addition to outline** to place a new chapter or **Edit outline** to move one.
+- **Check the wording.** Filter by **Draft differs from outline** and choose **Compare
+  draft with outline**. If you want those edits in the book, open the saved draft from
+  the intended position and review the outline change there. Another position using
+  the same chapter can keep its earlier version.
+- **Release one chapter.** Check translations with **Compare outlines** before a
+  correction. In **Additions and corrections**, choose **Review correction** or
+  **Review addition** on the intended row. **Back to manuscript** keeps your search.
+  To continue, reread the chosen version and select **Review edit**. Confirm only
+  when the chapter and its attached languages are ready. Returning to the manuscript
+  after a receipt reads the lists afresh.
+
+**Cannot verify** means a comparison is incomplete for that position. Refresh the
+lists after other edits. For a first release or a change to the published order, use
+[Book publishing](publishing.md#publish-the-first-chapters-or-replace-the-table-of-contents).
+See [one chapter in two places](../../research/product-visits/serialdesk.md) for a worked example.
+
 ## Pick up where you left off
 
 In **Overview**, look for the last manuscript you opened on this device. Choose **Resume draft**,
