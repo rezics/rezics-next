@@ -141,6 +141,12 @@ it shows both sources. Open either package title and return to the release to
 [resume at the selected fact](../research/product-visits/editionfit.md). If it changed or lost its
 citation, inspect a current value. Remove a package to replace it or close the list to clear both.
 
+Under **Also requires**, open the name to inspect the
+[exact prerequisite](../research/product-visits/editionneed.md). The number beside it is the
+stated requirement. **Sources** shows the evidence for that claim. Compare the short references
+when two visible names match. Use Back or **Return to the source page** to revisit the requirement.
+If it changed or disappeared, check the current choices before following another link.
+
 A dependency identifies the required release. A language on the package says nothing about the
 unmodified game or which parts are translated. A missing requirement, similar title, shared platform
 or matching number cannot establish compatibility. See [which edition a translation needs](../research/product-visits/editioncheck.md)
