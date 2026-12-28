@@ -12,6 +12,7 @@ import {
   type Practice,
   type PracticeReturn,
 } from './study-practice';
+import { StudyBreak, type BreakAction } from './study-break';
 import { StudySelection, StudyHint } from './study-selection';
 import { StudyTransfer } from './study-transfer';
 import { changedDeck, editStudySet, type StudyChange } from './study-log';
@@ -24,6 +25,8 @@ import { StudyQuestion, StudySource, StudyRatings, studyReference } from './stud
 import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
 import {
   cardLimit,
+  pauseDays,
+  withoutPause,
   newCard,
   passageId,
   promptLimit,
@@ -78,7 +81,7 @@ export function useStudyCards({
 }: Props) {
   const options = { locale };
   const [deck, setDeck] = useState<Deck>();
-  const [storage, setStorage] = useState<'conflict' | 'unavailable'>();
+  const [storage, setStorage] = useState<'conflict' | 'unavailable' | 'admission'>();
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState(!!returning);
   const continuation = useRef(resume);
@@ -194,7 +197,8 @@ export function useStudyCards({
     };
   }, [ready, reader, revision]);
 
-  const upcoming = cards[due]?.due;
+  const expires = deck?.paused?.expires;
+  const upcoming = expires && expires > now ? Math.min(expires, cards[due]?.due ?? Infinity) : cards[due]?.due;
   useLayoutEffect(() => {
     const update = () => setNow(Date.now());
     const timer =
@@ -285,6 +289,43 @@ export function useStudyCards({
     return true;
   }
 
+  async function changeBreak(action: BreakAction) {
+    const signal = lifetime.current?.signal;
+    if (!deck || busy || !signal || signal.aborted) return;
+    if (action === 'discard') {
+      if (await accessDeck(withoutPause(deck))) review(current?.target);
+      return;
+    }
+    hideSource();
+    setSaving(true);
+    const result = await request({ kind: 'list' }, signal);
+    if (signal.aborted) return;
+    setSaving(false);
+    if (result?.state === 'denied') return denied();
+    if (result?.state !== 'listed') return setStorage('admission');
+    if (action === 'save' && practice && practice.selection?.kind !== 'due') {
+      const { remaining, revisit, total } = practice;
+      const paused = { remaining, revisit, total, removed: 0, expires: Date.now() + pauseDays * 86400000 };
+      if (await accessDeck({ ...deck, paused })) move();
+    } else if (action === 'resume' && deck.paused && (await accessDeck())) {
+      const { remaining, revisit, total, expires } = deck.paused;
+      if (expires <= Date.now()) return setNow(Date.now());
+      move({ remaining, revisit, total, resumed: true });
+    }
+  }
+
+  async function advance(next?: Practice) {
+    if (
+      next?.resumed &&
+      !next.remaining.length &&
+      !next.revisit.length &&
+      deck?.paused &&
+      !(await accessDeck(withoutPause(deck)))
+    )
+      return;
+    move(next);
+  }
+
   async function saveSet(original: string | undefined, next?: StudySet) {
     if (!deck || !(await accessDeck(editStudySet(deck, original, next)))) return false;
     if (undo) setUndo({ ...undo, deck: editStudySet(undo.deck, original, next, undo.imported) });
@@ -301,7 +342,11 @@ export function useStudyCards({
   }
 
   async function commit(next: StudyCard[], target?: PassageKey, restore?: PassageKey, change?: StudyChange) {
-    if (!deck || !(await accessDeck(changedDeck(deck, next, change)))) return;
+    if (!deck) return;
+    const updated = changedDeck(deck, next, change);
+    const finished =
+      practice?.resumed && !target && restore && practice.remaining.length === 1 && !practice.revisit.length;
+    if (!(await accessDeck(finished ? withoutPause(updated) : updated))) return;
     const imported = change && 'imported' in change ? change.imported : undefined;
     if (held.size) {
       // A replaced question from a file can reuse the key. Don't transfer a hold across replacement or its undo.
@@ -400,6 +445,21 @@ export function useStudyCards({
     selection.keys.every((key) => members.has(key))
       ? selectedSet.name
       : undefined;
+  const breakControls = deck &&
+    !draft &&
+    mode === 'review' &&
+    practice?.selection?.kind !== 'due' &&
+    (!practice || !!(practice.remaining.length + practice.revisit.length)) && (
+      <StudyBreak
+        deck={deck}
+        practice={practice}
+        now={now}
+        locale={locale}
+        busy={busy || conflict}
+        change={changeBreak}
+        exit={() => move()}
+      />
+    );
   const logButton = !practice && mode === 'review' && (
     <Button
       variant="ghost"
@@ -447,7 +507,9 @@ export function useStudyCards({
                   ? m.study_transfer_changed()
                   : m.study_conflict()
                 : m.study_round_changed()
-              : m.study_storage()}
+              : storage === 'admission'
+                ? m.library_passage_error()
+                : m.study_storage()}
             {(conflict || !deck || mode === 'transfer') && (
               <Button ref={recovery} variant="outline" size="sm" disabled={busy} onClick={reload}>
                 {m.study_reload()}
@@ -473,6 +535,7 @@ export function useStudyCards({
               }
             }}
           >
+            {!practice && breakControls}
             {managing ? null : practice && !draft && mode === 'review' ? (
               <>
                 {roundName && (
@@ -480,7 +543,7 @@ export function useStudyCards({
                     {roundName}
                   </h3>
                 )}
-                <PracticeHeading choose={choose} practice={practice} busy={busy} move={move} />
+                <PracticeHeading pause={breakControls} choose={choose} practice={practice} busy={busy} move={move} />
               </>
             ) : held.size && !draft && mode === 'review' ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -719,8 +782,10 @@ export function useStudyCards({
                           {m.study_hold()}
                         </Button>
                       )}
-                      {practice && <PracticeChoices practice={practice} revealed={!!answer} busy={busy} move={move} />}
-                      {practice?.selection && !source && !loading && (
+                      {practice && (
+                        <PracticeChoices practice={practice} revealed={!!answer} busy={busy} move={advance} />
+                      )}
+                      {(practice?.selection || practice?.resumed) && !source && !loading && (
                         <StudyHint
                           key={idOf(current)}
                           card={current}

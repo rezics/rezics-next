@@ -1,4 +1,13 @@
-import { logLimit, passageId, type Decision, type Deck, type StudyCard, type StudySet } from './study-deck';
+import { sameRange } from './study-window';
+import {
+  withoutPause,
+  logLimit,
+  passageId,
+  type Decision,
+  type Deck,
+  type StudyCard,
+  type StudySet,
+} from './study-deck';
 
 export type StudyChange =
   | { decision: Decision }
@@ -32,6 +41,24 @@ export function editStudySet(
 }
 
 export function changedDeck(deck: Deck, cards: StudyCard[], change?: StudyChange): Deck {
+  const next = changeCards(deck, cards, change);
+  // Undo restores cards, never an older pause. Reusing a bookmark cannot attach a different question.
+  const { paused } = deck;
+  if (!paused) return next.paused ? withoutPause(next) : next;
+  const before = new Map(deck.cards.map((card) => [passageId(card.target), card]));
+  const unchanged = new Set<string>();
+  for (const card of next.cards) {
+    const key = passageId(card.target);
+    const previous = before.get(key);
+    if (previous?.prompt === card.prompt && sameRange(previous.range, card.range)) unchanged.add(key);
+  }
+  const remaining = paused.remaining.filter((key) => unchanged.has(key));
+  const revisit = paused.revisit.filter((key) => unchanged.has(key));
+  const removed = paused.removed + paused.remaining.length + paused.revisit.length - remaining.length - revisit.length;
+  return { ...next, paused: { ...paused, remaining, revisit, removed } };
+}
+
+function changeCards(deck: Deck, cards: StudyCard[], change?: StudyChange): Deck {
   const { version, log, sets } = deck;
   if (change && 'undo' in change) return { ...change.undo, version };
   if (change && 'decision' in change) {
