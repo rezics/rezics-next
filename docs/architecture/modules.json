@@ -648,7 +648,9 @@
         "services/kernel/src/access/private-subject-reader.ts",
         "services/kernel/src/access/subject-detail-read.ts",
         "services/kernel/src/access/subject-read-observation.ts",
-        "services/kernel/src/access/gates/economy-admission.ts"
+        "services/kernel/src/access/gates/economy-admission.ts",
+        "services/kernel/src/access/content-benefit.ts",
+        "services/kernel/src/access/post-listing-plan.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -1148,7 +1150,10 @@
         "services/kernel/src/rating/collection-changes.ts",
         "services/kernel/src/rating/realm-rank.ts",
         "services/kernel/src/rating/realm-rank-standard-question.sql",
-        "services/kernel/src/rating/standard-question.ts"
+        "services/kernel/src/rating/standard-question.ts",
+        "services/kernel/src/rating/public-figure-schema.ts",
+        "services/kernel/src/rating/public-figure-views.ts",
+        "services/kernel/src/rating/search-rating-reads.ts"
       ],
       "allowedDependencies": [
         "definitions",
@@ -2846,6 +2851,7 @@
         "apps/web/src/features/pages/realm-reading-unavailable.tsx",
         "apps/web/src/features/pages/route-page-load.ts",
         "apps/web/src/features/pages/subject-head.ts",
+        "apps/web/src/features/pages/subject-overview.tsx",
         "apps/web/src/features/pages/subject-save-review.tsx",
         "apps/web/src/features/pages/type-list-page.tsx",
         "apps/web/src/features/pages/type-list-query.ts",
@@ -3362,10 +3368,13 @@
         "apps/web/src/ratings/question-management/page.tsx",
         "apps/web/src/ratings/records.tsx",
         "apps/web/src/threads/author-erasure-operation.tsx",
+        "apps/web/src/threads/discussion-list-reader.ts",
         "apps/web/src/threads/exact-revision-caller.tsx",
         "apps/web/src/threads/exact-revision-read.ts",
         "apps/web/src/threads/exact-revision-view.tsx",
+        "apps/web/src/threads/global-discussions.tsx",
         "apps/web/src/threads/like-records.tsx",
+        "apps/web/src/threads/publication-discussions.ts",
         "apps/web/src/threads/thread-head.ts",
         "apps/web/src/threads/thread-page-caller.tsx",
         "apps/web/src/threads/thread-page-view.tsx"
@@ -4136,6 +4145,11 @@
         "apps/web/src/shell/loading-feedback.tsx",
         "apps/web/src/shell/preferences-script.ts",
         "apps/web/src/sitemap/robots.ts",
+        "apps/web/src/studio/book-recovery.tsx",
+        "apps/web/src/studio/owner-read.ts",
+        "apps/web/src/studio/visit-search.ts",
+        "apps/web/src/studio/visit-state.tsx",
+        "apps/web/src/studio/visit.tsx",
         "apps/web/src/subject/view-error.tsx",
         "apps/web/src/templates/detail.tsx",
         "apps/web/src/templates/gallery.tsx"

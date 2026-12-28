@@ -1,6 +1,6 @@
 import type { DocumentSnapshot } from '@rezics/document';
-import type { ContentEditionBenefit } from '../access/authenticated-benefit.ts';
-export type { ContentEditionBenefit } from '../access/authenticated-benefit.ts';
+import type { ContentEditionBenefit } from '../access/content-benefit.ts';
+export type { ContentEditionBenefit };
 
 export type ContentEditionSaleAuthority = Readonly<{
   benefit: ContentEditionBenefit;

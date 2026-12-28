@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { Value } from 'typebox/value';
-import { PublicFigureSchema } from '../../src/rating/public-figure-http.ts';
+import { PublicFigureSchema } from '../../src/rating/public-figure-schema.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { parseText } from '../../src/search/text.ts';
 import { terminalProfileQuery } from '../../src/search/terminal-postings.ts';

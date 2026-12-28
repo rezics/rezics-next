@@ -1,11 +1,11 @@
 import type { Pool } from 'pg';
+import { createContentPostBuyerFact } from '../access/authenticated-benefit.ts';
 import {
   contentPostBenefitBinding,
   copyContentPostBenefit,
-  createContentPostBuyerFact,
-  usesPostListingBuyerPlan,
   type ContentPostBuyerFactReader,
-} from '../access/authenticated-benefit.ts';
+} from '../access/content-benefit.ts';
+import { usesPostListingBuyerPlan } from '../access/post-listing-plan.ts';
 import { AccessUnavailableError, requireAccessDeadline, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { KernelClock } from '../clock.ts';
 import { authoritativeTimeValue } from '../command/command.ts';
@@ -17,7 +17,7 @@ import { routeOf } from '../route/route.ts';
 import { decodeCapturedContentPost } from './benefit.ts';
 import lookup from './content-post-buyer-fact.sql';
 
-export type { ContentPostBuyerFactReader } from '../access/authenticated-benefit.ts';
+export type { ContentPostBuyerFactReader };
 
 /** Native current buyer-home reader for one stable Post; it never asks Content to authorize bytes. */
 export function createContentPostBuyerFactReader(config: {

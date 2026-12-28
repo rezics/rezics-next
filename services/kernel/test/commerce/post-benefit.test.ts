@@ -4,11 +4,8 @@ import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
-import {
-  matchesContentPostBuyerFact,
-  usesPostListingBuyerPlan,
-  withPostListingBuyerPlan,
-} from '../../src/access/authenticated-benefit.ts';
+import { matchesContentPostBuyerFact } from '../../src/access/authenticated-benefit.ts';
+import { usesPostListingBuyerPlan, withPostListingBuyerPlan } from '../../src/access/post-listing-plan.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';

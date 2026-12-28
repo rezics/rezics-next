@@ -1,31 +1,14 @@
-import { t } from 'elysia';
 import type { Pool } from 'pg';
 import type { Static } from 'typebox';
 import { remaining } from '../access/deadline.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { publicFigureState, type Queryable } from './public-figure.ts';
+import type { PublicFigure, Queryable } from './public-figure.ts';
+import type { PublicFigureSchema } from './public-figure-schema.ts';
 import readViews from './public-figure-views.sql';
 import { withSourceRatingReadConnection } from './source-rating-read-connection.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
-
-const closed = { additionalProperties: false } as const;
-const nullableDisplayNumber = t.Union([t.Number({ minimum: 0, maximum: 10 }), t.Null()]);
-
-/** Shared subject-page and search-hit transport; units metadata belongs to the question. */
-export const PublicFigureSchema = t.Object(
-  {
-    questionId: t.String({ format: 'uuid' }),
-    populationId: t.String({ format: 'uuid' }),
-    scale: t.Object({ min: t.Integer(), max: t.Integer(), displayStep: t.Integer({ minimum: 1 }) }, closed),
-    count: t.Integer({ minimum: 0 }),
-    state: t.Union([t.Literal('ready'), t.Literal('insufficient_data'), t.Literal('updating')]),
-    mean: nullableDisplayNumber,
-    score: nullableDisplayNumber,
-  },
-  closed,
-);
 
 export type PublicFigureView = Static<typeof PublicFigureSchema>;
 type PublicFigureViews = ReadonlyMap<string, Readonly<{ figure: PublicFigureView; revision: string }>>;
@@ -47,6 +30,29 @@ export function publicFigureObservation(subjectIds: readonly string[]) {
       population_id: GLOBAL_CONTEXT.id,
     }),
   };
+}
+
+/** Compute consumer readiness from the published count, never from pending votes or shard totals. */
+function publicFigureState(
+  figure: Pick<PublicFigure, 'count'> | null,
+  grain: string,
+  pending: boolean,
+): 'ready' | 'insufficient_data' | 'updating' {
+  let threshold: number;
+  switch (grain) {
+    case 'work':
+    case 'release':
+      threshold = 5;
+      break;
+    case 'episode':
+    case 'character':
+      threshold = 10;
+      break;
+    default:
+      throw new TypeError('Unknown rating question grain');
+  }
+  if ((figure?.count ?? 0) >= threshold) return 'ready';
+  return pending ? 'updating' : 'insufficient_data';
 }
 
 /** Read the standard scale and Global figures in the caller's snapshot. */

@@ -5,7 +5,7 @@ import type { DiscoveryUnionHit } from '../../discovery.ts';
 import { t } from 'elysia';
 import { Compile } from 'typebox/compile';
 import { SubjectSummarySchema } from '../../../semantic/contract/summaries.ts';
-import { PublicFigureSchema } from '../../../rating/public-figure-http.ts';
+import { PublicFigureSchema } from '../../../rating/public-figure-schema.ts';
 import { STANDARD_QUESTION_ID } from '../../../rating/standard-question.ts';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from '../../global-context.ts';
 import { MatchEvidenceSchema } from '../match-evidence-schema.ts';

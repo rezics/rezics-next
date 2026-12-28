@@ -4364,7 +4364,24 @@ def install():
         print('remote-check: dependency preparation timing ' + json.dumps(
             {'installerSeconds': receipt['installerSeconds'], 'phaseSeconds': receipt['phaseSeconds']}, sort_keys=True),
             file=sys.stderr, flush=True)
+        print(dependency_phase_summary(receipt), file=sys.stderr, flush=True)
         return 0
+
+
+def dependency_phase_summary(receipt):
+    pressure = locks = processing = 0.0
+    for phase, elapsed in receipt['phaseSeconds'].items():
+        if phase.startswith('host-pressure-wait-'):
+            pressure += elapsed
+        elif phase in ('preparation-io-lock', 'source-cache-lock', 'native-cache-lock'):
+            locks += elapsed
+        else:
+            processing += elapsed
+    # The installer runs inside the frozen-install phase, already counted in processing.
+    installer = receipt['installerSeconds']
+    detail = 'Bun install skipped' if installer is None else f'includes Bun install {installer:.3f} s'
+    return (f"remote-check: dependency phases on {receipt['host']} (cache {receipt['cache']}) "
+            f"pressure {pressure:.3f} s, locks {locks:.3f} s, processing {processing:.3f} s ({detail})")
 
 
 def owned_processes():
@@ -5682,7 +5699,7 @@ host=$REMOTE_CHECK_HOST
     unset REMOTE_CHECK_PREPARER_BIN REMOTE_CHECK_REAL_BUN REMOTE_CHECK_PREPARATION_REVISION REMOTE_CHECK_PREPARATION_BUILD REMOTE_CHECK_PREPARATION_VERSION REMOTE_CHECK_PREPARATION_CACHE REMOTE_CHECK_PREPARATION_DEADLINE REMOTE_CHECK_ARTIFACT_BUDGET_BYTES
     if [ "$code" -eq 0 ]; then [ -f ${quote(`${directory}/.bun-install-complete`)} ] || touch ${quote(`${directory}/.bun-install-complete`)}; fi
     install_finished=$(date +%s%N)
-    awk -v elapsed="$((install_finished - install_started))" -v host="$host" 'BEGIN { printf "remote-check: bun install %.3f s on %s\\n", elapsed / 1000000000, host }' >&2
+    awk -v elapsed="$((install_finished - install_started))" -v host="$host" 'BEGIN { printf "remote-check: runtime and dependency setup %.3f s on %s\\n", elapsed / 1000000000, host }' >&2
     if [ "$code" -eq 0 ]; then reclaim_run_file_cache; fi
     reclaim_run_inactive_file
     if [ "$code" -eq 0 ]; then

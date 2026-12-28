@@ -16,7 +16,7 @@ import {
   type WorkReceipt,
 } from '../library/contract/index.ts';
 import type { UnbuiltCollectionSource } from './library-scope-port.ts';
-import { observePublicFigureViews } from '../rating/public-figure-http.ts';
+import { observePublicFigureViews } from '../rating/public-figure-views.ts';
 import { createRealmRankOrderSource, type RealmRankFigureScope } from '../rating/realm-rank.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import { prepareBoundedSortKeys } from './bounded-sort-keys.ts';

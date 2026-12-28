@@ -5,7 +5,7 @@ import {
   contentPostBenefitBinding,
   copyContentEditionBenefit,
   copyContentPostBenefit,
-} from '../access/authenticated-benefit.ts';
+} from '../access/content-benefit.ts';
 import { AccessUnavailableError, classifyUnavailability } from '../access/unavailable.ts';
 import type { ContentEditionSaleAuthority } from '../content/edition-model.ts';
 import {

@@ -55,7 +55,9 @@ Stderr reports host and elapsed seconds. Read each label against its own boundar
 | `GitHub fetch` | Total host snapshot preparation on that path. Nested `shared-store lock/fetch` includes lock wait, fetch and ref verification. Nested `checkout` starts after the lock releases. |
 | `rsync` | Workspace transfer. Retain the mode, bytes sent, file count and time. Separate overlay runs from ordinary transfers. |
 | `slot wait` | Admission after upload. |
-| `bun install`, `command` | Preparation and the admitted command. Check for a dependency artifact hit before comparing installation times. |
+| `runtime and dependency setup` | Wall time from runtime selection through source verification and dependency setup. |
+| `dependency phases` | On success, the dependency receipt splits `phaseSeconds` into pressure waits (including recovery), preparation and cache locks, and remaining processing. Processing includes `installerSeconds`. A complete cache hit skips Bun install. |
+| `command` | Admitted command time. |
 | `rsync back` | Transfer of declared outputs. |
 
 Verify the deployed driver hash, host settings, concurrent load and reclaim behavior

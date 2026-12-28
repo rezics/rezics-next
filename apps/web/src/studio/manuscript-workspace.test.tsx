@@ -158,7 +158,7 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
 
 test('a chapter link verifies its exact pin beyond the replacement limit, independently of the sidebar', async () => {
   setAuthoringFixtureLocale('en');
-  const { default: StudioVisit } = await import('../routes/-studio-visit');
+  const { default: StudioVisit } = await import('./visit');
   const { hostedBookNative, hostedOutlineWindowNative } = await import('./hosted-actions');
   const location = await import('./hosted-draft-point-location');
   const client = new QueryClient();
