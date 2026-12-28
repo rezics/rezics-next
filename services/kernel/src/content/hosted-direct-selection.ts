@@ -1,10 +1,7 @@
 import type { AccessClient } from '../request/access.ts';
 import { newId, routeOf } from '../route/route.ts';
-import {
-  HOSTED_PLACEMENT_LIMIT,
-  InvalidHostedStructureError,
-  type OrderedHostedPlacement,
-} from './hosted-chapters-model.ts';
+import { HOSTED_PLACEMENT_LIMIT } from './contract/hosted-chapters-limits.ts';
+import { InvalidHostedStructureError, type OrderedHostedPlacement } from './hosted-chapters-model.ts';
 import { ensureHostedOccurrenceIdentities } from './hosted-chapters-store.ts';
 import type { HostedVersionPointValue } from './hosted-version-draft-write.ts';
 import {

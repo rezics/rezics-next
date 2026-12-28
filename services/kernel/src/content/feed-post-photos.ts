@@ -1,6 +1,5 @@
 import { attachedDocumentPhotoAlts } from '@rezics/document';
-import { READING_PAGE_DOCUMENT_MEDIA_LIMIT } from './contract/reading-page.ts';
-import { FEED_PAGE_LIMIT, type FeedPostPhoto } from './contract/feed.ts';
+import { READING_PAGE_DOCUMENT_MEDIA_LIMIT, FEED_PAGE_LIMIT, type FeedPostPhoto } from './contract/index.ts';
 import type { DocumentImagePresentation, DocumentMediaPage } from './media-presentation.ts';
 import type { PostEntry } from './reads.ts';
 

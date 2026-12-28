@@ -4,7 +4,7 @@ import { notFound } from '@tanstack/react-router';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { isReadingMeetingId } from '../community/reading-schedule';
-import type { VerificationConfig } from '../report/turnstile';
+import type { VerificationConfig } from '../report/contract/contribution-actions';
 import { reportVerificationConfig } from '../report/verification-config';
 import { readReportQueueTargets } from '../moderation/community/admission';
 import type { SessionEnv } from '../session/client';

@@ -1,4 +1,5 @@
-import { HOSTED_PAGE_LIMIT, type HostedDocumentTarget, type HostedPostTarget } from './hosted-chapters-model.ts';
+import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
+import { type HostedDocumentTarget, type HostedPostTarget } from './hosted-chapters-model.ts';
 
 export { HOSTED_PAGE_LIMIT };
 

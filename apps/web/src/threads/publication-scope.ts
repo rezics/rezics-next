@@ -1,5 +1,6 @@
 export type PublicationScope = { placeId: string };
 export type SubjectPublicationScope = PublicationScope & { subjectId: string };
+export type OpeningClassification = { policyRevision: number; choices: string[] };
 
 export const discussionSubjectLimit = 128;
 

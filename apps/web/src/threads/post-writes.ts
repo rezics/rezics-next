@@ -1,4 +1,4 @@
-import { classifiedOpeningFailure, type OpeningClassification } from './opening-classification';
+import { classifiedOpeningFailure } from './opening-classification';
 import type { KernelClient, PublishingAs } from '@rezics/client';
 import { hasDocumentContent, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
@@ -7,7 +7,12 @@ import { prepareSession, sessionSubject, viewerCredential } from '../session/req
 import { readDraftMediaStates } from './media-state';
 import type { EditFailure, RevisedPost, WriteFailure } from './actions';
 import type { CommunityPollInput } from './community-poll-draft';
-import { discussionSubjectLimit, isPublicationScopeId, type PublicationScope } from './publication-scope';
+import {
+  discussionSubjectLimit,
+  isPublicationScopeId,
+  type OpeningClassification,
+  type PublicationScope,
+} from './publication-scope';
 
 type Refusal = (status: number, headers: HeadersInit | undefined, body?: unknown) => WriteFailure;
 export type StartedThread = NonNullable<Awaited<ReturnType<KernelClient['threads']['post']>>['data']>['thread'];

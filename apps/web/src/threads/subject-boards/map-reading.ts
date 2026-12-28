@@ -4,6 +4,9 @@ import { exactRevisionHref } from '../exact-revision-href';
 
 export type MapSource = ExactRevisionIdentity & { occurrenceId: string };
 
+// Coordinates are fractions of this sheet's drawing. A visit keeps no image or annotations.
+export type MapViewport = { zoom: number; center: { x: number; y: number }; selected: string | null };
+
 export type MapView = {
   layers: ReadonlySet<string>;
   selection: string | null;

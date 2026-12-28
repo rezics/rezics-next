@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { decodeJwt } from 'jose';
 import commandFence from '../../src/command/fence.sql';
-import { HOSTED_PAGE_LIMIT } from '../../src/content/hosted-chapters-limits.ts';
+import { HOSTED_PAGE_LIMIT } from '../../src/content/contract/hosted-chapters-limits.ts';
 import type { HostedChapterTarget, HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import { HOSTED_PUBLICATION_STAGING_STEP_LIMIT } from '../../src/content/hosted-publication-staging-model.ts';
 import commitVersion from '../../src/content/hosted-version-commit.sql';

@@ -5,7 +5,8 @@ import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { useEffect, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
-import { atlasHref, type Remote } from './api';
+import { atlasHref } from './address';
+import type { Remote } from './api';
 
 export const previewDialog =
   'max-h-[calc(100dvh-2rem)] max-w-[calc(100%-1rem)] gap-3 overflow-auto overscroll-contain p-3 sm:max-w-5xl sm:p-6';

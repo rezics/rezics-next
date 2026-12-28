@@ -15,7 +15,7 @@ import { lazy, useImperativeHandle, useLayoutEffect, useRef, useState, type RefO
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
-import { boardInput } from '../threads/subject-boards/model';
+import { boardInput } from '../threads/subject-boards/editor-input';
 import { detailHref } from './address';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { readTemplate, TemplateError } from './api';

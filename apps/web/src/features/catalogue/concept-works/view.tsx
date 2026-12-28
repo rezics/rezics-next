@@ -1,6 +1,5 @@
 import { SortMenu } from '@rezics/ui/sort-selector';
 import { ListToolbar } from '@rezics/ui/toolbar';
-import { workSectionTarget, workSelectClass } from '../work-sections';
 import { FilterError, parseFilter, type FilterDocument, type FilterQualifier } from '@rezics/filter';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -34,11 +33,11 @@ import {
 import { readPublicConceptWorks } from './actions';
 import { ConceptWeightRange } from '../../../search/condition-weight';
 import type { DiscoveryRequest, DiscoveryState } from '../../../search/discovery';
-
 import type { ConceptWorksRoutePatch, ConceptWorksRouteState } from './contract';
-export type { ConceptWorksRoutePatch, ConceptWorksRouteState } from './contract';
 
 type Props = {
+  workSectionTarget: string;
+  workSelectClass: string;
   read: Extract<ConceptRead, { ok: true }>;
   locale: string;
   route: ConceptWorksRouteState;
@@ -110,6 +109,8 @@ function privatePageWithinLimit(result: Awaited<ReturnType<typeof readDiscoveryP
 }
 
 function ConceptWorksVisit({
+  workSectionTarget,
+  workSelectClass,
   read,
   locale,
   route,

@@ -1,4 +1,4 @@
-import type { OpeningClassification } from '../threads/opening-classification';
+import type { OpeningClassification } from '../threads/publication-scope';
 import { checkDocument, normalizeDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { editionDocumentDigest } from '../content-editions/edition-model';
 import { getLocale, type Locale } from '../paraglide/runtime.js';

@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 import { createBoard } from '../../../threads/subject-boards/layout';
-import { boardInput } from '../../../threads/subject-boards/model';
+import { boardInput } from '../../../threads/subject-boards/editor-input';
 
 const meta = {
   id: 'pages-rank-snapshot',

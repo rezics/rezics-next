@@ -6,7 +6,7 @@ import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { game } from '../../../kernel/fixtures/game-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { BoardLayout } from '../../../threads/subject-boards/layout';
-import { boardNames } from '../../../threads/subject-boards/model';
+import { boardNames } from '../../../threads/subject-boards/editor-input';
 import { PreviewScope, usePreviews } from '../../../threads/subject-boards/preview-scope';
 import { Preview } from '../../../threads/subject-boards/preview';
 import { Workshop } from '../../../threads/subject-boards/workshop';

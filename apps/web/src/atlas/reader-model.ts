@@ -8,8 +8,7 @@ import {
   type AtlasSheet,
   type AtlasWindow,
 } from '@rezics/document/atlas';
-import type { MapViewport } from '../threads/subject-boards/map-canvas';
-import { initialLayers, visibleMarkers, type MapView } from '../threads/subject-boards/map-reading';
+import { initialLayers, visibleMarkers, type MapView, type MapViewport } from '../threads/subject-boards/map-reading';
 
 export type ReadingContext = {
   chapter?: number | undefined;

@@ -1,4 +1,4 @@
-import type { FeedPostPhoto } from './contract/feed.ts';
+import type { FeedPostPhoto } from './contract/index.ts';
 import { readFeedPostPhotos, type FeedPhotoRead } from './feed-post-photos.ts';
 import type { FeedAuthor } from './feed-contract.ts';
 import { feedAuthor, feedParentPresentation } from './feed-summary.ts';

@@ -3,7 +3,7 @@ import { routeOf } from '../route/route.ts';
 import { ContentNotFoundError, RevisionPreconditionError } from './command-errors.ts';
 import { validateHostedTarget } from './hosted-target.ts';
 import { hostedSourceColumns } from './hosted-version-target.ts';
-import { HOSTED_DEPTH_LIMIT } from './hosted-chapters-limits.ts';
+import { HOSTED_DEPTH_LIMIT } from './contract/hosted-chapters-limits.ts';
 import {
   InvalidHostedStructureError,
   type HostedChapterTarget,

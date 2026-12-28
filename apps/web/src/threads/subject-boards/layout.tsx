@@ -9,7 +9,7 @@ import { BoardLabel, destinationName, Dimensions } from './layout-labels';
 import { emptyBoard, groupedItems, placeItems, stepItems, tierPalette, type Destination } from './layout-model';
 import { PlacementTools, TextCandidate } from './layout-tools';
 import { RankFinder } from './rank-finder';
-import { boardNames } from './model';
+import { boardNames } from './editor-input';
 
 export { resetBoard } from './layout-model';
 

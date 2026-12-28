@@ -20,7 +20,7 @@ import {
   selectMarker,
   type MapDraft,
 } from './map-workshop-model';
-import { PickSubject } from './picker';
+import { PickSubject } from './pick-subject';
 import { actionSize } from './settings';
 
 type Fields = { draft: MapDraft; change: (next: MapDraft, field?: string) => void };
