@@ -8,7 +8,7 @@ import { useManuscriptList } from './manuscript-list.ts';
 import type { Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
-import type { Heading, OutlineIndex } from './outline-index.ts';
+import type { Heading, OutlineIndex } from '@rezics/document/markdown-outline';
 import { fullPreview } from './markdown-buffer.ts';
 
 export function outlineLine(view: EditorView) {

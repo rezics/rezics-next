@@ -1,4 +1,4 @@
-import type { Section } from './outline-index.ts';
+import type { Section } from '@rezics/document/markdown-outline';
 import { rawBoundary } from './text-window.ts';
 
 export function sectionTitle(item: Section, limit = 240) {

@@ -1,4 +1,4 @@
-import { indexHeadings, indexSections } from './outline-index.ts';
+import { indexHeadings, indexSections } from '@rezics/document/markdown-outline';
 import { destinationSearch, planMove, type DestinationQuery, type MoveRequest } from './scene-move.ts';
 
 type Request =

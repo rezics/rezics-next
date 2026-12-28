@@ -4,9 +4,6 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "module": "esnext",
     "moduleResolution": "bundler",
-    "paths": {
-      "markdown-it": ["./node_modules/@rezics/document/node_modules/markdown-it"]
-    },
     "allowImportingTsExtensions": true,
     "jsx": "react-jsx",
     "strict": true,

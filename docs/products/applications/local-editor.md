@@ -381,7 +381,7 @@ While any remain, Source scrolls horizontally to keep jumps visible past very
 long paragraphs. Live Preview still wraps.
 
 For a [chapter proof](../../../apps/local-editor/src/proof-selection.ts), the
-[outline parser](../../../apps/local-editor/src/outline-index.ts) reads the whole
+[outline parser](../../../packages/document/src/markdown-outline.ts) reads the whole
 draft and walks its original separators once. The window does this in a worker.
 It retains one range per heading, filters titles across the index and shows up
 to 40 at once. Checking a choice looks up its neighbours in source order and

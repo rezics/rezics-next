@@ -3,7 +3,7 @@ import { fromMarkdown, type DocumentNode } from '@rezics/document';
 import { DocumentBody } from '@rezics/editor/reader';
 import { useDeferredValue, useLayoutEffect, useMemo, useState, type RefObject } from 'react';
 import { PassageNavigation } from './passage-navigation.tsx';
-import type { Heading } from './outline-index.ts';
+import type { Heading } from '@rezics/document/markdown-outline';
 import { fullPreview } from './markdown-buffer.ts';
 import type { PreviewPosition } from './manuscript-navigation.ts';
 
