@@ -129,7 +129,33 @@ test('offers each plain text file only from a foreground request on its own page
   expect(save(template, '/knowledge?view=table')).toBeUndefined();
   expect(save(bibliography, '/cite?source=other')).toBeUndefined();
   expect(save('other.txt', '/cite')).toBeUndefined();
-  expect(admittedExportFilename(webOrigin, { ...library, filename: bibliography }, webOrigin + '/cite')).toBeUndefined();
+  expect(
+    admittedExportFilename(webOrigin, { ...library, filename: bibliography }, webOrigin + '/cite'),
+  ).toBeUndefined();
+});
+
+test('keeps private progress, split memos and review copies on their issuing pages', () => {
+  const admit = (filename: string, page?: string, mediaType = 'application/json') =>
+    admittedExportFilename(webOrigin, { ...library, mediaType, filename }, page && webOrigin + page);
+  const film = 'rezics-film-progress.json';
+  const history = '/zh-Hant/library/history?year=2026&month=11';
+  expect(admit(film, history)).toBe(film);
+  expect(admit(film)).toBeUndefined();
+  expect(admit(film, '/library/continue')).toBeUndefined();
+  expect(admit(film, history + '&year=2025')).toBeUndefined();
+  expect(admit(film, history, 'text/plain')).toBeUndefined();
+
+  const part = 'part-1.2-memos-20261228-005952Z-4';
+  expect(admit(part + '.json', '/knowledge?view=templates')).toBe(part + '.json');
+  expect(admit(part + '.txt', '/ko/knowledge', 'text/plain')).toBe(part + '.txt');
+  expect(admit(part + '.json', '/knowledge?view=table')).toBeUndefined();
+  expect(admit(part.replace('1.2', '1.3') + '.json', '/knowledge')).toBeUndefined();
+  const studio = '/studio?catalogueId=' + exportId + '&ownerAccount=' + blobId + '&ownerEpoch=2&chapter=new';
+  const chapter = 'chapter-2026-12-28T03-15-45-323Z.json';
+  expect(admit(chapter, studio)).toBe(chapter);
+  expect(admit(chapter, '/studio?books=1')).toBeUndefined();
+  expect(admit('shopping.txt', '/subjects/' + exportId + '/noodles/recipe', 'text/plain')).toBe('shopping.txt');
+  expect(admit('shopping.txt', '/subjects/' + exportId + '/recipe', 'text/plain')).toBeUndefined();
 });
 
 test('keeps the baked loopback origin and port exact', () => {

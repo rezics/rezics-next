@@ -1,4 +1,4 @@
-import { isSubjectId, isTrustedNavigation } from './protocol';
+import { exportOnPage } from './export-page';
 import { workspaceAt, workspaceLocale } from './workspace-menu';
 
 type ExportDownload = {
@@ -75,7 +75,7 @@ function isWebBlob(webOrigin: string, download: ExportDownload) {
 export function admittedExportFilename(webOrigin: string, download: ExportDownload, requestedPage?: string) {
   if (!isWebBlob(webOrigin, download)) return;
   const { filename, mediaType } = download;
-  if (mediaType === 'text/plain' && requestedPage && textExportOnPage(webOrigin, requestedPage, filename)) {
+  if (requestedPage && exportOnPage(webOrigin, requestedPage, filename, mediaType)) {
     return filename;
   }
   if (mediaType === 'application/ld+json' && collectionFilename.test(filename)) return filename;
@@ -88,40 +88,6 @@ export function admittedExportFilename(webOrigin: string, download: ExportDownlo
   ) {
     return filename;
   }
-}
-
-function textExportOnPage(webOrigin: string, page: string, filename: string) {
-  if (!isTrustedNavigation(page, { webOrigin, authOrigin: webOrigin })) return false;
-  const url = new URL(page);
-  const path = url.pathname.replace(/\/$/u, '');
-  const query = url.searchParams;
-  if (filename === 'bibliography.txt' || filename === 'memo-template.txt') {
-    if (url.hash) return false;
-    const workspace = workspaceAt(webOrigin, webOrigin + path)?.key;
-    if (filename === 'bibliography.txt') {
-      return workspace === 'cite' && (!query.size || (query.size === 1 && isSubjectId(query.get('source'))));
-    }
-    return (
-      workspace === 'knowledge' && (!url.search || url.search === '?view=templates' || url.search === '?view=journal')
-    );
-  }
-
-  // Both Library pages preserve the active section or audience through pagination.
-  const locale = workspaceLocale(webOrigin, page);
-  const library = (locale ? '/' + locale : '') + '/library';
-  const cursor = query.get('cursor');
-  if (cursor && cursor.length <= 4096 && query.getAll('cursor').length === 1) query.delete('cursor');
-  if (filename === 'rezics-reading-report.txt' && path === library + '/continue') {
-    return (
-      (!url.hash || url.hash === '#account-bookmarks') &&
-      (!query.size || (query.size === 1 && query.get('section') === 'bookmarks'))
-    );
-  }
-  if (filename === 'ratings-and-reviews.txt' && path === library + '/ratings' && !url.hash) {
-    const audience = query.get('audience');
-    return !query.size || (query.size === 1 && (audience === 'public' || audience === 'private'));
-  }
-  return false;
 }
 
 /** Only offer recovery for a known Web action on its own product page. */

@@ -23,8 +23,14 @@ Two printings switched places. Which did you approve?
 Check IDs after an edit. Open CSV as text to keep the zeros in `000073`.
 
 With History and journal access, save one cut of *Brazil* from a [Letterboxd diary](../product-visits/filmreview.md).
-Before opening it, [download progress](../product-visits/screenexit.md) including filtered drafts.
-Resume with reordered CSV. Which row leads to a session?
+Choose **Open session** with two drafts hidden by a filter.
+[**Download progress**](../product-visits/screenexit.md) includes both drafts.
+
+The [Linux Desktop example](../product-visits/desksave.md) opens the system Save dialog from a simulated History page.
+If you cancel, choose **Download progress** again. Pick a private folder and
+check that `rezics-film-progress.json` arrived before discarding the drafts.
+Keep the CSV with the unencrypted file. Resume with a reordered copy of the CSV.
+Which row leads to a session?
 A log date cannot supply a viewing date.
 
 In Reading Insights or Goals, [review four missing finishes](../product-visits/missingfinish.md) across years.
@@ -79,7 +85,12 @@ In [Research](../../../apps/web/src/knowledge/public-reading.md#research-a-claim
 Why is the conclusion unavailable? Recheck all three and import the report as a memo.
 What would the public link omit?
 
-Reopen a [private working file](../product-visits/researchresume.md) after a source disappears. Which reasons and excerpts survive?
+Did peak flow fall at least 10%? Compare four papers. Save a [private working file](../product-visits/researchresume.md).
+Paper 2 corrects 12% to 2%. Choose **Check versions and review**,
+then [**Review replacement**](../product-visits/newfinding.md). **Use this version** keeps the paper second.
+Reassess the claim. Can you cite both figures with all four places full?
+Reopen the file after a source disappears. **Check exact sources**.
+Which reasons and excerpts survive?
 
 Two reports cite the same review. Follow its link to October and [compare the citation](../product-visits/papertrail.md).
 With two places free, **Add both sources**. Follow **[3] Cites [4]** back.
@@ -122,6 +133,11 @@ What does [**Back to Books**](../product-visits/booksexit.md) restore? What trav
 In **Compare → Chapters**, keep entry 2 in one edition and switch between
 [both entries numbered 3](../product-visits/editiondesk.md) in the other. Which shares a record with 2? Which leads to the harbour
 letter? After **Open entry**, go Back and try the other placement.
+
+In **Lists**, your private plan visits chapter 1 of the same Japanese edition twice.
+With the interlude as **Current step**, choose [**Finish and continue**](../product-visits/nextplan.md).
+Use the entry numbers on this page to pick the second visit and confirm.
+Which steps stay unmarked? What would **Done** alone do to your place?
 
 Follow a byline to a [verified profile](../product-visits/profilevisit.md). In **Book credits**, open one of two
 neighbouring volumes on a later page. Go back after a credit disappears.
@@ -244,6 +260,11 @@ In Launcher or Overlay, focus **Open Atlas · r8**. If it [changes to revision 1
 Choose again. In Launcher, [recover a failed Atlas request](../product-visits/guiderecovery.md) after Overlay closes.
 What if a browser tab already opened 8 at sign-in?
 
+In Browser, two notes titled *West tide report* begin alike. Your search hides
+the new one. If **Note saved** says its tab failed to open, check the short code
+and choose [**Open saved note**](../product-visits/opensaved.md). Does the last line report 46 at the west pier?
+If the tab opened outside the workspace, check the tab strip first.
+
 In **Downloaded chapters**, [review removal of the French copy](../product-visits/keepdownload.md) while reading English.
 Check chapter and version. Whose places disappear on Android?
 Which library changes on Desktop?
@@ -321,9 +342,11 @@ Reopen a [shopping list](../product-visits/pantry.md) with soup, salad and two t
 Combine weighed carrots. Keep the shaved garnish separate.
 Increase servings and split the total. Which purchase changed?
 
-[Save the second stir](../product-visits/cookmode.md) at five servings. [Switch to the tart](../product-visits/cookreturn.md) and save it.
-Resume soup in this tab. Are the lentils checked?
-If the stir moves from four to five, which step opens?
+[Save the second stir](../product-visits/cookmode.md) at five servings. [Switch to the tart](../product-visits/cookreturn.md) and save six servings.
+If **Finish** stops because the saved tart changed to seven, [**Reload saved dishes**](../product-visits/dishsave.md).
+How many servings does the open checklist show? Review both before trying again.
+Resume soup in this tab. Are the lentils checked? If the stir moves from
+step four to five, which step opens?
 
 On a [cue sheet](../product-visits/cuesheet.md), keep both cuts’ 04:12 credits. One names the recording.
 Keep its second use at 42:18. If it [moves to page two](../product-visits/creditmove.md), can you update it in place?

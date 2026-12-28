@@ -1,8 +1,9 @@
 # What if Save never opens?
 
-[Current contract](../../products/community/reviews.md#take-a-copy) ·
-[Reading report](../../library/passage-notebook.md#reading-report) ·
-[Desktop text exports](../../products/applications/desktop.md#save-a-text-file)
+[Current contract](../../products/community/reviews.md#take-a-copy)
+
+The same delay can affect a [reading report](../../library/passage-notebook.md#reading-report).
+Both actions use [Desktop text exports](../../products/applications/desktop.md#save-a-text-file).
 
 A reader chooses **Download .txt** for a private rating and a review. Checking
 the saved answer and review text takes several seconds. The writer still has
