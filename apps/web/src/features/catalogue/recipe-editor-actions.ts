@@ -1,4 +1,5 @@
 import { parseRecipeVisit } from './recipe-current-visit';
+import { materialCursorLimit, readRecipeMaterials, type MaterialAddress } from './recipe-materials';
 import { originalReaderInput } from './editor-reader-input';
 import { candidateAuthorization, expectedCandidateReader } from '../../subject/candidate-admission';
 import { validRelationSlot } from '../../subject/relation-candidates';
@@ -116,6 +117,29 @@ export const confirmRecipeReview = createServerFn({ method: 'POST', strict: fals
     const bearer = await candidateAuthorization(data.expectedReader);
     if (!bearer) return { ok: false, reason: 'denied' };
     return selectCandidate(kernelClient(), bearer, data);
+  });
+
+export const loadRecipeMaterials = createServerFn({ method: 'POST', strict: false })
+  .validator((input: MaterialAddress) => {
+    if (
+      !input ||
+      typeof input.id !== 'string' ||
+      !recipeUuid.test(input.id) ||
+      !Number.isSafeInteger(input.revision) ||
+      input.revision < 1 ||
+      typeof input.release !== 'string' ||
+      !input.release ||
+      input.release.length > 256 ||
+      (input.cursor !== undefined &&
+        (typeof input.cursor !== 'string' || !input.cursor || input.cursor.length > materialCursorLimit))
+    )
+      throw new Error('Invalid recipe ingredient request');
+    const { id, revision, release, cursor } = input;
+    return { id, revision, release, ...(cursor && { cursor }) };
+  })
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    return readRecipeMaterials(kernelClient(), requestLocale() ?? 'en', data);
   });
 
 export const loadRecipeEditor = createServerFn({ method: 'GET', strict: false })

@@ -7,6 +7,7 @@ import type { VoteCitation } from './post-writes';
 export type ReviewRatingQuestionChoice = {
   id: string;
   label: string;
+  meaning?: string;
   scale: { min: number; max: number; displayStep: number };
   realmId?: string;
   realmLabel?: string;

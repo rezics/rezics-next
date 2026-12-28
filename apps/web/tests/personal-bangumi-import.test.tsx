@@ -285,7 +285,7 @@ function recordingPort(
       };
     },
     async searchLabels() {
-      return { kind: 'label-options', labels: [] };
+      return { kind: 'label-options', next: null, labels: [] };
     },
     async reviewLabels(command) {
       return {
@@ -445,7 +445,8 @@ test('preview does not apply, explicit target replacement and exact uncertain re
     await Promise.resolve();
   });
   await click(m.library_bangumi_continue_confirm());
-  expect(host.textContent).toContain(secondSubject);
+  const chosen = host.querySelector<HTMLAnchorElement>('[data-bangumi-stage="confirm"] [data-import-chosen-target] a');
+  expect(chosen?.getAttribute('href')).toContain(`/subjects/${secondSubject}/`);
   expect(host.textContent).toContain(
     m.library_bangumi_score_confirm_set({ units: 8, question: 'Quality', revision: 7 }),
   );
@@ -455,7 +456,7 @@ test('preview does not apply, explicit target replacement and exact uncertain re
   expect(applies).toHaveLength(0);
   await clickLabel(m.library_bangumi_score_consent_set({ units: 8, question: 'Quality' }));
   await click(m.library_bangumi_confirm());
-  expect(host.textContent).toContain(m.library_bangumi_uncertain());
+  expect(host.textContent).toContain(m.library_import_uncertain());
   await click(m.library_bangumi_retry_command());
   expect(applies).toHaveLength(2);
   expect(applies[0]).toEqual(applies[1]);

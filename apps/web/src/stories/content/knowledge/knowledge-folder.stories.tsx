@@ -52,6 +52,16 @@ export const LocalFolder = example('normal');
 export const LostReply = example('lost');
 export const AlreadyShared = example('shared');
 export const ChangedNotebook = example('changes');
+export const ManyMatches: Story = {
+  ...example('namesakes'),
+  parameters: {
+    docs: {
+      description: {
+        story: 'This synthetic notebook already has 128 pages named Index. Import a sample Index.md with one line of text. Download the transfer record before creating the page. Close the dialog, choose the same folder again and check that record. Continue checking to find the saved page after the 128 earlier namesakes.',
+      },
+    },
+  },
+};
 
 export const ExportPages = example('export');
 export const FormattedExport = example('formatted-export');

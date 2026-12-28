@@ -20,7 +20,7 @@ test('verification uses the supplied operations for eligibility, search and reco
       { types: { Author: { bases: ['schema:Person'] }, 'schema:Person': { bases: [] } } },
       { person: 'Person', organization: 'Organization' },
     ),
-  ).toEqual([{ id: 'Author', title: 'Avery', type: 'Person' }]);
+  ).toEqual([]);
   const calls: string[] = [];
   const operations: VerificationOperations = {
     status: async (accountId) => {

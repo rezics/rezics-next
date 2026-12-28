@@ -2,9 +2,9 @@ import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { createFeedQuestionSession } from '../../src/content/feed-question.ts';
 import type { FeedItem, FeedLaneCandidate, FeedPublicSummary } from '../../src/content/contract/index.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
-import { createReviewLifecycleFixture } from './review-native-lifecycle-fixture.ts';
+import { createReviewLifecycleFixture, type ReviewLifecycleFixture } from './review-native-lifecycle-fixture.ts';
 
 function publicSubject(id: string): FeedPublicSummary {
   return {
@@ -67,6 +67,59 @@ function replyItem(threadId: string, postId: string): FeedItem {
     summary: { id: postId, threadId, createdAt: '2026-01-01T00:00:00.000Z', title: 'A review' },
     destination: { kind: 'post', id: postId, postId, threadId, title: 'A review' },
   };
+}
+
+// At twenty Subjects the first eight reviews used to exhaust this Subject's share.
+// Use distinct authors and earlier route-zero keys, including ties on route.
+async function earlierReviews(f: ReviewLifecycleFixture, protectedCitations: boolean) {
+  const threads = Array.from(
+    { length: 8 },
+    (_, index) => `00000000-0000-7000-8000-00000000${protectedCitations ? '22' : '11'}0${index}`,
+  );
+  const authors = threads.map(() => newId(0));
+  const posts = threads.map(() => newId(0));
+  const revisions = threads.map(() => newId(0));
+  const body = Buffer.from(JSON.stringify(fromPlainText('Earlier review')));
+  const client = await f.admin.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,publication_place_id,title,
+          visibility,security_revision,recorded_transaction_id,first_post_id,kind,review_subject_id,published_at)
+       SELECT 0,id,author,$4,$5,'Earlier review',$6,1,id,post,'review',$7,now()
+       FROM unnest($1::uuid[],$2::uuid[],$3::uuid[]) AS r(id,author,post)`,
+      [threads, authors, posts, f.boardId, f.placeId, protectedCitations ? 'protected' : 'published', f.subjectId],
+    );
+    await client.query(
+      `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,
+          security_revision,recorded_transaction_id)
+       SELECT 0,id,post,author,revision,'published',1,id
+       FROM unnest($1::uuid[],$2::uuid[],$3::uuid[],$4::uuid[]) AS r(id,author,post,revision)`,
+      [threads, authors, posts, revisions],
+    );
+    await client.query(
+      `INSERT INTO content.revision(route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,
+          subject_ids,board_id,availability,recorded_transaction_id,vote_citation)
+       SELECT 0,id,post,revision,$4::bytea,sha256($4),'Earlier review','MIT',ARRAY[$5::uuid],$6,'available',id,$7
+       FROM unnest($1::uuid[],$2::uuid[],$3::uuid[]) AS r(id,post,revision)`,
+      [
+        threads,
+        posts,
+        revisions,
+        body,
+        f.subjectId,
+        f.boardId,
+        protectedCitations ? JSON.stringify({ questionId: STANDARD_QUESTION_ID, units: 0, revision: 1 }) : null,
+      ],
+    );
+    await client.query('COMMIT');
+    return threads;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 test('Home admits exact Subject, historical Review and reply witnesses and refuses changed anchors', async () => {
@@ -172,6 +225,30 @@ test('Home admits exact Subject, historical Review and reply witnesses and refus
       'refused',
       'refused',
     ]);
+    const subjects = [subjectId, otherSubjectId, ...Array.from({ length: 18 }, () => newId(0))].map((id) => ({
+      item: subjectItem(id),
+    }));
+    await earlierReviews(f, false);
+    expect((await session.qualify(subjects))[0]).toBe('current');
+
+    const opening = `/v1/posts/${thread.firstPost.id}`;
+    expect((await f.call('DELETE', opening, { bearer: f.author.bearer })).response.status).toBe(204);
+    expect((await session.qualify(subjects))[0]).toBe('absent');
+    expect((await f.call('POST', `${opening}:restore`, { bearer: f.author.bearer })).response.status).toBe(204);
+    const protectedReviews = await earlierReviews(f, true);
+    const after = protectedReviews.at(-1)!;
+    expect((await session.qualify(subjects))[0]).toEqual({ after });
+    expect((await session.qualify(subjects, { [subjectId]: after }))[0]).toBe('current');
+
+    const edit = await f.call('POST', `${opening}/revisions`, {
+      bearer: f.author.bearer,
+      ifMatch: thread.firstPost.revisionId,
+      body: { body: fromPlainText('Citation removed.'), voteCitations: [] },
+    });
+    expect(edit.response.status, edit.text).toBe(200);
+    // A skipped, undisclosed prefix cannot certify a negative after the edit.
+    expect((await session.qualify(subjects, { [subjectId]: after }))[0]).toBe('refused');
+    expect((await session.qualify(subjects))[0]).toBe('refused');
     await session.finish();
   } finally {
     await f.close();

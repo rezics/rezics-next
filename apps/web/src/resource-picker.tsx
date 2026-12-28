@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { m } from './paraglide/messages.js';
 import { getLocale } from './paraglide/runtime.js';
 import { ResourceIdentifier } from './resource-identifier';
+import { firstCursorPage, nextCursorPage, type CursorPage } from './search/visited-pages';
 
 type Named = { title: string };
 type WindowPage = { next: string | null };
@@ -176,7 +177,7 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
 }) {
   const id = useId();
   const [text, setText] = useState('');
-  const [cursor, changePage] = useState<string[]>([]);
+  const [history, changePage] = useState(() => firstCursorPage());
   const [page, display] = useState<P | null>();
   const [candidate, select] = useState<ResourceChoice<T> | null>(null);
   const [looking, search] = useState(false);
@@ -189,7 +190,7 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
   useEffect(() => {
     const request = new AbortController();
     display(undefined);
-    void source.page(viewer, cursor.at(-1), request.signal).then(
+    void source.page(viewer, history.at(-1)?.cursor, request.signal).then(
       (result) => {
         if (!request.signal.aborted) display(result);
       },
@@ -198,7 +199,7 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
       },
     );
     return () => request.abort();
-  }, [source, viewer, cursor]);
+  }, [source, viewer, history]);
   useEffect(() => () => pending.current?.abort(), []);
   function edit(input: string) {
     pending.current?.abort();
@@ -226,10 +227,18 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
     (item) => reference(item).id,
     (item) => [item.title, reference(item).detail],
   );
-  const next = page?.next && !cursor.includes(page.next) ? page.next : null;
+  const next = page?.next ? nextCursorPage(history, page.next) : undefined;
+  const cycle = !!page?.next && !next;
+  function turn(pages: CursorPage[]) {
+    panel.current?.focus({ preventScroll: true });
+    edit('');
+    display(undefined);
+    changePage(pages);
+  }
   return (
     <div
       ref={panel}
+      tabIndex={-1}
       className="grid min-w-0 scroll-mb-24 scroll-mt-24 gap-2"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -244,7 +253,7 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
       ) : !page ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {messages.failed}
-          <Button type="button" variant="outline" onClick={() => changePage([...cursor])}>
+          <Button type="button" variant="outline" onClick={() => changePage([...history])}>
             {messages.retry}
           </Button>
         </div>
@@ -281,40 +290,34 @@ function ResourceOptions<T extends Named, P extends WindowPage, Q>({
                 ]}
               />
             </>
-          ) : (
+          ) : cycle ? null : (
             <p className="text-sm text-muted-foreground">{next ? messages.emptyPage : messages.empty}</p>
           )}
-          {(cursor.length > 0 || next) && (
-            <div className="flex flex-wrap gap-2">
-              {cursor.length > 0 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    edit('');
-                    display(undefined);
-                    changePage(cursor.slice(0, -1));
-                  }}
-                >
-                  {messages.previous}
-                </Button>
-              )}
-              {next && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => {
-                    edit('');
-                    display(undefined);
-                    changePage([...cursor, next]);
-                  }}
-                >
-                  {messages.more}
-                </Button>
-              )}
-            </div>
+          {cycle && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.member_window_cycle()}
+            </p>
           )}
         </>
+      )}
+      {page !== undefined && (history.at(-1)?.cursor || next) && (
+        <div className="flex flex-wrap gap-2">
+          {(history[0]?.cursor || cycle || !page) && (
+            <Button type="button" variant="ghost" onClick={() => turn(firstCursorPage())}>
+              {m.library_collections_first_page()}
+            </Button>
+          )}
+          {history.length > 1 && (
+            <Button type="button" variant="ghost" onClick={() => turn(history.slice(0, -1))}>
+              {messages.previous}
+            </Button>
+          )}
+          {next && (
+            <Button type="button" variant="ghost" onClick={() => turn(next)}>
+              {messages.more}
+            </Button>
+          )}
+        </div>
       )}
       <label className="text-sm" htmlFor={id + '-query'}>
         {messages.input}

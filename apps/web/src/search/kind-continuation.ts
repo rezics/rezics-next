@@ -1,36 +1,35 @@
-/** Finite traversal history for one mounted result-kind query, including local restarts. */
+import { RELEASE_LIMITS } from '@rezics/definitions/contract';
+import { rememberCursor, seenCursor, type CursorHistory } from './visited-pages';
+
+// The registry permits released Subject types plus Account, Collection, Review, Realm and Template.
+const maximumKinds = RELEASE_LIMITS.types + 5;
+
+/** Every nonterminal page contributes a new ID from the release and its fixed owner directory. */
 export class KindContinuationLedger {
-  private readonly consumed = new Set<string>();
+  private consumed: CursorHistory | undefined;
   private readonly seen = new Set<string>();
-  private successful = 0;
 
   constructor(private readonly initial: readonly string[]) {
     this.restart();
   }
 
-  get limited() {
-    return this.successful >= 32;
-  }
-
-  /** A local return to the accepted start does not renew the mounted query's read budget. */
   restart() {
-    this.consumed.clear();
+    this.consumed = undefined;
     this.seen.clear();
     for (const id of this.initial) this.seen.add(id);
   }
 
   accept(requested: string, ids: readonly string[], next: string | null) {
-    if (this.limited) return false;
-    this.successful++;
     if (
       ids.length > 8 ||
+      this.seen.size + ids.length > maximumKinds ||
       (ids.length === 0 && next !== null) ||
       new Set(ids).size !== ids.length ||
       ids.some((id) => this.seen.has(id)) ||
-      (next !== null && (next === requested || this.consumed.has(next)))
+      (next !== null && (next === requested || seenCursor(this.consumed, next)))
     )
       return false;
-    this.consumed.add(requested);
+    this.consumed = rememberCursor(this.consumed, requested);
     for (const id of ids) this.seen.add(id);
     return true;
   }

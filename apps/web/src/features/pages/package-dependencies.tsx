@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Reader } from '../../subject/reader';
@@ -48,15 +49,16 @@ export function PackageDependencies(props: Props) {
       statement: statement.id,
       version: qualifiers[0],
     })) ?? [];
-  const count = (subject as { relationCounts?: Record<string, number> }).relationCounts?.[requiredDependency];
-  if (!title.text || (!preview.length && !count)) return null;
+  const count = subject.relationCounts?.[requiredDependency];
+  const canExpand = !realm && subject.context === PAGE_GLOBAL_CONTEXT && lifetime.available;
+  if (!title.text || (!preview.length && (count === 0 || !canExpand))) return null;
   return (
     <OverviewSection headingId="package-dependencies" title={title.text} titleLang={title.lang}>
       <DependencyList
         key={lifetime.key}
         {...props}
         preview={preview}
-        canExpand={!realm && lifetime.available}
+        canExpand={canExpand}
         current={lifetime.isCurrent}
       />
     </OverviewSection>
@@ -160,7 +162,7 @@ function DependencyList({
         </Button>
       )}
       {state === 'error' && <p role="alert">{m.subject_section_failed({}, options)}</p>}
-      {!rows.length && <p role="status">{m.subject_relation_empty_page({}, options)}</p>}
+      {graph && !rows.length && <p role="status">{m.subject_relation_empty_page({}, options)}</p>}
       {!!graph?.truncated.length && <p role="status">{m.subject_connections_truncated({}, options)}</p>}
     </>
   );

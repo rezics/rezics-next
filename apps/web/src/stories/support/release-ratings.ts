@@ -35,6 +35,21 @@ const next = 'versions+/=';
 type Answer = { units: number; audience: 'private' | 'public'; revision: number; at: string };
 const refused = (status: number, code: string) => Response.json({ code }, { status });
 
+/** A filtered continuation cannot be reused after changing the question prefix. */
+export function releaseQuestionsPage(
+  params: URLSearchParams,
+  questions: readonly (typeof editions.question)[],
+  continuation?: string,
+) {
+  const prefix = (params.get('prefix') ?? '').normalize('NFKC').toLowerCase();
+  const cursor = params.get('cursor');
+  if (params.get('grain') !== 'release') return refused(400, 'invalid_request');
+  if (cursor && (prefix || cursor !== continuation)) return refused(400, 'invalid_cursor');
+  if (continuation && !cursor && !prefix) return Response.json({ ratingQuestions: [], next: continuation });
+  const matches = questions.filter(({ label }) => label.normalize('NFKC').toLowerCase().startsWith(prefix));
+  return Response.json({ ratingQuestions: matches, next: null });
+}
+
 export function prepareReleaseRatings(pair: typeof editions, interrupt = false) {
   const teardown = pair === editions ? prepareBookShowcase() : prepareSoftwareShowcase({ suitability: 'show' });
   const { targets, label } = pair;
@@ -75,11 +90,8 @@ export function prepareReleaseRatings(pair: typeof editions, interrupt = false) 
       return Response.json({ items: [reviewMembership(bookRealm, realmName)], next: null });
     if (pathname === '/v1/realms/' + bookRealm)
       return Response.json({ realm: { realmId: bookRealm, title: realmName, state: 'active' } });
-    if (pathname === '/v1/rating-questions' && searchParams.get('realm') === bookRealm) {
-      if (interrupt && searchParams.get('cursor') !== next)
-        return Response.json({ ratingQuestions: [narrationQuestion], next });
-      return Response.json({ ratingQuestions: [narrationQuestion, ...questions], next: null });
-    }
+    if (pathname === '/v1/rating-questions' && searchParams.get('realm') === bookRealm)
+      return releaseQuestionsPage(searchParams, questions, interrupt ? next : undefined);
     const selected = questions.find((row) => pathname === '/v1/rating-questions/' + row.id);
     if (selected) return Response.json(selected);
     const [, , , id, segment, q, action] = pathname.split('/');

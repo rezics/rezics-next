@@ -3,11 +3,18 @@ import { isPlatformClosedError, isPlatformClosedProblem } from '../../session/re
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential, sessionSubject } from '../../session/request';
 import type { Release } from '../../subject/definitions';
-import { libraryFullQuery, libraryListQuery, readLibraryResult } from '../reads';
+import { libraryFullQuery, LibraryReadForbiddenError, StaleCursorError } from '../reads';
 import type { CopyItem, CopiesPageData } from '../copies-read';
 import { loadCopiesPage } from '../copies-read';
 import { copiesSubjectId } from '../copies-query';
-import { nativeProgressPresentation, type ProgressMode, type ProgressSessionCore } from '../activity/progress/progress-reads';
+import {
+  readProgressDiscovery,
+  readProgressSessionCore,
+  type ProgressMode,
+  type ProgressSessionCore,
+} from '../activity/progress/progress-reads';
+import { progressAddressId, ProgressAddressError } from '../activity/progress/progress-address';
+import { isNotFound } from '@tanstack/react-router';
 import { libraryChoices, libraryStateLabel, type LibraryChoices } from '../profiles';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -42,6 +49,8 @@ export type VisitProgressSession = {
   mode: ProgressMode;
   state: ProgressSessionCore['state'];
   meaning: 'known' | 'unknown' | 'unavailable';
+  canOpen: boolean;
+  canEdit: boolean;
   recordingState: 'supported' | 'unsupported' | 'unavailable';
   unitLabel?: string;
 };
@@ -73,7 +82,7 @@ export type VisitCopies = {
 export type ConfiguredLibraryVisit =
   | { state: 'signed-out'; work: VisitWork }
   | { state: 'refused'; work: VisitWork }
-  | { state: 'unavailable'; work: VisitWork; closed?: boolean }
+  | { state: 'unavailable'; work: VisitWork; closed?: boolean; restartProgress?: boolean }
   | {
       state: 'unsupported';
       identity: MangaLibraryIdentity | null;
@@ -86,7 +95,7 @@ export type ConfiguredLibraryVisit =
       identity: MangaLibraryIdentity | null;
       capabilities: Extract<ConfiguredProfileCapabilities, { state: 'ready' }>;
       entry: VisitEntry;
-      progress: VisitProgress;
+      progress: VisitProgress | { meaning: 'more'; next: string; unit: string };
       copies: VisitCopies;
       viewer: string;
       csrfToken: string | null;
@@ -99,6 +108,8 @@ export type ConfiguredVisitInput = {
   locale: string;
   copyCursor?: string;
   sessionCursor?: string;
+  sessionId?: string;
+  sessionUnit?: string;
   scope?: 'copies' | 'progress';
 };
 
@@ -128,14 +139,33 @@ function presentEntry(
 
 function presentProgress(
   capabilities: Extract<ConfiguredProfileCapabilities, { state: 'ready' }>,
-  sessions: VisitProgressSession[],
-): VisitProgress {
+  page: Awaited<ReturnType<typeof readProgressDiscovery>>,
+): Extract<ConfiguredLibraryVisit, { state: 'ready' }>['progress'] {
   const measure = capabilities.measure;
   if (!measure) return { meaning: 'unsupported' };
-  const session = sessions.find(
-    (item) => item.state === 'active' && item.mode === measure.mode && item.unit === measure.unit.id,
+  const unit = measure.unit.id;
+  const match = page.sessions.find(
+    (item) => item.mode === measure.mode && (item.unit === unit || item.measures?.some((value) => value.unit === unit)),
   );
-  if (!session) return { meaning: 'absent', measure, rules: capabilities.measureRules };
+  if (!match) {
+    if (page.next) return { meaning: 'more', next: page.next, unit };
+    return { meaning: 'absent', measure, rules: capabilities.measureRules };
+  }
+  const value = match.unit === unit ? match : match.measures!.find((item) => item.unit === unit)!;
+  const session: VisitProgressSession = {
+    id: match.id,
+    revision: match.revision,
+    amount: value.amount,
+    total: value.total,
+    unit,
+    mode: match.mode,
+    state: match.state,
+    meaning: value.meaning ?? 'unavailable',
+    canOpen: match.allowedActions?.open.allowed !== false,
+    canEdit: match.allowedActions?.edit.allowed !== false,
+    recordingState: value.recordingState ?? 'unavailable',
+    ...(value.unitLabel === undefined ? {} : { unitLabel: value.unitLabel }),
+  };
   if (session.meaning !== 'known') return { meaning: 'historical', measure, rules: capabilities.measureRules, session };
   if (session.amount === null) return { meaning: 'absent', measure, rules: capabilities.measureRules, session };
   return {
@@ -164,63 +194,14 @@ async function readEntry(
   if (isPlatformClosedProblem(result.status, body)) throw Object.assign(new Error('closed'), { closed: true });
   if (result.status === 404) return { status: 'absent' };
   if (result.status === 401 || result.status === 403) return { status: 'refused' };
-  if (result.error || !result.data || !('libraryEntry' in result.data)) return { status: 'absent' };
+  if (result.error || !result.data || !('libraryEntry' in result.data)) throw new Error('Invalid Library entry');
   const entry = (
     result.data as {
       libraryEntry: { subjectId: string; state: string; revision: number; incarnationId?: string | null };
     }
   ).libraryEntry;
-  if (!entry || entry.subjectId !== subjectId) return { status: 'absent' };
+  if (!entry || entry.subjectId !== subjectId) throw new Error('Unexpected Library entry');
   return { status: 'ok', entry };
-}
-
-type RawSession = {
-  id: string;
-  subjectId: string;
-  mode: ProgressMode;
-  unit: string;
-  amount: string | null;
-  total: string | null;
-  state: ProgressSessionCore['state'];
-  revision: number;
-  presentation?: unknown;
-};
-
-function presentSession(raw: RawSession): VisitProgressSession {
-  const presentation = nativeProgressPresentation(raw as never);
-  return {
-    id: raw.id,
-    revision: raw.revision,
-    amount: raw.amount,
-    total: raw.total,
-    unit: raw.unit,
-    mode: raw.mode,
-    state: raw.state,
-    meaning: presentation?.meaning ?? 'unavailable',
-    recordingState: presentation?.recording.state ?? 'unavailable',
-    ...(presentation?.unitLabel === undefined ? {} : { unitLabel: presentation.unitLabel }),
-  };
-}
-
-async function readSessions(
-  client: KernelClient,
-  subjectId: string,
-  authorization: string,
-  cursor?: string,
-): Promise<{ sessions: VisitProgressSession[]; next: string | null }> {
-  const result = await client.progressSessions.get({
-    query: { ...libraryListQuery(cursor), subjectId },
-    headers: { authorization },
-    fetch: { cache: 'no-store', redirect: 'manual' },
-  });
-  const body = problemBody(result.error);
-  if (isPlatformClosedProblem(result.status, body)) throw Object.assign(new Error('closed'), { closed: true });
-  if (result.status === 401 || result.status === 403) throw Object.assign(new Error('refused'), { refused: true });
-  const page = readLibraryResult<{ progressSessions: RawSession[]; next: string | null }>(result as never);
-  return {
-    sessions: page.progressSessions.filter((session) => session.subjectId === subjectId).map(presentSession),
-    next: page.next,
-  };
 }
 
 function copiesFromPage(page: CopiesPageData, profile: CopyProfile): VisitCopies {
@@ -277,6 +258,13 @@ export async function loadConfiguredLibraryVisit(
   const copiesOnly = !!choices?.copyKinds.length && !choices.states.length && !choices.progress.length;
   if (copiesOnly && input.scope === 'progress')
     return { state: 'unsupported', identity: capabilities.identity, work: workFor({ viewer }), viewer, csrfToken };
+  if (
+    (input.sessionCursor || input.sessionId) &&
+    (!capabilities.measure ||
+      input.sessionUnit !== capabilities.measure.unit.id ||
+      (input.sessionId && (input.sessionCursor || !progressAddressId.test(input.sessionId))))
+  )
+    return { state: 'unavailable', restartProgress: true, work: workFor({ viewer }) };
   try {
     const [entryResult, copiesPage, sessionsPage] = await Promise.all([
       copiesOnly ? null : readEntry(observed, subjectId, authorization),
@@ -286,17 +274,28 @@ export async function loadConfiguredLibraryVisit(
             subjectId,
             ...(input.copyCursor ? { cursor: input.copyCursor } : {}),
           }),
-      copiesOnly || input.scope === 'copies'
+      !capabilities.measure || input.scope === 'copies'
         ? { sessions: [], next: null }
-        : readSessions(observed, subjectId, authorization, input.sessionCursor),
+        : input.sessionId
+          ? readProgressSessionCore(observed, input.sessionId, authorization).then((session) => ({
+              sessions: [session],
+              next: null,
+            }))
+          : readProgressDiscovery(observed, { subjectId, state: 'active' }, authorization, input.sessionCursor),
     ]);
     if (
+      ('signedOut' in sessionsPage && sessionsPage.signedOut) ||
       entryResult?.status === 'refused' ||
       copiesPage?.inventoryState === 'forbidden' ||
       copiesPage?.signedIn === false
     )
       return { state: 'refused', work: workFor({ viewer }) };
     if (copiesPage?.inventoryState === 'unavailable') return { state: 'unavailable', work: workFor({ viewer }) };
+    if (
+      sessionsPage.sessions.some((item) => item.subjectId !== subjectId || item.state !== 'active') ||
+      sessionsPage.next === input.sessionCursor
+    )
+      return { state: 'unavailable', work: workFor({ viewer }) };
     const entry: VisitEntry = entryResult
       ? presentEntry(
           release!,
@@ -307,9 +306,10 @@ export async function loadConfiguredLibraryVisit(
         )
       : { meaning: 'unsupported' };
     const progress =
-      input.scope === 'copies'
-        ? { meaning: 'unsupported' as const }
-        : presentProgress(capabilities, sessionsPage.sessions);
+      input.scope === 'copies' ? { meaning: 'unsupported' as const } : presentProgress(capabilities, sessionsPage);
+    // An exact refresh cannot prove the absence of other active sessions.
+    if (input.sessionId && !('session' in progress))
+      return { state: 'unavailable', restartProgress: true, work: workFor({ viewer }) };
     const copies = copiesPage
       ? copiesFromPage(copiesPage, capabilities.copies)
       : { items: [], next: null, addKey: '', profile: { kinds: [] }, requestedCursor: null };
@@ -318,7 +318,9 @@ export async function loadConfiguredLibraryVisit(
       entry,
       progress: {
         meaning: progress.meaning,
-        ...(progress.meaning === 'unsupported' ? {} : { unit: progress.measure.unit.id }),
+        ...(progress.meaning === 'unsupported'
+          ? {}
+          : { unit: progress.meaning === 'more' ? progress.unit : progress.measure.unit.id }),
         ...('session' in progress ? { sessionId: progress.session.id, amount: progress.session.amount } : {}),
       },
       copies: copies.items.map((item) => ({
@@ -343,7 +345,12 @@ export async function loadConfiguredLibraryVisit(
       work: workFor(projection, pageRows),
     };
   } catch (error) {
-    if ((error as { refused?: boolean }).refused) return { state: 'refused', work: workFor({ viewer }) };
+    if (error instanceof LibraryReadForbiddenError) return { state: 'refused', work: workFor({ viewer }) };
+    if (
+      (input.sessionCursor || input.sessionId) &&
+      (error instanceof StaleCursorError || error instanceof ProgressAddressError || isNotFound(error))
+    )
+      return { state: 'unavailable', restartProgress: true, work: workFor({ viewer }) };
     if ((error as { closed?: boolean }).closed || isPlatformClosedError(error))
       return { state: 'unavailable', work: workFor({ viewer }), closed: true };
     return { state: 'unavailable', work: workFor({ viewer }) };

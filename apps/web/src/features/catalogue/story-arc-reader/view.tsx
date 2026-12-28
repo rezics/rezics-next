@@ -8,6 +8,7 @@ import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { X } from 'lucide-react';
 import { coverSrc } from '../../../media/cover-src';
 import { OverviewHeading, OverviewSectionCount, sectionClass } from '../../pages/overview-section';
+import { RelationDiscovery } from '../../pages/relation-discovery';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
 import { countFromLinks } from '../../count';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -44,6 +45,7 @@ type Props = {
   settings?: Reader | undefined;
   initial?: ArcRead;
   arcSubject?: boolean;
+  discover?: boolean;
   address?: string;
 };
 
@@ -94,7 +96,8 @@ export function StoryArcReader(props: Props) {
       />
     );
   };
-  return (
+  const resume = props.address ? arcReturn(new URL(props.address, 'https://rezics.invalid').hash) : undefined;
+  const sectionContent = (
     <section
       ref={section}
       data-slot="story-arc-reader"
@@ -107,7 +110,7 @@ export function StoryArcReader(props: Props) {
       {reading.available ? (
         <ArcWindow
           key={JSON.stringify([reading.key, props.address?.split('#')[1]])}
-          resume={props.address ? arcReturn(new URL(props.address, 'https://rezics.invalid').hash) : undefined}
+          resume={resume}
           {...props}
           settings={settings}
           renderHeading={renderHeading}
@@ -125,6 +128,14 @@ export function StoryArcReader(props: Props) {
       )}
     </section>
   );
+  if (props.discover && !resume) {
+    return (
+      <RelationDiscovery key={reading.key} label={m.arc_reader_title({}, o)}>
+        {sectionContent}
+      </RelationDiscovery>
+    );
+  }
+  return sectionContent;
 }
 
 function SubjectRecovery({ id, locale, realm }: Pick<Props, 'id' | 'locale' | 'realm'>) {

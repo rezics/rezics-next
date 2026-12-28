@@ -1,11 +1,12 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { LocationChanges } from '../plugins/local-game-settings';
+import { VisualNovelSubjectPicker } from '../plugins/visual-novel/import';
 import { Identifier } from './identifier';
 import { editionNames } from './library/model/library-model';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import type { AgentAction, AgentReview, AgentState } from '../shared/agent-cloud';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import type { CloudProps } from './cloud-props';
@@ -30,6 +31,7 @@ const states: Record<AgentState, string> = {
 
 export function CloudPanel({ api, instance, instances, accountId, openGame, overlaySession }: CloudProps) {
   const [query, setQuery] = useState('');
+  const [choice, setChoice] = useState<string>();
   const [library, setLibrary] = useState(false);
   const operation = useAction();
   const read = useRemote(useCallback(() => api.readAgentReview(), [api]));
@@ -90,26 +92,46 @@ export function CloudPanel({ api, instance, instances, accountId, openGame, over
         (instance?.kind === 'visual-novel' ? (
           <>
             <p>
-              Search REZICS with a public title or Subject ID. For ten minutes, local agent clients can see the matching
-              Subject IDs and propose actions for this installation. You review the plan before anything changes.
+              Share the first eight matches or choose one visual novel. Local agents can see the shared Subject IDs for
+              ten minutes and propose actions for this installation. You review the plan before anything changes.
             </p>
-            <Input
-              aria-label="Public visual novel title or Subject ID"
-              placeholder="Public title or Subject ID"
-              maxLength={120}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
+            {choice === undefined ? (
+              <Input
+                aria-label="Public visual novel title or Subject ID"
+                placeholder="Public title or Subject ID"
+                maxLength={120}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            ) : (
+              <Suspense fallback={<Pending>Loading REZICS search…</Pending>}>
+                <VisualNovelSubjectPicker
+                  api={api}
+                  subjectId={choice}
+                  detectedTitle={query}
+                  change={setChoice}
+                  disabled={operation.pending}
+                  offer
+                />
+              </Suspense>
+            )}
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={library} onChange={(event) => setLibrary(event.target.checked)} />
               Allow the agent to propose adding the title to my REZICS Library
             </label>
             <div className="actions">
               <Button
-                disabled={operation.pending || !query.trim()}
-                onClick={() => run(() => api.offerAgentGame(instance.id, query, library))}
+                disabled={operation.pending || !(choice ?? query).trim()}
+                onClick={() => run(() => api.offerAgentGame(instance.id, choice ?? query, library))}
               >
-                Search and share match IDs
+                {choice === undefined ? 'Search and share match IDs' : 'Share selected ID'}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={operation.pending}
+                onClick={() => setChoice(choice === undefined ? '' : undefined)}
+              >
+                {choice === undefined ? 'Choose one match' : 'Back to search and share'}
               </Button>
             </div>
           </>
@@ -166,7 +188,9 @@ export function CloudPanel({ api, instance, instances, accountId, openGame, over
                       {plan?.subjectId === id && 'Proposed · '}
                       <bdi>{title}</bdi>
                     </strong>
-                    {peers.has(id) && <Identifier value={id} peers={peers.get(id)} label="Match" />}
+                    {(offer.matches.length === 1 || peers.has(id)) && (
+                      <Identifier value={id} peers={peers.get(id)} full={offer.matches.length === 1} label="Match" />
+                    )}
                   </div>
                 </li>
               ))}

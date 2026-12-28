@@ -140,7 +140,10 @@ export function ReferenceFinder({
     if (page?.state === 'paused') return m.notes_find_incomplete({}, options);
     if (page?.state !== 'ready') return;
     if (page.rows.length) return page.next ? m.notes_find_incomplete({}, options) : m.knowledge_find_end({}, options);
-    if (!body) return m.knowledge_find_none({}, options);
+    if (!body) {
+      if (page.next) return m.knowledge_find_more({}, options);
+      return position.cursor ? m.knowledge_find_end({}, options) : m.knowledge_find_none({}, options);
+    }
     return position.cursor || page.next ? m.knowledge_body_empty({}, options) : m.knowledge_body_none({}, options);
   }
 

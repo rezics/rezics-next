@@ -18,7 +18,7 @@ export type ConnectProps = {
   clipLibrary?: boolean;
   section?: 'chats' | 'help' | 'clip';
   mark: string;
-  library?: ComponentProps<typeof Library>;
+  library?: Omit<ComponentProps<typeof Library>, 'active'>;
   capture?: Omit<ComponentProps<typeof Capture>, 'webOrigin' | 'account' | 'active'>;
   openWorkspace: () => void;
   subscribe?: (receive: (intent: Intent) => void) => () => void;
@@ -112,7 +112,7 @@ export function Connect({
               {account && !full && (
                 <small className="mb-2 block">Only account clips sync. Conversations stay on this device.</small>
               )}
-              <Library {...library} />
+              <Library {...library} active={section === 'chats'} />
             </main>
           </>
         )}

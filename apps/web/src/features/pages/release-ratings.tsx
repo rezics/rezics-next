@@ -1,9 +1,6 @@
-import { meaningExcerpt } from '../../ratings/question-presentation';
 import { useQuery } from '@tanstack/react-query';
-import { ChoiceField } from '@rezics/ui/choice-field';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useCallback, useContext, useState, type ContextType } from 'react';
+import { useContext, useState, type ContextType } from 'react';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import type { RatingQuestion } from '../../ratings/question-contract';
@@ -11,9 +8,7 @@ import type { ReleaseRatingType } from '../../ratings/work-sources-config';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { useSession } from '../../session/query';
 import { websiteSignInHref } from '../../session/return-target';
-import { ReviewPageControls, useReviewPage } from '../../threads/review-page';
-import { readReviewRatingChoices } from '../../threads/review-vote-read';
-import { readReleaseQuestions } from './release-question-options';
+import { ReleaseQuestionChoices } from './release-question-choices';
 import { readSubjectRatingPopulations } from './subject-rating-populations-actions';
 import { RatingControlContext } from './subject-ratings-view';
 import { WorkQuestionAnswer } from './work-question-answer';
@@ -56,33 +51,8 @@ type Visit = {
   reader: string;
   credential: string;
   target: Target;
-  locked: boolean;
   lock: (value: boolean) => void;
 };
-
-function choices(rows: readonly { id: string; label: string; meaning?: string | undefined }[], empty: string) {
-  const duplicates = identityPeers(
-    rows,
-    (row) => row.id,
-    (row) => [row.label],
-  );
-  const options = rows.map(({ id, label, meaning }) => ({
-    id,
-    label: duplicates.has(id) && meaning && meaning !== label ? label + ' · ' + meaningExcerpt(meaning) : label,
-  }));
-  const peers = identityPeers(
-    options,
-    (row) => row.id,
-    (row) => [row.label],
-  );
-  return [
-    { value: '', label: empty },
-    ...options.map(({ id, label }) => ({
-      value: id,
-      label: peers.has(id) ? label + ' · ' + shortenIdentifier(id, peers.get(id)) : label,
-    })),
-  ];
-}
 
 /** Select a disclosed edition or software release by its original Subject, never a list index or title. */
 export function ReleaseRatings({ target }: { target: Target }) {
@@ -126,22 +96,11 @@ export function ReleaseRatings({ target }: { target: Target }) {
   );
 }
 
-function ReleaseQuestionPicker(props: Omit<Visit, 'lock' | 'locked'> & { label: string }) {
+function ReleaseQuestionPicker(props: Omit<Visit, 'lock'> & { label: string }) {
   const { control, target, label } = props;
   const [visited, setVisited] = useState(false);
   const [locked, lock] = useState(false);
-  const [realm, setRealm] = useState('');
   const options = { locale: control.locale as never };
-  const scopes = useReviewPage(
-    visited && !target.realm,
-    useCallback(
-      (cursor, signal) =>
-        readReviewRatingChoices({ data: { source: 'realms', ...(cursor ? { cursor } : {}) }, signal }),
-      [],
-    ),
-  );
-  const rows = scopes.pending || scopes.failed ? [] : (scopes.page?.rows ?? []);
-  const selected = target.realm ?? (rows.some((row) => row.id === realm) ? realm : '');
   return (
     <details
       className="min-w-0 space-y-3 wrap-anywhere"
@@ -167,77 +126,20 @@ function ReleaseQuestionPicker(props: Omit<Visit, 'lock' | 'locked'> & { label: 
               />
             </div>
           </div>
-          {!target.realm && (
-            <>
-              {rows.length > 0 && (
-                <ChoiceField
-                  wrap
-                  label={m.review_rating_source({}, options)}
-                  value={selected}
-                  items={choices(rows, m.checkin_realm_choose({}, options))}
-                  disabled={locked}
-                  onValueChange={setRealm}
-                />
-              )}
-              {!scopes.pending && !scopes.failed && !rows.length && (
-                <p role="status" className="text-sm">
-                  {m.release_rating_no_realms({}, options)}
-                </p>
-              )}
-              {!locked && <ReviewPageControls {...scopes} label={m.review_rating_source({}, options)} />}
-            </>
-          )}
-          {selected && <QuestionPicker key={selected} {...props} realm={selected} locked={locked} lock={lock} />}
+          <ReleaseQuestionChoices
+            viewer={props.reader}
+            credential={props.credential}
+            locale={control.locale}
+            realm={target.realm}
+            locked={locked}
+          >
+            {(question, realm) => (
+              <SelectedQuestion key={question.id} {...props} realm={realm} question={question} lock={lock} />
+            )}
+          </ReleaseQuestionChoices>
         </div>
       )}
     </details>
-  );
-}
-
-function QuestionPicker(props: Visit & { realm: string }) {
-  const { reader, credential, realm, locked, control } = props;
-  const [selected, setSelected] = useState('');
-  const options = { locale: control.locale as never };
-  const directory = useReviewPage(
-    true,
-    useCallback(
-      async (cursor, signal) => {
-        const page = await readReleaseQuestions({
-          data: { realmId: realm, cursor, expectedReader: reader, expectedCredential: credential },
-          headers: { 'X-CSRF-Token': credential },
-          signal,
-        });
-        return { rows: page.rows.map((question) => ({ ...question, realmName: page.name })), next: page.next };
-      },
-      [realm, reader, credential],
-    ),
-  );
-  const rows = directory.pending || directory.failed ? [] : (directory.page?.rows ?? []);
-  const choice = rows.find((row) => row.id === selected);
-  const label = m.home_question_label({}, options);
-  return (
-    <>
-      {rows.length > 0 && (
-        <>
-          {props.target.realm && <p className="text-sm">{rows[0]!.realmName}</p>}
-          <ChoiceField
-            wrap
-            label={label}
-            value={choice ? choice.id : ''}
-            onValueChange={setSelected}
-            disabled={locked}
-            items={choices(rows, m.release_rating_choose({}, options))}
-          />
-        </>
-      )}
-      {!directory.pending && !directory.failed && !rows.length && (
-        <p role="status" className="text-sm">
-          {m.release_rating_no_questions({}, options)}
-        </p>
-      )}
-      {!locked && <ReviewPageControls {...directory} label={label} />}
-      {choice && <SelectedQuestion key={choice.id} {...props} question={choice} />}
-    </>
   );
 }
 

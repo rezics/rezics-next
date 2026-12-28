@@ -67,13 +67,31 @@ pinning runs a command and finding a Subject needs search. Explain exceptions at
 
 Follow [reference selection](reference-audit.md#choose-comparisons) before committing to a structure.
 
-- Show what the design renders and costs at realistic upper bounds. Include hundreds of Realms per person,
-  200,000 kinds, thousands of follows, millions of Collection items and every applicable scoring Context. Use scalable
-  navigation and ranking in place of a block, tab or section per Realm, kind or Context.
-- Before implementation, name the actors, scope and product limits. Follow the
-  [first case beyond one step](../architecture.md#bounded-operations) for each distinct path.
-  Record index keys, order and [growth costs](../architecture.md#first-release-growth) at the owner.
-  Vary the selected set and unrelated siblings independently.
+Name the decision a person or agent can make here. A reader can skim three reviews, see a few tags
+and answer one optional question on a work with a million reviews. In Reviews, the same reader may
+need a particular question from the last of ten thousand communities. Treat these as distinct operations.
+
+| What the surface offers | What stays small | Which case to trace |
+| --- | --- | --- |
+| Summary or sample | A useful selection, such as the basic tags or one optional prompt | Omit a relevant item. Keep the summary honest and the promised detail reachable from its owner. |
+| Choice from a fixed vocabulary | Only the options the product contract bounds | Find the enforcing writer or definition. A response limit or a fixture with two options proves nothing about the vocabulary. |
+| Lookup, browse or comparison | One useful window and the current selection | Put the only eligible match after a full page, an empty visible page or a namesake. Choose it, confirm its identity and return. |
+| Decision or operation over a set | One indexed lookup or bounded step | Make the first omitted item change the answer. Follow the effect to completion, including interruption and retry. |
+
+Follow the [first omitted case](../architecture.md#from-a-step-to-a-complete-result) from producer through
+filtering, disclosure, display and action. A missing count carries no evidence of zero. A partial search
+cannot justify creating a duplicate, dropping a selected value or announcing completion. Keep product
+limits on a single selection, submission or file distinct from how many candidates can be reached.
+Opening a view must not require a tab, request, mounted control or retained record per possible member.
+Searching facts already held locally can cover the whole set. Keep the rendered results bounded and
+name the scope when a device, file or loaded window represents only part of the collection.
+Use [search and navigation](design/lists.md) at the destination. Keep a small case simple.
+
+Inspect real upper bounds, including hundreds of Realms per person, 200,000 kinds, thousands of follows,
+millions of Collection items and the applicable scoring Contexts. Vary the selected set, rejected prefix
+and unrelated siblings independently. Record index keys, order and [growth costs](../architecture.md#first-release-growth)
+at the owner. Use `bun run guide capacity` for worked journeys. A long example can generate only the
+requested window. Review it from the ordinary entry and through the matching agent call where one exists.
 
 ## Information placement
 

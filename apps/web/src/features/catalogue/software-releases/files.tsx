@@ -25,7 +25,7 @@ import { candidateContext } from '../candidate-context';
 import { catalogueEntries } from '../catalogue-entry';
 import { fileDescriptionLanguage } from '../file-description-language';
 import { fileDescriptionHref } from '../subject-terms-link';
-import { fileStream, fileWindow, technicalFacts, type FileScope } from './file-model';
+import { fileStream, fileWindow, technicalFacts, type FileScope, type ReleaseStream } from './file-model';
 import { SubjectLink, type Reading } from './links';
 import type { ReleaseDestination, ReleaseLinks } from './model';
 
@@ -329,7 +329,9 @@ function List({ files, scope, opened, onEdit, ...reading }: Props & Editing) {
           {m.release_fidelity_related_unreadable({}, o)}
         </p>
       )}
-      {!files.targets.length && !files.partial && <p role="status">{m.subject_relation_empty_page({}, o)}</p>}
+      {!files.targets.length && !files.partial && !files.browse && (
+        <p role="status">{m.subject_relation_empty_page({}, o)}</p>
+      )}
     </>
   );
 }
@@ -345,6 +347,7 @@ function Heading({ files }: Pick<Props, 'files'>) {
 export function useFileWindow(
   { scope, viewer, locale, realm }: Pick<Visit, 'scope' | 'viewer' | 'locale' | 'realm'>,
   start?: { resume?: ConnectionWindowResume | undefined },
+  stream?: ReleaseStream,
 ) {
   const [initialPage] = useState(start);
   const cursor = initialPage?.resume?.history[initialPage.resume.index]?.cursor;
@@ -357,6 +360,7 @@ export function useFileWindow(
         context: scope.context.id,
         viewer,
         release: scope.release,
+        subjectVersion: { release: scope.release, revision: scope.revision },
         only: 'relations',
       },
       (data, signal) => loadSubjectConnections({ data, signal }),
@@ -371,7 +375,7 @@ export function useFileWindow(
     return () => visit.retire(true);
   }, [visit, initialPage, cursor]);
   const busy = snapshot.pending.size > 0;
-  const loaded = snapshot.visit && fileWindow(scope, snapshot.visit, realm);
+  const loaded = snapshot.visit && fileWindow(scope, snapshot.visit, realm, stream);
   const page = snapshot.pages?.relations;
   const current = snapshot.visit?.sections.relations?.section;
   const failure = snapshot.failure ?? (current && !current.ok ? current.status : undefined);
@@ -388,12 +392,17 @@ export function FilePages({
   page: ReturnType<typeof useFileWindow>['page'];
   next: boolean;
   locale: string;
-  move: (direction: 'previous' | 'next') => void;
+  move: (direction: 'previous' | 'next' | 'restartGroup') => void;
 }) {
   const o = { locale: locale as never };
   return (
     (!!page?.index || next || (page?.page ?? 1) > 1) && (
       <div className="flex flex-wrap items-center gap-2">
+        {!page?.index && (page?.page ?? 1) > 1 && (
+          <Button type="button" variant="outline" onClick={() => move('restartGroup')}>
+            {m.release_fidelity_restart({}, o)}
+          </Button>
+        )}
         {!!page?.index && (
           <Button type="button" variant="outline" onClick={() => move('previous')}>
             {m.subject_connections_previous({}, o)}
@@ -433,7 +442,7 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
   };
   const action = useRef<HTMLButtonElement>(null);
   const list = useId();
-  const move = (direction: 'next' | 'previous') => {
+  const move = (direction: 'next' | 'previous' | 'restartGroup') => {
     setOpened(undefined);
     action.current?.focus();
     void visit[direction]('relations');
@@ -452,7 +461,7 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
           onClick={refresh}
         >
           {initial
-            ? files.targets.length === 1 && !files.partial
+            ? files.targets.length === 1 && !files.partial && !files.browse
               ? m.software_file_description({}, o)
               : m.software_files_compare({}, o)
             : loaded || busy
@@ -490,7 +499,7 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
             )}
             <List
               key={snapshot.visit?.sections.relations?.reading}
-              files={{ ...files, ...loaded }}
+              files={{ ...files, ...loaded, browse: false }}
               scope={scope}
               onEdit={canEdit ? setOpened : undefined}
               opened={opened}
@@ -519,6 +528,7 @@ export function useFileViewer(scope: FileScope) {
 
 function ScopedFiles({ scope, ...props }: Props & { scope: FileScope }) {
   const admitted = useFileViewer(scope);
+  if (!admitted && !props.files.targets.length && !props.files.partial) return null;
   if (!admitted)
     return (
       <>
@@ -538,6 +548,7 @@ function ScopedFiles({ scope, ...props }: Props & { scope: FileScope }) {
 }
 
 export function ReleaseFiles({ scope, ...props }: Props) {
+  if (!scope && !props.files.targets.length && !props.files.partial) return null;
   return (
     <section data-slot="software-release-files" className="mt-4 min-w-0 border-t pt-4 wrap-anywhere">
       {scope ? (

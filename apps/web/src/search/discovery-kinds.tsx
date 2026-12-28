@@ -249,7 +249,7 @@ export function DiscoveryKinds({
     locale,
   );
   const next = continuation ? continuation.next : initial.next;
-  const atBoundary = !refused && !needsRefresh && (stopped || continuations.limited || continuation?.next === null);
+  const atBoundary = !refused && !needsRefresh && (stopped || continuation?.next === null);
   const canRetryCursor =
     !refused &&
     !needsRefresh &&
@@ -260,6 +260,12 @@ export function DiscoveryKinds({
   function namesFor(selected: ReadonlySet<string>) {
     return [...outside, ...(continuation?.values ?? [])].filter(({ id }) => selected.has(id));
   }
+
+  // A selection can change while More is pending. Preserve the current draft when its window leaves.
+  const saveNames = useRef<() => void>(() => setRetained(namesFor(chosen)));
+  useFocusLayoutEffect(() => {
+    saveNames.current = () => setRetained(namesFor(chosen));
+  });
 
   function discardDirectory() {
     setContinuation(undefined);
@@ -290,7 +296,7 @@ export function DiscoveryKinds({
   }
 
   async function more(source: HTMLButtonElement) {
-    if (!next || pending.current || waiting || stopped || continuations.limited || refused || needsRefresh) return;
+    if (!next || pending.current || waiting || stopped || refused || needsRefresh) return;
     const action = beginFocusAction(source);
     const controller = new AbortController();
     pending.current = controller;
@@ -318,10 +324,8 @@ export function DiscoveryKinds({
           setStatus(undefined);
           setRecovery(undefined);
         } else {
-          setContinuation((previous) => ({
-            ...result.kinds,
-            values: [...(previous?.values ?? []), ...result.kinds.values],
-          }));
+          if (continuation) saveNames.current();
+          setContinuation(result.kinds);
           setStatus(undefined);
           setRecovery(undefined);
         }
@@ -476,27 +480,23 @@ export function DiscoveryKinds({
             );
           })}
         </ul>
-        {atBoundary && (
+        {!refused && !needsRefresh && (continuation || stopped) && (
           <div className="space-y-2 pt-3">
-            <p role="status" className="text-sm text-muted-foreground">
-              {stopped
-                ? m.result_kind_window_progress({}, options)
-                : continuations.limited
-                  ? m.result_kind_window_limit({}, options)
-                  : m.result_kind_window_end({}, options)}
-            </p>
-            {(continuation || stopped) && (
-              <Button
-                ref={restartButton}
-                type="button"
-                variant="outline"
-                className="h-auto min-h-9 max-w-full whitespace-normal"
-                disabled={!hydrated || status === 'loading'}
-                onClick={(event) => restart(event.currentTarget)}
-              >
-                {m.result_kind_window_restart({}, options)}
-              </Button>
+            {atBoundary && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {stopped ? m.result_kind_window_progress({}, options) : m.result_kind_window_end({}, options)}
+              </p>
             )}
+            <Button
+              ref={restartButton}
+              type="button"
+              variant="outline"
+              className="h-auto min-h-9 max-w-full whitespace-normal"
+              disabled={!hydrated || status === 'loading'}
+              onClick={(event) => restart(event.currentTarget)}
+            >
+              {m.result_kind_window_restart({}, options)}
+            </Button>
           </div>
         )}
         {next && !atBoundary && !refused && !needsRefresh && !canRetryCursor && (

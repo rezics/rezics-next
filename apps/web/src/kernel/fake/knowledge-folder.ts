@@ -32,6 +32,7 @@ type Fixture = {
     | 'lost'
     | 'shared'
     | 'normal'
+    | 'namesakes'
     | 'changes'
     | 'export'
     | 'formatted-export'
@@ -50,6 +51,23 @@ const exampleId = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(300 + n).pa
 let active: Fixture | undefined;
 export function prepareFolderExample(scenario: Fixture['scenario']) {
   const fixture: Fixture = { saved: [], structureRevisionId: exampleId(0), scenario, exports: 0 };
+  if (scenario === 'namesakes') {
+    fixture.saved = Array.from({ length: 128 }, (_, index) => ({
+      title: 'Index',
+      receipt: {
+        notebookId: folderNotebook,
+        placementId: exampleId(1000 + index),
+        revisionId: exampleId(2000 + index),
+        documentId: exampleId(3000 + index),
+        structureRevisionId: fixture.structureRevisionId,
+      },
+      parentPlacementId: null,
+      key: 'round-' + index,
+      input: '',
+      canonical: serializeDocument(fromPlainText('Earlier harbour survey ' + (index + 1), 'blocks')),
+      references: [],
+    }));
+  }
   if (['export', 'formatted-export', 'removed', 'granted', 'revised', 'partial'].includes(scenario)) {
     const names = ['North / Quay', 'Index', 'Index', 'South: 夜', 'Index', 'Crew ledger'];
     const parents = [null, 0, 0, null, 3, null];

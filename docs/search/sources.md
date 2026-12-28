@@ -224,7 +224,8 @@ apply only to candidates in the original bounded Discovery, Following and Contin
 Keep the kind and Space predicates on that same primary. A Subject may have different
 witness threads for Realm discussion and the question. Resolve the current question before
 enumeration and bind its revision to the cursor. A complete negative can exclude a candidate.
-Overflow or refusal keeps the affected lane retryable. A private vote change cannot remove a
+Home can continue an unfinished review search at the same source window. An unresolved
+refusal leaves that lane retryable. A private vote change cannot remove a
 published citation. A changed opening or retirement affects the next read. These point
 checks cannot supply the complete population and disclosure dependencies required for
 general Search execution. Keep that predicate closed until installed.

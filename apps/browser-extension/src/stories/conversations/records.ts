@@ -109,6 +109,21 @@ function exchange(title: string, question: string, answer: string) {
 const transects = ['North Quay', 'Bell Alley', 'Old ferry steps', 'Market slip', 'East breakwater'];
 const observations = ['bell', 'chain', 'horn', 'whistle', 'crane', 'footsteps', 'shutter', 'surf', 'voices'];
 
+export function archiveBranches() {
+  const mapping: Record<string, ReturnType<typeof chatTurn>> = {
+    request: chatTurn('user', 'Which sound marks the start of the morning crossing?', 0),
+  };
+  for (const [index, sound] of observations.entries()) {
+    mapping[sound] = chatTurn(
+      'assistant',
+      'Use the first clear sound after the ferry leaves the quay. Mark the ' + sound + ' on the master reel.',
+      index + 1,
+      'request',
+    );
+  }
+  return importConversation(JSON.stringify({ title: 'Comparing opening cues', mapping, current_node: 'bell' }));
+}
+
 export function fieldLog() {
   return transects.flatMap((place, site) =>
     observations.map((sound, index) => {

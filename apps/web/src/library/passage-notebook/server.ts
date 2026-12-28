@@ -4,19 +4,27 @@ import { env } from 'cloudflare:workers';
 import { configuredKernelOrigin } from '../../kernel/client';
 import { recordPageReadCacheControl } from '../../security/page-cache';
 import type { SessionEnv } from '../../session/client';
-import { prepareExpectedReader, validExpectedReader, type ExpectedReader } from '../../session/expected-reader';
+import {
+  matchesExpectedReader,
+  prepareExpectedReader,
+  validExpectedReader,
+  type ExpectedReader,
+} from '../../session/expected-reader';
 import { originalEntryRestoreCredential, readArchiveSender } from '../entry-restore-credential';
 import {
   parsePassageNotebook,
+  parsePassageNotebookCursor,
+  parsePassageNotebookPage,
   parsePassageNotebookResults,
   passageNotebookBytes,
+  passageNotebookCursorLimit,
   validPassageNotebookOrdinals,
   type PassageNotebookSelection,
 } from './model';
 
 export type PassageNotebookRequest = ExpectedReader &
   (
-    | { kind: 'download' }
+    | { kind: 'download'; cursor: string | null }
     | ({ kind: 'preview' } & PassageNotebookSelection)
     | ({ kind: 'restore'; key: string; sender?: string } & PassageNotebookSelection)
   );
@@ -25,7 +33,8 @@ function validate(input: unknown): PassageNotebookRequest {
   if (!validExpectedReader(input) || !('kind' in input)) throw new Error('Invalid Passage Notebook request');
   const { expectedReader, expectedCredential, kind } = input;
   const expected = { expectedReader, expectedCredential };
-  if (kind === 'download') return { ...expected, kind };
+  if (kind === 'download' && 'cursor' in input)
+    return { ...expected, kind, cursor: parsePassageNotebookCursor(input.cursor) };
   if ((kind !== 'preview' && kind !== 'restore') || !('notebook' in input) || !('ordinals' in input))
     throw new Error('Invalid Passage Notebook request');
   const notebook = parsePassageNotebook(input.notebook);
@@ -66,7 +75,7 @@ async function endpointJson(response: Response, maxBytes: number): Promise<unkno
   }
 }
 
-// The notebook owner has a fixed three-route surface while the generated client catches up.
+// Bound the response stream before decoding private JSON.
 export const passageNotebookCall = createServerFn({ method: 'POST' })
   .validator(validate)
   .handler(async ({ data }) => {
@@ -86,7 +95,9 @@ export const passageNotebookCall = createServerFn({ method: 'POST' })
     const path = '/v1/libraryPassageNotebook';
     const url = new URL(data.kind === 'download' ? path : `${path}/${data.kind}`, origin);
     let body: string | undefined;
-    if (data.kind !== 'download') {
+    if (data.kind === 'download') {
+      if (data.cursor !== null) url.searchParams.set('cursor', data.cursor);
+    } else {
       headers.set('content-type', 'application/json');
       body = JSON.stringify({ notebook: data.notebook, ordinals: data.ordinals });
     }
@@ -101,14 +112,18 @@ export const passageNotebookCall = createServerFn({ method: 'POST' })
         signal: request.signal,
       });
       if (response.status === 401 || response.status === 403) return { kind: 'denied' as const };
+      if (data.kind === 'download' && data.cursor !== null && (response.status === 400 || response.status === 409))
+        return { kind: 'stale' as const };
       if (response.status === 400 || response.status === 413 || response.status === 422)
         return { kind: 'invalid' as const };
       if (response.status !== 200) return { kind: 'unavailable' as const };
-      const value = await endpointJson(response, data.kind === 'download' ? passageNotebookBytes : 4096);
+      const value = await endpointJson(
+        response,
+        data.kind === 'download' ? passageNotebookBytes + passageNotebookCursorLimit + 64 : 4096,
+      );
       if (data.kind === 'download') {
-        const notebook = parsePassageNotebook(value);
-        if (notebook.sourceAccountId !== data.expectedReader) return { kind: 'unavailable' as const };
-        return { kind: 'download' as const, notebook };
+        if (request.signal.aborted || !matchesExpectedReader(request, data)) return { kind: 'denied' as const };
+        return { kind: 'download' as const, ...parsePassageNotebookPage(value, data.expectedReader, data.cursor) };
       }
       return { kind: 'results' as const, rows: parsePassageNotebookResults(value, data.ordinals, data.kind) };
     } catch {

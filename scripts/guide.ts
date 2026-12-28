@@ -11,7 +11,7 @@ import {
 } from './architecture-map.ts';
 import { localDocumentLinks } from './docs-check.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
-import { findJourneys } from './storybook/journeys.ts';
+import { capacityTerms, findJourneys, inJourneyTopic, journeyPath, journeyTopics } from './storybook/journeys.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
 
 const root = join(import.meta.dir, '..');
@@ -96,6 +96,7 @@ function ownerContext(path: string, all: boolean) {
     documents: [...documents],
     handbook: handbook(documents, file),
     growth: 'docs/architecture.md#bounded-operations',
+    capacity: 'docs/development/feature-design.md#research-and-capacity',
     nearbyExamples: nearbyExamples.length ? nearbyExamples : undefined,
     productAreas: 'docs/areas/README.md',
     manifest: MANIFEST_PATH,
@@ -123,16 +124,37 @@ function ownerContext(path: string, all: boolean) {
 async function guide(query: string, path?: string, all = false) {
   const words = query.trim().split(/\s+/).filter(Boolean);
   const context = path ? ownerContext(path, all) : undefined;
-  if (!words.length) return context ?? { tasks: decisions.map(({ task }) => task), journeys: 'bun run guide journeys' };
-  if (words[0]?.toLowerCase() === 'journeys') {
+  if (!words.length)
+    return (
+      context ?? {
+        tasks: decisions.map(({ task }) => task),
+        journeys: 'bun run guide journeys',
+        capacity: 'bun run guide capacity',
+      }
+    );
+  const capacity = capacityTerms.includes(words[0]!.toLowerCase());
+  if (capacity || words[0]?.toLowerCase() === 'journeys') {
     const origin = 'https://storybook.rezics.com/?path=';
+    const results = findJourneys(words.slice(1), capacity ? 'capacity' : undefined);
     return {
-      guide: origin + '/docs/journeys--docs',
-      journeys: findJourneys(words.slice(1)).map(({ title, task, steps }) => ({
+      guide: origin + journeyPath(capacity ? 'capacity' : undefined),
+      ...(capacity
+        ? {
+            rule: 'docs/development/feature-design.md#research-and-capacity',
+            operation: 'docs/architecture.md#from-a-step-to-a-complete-result',
+          }
+        : {}),
+      topics: journeyTopics
+        .filter(({ id }) => !results.length || results.some((item) => inJourneyTopic(item, id)))
+        .map(({ id, title }) => ({ id, title, guide: origin + journeyPath(id) })),
+      journeys: results.map(({ topic, title, task, steps, capacity: boundary }) => ({
+        topic,
         title,
         task,
+        ...(capacity ? { boundary } : {}),
         steps: steps.map((step) => ({ ...step, url: origin + '/story/' + step.story })),
       })),
+      hint: results.length ? undefined : 'Try fewer words or use a topic ID from the list.',
       context,
     };
   }
@@ -179,7 +201,9 @@ if (import.meta.main) {
     console.log('bun run guide [UI task or export] [--path <repository file or directory>] [--all]');
     console.log('List tasks without arguments. Use --path for owner documents, acceptance references and examples.');
     console.log('Use --all for the full entry and dependency lists of large modules.');
-    console.log('bun run guide journeys [topic or story ID]');
+    console.log('bun run guide journeys [topic, task or story ID]');
+    console.log('bun run guide capacity [topic, task or story ID] [--path <caller>]');
+    console.log('bun run guide journeys time loop');
     console.log('bun run guide select --path apps/web/src/feeds/editor.tsx');
     console.log('bun run guide --path services/kernel/src/search/discovery.ts');
   } else {

@@ -119,6 +119,7 @@ export type OverviewValue = {
   readingView?: string;
   /** The first ReviewList, or the one requested for continuation. */
   reviewNode?: string | undefined;
+  readerPreferencesPending?: boolean | undefined;
   hasSynopsis?: boolean;
   reviewsHref?: string | undefined;
   charactersHref?: string | undefined;
@@ -1653,6 +1654,7 @@ function RatingSummaryBody(props: Record<string, unknown>) {
   const value = useContext(OverviewContext);
   if (!value?.subject) return null;
   if (!value.account && value.readingView === 'overview' && isAssetShelf(value.subjectType)) {
+    if (value.readerPreferencesPending) return null;
     const realm = value.context?.population.kind === 'realm' ? value.context.population.id : undefined;
     const visit = { subjectId: value.subject, locale: value.locale, realm, domain: 'asset' as const };
     return (

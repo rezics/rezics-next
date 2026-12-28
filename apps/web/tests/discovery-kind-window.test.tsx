@@ -82,30 +82,30 @@ const ids = (page: number) => Array.from({ length: 8 }, (_, index) => `schema:${
 const visible = () =>
   [...host.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((input) => input.value);
 
-test('32 explicit reads append unique options, preserve exact selections and initial counts', async () => {
+test('a late type stays selectable in one replacing window alongside the initial counts and earlier selections', async () => {
   const calls: string[] = [];
   const selected = ['schema:0-0', 'schema:1-0', 'schema:2-1', 'external', 'external'];
   await show(
     'query',
     props(ready(ids(0), 'cursor-1').kinds, selected, async (cursor) => {
       calls.push(cursor);
-      return ready(ids(calls.length), `cursor-${calls.length + 1}`);
+      return ready(ids(calls.length), calls.length === 33 ? null : `cursor-${calls.length + 1}`);
     }),
   );
-  const accumulated = ids(0);
-  for (let page = 1; page <= 32; page++) {
-    accumulated.push(...ids(page));
+  for (let page = 1; page <= 33; page++) {
     await click();
-    expect(visible()).toEqual(accumulated);
+    expect(visible()).toEqual([...ids(0), ...ids(page)]);
     expect(submitted()).toEqual([...new Set(selected)].sort());
     expect(host.textContent!.match(/123/g)).toHaveLength(8);
   }
-  expect(calls).toEqual(Array.from({ length: 32 }, (_, index) => `cursor-${index + 1}`));
-  expect(host.textContent).toContain('browsing limit');
+  expect(calls).toEqual(Array.from({ length: 33 }, (_, index) => `cursor-${index + 1}`));
+  expect(host.textContent).toContain(m.result_kind_window_end());
+  await act(async () => host.querySelector<HTMLInputElement>('input[value="schema:33-7"]')!.click());
   await click(m.result_kind_window_restart());
   expect(visible()).toEqual(ids(0));
-  expect(more()).toBeUndefined();
-  expect(calls).toHaveLength(32);
+  expect(submitted()).toEqual([...new Set([...selected, 'schema:33-7'])].sort());
+  expect(more()).toBeDefined();
+  expect(calls).toHaveLength(33);
 });
 
 test('pending reads and transport retries retain the window, cursor and native checkbox changes', async () => {
@@ -139,9 +139,9 @@ test('pending reads and transport retries retain the window, cursor and native c
   await click('Retry this result type page');
   expect(visible()).toEqual([...ids(0), ...ids(1)]);
   await click('Retry this result type page');
-  expect(visible()).toEqual([...ids(0), ...ids(1), ...ids(2)]);
+  expect(visible()).toEqual([...ids(0), ...ids(2)]);
   expect(calls).toEqual(['opaque+/=', 'exact-next', 'exact-next', 'exact-next']);
-  expect(hiddenKinds()).toEqual([]);
+  expect(hiddenKinds()).toEqual(['schema:1-0']);
   expect(submitted()).toEqual(['schema:1-0']);
   await click(m.result_kind_window_restart());
   expect(hiddenKinds()).toEqual(['schema:1-0']);
@@ -186,7 +186,7 @@ test('cycles and duplicate or empty progress stop explicit paging and permit ret
     await click();
     await click();
     await click();
-    expect(visible()).toEqual([...ids(0), ...ids(1), ...ids(2)]);
+    expect(visible()).toEqual([...ids(0), ...ids(2)]);
     expect(host.textContent).toContain(m.result_kind_window_progress());
     await click(m.result_kind_window_restart());
     expect(visible()).toEqual(ids(0));

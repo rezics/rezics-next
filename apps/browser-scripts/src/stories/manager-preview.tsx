@@ -30,6 +30,9 @@ const longRelease = readRelease(
     .replace(/^\/\/ @description .*\n/m, ''),
 );
 const publicId = '6c524b78-97e7-4000-830d-000000001200';
+const firstReleaseIds = Array.from({ length: 8 }, (_, i) =>
+  publicId.replace('-97e7-', '-97e' + (i + 8).toString(16) + '-'),
+);
 
 // Comment-only records for reviewing two packages with the same display name.
 function archiveVersion(version: string, hosts: string[]) {
@@ -66,6 +69,7 @@ const paths = {
   paused: href('installed', reading),
   empty: '#installed',
   community: '#community',
+  communityDirectory: '#community',
   editor: '#editor',
   requests: '#requests',
   sdk: '#sdk',
@@ -197,31 +201,40 @@ function preview(visit: Visit, record: (message: string) => void): ManagerServic
       record('Granted access to ' + origins.join(', '));
       return true;
     },
-    async search(term) {
+    async search(term, cursor) {
       const label = community.name + ' ' + community.version;
+      const first = visit === 'communityDirectory' && !cursor;
+      if (!label.toLowerCase().includes(term.toLowerCase())) return { subjects: [], next: null };
       return {
-        subjects: label.toLowerCase().includes(term.toLowerCase())
-          ? [{ type: 'rezics:PackageRelease', id: publicId, labels: { en: label } }]
-          : [],
+        subjects: (first ? firstReleaseIds : [publicId]).map((id) => ({
+          type: 'rezics:PackageRelease',
+          id,
+          labels: { en: label },
+          summary: { description: { value: id === publicId ? 'Mira Lee · North Pier' : 'East Bay tide tables' } },
+        })),
+        next: first ? 'later' : null,
       };
     },
-    async inspect(id) {
-      if (id !== publicId) throw new Error('Public record unavailable.');
+    async inspect(id, offset) {
+      if (id !== publicId && !firstReleaseIds.includes(id)) throw new Error('Public record unavailable.');
       const bytes = new TextEncoder().encode(community.source);
+      const sha256 = await fileDigest(bytes);
+      const count = visit === 'communityDirectory' && id === publicId ? 13 : 1;
       return {
         id,
         revision: 3,
         packageId: '73a651e5-1252-47ab-92ed-9afbb7b61200',
         name: community.name,
         version: community.version,
-        sources: [
-          {
-            file: '3bf4f542-7552-43e3-b937-2424a6241200',
-            url: 'https://coast.example/tides/1.0.0/tides.user.js',
-            size: bytes.length,
-            sha256: await fileDigest(bytes),
-          },
-        ],
+        offset,
+        next: offset + 12 < count ? offset + 12 : null,
+        sources: Array.from({ length: count }, (_, index) => ({
+          file: '3bf4f542-7552-43e3-b937-2424a6241200',
+          url:
+            'https://coast.example/tides/1.0.0/' + (count > 1 ? 'mirror-' + (index + 1) + '/' : '') + 'tides.user.js',
+          size: bytes.length,
+          sha256,
+        })).slice(offset, offset + 12),
       };
     },
     async chooseFile() {

@@ -1,3 +1,4 @@
+import { mapPicker } from '../../search/picker-suggestions';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { Release } from '@rezics/definitions';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -196,13 +197,11 @@ function InitialValue({
                 : []
           }
           src={coverSrc}
-          search={async (text, signal) =>
+          search={mapPicker(search, (items) =>
             distinguishTargets(
-              (await search(text, signal)).filter((item) =>
-                item.types.some((type) => screenTarget(release, part.property.id, type)),
-              ),
-            )
-          }
+              items.filter((item) => item.types.some((type) => screenTarget(release, part.property.id, type))),
+            ),
+          )}
           onValueChange={([item]) => {
             if (change({ type: 'value', content: item?.id ?? '' }) && item) targets.remember(item);
           }}

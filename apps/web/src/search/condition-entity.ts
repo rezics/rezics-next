@@ -2,7 +2,8 @@ import { FILTER_LIMITS } from '@rezics/filter';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { addressOrId, pastedReference, referenceId } from '../subject/pasted-reference';
 import { hitYear, localizedLabel } from './results';
-import { parseSuggestionPage } from './header-search/suggestion-page';
+import { parsePickerPage, parseSuggestionPage } from './header-search/suggestion-page';
+import { canSearchAll, pickerSearch, type PickerWindow } from './picker-suggestions';
 import { searchResourceScopeClause, type SearchResourceScope } from './advanced-scope';
 import { validSuggestionText } from './typeahead';
 
@@ -90,15 +91,26 @@ export function conditionEntityRequestIdentity(
   ]);
 }
 
-function suggestionUrl(query: string, propertyTargets: readonly string[], context: ConditionEntityContext): string {
+function suggestionUrl(
+  query: string,
+  propertyTargets: readonly string[],
+  context: ConditionEntityContext,
+  page?: PickerWindow,
+  exact?: string,
+): string {
   if (!context.available) throw new ConditionEntityLookupError('unavailable');
-  if (!validSuggestionText(query)) throw new ConditionEntityLookupError('invalid');
+  if (!exact && !validSuggestionText(query)) throw new ConditionEntityLookupError('invalid');
   const params = new URLSearchParams({
-    q: query,
-    limit: '10',
     locale: context.locale,
     filter: conditionEntityFilter(propertyTargets, context.resourceScope),
   });
+  if (exact) params.set('match', exact);
+  else {
+    params.set('q', query);
+    if (page) params.set('page', '1');
+    else params.set('limit', '10');
+    if (page?.cursor) params.set('cursor', page.cursor);
+  }
   for (const language of context.languages ?? []) params.append('language', language);
   if (context.release) params.set('release', context.release);
   return `/api/search/suggestions?${params.toString()}`;
@@ -121,11 +133,14 @@ async function readConditionEntityPage(
   targets: readonly string[],
   context: ConditionEntityContext,
   signal: AbortSignal,
+  page?: PickerWindow,
+  exact?: string,
 ) {
   signal.throwIfAborted();
+  const url = suggestionUrl(query, targets, context, page, exact);
   let response: Response;
   try {
-    response = await fetch(suggestionUrl(query, targets, context), {
+    response = await fetch(url, {
       signal,
       credentials: 'same-origin',
       cache: 'no-store',
@@ -135,6 +150,7 @@ async function readConditionEntityPage(
     throw new ConditionEntityLookupError('unavailable');
   }
   signal.throwIfAborted();
+  if (response.status === 202) throw new ConditionEntityLookupError('preparing');
   if (!response.ok) {
     const body = (await response.json().catch(() => undefined)) as { code?: unknown } | undefined;
     signal.throwIfAborted();
@@ -160,9 +176,11 @@ async function readConditionEntityPage(
     throw new ConditionEntityLookupError(failure);
   }
   try {
-    const page = parseSuggestionPage(await response.json());
+    const result = await response.json();
     signal.throwIfAborted();
-    return page;
+    return exact || page
+      ? parsePickerPage(result, exact, page?.cursor)
+      : { ...parseSuggestionPage(result), next: null };
   } catch {
     if (signal.aborted) throw signal.reason;
     throw new ConditionEntityLookupError('unavailable');
@@ -178,28 +196,38 @@ function operandLabel(labels: Record<string, string>, context: ConditionEntityCo
 }
 
 /** Return distinct native identities with the current locale's imported label and released type context. */
-export async function searchConditionEntities(
+export async function searchConditionEntityWindow(
   query: string,
   targets: readonly string[],
   context: ConditionEntityContext,
   signal: AbortSignal,
-): Promise<EntityPickerSubject[]> {
+  position?: PickerWindow,
+): Promise<{ items: EntityPickerSubject[]; next: string | null }> {
   const precise = addressOrId(query);
   const id = precise ? identifier(pastedReference(query, 'subject')) : undefined;
-  if (precise && !id) return [];
-  // A subject label proves its type and visibility, never membership of a Realm or collection.
-  if (id && context.release && !context.resourceScope) {
+  if (precise && !id) return { items: [], next: null };
+  // A point proves visibility and type. A scoped field additionally requires a disclosed native scope hit.
+  if (id && context.resourceScope) {
+    if (!context.release) throw new ConditionEntityLookupError('metadata');
     const result = await readConditionEntityLabel(id, targets, context, signal);
-    if ('withheld' in result) return [];
-    return [{ id, title: result.label.label, typeLabel: result.label.type, types: [result.type], cover: null }];
+    if ('withheld' in result) return { items: [], next: null };
+    query = [...result.label.label.trim()].slice(0, 64).join('');
+    position ??= {};
   }
-  const page = await readConditionEntityPage(id ?? query, targets, context, signal);
+  const page = await readConditionEntityPage(
+    query,
+    targets,
+    context,
+    signal,
+    position,
+    context.resourceScope ? undefined : id,
+  );
   const labelled = page.subjects.flatMap((subject) => {
     if (id && subject.id.toLowerCase() !== id) return [];
     const title = operandLabel(subject.labels, context);
     return title ? [{ subject, title }] : [];
   });
-  return labelled.map(({ subject, title }) => {
+  const items = labelled.map(({ subject, title }) => {
     const types = [...new Set([subject.type, ...(subject.summary?.types ?? [])])];
     const typeLabel = operandLabel(page.types[subject.type] ?? {}, context) || subject.type;
     const work = context.workContext && subject.workContext?.status === 'available' ? subject.workContext : undefined;
@@ -222,6 +250,27 @@ export async function searchConditionEntities(
       cover: subject.summary?.cover ?? null,
     };
   });
+  return { items, next: id && items.length ? null : page.next };
+}
+
+export function conditionEntityPicker(
+  targets: readonly string[],
+  context: ConditionEntityContext,
+  report?: (error?: unknown) => void,
+) {
+  const search = pickerSearch(async (query, signal, page) => {
+    report?.();
+    try {
+      return await searchConditionEntityWindow(query, targets, context, signal, page);
+    } catch (error) {
+      if (!signal.aborted) report?.(error);
+      throw error;
+    }
+  });
+  if (context.resourceScope) {
+    search.canSearchAll = (query) => canSearchAll(query) || !!identifier(pastedReference(query, 'subject'));
+  }
+  return search;
 }
 
 async function readConditionEntityLabel(
@@ -244,6 +293,7 @@ async function readConditionEntityLabel(
     throw new ConditionEntityLookupError('unavailable');
   }
   signal.throwIfAborted();
+  if (response.status === 202) throw new ConditionEntityLookupError('preparing');
   if (!response.ok) {
     const body = (await response.json().catch(() => undefined)) as { code?: unknown } | undefined;
     signal.throwIfAborted();

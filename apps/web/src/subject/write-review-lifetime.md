@@ -4,11 +4,23 @@ The review composer’s `ReviewPlaceChooser` captures the current QueryClient se
 locale and mounted return address.
 A visit uses a successful signed-in record with a reader Subject. A missing CSRF token permits read-only preparation.
 
-My Realms reads one native membership page per deliberate request. Empty pages with a continuation keep
-More Realms available. Later pages offer a return to the first page. Escape closes the chooser and restores focus to Change
-destination without navigating. The server supplies the reader Subject and a
-SHA-256 CSRF fingerprint from the same Request that prepared the native read. The browser compares those values
-against its visit before exposing choices. The initial link opens the place admitted by the review list.
+Change destination opens My Realms. A paged or unavailable directory also offers exact lookup.
+Each request reads one native membership page of up to 20 entries. Empty windows with a continuation keep More Realms available. The
+[cursor history](../search/visited-pages.ts) keeps eight previous addresses. Previous rereads that window.
+The first-page action covers both moves on page two. Retry reads the failed address, while expired or repeated
+continuations offer a restart. No membership rows are accumulated.
+
+The [joined Realm lookup](../community/joined-realm-lookup.tsx) accepts an ID, an address such as
+`r/reading-circle` or a Realm link via [realmPickerQuery](../community/realm-picker.tsx).
+The [server](../community/joined-realm-actions.ts) resolves an address at most once, confirms the active Realm
+and checks the signed-in reader's [membership and participation](../community/realm-page-model.ts).
+Only a confirmed member can choose that result. The server supplies the reader Subject and a SHA-256 CSRF
+fingerprint from the same Request that prepared each native read. The browser compares those values against its
+visit before exposing choices. Editing the query withdraws the candidate and cancels a pending lookup.
+Clearing the query restores the current page or resumes its interrupted read. Escape closes the chooser and
+restores focus to Change destination without navigating.
+
+The initial link opens the place admitted by the review list.
 When the author picks a different place, the composer requests publication advice for just that place,
 the current reader, work and review kind. The same visit ticket fences this read. On refusal keep the
 editor and allow Retry or Stay. On success, discard the prepared command key. An author with writing
@@ -23,4 +35,5 @@ Connection cleanup allows React StrictMode to replay an effect without duplicati
 
 The mounted chooser and its transport are exercised by `apps/web/tests/write-review-lifetime.test.tsx` and
 `apps/web/tests/review-destination-journey.test.tsx`. The canonical form and the locked citation are exercised by
-`apps/web/tests/new-thread-reader-journey.test.tsx`.
+`apps/web/tests/new-thread-reader-journey.test.tsx`. The [mounted composer](../stories/book/works/review-composer.stories.tsx)
+shows an unjoined public Realm, a joined Realm on page 500 and backward travel across a sparse page.

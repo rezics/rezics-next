@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { Exposure } from '../../kernel/exposure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -47,6 +47,7 @@ export function ConfiguredProgressPanel({
   credential,
   current,
   onAcknowledged,
+  resultRef,
   refresh,
 }: {
   subjectId: string;
@@ -57,6 +58,7 @@ export function ConfiguredProgressPanel({
   credential: string;
   current: () => boolean;
   onAcknowledged: () => void;
+  resultRef?: Ref<HTMLParagraphElement>;
   refresh?: { pending: boolean; read: () => void };
 }) {
   const headingId = useId();
@@ -87,7 +89,11 @@ export function ConfiguredProgressPanel({
     recordKey: string;
   } | null>(null);
   const recordIntent = useRef<GuardedCommand<ProgressRecordInput, RecordResult> | null>(null);
-  const locked = pending || startIntent.current !== null || recordIntent.current !== null;
+  const canEdit = !!credential && (!('session' in progress) || progress.session.canEdit);
+  const canOpen = 'session' in progress && progress.session.canOpen;
+  const unitUnavailable = 'session' in progress && progress.session.recordingState !== 'supported';
+  const readOnly = !canEdit || unitUnavailable;
+  const locked = pending || !!refresh?.pending || startIntent.current !== null || recordIntent.current !== null;
   let draft = draftState.value;
   if (!locked && (draftState.identity !== identity || draftState.stored !== stored)) {
     if (draftState.identity !== identity || draft === draftState.stored) draft = stored;
@@ -142,7 +148,7 @@ export function ConfiguredProgressPanel({
   }
 
   async function deliver() {
-    if (!current() || busy.current) return;
+    if (!current() || readOnly || busy.current) return;
     busy.current = true;
     setPending(true);
     setOutcome(null);
@@ -177,7 +183,14 @@ export function ConfiguredProgressPanel({
   }
 
   function save() {
-    if (!current() || progress.meaning === 'unsupported' || busy.current || startIntent.current || recordIntent.current)
+    if (
+      !current() ||
+      readOnly ||
+      progress.meaning === 'unsupported' ||
+      busy.current ||
+      startIntent.current ||
+      recordIntent.current
+    )
       return;
     setSubmitted(true);
     if (issue) return;
@@ -207,7 +220,14 @@ export function ConfiguredProgressPanel({
   }
 
   function clearAmount() {
-    if (!current() || progress.meaning === 'unsupported' || busy.current || startIntent.current || recordIntent.current)
+    if (
+      !current() ||
+      readOnly ||
+      progress.meaning === 'unsupported' ||
+      busy.current ||
+      startIntent.current ||
+      recordIntent.current
+    )
       return;
     const session = progress.session;
     if (!session) return;
@@ -222,7 +242,7 @@ export function ConfiguredProgressPanel({
   }
 
   async function openHistory() {
-    if (!current() || !('session' in progress)) return;
+    if (!current() || !canOpen || !('session' in progress)) return;
     const open = !history.open;
     setHistory((currentHistory) => ({ ...currentHistory, open }));
     if (!open || history.page) return;
@@ -241,7 +261,9 @@ export function ConfiguredProgressPanel({
         <h3 id={headingId} className="text-base font-medium">
           {m.library_configured_progress_heading()}
         </h3>
-        <p className="text-sm text-muted-foreground">{m.library_progress_unsupported()}</p>
+        <p ref={resultRef} tabIndex={-1} className="scroll-mt-20 text-sm text-muted-foreground">
+          {m.library_progress_unsupported()}
+        </p>
       </section>
     );
   }
@@ -253,28 +275,31 @@ export function ConfiguredProgressPanel({
       <h3 id={headingId} className="text-base font-medium">
         {m.library_configured_progress_heading()}
       </h3>
-      {progress.meaning === 'absent' ? (
-        <p className="text-sm text-muted-foreground">{m.library_configured_absent_progress()}</p>
-      ) : progress.meaning === 'zero' ? (
-        <p className="text-sm">{m.library_configured_progress_zero()}</p>
-      ) : progress.meaning === 'historical' ? (
-        <p className="text-sm text-muted-foreground">{m.library_configured_historical()}</p>
-      ) : display ? (
-        <p className="text-sm">{display.text}</p>
-      ) : null}
-      <Field>
-        <FieldLabel htmlFor={inputId}>{unitLabel}</FieldLabel>
-        <ProgressDecimalInput
-          id={inputId}
-          value={draft}
-          issue={submitted ? issue : null}
-          rules={rules}
-          aria-describedby={submitted && issue ? errorId : undefined}
-          disabled={locked}
-          onChange={(event) => current() && !locked && setDraft(event.currentTarget.value)}
-        />
-        <ProgressInputError id={errorId} issue={submitted ? issue : null} rules={rules} />
-      </Field>
+      <p ref={resultRef} tabIndex={-1} className={`scroll-mt-20 text-sm ${display ? '' : 'text-muted-foreground'}`}>
+        {progress.meaning === 'absent'
+          ? m.library_configured_absent_progress()
+          : progress.meaning === 'zero'
+            ? m.library_configured_progress_zero()
+            : progress.meaning === 'historical'
+              ? m.library_configured_historical()
+              : display?.text}
+      </p>
+      {canEdit && unitUnavailable && <p role="status">{m.library_progress_measure_recording_unavailable()}</p>}
+      {canEdit && (
+        <Field>
+          <FieldLabel htmlFor={inputId}>{unitLabel}</FieldLabel>
+          <ProgressDecimalInput
+            id={inputId}
+            value={draft}
+            issue={submitted ? issue : null}
+            rules={rules}
+            aria-describedby={submitted && issue ? errorId : undefined}
+            disabled={locked || readOnly}
+            onChange={(event) => current() && !locked && !readOnly && setDraft(event.currentTarget.value)}
+          />
+          <ProgressInputError id={errorId} issue={submitted ? issue : null} rules={rules} />
+        </Field>
+      )}
       <div className="flex flex-wrap gap-3">
         {refresh ? (
           <Button
@@ -287,29 +312,41 @@ export function ConfiguredProgressPanel({
             {m.library_progress_index_refresh()}
           </Button>
         ) : null}
-        <Exposure operation="progress_session.record">
-          <Button type="button" variant="default" className={button} disabled={locked} onClick={save}>
-            {progress.meaning === 'absent' && !('session' in progress)
-              ? m.library_configured_start_progress()
-              : m.library_configured_record_progress()}
-          </Button>
-        </Exposure>
+        {canEdit && (
+          <Exposure operation="progress_session.record">
+            <Button type="button" variant="default" className={button} disabled={locked || readOnly} onClick={save}>
+              {progress.meaning === 'absent' && !('session' in progress)
+                ? m.library_configured_start_progress()
+                : m.library_configured_record_progress()}
+            </Button>
+          </Exposure>
+        )}
         {'session' in progress ? (
           <>
-            <Exposure operation="progress_session.record">
-              <Button type="button" variant="outline" className={quiet} disabled={locked} onClick={clearAmount}>
-                {m.library_configured_clear_progress()}
-              </Button>
-            </Exposure>
-            <Exposure operation="progress_session.read">
-              <a
-                data-configured-progress-session
-                className={buttonVariants({ variant: 'link', className: target })}
-                href={`/${locale}/library/progress/${encodeURIComponent(progress.session.id)}`}
-              >
-                {m.library_progress_open()}
-              </a>
-            </Exposure>
+            {canEdit && (
+              <Exposure operation="progress_session.record">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={quiet}
+                  disabled={locked || readOnly}
+                  onClick={clearAmount}
+                >
+                  {m.library_configured_clear_progress()}
+                </Button>
+              </Exposure>
+            )}
+            {canOpen && (
+              <Exposure operation="progress_session.read">
+                <a
+                  data-configured-progress-session
+                  className={buttonVariants({ variant: 'link', className: target })}
+                  href={`/${locale}/library/progress/${encodeURIComponent(progress.session.id)}`}
+                >
+                  {m.library_progress_open()}
+                </a>
+              </Exposure>
+            )}
           </>
         ) : null}
       </div>
@@ -330,7 +367,7 @@ export function ConfiguredProgressPanel({
                 : m.library_progress_unavailable()}
         </p>
       ) : null}
-      {outcome && uncertain.current ? (
+      {outcome && uncertain.current && !readOnly ? (
         <Button
           type="button"
           variant="outline"
@@ -342,7 +379,7 @@ export function ConfiguredProgressPanel({
           {m.library_configured_retry()}
         </Button>
       ) : null}
-      {'session' in progress ? (
+      {canOpen ? (
         <div>
           <Button type="button" variant="outline" className={quiet} onClick={() => void openHistory()}>
             {m.library_configured_history()}

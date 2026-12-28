@@ -16,6 +16,7 @@ import {
 } from './adapters/vote-semantic.ts';
 import directory from './question-directory.sql';
 import realmDirectory from './question-directory-realm.sql';
+import nameDirectory from './question-directory-names.sql';
 import lifecycleGenerationRead from './question-lifecycle-generation-read.sql';
 import questionRead from './question-read.sql';
 import type { QuestionGrain } from './question-authoring.ts';
@@ -192,23 +193,38 @@ export async function readVisibleRatingQuestion(
   return row;
 }
 
-/** One indexed seek and one unconsumed lookahead, authorized by the caller.
+type DirectoryInput = {
+  after: string | null;
+  limit: number;
+  realmId?: string;
+  names?: { grain: QuestionGrain | null; prefix: string; afterName: string | null };
+};
+
+/** One bounded range per requested grain and one unconsumed page lookahead.
  * Explicit Realm selection prevents protected rows entering the Global directory.
  * Consumed raw keys drive progress even if a later visibility observation denies. */
-export async function readRatingQuestionDirectory(
-  client: Pick<PoolClient, 'query'>,
-  input: { after: string | null; limit: number; realmId?: string },
-) {
+export async function readRatingQuestionDirectory(client: Pick<PoolClient, 'query'>, input: DirectoryInput) {
   if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 20)
     throw new RangeError('Invalid rating question page limit');
   const parameters = {
     after_id: input.after ?? '00000000-0000-0000-0000-000000000000',
     limit: input.limit,
   };
+  const named =
+    input.names && input.realmId !== undefined
+      ? await nameDirectory.run(client, {
+          ...parameters,
+          realm_id: input.realmId,
+          grains: input.names.grain ? [input.names.grain] : ['work', 'release', 'episode', 'character'],
+          prefix: input.names.prefix,
+          after_name: input.names.afterName,
+        })
+      : undefined;
   const rows =
-    input.realmId === undefined
+    named ??
+    (input.realmId === undefined
       ? await directory.run(client, parameters)
-      : await realmDirectory.run(client, { ...parameters, realm_id: input.realmId });
+      : await realmDirectory.run(client, { ...parameters, realm_id: input.realmId }));
   const consumed = rows.slice(0, input.limit);
   const ratingQuestions = consumed
     .map(ratingQuestionView)
@@ -216,19 +232,26 @@ export async function readRatingQuestionDirectory(
   return {
     ratingQuestions,
     after: consumed.at(-1)?.id ?? null,
+    afterName: named?.[consumed.length - 1]?.sortKey ?? null,
     hasMore: rows.length > input.limit,
   };
 }
 
+async function directoryGenerations(client: Pick<PoolClient, 'query'>, realmId?: string) {
+  const row = realmId === undefined ? null : await lifecycleGenerationRead.run(client, { realm_id: realmId });
+  return { lifecycleGeneration: row?.generation ?? '0', labelGeneration: row?.labelGeneration ?? '0' };
+}
+
 /** Selection is explicit, never inferred from owner_id or from a filtered page.
- * Every Realm page has at most 21 raw rows, 20 metadata views and two native Realm
+ * Every Realm page has at most 21 definitions, 20 metadata views and two native Realm
  * reads, with all checkouts released between metadata and authority observations. */
 export async function readSelectedQuestionDirectory(
   deps: Dependencies,
   actor: Actor,
-  input: { after: string | null; limit: number; realmId?: string; lifecycleGeneration?: string },
+  input: DirectoryInput & { lifecycleGeneration?: string; labelGeneration?: string },
   deadline: number,
 ) {
+  if (input.names && input.realmId === undefined) throw new ProblemError('invalid_request');
   const authorize = () =>
     input.realmId === undefined
       ? requireGlobalQuestionRead(deps, actor, deadline)
@@ -241,19 +264,19 @@ export async function readSelectedQuestionDirectory(
       // A selected Realm and every question it creates share one native home.
       const partition = partitionOf(input.realmId === undefined ? 0 : routeOf(input.realmId)!);
       await partitionReadClient(bounded, partition);
-      const lifecycleGeneration =
-        input.realmId === undefined
-          ? '0'
-          : ((await lifecycleGenerationRead.run(bounded, { realm_id: input.realmId }))?.generation ?? '0');
-      if (input.lifecycleGeneration !== undefined && input.lifecycleGeneration !== lifecycleGeneration)
+      const generations = await directoryGenerations(bounded, input.realmId);
+      if (
+        (input.lifecycleGeneration !== undefined && input.lifecycleGeneration !== generations.lifecycleGeneration) ||
+        (input.labelGeneration !== undefined && input.labelGeneration !== generations.labelGeneration)
+      )
         throw new ProblemError('invalid_cursor');
-      return { ...(await readRatingQuestionDirectory(bounded, input)), lifecycleGeneration };
+      return { ...(await readRatingQuestionDirectory(bounded, input)), ...generations };
     },
     deadline,
   );
   // Requalify the caller after reading question metadata, including on Global pages.
   // For Realm pages, observe the source again after that foreign authorization so a
-  // lifecycle change during Access preparation cannot release a stale definition.
+  // retirement or caption move during Access preparation cannot release a stale name page.
   await authorize();
   if (input.realmId !== undefined) {
     const latest = await (deps.semantic ?? ratingVoteSemantic()).snapshot(
@@ -261,11 +284,15 @@ export async function readSelectedQuestionDirectory(
       async (client) => {
         const bounded = deadlineClient(client, deadline);
         await partitionReadClient(bounded, partitionOf(routeOf(input.realmId!)!));
-        return (await lifecycleGenerationRead.run(bounded, { realm_id: input.realmId! }))?.generation ?? '0';
+        return directoryGenerations(bounded, input.realmId);
       },
       deadline,
     );
-    if (latest !== page.lifecycleGeneration) throw new ProblemError('invalid_cursor');
+    if (
+      latest.lifecycleGeneration !== page.lifecycleGeneration ||
+      (input.names && latest.labelGeneration !== page.labelGeneration)
+    )
+      throw new ProblemError('invalid_cursor');
   }
   return page;
 }

@@ -14,12 +14,24 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/value')({
     property: typeof search.property === 'string' ? search.property : '',
     statement: typeof search.statement === 'string' ? search.statement : '',
     ...(typeof search.context === 'string' ? { context: search.context } : {}),
+    ...(search.relationCursor === undefined
+      ? {}
+      : { relationCursor: typeof search.relationCursor === 'string' ? search.relationCursor : '' }),
     ...(search.realm === undefined ? {} : { realm: typeof search.realm === 'string' ? search.realm : '' }),
   }),
   loaderDeps: ({ search }) => search,
   loader: async ({ params, deps, location }) => {
     if (!deps.property || !deps.statement) return { kind: 'invalid' as const };
     const raw = new URLSearchParams(location.searchStr);
+    if (
+      raw.has('relationCursor') &&
+      (!deps.relationCursor ||
+        raw.getAll('relationCursor').length !== 1 ||
+        raw.get('relationCursor') !== deps.relationCursor ||
+        deps.relationCursor.length > 4096 ||
+        !deps.context)
+    )
+      return { kind: 'invalid' as const };
     if (deps.realm !== undefined || raw.has('realm')) {
       if (['property', 'statement', 'context', 'realm'].some((key) => raw.getAll(key).length !== 1))
         return { kind: 'invalid-realm' as const };
@@ -62,7 +74,15 @@ function ValueRoute() {
     return <ValueExplanationPage locale={locale} result={{ kind: 'invalid' }} />;
   return (
     <ValueExplanationSession
-      key={JSON.stringify([id, locale, search.property, search.statement, search.context, search.realm])}
+      key={JSON.stringify([
+        id,
+        locale,
+        search.property,
+        search.statement,
+        search.context,
+        search.realm,
+        search.relationCursor,
+      ])}
       id={id}
       address={search}
       locale={locale}

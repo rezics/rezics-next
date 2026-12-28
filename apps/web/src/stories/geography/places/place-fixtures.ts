@@ -245,6 +245,46 @@ const stops: GeoRow[] = walks.flatMap((walk, line) =>
   }),
 );
 
+// The city stream ends on page one. The matching boundary and last point are in the second window.
+export const lateArea = { id: id(500), title: 'Park District', boundary: true, center: undefined };
+const district: GeoRow = {
+  id: id(501),
+  subjectId: lateArea.id,
+  label: lateArea.title,
+  kind: 'areas',
+  areaBoundary: true,
+  accuracyMeters: null,
+  geometry: {
+    type: 'Polygon',
+    coordinates: [
+      [
+        [121.5, 25],
+        [121.6, 25],
+        [121.6, 25.1],
+        [121.5, 25],
+      ],
+    ],
+  },
+};
+const placeChoices: GeoRow[] = [
+  { ...rows[0]!, label: 'Park City' },
+  ...stops.map((row) => ({ ...row, kind: 'areas' as const, label: 'Park ' + row.label })),
+  district,
+];
+
+export const subscriptionChoices: GeoReaderPort['query'] = async (query) => {
+  const { items } = searchRows(placeChoices, query).data;
+  const next = 'further-' + (query.search.layer ?? 'places');
+  if (query.cursor && query.cursor !== next) return { state: 'unavailable', restart: true };
+  return {
+    state: 'ready',
+    data: {
+      items: query.cursor ? items.slice(30) : items.slice(0, 30),
+      next: items.length > 30 && !query.cursor ? next : null,
+    },
+  };
+};
+
 export type NearbyExample = 'retry' | 'expired' | 'denied';
 
 export function nearbyFixture(interruption: NearbyExample): GeoReaderPort {

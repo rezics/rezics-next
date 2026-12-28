@@ -50,6 +50,11 @@ keeps its own meaning, and an explicit owner rename wins. Public DTOs expose no 
 `owner_index_state` ordered by release digest and pin. Check the `owner_index_state_presentation`
 index as unrelated releases grow. Never substitute a scan over the owner’s accepted releases.
 
+The authorized owner directory always returns Everything first and Liked second, followed by state descriptors
+in collection ID order and then stored lists. A one-row owner request resolves Everything independently of the
+number of profiles. A continuation after either fixed source starts the state range at its beginning after
+any remaining fixed source. The destination-only picker excludes built-ins.
+
 Built-ins have stable deterministic identities and private defaults. Empty logical Everything and owner state
 reference discovery need no stored header or write scope. Dynamic DTOs omit curated count, creation/update times,
 order epoch and occurrence fields; no fake zeros. Every account also has a stable logical Liked that is always private, including

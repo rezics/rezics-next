@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { renderedDocument } from './support/rendered-document';
 import { m } from '../src/paraglide/messages.js';
 import {
+  CreditRoleDirectory,
   SubjectStreamDirectory,
   selectedStreamDocument,
   subjectStreamHref,
@@ -100,4 +101,22 @@ test('a different relation group retires the exact source selection and preserve
     'adaptations',
   );
   expect(href).toBe('/en/subjects/work/title/relations?via=%2Fen%2Fsearch&node=adaptations#adaptations');
+});
+
+test('a single configured role remains discoverable when the compact credit document has no rows', async () => {
+  const html = await renderSubject(
+    <CreditRoleDirectory
+      document={{ root: { props: {} }, content: [] }}
+      streams={{ entries: [entries[0]!] }}
+      definitions={{ properties: { 'schema:director': { labels: { ja: '監督' }, relation: { group: 'credit' } } } }}
+      locale="ja"
+    />,
+    '/ja/subjects/work/title/credits?realm=r',
+  );
+  const details = renderedDocument(html).querySelector('details')!;
+  expect(details.hasAttribute('open')).toBe(false);
+  const link = details.querySelector('nav a')!;
+  expect(link.textContent).toBe('監督');
+  expect(link.getAttribute('href')).toBe('/ja/subjects/work/title/credits?realm=r&node=directors#directors');
+  expect(link.hasAttribute('aria-current')).toBe(false);
 });

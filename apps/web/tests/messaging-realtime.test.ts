@@ -132,6 +132,48 @@ test('a Messaging change replaces an active read that started before delivery', 
   }
 });
 
+test('reconnect has a fixed backward budget and leaves a reader of older history at their position', async () => {
+  const prefix = ['messaging', 'visit', 'history'];
+  const key = [...prefix, 'conversation', 'membership', 2];
+  const cache = new QueryClient();
+  const signal = new AbortController().signal;
+  const page = (index: number) => ({
+    kind: 'ready' as const,
+    data: {
+      items: [{ id: String(index), senderAccountId: null, body: null, createdAt: null }],
+      next: String(index - 1),
+    },
+  });
+  const window = (cursor: string | null) => ({ pages: [{ cursor, result: page(100) }], pageParams: [cursor] });
+  cache.setQueryData(key, window(null));
+  const observer = new QueryObserver(cache, { queryKey: key, staleTime: Infinity });
+  const unmount = observer.subscribe(() => {});
+  const forward = vi.fn(async () => ({ ...page(101), data: { ...page(101).data, next: null } }));
+  const backward = vi.fn<Parameters<typeof recoverActiveMessagingHistory>[4]>(async (_, cursor) =>
+    page(cursor === null ? 101 : Number(cursor)),
+  );
+  const recover = () =>
+    recoverActiveMessagingHistory(cache, prefix, () => true, forward, backward, signal, {
+      conversationId: 'conversation',
+      membershipId: 'membership',
+      messageId: '100',
+      pages: 100,
+    });
+  try {
+    await recover();
+    expect(backward.mock.calls.map((call) => call[1])).toEqual([null, '100', '99', '98']);
+    expect(cache.getQueryData<ReturnType<typeof window>>(key)?.pages.at(-1)?.result.data.next).toBe('97');
+    cache.setQueryData(key, window('older'));
+    expect(activeMessagingHistoryPoint(cache, prefix)).toBeUndefined();
+    expect((await recover()).size).toBe(0);
+    expect(forward).toHaveBeenCalledTimes(1);
+    expect(backward).toHaveBeenCalledTimes(4);
+  } finally {
+    unmount();
+    cache.clear();
+  }
+});
+
 test('recovers the full history window when a backward refresh races forward catch-up', async () => {
   function messages(first: number, last: number): Message[] {
     return Array.from({ length: last - first + 1 }, (_, index) => ({

@@ -118,14 +118,23 @@ Choose **Check again** in the manager after changing the toggle. Reload the exte
    Web's existing contribution flow. No source upload, sign-in or publication happens in Scripts.
    A local digest helps compare files. Check publisher identity and licensing independently.
 
-6. In **Community**, search by Package Release title or paste its REZICS link or exact ID. Review its evidence and follow the
+6. In **Community**, search by Package Release title or paste its REZICS link or exact ID. Use
+   **Next releases** and **Previous releases** to compare results, eight at a time. **Back to results**
+   returns to the release you reviewed. Use **Next locations** to see later sources. Follow the
    publisher link to obtain the file. Select the downloaded file on that row. Scripts rechecks the
-   public release, verifies the length, SHA-256 and version, and adds the source for local review.
-   A match establishes byte identity. Inspect the source before installation. Community sends a
-   query or exact ID only to `https://rezics.com`, without cookies. A standalone release needs a
+   same page of public evidence, verifies the length, SHA-256 and version, and adds the source for local review.
+   A match establishes byte identity. Inspect the source before installation. Community sends the
+   query or exact ID and any page position to `https://rezics.com` without cookies. A standalone release needs a
    numeric three-part version, one Package parent, no required dependencies and a complete HTTPS
    `.user.js` location up to 64 KiB on the release or a linked MediaObject. An absent or changed
    record requires a fresh selection.
+
+Community submits a filtered public Search with `page=1` and follows its cursor even after an empty page.
+The anonymous [evidence reader](../web/src/features/pages/script-release.server.ts) accepts a release
+`id` and optional `offset` on `GET /api/connect/script-release`. Each response contains at most 12 eligible
+locations and the next offset or `null`. The reader rechecks the release and applies the same filters before
+paging. It refuses incomplete sets and out-of-range offsets. The release and up to 12 linked files each
+admit up to 32 locations. Neither search nor inspection requests publisher files.
 
 Use **SDK** for offline help or the [SDK reference](../../packages/browser-sdk/README.md).
 The extension badge counts pending downloads, searches, Library lookups and note transfers. Open

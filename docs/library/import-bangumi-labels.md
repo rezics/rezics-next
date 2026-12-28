@@ -42,6 +42,10 @@ is unchanged; only [native normalization](labels.md) proposes NFC, collapsed Uni
 case-sensitive name of 1–100 Unicode scalars without controls or lone surrogates. Invalid native-name evidence is
 shown but cannot be adopted. Unknown meanings are not inferred as supported.
 
+Owned label search reads one page of 20 matches per explicit request. Search each retained tag independently.
+A new prefix starts from the beginning. Next page replaces the options and a failed continuation retries its
+same cursor. Paging preserves the selected ID and name. Native review binds the current label revision.
+
 Select an existing owned live label by opaque ID or explicitly review a new name. A live-name collision refuses
 creation; no text comparison authorizes reuse. Deleted/recreated names have different IDs. Revisions, canonical
 Subject identity epoch, accepting Type, current profile release (or explicit absence) and the exact retained row/review are checked before fresh native
@@ -79,9 +83,10 @@ engine and any subsequent metadata/progress confirmation keep their own exact op
 
 The existing retained-row review owns a separate collapsible label panel. It pages tags from `after: -1` in native
 batches of 32, displays missing/empty/known/invalid/unknown evidence distinctly, and only offers mappings for native
-supported values. Original text remains visible beside the native proposal. The user explicitly selects an owned label
-ID from one bounded search result or proposes a deliberate new name, starting from the native proposal when useful. Web submits only the selected indexes and exact
-targets; native review supplies the immutable review token and captured Subject/label revisions.
+supported values. Original text remains visible beside the native proposal. The user selects an owned label
+from a search page or proposes a new name. The panel numbers tags from one throughout selection, review,
+outcomes and retry. Web submits the original zero-based indexes and exact targets. Native review supplies
+the immutable review token and captured Subject and label revisions.
 
 The panel shows the complete native review before its separate confirmation action. It then renders native per-index
 outcomes, identities/revisions, creation state and remaining indexes. Unknown review/apply acknowledgements retain the

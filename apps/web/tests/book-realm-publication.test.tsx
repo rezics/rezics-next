@@ -71,6 +71,7 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     ...inventoryScope,
     state: 'ready',
     items: admittedRealms,
+    next: null,
   };
   let inventoryGate: Promise<void> | undefined;
   let decision: string | null = null;
@@ -91,8 +92,8 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
   const transport = {
     prepare,
     send,
-    async inventory(subject: string): Promise<BookRealmHomeRead> {
-      inventoryReads.push(subject);
+    async inventory(subject: string, _signal: AbortSignal, cursor?: string): Promise<BookRealmHomeRead> {
+      inventoryReads.push(cursor ?? subject);
       if (inventoryGate) await inventoryGate;
       return { kind: 'read', reader: viewer.subject, value: inventoryValue };
     },
@@ -241,11 +242,17 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     expect(container.textContent).toContain(m.realm_publication_same_home_unavailable());
     expect(container.textContent).not.toContain(m.realm_publication_same_home_empty());
     expect(container.textContent).toContain(m.realm_publication_removed());
-    inventoryValue = { ...inventoryScope, state: 'ready', items: [admittedRealms[0]!] };
+    inventoryValue = { ...inventoryScope, state: 'ready', items: [], next: 'private-position' };
     await click(m.realm_publication_same_home_read());
+    expect(container.textContent).not.toContain(m.realm_publication_same_home_empty());
+    inventoryValue = { ...inventoryScope, state: 'preparing' };
+    await click(m.realm_publication_same_home_next());
+    inventoryValue = { ...inventoryScope, state: 'ready', items: [admittedRealms[0]!], next: null };
+    await click(m.realm_shelf_retry());
+    expect(button(m.realm_publication_same_home_next())).toBeUndefined();
     expect(button('Realm A')).toBeDefined();
     expect(button('Realm B')).toBeUndefined();
-    expect(inventoryReads).toEqual([work, work, work]);
+    expect(inventoryReads).toEqual([work, work, work, 'private-position', 'private-position']);
     expect(writes).toHaveLength(5);
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { ...viewer, subject: 'another-curator' });

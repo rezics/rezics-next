@@ -1,12 +1,19 @@
+import { rememberCursor, seenCursor, type CursorHistory } from '../search/visited-pages';
 import type { FolderStep } from './folder-plan';
-import type { KnowledgePlacementRow } from './navigation-read';
-import { readKnowledgeLifecycleVisit, readKnowledgeNavigationVisit, readKnowledgePrivateVisit } from './private-server';
-import type { KnowledgeDocumentReceipt } from './private-knowledge';
+import {
+  readKnowledgeLifecycleVisit,
+  readKnowledgeNavigationVisit,
+  readKnowledgePrivateVisit,
+  type KnowledgePrivateVisitRead,
+} from './private-server';
+import type { KnowledgeDocumentReceipt, KnowledgePrivateHead } from './private-knowledge';
 import { folderDestination, type FolderDestination } from './folder-transfer';
-import { folderFingerprint, pageParent, withReceipts, type FolderRecord } from './folder-record';
+import { folderFingerprint, pageParent, withReceipts, type FolderClaim, type FolderRecord } from './folder-record';
 import { noteTitle, type FolderSource } from './folder-source';
 
 type Finding = 'checked' | 'found' | 'unknown' | 'moved' | 'edited' | 'changed' | 'trashed' | 'absent';
+type Owner = { viewer: string; csrfToken: string };
+type Claim = FolderClaim & { title: string | null; text: string };
 export class SharedFolder extends Error {}
 export type FolderOriginal = {
   documentId: string;
@@ -22,68 +29,18 @@ export type FolderRecovery = {
   findings: Map<string, Finding>;
   verified: Map<string, KnowledgeDocumentReceipt>;
   references: Map<string, Set<string>>;
+  positions: Map<string, string | null>;
 };
 
-// Traverse only the expected parents. A truncated or unstable outline can never prove a move.
-export async function recoverFolder(
-  record: FolderRecord,
-  source: FolderSource,
-  expected: { viewer: string; csrfToken: string },
-  current: () => boolean,
-  progress: (count: number) => void,
-  inspect?: string,
-): Promise<FolderRecovery> {
-  const { notebookId } = record;
-  const destination = await folderDestination(notebookId, expected);
-  if (!destination || destination.subjectId !== record.subjectId || record.viewer !== expected.viewer)
-    throw new Error();
-  if (!destination.unshared) throw new SharedFolder();
-  let original: FolderOriginal | undefined;
-  const { structureRevisionId } = destination;
-  const headers = { 'X-CSRF-Token': expected.csrfToken };
-  const verified = new Map<string, KnowledgeDocumentReceipt>();
-  const references = new Map<string, Set<string>>();
-  const findings = new Map<string, Finding>();
+function byParent(record: FolderRecord, source: FolderSource, findings: FolderRecovery['findings']) {
   const files = new Map(source.notes.map((n) => [n.path, n.source]));
-  const branches = new Map<string | null, KnowledgePlacementRow[]>();
-  let reads = 0;
-  async function branch(parentPlacementId: string | null) {
-    const cached = branches.get(parentPlacementId);
-    if (cached) return cached;
-    const rows: KnowledgePlacementRow[] = [];
-    let cursor: string | null = null;
-    const seen = new Set<string>();
-    do {
-      if (!current() || ++reads > 512) throw new Error();
-      const visit = await readKnowledgeNavigationVisit({
-        data: { expected, request: { kind: 'outline', notebookId, parentPlacementId, ...(cursor ? { cursor } : {}) } },
-        headers,
-      });
-      if (
-        visit.state !== 'ready' ||
-        visit.page.kind !== 'outline' ||
-        visit.page.structureRevisionId !== structureRevisionId
-      )
-        throw new Error();
-      rows.push(...visit.page.placements);
-      cursor = visit.page.next;
-      if (cursor && seen.has(cursor)) throw new Error();
-      if (cursor) seen.add(cursor);
-    } while (cursor);
-    branches.set(parentPlacementId, rows);
-    return rows;
-  }
-  const used = new Set<string>();
-  let probes = 0;
-  for (const row of [...record.pages].sort((a, b) => a.path.length - b.path.length)) {
-    if (!current()) throw new Error();
-    progress(findings.size);
-    const { path, receipt } = row;
+  const groups = new Map<string, Claim[]>();
+  for (const row of record.pages) {
+    const { path } = row;
     const parent = pageParent(path);
     const links = path.startsWith(':');
     const folder = path.endsWith('/');
     const text = folder ? path : links ? parent : files.get(path);
-    const title = folder ? path.slice(parent.length) : noteTitle(path);
     if (
       text === undefined ||
       (links && !files.has(parent)) ||
@@ -92,96 +49,229 @@ export async function recoverFolder(
       findings.set(path, 'absent');
       continue;
     }
-    findings.set(path, 'unknown');
-    if (parent && !verified.has(parent)) continue;
-    const rows = await branch(verified.get(parent)?.placementId ?? null);
-    const candidates = receipt
-      ? [receipt.documentId]
-      : rows.filter((r) => links || r.title === title).map((r) => r.documentId);
-    let match: KnowledgeDocumentReceipt | undefined;
-    let targets = new Set<string>();
-    for (const documentId of candidates) {
-      if (!current() || (!receipt && ++probes > 128)) throw new Error();
-      const data = { address: { documentId, notebookId }, expected };
-      const visit = await readKnowledgePrivateVisit({ data, headers });
+    const claims = groups.get(parent) ?? [];
+    claims.push({ ...row, text, title: links ? null : folder ? path.slice(parent.length) : noteTitle(path) });
+    groups.set(parent, claims);
+  }
+  return [...groups].sort(([a], [b]) => a.length - b.length);
+}
+
+function sameHead(
+  { viewer, csrfToken, head }: Extract<KnowledgePrivateVisitRead, { state: 'ready' }>,
+  expected: Owner,
+  destination: FolderDestination,
+  documentId: string,
+) {
+  return (
+    viewer === expected.viewer &&
+    csrfToken === expected.csrfToken &&
+    head.accountId === expected.viewer &&
+    head.notebookId === destination.notebookId &&
+    head.documentId === documentId &&
+    head.placement?.structureRevisionId === destination.structureRevisionId &&
+    head.placement.notebookSubjectId === destination.subjectId
+  );
+}
+
+// Only a confirmed literal import can supply the saved side of a changed file comparison.
+function literalPage(head: KnowledgePrivateHead) {
+  return head.body.doc.content?.every(
+    (block) =>
+      block.type === 'extensionBlock' ||
+      (block.type === 'paragraph' &&
+        block.attrs?.conceal !== true &&
+        !block.marks?.length &&
+        !block.content?.some((child) => child.type !== 'text' || child.attrs?.conceal === true || child.marks?.length)),
+  );
+}
+
+export type FolderCheck = AsyncGenerator<{ examined: number; interrupted: boolean }, FolderRecovery>;
+
+// Suspend in place, even in the middle of a page. Only the completed check can supply a destination.
+export async function* recoverFolder(
+  record: FolderRecord,
+  source: FolderSource,
+  expected: Owner,
+  current: () => boolean,
+  progress: (count: number) => void,
+  inspect?: { path: string; recovery: FolderRecovery },
+): FolderCheck {
+  const { notebookId } = record;
+  const headers = { 'X-CSRF-Token': expected.csrfToken };
+  async function destinationAt(previous?: FolderDestination) {
+    if (!current() || record.viewer !== expected.viewer) throw new Error();
+    const target = await folderDestination(notebookId, expected);
+    if (
+      !current() ||
+      !target ||
+      target.subjectId !== record.subjectId ||
+      (previous && (previous.structureRevisionId !== target.structureRevisionId || previous.title !== target.title))
+    )
+      throw new Error();
+    if (!target.unshared) throw new SharedFolder();
+    return target;
+  }
+  const destination = await destinationAt(inspect?.recovery.destination);
+  const { structureRevisionId } = destination;
+  const verified = new Map<string, KnowledgeDocumentReceipt>();
+  const references = new Map<string, Set<string>>();
+  const findings = new Map<string, Finding>();
+  const positions = new Map<string, string | null>();
+  const used = new Set<string>();
+  let original: FolderOriginal | undefined;
+  let reads = 0;
+  let probes = 0;
+  let examined = 0;
+  let retained = 0;
+
+  async function* pause(interrupted = false) {
+    if (inspect || !current()) throw new Error();
+    retained = verified.size;
+    yield { examined, interrupted };
+    await destinationAt(destination);
+    reads = probes = 0;
+  }
+
+  async function* read<T extends { state: string }>(request: () => Promise<T>, kind?: 'outline' | 'probe') {
+    for (;;) {
+      if ((kind === 'outline' && reads === 512) || (kind === 'probe' && probes === 128)) yield* pause();
       if (!current()) throw new Error();
-      if (visit.state !== 'ready') {
-        if (visit.state !== 'not-found') throw new Error();
-        if (receipt) {
-          const state = await readKnowledgeLifecycleVisit({ data, headers });
-          if (state.state === 'ready' && state.lifecycle.state === 'trashed') findings.set(path, 'trashed');
-        }
-        continue;
-      }
-      const { head } = visit;
-      if (
-        head.accountId !== expected.viewer ||
-        head.notebookId !== notebookId ||
-        head.documentId !== documentId ||
-        head.placement?.structureRevisionId !== structureRevisionId ||
-        head.placement.notebookSubjectId !== destination.subjectId
-      )
-        throw new Error();
-      const placementId = head.placement.placementId;
-      if (
-        (receipt && receipt.placementId !== placementId) ||
-        !rows.some((r) => r.documentId === documentId && r.placementId === placementId)
-      ) {
-        if (receipt) findings.set(path, 'moved');
-        continue;
-      }
-      const literal = await folderFingerprint(head.body).catch(() => null);
-      if (
-        literal?.fingerprint !== row.fingerprint ||
-        (!links && head.title !== title) ||
-        (receipt && receipt.revisionId !== head.revisionId)
-      ) {
-        if (receipt) findings.set(path, 'edited');
-        continue;
-      }
-      if (literal.text !== text) {
-        // A missing reply can still recover identical text. For differing text we also
-        // need the recorded revision and the shape of a literal folder import.
-        if (
-          receipt &&
-          record.files.includes(path) &&
-          head.body.doc.content?.every(
-            (block) =>
-              block.type === 'extensionBlock' ||
-              (block.type === 'paragraph' &&
-                block.attrs?.conceal !== true &&
-                !block.marks?.length &&
-                !block.content?.some(
-                  (child) => child.type !== 'text' || child.attrs?.conceal === true || child.marks?.length,
-                )),
-          )
-        ) {
-          findings.set(path, 'changed');
-          if (inspect === path)
-            original = {
-              notebookId,
-              documentId: head.documentId,
-              revisionId: head.revisionId,
-              title: head.title,
-              text: literal.text,
-            };
-        }
-        continue;
-      }
-      if (match || used.has(documentId)) throw new Error();
-      match = { documentId, notebookId, placementId, revisionId: head.revisionId, structureRevisionId };
-      targets = new Set(
-        (head.references ?? []).flatMap((r) => (r.target?.kind === 'document' ? [r.target.documentId] : [])),
-      );
-    }
-    if (match) {
-      used.add(match.documentId);
-      verified.set(path, match);
-      references.set(path, targets);
-      findings.set(path, receipt ? 'checked' : 'found');
+      if (kind === 'outline') reads++;
+      if (kind === 'probe') probes++;
+      const result = await request().catch(() => null);
+      if (!current()) throw new Error();
+      if (result && result.state !== 'unavailable') return result;
+      yield* pause(true);
     }
   }
-  return { destination, record: withReceipts(record, verified), verified, findings, references, original };
+
+  async function* readHead(documentId: string, probe: boolean) {
+    const data = { address: { documentId, notebookId }, expected };
+    const visit = yield* read(() => readKnowledgePrivateVisit({ data, headers }), probe ? 'probe' : undefined);
+    if (visit.state === 'not-found' && !probe) return;
+    if (visit.state !== 'ready' || !sameHead(visit, expected, destination, documentId)) throw new Error();
+    return visit.head;
+  }
+
+  function verify(claim: Claim, head: KnowledgePrivateHead, cursor: string | null) {
+    const { path } = claim;
+    const { documentId, revisionId } = head;
+    if (verified.has(path) || used.has(documentId)) throw new Error();
+    used.add(documentId);
+    positions.set(path, cursor);
+    verified.set(path, {
+      documentId, notebookId, placementId: head.placement!.placementId, revisionId, structureRevisionId,
+    });
+    references.set(
+      path,
+      new Set((head.references ?? []).flatMap((r) => (r.target?.kind === 'document' ? [r.target.documentId] : []))),
+    );
+    findings.set(path, claim.receipt ? 'checked' : 'found');
+  }
+
+  for (const [parent, claims] of byParent(record, source, findings)) {
+    if (!current()) throw new Error();
+    const completed = findings.size;
+    progress(completed);
+    for (const claim of claims) findings.set(claim.path, 'unknown');
+    if (parent && !verified.has(parent)) continue;
+    const parentPlacementId = verified.get(parent)?.placementId ?? null;
+    const remaining = new Map<string, Claim>();
+    const missing = new Map<string, Claim>();
+    const titles = new Set<string | null>();
+    for (const claim of claims) {
+      if (claim.receipt) remaining.set(claim.receipt.placementId, claim);
+      else {
+        missing.set(claim.fingerprint, claim);
+        titles.add(claim.title);
+      }
+    }
+
+    // An unsigned receipt is no evidence of parent membership. Seek its exact supplying
+    // page on a later comparison. A receiptless match must survive the whole sibling scan.
+    const start = inspect ? inspect.recovery.positions.get(claims[0]!.path) : null;
+    if (start === undefined || (inspect && (claims.length !== 1 || missing.size))) throw new Error();
+    let cursor: string | null = start;
+    let history: CursorHistory | undefined;
+    for (;;) {
+      const request = { kind: 'outline' as const, notebookId, parentPlacementId, ...(cursor ? { cursor } : {}) };
+      const visit = yield* read(() => readKnowledgeNavigationVisit({ data: { expected, request }, headers }), 'outline');
+      if (
+        visit.state !== 'ready' ||
+        visit.page.kind !== 'outline' ||
+        visit.page.notebookId !== notebookId ||
+        visit.page.parentPlacementId !== parentPlacementId ||
+        visit.page.structureRevisionId !== structureRevisionId
+      )
+        throw new Error();
+      const { next, placements } = visit.page;
+      if (next && (cursor === next || seenCursor(history, next))) throw new Error();
+      for (const row of placements) {
+        if (row.parentPlacementId !== parentPlacementId) throw new Error();
+        const exact = remaining.get(row.placementId);
+        if (exact?.receipt?.documentId === row.documentId) {
+          positions.set(exact.path, cursor);
+          remaining.delete(row.placementId);
+        }
+        if (titles.has(null) || titles.has(row.title)) {
+          const head = yield* readHead(row.documentId, true);
+          if (!head || head.placement?.placementId !== row.placementId || head.title !== row.title) throw new Error();
+          const literal = await folderFingerprint(head.body);
+          const claim = literal && missing.get(literal.fingerprint);
+          if (claim && (claim.title === null || claim.title === head.title) && literal?.text === claim.text)
+            verify(claim, head, cursor);
+        }
+        examined++;
+      }
+      if (!next || (!missing.size && !remaining.size)) break;
+      if (inspect) throw new Error();
+      history = rememberCursor(history, next);
+      cursor = next;
+    }
+
+    for (const [index, claim] of claims.entries()) {
+      const { path, receipt } = claim;
+      if (!receipt) continue;
+      progress(completed + index);
+      const { documentId } = receipt;
+      const head = yield* readHead(documentId, false);
+      if (!head) {
+        const data = { address: { documentId, notebookId }, expected };
+        const state = yield* read(() => readKnowledgeLifecycleVisit({ data, headers }));
+        if (state.state === 'ready') {
+          if (state.lifecycle.structureRevisionId !== structureRevisionId) throw new Error();
+          if (state.lifecycle.state === 'trashed') findings.set(path, 'trashed');
+        } else if (state.state !== 'not-found') throw new Error();
+        continue;
+      }
+      const position = positions.get(path);
+      if (position === undefined || head.placement?.placementId !== receipt.placementId) {
+        findings.set(path, 'moved');
+        continue;
+      }
+      const literal = await folderFingerprint(head.body);
+      if (
+        literal?.fingerprint !== claim.fingerprint ||
+        (claim.title !== null && head.title !== claim.title) ||
+        receipt.revisionId !== head.revisionId
+      ) {
+        findings.set(path, 'edited');
+      } else if (literal.text === claim.text) {
+        verify(claim, head, position);
+      } else if (record.files.includes(path) && literalPage(head)) {
+        findings.set(path, 'changed');
+        if (inspect?.path === path)
+          original = { notebookId, documentId, revisionId: head.revisionId, title: head.title, text: literal.text };
+      }
+    }
+  }
+  // Heads can change independently of structure while the writer is away.
+  for (const [path, page] of [...verified].slice(0, retained)) {
+    const head = yield* readHead(page.documentId, findings.get(path) === 'found');
+    if (head?.revisionId !== page.revisionId || head.placement?.placementId !== page.placementId) throw new Error();
+  }
+  if (!current()) throw new Error();
+  return { destination, record: withReceipts(record, verified), verified, findings, references, positions, original };
 }
 
 // Editing a note need not advance the structure revision. Refresh the heads the batch
@@ -189,9 +279,10 @@ export async function recoverFolder(
 export async function currentFolderTargets(
   recovery: FolderRecovery,
   steps: readonly FolderStep[],
-  expected: { viewer: string; csrfToken: string },
+  expected: Owner,
   current: () => boolean,
 ) {
+  if (!current() || recovery.record.viewer !== expected.viewer) return false;
   const required = new Set<string>();
   for (const step of steps) {
     for (let path of [step.parent, ...step.targets]) {
@@ -210,9 +301,9 @@ export async function currentFolderTargets(
     const visit = await readKnowledgePrivateVisit({ data: { address, expected }, headers });
     if (
       visit.state !== 'ready' ||
+      !sameHead(visit, expected, recovery.destination, page.documentId) ||
       visit.head.revisionId !== page.revisionId ||
-      visit.head.placement?.structureRevisionId !== recovery.destination.structureRevisionId ||
-      visit.head.placement.placementId !== page.placementId
+      visit.head.placement?.placementId !== page.placementId
     )
       return false;
   }
@@ -224,31 +315,25 @@ export async function readFolderOriginal(
   recovery: FolderRecovery,
   source: FolderSource,
   path: string,
-  expected: { viewer: string; csrfToken: string },
+  expected: Owner,
   current: () => boolean,
 ) {
   if (!current() || recovery.findings.get(path) !== 'changed') throw new Error();
   const paths = new Set<string>();
   for (let part = path; part; part = pageParent(part)) paths.add(part);
   const record = { ...recovery.record, pages: recovery.record.pages.filter((row) => paths.has(row.path)) };
-  const result = await recoverFolder(record, source, expected, current, () => {}, path);
-  if (
-    !current() ||
-    !result.original ||
-    result.destination.structureRevisionId !== recovery.destination.structureRevisionId ||
-    result.destination.title !== recovery.destination.title
-  )
-    throw new Error();
+  const checked = await recoverFolder(record, source, expected, current, () => {}, { path, recovery }).next();
+  if (!current() || !checked.done || !checked.value.original) throw new Error();
   // A deep branch can require many reads. Recheck the audience and structure at the end too.
   const latest = await folderDestination(record.notebookId, expected);
   if (
     !current() ||
     !latest ||
     latest.subjectId !== record.subjectId ||
-    latest.structureRevisionId !== result.destination.structureRevisionId ||
-    latest.title !== result.destination.title
+    latest.structureRevisionId !== recovery.destination.structureRevisionId ||
+    latest.title !== recovery.destination.title
   )
     throw new Error();
   if (!latest.unshared) throw new SharedFolder();
-  return result.original;
+  return checked.value.original;
 }

@@ -13,6 +13,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Release } from '@rezics/definitions';
 import type { Related, Subject } from '../../../subject/types';
 import type { Stmt } from '../../../features/pages/shared';
+import { pageText } from '../../../features/pages/shared';
+import type { ClassificationWindowReader } from '../../../features/pages/subject-classification-window';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SubjectConceptTags } from '../../../features/pages/subject-slots';
 import { getLocale } from '../../../paraglide/runtime';
@@ -311,7 +313,7 @@ function AssessmentReading({
             {...args}
             currentHref={args.currentHref?.replace(/^\/en\//, `/${getLocale()}/`)}
             locale={getLocale()}
-            related={homonyms}
+            related={args.readWindow ? args.related : homonyms}
             classification
           />
         </ClassificationReaderContext.Provider>
@@ -385,6 +387,44 @@ export const InspectNamesake: Story = {
 
 export const AssessTags: Story = {
   render: (args) => <AssessmentReading args={args} />,
+};
+
+const hidden = work(Array.from({ length: 12 }, (_, index) => statement(index + 2, undefined, 2)));
+const laterCursor = 'genre +/=%13';
+const browseWindow: ClassificationWindowReader = async ({ property, cursor }) => {
+  if (property !== 'schema:genre') return { statements: [], related: {}, next: null };
+  const assertions = cursor === null ? hidden : work([statement(0), statement(1), statement(15)]);
+  return {
+    statements: assertions.statements[property]!,
+    related: homonyms,
+    next: cursor === null ? laterCursor : null,
+  };
+};
+
+/** The current Subject has only the first twelve genre assertions. No other page is in the reading. */
+export const BrowseByCategory: Story = {
+  ...AssessTags,
+  args: {
+    subject: { ...hidden, relationCounts: {} },
+    related: {},
+    currentHref: `/en/subjects/${subjectId}/the-summer-we-remember/details#work-tags`,
+    readWindow: browseWindow,
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.queryByText('Time loop')).toBeNull();
+    await userEvent.click(canvas.getByRole('combobox', { name: m.subject_work_tag_browse() }));
+    const genre = pageText(args.definitions!.properties['schema:genre']!.labels, getLocale()).text;
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: genre }));
+    await expect(await canvas.findByText(m.subject_work_tag_empty_page())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_connections_next() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.subject_classification_assessment() }));
+    await userEvent.click(canvas.getByRole('button', { name: /Time loop.*000101$/ }));
+    await expect(
+      await canvas.findByRole('radio', { name: m.subject_classification_assessment_oppose() }),
+    ).toBeChecked();
+    await expect(canvas.getByRole('checkbox')).toBeChecked();
+  },
 };
 
 export const TimeLoopVote: Story = {

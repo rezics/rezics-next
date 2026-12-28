@@ -9,15 +9,6 @@ import { PUBLIC_RATING_SCALE, QUESTION, type RatingQuestion } from './subject-ra
 
 export const CoverRatingContext = createContext(false);
 
-/** The cover can reach only a question actually mounted in this book's Overview. */
-export const BookRatingQuestions = createContext<{
-  subjectId: string;
-  locale: string;
-  overall: number | undefined;
-  first: HTMLHeadingElement | null;
-  register: (heading: HTMLHeadingElement | null) => void;
-} | null>(null);
-
 export function isStarRating(question: RatingQuestion) {
   const { min, max, displayStep } = question.scale;
   return question.id === QUESTION && min === 0 && max === 20 && displayStep === 1;

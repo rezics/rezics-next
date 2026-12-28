@@ -10,7 +10,8 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
 const { loadGlobalHeaderSuggestions } = await import('../src/search/header-search/suggestions');
-const { relationTargetSearch } = await import('../src/features/catalogue/relation-editor-search');
+const { publicationSubjectSearch } = await import('../src/community/publication-subject-picker');
+const { relationPicker } = await import('../src/features/catalogue/relation-editor-search');
 const { searchContentSubjects } = await import('../src/threads/content-subject-search');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const originalFetch = globalThis.fetch;
@@ -34,7 +35,7 @@ beforeEach(() => {
   globalThis.fetch = createStoryFetch(
     live as typeof fetch,
     (async (input, init) => {
-      calls.push(new Request(input, init));
+      calls.push(new Request(input instanceof Request ? input.clone() : input, init));
       return native(input, init);
     }) as typeof fetch,
   );
@@ -57,7 +58,7 @@ test('the real header and entity picker share recorded native suggestions and re
   expect(picked.map(({ id, typeLabel }) => ({ id, typeLabel }))).toEqual([
     { id: search.subjects[1]!.id, typeLabel: result.types['schema:Book']!.en! },
   ]);
-  const work = await relationTargetSearch('Prince', new AbortController().signal, 'en', 'work');
+  const work = await relationPicker('en', 'work')('Prince', new AbortController().signal);
   expect(work.map(({ id }) => id)).toEqual([search.subjects[1]!.id]);
   const suggestions = calls.filter((request) => new URL(request.url).pathname === '/v1/subjects:suggest');
   expect(suggestions.map((request) => new URL(request.url).searchParams.get('picker'))).toEqual([
@@ -81,7 +82,7 @@ test('the real header and entity picker share recorded native suggestions and re
 
 test('the guest ISBN picker distinguishes same-title Books from one scoped response', async () => {
   start.setStoryRequestContext({ visitor: 'Signed Out', url: '/en/catalogue/publication?isbn=9780156012195' });
-  const choices = await relationTargetSearch('Prince', new AbortController().signal, 'en', 'publicationBook');
+  const choices = await relationPicker('en', 'publicationBook')('Prince', new AbortController().signal);
   expect(choices.map(({ id, title }) => [id, title])).toEqual([
     [search.subjects[1]!.id, 'The Little Prince'],
     [book.subject.id, 'The Little Prince'],
@@ -100,20 +101,81 @@ test('the guest ISBN picker distinguishes same-title Books from one scoped respo
 test('relation and content pickers keep pasted links out of title searches and preserve the field scope', async () => {
   const signal = new AbortController().signal;
   const privateLink = 'https://private.example/draft?secret=1';
-  expect(await relationTargetSearch(privateLink, signal, 'en', 'work')).toEqual([]);
+  expect(await relationPicker('en', 'work')(privateLink, signal)).toEqual([]);
   expect(await searchContentSubjects(privateLink, signal)).toEqual([]);
   expect(calls).toHaveLength(0);
 
   const id = search.subjects[1]!.id;
   const address = '/en/subjects/' + id + '/book?secret=1';
-  await relationTargetSearch(address, signal, 'en', 'work');
-  await searchContentSubjects(address, signal, 'schema:Book');
-  const requests = calls
-    .map((request) => new URL(request.url))
-    .filter((url) => url.pathname === '/v1/subjects:suggest');
-  expect(requests.map((url) => url.searchParams.get('q'))).toEqual([id, id]);
-  expect(requests[0]!.searchParams.get('picker')).toBe('work');
-  expect(JSON.parse(requests[1]!.searchParams.get('filter')!)).toEqual({ type: { in: ['schema:Book'] } });
+  const recorded = native;
+  let open = true;
+  let status = 200;
+  native = (async (input, init) => {
+    const path = new URL(new Request(input, init).url).pathname;
+    if (path === '/v1/platform/exposure') return Response.json({ admitted: open ? ['search'] : [] });
+    if (path === '/v1/subjects/' + id) {
+      if (status !== 200) return Response.json({ code: 'not_found' }, { status });
+      return Response.json({ subject: { ...book.subject, id }, summary: null });
+    }
+    return recorded(input, init);
+  }) as typeof fetch;
+  start.setStoryRequestContext({ visitor: 'Signed In', url: '/en/collections/recorded' });
+  const publication = publicationSubjectSearch('en');
+  expect((await relationPicker('en', 'work')(address, signal)).map((item) => item.id)).toEqual([id]);
+  expect((await searchContentSubjects(address, signal, 'schema:Book')).map((item) => item.id)).toEqual([id]);
+  expect(await searchContentSubjects(address, signal, 'skos:Concept')).toEqual([]);
+  expect((await publication(address, signal)).map((item) => item.id)).toEqual([id]);
+  for (status of [308, 404]) expect(await publication(address, signal)).toEqual([]);
+  const points = calls.filter((request) => new URL(request.url).pathname === '/v1/subjects/' + id);
+  expect(points).toHaveLength(6);
+  expect(points.every((request) => request.headers.get('authorization') === 'Bearer recorded-story-token')).toBe(true);
+  open = false;
+  status = 200;
+  await expect(publication(address, signal)).rejects.toThrow();
+  expect((await searchContentSubjects(address, signal)).map((item) => item.id)).toEqual([id]);
+  expect(calls.some(({ url }) => url.includes('secret') || url.includes('subjects:suggest'))).toBe(false);
+  expect(live).not.toHaveBeenCalled();
+});
+
+test('a sparse native picker page keeps its exact field, reader, text and cursor for the ninth namesake', async () => {
+  start.setStoryRequestContext({ visitor: 'Signed In', url: '/en/collections/recorded' });
+  const signal = new AbortController().signal;
+  const ninth = '018f0000-0000-7000-8001-000000000009';
+  const cursor = 'continue +/=?';
+  const recorded = native;
+  const bodies: unknown[] = [];
+  native = (async (input, init) => {
+    const request = new Request(input instanceof Request ? input.clone() : input, init);
+    if (new URL(request.url).pathname !== '/v1/subjects:search') return recorded(input, init);
+    const body = (await request.json()) as { cursor?: string };
+    bodies.push(body);
+    return Response.json({
+      subjects:
+        body.cursor === cursor ? [{ id: ninth, labels: { en: '猫' }, type: 'skos:Concept', summary: null }] : [],
+      next: body.cursor === cursor ? null : cursor,
+      as_of: '2026-11-05T00:00:00.000Z',
+    });
+  }) as typeof fetch;
+  const picker = relationPicker('en', { type: { in: ['skos:Concept'] } });
+  const first = await picker.page('猫', signal);
+  expect(first).toEqual({ items: [], next: cursor });
+  expect(bodies).toHaveLength(1);
+  const last = await picker.page('猫', signal, first.next!);
+  expect(last.items.map(({ id }) => id)).toEqual([ninth]);
+  expect(last.next).toBeNull();
+  const query = {
+    text: '猫',
+    languages: ['en'],
+    limit: 8,
+    descriptions: true,
+    filter: { type: { in: ['skos:Concept'] } },
+  };
+  expect(bodies).toEqual([query, { ...query, cursor }]);
+  expect(
+    calls
+      .filter(({ url }) => url.includes('subjects:search'))
+      .every((request) => request.headers.get('authorization') === 'Bearer recorded-story-token'),
+  ).toBe(true);
   expect(live).not.toHaveBeenCalled();
 });
 
@@ -148,6 +210,11 @@ test('the BFF keeps locale order, numeric bounds, explicit identity and each sto
     'q=Prince&picker=subject&picker=work',
     'q=Prince&picker=other',
     'q=Prince&locale=bad_locale',
+    'q=Prince&cursor=lost',
+    'q=Prince&page=1&limit=10',
+    'q=Prince&page=1&page=1',
+    'q=Prince&match=' + book.subject.id,
+    'match=' + book.subject.id + '&cursor=lost',
   ]) {
     const response = await fetch(`${endpoint}?${query}`);
     expect(response.status).toBe(400);

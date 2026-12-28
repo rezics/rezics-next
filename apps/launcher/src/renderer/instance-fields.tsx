@@ -1,16 +1,15 @@
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Identifier } from './identifier';
 import { importPlatforms, parseInstallSource, type InstallSource } from '@rezics/launcher-contract';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useId, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import type { DesktopApi } from '../shared/desktop';
 import type { PlatformChoice } from '../shared/library-cloud';
 import { Failure, Pending, useAction } from './actions';
 import { useOfflineMode } from './launcher-mode';
-import { PlatformPicker } from './platform-picker';
+import { CataloguePicker } from './platform-picker';
 
 export function PathField({
   name,
@@ -86,22 +85,11 @@ export function InstanceSubjectField({
   disabled,
   search,
 }: InstanceFieldProps & { search: DesktopApi['searchInstallGames'] }) {
-  const [query, setQuery] = useState('');
-  const [results, setResults] = useState<PlatformChoice[]>();
   const [selection, select] = useState<PlatformChoice>();
   const action = useAction();
   const offline = useOfflineMode();
-  const peers = identityPeers(
-    results ?? [],
-    (item) => item.id,
-    (item) => [item.title],
-  );
   const locked = disabled || action.pending;
   const title = selection?.id === value ? selection.title : undefined;
-  const find = () => {
-    if (!query.trim() || locked || offline) return;
-    void action.run(async () => setResults(await search(query.trim())));
-  };
   return (
     <Field data-disabled={locked || undefined}>
       <FieldLabel htmlFor={id}>REZICS game (optional)</FieldLabel>
@@ -109,7 +97,6 @@ export function InstanceSubjectField({
         <div className="row-item row-content">
           <div className="row-text">
             <strong>{title ?? 'Linked catalogue entry'}</strong>
-            {!title && <Identifier label="Catalogue game" value={value} />}
           </div>
           <div className="actions">
             {!title && !offline && (
@@ -119,7 +106,7 @@ export function InstanceSubjectField({
                 disabled={locked}
                 onClick={() =>
                   void action.run(async () => {
-                    const match = (await search(value)).find((item) => item.id === value.toLowerCase());
+                    const match = (await search(value)).matches.find((item) => item.id === value.toLowerCase());
                     if (!match) throw new Error('This entry is unavailable. Your link is unchanged.');
                     select({ ...match, id: value });
                   })
@@ -135,73 +122,33 @@ export function InstanceSubjectField({
               onClick={() => {
                 select(undefined);
                 change('');
+                document.getElementById(id)?.focus();
               }}
             >
               Remove link
             </Button>
           </div>
+          <Identifier className="basis-full" label="Catalogue game" value={value} full />
         </div>
       )}
       {offline ? (
         <p className="muted">Go online to find a game in the catalogue.</p>
       ) : (
         <>
-          <div className="actions">
-            <Input
-              id={id}
-              type="search"
-              className="min-w-0 flex-1"
-              placeholder="Game title, REZICS link or ID"
-              value={query}
-              maxLength={2048}
-              autoComplete="off"
-              disabled={locked}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setResults(undefined);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  find();
-                }
-              }}
-            />
-            <Button type="button" variant="outline" disabled={locked || !query.trim()} onClick={find}>
-              Find game
-            </Button>
-          </div>
+          <CataloguePicker
+            gameField={id}
+            disabled={locked}
+            search={search}
+            run={action.run}
+            action={() => 'Link game'}
+            choose={(item) => {
+              change(item.id);
+              select(item);
+            }}
+          />
           <p className="muted">Search the public catalogue. Only a game you choose will be linked.</p>
           <Failure error={action.error} />
           {action.pending && <Pending>Finding games…</Pending>}
-          {results && !results.length && <p role="status">No matching games.</p>}
-          {results?.map((item) => (
-            <div key={item.id} className="row-item row-content">
-              <strong className="wrap-anywhere">
-                <bdi>{item.title}</bdi>{' '}
-                {peers.has(item.id) && <Identifier value={item.id} peers={peers.get(item.id)} label="Catalogue game" />}
-              </strong>
-              <Button
-                type="button"
-                disabled={locked}
-                size="sm"
-                variant="outline"
-                aria-label={
-                  'Link ' +
-                  item.title +
-                  (peers.has(item.id) ? ' ' + shortenIdentifier(item.id, peers.get(item.id)) : '')
-                }
-                onClick={() => {
-                  change(item.id);
-                  select(item);
-                  setQuery('');
-                  setResults(undefined);
-                }}
-              >
-                Link game
-              </Button>
-            </div>
-          ))}
         </>
       )}
     </Field>
@@ -219,23 +166,16 @@ function FindInstallPlatform({
 }: {
   search: PlatformSearch;
   disabled: boolean;
-  choose(platform: PlatformChoice): void;
+  choose(platform: PlatformChoice, showReference: boolean): void;
 }) {
-  const [results, setResults] = useState<PlatformChoice[]>();
   const { run, pending, error } = useAction();
   return (
     <>
-      <p className="muted">Optional. Search the public REZICS catalogue by platform name.</p>
-      <PlatformPicker
+      <p className="muted">Optional. Search by platform name, REZICS link or ID.</p>
+      <CataloguePicker
         disabled={disabled || pending}
-        results={results}
-        clear={() => setResults(undefined)}
-        search={(text) =>
-          void run(async () => {
-            setResults(undefined);
-            setResults(await search(text));
-          })
-        }
+        run={run}
+        search={search}
         choose={choose}
         action={({ title }) => 'Use ' + title}
       />
@@ -258,6 +198,15 @@ export function InstallSourceField({
 }) {
   const id = useId();
   const offline = useOfflineMode();
+  const [exact, setExact] = useState<string>();
+  const selectedRow = useRef<HTMLDivElement>(null);
+  const focusChoice = useRef(false);
+  useLayoutEffect(() => {
+    if (focusChoice.current && selectedRow.current) {
+      focusChoice.current = false;
+      selectedRow.current.focus();
+    }
+  });
   const selected = value?.platform === 'custom' ? 'other' : (value?.platform ?? 'unknown');
   return (
     <Field data-disabled={disabled || undefined}>
@@ -283,15 +232,35 @@ export function InstallSourceField({
         </SelectContent>
       </Select>
       {value?.platform === 'custom' && (
-        <div className="row-item row-content">
+        <div
+          ref={selectedRow}
+          tabIndex={-1}
+          role="group"
+          aria-label="Selected platform"
+          className="row-item row-content"
+        >
           <div className="row-text">
             <strong className="wrap-anywhere">
               <bdi>{value.title}</bdi>
             </strong>
           </div>
-          <Button type="button" variant="outline" disabled={disabled} onClick={() => change({ platform: 'other' })}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => {
+              change({ platform: 'other' });
+              document.getElementById(id)?.focus();
+            }}
+          >
             Clear platform
           </Button>
+          <Identifier
+            className="basis-full"
+            value={value.platformId}
+            label="Platform"
+            full={exact === value.platformId}
+          />
         </div>
       )}
       {selected === 'other' &&
@@ -302,7 +271,11 @@ export function InstallSourceField({
           <FindInstallPlatform
             search={search}
             disabled={disabled}
-            choose={({ id, title }) => change({ platform: 'custom', platformId: id, title })}
+            choose={({ id, title }, showReference) => {
+              focusChoice.current = true;
+              setExact(showReference ? id : undefined);
+              change({ platform: 'custom', platformId: id, title });
+            }}
           />
         ))}
       {value?.platform === 'steam' && (

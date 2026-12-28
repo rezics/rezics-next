@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ratingCounts } from '../../../features/pages/rating-counts';
-import { bookEditions } from '../../../kernel/fixtures/book-showcase';
+import { bookEditions, bookRealm } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { recordedUnits } from '../../../threads/review-rating-display';
 import { bookReady, visit as openView } from '../../support/book-showcase-story';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { editionFigures, notes } from '../../support/edition-ratings';
 import { EditionReviewStory, reviewTitle } from '../../support/edition-reviews';
-import { editions, realmName } from '../../support/release-ratings';
-import { chooseSelectOptionByName } from '../../support/select-option';
+import { editions } from '../../support/release-ratings';
+import { chooseSelectOptionByName, chooseSelectValue } from '../../support/select-option';
 
 const meta = {
   title: 'Book/Works/Edition Ratings',
@@ -20,7 +20,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function compare(canvasElement: HTMLElement) {
+async function compare(canvasElement: HTMLElement, prefix?: string, byAddress = false) {
   await bookReady({ canvasElement });
   await openView({ canvasElement }, 'editions');
   await within(canvasElement).findByRole('link', { name: bookEditions[3]!.labels.en! });
@@ -44,8 +44,24 @@ async function compare(canvasElement: HTMLElement) {
   });
   await userEvent.click(ratings.querySelector('summary')!);
   const panel = within(ratings);
-  await chooseSelectOptionByName(await panel.findByRole('combobox', { name: m.review_rating_source() }), realmName);
-  await userEvent.click(await panel.findByRole('button', { name: m.threads_next_page() }));
+  const source = await panel.findByRole('combobox', { name: m.review_rating_source() });
+  if (byAddress) {
+    const lookup = await panel.findByRole('button', { name: m.rating_source_find_joined() });
+    await userEvent.click(lookup);
+    await userEvent.type(panel.getByRole('textbox', { name: m.realm_picker_input() }), 'r/tide-archive{Enter}');
+    await userEvent.click(await panel.findByRole('button', { name: m.home_realm_select() }));
+    await expect(lookup).toHaveFocus();
+    await expect(source).toHaveTextContent('r/tide-archive');
+  } else {
+    await chooseSelectValue(source, bookRealm);
+  }
+  const questionControls = within(await panel.findByRole('group', { name: m.home_question_label() }));
+  await userEvent.click(await questionControls.findByRole('button', { name: m.threads_next_page() }));
+  if (prefix) {
+    await panel.findByRole('button', { name: m.public_account_previous_page() });
+    await userEvent.type(panel.getByRole('textbox', { name: m.rating_personal_prefix() }), prefix + '{Enter}');
+    await waitFor(() => expect(panel.queryByRole('button', { name: m.public_account_previous_page() })).toBeNull());
+  }
   const question = await panel.findByRole('combobox', { name: m.home_question_label() });
   await chooseSelectOptionByName(question, /wording/);
   const column = (index: number) =>
@@ -55,10 +71,22 @@ async function compare(canvasElement: HTMLElement) {
   return { panel, question, column };
 }
 
+export const KnownRatingSource: Story = {
+  beforeEach: () => editionFigures(true).prepare(),
+  play: async ({ canvasElement }) => {
+    const { panel, column } = await compare(canvasElement, 'How acc', true);
+    const memberships = within(panel.getByRole('group', { name: m.review_rating_source() }));
+    await userEvent.click(memberships.getByRole('button', { name: m.threads_next_page() }));
+    await memberships.findByRole('button', { name: m.public_account_previous_page() });
+    await expect(panel.getByRole('combobox', { name: m.review_rating_source() })).toHaveTextContent('r/tide-archive');
+    await expect(column(1).getByText(new Intl.NumberFormat(getLocale()).format(3.2))).toBeVisible();
+  },
+};
+
 export const Translation: Story = {
   beforeEach: () => editionFigures().prepare(),
   play: async ({ canvasElement }) => {
-    const { column } = await compare(canvasElement);
+    const { column } = await compare(canvasElement, 'How acc');
     await expect(await column(1).findByText(new Intl.NumberFormat(getLocale()).format(3.2))).toBeVisible();
     for (const [index, id] of editions.targets.entries()) {
       const link = column(index).getByRole('link');

@@ -41,7 +41,7 @@ afterEach(() => {
   selectAnimeShowcase();
 });
 
-async function draw(page: SubjectPageData, locale = 'en') {
+async function draw(page: SubjectPageData, locale = 'en', connections = false) {
   const client = new QueryClient();
   const kernel = createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
   const loaded = await withComposedCommunity(kernel, { kind: 'page', page });
@@ -50,6 +50,7 @@ async function draw(page: SubjectPageData, locale = 'en') {
     page: loaded.page,
     locale,
     messages: subjectPageMessages(locale),
+    ...(connections && { invitation: m.subject_empty(), connections: h('div', { 'data-profile-connections': '' }) }),
     renderJsonLd: false,
   });
   const router = createRouter({
@@ -134,6 +135,19 @@ test('all eight locales read identity, context, one native biography, works and 
   expect(peopleOverviewFamily('schema:Person', 'works', false)).toBeUndefined();
   expect(peopleOverviewFamily('schema:VideoGame', 'overview', false)).toBeUndefined();
   expect(peopleOverviewFamily('schema:TVSeries', 'overview', false)).toBeUndefined();
+});
+
+test('a Person with uncounted relations keeps Connections even when planned credit lists are empty', async () => {
+  const page = peopleReadingPage(peopleReadingIds.person, 'en', 'overview', 'name-only');
+  const html = await draw(page, 'en', true);
+  expect(html).toContain(m.subject_connections_title());
+  expect(html).not.toContain('data-profile-connections');
+  expect(html).not.toContain('data-slot="invitation"');
+  const { subject } = publicRead(page);
+  const release = page.catalogue!.definitions!;
+  for (const property of release.types[subject.type]!.properties)
+    if (release.properties[property]?.relation) subject.relationCounts[property] = 0;
+  expect(await draw(page, 'en', true)).toContain('data-slot="invitation"');
 });
 
 test('sparse profiles keep recognition and a real work without inventing optional facts or portraits', async () => {

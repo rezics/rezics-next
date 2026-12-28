@@ -1275,6 +1275,7 @@ export function createCollectionReads(
       parameters: {
         curatorAccountId,
         fullView,
+        ...(fullView && !destinationType ? { builtinOrder: 'primary-first' } : {}),
         ...(title ? { title, order: 'prefix' } : {}),
         ...(destinationType ? { destinationType } : {}),
         ...(ownerManagement ? { ownerManagement: true } : {}),

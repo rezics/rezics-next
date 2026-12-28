@@ -105,6 +105,13 @@ current outline branch by one applied Subject. The authorized outline reads at m
 lookahead, then checks the selected current heads in one batch. The cursor binds the filter, notebook, parent and
 outline revision. A sparse result retains its native continuation.
 
+In **Browse documents**, the last branch the writer expanded, continued or retried is the current
+branch. Collapsing a branch selects the level that contains it. Applying, changing or clearing a Subject
+starts at the first page of that level and keeps its visited path. An untagged parent can contain a
+matching child at position 129. **More** checks the next window under that parent even if the first
+window was empty. **Notebook root** returns to the top level. Filtering loaded titles remains local
+to the revealed rows.
+
 Knowledge owns each association through its document revision. Public discovery receives one association per
 distinct Subject in the notebook anchor and the explicitly published revision’s selections. A mention in the
 body or a later private edit adds no association. Each result names the Subject being visited, so the exact
@@ -177,6 +184,29 @@ and public associations. Maintain indexes/erasure locators with each writer. Own
 account-home transaction and still check source lifecycle. Later cross-home discovery needs a derived-source
 currentness contract. Aggregates and dependent output updates pay for their input/fanout under
 [architecture's bounded-work rule](architecture.md); jobs relocate that cost rather than remove it.
+
+### Check a linked folder
+
+The [folder import](products/personal/knowledge.md#bring-a-markdown-folder-into-a-notebook)
+checks the transfer record against one unshared notebook. A receipt for the first of 10,241 siblings
+needs the first outline page and the current private head. Require both document and placement under
+the expected parent. Stop reading that parent when every receipted placement is located, unless a
+missing receipt still needs a full search. A matching title alone cannot identify an earlier save.
+Require one matching fingerprint and literal source across the entire branch. A second match or an
+incomplete read cannot authorize reuse.
+
+Each step checks metadata and root, then reads at most 512 outline pages of 20 entries and probes
+at most 128 candidates without receipts. Check each recorded address once and consult lifecycle on
+a missing head. **Continue checking** resumes at the next entry, even inside a page. Keep one page,
+bounded cursor history and evidence per claim in the open dialog. An interrupted read retries at the
+same position. On continuation recheck the viewer, sharing and structure. Revalidate earlier matches
+before showing them. The [batch review](../apps/web/src/knowledge/folder-recovery.ts) rereads the
+verified targets and ancestors needed for up to 32 creations. Comparing a changed file checks the
+supplying page for each level again. No cursor or saved text goes into the transfer record.
+
+For a stable notebook, each relevant parent needs at most one forward scan per check. Total work
+grows with the entries read, candidate body bytes and bounded record size. The
+[source and transfer limits](research/product-visits/vaultreturn.md#cost-and-limits) still apply.
 
 ## Release priorities
 

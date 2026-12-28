@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { choiceMemoryKey, compileChapter } from '@rezics/narrata';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -10,84 +10,9 @@ import type { Locale } from '../paraglide/runtime.js';
 import type { HostedTarget } from './hosted-contract';
 import { authorCopy } from './narrata-author-copy';
 import { choiceCopy } from './narrata-choice-copy';
-import { type DraftChapter, type DraftSource } from './narrata-draft';
-
-type Page<T> = { items: T[]; nextCursor: string | null };
-type Read<T> = (cursor: string | null, signal: AbortSignal) => Promise<Page<T>>;
-
-/** Only explicit searches advance across multiple title pages. Opening a picker never loads a Book's bodies. */
-export function useTitlePages<T>(read: Read<T>) {
-  const [items, setItems] = useState<T[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const seen = useRef(new Set<string>());
-  const [error, setError] = useState(false);
-  const [request, start] = useState<{ match?: (item: T) => boolean } | null>({});
-  useEffect(() => {
-    if (!request) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    async function page() {
-      let next = cursor;
-      try {
-        for (let i = 0; i < 25; i++) {
-          const result = await read(next, signal);
-          if (signal.aborted) return;
-          next = result.nextCursor;
-          if (next && seen.current.has(next)) throw new Error('Repeated title page');
-          if (next) seen.current.add(next);
-          setItems((previous) => previous.concat(result.items));
-          setCursor(next);
-          if (!next || !request?.match || result.items.some(request.match)) break;
-        }
-      } catch {
-        if (!signal.aborted) setError(true);
-      } finally {
-        if (!signal.aborted) start(null);
-      }
-    }
-    void page();
-    return () => controller.abort();
-  }, [request, read]);
-  return {
-    items,
-    error,
-    pending: !!request,
-    more: !!cursor,
-    load(match?: (item: T) => boolean) {
-      setError(false);
-      start(match ? { match } : {});
-    },
-  };
-}
-
-export function PageActions<T>({
-  locale,
-  pages,
-  more,
-  match,
-}: {
-  locale: Locale;
-  pages: ReturnType<typeof useTitlePages<T>>;
-  more: string;
-  match?: (item: T) => boolean;
-}) {
-  if (pages.pending) return <p role="status">{m.studio_draft_point_loading({}, { locale })}</p>;
-  if (!pages.error && !pages.more) return null;
-  return (
-    <>
-      {pages.error ? <p role="alert">{authorCopy[locale].unavailable}</p> : null}
-      <Button
-        type="button"
-        className="ui-control-sm justify-self-start px-0"
-        variant="link"
-        size="sm"
-        onClick={() => pages.load(match)}
-      >
-        {pages.error ? m.own_drafts_retry({}, { locale }) : more}
-      </Button>
-    </>
-  );
-}
+import type { DraftChapter, DraftSource } from './narrata-draft';
+import { PageActions, useTitlePages } from './title-pages';
+export { PageActions, useTitlePages } from './title-pages';
 
 export function TitleRow({ label, detail, onClick }: { label: ReactNode; detail?: string; onClick: () => void }) {
   return (
@@ -116,7 +41,7 @@ export function ChapterPicker({
 }: Source & { choose: (chapter: DraftChapter) => void }) {
   const copy = choiceCopy[locale];
   const words = authorCopy[locale];
-  const pages = useTitlePages(source.page);
+  const pages = useTitlePages(source.page, true, source.observe);
   const [query, setQuery] = useState('');
   const term = query.trim().toLocaleLowerCase(locale);
   const match = (item: DraftChapter) => (chapterTitle(item) + ' ' + item.path).toLocaleLowerCase(locale).includes(term);
@@ -124,7 +49,7 @@ export function ChapterPicker({
   const found = pages.items.find((item) => item.occurrenceId === occurrenceId);
   const [direct, setDirect] = useState<DraftChapter>();
   useEffect(() => {
-    if (!occurrenceId || found || pages.pending || !pages.more || direct) return;
+    if (!occurrenceId || found || pages.pending || (!pages.more && !pages.cursor) || direct) return;
     const controller = new AbortController();
     void source
       .chapter(occurrenceId, null, controller.signal)
@@ -133,7 +58,7 @@ export function ChapterPicker({
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [occurrenceId, source, found, pages.pending, pages.more, direct]);
+  }, [occurrenceId, source, found, pages.pending, pages.more, pages.cursor, direct]);
   const active = found ?? direct;
   return (
     <div className="grid min-w-0 gap-2">
@@ -143,7 +68,10 @@ export function ChapterPicker({
         placeholder={copy.search}
         value={query}
         onKeyDown={preventSubmit}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          pages.cancelSearch();
+          setQuery(e.target.value);
+        }}
       />
       <div className="grid max-h-60 min-w-0 divide-y overflow-y-auto">
         {active && !term ? (
@@ -164,8 +92,8 @@ export function ChapterPicker({
           ),
         )}
       </div>
-      {!matches.length && !pages.pending && !pages.error ? (
-        <p role="status">{!pages.items.length && !pages.more ? copy.empty : copy.noResults}</p>
+      {!matches.length && !pages.pending && !pages.error && (term || !active) ? (
+        <p role="status">{!pages.items.length && !pages.more && !pages.cursor ? copy.empty : copy.noResults}</p>
       ) : null}
       <PageActions locale={locale} pages={pages} more={term ? words.search : copy.more} {...(term ? { match } : {})} />
     </div>

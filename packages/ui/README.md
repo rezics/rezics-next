@@ -41,8 +41,9 @@ checkbox operable while scripts load with [NativeCheckbox](https://storybook.rez
 
 ### Bounded values
 
-Use [Slider](docs/controls.md#bounded-values) to adjust a value such as zoom. Use [StarRating](src/components/star-rating.tsx)
-to collect a work score and [RatingSummary or RatingInput](src/components/rating.tsx) for summaries or other scales.
+Use [Slider](docs/controls.md#bounded-values) to adjust a value such as zoom. Use [StarRating](docs/feedback.md#work-ratings)
+to draft an overall or community work rating. [RatingSummary and RatingInput](src/components/rating.tsx)
+provide population summaries and a standalone slider with immediate saving.
 The [Subject control](../../apps/web/src/features/pages/rating-control.tsx) owns [voting](https://storybook.rezics.com/?path=/story/patterns-subjects-subject-rating--ready).
 
 ### Menu

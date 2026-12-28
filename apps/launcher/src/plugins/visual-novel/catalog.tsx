@@ -6,6 +6,7 @@ import type {
   VisualNovelCatalogDesktopApi,
   VisualNovelCatalogDetails,
   VisualNovelCatalogEntry,
+  VisualNovelCatalogPage,
 } from '@rezics/launcher-contract';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -13,7 +14,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Search } from 'lucide-react';
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { ConfirmAction } from '../../renderer/confirm-action';
 import { useConnection } from '../../renderer/launcher-mode';
@@ -108,7 +109,14 @@ function Lookup({
 }) {
   const id = useId();
   const [query, setQuery] = useState('');
-  const [matches, setMatches] = useState<Details[]>();
+  const [page, setPage] = useState<VisualNovelCatalogPage & { number: number }>();
+  const matches = page?.matches;
+  const paged = page && (page.number > 1 || page.more);
+  const input = useRef<HTMLInputElement>(null);
+  const firstResult = useRef<HTMLDivElement>(null);
+  const review = useRef<HTMLDivElement>(null);
+  const returning = useRef<string | null>(null);
+  const restoreFocus = useRef(false);
   const [match, setMatch] = useState<Details>();
   const titles = identityPeers(
     matches ?? [],
@@ -130,19 +138,26 @@ function Lookup({
     if (key) void api.cancelVisualNovelCatalogSearch(key).catch(() => {});
   }, [api]);
   useEffect(() => cancel, [cancel]);
+  useLayoutEffect(() => {
+    if (match) review.current?.focus();
+    else if (!pending && restoreFocus.current) {
+      restoreFocus.current = false;
+      input.current?.focus();
+      firstResult.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    }
+  }, [match, page, pending]);
 
-  async function search(event: FormEvent) {
-    event.preventDefault();
+  async function search(number = 1) {
     if (request.current || disabled || !query.trim()) return;
     const key = crypto.randomUUID();
     request.current = key;
+    restoreFocus.current = true;
     setPending(true);
     setError(undefined);
-    setMatches(undefined);
     setMatch(undefined);
     try {
-      const results = await api.searchVisualNovelCatalog(query.trim(), key);
-      if (request.current === key) setMatches(results);
+      const results = await api.searchVisualNovelCatalog(query.trim(), key, number);
+      if (request.current === key) setPage({ ...results, number });
     } catch (reason) {
       if (request.current === key) setError(reason instanceof Error ? reason.message : 'Could not reach VNDB.');
     } finally {
@@ -155,10 +170,17 @@ function Lookup({
 
   return (
     <fieldset className="grid min-w-0 gap-3 border-y border-border py-4" disabled={disabled}>
-      <form className="grid gap-2" onSubmit={search}>
+      <form
+        className="grid gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void search();
+        }}
+      >
         <FieldLabel htmlFor={id}>Find a title on VNDB</FieldLabel>
         <div className="actions">
           <Input
+            ref={input}
             type="search"
             id={id}
             name="catalogQuery"
@@ -167,10 +189,20 @@ function Lookup({
             className="min-w-0 flex-1 basis-48"
             value={query}
             disabled={pending}
+            onKeyDown={(event) => {
+              if (!page || match || event.nativeEvent.isComposing) return;
+              if (event.key === 'PageDown' && page.more) {
+                event.preventDefault();
+                void search(page.number + 1);
+              } else if (event.key === 'PageUp' && page.number > 1) {
+                event.preventDefault();
+                void search(page.number - 1);
+              }
+            }}
             onChange={(event) => {
               setQuery(event.target.value);
               setMatch(undefined);
-              setMatches(undefined);
+              setPage(undefined);
               setError(undefined);
             }}
           />
@@ -192,33 +224,68 @@ function Lookup({
             </Button>
           )}
         </div>
-        <p className="muted">Only the text above is sent to VNDB when you search. For non-commercial use.</p>
+        <p className="muted">Search sends this query and the requested page to VNDB. For non-commercial use.</p>
       </form>
       <Failure error={error} />
+      {paged && !match && (
+        <nav className="actions" aria-label="VNDB results">
+          <span className="muted" role="status">
+            Page {page.number}
+          </span>
+          {page.number > 1 && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={() => void search(page.number - 1)}
+            >
+              Previous page
+            </Button>
+          )}
+          {page.more && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={pending}
+              onClick={() => void search(page.number + 1)}
+            >
+              Next page
+            </Button>
+          )}
+        </nav>
+      )}
       {matches?.length === 0 && (
-        <p role="status" className="muted">
-          No matches. Try the original title or enter details below.
-        </p>
+        <div ref={firstResult} role="status" className="muted scroll-mb-3">
+          {paged ? 'No matches on this page.' : 'No matches. Try the original title or enter details below.'}
+        </div>
       )}
       {match ? (
-        <Review
-          key={JSON.stringify(draft)}
-          match={match}
-          draft={draft}
-          cancel={() => setMatch(undefined)}
-          apply={(next) => {
-            apply(next);
-            setMatch(undefined);
-            setMatches(undefined);
-          }}
-        />
+        <div ref={review} tabIndex={-1} role="group" aria-label={'Review ' + match.title + ' ' + match.vndbId}>
+          <Review
+            key={JSON.stringify(draft)}
+            match={match}
+            draft={draft}
+            cancel={() => {
+              returning.current = match.vndbId;
+              setMatch(undefined);
+            }}
+            apply={(next) => {
+              apply(next);
+              setMatch(undefined);
+              setPage(undefined);
+              input.current?.focus();
+            }}
+          />
+        </div>
       ) : (
-        matches?.map((item) => (
-          <div key={item.vndbId} className="row-content">
+        matches?.map((item, index) => (
+          <div key={item.vndbId} className="row-content scroll-mb-3" ref={index === 0 ? firstResult : undefined}>
             <div className="row-text">
               <strong>
                 {item.title}{' '}
-                {peers.has(item.vndbId) && (
+                {(paged || peers.has(item.vndbId)) && (
                   <Identifier value={item.vndbId} peers={peers.get(item.vndbId)} label="VNDB title" />
                 )}
               </strong>
@@ -229,9 +296,16 @@ function Lookup({
               </span>
             </div>
             <Button
+              ref={(button) => {
+                if (button && returning.current === item.vndbId) {
+                  returning.current = null;
+                  button.focus();
+                }
+              }}
               type="button"
               size="sm"
               variant="outline"
+              disabled={pending}
               aria-label={
                 'Review ' +
                 (titles.has(item.vndbId)
@@ -239,7 +313,7 @@ function Lookup({
                       .filter(Boolean)
                       .join(' · ')
                   : item.title) +
-                (peers.has(item.vndbId) ? ' ' + shortenIdentifier(item.vndbId, peers.get(item.vndbId)) : '')
+                (paged || peers.has(item.vndbId) ? ' ' + shortenIdentifier(item.vndbId, peers.get(item.vndbId)) : '')
               }
               onClick={() => setMatch(item)}
             >

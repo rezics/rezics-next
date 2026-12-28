@@ -1,5 +1,9 @@
 import { classifyArtifactSource, type ArtifactSource } from './artifacts.ts';
 
+export const catalogueFileLimits = { files: 12, locations: 32 } as const;
+// One direct holder plus its separately reviewed MediaObjects.
+export const maxCatalogueLocations = (1 + catalogueFileLimits.files) * catalogueFileLimits.locations;
+
 type Part = {
   property: { id: string; data_type?: string };
   value: { type: string; content?: unknown };

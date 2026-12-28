@@ -8,11 +8,14 @@ let releaseReads = 0;
 let subjects: { id: string; type: string; labels: Record<string, string>; summary: null }[] = [];
 let suggestionFailure: unknown;
 const queries: string[] = [];
+const exactReads: string[] = [];
+let searchOpen = true;
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => ({ getRequest: () => request, setResponseHeader: () => {} }));
 mock.module('../src/kernel/client', () => ({
-  kernelClient: () => ({
+  kernelClient: (_locale: string, credential: string) => ({
+    platform: { exposure: { get: async () => ({ status: 200, data: { admitted: searchOpen ? ['search'] : [] } }) } },
     definitions: {
       active: { get: async () => ({ data: { digest: 'current' } }) },
       releases: () => ({
@@ -23,25 +26,43 @@ mock.module('../src/kernel/client', () => ({
         },
       }),
     },
-    subjects: {
-      $suggest: {
-        get: async ({
-          query,
-          headers,
-          fetch,
-        }: {
-          query: { q: string };
-          headers: { authorization: string };
-          fetch: { signal: AbortSignal };
-        }) => {
-          expect(headers.authorization).toBe('Bearer private-viewer');
-          expect(fetch.signal.aborted).toBe(false);
-          queries.push(query.q);
-          if (suggestionFailure !== undefined) throw suggestionFailure;
-          return { data: { subjects }, error: undefined, status: 200 };
+    subjects: Object.assign(
+      ({ id }: { id: string }) => ({
+        get: async ({ fetch }: { fetch: RequestInit }) => {
+          expect(credential).toBe('Bearer private-viewer');
+          expect(fetch.redirect).toBe('manual');
+          exactReads.push(id);
+          const subject = subjects.find((item) => item.id === id);
+          return subject
+            ? { status: 200, data: { subject: { ...subject, release: 'current' }, summary: null } }
+            : { status: 404 };
+        },
+      }),
+      {
+        $suggest: {
+          get: async ({
+            query,
+            headers,
+            fetch,
+          }: {
+            query: { q: string; filter: string; limit: number };
+            headers: { authorization: string };
+            fetch: { signal: AbortSignal };
+          }) => {
+            expect(headers.authorization).toBe('Bearer private-viewer');
+            expect(fetch.signal.aborted).toBe(false);
+            queries.push(query.q);
+            if (suggestionFailure !== undefined) throw suggestionFailure;
+            const allowed: string[] = JSON.parse(query.filter).type.in;
+            return {
+              data: { subjects: subjects.filter((hit) => allowed.includes(hit.type)).slice(0, query.limit) },
+              error: undefined,
+              status: 200,
+            };
+          },
         },
       },
-    },
+    ),
   }),
   requestLocale: () => 'en',
 }));
@@ -68,14 +89,12 @@ test('required unavailable or malformed eligibility fails privately; real native
     undefined,
     { types: null },
     { types: {} },
-    { types: { ...types, Author: null } },
-    { types: { ...types, Author: { bases: 'schema:Person' } } },
-    { types: { ...types, Author: { bases: [null, 'schema:Person'] } } },
-    { types: { ...types, Author: { bases: ['missing', 'schema:Person'] } } },
-    { types: { ...types, Author: { bases: ['Author', 'schema:Person'] } } },
+    { types: { ...types, 'schema:Person': null } },
+    { types: { ...types, 'schema:Person': { bases: 'schema:Thing' } } },
+    { types: { ...types, 'schema:Person': { bases: [null] } } },
   ]) {
     release = unavailable;
-    subjects = [candidate('Author')];
+    subjects = [candidate('schema:Person')];
     const before = queries.length;
     const result = await searchVerificationSubjects({ data: { query: 'Avery' } });
     expect(result).toMatchObject({
@@ -121,32 +140,60 @@ test('native refusal preserves bounded response fields without exposing exceptio
   expect(JSON.stringify(result)).not.toContain('https://example.test/problems/rate_limited');
 });
 
-test('retry uses current released roots and preserves Person/Organization filtering without result-detail reads', async () => {
+test('eight unrelated matches cannot crowd out a verifiable Person or Organization', async () => {
   release = { types };
-  subjects = [candidate('Author'), candidate('Studio'), candidate('schema:Book'), candidate('schema:Person')];
+  subjects = [
+    ...Array.from({ length: 8 }, () => candidate('schema:Book')),
+    candidate('Author'),
+    candidate('Studio'),
+    candidate('schema:Organization'),
+    candidate('schema:Person'),
+  ];
   const before = queries.length;
   const beforeRelease = releaseReads;
   expect(await searchVerificationSubjects({ data: { query: 'Avery' } })).toEqual({
     ok: true,
     value: [
-      { id: 'Author', title: 'Author', type: m.settings_verification_person() },
-      { id: 'Studio', title: 'Studio', type: m.settings_verification_organization() },
+      { id: 'schema:Organization', title: 'schema:Organization', type: m.settings_verification_organization() },
       { id: 'schema:Person', title: 'schema:Person', type: m.settings_verification_person() },
     ],
   });
   expect(queries.length - before).toBe(1);
   expect(releaseReads - beforeRelease).toBe(1);
-  release = { types: { ...types, Author: { bases: ['schema:Book'] } } };
-  subjects = [candidate('Author')];
-  expect(await searchVerificationSubjects({ data: { query: 'Avery' } })).toEqual({ ok: true, value: [] });
+});
+
+test('an exact reference resolves the ninth namesake privately under the same Search access and type checks', async () => {
+  release = { types, properties: {} };
+  subjects = Array.from({ length: 9 }, (_, index) => ({
+    ...candidate('schema:Person'),
+    id: `0192f3a0-6c1e-7b2a-9d4e-00000000000${index}`,
+    labels: { en: 'Avery' },
+  }));
+  const last = subjects[8]!;
+  const before = queries.length;
+  const lookup = () => searchVerificationSubjects({ data: { query: `/en/subjects/${last.id}` } });
+  expect(await lookup()).toEqual({
+    ok: true,
+    value: [{ id: last.id, title: 'Avery', type: m.settings_verification_person() }],
+  });
+  last.type = 'schema:Book';
+  expect(await lookup()).toEqual({ ok: true, value: [] });
+  searchOpen = false;
+  try {
+    expect(await lookup()).toMatchObject({ ok: false, failure: { kind: 'closed' } });
+  } finally {
+    searchOpen = true;
+  }
+  expect(exactReads).toEqual([last.id, last.id]);
+  expect(queries.length).toBe(before);
 });
 
 test('the server search validator preserves complete Unicode at the same input boundary', async () => {
   subjects = [];
   for (const [input, expected] of [
-    [`${'a'.repeat(98)}😀extra`, `${'a'.repeat(98)}😀`],
-    [`${'a'.repeat(99)}😀extra`, 'a'.repeat(99)],
-    [`${'a'.repeat(99)}\uD83D`, 'a'.repeat(99)],
+    [`${'a'.repeat(63)}😀extra`, `${'a'.repeat(63)}😀`],
+    [`${'a'.repeat(64)}😀extra`, 'a'.repeat(64)],
+    [`${'a'.repeat(63)}\uD83D`, 'a'.repeat(63)],
     ['😀'.repeat(51), '😀'.repeat(50)],
   ]) {
     await searchVerificationSubjects({ data: { query: input! } });

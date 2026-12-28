@@ -13,7 +13,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import type { ScopedTargetSearch } from './credit-fields';
+import { mapPicker } from '../../search/picker-suggestions';
+import { scopedChoices, type ScopedTargetSearch } from './credit-fields';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { CandidateValue } from '../pages/data';
 import { ViewHeading } from '../pages/view-heading';
@@ -266,10 +267,9 @@ function WorkPartsPageLive({
     () =>
       !allowedChildren
         ? search
-        : async (text, signal) => {
-            const matches = await search(text, signal, allowedChildren);
-            return matches.filter((item) => allowedChildren.includes(item.types[0] ?? ''));
-          },
+        : mapPicker(scopedChoices(search, allowedChildren), (matches) =>
+            matches.filter((item) => allowedChildren.includes(item.types[0] ?? '')),
+          ),
     [allowedChildren, search],
   );
   function add(returnFocus: HTMLElement, keyboard: boolean) {

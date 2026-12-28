@@ -17,6 +17,7 @@ import { GrantedSites } from './GrantedSites';
 import { Answer, AnswerNote } from './Answer';
 import { openNote, saveNote } from './note-library';
 import { Drafts, type Source } from './ReaderDrafts';
+import { ReaderPage } from './ReaderPage';
 
 function reference(tab?: chrome.tabs.Tab): Source {
   return tab?.id != null && tab.url && readableTab(tab) ? { id: tab.id, url: tab.url } : undefined;
@@ -363,22 +364,12 @@ export function Reader({
         )}
         {sourceRows.map((tab, index) => (
           <div key={index} className="reader-row">
-            <ChoiceField
-              label={'Open page ' + (index + 1)}
-              value={String(tab?.id ?? '')}
-              disabled={!!busy || !pages.length}
-              items={[
-                { value: '', label: pages.length ? 'Choose an HTTPS tab' : 'No available tabs' },
-                ...pages.map((page) => ({
-                  value: String(page.id),
-                  label: page.url,
-                  disabled: page !== tab && current.includes(page),
-                })),
-              ]}
-              onValueChange={(id) => {
-                const page = pages.find((page) => String(page.id) === id);
-                sources(selected.map((item, i) => (i === index ? reference(page) : item)));
-              }}
+            <ReaderPage
+              pages={pages}
+              current={current}
+              index={index}
+              disabled={!!busy}
+              onSelect={(page) => sources(selected.map((item, i) => (i === index ? reference(page) : item)))}
             />
             {tab && (
               <Button

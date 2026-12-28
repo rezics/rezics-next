@@ -12,7 +12,8 @@ import {
 import { passageLabel } from '../passage-label';
 import { bookTocRows } from './book-toc';
 import type { BookStructure } from './contract';
-import type { HostedOutlineWindowNative, HostedOutlineWindowPage } from './hosted-contract';
+import type { HostedOutlineWindowNative } from './hosted-contract';
+import { outlineChapters, type DraftChapter, type OutlinePosition } from './outline-chapters';
 
 export type ChoiceOutline =
   | BookStructure
@@ -73,117 +74,108 @@ export function choiceAnchors(body: DocumentSnapshot, markerId: string) {
 }
 
 export type Destination = { id: string; number: number; title: string; path: string };
-export type ChapterIndex = {
-  chapters: Destination[];
-  parts: Map<string, string>;
-  count: number;
-  next: string | null;
-  cursors: Set<string>;
-};
 
-/** A partial author stream never becomes a replacement outline. Keep only titles and stable addresses. */
-export function chapterIndex(outline: ChoiceOutline): ChapterIndex {
-  const index: ChapterIndex = { chapters: [], parts: new Map(), count: 0, next: null, cursors: new Set() };
-  if ('placements' in outline) {
-    for (const { placement } of bookTocRows(outline)) {
-      const { occurrenceId, parentOccurrenceId, title, target } = placement;
-      append(index, target.kind, occurrenceId, parentOccurrenceId, title);
-    }
+function destinations(structure: BookStructure) {
+  const chapters: Destination[] = [];
+  const parts = new Map<string, string>();
+  for (const { placement, ancestors } of bookTocRows(structure)) {
+    const { occurrenceId: id, title, target } = placement;
+    if (target.kind === 'part') parts.set(id, title);
+    else
+      chapters.push({
+        id,
+        title,
+        number: chapters.length + 1,
+        path: ancestors.map((part) => parts.get(part)).join(' / '),
+      });
   }
-  return index;
-}
-
-function append(index: ChapterIndex, kind: 'part' | 'chapter', id: string, parentId: string | null, title?: string) {
-  const path = (parentId && index.parts.get(parentId)) || '';
-  if (kind === 'part') {
-    if (title) index.parts.set(id, path ? path + ' / ' + title : title);
-  } else {
-    index.count++;
-    if (title) index.chapters.push({ id, number: index.count, path, title });
-  }
-}
-
-function appendChapterPage(previous: ChapterIndex, page: HostedOutlineWindowPage): ChapterIndex {
-  const index = {
-    ...previous,
-    chapters: [...previous.chapters],
-    parts: new Map(previous.parts),
-    next: page.nextCursor,
-    cursors: new Set(previous.cursors),
-  };
-  if (index.next) index.cursors.add(index.next);
-  for (const item of page.items) {
-    append(
-      index,
-      item.kind,
-      item.occurrenceId,
-      item.parentId,
-      item.availability === 'available' ? item.title : undefined,
-    );
-  }
-  return index;
+  return chapters;
 }
 
 export function destinationLabel(chapter: Destination) {
   return (chapter.number ? chapter.number + '. ' : '') + chapter.title;
 }
 
-export function listedDestinations(index: ChapterIndex | undefined, additions: Destination[], pending = false) {
-  return (index?.chapters ?? []).concat(
-    additions.map((chapter, i) => ({
-      ...chapter,
-      number: !index || index.next || pending ? 0 : index.count + i + 1,
-    })),
-  );
+function destination({ occurrenceId, title, path, number }: DraftChapter): Destination {
+  return { id: occurrenceId, title, path, number };
 }
 
-/** Share the admitted outline and explicitly requested title pages for this editor visit only. */
-export function chapterDestinations(outline: ChoiceOutline, admitted?: BookStructure | null) {
-  const structure = 'placements' in outline ? outline : admitted;
-  let loaded =
-    structure?.catalogueId === outline.catalogueId && structure.revision === outline.revision
-      ? chapterIndex(structure)
-      : undefined;
+/** Share captions for visible references, never a picker's cursor. Every list owns its own position. */
+export function chapterDestinations(outline: ChoiceOutline) {
+  const complete = 'placements' in outline ? destinations(outline) : undefined;
   let active = outline;
-  const additions: Destination[] = [];
-  const listeners = new Set<() => void>();
-  let titles: Map<string, string> | undefined;
-  function changed() {
-    titles = undefined;
-    for (const notify of listeners) notify();
+  let added: Destination | undefined;
+  const listeners = new Map<() => void, readonly string[]>();
+  let labels = new Map<string, Destination>(complete?.map((chapter) => [chapter.id, chapter]));
+  let total = complete?.length;
+
+  function remember(rows: Destination[]) {
+    const next = new Map<string, Destination>();
+    for (const ids of listeners.values()) {
+      for (const id of ids) {
+        const previous = labels.get(id);
+        if (previous) next.set(id, previous);
+      }
+    }
+    for (const chapter of rows) next.set(chapter.id, chapter);
+    if (added) {
+      added = next.get(added.id) ?? added;
+      next.set(added.id, added);
+    }
+    labels = next;
+    for (const notify of [...listeners.keys()]) notify();
   }
+
   return {
-    // Continuation tokens always belong to the originally reviewed snapshot.
-    original: outline,
     get outline() {
       return active;
     },
-    additions,
+    complete,
+    get added() {
+      return added;
+    },
     append({ title, revisionId, occurrenceId }: { title: string; revisionId: string; occurrenceId: string }) {
       if (!('native' in active)) return;
       active = { ...active, revision: revisionId };
-      additions.push({ title, id: occurrenceId, path: '', number: 0 });
-      changed();
+      added = { title, id: occurrenceId, path: '', number: total === undefined ? 0 : ++total };
+      remember([]);
     },
-    loaded: () => loaded,
-    rememberPage(cursor: string | null, page: HostedOutlineWindowPage) {
-      // Translation and rule pickers may already have read the next page of this exact outline.
-      if (page.kind !== 'structure' || page.catalogueId !== outline.catalogueId || page.revisionId !== outline.revision)
-        return;
-      if (loaded ? !cursor || cursor !== loaded.next : cursor !== null) return;
-      if (page.nextCursor && loaded?.cursors.has(page.nextCursor)) return;
-      loaded = appendChapterPage(loaded ?? chapterIndex(outline), page);
-      changed();
-      return loaded;
+    observe(revision: string, items: DraftChapter[]) {
+      if (!complete && revision === active.revision) remember(items.map(destination));
     },
-    subscribe(notify: () => void) {
-      listeners.add(notify);
-      return () => listeners.delete(notify);
+    async page(cursor: string | null, signal: AbortSignal, position?: OutlinePosition) {
+      const outline = active;
+      if (!('native' in outline)) throw new Error('The outline is already complete');
+      const revision = {
+        catalogueId: outline.catalogueId,
+        revisionId: outline.revision,
+        kind: 'structure' as const,
+        sourceRevisionId: null,
+      };
+      const result = await outline.native.readOutlineWindow({ revision, cursor }, signal);
+      signal.throwIfAborted();
+      if (outline !== active || !result.ok) throw new Error('Outline unavailable');
+      const page = outlineChapters(outline, result.value, position);
+      return { ...page, items: page.items.map(destination) };
     },
-    titles() {
-      return (titles ??= new Map(
-        listedDestinations(loaded, additions).map((chapter) => [chapter.id, destinationLabel(chapter)]),
-      ));
+    rememberPage({
+      items,
+      position,
+      nextCursor,
+    }: {
+      items: Destination[];
+      position?: OutlinePosition;
+      nextCursor: string | null;
+    }) {
+      if (!nextCursor && position) total = position.number;
+      remember(items);
     },
+    subscribe(notify: () => void, ids: readonly string[]) {
+      listeners.set(notify, ids);
+      return () => {
+        listeners.delete(notify);
+      };
+    },
+    labels: () => labels,
   };
 }

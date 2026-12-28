@@ -78,9 +78,9 @@ const productionPort: BangumiImportPort = {
     const { readBangumiTags } = await import('./server');
     return readBangumiTags({ data: command });
   },
-  async searchLabels(query) {
+  async searchLabels(query, cursor) {
     const { searchBangumiLabels } = await import('./server');
-    return searchBangumiLabels({ data: { query } });
+    return searchBangumiLabels({ data: { query, ...(cursor ? { cursor } : {}) } });
   },
   async reviewLabels(command) {
     const { reviewBangumiLabels } = await import('./server');

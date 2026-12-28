@@ -1,7 +1,6 @@
 import type { RichTextEditorProps } from '@rezics/editor';
 import { isVariant, variantDefinition, variantLimits } from '@rezics/narrata';
 import { createDraftSource, type DraftSource } from './narrata-draft';
-import type { BookStructure } from './contract';
 import { TranslateChapter } from './narrata-translation-view';
 import { VariantInChapter, VariantInsert } from './narrata-variant';
 import { atlasEditor } from './atlas-editor';
@@ -11,13 +10,13 @@ import { ChoiceInChapter, ChoiceInsert, type ChoiceHost } from './narrata-choice
 /** Original and reused chapters share native Blocks, editor history and draft persistence. */
 export function chapterEditor({
   outline,
-  structure,
+  destinations,
   ...visit
 }: Omit<ChoiceHost, 'source' | 'draft'> & {
   outline: ChoiceOutline;
-  structure?: BookStructure | null | undefined;
+  destinations?: ReturnType<typeof chapterDestinations> | undefined;
 }): Pick<RichTextEditorProps, 'extensionShortcuts' | 'renderExtensionTools' | 'renderExtension'> {
-  const source = chapterDestinations(outline, structure);
+  const source = destinations ?? chapterDestinations(outline);
   const { viewer, locale, current } = visit;
   let lookup: { revision: string; source: DraftSource } | undefined;
   const host: ChoiceHost = {
@@ -30,7 +29,9 @@ export function chapterEditor({
             if (lookup?.revision !== outline.revision)
               lookup = {
                 revision: outline.revision,
-                source: createDraftSource({ outline, viewer, locale, current }, source.rememberPage),
+                source: createDraftSource({ outline, viewer, locale, current }, (items) =>
+                  source.observe(outline.revision, items),
+                ),
               };
             return lookup.source;
           },

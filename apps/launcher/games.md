@@ -32,9 +32,11 @@ instance, and treats an already applied association as unchanged. Conflicts and 
 
 For a local batch, start with `discover-vn` or `list-installed`. Query REZICS for ambiguous titles or records,
 review the Subject IDs, and use `link-vn` to apply the confirmed associations to existing installations.
-Use `search-vn-batch` with a JSON array of up to 100 strings, such as
+Use `search-vn-batch` with a JSON array of up to 100 queries, such as
 `["The Question", "018943aa-abcd-4abc-9abc-0123456789ab"]`. A result with `status: "ready"` includes
-the query and its `matches` array, which can be empty. A row error includes a message and sets exit status
+the query and the same `{ matches, next }` page as `search-vn`. To continue a title, send a batch row
+`{"query":"The Question","cursor":"<next>"}` with the returned cursor. A page can be empty before
+`next` becomes `null`. Exact links and IDs have one page. A row error includes a message and sets exit status
 `2`. Every result includes the input index. Use the IDs from reviewed matches in `link-vn`.
 
 ## Organize installations

@@ -70,6 +70,16 @@ export function HomeFeedQuestionControl({
     character: m.home_question_character,
   };
   const number = new Intl.NumberFormat(locale);
+  async function load(button: HTMLButtonElement, cursor?: string) {
+    const focused = button.matches(':focus');
+    const first = button !== directory.current;
+    await choices.load(cursor);
+    // Next can become disabled and First can disappear. Keep focus unless the reader moved on.
+    const { page } = choices.snapshot();
+    const active = button.ownerDocument.activeElement;
+    if (focused && (first || (page && !page.next)) && (active === button || active === button.ownerDocument.body))
+      (page ? field : directory).current?.focus();
+  }
   return (
     <section
       className="space-y-3"
@@ -146,6 +156,17 @@ export function HomeFeedQuestionControl({
             </Button>
           </>
         )}
+        {snapshot.laterPage && (
+          <Button
+            className="ui-control"
+            variant="outline"
+            focusableWhenDisabled={snapshot.status === 'loading'}
+            disabled={snapshot.status === 'loading'}
+            onClick={(event) => void load(event.currentTarget)}
+          >
+            {m.library_collections_first_page({}, options)}
+          </Button>
+        )}
         <Button
           ref={directory}
           className="ui-control"
@@ -153,16 +174,9 @@ export function HomeFeedQuestionControl({
           aria-describedby={failure ? `${id}-directory` : undefined}
           focusableWhenDisabled={snapshot.status === 'loading'}
           disabled={snapshot.status === 'loading' || (snapshot.status === 'ready' && !snapshot.page?.next)}
-          onClick={async (event) => {
-            const button = event.currentTarget;
-            const focused = button.matches(':focus');
-            await choices.load(failure ? choices.retryCursor() : (snapshot.page?.next ?? undefined));
-            // The last page disables this button. Keep the reader on the choices unless they moved on.
-            const { page } = choices.snapshot();
-            const active = button.ownerDocument.activeElement;
-            if (focused && page && !page.next && (active === button || active === button.ownerDocument.body))
-              field.current?.focus();
-          }}
+          onClick={(event) =>
+            void load(event.currentTarget, failure ? choices.retryCursor() : (snapshot.page?.next ?? undefined))
+          }
         >
           {snapshot.status === 'restart' || snapshot.status === 'invalid'
             ? m.home_questions_restart_action({}, options)

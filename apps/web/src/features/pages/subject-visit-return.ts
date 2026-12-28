@@ -144,6 +144,8 @@ export type WorkTagReturn = {
   statement: string;
   property: string;
   spoiler: 0 | 1 | 2;
+  /** Null names the first native window. Omission targets the supplied summary. */
+  window?: string | null;
 };
 
 export type OrganizationHistoryVisitReturn = {
@@ -233,19 +235,20 @@ export function organizationHistoryVisitReturnFragment(value: OrganizationHistor
 
 /** A focus locator for one admitted assertion, never a label, weight, grant or disclosure override. */
 export function workTagReturn(hash: string): WorkTagReturn | undefined {
-  if (!hash.startsWith('#work-tags?') || hash.length > 1024) return;
+  if (!hash.startsWith('#work-tags?') || hash.length > 14336) return;
   const params = new URLSearchParams(hash.slice('#work-tags?'.length));
   const keys = [...params.keys()];
   if (
-    keys.length !== 3 ||
     new Set(keys).size !== keys.length ||
-    keys.some((key) => !['statement', 'property', 'spoiler'].includes(key))
+    keys.some((key) => !['statement', 'property', 'spoiler', 'window'].includes(key))
   )
     return;
   const statement = params.get('statement');
   const property = params.get('property');
   const spoiler = params.get('spoiler');
+  const cursor = params.get('window');
   if (
+    (cursor !== null && (cursor.length > 4096 || /[\u0000-\u001f\u007f]/u.test(cursor))) ||
     !statement ||
     !new RegExp(`^${uuid}$`, 'i').test(statement) ||
     !property ||
@@ -254,11 +257,19 @@ export function workTagReturn(hash: string): WorkTagReturn | undefined {
     (spoiler !== '0' && spoiler !== '1' && spoiler !== '2')
   )
     return;
-  return { statement, property, spoiler: Number(spoiler) as 0 | 1 | 2 };
+  return {
+    statement,
+    property,
+    spoiler: Number(spoiler) as 0 | 1 | 2,
+    ...(cursor !== null && { window: cursor || null }),
+  };
 }
 
 export function workTagReturnFragment(value: WorkTagReturn): string {
-  const hash = `#work-tags?${new URLSearchParams({ ...value, spoiler: String(value.spoiler) })}`;
+  const { window, ...selection } = value;
+  const params = new URLSearchParams({ ...selection, spoiler: String(value.spoiler) });
+  if (window !== undefined) params.set('window', window ?? '');
+  const hash = `#work-tags?${params}`;
   return workTagReturn(hash) ? hash : '#work-tags';
 }
 

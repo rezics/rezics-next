@@ -231,7 +231,7 @@ async function readPublicCollections(
   return projectPublicPage(readLibraryResult<unknown>(result as never));
 }
 
-type SubjectCollectionSearch = { subjectId: string; subjectType?: string; title?: string };
+type SubjectCollectionSearch = { subjectId?: string; subjectType?: string; title?: string };
 
 async function readCollections(
   client: KernelClient,
@@ -245,7 +245,8 @@ async function readCollections(
     query: {
       ...subjectCollectionListQuery(cursor),
       curatorAccountId: accountId,
-      ...(search ? { ownerManagement: true, preview: 3 as const } : {}),
+      ...(search ? { ownerManagement: true } : {}),
+      ...(search?.subjectId ? { preview: 3 as const } : {}),
       ...(search?.subjectType ? { destinationType: search.subjectType } : {}),
       ...(search?.title ? { title: search.title } : {}),
     },

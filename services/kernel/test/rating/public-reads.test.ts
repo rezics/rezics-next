@@ -476,6 +476,7 @@ test('The mounted rating-question directory returns bounded current native metad
       `cursor=${'a'.repeat(4097)}`,
       'query=Question',
       'grain=work',
+      'prefix=Question',
       `selectedId=${standardQuestion}`,
       'total=true',
     ])

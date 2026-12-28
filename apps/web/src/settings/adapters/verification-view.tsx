@@ -10,10 +10,12 @@ import {
   type ReactNode,
 } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } from '@rezics/ui/shadcn/combobox';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { classifySubjectInput } from '../../subject/pasted-reference';
 import { createVerificationApplication, VerificationSubjectSearch } from '../application/verification';
 import type { VerificationCapability } from '../ports/verification';
 import {
@@ -126,7 +128,7 @@ export function VerificationSubjectChooserView({ selected, onSelect, disabled = 
       {selected ? (
         <div className="flex flex-wrap items-center gap-3" role="group" aria-labelledby={`${id}-label`}>
           <span className="min-w-0 break-words">
-            {selected.title} · {selected.type}
+            {selected.title} · {selected.type} · <bdi dir="ltr">{shortenIdentifier(selected.id)}</bdi>
           </span>
           <Button
             ref={change}
@@ -160,10 +162,10 @@ export function VerificationSubjectChooserView({ selected, onSelect, disabled = 
               highlighted.current = subject;
             }}
             onInputValueChange={(value, details) => {
-              if (details.reason === 'input-change' || details.reason === 'input-clear') {
-                lookup.edit(value, episode);
-                setOpen(true);
-              }
+              // Base UI also emits input-clear on popup dismissal. Deleting the last character is an input-change.
+              if (details.reason !== 'input-change') return;
+              lookup.edit(value, episode);
+              setOpen(true);
             }}
             onValueChange={(subject) => {
               if (disabled || !subject || !lookup.current(subject, episode)) return;
@@ -185,6 +187,13 @@ export function VerificationSubjectChooserView({ selected, onSelect, disabled = 
               aria-describedby={`${id}-help ${id}-status`}
               aria-busy={!disabled && busy}
               onBlur={() => setOpen(false)}
+              onPaste={(event) => {
+                const input = classifySubjectInput(event.clipboardData.getData('text'), window.location.origin);
+                if (input.kind !== 'exact') return;
+                event.preventDefault();
+                lookup.edit(input.subjectId, episode);
+                setOpen(true);
+              }}
               onCompositionStart={() => {
                 lookup.startComposition(episode);
                 setOpen(false);
@@ -213,7 +222,13 @@ export function VerificationSubjectChooserView({ selected, onSelect, disabled = 
                 {(subject: VerificationSubject) => (
                   <ComboboxItem key={subject.id} value={subject} className="gap-3">
                     <span className="min-w-0 break-words">
-                      {subject.title} · {subject.type}
+                      {subject.title} · {subject.type} ·{' '}
+                      <bdi dir="ltr">
+                        {shortenIdentifier(
+                          subject.id,
+                          subjects.map((item) => item.id),
+                        )}
+                      </bdi>
                     </span>
                   </ComboboxItem>
                 )}
@@ -258,8 +273,11 @@ export function VerificationSubjectChooserView({ selected, onSelect, disabled = 
   );
 }
 
-const nativeSearch: VerificationCapability['search'] = (query, signal) =>
-  searchVerificationSubjects({ data: { query }, signal });
+const nativeSearch: VerificationCapability['search'] = async (query, signal) => {
+  const input = classifySubjectInput(query, window.location.origin);
+  if (input.kind === 'invalid') return { ok: true, value: [] };
+  return searchVerificationSubjects({ data: { query: input.kind === 'exact' ? input.subjectId : query }, signal });
+};
 
 function nativeOperations(): VerificationOperations {
   return {

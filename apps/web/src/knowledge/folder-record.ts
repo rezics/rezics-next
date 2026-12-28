@@ -95,8 +95,7 @@ export async function readFolderRecord(file: File, viewer: string, notebookId: s
 export async function folderFingerprint(body: DocumentSnapshot) {
   const content = body.doc.content ?? [];
   const paragraphs = content.filter((node) => node.type === 'paragraph');
-  if (!paragraphs.length || content.slice(paragraphs.length).some((node) => !referenceComponent(node)))
-    throw new Error();
+  if (!paragraphs.length || content.slice(paragraphs.length).some((node) => !referenceComponent(node))) return null;
   const literal = { ...body, doc: { ...body.doc, content: paragraphs } };
   const text = documentText(literal);
   const bytes = new TextEncoder().encode(serializeDocument(literal));
@@ -113,8 +112,9 @@ export async function prepareFolderRecord(
 ): Promise<FolderRecord> {
   const pages = new Map(previous?.pages.map((row) => [row.path, row]));
   for (const step of steps) {
-    const { fingerprint } = await folderFingerprint(step.body);
-    pages.set(step.path, { path: step.path, fingerprint });
+    const literal = await folderFingerprint(step.body);
+    if (!literal) throw new Error();
+    pages.set(step.path, { path: step.path, fingerprint: literal.fingerprint });
   }
   const files = [...new Set([...(previous?.files ?? []), ...source.notes.map((n) => n.path)])];
   if (pages.size > maxPages || files.length > maxPages) throw new RangeError();

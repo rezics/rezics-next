@@ -892,8 +892,8 @@ export function GeographyWorkspace({
           onArea={
             searchVisit || fixedScope
               ? undefined
-              : (id, peers) => {
-                  setAreaPreview(peers ? identifierPreview(id, peers) : undefined);
+              : (id, preview) => {
+                  setAreaPreview(preview);
                   changeFilters({ area: id });
                 }
           }

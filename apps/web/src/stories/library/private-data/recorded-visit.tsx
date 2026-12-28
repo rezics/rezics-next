@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { PageStory, PatternStory } from '../../page';
 import { AccountHandoffPreview } from '../../account/security/account-example';
+import { notebookExample } from './passage-notebook';
 import { notesExample } from './selected-notes';
 import { exampleAccountId } from '../../../kernel/fake/settings-account';
+import { PassageNotebookDownloadContext } from '../../../library/passage-notebook/download';
 import type { ExportArtifact } from '../../../library/private-export/contract';
 import { PrivateLibraryExportPage } from '../../../library/private-export/page';
 import { LibraryExportPortContext } from '../../../library/private-export/port';
@@ -44,6 +46,7 @@ export function RecordedVisit({
     return {
       ...recording,
       owner,
+      notebook: notebookExample(owner, interrupted, failSave),
       visit: {
         subject: owner,
         csrfToken: 'recording-csrf',
@@ -60,15 +63,19 @@ export function RecordedVisit({
   if (path)
     return (
       <LibraryExportPortContext.Provider value={{ ...runtime.port, now: runtime.now, deliver: runtime.deliver }}>
-        <AccountHandoffPreview>
-          <PageStory path={path} accountId={runtime.owner} visitor="Signed In" prepareSessionOnEntry />
-        </AccountHandoffPreview>
+        <PassageNotebookDownloadContext.Provider value={runtime.notebook}>
+          <AccountHandoffPreview>
+            <PageStory path={path} accountId={runtime.owner} visitor="Signed In" prepareSessionOnEntry />
+          </AccountHandoffPreview>
+        </PassageNotebookDownloadContext.Provider>
       </LibraryExportPortContext.Provider>
     );
   return (
     <PatternStory path="/library/export" visitor="Signed In">
       <LibraryExportPortContext.Provider value={runtime.port}>
-        <PrivateLibraryExportPage visit={runtime.visit} now={runtime.now} deliver={runtime.deliver} />
+        <PassageNotebookDownloadContext.Provider value={runtime.notebook}>
+          <PrivateLibraryExportPage visit={runtime.visit} now={runtime.now} deliver={runtime.deliver} />
+        </PassageNotebookDownloadContext.Provider>
       </LibraryExportPortContext.Provider>
     </PatternStory>
   );

@@ -12,6 +12,35 @@ import type { ArcAddress, ArcRead, ArcTransport } from '../src/features/catalogu
 import type { Reader } from '../src/subject/reader';
 const { m } = await import('../src/paraglide/messages.js');
 
+test('an uncounted work opens its authorized arc window only on request', async () => {
+  const mounted = await ui();
+  try {
+    const fixture = arcExample();
+    await mounted.render({
+      ...arcAddress,
+      id: workId,
+      discover: true,
+      locale: 'en',
+      source: fixture,
+      reader: null,
+      transport: fixture.read,
+    });
+    expect(fixture.calls).toHaveLength(0);
+    const details = mounted.host.querySelector('details')!;
+    await act(async () => {
+      details.open = true;
+      details.dispatchEvent(new Event('toggle'));
+    });
+    expect(fixture.calls.map((url) => url.pathname)).toEqual([
+      `/v1/subjects/${workId}`,
+      `/v1/subjects/${workId}/relations`,
+    ]);
+    expect(mounted.host.textContent).toContain('Harbour arc');
+  } finally {
+    await mounted.close();
+  }
+});
+
 test.each([0, 1, 2] as const)(
   'first level %i preparation reprojects disclosure without replacing the native visit',
   async (level) => {

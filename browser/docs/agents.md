@@ -50,7 +50,11 @@ tab or assistant drops its drafts. Use **Save workflow** to keep questions delib
 Choose up to four loaded HTTPS pages in the current workspace and window. If none appear,
 keep the reader open and use another tab in that workspace to open a public page without
 a query or fragment. Once it loads, return to **Ask REZICS** or **Agents** and select the
-tab by address. You can preview text before choosing a model.
+tab by address. With more than eight eligible tabs, **Open page** lets you browse eight at a time
+or search by title or address. The number beside each title is its position in this window.
+A tab already chosen for a different source stays visible with its source number. **Clear page**
+removes the source from its slot. Searching and choosing a tab stay local. You can preview text
+before choosing a model.
 
 Enter a question or choose a prompt from **Templates** for the last question. Use **Add question** for up
 to six questions in the same request. Select **Preview text**. The built-in reader and

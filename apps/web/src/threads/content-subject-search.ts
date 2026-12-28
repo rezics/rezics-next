@@ -2,9 +2,14 @@ import { pickText } from '@rezics/composition';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverOf, coverSubject } from '../media/summary';
 import { getLocale } from '../paraglide/runtime.js';
-import { pickerSuggestionRequest } from '../search/picker-suggestions';
+import {
+  canSearchAll,
+  PickerReadError,
+  pickerSearch,
+  readPickerResults,
+  type PickerWindow,
+} from '../search/picker-suggestions';
 import { hitYear } from '../search/results';
-import type { SuggestionResult } from '../search/suggestions';
 
 export class ContentSubjectSearchError extends Error {
   constructor(readonly reason: 'unavailable' | 'forbidden' | 'closed') {
@@ -15,38 +20,34 @@ export class ContentSubjectSearchError extends Error {
 /** Primary type controls the available operations. Cover types only describe presentation. */
 export type ContentSubjectChoice = EntityPickerSubject & { type: string };
 
-/** Discussions, reviews and Library share the bounded, authenticated suggestion route. */
-export async function searchContentSubjects(
+async function readContentSubjects(
   text: string,
   signal: AbortSignal,
   subjectType?: string,
   isCurrent?: () => boolean,
-): Promise<ContentSubjectChoice[]> {
+  page?: PickerWindow,
+) {
+  const locale = getLocale();
   const check = () => {
     signal.throwIfAborted();
-    if (isCurrent && !isCurrent()) throw new DOMException('Subject search retired', 'AbortError');
+    if (locale !== getLocale() || (isCurrent && !isCurrent()))
+      throw new DOMException('Subject search retired', 'AbortError');
   };
   check();
-  const locale = getLocale();
   const target = subjectType ? { type: { in: [subjectType] } } : undefined;
-  const request = pickerSuggestionRequest(text, locale, target);
-  if (!request) return [];
-  const response = await fetch(request.href, { signal });
-  check();
-  if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { code?: unknown } | null;
+  const result = await readPickerResults(text, signal, locale, target, page).catch((error) => {
+    check();
+    if (!(error instanceof PickerReadError)) throw error;
     throw new ContentSubjectSearchError(
-      response.status === 403 && body?.code === 'platform_closed'
+      error.status === 403 && error.code === 'platform_closed'
         ? 'closed'
-        : response.status === 401 || response.status === 403
+        : error.status === 401 || error.status === 403
           ? 'forbidden'
           : 'unavailable',
     );
-  }
-  const result = (await response.json()) as SuggestionResult;
+  });
   check();
-  return result.subjects
-    .filter(request.matches)
+  const items: ContentSubjectChoice[] = result.subjects
     .filter((subject) => !subjectType || subject.type === subjectType)
     .map((subject) => {
       const title = pickText(subject.labels, locale).text;
@@ -60,6 +61,22 @@ export async function searchContentSubjects(
         cover: coverOf(subject.summary),
       };
     });
+  return { items, next: result.next };
+}
+
+/** Discussions, reviews and Library share the same authenticated picker and scope. */
+export const searchContentSubjects = Object.assign(
+  async (text: string, signal: AbortSignal, subjectType?: string, isCurrent?: () => boolean) =>
+    (await readContentSubjects(text, signal, subjectType, isCurrent)).items,
+  {
+    canSearchAll,
+    page: (text: string, signal: AbortSignal, cursor?: string, subjectType?: string, isCurrent?: () => boolean) =>
+      readContentSubjects(text, signal, subjectType, isCurrent, { cursor }),
+  },
+);
+
+export function contentSubjectSearch(subjectType?: string, isCurrent?: () => boolean) {
+  return pickerSearch((text, signal, page) => readContentSubjects(text, signal, subjectType, isCurrent, page));
 }
 
 /** A query title is only a display hint; creation validates the reference natively. */

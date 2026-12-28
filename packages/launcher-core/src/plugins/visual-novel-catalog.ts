@@ -2,6 +2,7 @@ import type {
   VisualNovelCatalogApi,
   VisualNovelCatalogDetails,
   VisualNovelCatalogEntry,
+  VisualNovelCatalogPage,
 } from '@rezics/launcher-contract';
 import { unlink } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -59,10 +60,11 @@ function validated(value: unknown): VisualNovelCatalogDetails {
 }
 
 export interface VisualNovelCatalogSource {
-  search(query: string, signal: AbortSignal): Promise<VisualNovelCatalogDetails[]>;
+  search(query: string, signal: AbortSignal, page: number): Promise<VisualNovelCatalogPage>;
 }
 
 const response = v.object({
+  more: v.boolean(),
   results: v.pipe(
     v.array(
       v.object({
@@ -79,7 +81,7 @@ const response = v.object({
 
 export function vndbSource(fetcher: typeof fetch): VisualNovelCatalogSource {
   return {
-    async search(query, signal) {
+    async search(query, signal, page) {
       const exact = v.is(vndbId, query);
       try {
         const raw = await getJson(fetcher, new URL('https://api.vndb.org/kana/vn'), signal, {
@@ -87,11 +89,13 @@ export function vndbSource(fetcher: typeof fetch): VisualNovelCatalogSource {
           fields: 'title,titles{main,title},developers{id,name},released',
           sort: exact ? 'id' : 'searchrank',
           results: 8,
+          page,
         });
         signal.throwIfAborted();
-        const { results } = v.parse(response, raw);
+        const { results, more } = v.parse(response, raw);
+        if (exact && more) throw new Error('Invalid exact VNDB result.');
         if (new Set(results.map((item) => item.id)).size !== results.length) throw new Error('Duplicate VNDB result.');
-        return results.map((item) => {
+        const matches = results.map((item) => {
           const original = item.titles.filter((title) => title.main);
           if (original.length !== 1 || (exact && item.id !== query)) throw new Error('Invalid VNDB result.');
           return validated({
@@ -103,6 +107,7 @@ export function vndbSource(fetcher: typeof fetch): VisualNovelCatalogSource {
             released: item.released ?? '',
           });
         });
+        return { matches, more };
       } catch (error) {
         signal.throwIfAborted();
         if (error instanceof CatalogRequestError && error.status === 429) {
@@ -155,13 +160,15 @@ export function createVisualNovelCatalog(
         return snapshot(id, next);
       });
     },
-    async searchVisualNovelCatalog(input, signal = AbortSignal.timeout(20_000)) {
+    async searchVisualNovelCatalog(input, signal = AbortSignal.timeout(20_000), page = 1) {
       const query = v.safeParse(v.pipe(plain(120), v.minLength(1)), input);
       if (!query.success || /\\|^(?:[a-z]:|\.{0,2}\/|~\/)|:\/\//iu.test(query.output)) {
         throw new Error('Search by title or VNDB ID. Do not include paths or URLs.');
       }
+      if (!Number.isSafeInteger(page) || page < 1 || (page !== 1 && v.is(vndbId, query.output)))
+        throw new Error('Restart the VNDB search.');
       signal.throwIfAborted();
-      const results = await source.search(query.output, signal);
+      const results = await source.search(query.output, signal, page);
       signal.throwIfAborted();
       return results;
     },

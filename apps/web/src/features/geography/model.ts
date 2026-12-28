@@ -15,6 +15,7 @@ export type GeoPoint = Position;
 export type GeoBox = BoundingBox;
 
 export const geographySearchCursorLimit = 4864;
+export const geoAreaCursorLimit = 32768;
 export const geoQueryLimit = 120;
 
 export type GeoSearch = {
@@ -58,6 +59,7 @@ export type GeoSource = { label: string; href?: string; citation?: string };
 export type GeoDetails = {
   address?: readonly string[];
   areas: readonly GeoArea[];
+  nextAreaCursor?: string;
   sources: readonly GeoSource[];
 };
 export type GeoReply<T> = { state: 'ready'; data: T } | { state: 'denied' | 'unavailable'; restart?: true };
@@ -65,7 +67,7 @@ export type GeoReply<T> = { state: 'ready'; data: T } | { state: 'denied' | 'una
 export type GeoReaderPort = {
   query: (query: GeoQuery, signal: AbortSignal) => Promise<GeoReply<GeoPage>>;
   clusters?: (query: GeoQuery, criteria: GeoScopedClusterRequest, signal: AbortSignal) => Promise<GeoClusterReply>;
-  details: (row: GeoRow, signal: AbortSignal, zone?: string) => Promise<GeoReply<GeoDetails>>;
+  details: (row: GeoRow, signal: AbortSignal, zone?: string, areaCursor?: string) => Promise<GeoReply<GeoDetails>>;
   basemap: (signal: AbortSignal, selection?: GeoBasemapViewport) => Promise<Exclude<MapCanvasProps['style'], string>>;
 };
 
@@ -103,15 +105,15 @@ export function geoSearch(raw: Record<string, unknown>): GeoSearch {
   const q = typeof raw.q === 'string' ? raw.q.trim().slice(0, geoQueryLimit) : '';
   if (q) search.q = q;
   if (typeof raw.searchVisit === 'string' && raw.searchVisit) search.searchVisit = raw.searchVisit;
-  const cursorLimit = search.searchVisit ? geographySearchCursorLimit : 4096;
-  if (typeof raw.cursor === 'string' && raw.cursor.length > 0 && raw.cursor.length <= cursorLimit)
-    search.cursor = raw.cursor;
   for (const key of ['subject', 'area', 'zone', 'selected'] as const) {
     const id = identity(raw[key]);
     if (id) search[key] = id;
   }
   const layer = geoLayers.find((value) => value === raw.layer);
   if (layer && layer !== 'all') search.layer = layer;
+  const cursorLimit = search.searchVisit || search.q || search.area || search.layer ? geographySearchCursorLimit : 4096;
+  if (typeof raw.cursor === 'string' && raw.cursor.length > 0 && raw.cursor.length <= cursorLimit)
+    search.cursor = raw.cursor;
   const bounds = parseGeoBox(raw.bounds);
   if (bounds) search.bounds = encodeGeoBox(bounds);
   const lon = boundedNumber(raw.lon, -180, 180);

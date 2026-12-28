@@ -13,9 +13,23 @@ An outgoing message and its retry use the captured membership ID, body and clien
 One private Web visit opens the native change feed and keeps its own applied cursor. Committed message, membership
 and read changes refresh the corresponding inbox, membership and loaded history through their native readers.
 Reconnect resumes from the applied cursor. The open conversation follows its last loaded message forward through
-at most 512 missed messages and reloads its current view after a reset or a longer gap. Background
-reconciliation paces fallback reads with the size of the loaded window. The newest message advances the viewer's
-private read marker when it becomes visible in the foreground.
+at most 512 missed messages and reloads its current view after a reset or a longer gap. A reader browsing older
+history refreshes that range in place. Only the newest page can advance the viewer's private read marker
+when its latest message becomes visible in the foreground.
+
+### Cost of paging and reconnect
+
+The conversation directory and message history each keep four native pages, at most 80 conversations
+or 200 messages. Loading another page drops the newest retained page once the window is full. Each
+step follows the last native cursor. A failed load leaves the current window intact for retry. The
+reader keeps up to eight preceding page positions for **Newer page**. **Back to latest** opens the
+first page from any depth. An invitation uses the same directory controls. A successful send returns
+to the newest messages.
+
+Ordinary delivery and fallback refresh reread at most four pages per active list from its current
+position. Reconnect checks at most eleven forward pages of 50 messages, then refreshes up to four
+pages from the head. Older messages remain reachable by the returned cursor. The reader rechecks
+conversation membership separately. A closed or denied read retires the protected view.
 
 The optional browser alert uses a generic Messaging title and starts disabled. Enabling the setting requests
 permission from the browser. The workspace suppresses alerts for replayed messages and refreshes the shared
@@ -87,7 +101,7 @@ active members with a visible label and a loaded message body. Keep the displaye
 Omit indistinguishable labels, including those that collide with the reader or generic choices. Anyone still
 searches all disclosed bodies. An unknown sender has no individual filter. No directory or profile lookup runs.
 
-Only Load older messages extends the search into earlier pages. A selection follows its message ID and text
+Load older messages moves the search into earlier pages. A selection follows its message ID and text
 offset through prepends and clears when that occurrence disappears. If the last load removes the focused
 button, return focus to the finder. Closing the finder or replacing the reader, membership or session discards
 the phrase and sender. See Find by Speaker, Speaker No Longer Visible and Find in Loaded History in the

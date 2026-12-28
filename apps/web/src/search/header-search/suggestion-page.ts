@@ -1,3 +1,4 @@
+import { SEARCH_CURSOR_LIMIT } from '../search-window/history';
 import { coverCrop } from '../../media/cover-crop';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
@@ -59,6 +60,25 @@ const suggestionPage: v.GenericSchema<SuggestionResult> = v.strictObject({
   ...nativeEnvelope,
   types: v.record(v.string(), textMap),
 });
+
+/** Point reads have no search timestamp. Only explicit catalogue reads can advance. */
+const pickerPage = v.strictObject({
+  subjects: v.pipe(v.array(subject), v.maxLength(8)),
+  types: v.record(v.string(), textMap),
+  next: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(SEARCH_CURSOR_LIMIT))),
+});
+
+export type PickerPage = v.InferOutput<typeof pickerPage>;
+
+export function parsePickerPage(value: unknown, exactId?: string, cursor?: string): PickerPage {
+  const page = parsePage(pickerPage, value);
+  if (
+    (exactId && (page.next || page.subjects.some((item) => item.id.toLowerCase() !== exactId))) ||
+    (cursor && page.next === cursor)
+  )
+    throw new TypeError('Unexpected picker result');
+  return page;
+}
 
 function admitSuggestionIdentities(subjects: SuggestionResult['subjects']): void {
   const identities = new Set<string>();

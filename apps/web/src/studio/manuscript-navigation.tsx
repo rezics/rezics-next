@@ -5,11 +5,18 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
-import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { productName } from '../shell/product-navigation';
 import { ShellPathLink } from '../shell/path-link';
-import { bookTocRows, chapterNumbers, manuscriptBookLink, manuscriptPlacementLink } from './book-toc';
+import { manuscriptBookLink, manuscriptPlacementLink } from './book-toc';
+import { hostedOutlineWindowNative } from './hosted-actions';
+import type { HostedOwnerViewer } from './hosted-contract';
+import type { ManuscriptPlacement } from './manuscript-editor-visit';
+import { authorCopy } from './narrata-author-copy';
+import type { chapterDestinations } from './narrata-choice';
+import { choiceCopy } from './narrata-choice-copy';
+import { createDraftSource, type DraftChapter } from './narrata-draft';
+import { PageActions, useTitlePages } from './title-pages';
 import type { BookStructure } from './contract';
 import { hostedBookAnchor } from './hosted-inventory';
 import { manuscriptCopy } from './manuscript-editor-copy';
@@ -68,16 +75,28 @@ export function ManuscriptBookHome({ bookHref, catalogueId, title, locale }: Boo
   );
 }
 
+type ChapterLinks = {
+  viewer: HostedOwnerViewer;
+  current: () => boolean;
+  destinations: ReturnType<typeof chapterDestinations> | undefined;
+  onNumber: (number: number) => void;
+};
+
 export function ManuscriptNavigation({
-  structure,
-  occurrenceId,
+  revision,
+  placement,
   directDocument,
+  viewer,
+  current,
+  destinations,
+  onNumber,
   ...book
-}: BookAddress & {
-  structure?: BookStructure | null | undefined;
-  occurrenceId?: string | undefined;
-  directDocument?: boolean;
-}) {
+}: BookAddress &
+  ChapterLinks & {
+    revision: string | null;
+    placement: ManuscriptPlacement | undefined;
+    directDocument?: boolean;
+  }) {
   const { bookHref, locale } = book;
   const copy = manuscriptCopy[locale];
   return (
@@ -89,7 +108,7 @@ export function ManuscriptNavigation({
           <ListTree aria-hidden className="size-4 shrink-0" />
           {m.studio_book_outline_heading({}, { locale })}
         </ShellPathLink>
-        {(occurrenceId || directDocument) && (
+        {(placement || directDocument) && (
           <>
             <ShellPathLink className={shellNavigationLinkClass} {...manuscriptBookLink(bookHref + '&chapter=drafts')}>
               <Files aria-hidden className="size-4 shrink-0" />
@@ -106,14 +125,26 @@ export function ManuscriptNavigation({
           {m.studio_draft_point_entry({}, { locale })}
         </ShellPathLink>
       </nav>
-      {structure && occurrenceId && (
-        <ChapterNavigation structure={structure} current={occurrenceId} bookHref={bookHref} locale={locale} />
+      {revision && placement && (
+        <ChapterNavigation
+          key={revision}
+          {...book}
+          revision={revision}
+          placement={placement}
+          viewer={viewer}
+          current={current}
+          destinations={destinations}
+          onNumber={onNumber}
+        />
       )}
     </ShellContextNavigation>
   );
 }
 
-export function useRevealChapter(selection: string | undefined, structure: BookStructure | null | undefined) {
+export function useRevealChapter(
+  selection: string | undefined,
+  structure: BookStructure | DraftChapter[] | null | undefined,
+) {
   const contents = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     // A reused Post has no unique location. Do not guess which occurrence the author meant.
@@ -137,55 +168,64 @@ export function useRevealChapter(selection: string | undefined, structure: BookS
   return contents;
 }
 
-const pageSize = 12;
-
-/** Only a complete admitted outline can supply ordinal positions and chapter links. */
+/** The rail can page independently while the author keeps editing the exact placement. */
 function ChapterNavigation({
-  structure,
+  catalogueId,
+  revision,
+  placement,
   current,
+  viewer,
+  onNumber,
+  destinations,
   bookHref,
   locale,
-}: {
-  structure: BookStructure;
-  current: string;
-  bookHref: string;
-  locale: Locale;
-}) {
-  const contents = useRevealChapter(current, structure);
-  const chapters = useMemo(() => {
-    const rows = bookTocRows(structure);
-    const numbers = chapterNumbers(rows);
-    const parts = new Map<string, string>();
-    return rows.flatMap(({ placement, ancestors }) => {
-      const { occurrenceId, target, title } = placement;
-      if (target.kind === 'part') {
-        parts.set(occurrenceId, title);
-        return [];
-      }
-      const path = ancestors.map((id) => parts.get(id)).join(' / ');
-      const number = numbers.get(occurrenceId)!;
-      const editable =
-        'documentId' in target.document &&
-        target.document.catalogueId === structure.catalogueId &&
-        target.document.documentId !== structure.catalogueId;
-      return [{ occurrenceId, title, number, path, editable }];
-    });
-  }, [structure]);
-  const initialPage = Math.floor(chapters.findIndex((chapter) => chapter.occurrenceId === current) / pageSize) + 1;
-  const [page, setPage] = useState(initialPage);
+}: BookAddress & ChapterLinks & { revision: string; placement: ManuscriptPlacement }) {
+  const source = useMemo(
+    () =>
+      createDraftSource(
+        {
+          outline: { catalogueId, revision, native: hostedOutlineWindowNative },
+          viewer,
+          current,
+          locale,
+        },
+        (items) => destinations?.observe(revision, items),
+      ),
+    [catalogueId, revision, viewer, current, locale, destinations],
+  );
+  const pages = useTitlePages(source.page, true, source.observe);
+  const contents = useRevealChapter(placement.occurrenceId, pages.items);
   const [filter, setFilter] = useState('');
   const query = filter.trim().normalize().toLocaleLowerCase(locale);
-  const matches = query
-    ? chapters.filter(
-        ({ number, path, title }) =>
-          String(number) === query || (path + ' ' + title).normalize().toLocaleLowerCase(locale).includes(query),
-      )
-    : chapters;
-  const start = (page - 1) * pageSize;
+  const match = ({ number, path, title }: DraftChapter) =>
+    String(number) === query || (path + ' ' + title).normalize().toLocaleLowerCase(locale).includes(query);
+  const matches = query ? pages.items.filter(match) : pages.items;
+  const selected = pages.items.find((row) => row.occurrenceId === placement.occurrenceId);
+  const currentMatches = placement.title.normalize().toLocaleLowerCase(locale).includes(query);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    const rail = contents.current;
+    if (!rail) return;
+    if (pages.pending) {
+      trigger.current = rail.querySelector<HTMLButtonElement>('button:focus');
+      return;
+    }
+    // Retain the action across search steps. Hand off only when it disappears and focus was lost.
+    const origin = trigger.current;
+    trigger.current = null;
+    const doc = rail.ownerDocument;
+    if (origin && !origin.isConnected && doc.activeElement === doc.body) {
+      const result = rail.querySelector<HTMLElement>('.studio-navigation-row') ?? rail.querySelector('input');
+      result?.focus();
+    }
+  }, [contents, pages.pending]);
+  useLayoutEffect(() => {
+    if (selected) onNumber(selected.number);
+  }, [selected, onNumber]);
   const label = m.studio_book_outline_label({}, { locale });
   return (
     <section ref={contents} className="studio-navigation mt-3 grid min-w-0 gap-2 border-t pt-3" aria-label={label}>
-      {chapters.length > pageSize && (
+      {(pages.more || pages.cursor || pages.items.length > 12 || filter) && (
         <Input
           type="search"
           value={filter}
@@ -193,30 +233,33 @@ function ChapterNavigation({
           placeholder={m.book_chapter_search_open({}, { locale })}
           maxLength={512}
           onChange={(event) => {
+            pages.cancelSearch();
             setFilter(event.target.value);
-            setPage(event.target.value.trim() ? 1 : initialPage);
           }}
         />
       )}
-      <CataloguePageNavigation
-        page={page}
-        pages={Math.ceil(matches.length / pageSize)}
-        labels={{
-          navigation: label,
-          previous: m.search_window_previous({}, { locale }),
-          next: m.search_window_next({}, { locale }),
-          page: (page) => m.library_window_number({ page }, { locale }),
-        }}
-        onPageChange={setPage}
+      <PageActions
+        locale={locale}
+        pages={pages}
+        more={query ? authorCopy[locale].search : label}
+        error={choiceCopy[locale].failed}
+        {...(query ? { match } : {})}
       />
-      {!matches.length && (
+      {!matches.length && !currentMatches && !pages.pending && !pages.error && (
         <p role="status" className="studio-help px-3">
-          {m.search_no_results({}, { locale })}
+          {choiceCopy[locale].noResults}
+        </p>
+      )}
+      {(!selected || !matches.includes(selected)) && (
+        <p aria-current="page" className="px-3 text-sm font-medium wrap-anywhere">
+          {authorCopy[locale].thisChapter} · <bdi>{placement.title}</bdi>
         </p>
       )}
       <SidebarMenu className="studio-navigation-branch">
-        {matches.slice(start, start + pageSize).map(({ occurrenceId, title, number, path, editable }, index) => {
-          const selected = occurrenceId === current;
+        {matches.map(({ occurrenceId, title, number, path, target }, index) => {
+          const selected = occurrenceId === placement.occurrenceId;
+          const editable =
+            'documentId' in target && target.catalogueId === catalogueId && target.documentId !== catalogueId;
           const className =
             'ui-control-lg studio-navigation-row px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-ring';
           const content = (
@@ -229,22 +272,20 @@ function ChapterNavigation({
           );
           return (
             <SidebarMenuItem key={occurrenceId}>
-              {path && (!index || path !== matches[start + index - 1]?.path) && (
+              {path && (!index || path !== matches[index - 1]?.path) && (
                 <p className="px-3 pt-2 text-xs font-semibold wrap-anywhere text-muted-foreground">{path}</p>
               )}
               <div className="studio-navigation-entry" data-current={selected || undefined}>
                 {selected || !editable ? (
                   <span
+                    tabIndex={-1}
                     className={editable ? className : className + ' text-muted-foreground'}
                     aria-current={selected ? 'page' : undefined}
                   >
                     {content}
                   </span>
                 ) : (
-                  <ShellPathLink
-                    className={className}
-                    {...manuscriptPlacementLink(bookHref, occurrenceId, structure.revision)}
-                  >
+                  <ShellPathLink className={className} {...manuscriptPlacementLink(bookHref, occurrenceId, revision)}>
                     {content}
                   </ShellPathLink>
                 )}

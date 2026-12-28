@@ -130,14 +130,14 @@ reads, review-context selection and citation disclosure.
 - `GET /v1/rating-questions?limit=1..20&cursor=<opaque>` returns exactly
   `{ ratingQuestions: RatingQuestion[], next: string | null }`, with default limit 20. Every entry uses the same
   current stored-unit metadata as the point route. This default selection contains only definitions without Realm
-  provenance. UUID identity ascending is the only ordering. The `(realm_id, id)` index
+  provenance. Global entries use ascending UUID order. The partial Global index
   seek consumes at most `limit` entries and probes one unconsumed lookahead; the signed continuation starts after
   the last consumed key. Every page rechecks Global authority before and after reading question rows. Denial preserves the
   point route's `404`; unavailable authority or data reads retain ordinary problem responses, never empty choices.
   The cursor binds the directory operation, limit and native viewer/credential authority, with the existing
   4,096-character cap and 15-minute expiry. Expired or mismatched tokens return `invalid_cursor`.
-  Unknown, repeated and invalid query fields are rejected. There are no text, grain or selected-id filters, totals,
-  votes or population statistics. Clients request each page explicitly.
+  Unknown, repeated and invalid query fields are rejected. Only [explicit Realm selections](questions.md#find-a-question-in-one-realm)
+  accept `grain` and `prefix` to find current captions. Clients request each page explicitly.
   Choices are metadata, not feed membership, candidate eligibility or Source readiness. The cursor retains only
   a position and does not freeze question revisions or hydrate entries. Selected identity can be refreshed through
   the point route; separate requests do not certify a shared snapshot. The existing Home caller consumes the default

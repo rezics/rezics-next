@@ -90,12 +90,34 @@ admits alternatives. A minus in a text expression excludes text. Only the native
 [negative evidence rules](../../../../docs/search/conditions.md) can establish absence.
 Keep other clauses and saved references intact when removing one tag, including on an empty page.
 
-Typing in **Find a tag** only searches for suggestions. A [picked tag](book-tag-draft.tsx) stays
+In **Find a tag**, one character such as 猫 starts a [compact search](header.md#choosing-a-subject)
+after composition ends. **Search all matches** and the page controls keep the same released
+Concept Types. Show a short identifier even for a single namesake on a later page. Keep focus
+in the editor during an explicit page request and reveal its first option above the action row.
+Retry the requested page or return to suggestions. Read the selected Concept's schemes directly.
+**Back to tag results** restores the search term, page and focus on the inspected option. For a
+single scheme, keep its disclosed name beside that result while the page remains open. Read the
+current reference again on selection. Never fetch details for every suggestion to identify namesakes.
+Keep the same short identifier beside the chosen name in the question and staged requirement or exclusion.
+After Apply or a fresh visit, use **Details** next to the selected public tags in **Length & tags**
+to check the exact Concept and scheme for each requirement or exclusion. Show identifiers there only
+for names disclosed to this public search. Keep chips compact. Never retain a result list, search term
+or identifying hint in the address or browser storage to reconstruct a selection.
+
+On phones **Add tag** gives the filter sheet to public tag search and then the decision.
+Keep the staged counts, tags and other filters intact. Hide them and the action row until the reader
+chooses a direction or cancels. Focus the search field on entry, then leave typing undisturbed.
+On selection, keep focus within the decision until **Scheme** is ready. Return to **Add tag**
+after either cancellation or a decision. On desktop keep the fields inline and the review action available.
+
+A [picked tag](book-tag-draft.tsx) stays
 with the current filter draft across surfaces. Until the reader chooses **Require**, **Exclude**
 or **Cancel tag**, submission returns to that choice and preview stays unavailable. A single
 scheme can be selected automatically. Multiple schemes require a choice. The check mark shows
-the direction already in the draft for that exact Concept, scheme and match mode. Changing it
-replaces just that clause. Cancel tag drops only the pending choice. Revert edits restores
+the direction already in the draft for that exact Concept, scheme and match mode when all
+matching direct clauses agree. Changing it replaces those occurrences together at their first
+position. Removal still addresses one occurrence. Retain other schemes, match modes, qualified
+clauses and nested expressions. Cancel tag drops only the pending choice. Revert edits restores
 the submitted search. The [Concept works editor](../features/catalogue/concept-works/conditions.tsx)
 shares the picker and keeps its fixed source Concept separate.
 
@@ -172,8 +194,9 @@ option and allow removal of absent or malformed selections. The definitions rele
 applicability. Do not infer current choices from visible rows.
 
 [Continuation](refinement/facet-continuation.ts) keeps the eight shown properties. A successful
-More replaces the ten-value window. Pending or failed reads retain the accepted values. After
-64 successful continuations for a property offer a restart. Refusal, restart or an outstanding
+More replaces the ten-value window. Pending or failed reads retain the accepted values. Each
+property keeps [recent tokens and a checkpoint](visited-pages.ts) for cycle detection while
+its native cursor can advance. Refusal, restart or an outstanding
 Retry-After blocks native reads from picker, Load, More and Retry alike. Keep local narrowing and
 shown-set changes available. When the delay expires only explicit Retry resumes failed facets
 at their cursor. A new query starts a fresh traversal.
@@ -191,8 +214,10 @@ A later request, external replacement, disablement, unmount or reader focus move
 handoff. Keep the status announcement.
 
 - [Entity selection](condition-entity.ts) extracts only the Subject identity from a recognized site
-  link. Scoped fields require a matching filtered suggestion. For unscoped conditions the exact
-  reader checks visibility and released target types. Each UUID retains its own preparing,
+  link. Keep up to ten quick suggestions and eight rows per explicit page. For an unscoped
+  condition the point reader checks visibility and released target Types. For a resource scope,
+  use the disclosed label to request one filtered Search page and admit only the exact UUID on
+  that page. Another namesake leaves the continuation available. Each UUID retains its own preparing,
   unavailable, withheld or invalid outcome. Retry only unresolved UUIDs. Credential or release
   replacement retires the old labels.
 - [Relation direction](condition-direction.ts) identifies source, property and target. The result

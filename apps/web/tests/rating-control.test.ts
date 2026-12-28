@@ -85,7 +85,10 @@ function fragment(markup: string) {
   return root;
 }
 
-function view(state: RatingControlState, { question = ratingQuestion, pending = false, locale = 'en' } = {}) {
+function view(
+  state: RatingControlState,
+  { question = ratingQuestion, pending = false, locale = 'en', discrete = false } = {},
+) {
   const html = renderToStaticMarkup(
     createElement(RatingControlView, {
       question,
@@ -94,6 +97,7 @@ function view(state: RatingControlState, { question = ratingQuestion, pending = 
       returnTo,
       state,
       pending,
+      discrete,
       failure: null,
       onSet: () => {},
       onClear: () => {},
@@ -166,6 +170,15 @@ test.each([
     }
   },
 );
+
+test('a shared Work question with the standard bounds still displays a literal 17 out of 20', () => {
+  const question = { ...ratingQuestion, id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02' };
+  const { control } = view({ kind: 'ready', units: 17 }, { question, discrete: true });
+  const slider = control.querySelector<HTMLInputElement>('input[type="range"]')!;
+  expect(slider.value).toBe('17');
+  expect(slider.getAttribute('aria-valuetext')).toBe('17 / 20');
+  expect(control.querySelector('[data-slot=rating-control-value]')?.textContent).toBe('17/20');
+});
 
 test('a custom question names its range and keeps its shifted scale in stored units', () => {
   const question = {

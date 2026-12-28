@@ -21,6 +21,8 @@ import type { Locale } from '../paraglide/runtime.js';
 import { HistoryFind } from './history-find';
 import type { HistoryMatch } from './history-search';
 import type { Member, Message, PendingMessage } from './model';
+import type { MessagingReturn } from './window';
+import { MessagingWindowReturn } from './window-return';
 
 export type ChatHistoryCopy = {
   historyLabel: string;
@@ -73,6 +75,7 @@ export type ChatHistoryProps = {
   members?: readonly Member[] | undefined;
   state: 'loading' | 'ready' | 'error' | 'unavailable';
   hasOlder?: boolean | undefined;
+  returns?: MessagingReturn | undefined;
   loadingOlder?: boolean | undefined;
   olderError?: boolean | undefined;
   onLoadOlder?: (() => void) | undefined;
@@ -84,11 +87,34 @@ export type ChatHistoryProps = {
 
 export function ChatHistory(props: ChatHistoryProps) {
   const copy = props.copy ?? chatHistoryCopy(props.locale);
+  const history = useRef<HTMLDivElement>(null);
+  const returning = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    const source = returning.current;
+    if (!source || source.isConnected) return;
+    returning.current = null;
+    if (source.ownerDocument.activeElement === source.ownerDocument.body) {
+      history.current
+        ?.querySelector<HTMLElement>('button:not(:disabled), input[type="search"]')
+        ?.focus({ preventScroll: true });
+    }
+  }, [props.returns]);
   return (
-    <div className="flex min-h-48 min-w-0 flex-1 flex-col">
+    <div ref={history} className="flex min-h-48 min-w-0 flex-1 flex-col">
       {props.state === 'ready' && props.title ? (
         <h2 className="px-4 py-3 text-lg font-semibold wrap-anywhere">{props.title}</h2>
       ) : null}
+      {props.returns && (
+        <div
+          className="flex shrink-0 flex-wrap justify-center gap-1"
+          onClickCapture={({ currentTarget }) => {
+            const active = currentTarget.ownerDocument.activeElement;
+            returning.current = currentTarget.contains(active) ? active : null;
+          }}
+        >
+          <MessagingWindowReturn actions={props.returns} disabled={props.loadingOlder} />
+        </div>
+      )}
       <ChatTimeline key={JSON.stringify([props.viewerAccountId, props.conversationId])} {...props} copy={copy} />
     </div>
   );
@@ -120,7 +146,7 @@ function ChatTimeline(props: TimelineProps) {
       />
     );
   }
-  if (messages.length === 0 && pending.length === 0 && !hasOlder) {
+  if (messages.length === 0 && pending.length === 0 && !hasOlder && !props.returns) {
     return <EmptyState title={copy.emptyHistory} density="compact" />;
   }
   return <LoadedHistory {...props} />;
@@ -138,6 +164,7 @@ function LoadedHistory({
   onReadThrough,
   onRetryMessage,
   pending,
+  returns,
   viewerAccountId,
 }: TimelineProps) {
   const names = useMemo(() => new Map(members?.map((member) => [member.accountId, accountLabel(member)])), [members]);
@@ -149,6 +176,8 @@ function LoadedHistory({
   const olderAction = useRef<HTMLButtonElement>(null);
   const highlight = useRef<HTMLElement>(null);
   const latest = useRef<HTMLDivElement>(null);
+  const away = !!returns;
+  const wasAway = useRef(away);
   const last = messages.findLast((message) => !!message.body);
 
   // Move only this history viewport. Typing, prepending and live updates never request a jump.
@@ -178,6 +207,13 @@ function LoadedHistory({
   useLayoutEffect(() => {
     if (selected) reveal(highlight.current, 'center');
   }, [selected]);
+
+  useLayoutEffect(() => {
+    // A return replaces the whole window, even if the reader was scrolled far from the end.
+    const container = viewport.current;
+    if (wasAway.current && !away && container) container.scrollTop = container.scrollHeight;
+    wasAway.current = away;
+  }, [away]);
 
   return (
     <>
@@ -218,7 +254,7 @@ function LoadedHistory({
           hasOlder={!!hasOlder && !!onLoadOlder}
           selected={selected}
           select={select}
-          latest={last ? () => reveal(latest.current, 'end') : undefined}
+          latest={returns?.latest ?? (last ? () => reveal(latest.current, 'end') : undefined)}
         />
       </div>
       <MessageScrollerProvider autoScroll scrollPreviousItemPeek={0}>
@@ -332,10 +368,12 @@ function LoadedHistory({
               ))}
             </MessageScrollerContent>
           </MessageScrollerViewport>
-          <MessageScrollerButton size="icon" className="ui-touch-target">
-            <ArrowDown aria-hidden="true" />
-            <span className="sr-only">{copy.jumpToLatest}</span>
-          </MessageScrollerButton>
+          {!returns && (
+            <MessageScrollerButton size="icon" className="ui-touch-target">
+              <ArrowDown aria-hidden="true" />
+              <span className="sr-only">{copy.jumpToLatest}</span>
+            </MessageScrollerButton>
+          )}
           {onReadThrough ? <ObserveNewestMessage newest={messages.at(-1)?.id} readThrough={onReadThrough} /> : null}
         </MessageScroller>
       </MessageScrollerProvider>

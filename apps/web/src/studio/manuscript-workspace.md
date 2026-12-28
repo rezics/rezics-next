@@ -176,10 +176,15 @@ author account and use the receipt ID to find the existing entry.
 ## Chapter drafts and the outline
 
 When writing a placed chapter, use the Book sidebar to switch chapters. On a phone, tap the Book title
-to open the same menu. The highlighted number identifies the current placement. For longer outlines,
-search by chapter number, title or part, or choose a page. The numbers stay in reading order even when
-the search narrows the list. **Table of contents** returns to the Book for organization, reused Posts
-and publication. **Edit outline** opens one page at a time, including for Books beyond the full outline limit.
+to open the same menu. The editor opens the requested placement independently of the sidebar. The sidebar
+starts with up to 20 outline entries. It names the current chapter if it falls outside that page and shows
+its number when the list reaches it. Chapter numbers follow reading order, including unavailable chapters.
+
+Filter the current page by chapter number, title or part. Choose **Search later chapters** to check up to
+25 more pages at a time. A page with only part headings or unavailable chapters can have a continuation.
+Return to the first page or a recent page to look earlier. A failed read leaves the draft open.
+**Table of contents** returns to the Book for organization, reused Posts and publication.
+**Edit outline** opens one page at a time, including for Books beyond the full outline limit.
 
 After you replace a chapter version or add a destination, Studio checks the saved outline before showing
 chapter links again. If the links stay hidden, choose **Table of contents** to reopen the current outline.
@@ -247,9 +252,11 @@ The editor still requires the same occurrence and outline revision. No draft cha
 A draft list or new chapter link reopens that destination after its own ownership check.
 
 To change an existing placement, open its chapter from the table of contents. The link identifies
-one occurrence and one outline revision. Studio reads the Book again and verifies both before
-opening the current draft. A changed outline requires a fresh selection. **Open book** returns to
-the current outline. The bounded outline editor also offers direct editing from each placement.
+one occurrence and one outline revision. Studio checks the current owner and revision and reads only
+that placement's metadata before opening the working draft. A resume link must match the requested document.
+A release diagnostic can also name a specific language and field. Studio checks the language before focusing
+the field. A changed outline requires a fresh selection. **Open book** returns to the current outline.
+The bounded outline editor also offers direct editing from each placement.
 
 The editor shows the destination Book and the original placement title while you edit and review the latest working version. It identifies the version
 pinned to that occurrence. **Version history** reads an exact saved version without

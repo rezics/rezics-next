@@ -95,7 +95,12 @@ map omits its cursor. On later pages with a selection,
 **Copy location link** uses that same Subject map address. Back keeps the original filters, camera and
 continuation. Neither operation replays earlier pages. On return, a moved place may be listed again, but the
 new version needs an explicit selection. The page and selected detail use the existing reads, with no lookup
-per namesake. Compare only the current result page and the selected Subject's preview of up to 20 relations.
+per namesake. Compare only the current result page and the selected Subject's current window of up to
+20 relations. Start with the first window. A reader can advance the recorded administrative areas even
+when none of the current relationships names an area. Replace the rows in place, leaving the selected
+location and map results alone. Every step rechecks the viewer, Zone and location version. Keep the
+relation position in this selection only. Retry a failed read at that position or restart an expired visit.
+Keep the exact reference beside a paged choice and in the area heading after selection.
 
 The map and current page share a desktop row. On a phone the map leaves room for the list. Keyboard users
 can skip straight to results. A pin focuses its row.

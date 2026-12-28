@@ -1,6 +1,7 @@
 import { classifySubjectInput } from '../subject/pasted-reference';
 import { ResourceIdentifier } from '../resource-identifier';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { entityPickerDistinction } from '@rezics/ui/entity-picker';
+import { identityPeers, shortenIdentifier, type identifierPreview } from '@rezics/ui/short-identifier';
 import { useLayoutEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
 import { Badge } from '@rezics/ui/shadcn/badge';
@@ -13,7 +14,14 @@ import { CircleDotIcon, MapIcon, MapPinIcon, PlusIcon, RefreshCwIcon } from 'luc
 import { hasAreaBoundary, pointForDirections } from '../features/geography/model';
 import { useGeoAdmission } from '../features/geography/admission';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { AreaPicker, CenterPicker, type AreaMatch, type AreaLookup, type AreaQuery } from './area-picker';
+import {
+  AreaPicker,
+  CenterPicker,
+  type AreaMatch,
+  type AreaOption,
+  type AreaLookup,
+  type AreaQuery,
+} from './area-picker';
 import { createGeoReaderPort, readGeoPlacements } from '../features/geography/transport';
 import { GeoChoice, GeographyLink } from '../geo/controls';
 import { PageHeading } from '../shell/page-heading';
@@ -84,15 +92,19 @@ function AreaIdentity({
   id,
   name,
   peers,
+  preview,
 }: {
   id: string;
   name?: string | undefined;
   peers?: readonly string[] | undefined;
+  preview?: ReturnType<typeof identifierPreview> | undefined;
 }) {
   return (
     <span className="inline-flex max-w-full flex-wrap items-baseline gap-x-2">
       <bdi className="wrap-anywhere">{name || m.geo_subscription_fixed_area()}</bdi>
-      {(!name || peers) && <ResourceIdentifier value={id} peers={peers} label={m.geo_subscription_fixed_area()} />}
+      {(!name || peers || preview) && (
+        <ResourceIdentifier value={id} peers={peers} preview={preview} label={m.geo_subscription_fixed_area()} />
+      )}
     </span>
   );
 }
@@ -196,7 +208,7 @@ function ConditionEditor({
   const id = useId();
   const areaId = draft.kind === 'create' ? draft.area : original?.kind === 'area' ? original.areaSubjectId : undefined;
   const [area, setArea] = useState(areaId ?? '');
-  const [choice, setChoice] = useState<AreaMatch>();
+  const [choice, setChoice] = useState<AreaOption>();
   const [mode, setMode] = useState<'search' | 'selected'>(areaId ? 'selected' : 'search');
   const searching = mode === 'search' && !!query;
   const selected = mode === 'selected';
@@ -307,7 +319,12 @@ function ConditionEditor({
               <MapPinIcon aria-hidden="true" className="mt-1 size-5 shrink-0" />
               <div className="min-w-0">
                 <h3 tabIndex={-1} className="scroll-mt-24 text-lg font-semibold wrap-anywhere">
-                  <AreaIdentity id={area} name={label} peers={areaPeers(area, matches)} />
+                  <AreaIdentity
+                    id={area}
+                    name={label}
+                    peers={areaPeers(area, matches)}
+                    preview={query ? entityPickerDistinction(choice)?.preview : undefined}
+                  />
                 </h3>
               </div>
             </div>

@@ -45,9 +45,9 @@ source, reader, locale, Context, Realm, Type or deliberate spoiler-setting repla
 reveal consent and focus intent. The same retired source cannot revive after an authority transition. A replacement
 source establishes a new observation. Refresh removes the prior reading; continuation removes its release window
 before fetching but retains work facts on transport failure. Withheld readings remove both sections. Failed reads
-retry their exact address and traversal intent; native cursor refusal, a repeated accepted token or 64 accepted windows offers an explicit
-first-window restart instead. Previous explicitly revisits a successful address through the same native request,
-including a cursor already seen on forward traversal; every accepted revisit still counts toward the 64-window fence. An absent next token never supplies a catalogue total. No edit, candidate selection, provider
+retry their exact address and traversal intent. Native cursor refusal or a forward cycle offers an explicit
+first-window restart. Previous rereads a successful address and restores its cycle checkpoint. More can then
+revisit that page's successor. An absent next token never supplies a catalogue total. No edit, candidate selection, provider
 login or private Library action occurs.
 
 ## Playing and getting a game
@@ -105,8 +105,10 @@ exact dependency statements and page cursors. Each selection, successful page re
 selection, or pair return checks each chosen occurrence again on its own inverse page. Only then
 read that holder under the same Context. Match its type and accepted definition digest. If the
 dependency appears in the forward preview, check its target and literal version constraints. If it
-is absent, the relation count must indicate a longer list. The exact inverse occurrence remains
-necessary in both cases. The result carries only a label, requirement, public kind, language,
+is absent, reject a known complete preview. An omitted total or a longer list leaves the
+forward assertion unknown. Keep the exact disclosed inverse occurrence and current holder
+available for comparison without citing that dependency or deciding its version. The result
+carries only a label, requirement, public kind, language,
 package version, visible direct prerequisite preview and their admitted citations. Omit qualified
 scalar claims and leave missing values unknown. Only a current forward assertion can supply the
 selected dependency’s citation. An older inverse source cannot replace a withdrawn citation.
@@ -132,8 +134,9 @@ reads recheck the two inverse pages and two Subjects (2 MiB each). Each comparis
 at 128 KiB. Projection is linear in the bounded input and output, independent of page depth.
 Shortening references compares each colliding name’s targets with one another, at worst quadratic
 in the number of same-name prerequisites within the two bounded previews.
-Keep one list, two projections and at most 64 list addresses with 4,096-character cursors. Failure
-retires the page and permits retry. Repeated addresses and the traversal limit offer a fresh start.
+Keep one list, two projections and eight previous addresses beside the current one. Each holds at most
+one 4,096-character cursor and one [cycle checkpoint](../../../search/visited-pages.ts) of the same size.
+Failure retires the page and permits retry. Forward cycles offer a fresh start.
 Closing discards the mounted selection. The existing game return fragment can carry one distinct
 peer slot and one optional statement address on either holder. It carries statement identity and
 revision without text, language preference or source URLs. A source return reopens the current
@@ -221,8 +224,7 @@ and matches each card's Subject, Type and membership to its ordered admitted row
 missing, withheld and unsupported meanings stay distinct. The comparison Retry explicitly rereads that same native
 page, including its cursor, through the existing window request fence; replacement retires pending results.
 Retrying an accepted page is a revisit: it neither hits the forward cursor-cycle refusal nor pushes Previous again.
-An unaccepted navigation failure keeps its original traversal intent when retried. Every accepted retry still counts
-toward the existing 64-window fence.
+An unaccepted navigation failure keeps its original traversal intent when retried.
 Admission costs O(N + K) for at most 20 memberships and the supplied facts within the comparison's 2 MiB cap, with
 native field limits of 32 statements, 64 qualifiers, 32 references, 64 parts per reference and 64 KiB per field statement.
 It adds no request, hydration or retained response history; membership assertions keep their existing row byte bound.
@@ -237,8 +239,9 @@ refill or write. Release admission uses the existing definition reader's 4 MiB/1
 to 2 MiB, each association to 128 KiB and the page to 20 × 128 KiB + 64 KiB. Oversized responses are unavailable,
 not truncated into a different assertion. Cursors are opaque, at most 4,096 characters and cannot repeat themselves.
 Duplicate or mismatched association identities are refused. Retention is one Subject, one immutable definition
-observation, one 20-row window, at most 63 accepted continuation tokens, eight previous addresses and one pending address, independent of
-catalogue size. Each address retains only the bounded work address and optional 4,096-character cursor, never
+observation, one 20-row window, eight previous addresses and one pending address, independent of
+catalogue size. Each accepted address retains its bounded work address, an optional 4,096-character
+cursor and at most one checkpoint cursor of the same size. Previous and More never retain
 response bodies or harvested row identities. There is one accepted native edition page and one in-flight request.
 Continuation is explicit and replaces the window; an empty native page with a following token still offers More. Counts are not inferred from
 disclosed rows. Browser retention is private to the mounted visit; the server response is private/no-store.

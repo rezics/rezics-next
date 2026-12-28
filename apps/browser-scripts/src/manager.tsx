@@ -54,14 +54,15 @@ const services: ManagerServices = {
     return reply.value;
   },
   requestSites: (origins) => chrome.permissions.request({ origins }),
-  search: (q) =>
+  search: (q, cursor) =>
     read('/api/search/suggestions', {
       q,
       locale: 'en',
-      limit: '8',
+      page: '1',
+      ...(cursor && { cursor }),
       filter: JSON.stringify({ type: { in: ['rezics:PackageRelease'] } }),
     }),
-  inspect: (id) => read('/api/connect/script-release', { id }),
+  inspect: (id, offset) => read('/api/connect/script-release', { id, offset: String(offset) }),
   chooseFile(accept) {
     return new Promise((resolve) => {
       const input = document.createElement('input');

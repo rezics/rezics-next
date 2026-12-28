@@ -73,7 +73,8 @@ export function createMinecraftPlugin(options: MinecraftPluginOptions) {
   const game = new Minecraft(options.dataDir, auth, versions);
   const { packages } = options;
   const mods = {
-    search: (query: string, target: MinecraftModTarget) => packages.modrinth.search(query, target),
+    search: (query: string, target: MinecraftModTarget, cursor?: string) =>
+      packages.modrinth.search(query, target, cursor),
     versions: (projectId: string, target: MinecraftModTarget) => packages.modrinth.list(projectId, target),
     preview: packages.previewModrinth.bind(packages),
     install: packages.installModrinth.bind(packages),

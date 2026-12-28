@@ -1,7 +1,7 @@
 import {
   minecraftLoaderNames,
   type MinecraftLoader,
-  type ModrinthProject,
+  type ModrinthProjectPage,
   type ModrinthVersion,
 } from '@rezics/launcher-contract';
 import * as v from 'valibot';
@@ -30,8 +30,17 @@ const version = v.object({
   files: v.array(file),
   dependencies: v.array(dependency),
 });
+const pageSize = 25;
+// Use the same provider search window as modpacks and resource packs.
+const searchLimit = 10_000;
+const count = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 const matches = v.object({
-  hits: v.array(v.object({ project_id: v.string(), title: v.string(), description: v.string() })),
+  offset: count,
+  total_hits: count,
+  hits: v.pipe(
+    v.array(v.object({ project_id: v.pipe(v.string(), v.minLength(1)), title: v.string(), description: v.string() })),
+    v.maxLength(pageSize),
+  ),
 });
 
 export type ModVersion = v.InferOutput<typeof version>;
@@ -44,10 +53,16 @@ function supports(candidate: ModVersion, target: MinecraftModTarget) {
 export class Modrinth {
   constructor(private readonly requests: ModrinthRequests) {}
 
-  async search(q: string, target: MinecraftModTarget): Promise<ModrinthProject[]> {
+  async search(q: string, target: MinecraftModTarget, cursor?: string): Promise<ModrinthProjectPage> {
+    if (cursor !== undefined && (typeof cursor !== 'string' || !/^(?:0|[1-9][0-9]{0,3})$/u.test(cursor))) {
+      throw new Error('Invalid Modrinth page.');
+    }
+    const offset = Number(cursor ?? 0);
+    const limit = Math.min(pageSize, searchLimit - offset);
     const url = new URL(`${modrinthApi}/search`);
     url.searchParams.set('query', q.trim().slice(0, 160));
-    url.searchParams.set('limit', '25');
+    url.searchParams.set('limit', String(limit));
+    url.searchParams.set('offset', String(offset));
     url.searchParams.set(
       'facets',
       JSON.stringify([
@@ -57,11 +72,22 @@ export class Modrinth {
         ['client_side:required', 'client_side:optional'],
       ]),
     );
-    return v.parse(matches, await this.requests.metadata(url)).hits.map(({ project_id, title, description }) => ({
+    const page = v.parse(matches, await this.requests.metadata(url));
+    if (
+      page.offset !== offset ||
+      page.hits.length > limit ||
+      new Set(page.hits.map((hit) => hit.project_id)).size !== page.hits.length
+    )
+      throw new Error('Modrinth returned unexpected projects for this page.');
+    const items = page.hits.map(({ project_id, title, description }) => ({
       id: project_id,
       title,
       summary: description,
     }));
+    const end = offset + items.length;
+    const more = end < page.total_hits;
+    const nextCursor = more && items.length && end < searchLimit ? String(end) : null;
+    return { items, nextCursor, ...(more && !nextCursor && { truncated: true as const }) };
   }
 
   private async versions(projectId: string, target: MinecraftModTarget, signal?: AbortSignal) {
@@ -74,7 +100,9 @@ export class Modrinth {
   }
 
   async list(projectId: string, target: MinecraftModTarget): Promise<ModrinthVersion[]> {
-    return (await this.versions(projectId, target)).slice(0, 25).map((candidate) => ({
+    // The version endpoint returns one byte-bounded response. Keep its compatible summaries so
+    // channel selection, numeric update comparisons and older builds all use the same evidence.
+    return (await this.versions(projectId, target)).map((candidate) => ({
       id: candidate.id,
       projectId: candidate.project_id,
       version: candidate.version_number,

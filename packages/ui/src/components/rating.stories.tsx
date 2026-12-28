@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useCallback, useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState, type ComponentProps } from 'react';
 import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 import { withSurface } from '../stories/support.tsx';
 import { StarRating } from './star-rating.tsx';
@@ -374,24 +374,69 @@ function RatingInputDemo({
 /** Input examples supply the required summary args but render only the editor. */
 const inputArgs = { headline: aggregate(rezics, empty()), scale, locale: 'en' } as const;
 
-function StarRatingDemo() {
-  const [units, setUnits] = useState<number | null>(17);
+function StarRatingDemo({
+  initial,
+  ...question
+}: Pick<ComponentProps<typeof StarRating>, 'label' | 'scaleLabel' | 'literalScale'> & { initial: number | null }) {
+  const [units, setUnits] = useState(initial);
+  const id = useId();
   return (
-    <StarRating
-      id={useId()}
-      label="Your rating"
-      units={units}
-      locale="en"
-      unrated="Not rated"
-      scaleLabel="0–10 · step 0.5"
-      onChange={setUnits}
-    />
+    <div className="mx-auto max-w-sm space-y-2">
+      <label className="font-medium" htmlFor={id}>
+        {question.label}
+      </label>
+      <StarRating {...question} id={id} units={units} locale="en" unrated="Not rated" onChange={setUnits} />
+    </div>
   );
 }
 
 export const QuarterStars: Story = {
   args: inputArgs,
-  render: () => <StarRatingDemo />,
+  render: () => <StarRatingDemo initial={17} label="Your rating" scaleLabel="0–10 · step 0.5" />,
+};
+
+export const NarrationStars: Story = {
+  args: inputArgs,
+  render: () => (
+    <StarRatingDemo
+      initial={null}
+      label="How distinct are the two narrators?"
+      literalScale={{ min: 0, max: 4, displayStep: 1 }}
+      scaleLabel="0–4 · step 1"
+    />
+  ),
+};
+
+export const SteppedStars: Story = {
+  tags: ['!dev', '!autodocs', 'interaction'],
+  args: inputArgs,
+  render: () => (
+    <StarRatingDemo
+      initial={null}
+      label="How convincing are the characters?"
+      literalScale={{ min: 1, max: 10, displayStep: 3 }}
+      scaleLabel="1–10 · step 3"
+    />
+  ),
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const slider = canvas.getByRole('slider');
+    await expect(slider).toHaveAccessibleDescription('1–10 · step 3');
+    await expect(slider).toHaveAttribute('aria-valuetext', 'Not rated');
+    slider.focus();
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(slider).toHaveValue('1');
+    await userEvent.keyboard('{ArrowRight}');
+    await expect(slider).toHaveValue('4');
+    await userEvent.click(canvas.getByRole('button'));
+    await userEvent.keyboard('5.5{Enter}');
+    await expect(slider).toHaveAttribute('aria-valuetext', '7 / 10');
+    await expect(canvas.getByRole('button')).toHaveFocus();
+    await userEvent.keyboard('{Enter}0');
+    await expect(slider).toHaveValue('1');
+    await userEvent.keyboard('{Escape}');
+    await expect(slider).toHaveValue('7');
+  },
 };
 
 const saved = fn();

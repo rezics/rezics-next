@@ -158,10 +158,10 @@ export function eligibleVerificationSubjects(
 ): VerificationSubject[] {
   if (!release?.types || typeof release.types !== 'object' || Array.isArray(release.types))
     throw new Error('Invalid eligibility metadata');
-  const resolved = new Map<string, Set<string>>();
-  const roots = (type: string, visited = new Set<string>()): Set<string> => {
-    const known = resolved.get(type);
-    if (known) return known;
+  return hits.flatMap((subject) => {
+    // Semantic verifies the catalogue node's exact kind. Inherited types cannot be merged into the account agent.
+    const { type } = subject;
+    if (type !== VERIFICATION_PERSON_TYPE && type !== VERIFICATION_ORGANIZATION_TYPE) return [];
     const definition = Object.hasOwn(release.types, type) ? release.types[type] : undefined;
     if (
       !definition ||
@@ -169,22 +169,10 @@ export function eligibleVerificationSubjects(
       Array.isArray(definition) ||
       (definition.bases !== undefined &&
         (!Array.isArray(definition.bases) ||
-          definition.bases.some((base: unknown) => typeof base !== 'string' || !base))) ||
-      visited.has(type)
+          definition.bases.some((base: unknown) => typeof base !== 'string' || !base)))
     )
       throw new Error('Invalid eligibility metadata');
-    if (type === VERIFICATION_PERSON_TYPE || type === VERIFICATION_ORGANIZATION_TYPE) return new Set([type]);
-    visited.add(type);
-    const result = new Set<string>((definition.bases ?? []).flatMap((base: string) => [...roots(base, visited)]));
-    visited.delete(type);
-    resolved.set(type, result);
-    return result;
-  };
-  return hits.flatMap((subject) => {
     const title = subject.summary?.label?.value ?? Object.values(subject.labels)[0] ?? subject.id;
-    const baseTypes = roots(subject.type);
-    if (baseTypes.has(VERIFICATION_PERSON_TYPE)) return [{ id: subject.id, title, type: copy.person }];
-    if (baseTypes.has(VERIFICATION_ORGANIZATION_TYPE)) return [{ id: subject.id, title, type: copy.organization }];
-    return [];
+    return [{ id: subject.id, title, type: type === VERIFICATION_PERSON_TYPE ? copy.person : copy.organization }];
   });
 }

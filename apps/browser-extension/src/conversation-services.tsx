@@ -3,14 +3,15 @@ import type { readConversations } from '@rezics/conversation-export';
 import type { Job } from './bundle';
 import { download, runJob } from './files';
 import { createDocument } from './google';
-import { listSaved, loadSaved, updateSaved, type RecordItem } from './library-store';
+import { listSaved, loadSaved, searchSaved, updateSaved, type RecordItem } from './library-store';
 import { sendToStudio } from './studio';
 
 export interface ConversationServices {
   listSaved: typeof listSaved;
+  searchSaved: typeof searchSaved;
   loadSaved: typeof loadSaved;
   updateSaved(add: RecordItem[], remove: string[]): Promise<void>;
-  takeSavedId(): string | undefined;
+  takeSavedId(): string | undefined | Promise<string | undefined>;
   selectFiles(input: HTMLInputElement, files?: File[], provider?: 'perplexity'): File[] | undefined;
   readFiles(job: Extract<Job, { type: 'import' }>, signal: AbortSignal): ReturnType<typeof readConversations>;
   bundleFiles(job: Extract<Job, { type: 'bundle' }>, signal: AbortSignal): Promise<Blob>;
@@ -23,6 +24,7 @@ export interface ConversationServices {
 
 const conversations = createContext<ConversationServices>({
   listSaved,
+  searchSaved,
   loadSaved,
   updateSaved,
   takeSavedId() {

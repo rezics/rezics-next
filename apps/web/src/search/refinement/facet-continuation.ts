@@ -1,9 +1,9 @@
-/** Opaque facet cursors already consumed by the current refinement query. */
+import { rememberCursor, seenCursor, type CursorHistory } from '../visited-pages';
+
 export const MAX_CACHED_FACET_PROPERTIES = 8;
-export const MAX_FACET_CONTINUATIONS = 64;
 
 export class FacetContinuationLedger {
-  private readonly consumed = new Map<string, Set<string>>();
+  private readonly consumed = new Map<string, CursorHistory>();
   private readonly retained = new Set<string>();
 
   constructor(readonly queryIdentity: string) {}
@@ -15,11 +15,7 @@ export class FacetContinuationLedger {
   }
 
   has(property: string, cursor: string) {
-    return this.consumed.get(property)?.has(cursor) ?? false;
-  }
-
-  exhausted(property: string) {
-    return (this.consumed.get(property)?.size ?? 0) >= MAX_FACET_CONTINUATIONS;
+    return seenCursor(this.consumed.get(property), cursor);
   }
 
   reset(property: string) {
@@ -35,9 +31,6 @@ export class FacetContinuationLedger {
 
   consume(property: string, cursor: string) {
     if (!this.retained.has(property)) return;
-    const cursors = this.consumed.get(property) ?? new Set<string>();
-    if (cursors.size >= MAX_FACET_CONTINUATIONS && !cursors.has(cursor)) return;
-    cursors.add(cursor);
-    this.consumed.set(property, cursors);
+    this.consumed.set(property, rememberCursor(this.consumed.get(property), cursor));
   }
 }

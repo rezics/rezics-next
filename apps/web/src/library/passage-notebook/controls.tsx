@@ -1,17 +1,23 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { ExpectedReader } from '../../session/expected-reader';
 import { deliverLocalFile } from '../private-export/artifact';
+import { ExportAction } from '../private-export/controls';
 import type { ExportVisit } from '../private-export/visit';
 import type { useArchiveRouteLifetime } from '../recovery-lifetime';
+import {
+  downloadNotebook,
+  PassageNotebookDownloadContext,
+  type NotebookDownloadState,
+  type NotebookDownloadTarget,
+} from './download';
 import {
   passageNotebookBytes,
   passageNotebookRowIdentity,
   passageNotebookSelectionLimit,
-  passageNotebookText,
   readPassageNotebook,
   type PassageNotebook,
   type PassageNotebookResult,
@@ -22,7 +28,7 @@ import type { PassageNotebookRequest } from './server';
 
 type RestoreCommand = PassageNotebookSelection & { key: string; sender?: string; sent: boolean };
 type ArchiveScope = ReturnType<typeof useArchiveRouteLifetime>;
-type Notice = 'invalid' | 'unavailable' | 'downloaded' | 'uncertain';
+type Notice = 'invalid' | 'unavailable' | 'uncertain';
 
 const csrfHeaders = (expected: ExpectedReader) => ({ 'X-CSRF-Token': expected.expectedCredential });
 
@@ -38,8 +44,6 @@ function noticeText(notice: Notice) {
       return m.library_passage_notebook_invalid();
     case 'unavailable':
       return m.library_passage_notebook_unavailable();
-    case 'downloaded':
-      return m.library_export_downloaded();
     case 'uncertain':
       return m.library_passage_notebook_uncertain();
   }
@@ -60,39 +64,77 @@ function resultText(status: PassageNotebookStatus) {
   }
 }
 
+type DownloadAction = { label: string; target: NotebookDownloadTarget };
+
+function downloadView(state: NotebookDownloadState): {
+  notice: string;
+  primary: DownloadAction;
+  secondary?: DownloadAction;
+} {
+  const first = { number: 1, cursor: null };
+  const restart = { label: m.library_export_restart(), target: first };
+  switch (state.kind) {
+    case 'initial':
+      return { notice: '', primary: { label: m.library_passage_notebook_download(), target: first } };
+    case 'stale':
+      return { notice: m.library_passage_notebook_restart(), primary: restart };
+    case 'denied':
+      return { notice: m.library_passage_notebook_unavailable(), primary: restart };
+    case 'unavailable':
+      return {
+        notice: m.library_passage_notebook_unavailable(),
+        primary: { label: m.library_export_retry_save(), target: state.read },
+      };
+    case 'save-failed':
+      return {
+        notice: m.library_export_save_failed(),
+        primary: { label: m.library_export_retry_save(), target: state.part },
+      };
+    case 'offered': {
+      const { number, count, nextCursor } = state.part;
+      const again = { label: m.library_passage_notebook_retry({ number }), target: state.part };
+      if (nextCursor === null)
+        return {
+          notice: count ? m.library_passage_notebook_last({ number, count }) : m.library_passage_notebook_empty(),
+          primary: again,
+          secondary: restart,
+        };
+      return {
+        notice: m.library_passage_notebook_part({ number, count }),
+        primary: {
+          label: m.library_passage_notebook_next({ number: number + 1 }),
+          target: { number: number + 1, cursor: nextCursor },
+        },
+        secondary: again,
+      };
+    }
+  }
+}
+
 export function PassageNotebookDownload({ visit }: { visit: ExportVisit }) {
+  const port = useContext(PassageNotebookDownloadContext);
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [state, setState] = useState<NotebookDownloadState>({ kind: 'initial' });
+  const { notice, primary, secondary } = downloadView(state);
 
-  async function download() {
+  async function download(target: NotebookDownloadTarget) {
     if (inFlight.current || !visit.current()) return;
     inFlight.current = true;
-    setNotice(null);
     setBusy(true);
     try {
-      const result = await requestNotebook(
-        {
-          kind: 'download',
-          expectedReader: visit.subject,
-          expectedCredential: visit.csrfToken,
+      const next = await downloadNotebook(
+        visit,
+        target,
+        port ?? {
+          async read(data, current, signal) {
+            const result = await requestNotebook(data, current, signal);
+            return result.kind === 'invalid' || result.kind === 'results' ? { kind: 'unavailable' as const } : result;
+          },
+          deliver: deliverLocalFile,
         },
-        visit.current,
-        visit.controller.signal,
       );
-      if (!visit.current()) return;
-      if (result.kind !== 'download') {
-        setNotice('unavailable');
-        return;
-      }
-      deliverLocalFile({
-        bytes: new TextEncoder().encode(passageNotebookText(result.notebook)),
-        filename: 'rezics-passage-notebook.json',
-        mediaType: 'application/json',
-      });
-      setNotice('downloaded');
-    } catch {
-      if (visit.current()) setNotice('unavailable');
+      if (visit.current()) setState(next);
     } finally {
       inFlight.current = false;
       if (visit.current()) setBusy(false);
@@ -102,12 +144,31 @@ export function PassageNotebookDownload({ visit }: { visit: ExportVisit }) {
   return (
     <details className="space-y-3 border-t border-border pt-3">
       <LibraryDisclosureSummary className="w-fit">{m.library_passage_notebook_title()}</LibraryDisclosureSummary>
-      <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={() => void download()}>
-        {m.library_passage_notebook_download()}
-      </Button>
-      <p role="status" className="empty:hidden">
-        {notice ? noticeText(notice) : ''}
+      <p role="status" className="text-sm empty:hidden">
+        {notice}
       </p>
+      <div className="flex flex-wrap gap-2" aria-busy={busy}>
+        <ExportAction
+          type="button"
+          variant="outline"
+          disabled={busy}
+          focusableWhenDisabled
+          onClick={() => void download(primary.target)}
+        >
+          {primary.label}
+        </ExportAction>
+        {secondary ? (
+          <ExportAction
+            type="button"
+            variant="ghost"
+            disabled={busy}
+            focusableWhenDisabled
+            onClick={() => void download(secondary.target)}
+          >
+            {secondary.label}
+          </ExportAction>
+        ) : null}
+      </div>
     </details>
   );
 }

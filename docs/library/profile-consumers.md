@@ -43,12 +43,12 @@ Kernel resolves the Subject’s exact compiled type and the active immutable rel
 required. Callers cannot choose a pin. The Definitions release contains the shared vocabulary, so a fact needs
 only the profile reference and its own values.
 
-| Stored fact | Identity and accepted meaning |
-| --- | --- |
-| Entry | One state per account and Subject. A new accepted state records its own pin. State history preserves both sides of each change, with an absent before-pin only on creation. A clear records a separate sequence without a state. |
-| Retained entry | Deletion preserves the original state, pin, incarnation, values and timestamps. Undo restores that same observation if its slot is free and the deletion remains eligible. |
-| Progress session | Each session keeps its accepted mode, unit and pin. Changes and sparse unit IDs belong to that session. Updates check both original meaning and current admission. |
-| Copy | Each holding has its own ID, explicit kind, status and original profile reference. Separate pins track kind and status. Deleted rows retain all three through Undo. |
+| Stored fact      | Identity and accepted meaning                                                                                                                                                                                                    |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Entry            | One state per account and Subject. A new accepted state records its own pin. State history preserves both sides of each change, with an absent before-pin only on creation. A clear records a separate sequence without a state. |
+| Retained entry   | Deletion preserves the original state, pin, incarnation, values and timestamps. Undo restores that same observation if its slot is free and the deletion remains eligible.                                                       |
+| Progress session | Each session keeps its accepted mode, unit and pin. Changes and sparse unit IDs belong to that session. Updates check both original meaning and current admission.                                                               |
+| Copy             | Each holding has its own ID, explicit kind, status and original profile reference. Separate pins track kind and status. Deleted rows retain all three through Undo.                                                              |
 
 For historical meaning, load exactly `releaseDigest`, verify that
 `types[acceptingType].library.profileId` matches the stored ID, and look up the descriptor in
@@ -326,11 +326,18 @@ attaches independent series and volume profiles. Fixture releases used by focuse
 (chapter scalar, physical/digital) and `manga.volume` (page scalar, physical/digital).
 
 The visit loader is `loadConfiguredLibraryVisit`. Component set **C** is one local profile/capability resolve plus
-three native reads: addressed entry, one progress-session page and one copies page (`CONFIGURED_VISIT_COMPONENTS`,
+three native reads covering the addressed entry, one active-session discovery page for this Subject and one copies page (`CONFIGURED_VISIT_COMPONENTS`,
 `CONFIGURED_VISIT_NATIVE_CALLS` = 3). **F** is `admittedFieldCount` of the descriptor. **L** is
 `LIBRARY_PAGE_LIMIT` (100). **B** is the copies cursor cap 2048 (`CONFIGURED_PAGE_CURSOR_BYTE_CAP`); copy notes
 remain 1,000 characters and locators 256. Work is O(F + L + B) and independent of the owner's other entries,
-copies or history N. An edit touches one addressed native entity with one command and one readback. History
+copies or history N. A page of 20 active sessions can match the configured unit on a primary or independent
+measure. If no measure matches and a cursor remains, the reader explicitly checks the next page. Only a terminal
+miss offers Start. A stale discovery cursor requires a fresh check from the beginning. A matching session keeps
+its exact ID and revision even when recording is unavailable. Discovery reports the reader's permission to open
+or edit the session separately from support for the unit. A read-only match shows the recorded amount without
+offering write controls or reporting a unit error. Recording can invalidate the discovery cursor.
+Read back the selected session by ID. A missing or retired point read must restart discovery before offering Start.
+An edit touches one addressed native entity with one command and one readback. History
 disclosure loads one bounded change page for the selected session. If a producer has no bounded page, the control
 stays unavailable. Focused growth in `apps/web/tests/configured-library-controls.test.tsx` runs owner populations
 32, 256 and 2,048 through this loader and asserts fixed native call counts and page-bounded retained bytes.

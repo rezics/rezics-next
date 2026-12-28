@@ -1,8 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { advanceCheckpoint, type CursorCheckpoint } from '../../../../search/visited-pages';
 import type { GameReaderAddress, GameReaderRead, GameReaderReady, GameReaderTransport } from '../model';
 
 type Intent = 'next' | 'previous' | 'start' | 'section' | 'retry';
 type Request = { address: GameReaderAddress; intent: Intent };
+type Position = { address: GameReaderAddress; checkpoint: CursorCheckpoint | undefined };
+
+function position(address: GameReaderAddress, previous?: Position): Position {
+  return { address, checkpoint: address.cursor ? advanceCheckpoint(previous?.checkpoint, address.cursor) : undefined };
+}
 
 /** Only addresses survive a successful replacement; no former response or row is retained. */
 export function useEditionWindow(input: {
@@ -25,10 +31,8 @@ export function useEditionWindow(input: {
   const flight = useRef(false);
   const turn = useRef(0);
   const pending = useRef<Request>({ address, intent: initial?.ok && initial.editionFailure ? 'section' : 'start' });
-  const accepted = useRef<GameReaderAddress | undefined>(initial?.ok && !initial.editionFailure ? address : undefined);
-  const history = useRef<GameReaderAddress[]>([]);
-  const cursors = useRef(new Set<string>());
-  const successes = useRef(initial?.ok && !initial.editionFailure ? 1 : 0);
+  const accepted = useRef<Position | undefined>(undefined);
+  const history = useRef<Position[]>([]);
 
   const read = async (request: Request) => {
     if (!mounted.current || !current() || flight.current) return false;
@@ -47,8 +51,11 @@ export function useEditionWindow(input: {
     );
     setFailure(undefined);
     if (
-      intent !== 'start' &&
-      (successes.current >= 64 || (intent === 'next' && target.cursor && cursors.current.has(target.cursor)))
+      intent === 'next' &&
+      target.cursor &&
+      (target.cursor === accepted.current?.address.cursor ||
+        target.cursor === accepted.current?.checkpoint?.anchor ||
+        history.current.some((item) => item.address.cursor === target.cursor))
     ) {
       flight.current = false;
       setBusy(false);
@@ -73,16 +80,15 @@ export function useEditionWindow(input: {
     ) {
       if (intent === 'start') {
         history.current = [];
-        cursors.current.clear();
-        successes.current = 0;
+        accepted.current = position(target);
       } else if (intent === 'previous') {
-        history.current.pop();
+        accepted.current = history.current.pop();
       } else if (intent === 'next' && accepted.current) {
         history.current = [...history.current, accepted.current].slice(-8);
+        accepted.current = position(target, accepted.current);
+      } else if (intent !== 'retry') {
+        accepted.current = position(target);
       }
-      successes.current++;
-      if (target.cursor) cursors.current.add(target.cursor);
-      accepted.current = target;
       setPage(result);
       setRevision((value) => value + 1);
       // Equal payloads also replace the observation of the selected row and spoiler gates.
@@ -92,7 +98,6 @@ export function useEditionWindow(input: {
         setPage(undefined);
         history.current = [];
         accepted.current = undefined;
-        cursors.current.clear();
       }
       setFailure(result.ok ? { ok: false, reason: 'withheld' } : result);
     }
@@ -105,12 +110,12 @@ export function useEditionWindow(input: {
         address: input.returnCursor ? { ...address, cursor: input.returnCursor } : address,
         intent: 'start',
       });
+    else if (initial.ok && !initial.editionFailure) accepted.current = position(address);
     return () => {
       mounted.current = false;
       flight.current = false;
       turn.current++;
       history.current = [];
-      cursors.current.clear();
       accepted.current = undefined;
     };
   }, []);
@@ -120,11 +125,11 @@ export function useEditionWindow(input: {
     busy,
     revision,
     requested,
-    previous: history.current.at(-1),
+    previous: history.current.at(-1)?.address,
     start: () => read({ address, intent: 'start' }),
     next: (cursor: string) => read({ address: { ...address, cursor }, intent: 'next' }),
     back: () => {
-      const target = history.current.at(-1);
+      const target = history.current.at(-1)?.address;
       return target ? read({ address: target, intent: 'previous' }) : Promise.resolve(false);
     },
     retry: () =>
@@ -132,7 +137,7 @@ export function useEditionWindow(input: {
         ...pending.current,
         // An accepted page can still have unavailable comparison facts. Revisit it without
         // treating its already accepted cursor as forward traversal or pushing history again.
-        intent: accepted.current === pending.current.address ? 'retry' : pending.current.intent,
+        intent: accepted.current?.address === pending.current.address ? 'retry' : pending.current.intent,
       }),
   };
 }

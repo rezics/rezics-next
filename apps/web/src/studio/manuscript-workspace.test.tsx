@@ -1,6 +1,6 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fromPlainText } from '@rezics/document';
 import { installPostReadingDom } from '../../tests/post-reading-dom';
 import { historicalReaderSource } from '../threads/historical-reader-provenance';
@@ -8,10 +8,10 @@ import type { HostedOwnedBook } from './hosted-contract';
 import type { ManuscriptView } from './manuscript-contract';
 
 const dom = installPostReadingDom();
-const { getByRole, waitFor } = await import('@testing-library/dom');
+const { fireEvent, getByRole, waitFor } = await import('@testing-library/dom');
 const { mountAuthoringFixture, setAuthoringFixtureLocale } = await import('../../tests/helpers/authoring-mount');
 const { manuscriptNative } = await import('./manuscript-actions');
-const { ManuscriptBookTools, ManuscriptOutlineEditor } = await import('./manuscript-workspace');
+const { ManuscriptBookTools } = await import('./manuscript-workspace');
 afterAll(() => dom.restore());
 
 const id = (n: number) => '00000000-0000-8000-8000-' + String(n).padStart(12, '0');
@@ -156,55 +156,116 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
   }
 });
 
-test('a chapter link binds the exact occurrence and refuses a newer outline before opening any text', async () => {
+test('a chapter link verifies its exact pin beyond the replacement limit, independently of the sidebar', async () => {
   setAuthoringFixtureLocale('en');
+  const { default: StudioVisit } = await import('../routes/-studio-visit');
+  const { hostedBookNative, hostedOutlineWindowNative } = await import('./hosted-actions');
+  const location = await import('./hosted-draft-point-location');
   const client = new QueryClient();
-  client.setQueryData(['session'], { state: 'signed-in', subject: viewer.accountId, csrfToken: 'session-fixture' });
-  const source = historicalReaderSource(client);
+  const csrfToken = 'session-fixture';
+  client.setQueryData(['session'], { state: 'signed-in', subject: viewer.accountId, csrfToken });
+  const occurrenceId = id(521);
+  const revisionId = owner.item.headRevisionId;
   const read = spyOn(manuscriptNative, 'readDocument').mockResolvedValue({ ok: true, value: head });
-  const structure = {
-    catalogueId,
-    revision: owner.item.headRevisionId,
-    canOrganize: true,
-    limits: { maxDepth: 16, maxPlacements: 512 },
-    placements: [head, prior].map((document, index) => ({
-      occurrenceId: id(20 + index),
-      parentOccurrenceId: null,
-      title: 'Same title',
-      target: { kind: 'chapter' as const, document },
-    })),
-  };
-  const open = (revision: string) =>
+  const whole = spyOn(hostedBookNative, 'read').mockRejectedValue(new Error('Too large for replacement'));
+  const refresh = spyOn(hostedBookNative, 'readOwn').mockResolvedValue({ ok: true, value: owner });
+  const pin = {
+    occurrenceId,
+    parentId: null,
+    position: 520,
+    availability: 'available',
+    kind: 'chapter',
+    target: { catalogueId, documentId: prior.documentId, revisionId: prior.revisionId, sha256: prior.sha256 },
+    title: 'Same title',
+  } as const;
+  const point = spyOn(location, 'readDraftPointLocation').mockResolvedValue(pin);
+  const page = spyOn(hostedOutlineWindowNative, 'readOutlineWindow').mockImplementation(async ({ cursor }) => {
+    const start = Number(cursor);
+    const items = Array.from({ length: Math.min(20, 521 - start) }, (_, index) => {
+      const position = start + index;
+      if (position === pin.position) return pin;
+      const address = { occurrenceId: id(1000 + position), parentId: null, position };
+      if (position === 1) return { ...pin, ...address };
+      return { ...address, kind: 'chapter', availability: 'unavailable' } as const;
+    });
+    const nextCursor = start + items.length < 521 ? String(start + items.length) : null;
+    return {
+      ok: true,
+      value: { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null, items, nextCursor },
+    };
+  });
+  const open = (outlineRevision: string, manuscript: string) =>
     mountAuthoringFixture(
-      <ManuscriptOutlineEditor
-        owner={owner}
-        structure={structure}
-        current={() => true}
-        occurrenceId={id(21)}
-        revision={revision}
-        bookHref="/studio"
-        source={source}
-        csrfToken="session-fixture"
-        locale="en"
-      />,
+      <QueryClientProvider client={client}>
+        <StudioVisit
+          owner={owner}
+          accountId={viewer.accountId}
+          csrfToken={csrfToken}
+          locale="en"
+          search={{
+            catalogueId,
+            ownerAccount: viewer.accountId,
+            ownerEpoch: String(viewer.authnEpoch),
+            manuscript,
+            chapter: occurrenceId,
+            outlineRevision,
+          }}
+        />
+      </QueryClientProvider>,
     );
   try {
-    const stale = await open(id(30));
-    try {
-      expect(getByRole(stale.host, 'alert').textContent).toContain('outline changed');
-      expect(read).not.toHaveBeenCalled();
-    } finally {
-      await stale.close();
+    for (const [revision, document] of [
+      [id(30), head.documentId],
+      [revisionId, id(31)],
+    ] as const) {
+      const stale = await open(revision, document);
+      try {
+        await waitFor(() => expect(getByRole(stale.host, 'alert').textContent).toContain('outline changed'));
+        expect(read).not.toHaveBeenCalled();
+      } finally {
+        await stale.close();
+      }
     }
-    const exact = await open(structure.revision);
+    const exact = await open(revisionId, head.documentId);
     try {
       await waitFor(() => getByRole(exact.host, 'button', { name: 'Review outline change' }));
-      expect(read.mock.calls[0]?.[0]).toMatchObject({ expectedViewer: viewer, catalogueId, documentId: head.documentId });
+      expect(point.mock.calls.at(-1)?.[0]?.data).toEqual({
+        catalogueId,
+        revisionId,
+        occurrenceId,
+        expectedViewer: viewer,
+      });
+      expect(read.mock.calls[0]?.[0]).toMatchObject({
+        expectedViewer: viewer,
+        catalogueId,
+        documentId: head.documentId,
+      });
       expect(exact.host.textContent).toContain('Pinned version: ' + prior.revisionId);
+      expect(whole).not.toHaveBeenCalled();
+      expect(page.mock.calls.map(([request]) => request.cursor)).toEqual([null]);
+
+      const readsBeforeSearch = read.mock.calls.length;
+      const search = getByRole(exact.host, 'searchbox');
+      await act(async () => {
+        fireEvent.change(search, { target: { value: '521' } });
+      });
+      const later = getByRole(exact.host, 'button', { name: 'Search later chapters' });
+      later.focus();
+      await act(async () => later.click());
+      expect(document.activeElement).toBe(later);
+      expect(exact.host.textContent).toContain('This chapter · Same title');
+      await act(async () => later.click());
+      expect(document.activeElement?.getAttribute('aria-current')).toBe('page');
+      expect(document.activeElement?.textContent).toMatch(/521\s*Same title/);
+      expect(read).toHaveBeenCalledTimes(readsBeforeSearch);
     } finally {
       await exact.close();
     }
   } finally {
+    point.mockRestore();
+    refresh.mockRestore();
+    whole.mockRestore();
+    page.mockRestore();
     read.mockRestore();
     client.clear();
   }

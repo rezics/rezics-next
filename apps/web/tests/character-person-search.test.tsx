@@ -9,7 +9,7 @@ import {
 } from '../src/search/character-person-selection/model';
 import {
   ConditionEntityLookupError,
-  searchConditionEntities,
+  conditionEntityPicker,
   resolveConditionEntityLabels,
 } from '../src/search/condition-entity';
 import {
@@ -208,12 +208,12 @@ test('a released work and labelled role become exact operands and a current type
     });
   }) as typeof fetch;
   const signal = new AbortController().signal;
-  const works = await searchConditionEntities('同名', metadata.workTargets, context, signal);
+  const works = await conditionEntityPicker(metadata.workTargets, context)('同名', signal);
   expect(works.map((item) => item.id)).toEqual([work, secondWork]);
   expect(works[0]!.title).toContain('同名作品');
   expect(works[0]!.title).toContain('著者: 作者');
   expect(works[1]!.typeLabel).toBe('ビジュアルノベル');
-  const roles = await searchConditionEntities('主', metadata.roleTargets.people, context, signal);
+  const roles = await conditionEntityPicker(metadata.roleTargets.people, context)('主', signal);
   expect(roles.map((item) => item.id)).toEqual([role, roleTwin]);
   expect(roles[0]!.title).toContain('主角');
   expect(roles[0]!.title).not.toContain(role);
@@ -308,7 +308,7 @@ test('shared operands keep exact identities through renamed or missing labels; a
       complete = resolve;
     })) as typeof fetch;
   const controller = new AbortController();
-  const pending = searchConditionEntities('同', ['schema:Book'], context, controller.signal);
+  const pending = conditionEntityPicker(['schema:Book'], context)('同', controller.signal);
   controller.abort();
   complete(Response.json({ subjects: [], types: {}, as_of: '2026-11-04T00:00:00.000Z' }));
   await expect(pending).rejects.toThrow();
@@ -318,14 +318,14 @@ test('shared operands keep exact identities through renamed or missing labels; a
     return Response.json({ code: 'forbidden' }, { status: 403 });
   }) as typeof fetch;
   await expect(
-    searchConditionEntities('同', ['schema:Book'], context, new AbortController().signal),
+    conditionEntityPicker(['schema:Book'], context)('同', new AbortController().signal),
   ).rejects.toMatchObject({ failure: 'credentials' });
   expect(reads).toBe(1); // No anonymous or Global fallback.
   globalThis.fetch = (async () => Response.json({ code: 'semantic_not_ready' }, { status: 503 })) as typeof fetch;
   await expect(
-    searchConditionEntities('同', ['schema:Book'], context, new AbortController().signal),
+    conditionEntityPicker(['schema:Book'], context)('同', new AbortController().signal),
   ).rejects.toMatchObject({ failure: 'preparing' });
   await expect(
-    searchConditionEntities('同', ['schema:Book'], { ...context, available: false }, new AbortController().signal),
+    conditionEntityPicker(['schema:Book'], { ...context, available: false })('同', new AbortController().signal),
   ).rejects.toBeInstanceOf(ConditionEntityLookupError);
 });

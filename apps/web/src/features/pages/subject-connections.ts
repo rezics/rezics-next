@@ -34,6 +34,8 @@ export type ConnectionAddress = {
   viewer?: string | undefined;
   context?: string | undefined;
   release?: string | undefined;
+  /** The stored Subject can predate the active vocabulary used by the native stream. */
+  subjectVersion?: { release: string; revision: number } | undefined;
   selection?: Partial<Record<ConnectionGroup, ConnectionSelection>> | undefined;
   only?: ConnectionGroup | undefined;
   graph?: { properties: string[]; depth: 1 | 2; direction?: 'out' } | undefined;
@@ -213,6 +215,12 @@ export async function readConnectionVisit(
     if (!reading) return { ok: false, status: 503 };
     if (first.page.subject !== address.id || reading.subject.id !== address.id) return { ok: false, status: 409 };
     if (address.context !== undefined && address.context !== reading.subject.context) return { ok: false, status: 409 };
+    if (
+      address.subjectVersion &&
+      (address.subjectVersion.release !== reading.subject.release ||
+        address.subjectVersion.revision !== reading.subject.revision)
+    )
+      return { ok: false, status: 409 };
     work.calls += 2;
     const release = await releaseRead(client, undefined, authorization ? { authorization } : {});
     if (address.release !== undefined && address.release !== release.digest) return { ok: false, status: 409 };

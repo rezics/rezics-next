@@ -1,18 +1,17 @@
 import { useLocation } from '@tanstack/react-router';
-import { ChoiceField } from '@rezics/ui/choice-field';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useRetryWait } from '../../../kernel/use-retry-wait';
 import { m } from '../../../paraglide/messages.js';
-import { voteDisplayNumber, type RatingQuestion } from '../../../ratings/question-contract';
-import { meaningExcerpt } from '../../../ratings/question-presentation';
+import { voteDisplayNumber } from '../../../ratings/question-contract';
 import { useSession } from '../../../session/query';
-import { ReviewPageControls, useReviewPage } from '../../../threads/review-page';
-import { readReviewRatingChoices } from '../../../threads/review-vote-read';
-import { readReleaseQuestions } from '../../pages/release-question-options';
+import {
+  ReleaseQuestionChoices,
+  type ReleaseChoice as Choice,
+  type ReadReleasePage,
+} from '../../pages/release-question-choices';
 import { admitPopulationEnvelope } from '../../pages/population-envelope-admission';
 import { placedReviewsHref } from '../../pages/subject-community-navigation';
 import { ratingCounts } from '../../pages/rating-counts';
@@ -24,7 +23,6 @@ import { WorkRatingDistribution, workRatingBands } from '../../pages/work-rating
 type Edition = { id: string; title: string; label: string; reviewsHref: string | undefined };
 type Pair = { editions: Edition[]; locale: string; realm?: string | undefined };
 type Visit = Pair & { viewer: string; credential: string };
-type Choice = RatingQuestion & { name: string; cursor: string | null };
 
 export function EditionRatings({ pageReader, ...props }: Pair & { pageReader: string | null }) {
   const session = useSession();
@@ -39,7 +37,7 @@ export function EditionRatings({ pageReader, ...props }: Pair & { pageReader: st
     return null;
   return (
     <RatingDisclosure
-      key={JSON.stringify([entry, session.subject])}
+      key={JSON.stringify([entry, session.subject, session.csrfToken, props.locale, props.realm])}
       {...props}
       viewer={session.subject}
       credential={session.csrfToken}
@@ -83,118 +81,26 @@ function RatingDisclosure(props: Visit) {
 type SourcesProps = Visit & { withdraw: () => void };
 
 function Sources(props: SourcesProps) {
-  const [selection, select] = useState('');
-  const realms = useReviewPage(
-    !props.realm,
-    useCallback(
-      (cursor: string | null, signal: AbortSignal) =>
-        readReviewRatingChoices({
-          data: { source: 'realms', ...(cursor ? { cursor } : {}) },
-          signal,
-        }),
-      [],
-    ),
-  );
-  const rows = realms.failed || realms.pending ? [] : (realms.page?.rows ?? []);
-  const realm = props.realm ?? rows.find((row) => row.id === selection)?.id;
-  const peers = identityPeers(
-    rows,
-    (row) => row.id,
-    (row) => [row.label],
-  );
   return (
     <div className="grid min-w-0 gap-x-4 gap-y-3 px-1 pb-3 sm:grid-cols-[1fr_2fr]">
-      {!props.realm && (
-        <div className="min-w-0 space-y-2">
-          {rows.length ? (
-            <ChoiceField
-              wrap
-              label={m.review_rating_source()}
-              value={realm ?? ''}
-              onValueChange={select}
-              items={[
-                { value: '', label: m.checkin_realm_choose() },
-                ...rows.map(({ id, label }) => ({
-                  value: id,
-                  label: peers.has(id) ? label + ' · ' + shortenIdentifier(id, peers.get(id)) : label,
-                })),
-              ]}
-            />
-          ) : (
-            !realms.pending && !realms.failed && <p role="status">{m.release_rating_no_realms()}</p>
-          )}
-          <ReviewPageControls {...realms} label={m.review_rating_source()} />
-        </div>
-      )}
-      {realm && <Questions key={realm} {...props} fixed={!!props.realm} realm={realm} />}
+      <ReleaseQuestionChoices
+        viewer={props.viewer}
+        credential={props.credential}
+        locale={props.locale}
+        realm={props.realm}
+      >
+        {(question, realm, read) => (
+          <Comparison key={question.id} {...props} realm={realm} question={question} read={read} />
+        )}
+      </ReleaseQuestionChoices>
     </div>
   );
 }
 
-type SelectedRealm = SourcesProps & { realm: string };
-
-function Questions(props: SelectedRealm & { fixed: boolean }) {
-  const { viewer, credential, realm } = props;
-  const [selected, select] = useState('');
-  const read = useCallback(
-    async (cursor: string | null, signal: AbortSignal) => {
-      const page = await readReleaseQuestions({
-        data: { expectedReader: viewer, expectedCredential: credential, realmId: realm, cursor },
-        headers: { 'X-CSRF-Token': credential },
-        signal,
-      });
-      return { rows: page.rows.map((question) => ({ ...question, cursor, name: page.name })), next: page.next };
-    },
-    [viewer, credential, realm],
-  );
-  const directory = useReviewPage(true, read);
-  const rows = directory.failed || directory.pending ? [] : (directory.page?.rows ?? []);
-  const choice = rows.find(({ id }) => id === selected);
-  const peers = identityPeers(
-    rows,
-    (row) => row.id,
-    (row) => [row.label, meaningExcerpt(row.meaning!)],
-  );
-  return (
-    <>
-      <div className={props.fixed ? 'col-span-full min-w-0 space-y-2' : 'min-w-0 space-y-2'}>
-        {props.fixed && !choice && rows[0] && <p>{m.work_rating_members({ name: rows[0].name })}</p>}
-        {rows.length ? (
-          <ChoiceField
-            wrap
-            label={m.home_question_label()}
-            value={choice?.id ?? ''}
-            onValueChange={select}
-            className="[&_.option-meaning]:hidden"
-            items={[
-              { value: '', label: m.release_rating_choose() },
-              ...rows.map(({ id, label, meaning }) => ({
-                value: id,
-                label: (
-                  <span>
-                    {label}
-                    {peers.has(id) && ' · ' + shortenIdentifier(id, peers.get(id))}
-                    <span className="option-meaning block text-sm text-muted-foreground">
-                      {meaningExcerpt(meaning!)}
-                    </span>
-                  </span>
-                ),
-              })),
-            ]}
-          />
-        ) : (
-          !directory.pending && !directory.failed && <p role="status">{m.release_rating_no_questions()}</p>
-        )}
-        <ReviewPageControls {...directory} label={m.home_question_label()} />
-      </div>
-      {choice && <Comparison key={choice.id} {...props} question={choice} read={read} />}
-    </>
-  );
-}
-
-type ComparisonProps = SelectedRealm & {
+type ComparisonProps = SourcesProps & {
+  realm: string;
   question: Choice;
-  read: (cursor: string | null, signal: AbortSignal) => Promise<{ rows: Choice[] }>;
+  read: ReadReleasePage;
 };
 
 function Comparison(props: ComparisonProps) {

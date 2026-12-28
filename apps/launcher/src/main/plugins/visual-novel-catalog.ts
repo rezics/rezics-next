@@ -25,15 +25,16 @@ export function visualNovelCatalogDesktop(core: VisualNovelCatalogApi) {
     readVisualNovelCatalog: (instance: unknown) => core.readVisualNovelCatalog(text(instance, 120)),
     saveVisualNovelCatalog: (instance: unknown, value: unknown, revision: unknown) =>
       core.saveVisualNovelCatalog(text(instance, 120), catalogDetails(value), text(revision, 64)),
-    async searchVisualNovelCatalog(input: unknown, request: unknown) {
+    async searchVisualNovelCatalog(input: unknown, request: unknown, page: unknown = 1) {
       const query = text(input, 120);
       const id = text(request, 64);
+      if (typeof page !== 'number' || !Number.isSafeInteger(page) || page < 1) throw new Error('Invalid VNDB page.');
       if (active?.id === id) throw new Error('This search is already in progress.');
       active?.controller.abort();
       const controller = new AbortController();
       active = { id, controller };
       try {
-        const results = await core.searchVisualNovelCatalog(query, controller.signal);
+        const results = await core.searchVisualNovelCatalog(query, controller.signal, page);
         controller.signal.throwIfAborted();
         return results;
       } finally {

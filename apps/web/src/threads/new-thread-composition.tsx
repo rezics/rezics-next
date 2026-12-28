@@ -442,7 +442,9 @@ function NewThreadEditor({
     <ReviewRatingSelection
       key={searchScope}
       expectedReader={lifetime.accountId}
+      credential={lifetime.csrfToken}
       subjectId={subjectId}
+      subjectType={presetSubject === subjectId ? presetSubjectType : undefined}
       {...(board.realmId ? { realmId: board.realmId } : {})}
       themes={
         <ReviewThemePicker

@@ -682,6 +682,7 @@ export function SearchPage({
   const conditionDraftOwner = JSON.stringify([stateKey, session, data?.conditionMetadata?.digest]);
   const bookDraftOwner = `${conditionDraftOwner}-${revertVersion}`;
   const tagDraft = useBookTagDraft(bookDraftOwner);
+  const { dismissSearch: dismissTagSearch } = tagDraft;
   const retainedConditionOwner = useRef(conditionDraftOwner);
   if (retainedConditionOwner.current !== conditionDraftOwner) {
     retainedConditionOwner.current = conditionDraftOwner;
@@ -1227,9 +1228,10 @@ export function SearchPage({
       document,
       ...(surfaceRoot ? { surfaceRoot } : {}),
     });
+    dismissTagSearch();
     setFilterSurface(undefined);
     filterFocus.schedule(id, owner);
-  }, [filterFocus]);
+  }, [dismissTagSearch, filterFocus]);
   useEffect(() => {
     if (filterSurface === 'desktop') filterFocus.restoreOpen(latestStateKey.current, 'desktop');
     if (!filterSurface) return;
@@ -1315,6 +1317,7 @@ export function SearchPage({
   const outlet = useRegisterHeaderSearchFilters(hasFilterPanel && !localEditor, filterRegion);
   const mountedPanel = standalone ? outlet : null;
   const editor = localEditor ?? mountedPanel?.editor;
+  const editingBookTag = !editor && filterSurface === 'mobile' && showBookTags && tagDraft.active;
   const submitLabel = tagDraft.pending
     ? m.search_book_finish_tag({ tag: tagDraft.pending.name }, options)
     : editor
@@ -1504,9 +1507,9 @@ export function SearchPage({
       event.preventDefault();
       return;
     }
-    if (tagDraft.pending) {
+    if (editingBookTag || tagDraft.pending) {
       event.preventDefault();
-      if (!composition.isComposing()) tagDraft.review();
+      if (tagDraft.pending && !composition.isComposing()) tagDraft.review();
       return;
     }
     if (collectionBlocked || editingResource || composition.isComposing() || (editor && !editor.validate())) {
@@ -2358,14 +2361,14 @@ export function SearchPage({
     </>
   );
   const filterContents = (surface: 'desktop' | 'mobile') => (
-    <div className="min-w-0 space-y-4 pt-2">
+    <div className={cn('min-w-0 space-y-4 pt-2', editingBookTag && 'min-h-[calc(85dvh-10rem)]')}>
       <input type="hidden" name="q" value={editor?.query ?? query} />
       {committedState.sort && <input type="hidden" name="sort" value={committedState.sort} />}
       {committedState.geo && <input type="hidden" name="geo" value={JSON.stringify(committedState.geo)} />}
       {committedState.ratingPopulation && (
         <input type="hidden" name={RATING_POPULATION_FIELD} value={committedState.ratingPopulation} />
       )}
-      {!editor && (compactBooks || assets) && composer ? (
+      {!editingBookTag && !editor && (compactBooks || assets) && composer ? (
         <Button
           type="button"
           variant="link"
@@ -2381,7 +2384,7 @@ export function SearchPage({
           <bdi className="min-w-0 wrap-anywhere">{query || m.search_book_switch({}, options)}</bdi>
         </Button>
       ) : (
-        !editor && query && <bdi className="block font-medium wrap-anywhere lg:hidden">{query}</bdi>
+        !editingBookTag && !editor && query && <bdi className="block font-medium wrap-anywhere lg:hidden">{query}</bdi>
       )}
       {!compact && constraints.length > 0 && (
         <details className="min-w-0 border-t border-border pt-3 lg:hidden">
@@ -2432,6 +2435,7 @@ export function SearchPage({
           key={bookDraftOwner}
           counts={counts}
           tags={showBookTags}
+          tagOnly={editingBookTag}
           tagDraft={tagDraft}
           ranges={committedState.ranges}
           drafts={rangeDraftState}
@@ -2457,6 +2461,7 @@ export function SearchPage({
       )}
       {!showBookTags && tagDraft.pending && <PendingBookTag draft={tagDraft} locale={options.locale} />}
       <MoreFilters
+        hidden={editingBookTag}
         compact={compact}
         options={options}
         reveal={
@@ -2470,7 +2475,7 @@ export function SearchPage({
       {Object.entries(draftRanges).map(([property, range]) => (
         <input key={property} type="hidden" name={`r.${property}`} value={JSON.stringify(range)} />
       ))}
-      {draft.attempted && invalidRanges.length > 0 && (
+      {!editingBookTag && draft.attempted && invalidRanges.length > 0 && (
         <div role="alert" tabIndex={-1} data-search-range-error className="text-sm text-destructive">
           <p>{m.refinement_invalid_range({}, options)}</p>
           <ul>
@@ -2490,14 +2495,15 @@ export function SearchPage({
         role="group"
         aria-label={submitLabel}
         className={cn(
-          'sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-border/60 bg-background py-3',
+          'sticky bottom-0 z-10 flex-wrap items-center gap-2 border-t border-border/60 bg-background py-3',
+          editingBookTag ? 'hidden' : 'flex',
           (surface === 'mobile' || editor) && 'pb-[max(1rem,env(safe-area-inset-bottom))]',
           !standalone && !editor && !compact && 'lg:static',
         )}
       >
         <Button
           type="submit"
-          disabled={(collectionBlocked || editingResource) && !tagDraft.pending}
+          disabled={editingBookTag || ((collectionBlocked || editingResource) && !tagDraft.pending)}
           formNoValidate={!!tagDraft.pending}
           variant={tagDraft.pending ? 'link' : 'default'}
           className={cn(
@@ -2625,12 +2631,12 @@ export function SearchPage({
       {!editor && filterSurface === 'mobile' && (
         <BottomSheet
           open
-          className="scroll-pb-20 pb-0!"
+          className={editingBookTag ? 'scroll-pb-0' : 'scroll-pb-20 pb-0!'}
           onOpenChange={(open) => {
             if (!open) closeFilters();
           }}
           closeLabel={m.search_close_filters({}, options)}
-          title={m.search_filters({}, options)}
+          title={editingBookTag ? m.search_book_tags({}, options) : m.search_filters({}, options)}
         >
           <form
             key={stateKey}

@@ -26,6 +26,18 @@ const cartographyRole = bookId(35);
 const letteringRole = bookId(36);
 export const bookTranslator = { id: bookId(7), label: 'Mara Chen' };
 export const bookRealm = bookId(8);
+export const readingGroupNames = ['The Tide Archive reading group', 'Night Ferry Book Club', 'Harbour Translators', 'Mapmakers’ Circle'];
+export const bookGroupTotal = 10_000;
+export const numberedClub = (index: number) => ({
+  id: index === 1 ? bookRealm : bookId(100_000 + index),
+  title: readingGroupNames[index - 1] ?? 'Northlight Reading Club ' + String(index).padStart(5, '0'),
+  address: index === 1 ? 'tide-archive' : 'northlight-' + String(index).padStart(5, '0'),
+});
+export function bookGroupIndex(id: string) {
+  if (id === bookRealm) return 1;
+  const index = Number(id.slice(-12)) - 100_000;
+  return index > 1 && index <= bookGroupTotal && numberedClub(index).id === id ? index : 0;
+}
 export const bookContext = bookId(9);
 export const bookSparse = { id: bookId(10), label: 'A Map Still Unfolding' };
 export const bookShort = { id: bookId(12), label: 'The Night Crossing' };

@@ -84,8 +84,10 @@ pages to clear code and changes already running there.
 ## Check a community release
 
 Where public [package releases](../creation/distribution.md) are available, search
-**Community** by title or exact release ID. Only the query or ID goes to REZICS,
-without your session cookies. Follow the publisher's link to get the file. Select
+**Community** by title or paste the release link or exact ID. Use **Next releases** to browse more
+matches. **Review file evidence** opens one release. **Next locations** shows more sources and
+**Back to results** returns to the same match. Scripts sends the query or ID and page position
+to REZICS without your session cookies. Follow the publisher's link to get the file. Select
 it on the same result to check its version and contents against the recorded
 release. A match identifies the file. Review the source before installing it.
 
