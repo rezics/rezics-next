@@ -138,7 +138,8 @@ return. No study file changes.
 In **Choose cards**, select questions across pages and publications and choose
 **Save selection**. Give the set a distinct name. **Save set** keeps those exact
 cards for this account in this browser. Closing Study, reloading and returning
-tomorrow keep the set. Clearing site data loses it. Transfer files omit sets.
+tomorrow keep the set. Clearing site data loses it. Use a [separate file](#transfer-a-saved-set)
+to carry a set to another browser.
 
 - Open **Saved sets** and choose a name to replace the current picks. Review the
   selected questions and publication references. Today's due count includes
@@ -231,6 +232,47 @@ scans at most two sets of 256 cards. Download and preview
 each recheck the stored version. Each also makes one first-page directory read
 for current admission, as does commit. No file bytes are uploaded. Checking one
 source uses the existing inspection path. [Transfer comparison](../../../../../docs/research/product-visits/deckmove.md)
+
+## Transfer a saved set
+
+From **Transfer cards**, choose **Transfer a saved set**. This moves one
+selection between your own browsers. It does not sync later edits.
+
+1. In the first browser, find the set by name and check the member count.
+   **Download set** saves `rezics-study-set.json`. Keep it private. Anyone who
+   opens it can read your account ID, set name, bookmark references and every
+   word typed into the member questions. Removed members contribute only a count.
+   A set with no remaining members has nothing to download.
+2. In the other browser, sign in to the same account. If you need the underlying
+   cards, [transfer cards](#transfer-cards) separately first. Then open
+   **Transfer a saved set** and preview the set file.
+3. Compare the references and questions. Matching requires the same catalogue,
+   publication revision, bookmark ID and exact question text. Progress may
+   differ. Recreating the same question at the same key also matches because
+   cards have no separate creation ID.
+4. A missing key or changed question cannot be selected. For a changed question,
+   compare the file and local wording. To recover the original, use **Transfer
+   cards** to review the card file, then reopen the set file. Replacing a card
+   there also replaces progress and removes it from existing sets. Leave the
+   replacement unchecked to keep your local card.
+5. Check the members you want, give the copy an unused name and choose
+   **Create set**. Only checked matches enter this new set. It starts with no
+   removed members. Existing sets, cards, dates, holds and history stay intact.
+   Study opens your selection with the usual **Grade due** and **Practice all**
+   choices. A match says nothing about current access to the passage.
+
+The [separate file](study-set-file.ts) is unencrypted UTF-8 JSON, up to 1 MiB.
+Its closed format has `format` equal to `https://rezics.com/formats/study-set`,
+`version` 1, `sourceAccountId`, `name`, `retired` and 1–256 unique `members`
+with only `target` and `prompt`. Members plus removed count cannot exceed 256.
+It carries no passages or schedules. The account check prevents mistakes with
+intact files. It cannot authenticate the contents. Download, preview and save
+each recheck directory admission and the deck version. A stale preview requires
+a reload. The [preview](study-set-transfer.tsx) compares against at most 256
+local cards and shows six rows per page, with differences first. Each visible
+reference compares at most 512 bookmark keys across both lists. Saving uses
+the [same limits and local transaction](#saved-sets) as a manual selection.
+[Why transfer the grouping separately?](../../../../../docs/research/product-visits/settransfer.md)
 
 ## Boundaries and work
 
