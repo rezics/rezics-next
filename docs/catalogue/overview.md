@@ -250,7 +250,7 @@ and the tool. Evidence counts use the displayed facts and their presentable refe
 do not verify the statements. Keep absent details out of the public projection.
 
 One visit has at most 12 ordered citations. A reader may use one record at different locations.
-Opening, undoing removal and preparing output each require at most 12 fresh overview reads,
+Opening, applying a merge, undoing and preparing output each cost at most 12 fresh overview reads,
 one per distinct ID, with at most two in flight. Each follows normal descriptor admission,
 skips editing advice and returns at most 32 KiB of projected data. No related-item fan-out.
 The first extra citation requires another list. All exports use the same checked preview,
@@ -390,6 +390,22 @@ both sides and the full IDs. Neither the review nor its download authorizes expo
 Two 32 KiB files bound the work to 24 passages, at most 144 comparisons for exact
 matches and small per-ID scans. No catalogue reads, manuscript access or saved
 comparison state.
+
+#### Combine an open bibliography and a project
+
+[Add from project](../products/knowledge/cite.md#add-passages-from-another-project)
+checks the selected project's public IDs and previews it against the live list.
+[Plan the result](../../apps/web/src/features/catalogue/cite/merge.ts) by exact
+Subject ID and location. Existing occurrences keep their order, revisions,
+review flags and numbering preference. Append selected new locations in file
+order. A [byline decision](../research/product-visits/citeconflict.md) affects
+every occurrence of the same ID. Require an explicit choice when incoming names
+differ. A file without local authors cannot erase an existing byline.
+
+Each input holds at most 12 citations. Reject a result over 12 before applying
+any change. Recheck the combined list on application and on export. Keep one
+in-memory undo until the next list edit and recheck it on restore. Cancellation
+never imports private fields. A public withdrawal still invalidates cached facts.
 
 #### Citation manager exchange
 
