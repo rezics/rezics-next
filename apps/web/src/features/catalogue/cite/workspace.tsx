@@ -40,6 +40,8 @@ export function CiteWorkspace({
   const [draft, setDraft] = useState<Draft>();
   const [choosing, setChoosing] = useState(false);
   const [output, setOutput] = useState<'text' | ExportReturn | false>(false);
+  // Start a new preview even if the entire recheck finishes in one React batch.
+  const [check, setCheck] = useState(0);
   const [numbered, setNumbered] = useState(false);
   const [task, setTask] = useState<Task>();
   const [notice, setNotice] = useState('');
@@ -213,6 +215,7 @@ export function CiteWorkspace({
         setFocus(action === 'merge' ? 'listStart' : 'list');
       } else if (action === 'merge' || action === 'undo') setFocus('listStart');
       else if (action !== 'restore') {
+        setCheck((previous) => previous + 1);
         setOutput(action === 'preview' ? 'text' : action);
         setFocus('output');
       } else setFocus('list');
@@ -352,6 +355,7 @@ export function CiteWorkspace({
             </div>
           ) : output ? (
             <Output
+              key={check}
               rows={rows}
               locale={locale}
               origin={origin}
