@@ -31,7 +31,9 @@ covers the cache, baseline and failure modes.
 ## Workspace imports
 
 Run `bun scripts/workspace-imports.ts` to report each undeclared package once
-per importing file. Exit 1 means at least one finding. Check the manifest
+per importing file. The same walk flags workspace `src/` code absent from the
+[architecture roots](../../docs/architecture/README.md#changing-a-boundary). Register the
+production directory or its entry points with the owner. Exit 1 indicates findings. Check the manifest
 of the importing workspace, including for generated declaration files. Root
 `scripts/`, `specs/` and `tools/` use the root manifest. Dependencies, dev
 dependencies, peers and optional dependencies all count. Astro supplies

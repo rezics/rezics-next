@@ -74,7 +74,7 @@ test('only exact stored applied removal evidence enters the typed page, with ori
   };
   const first = await page();
   expect(first.outcomes[0]?.deletion).toEqual(evidence.deletion);
-  expect(Value.Check(bulkOutcomePageSchema, { outcomes: first.outcomes, next: null })).toBe(true);
+  expect(Value.Check(bulkOutcomePageSchema(), { outcomes: first.outcomes, next: null })).toBe(true);
   expect(Object.keys(first.outcomes[0]!).sort()).toEqual(
     ['ordinal', 'subjectId', 'memberId', 'state', 'reason', 'resultingMemberId', 'deletion', 'memberDeletion'].sort(),
   );

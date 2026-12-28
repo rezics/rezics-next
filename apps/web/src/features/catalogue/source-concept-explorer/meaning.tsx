@@ -4,11 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { m } from '../../../paraglide/messages.js';
 import type { ConceptMeaning, ConceptMeaningReader, ConceptMeaningRequest } from './index';
-
-const readMeaning: ConceptMeaningReader = async (data) => {
-  const { readConceptMeaning } = await import('./actions');
-  return readConceptMeaning({ data });
-};
+import { readMeaning } from './read-meaning';
 
 /** Keep the originating ballot mounted, including when a read fails or the reader closes it early. */
 export function ConceptMeaningDialog({

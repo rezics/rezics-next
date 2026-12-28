@@ -409,8 +409,9 @@ restore action. A failed check refreshes up to four active readings and clears p
 
 ### Keep projects on this device
 
-In **Projects on this device**, choose **Save as project** to name the comparison
-in front of you, or **New blank project** to start a separate investigation. Guests
+Open **My projects** when signed in or **Projects on this device** as a guest.
+Choose **Save as project** to name the comparison in front of you, or
+**New blank project** to start a separate investigation. Guests
 can write a claim, assess sources and record reasons and a conclusion inside a
 local project. Notebook, report and private working file permissions still apply.
 [Compare two estimates and start a second investigation](../../../../docs/research/product-visits/researchprojects.md).
@@ -439,11 +440,10 @@ data deletes them and forgets this browser’s sync choice.
 
 ### Return on another device
 
-Sign in to the same account in each trusted browser. Under **Research projects**,
-choose **Sync with account** and review the choice before **Enable sync**. This
-combines the account’s named projects here and on the service. Later edits
-and deletions follow automatically. Guest projects and unnamed comparisons
-stay out. Wait for **Synced** before changing devices. In **My projects**, check
+Sign in to the same account in each trusted browser. Named projects sync by
+default, including your writing, exact links, edits and deletions. Guest projects
+and unnamed comparisons stay out. Use **Research projects** to pause or resume on
+this device. **My projects** stays available while paused. Wait for **Synced** before changing devices. In **My projects**, check
 the short IDs if you chose the same name for two projects on different devices.
 
 If you lose the connection, finish your edits and check for **Saved on this

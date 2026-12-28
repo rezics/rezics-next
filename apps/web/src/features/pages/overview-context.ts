@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
 import { createContext, useContext } from 'react';
 import type { OverviewValue } from './overview';
 import { subjectViewHref } from '../../subject/load-subject';
@@ -32,4 +33,17 @@ export function viewHref(value: OverviewValue, view: string, property?: string):
   const realm = value.realm ?? (value.context?.population.kind === 'realm' ? value.context.population.id : undefined);
   if (!href || !realm) return href;
   return `${href}${href.includes('?') ? '&' : '?'}realm=${encodeURIComponent(realm)}`;
+}
+
+/** The page representation a continuation must retain while extending one native stream. */
+export type PageRepresentation = {
+  context: string;
+  population: 'global' | 'realm';
+  populationId?: string;
+};
+
+export function pageRepresentation(context?: SelectedContext): PageRepresentation {
+  if (context?.population.kind === 'realm')
+    return { context: context.id, population: 'realm', populationId: context.population.id };
+  return { context: context?.id ?? PAGE_GLOBAL_CONTEXT, population: 'global' };
 }

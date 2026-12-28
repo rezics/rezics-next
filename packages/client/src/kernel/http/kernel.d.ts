@@ -220,12 +220,30 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               };
             };
           };
+          "sync-heads": {
+            "get": { // application_data.sync_heads
+              body: unknown;
+              headers: unknown;
+              params: { accountId: string; };
+              query: object;
+              response: {
+                200: { writable: boolean; items: { area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study'; generation: number; sequence: string; }[]; };
+                400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'platform_closed'> | ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'>;
+                409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+              };
+              error: never;
+            };
+          };
           "sync": {
             ":area": {
               "get": { // application_data.sync_read
                 body: unknown;
                 headers: unknown;
-                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study'; };
+                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'connect-library' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study' | 'workspace-library'; };
                 query: { cursor?: string; };
                 response: {
                   200: { items: { id: string; revision: number; value: string | null; }[]; cursor: string; hasMore: boolean; generation: number; writable: boolean; };
@@ -241,7 +259,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               "put": { // application_data.sync_write
                 body: { operation: 'save'; generation: number; changes: { id: string; expectedRevision: number; value: string | null; }[]; } | { operation: 'clear'; cursor: string; };
                 headers: { "idempotency-key": string; };
-                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study'; };
+                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'connect-library' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study' | 'workspace-library'; };
                 query: unknown;
                 response: {
                   200: { generation: number; };

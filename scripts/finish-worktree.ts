@@ -9,6 +9,7 @@ import {
   defaultLeases,
   type DirectoryLease,
 } from './directory-lease.ts';
+import { MANIFEST_PATH, productionOwnership } from './architecture-map.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
 
@@ -435,15 +436,45 @@ function finishWorktree(name: string, retirementOnly: boolean) {
   // when other tasks have already moved dev or left edits in the primary checkout.
   if (publishedChange) {
     const { base, tip } = publishedChange;
+    const added: string[] = [];
+    const removed: string[] = [];
     try {
-      const removed = git(root, 'diff', '--no-renames', '--name-only', '-z', '--diff-filter=D', base, tip, '--');
-      const stale = acceptanceReferences(root, removed.split('\0'), { commit: tip, env });
+      const fields = git(
+        root,
+        'diff',
+        '--no-renames',
+        '--name-status',
+        '-z',
+        '--diff-filter=AD',
+        base,
+        tip,
+        '--',
+      ).split('\0');
+      for (let i = 0; i + 1 < fields.length; i += 2) {
+        if (fields[i] === 'A') added.push(fields[i + 1]!);
+        if (fields[i] === 'D') removed.push(fields[i + 1]!);
+      }
+      const stale = acceptanceReferences(root, removed, { commit: tip, env });
       for (const { source, inventory, line } of stale.slice(0, 8)) {
         console.warn(`Review ${inventory}:${line} — still cites removed ${source}`);
       }
       if (stale.length > 8) console.warn(`${stale.length - 8} more references. Use bun run guide --path <old-path>.`);
     } catch {
       console.warn('Could not locate references to removed files. Publication and retirement succeeded.');
+    }
+    if (added.length) {
+      try {
+        const manifest = JSON.parse(git(root, 'show', tip + ':' + MANIFEST_PATH));
+        let issues = 0;
+        for (const file of added) {
+          const issue = productionOwnership(manifest, file)?.issue;
+          if (!issue) continue;
+          if (++issues <= 8) console.warn(`Review ${MANIFEST_PATH} for ${file} — ${issue}`);
+        }
+        if (issues > 8) console.warn(`${issues - 8} more ownership issues. Use bun run guide --path <new-path>.`);
+      } catch {
+        console.warn('Could not resolve new production file owners. Publication and retirement succeeded.');
+      }
     }
   }
 }

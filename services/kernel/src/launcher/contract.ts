@@ -2,6 +2,7 @@ import { maxArtifactMirrors } from '@rezics/distribution/artifacts';
 import type { ExtensionRelease } from '@rezics/launcher-contract/registry';
 import { t } from 'elysia';
 import type { Static, TSchema } from 'typebox';
+import { memoizedValue } from '../memoized.ts';
 import { MAX_TOKEN_LENGTH } from '../tokens/seal.ts';
 
 const closed = { additionalProperties: false } as const;
@@ -57,26 +58,12 @@ const artifactFields = {
   url: t.String({ minLength: 9, maxLength: 2048, pattern: `^https://[^\\u0000-\\u0020\\u007f]+${end}` }),
   ...artifactIdentityFields,
 };
-const downloadFields = {
-  ...artifactFields,
-  mirrors: t.Optional(t.Array(artifactFields.url, { minItems: 1, maxItems: maxArtifactMirrors, uniqueItems: true })),
-};
 const nativeBuildFields = {
   platform: t.Union([t.Literal('linux'), t.Literal('win32')]),
   arch: t.Union([t.Literal('x64'), t.Literal('arm64')]),
 };
 const releaseFields = { packageId, id: releaseId, version };
 export const releaseReference = t.Object({ packageId, releaseId }, closed);
-const addonRelease = t.Object(
-  {
-    ...releaseFields,
-    compatibility,
-    artifact: t.Object(downloadFields, closed),
-    requires: t.Array(releaseReference, { maxItems: LAUNCHER_REQUIRED_RELEASE_LIMIT }),
-  },
-  closed,
-);
-
 const nativeGameLicenses = [
   'Apache-2.0',
   'BSD-2-Clause',
@@ -88,33 +75,6 @@ const nativeGameLicenses = [
   'MPL-2.0',
 ] as const;
 const githubRepository = `^https://github[.]com/[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?/(?![.]{1,2}${end})(?![^/]*[.]git${end})[A-Za-z0-9_.-]{1,100}${end}`;
-const nativeGameRelease = t.Object(
-  {
-    ...releaseFields,
-    compatibility: t.Object({ kind: t.Literal('native-game') }, closed),
-    requires: t.Tuple([]),
-    provenance: t.Object(
-      {
-        repository: t.String({ pattern: githubRepository }),
-        commit: t.String({ pattern: `^[a-f0-9]{40}${end}` }),
-        license: t.Enum(nativeGameLicenses),
-      },
-      closed,
-    ),
-    artifacts: t.Array(
-      t.Object(
-        {
-          ...downloadFields,
-          ...nativeBuildFields,
-        },
-        closed,
-      ),
-      { minItems: 1, maxItems: 4 },
-    ),
-  },
-  closed,
-);
-
 const githubId = t.Integer({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER });
 const extensionArtifact = t.Object(
   {
@@ -240,15 +200,6 @@ export const reportResolution = t.Object(
   { decision: t.Union([t.Literal('withdrawn'), t.Literal('revoked'), t.Literal('dismissed')]) },
   closed,
 );
-export const catalogueRelease = t.Union([addonRelease, nativeGameRelease, catalogueExtension]);
-export const publishedRelease = t.Object(
-  {
-    package: t.Object({ ...packageFields, kind: t.Union([...standardKinds]) }, closed),
-    release: t.Union([addonRelease, nativeGameRelease]),
-  },
-  closed,
-);
-
 const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
 export const packageQuery = t.Object(
   { kind: packageKind, q: t.Optional(t.String({ maxLength: 160, pattern: printable })), cursor },
@@ -257,11 +208,6 @@ export const packageQuery = t.Object(
 export const releaseQuery = t.Object({ cursor }, closed);
 
 const handoffReferenceFields = { packageId, releaseId, subjectId };
-const ticket = t.String({
-  minLength: 45,
-  maxLength: MAX_TOKEN_LENGTH,
-  pattern: `^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]{43}${end}`,
-});
 const handoffSelectionFields = {
   version,
   artifacts: t.Array(t.Object({ ...nativeBuildFields, ...artifactIdentityFields }, closed), {
@@ -270,13 +216,73 @@ const handoffSelectionFields = {
   }),
 };
 export const handoffCreateInput = t.Object({ subjectId, version }, closed);
-export const handoffTicket = t.Object({ ticket }, closed);
-export const handoffResolveInput = t.Object({ ...handoffReferenceFields, ticket }, closed);
 export const handoffSelection = t.Object(handoffSelectionFields, closed);
 export const handoffProof = t.Object(
   { ...handoffReferenceFields, ...handoffSelectionFields, expiresAt: t.Integer({ minimum: 1 }) },
   closed,
 );
+
+export function launcherRouteSchemas() {
+  return memoizedValue(launcherRouteSchemas, () => {
+    const downloadFields = {
+      ...artifactFields,
+      mirrors: t.Optional(
+        t.Array(artifactFields.url, { minItems: 1, maxItems: maxArtifactMirrors, uniqueItems: true }),
+      ),
+    };
+    const addonRelease = t.Object(
+      {
+        ...releaseFields,
+        compatibility,
+        artifact: t.Object(downloadFields, closed),
+        requires: t.Array(releaseReference, { maxItems: LAUNCHER_REQUIRED_RELEASE_LIMIT }),
+      },
+      closed,
+    );
+    const nativeGameRelease = t.Object(
+      {
+        ...releaseFields,
+        compatibility: t.Object({ kind: t.Literal('native-game') }, closed),
+        requires: t.Tuple([]),
+        provenance: t.Object(
+          {
+            repository: t.String({ pattern: githubRepository }),
+            commit: t.String({ pattern: `^[a-f0-9]{40}${end}` }),
+            license: t.Enum(nativeGameLicenses),
+          },
+          closed,
+        ),
+        artifacts: t.Array(
+          t.Object(
+            {
+              ...downloadFields,
+              ...nativeBuildFields,
+            },
+            closed,
+          ),
+          { minItems: 1, maxItems: 4 },
+        ),
+      },
+      closed,
+    );
+    const catalogueRelease = t.Union([addonRelease, nativeGameRelease, catalogueExtension]);
+    const publishedRelease = t.Object(
+      {
+        package: t.Object({ ...packageFields, kind: t.Union([...standardKinds]) }, closed),
+        release: t.Union([addonRelease, nativeGameRelease]),
+      },
+      closed,
+    );
+    const ticket = t.String({
+      minLength: 45,
+      maxLength: MAX_TOKEN_LENGTH,
+      pattern: `^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]{43}${end}`,
+    });
+    const handoffTicket = t.Object({ ticket }, closed);
+    const handoffResolveInput = t.Object({ ...handoffReferenceFields, ticket }, closed);
+    return { catalogueRelease, nativeGameRelease, publishedRelease, handoffTicket, handoffResolveInput };
+  });
+}
 
 export function cataloguePage<T extends TSchema>(item: T) {
   return t.Object(
@@ -285,10 +291,11 @@ export function cataloguePage<T extends TSchema>(item: T) {
   );
 }
 
+type LauncherRouteSchemas = ReturnType<typeof launcherRouteSchemas>;
 export type LauncherPackage = Static<typeof cataloguePackage>;
-export type LauncherRelease = Static<typeof catalogueRelease>;
-export type NativeGameRelease = Static<typeof nativeGameRelease>;
+export type LauncherRelease = Static<LauncherRouteSchemas['catalogueRelease']>;
+export type NativeGameRelease = Static<LauncherRouteSchemas['nativeGameRelease']>;
 export type LauncherReleaseReference = Static<typeof releaseReference>;
-export type PublishLauncherRelease = Static<typeof publishedRelease>;
+export type PublishLauncherRelease = Static<LauncherRouteSchemas['publishedRelease']>;
 export type LauncherHandoffProof = Static<typeof handoffProof>;
-export type LauncherHandoffResolveInput = Static<typeof handoffResolveInput>;
+export type LauncherHandoffResolveInput = Static<LauncherRouteSchemas['handoffResolveInput']>;

@@ -1,7 +1,7 @@
 import { SyncRace, type Journal, type SyncAdapter } from './types';
 
-export const scope = ({ owner, area }: Pick<SyncAdapter, 'owner' | 'area'>) =>
-  'rezics:account-sync:' + owner + ':' + area;
+export const scope = ({ owner, area, site }: Pick<SyncAdapter, 'owner' | 'area' | 'site'>) =>
+  'rezics:account-sync:' + owner + ':' + area + (site ? ':' + site : '');
 
 async function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {

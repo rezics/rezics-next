@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useAccountSync, useSyncEnabled } from '../../../../account-sync';
+import { useAccountSync } from '../../../../account-sync';
 import { useSession } from '../../../../session';
 import { readingAdapter, refreshShelf, shelfEvent, shelfOwner } from './reading-shelf';
 
 export function useReadingShelf() {
   const session = useSession();
   const viewer = session.state === 'signed-in' ? shelfOwner(session.subject) : null;
-  const enabled = useSyncEnabled(viewer, 'reading-plans');
   const adapter = useMemo(() => (viewer ? readingAdapter(viewer) : null), [viewer]);
-  return { adapter, owner: enabled && viewer ? viewer : null };
+  // Pausing transfers must never redirect an account question into the shared browser shelf.
+  return { adapter, owner: viewer };
 }
 
 // Lists owns the control. Register the same area while visiting a guide or adapting it.

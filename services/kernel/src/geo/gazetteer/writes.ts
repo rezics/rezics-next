@@ -15,11 +15,16 @@ import {
   PlaceConflictError,
   PlaceInputError,
   PlaceNotFoundError,
+  validPlaceBoundary,
   validatePlaceAdoption,
   validatePlaceProposal,
   validatePlaceRetirement,
   type PlaceAdoption,
+  type PlaceBoundary,
+  type PlaceBoundaryCandidateRef,
+  type PlaceBoundaryProposal,
   type PlaceGeometrySource,
+  type PlaceGeometryValidator,
   type PlaceKind,
   type PlaceProposal,
   type PlaceRetirement,
@@ -28,13 +33,6 @@ import {
   type PlaceVersionRef,
 } from './contract.ts';
 import { replaceSearchKeys } from './store.ts';
-import {
-  validPlaceBoundary,
-  type PlaceBoundary,
-  type PlaceBoundaryCandidateRef,
-  type PlaceBoundaryProposal,
-  type PlaceGeometryValidator,
-} from './boundary-contract.ts';
 import { PLACE_BOUNDARY_PROPOSED, PLACE_IMPORT_PROPOSED, PLACE_SELECTION_CHANGED } from './events.ts';
 
 const CANDIDATE_NAMESPACE = 'a61cb986-6474-493d-bca0-3ce845e22fff';

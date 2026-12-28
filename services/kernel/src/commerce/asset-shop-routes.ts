@@ -9,22 +9,14 @@ import { AuthenticationError, type AccessCheck, type Actor, type Resource } from
 import { routeOf } from '../route/route.ts';
 import {
   adjustment,
+  assetShopSchemas,
   subscriptionAction,
-  subscriptionPage,
   benefitRequest,
-  cart,
-  checkout,
   chunkSchema,
   fileRequest,
   historyQuery,
-  listing,
   orderAction,
-  quoteSchema,
   receiptSchema,
-  shopPage,
-  submissionCommand,
-  submissionView,
-  submissionPage,
   submissionQuery,
   type AssetShopPort,
   type ShopRequest,
@@ -60,6 +52,17 @@ function detail(operation: string, scope: string, selling = false) {
   };
 }
 export function assetShopRoutes(app: ReturnType<typeof createApp>, deps: { pool: Pool; shop?: AssetShopPort }) {
+  const {
+    cart,
+    checkout,
+    quoteSchema,
+    listing,
+    shopPage,
+    subscriptionPage,
+    submissionCommand,
+    submissionView,
+    submissionPage,
+  } = assetShopSchemas();
   const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
   async function visit<T>(ctx: Scope, work: (shop: AssetShopPort, request: ShopRequest) => Promise<T>) {
     ctx.set.headers['cache-control'] = 'private, no-store';

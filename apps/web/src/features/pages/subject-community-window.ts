@@ -1,7 +1,7 @@
 import { createContext, useContext, useRef } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import type { VerificationConfig } from '../../report/turnstile';
+import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import type { ThreadReactionsProps } from '../../threads/thread-reactions';
 import type { ThreadWatchProps } from '../../threads/thread-watch';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';

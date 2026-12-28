@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { ProblemError } from '../http/problem-error.ts';
@@ -17,14 +18,25 @@ function unavailable(): never {
   throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
 }
 
-export class GeoSearchPagePreparing extends ProblemError {
-  constructor(readonly next: string) {
-    super('index_not_ready', { headers: { 'retry-after': '1' } });
-  }
+function geoPreparationError() {
+  return memoizedValue(
+    geoPreparationError,
+    () =>
+      class GeoSearchPagePreparing extends ProblemError {
+        constructor(readonly next: string) {
+          super('index_not_ready', { headers: { 'retry-after': '1' } });
+        }
+      },
+  );
+}
+
+export function geoSearchPagePreparing(next: string) {
+  const GeoSearchPagePreparing = geoPreparationError();
+  return new GeoSearchPagePreparing(next);
 }
 
 export function geoSearchPreparationNext(error: unknown): string | undefined {
-  return error instanceof GeoSearchPagePreparing ? error.next : undefined;
+  return error instanceof geoPreparationError() ? error.next : undefined;
 }
 
 function position(value: unknown): value is string {

@@ -119,6 +119,7 @@ export function HighlightEditor({
   context,
   pending,
   saveDraft,
+  saveSeparate,
   text,
   parts,
   marks,
@@ -130,7 +131,8 @@ export function HighlightEditor({
   initial: Highlight;
   context?: { before: string; after: string };
   pending?: Highlight;
-  saveDraft: (draft?: Highlight) => Promise<void>;
+  saveDraft?: (draft?: Highlight) => Promise<void>;
+  saveSeparate?: (marks: Highlight[]) => void;
   text: string;
   parts: string[];
   marks: Highlight[];
@@ -146,6 +148,7 @@ export function HighlightEditor({
   const original = marks.find((mark) => mark.start === initial.start && mark.end === initial.end);
   const changed = note !== (pending?.note ?? original?.note ?? '');
   const [confirm, ask] = useState(false);
+  const [discard, askDiscard] = useState(false);
   const remove = useRef<HTMLButtonElement>(null);
   function keep() {
     ask(false);
@@ -157,6 +160,7 @@ export function HighlightEditor({
   const warning = highlightError(text, next);
 
   async function store(value?: Highlight, leave = false) {
+    if (!saveDraft) return;
     wait(leave ? 'leaving' : 'saving');
     fail('');
     try {
@@ -171,12 +175,13 @@ export function HighlightEditor({
 
   // Cancel the pending checkpoint synchronously before a save, discard or navigation can supersede it.
   useLayoutEffect(() => {
-    if (!changed || warning || busy || writing || failure || error || confirm) return;
+    if (!saveDraft || !changed || warning || busy || writing || failure || error || confirm) return;
     const timer = window.setTimeout(() => void store({ ...initial, note }), 650);
     return () => window.clearTimeout(timer);
   });
 
   function leave() {
+    if (!saveDraft && changed) return askDiscard(true);
     if (changed && !warning && !failure && !error) void store({ ...initial, note }, true);
     else cancel();
   }
@@ -186,7 +191,8 @@ export function HighlightEditor({
       className="stack clip-highlight-editor"
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || busy || writing) return;
-        if (confirm) keep();
+        if (discard) askDiscard(false);
+        else if (confirm) keep();
         else if (!failure && !error) leave();
       }}
     >
@@ -219,29 +225,43 @@ export function HighlightEditor({
               value={note}
               onChange={(event) => {
                 ask(false);
+                askDiscard(false);
                 fail('');
                 set(event.currentTarget.value);
               }}
             />
           </label>
           <small>
-            Visible to anyone using this browser profile. {note.length} / {noteLimit}
+            {saveDraft ? 'Visible to anyone using this browser profile.' : 'Saved notes follow this account.'}{' '}
+            {note.length} / {noteLimit}
           </small>
           <small role="status">
-            {writing
-              ? 'Keeping draft…'
-              : changed || failure
-                ? 'Draft not saved yet.'
-                : pending
-                  ? 'Draft saved on this device.'
-                  : 'Draft notes save on this device after a pause.'}
+            {!saveDraft
+              ? 'Finish this highlight to keep your changes. Drafts stay in this view.'
+              : writing
+                ? 'Keeping draft…'
+                : changed || failure
+                  ? 'Draft not saved yet.'
+                  : pending
+                    ? 'Draft saved on this device.'
+                    : 'Draft notes save on this device after a pause.'}
           </small>
           {(failure || error) && <p role="alert">{failure || error}</p>}
         </>
       )}
       {confirm && <p role="alert">Remove this highlight and its note? The saved text stays intact.</p>}
+      {discard && <p role="alert">Discard your unsaved note?</p>}
       <fieldset disabled={writing} className="row">
-        {confirm ? (
+        {discard ? (
+          <>
+            <Button autoFocus size="sm" variant="outline" className="ui-control-sm" onClick={() => askDiscard(false)}>
+              Keep editing
+            </Button>
+            <Button size="sm" variant="destructive" className="ui-control-sm" onClick={cancel}>
+              Discard changes
+            </Button>
+          </>
+        ) : confirm ? (
           <>
             <Button key="keep" autoFocus size="sm" variant="outline" className="ui-control-sm" onClick={keep}>
               Keep highlight
@@ -253,19 +273,29 @@ export function HighlightEditor({
         ) : (
           <>
             {!warning && (
-              <Button size="sm" className="ui-control-sm" onClick={() => save(next, initial.start)}>
-                {editing ? 'Save changes' : 'Save highlight'}
+              <Button
+                size="sm"
+                className="ui-control-sm"
+                onClick={() => (saveSeparate ? saveSeparate(next) : save(next, initial.start))}
+              >
+                {saveSeparate ? 'Save clip separately' : editing ? 'Save changes' : 'Save highlight'}
               </Button>
             )}
             <Button autoFocus={!!warning} size="sm" variant="outline" className="ui-control-sm" onClick={leave}>
-              {failure || error ? 'Leave without changes' : pending || changed ? 'Keep draft' : 'Cancel'}
+              {!saveDraft
+                ? 'Cancel'
+                : failure || error
+                  ? 'Leave without changes'
+                  : pending || changed
+                    ? 'Keep draft'
+                    : 'Cancel'}
             </Button>
             {pending && (
               <Button size="sm" variant="ghost" className="ui-control-sm" onClick={() => void store(undefined, true)}>
                 Discard draft
               </Button>
             )}
-            {editing && (
+            {editing && !saveSeparate && (
               <Button ref={remove} size="sm" variant="ghost" className="ui-control-sm" onClick={() => ask(true)}>
                 Remove highlight
               </Button>

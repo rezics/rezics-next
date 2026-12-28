@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { Pool, PoolClient } from 'pg';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
 import { PARTITIONS } from '../route/route.ts';
@@ -9,8 +10,10 @@ import type { DiscoveryGeneration } from './generations.ts';
 import { discoveryIndexName } from './indices.ts';
 import { SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 
-const owners = ['accounts', 'semantic', ...SECOND_SCOPE_PUBLIC_METADATA_KINDS];
-const birth = `FROM search.discovery_rank_birth b
+function rankReadiness() {
+  return memoizedValue(rankReadiness, () => {
+    const owners = ['accounts', 'semantic', ...SECOND_SCOPE_PUBLIC_METADATA_KINDS];
+    const birth = `FROM search.discovery_rank_birth b
   JOIN search.discovery_generation g ON (g.partition_no,g.prefix,g.generation,g.index_uuid,g.incarnation)=
     (b.partition_no,b.prefix,b.generation,b.index_uuid,b.allocation)
   JOIN search.book_rank_admission a ON a.singleton AND a.birth_tracking AND a.erasure_revision=b.erasure_revision
@@ -18,6 +21,9 @@ const birth = `FROM search.discovery_rank_birth b
   WHERE (b.prefix,b.generation,b.index_uuid,b.allocation)=($1,$2,$3,$4::uuid)
     AND b.population_finalized AND b.ready_witness IS NULL
     AND g.state IN ('ready','active','retiring') AND g.capability=$5::jsonb`;
+    return { owners, birth };
+  });
+}
 
 const readyGeneration = `UPDATE search.discovery_generation SET state='ready'
   WHERE partition_no=0 AND prefix=$1 AND generation=$2 AND index_uuid=$3 AND incarnation=$4::uuid
@@ -56,6 +62,7 @@ export async function advanceDiscoveryRankReadiness(
   target: DiscoveryGeneration,
   deadline: number,
 ): Promise<boolean> {
+  const { owners, birth } = rankReadiness();
   const deadlineError = () => new SearchUnavailableError();
   const values = [target.prefix, target.generation, target.uuid, target.incarnation, JSON.stringify(target.capability)];
   try {

@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import { strFromU8, unzipSync } from 'fflate';
 import { packageTextEpub, prepareTextEpub, UnsupportedEpubContent } from '../src/epub-publication.ts';
-import { fromPlainText } from '../src/snapshot.ts';
+import { fromPlainText } from '../src/input.ts';
 
 const publication = {
   identifier: 'urn:rezics:book',

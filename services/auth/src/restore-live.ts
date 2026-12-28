@@ -1,36 +1,29 @@
-import { NATIVE_PHASE_END } from './erasure-role-upgrade.ts';
 import type {
   AuthErasureLiveObservation,
   AuthErasureLivePage,
   AuthErasureLivePorts,
   AuthErasureLiveReceiver,
 } from '@rezics/auth-contract';
-import type { Pool, PoolClient } from 'pg';
-import type { EmailChangeDelivery } from './email-change-delivery.ts';
+import type { Pool } from 'pg';
 import { nativeRoleCoverageComplete } from './erasure-coverage.ts';
 import {
   AuthRestoreAdmissionError,
   exactObligation,
   importProgress,
-  inventoryFor,
-  bindInventory,
-  reconcileRestoredAuthCoverage,
-  replayRestoredAuthPage,
+  key,
+  ordinal,
+  restoreDatabaseWithin,
   sourceCall,
   sourcePoint,
-  stageRestoredAuthObligations,
   type AuthRestoredGeneration,
   type AuthRestoreInventory,
   type AuthRestorePendingCode,
-} from './restore-admission.ts';
+  type Pending,
+} from './restore-progress.ts';
 
-type Pending = { pending: AuthRestorePendingCode };
 function refuse(code: AuthRestorePendingCode = 'source-live-handoff-pending'): never {
   throw new AuthRestoreAdmissionError(code);
 }
-const ordinal = (v: unknown): v is string =>
-  typeof v === 'string' && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v) <= 9223372036854775807n;
-const key = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && Buffer.byteLength(v) <= 1024;
 const bounded = (v: unknown, bytes: number) => Buffer.byteLength(JSON.stringify(v) ?? '') <= bytes;
 
 /** A local typed adapter over the producer's ORIGINAL ABI. No replacement
@@ -359,212 +352,4 @@ async function nextNativeBoundary(database: Pool, generation: string): Promise<P
     [generation],
   );
   return { pending: receiving.rowCount ? 'receiving-closure-pending' : 'external-owner-pending' };
-}
-
-/** Isolated scheduling alternates Source and existing native replay durably.
- * No SDK/service/issuer is constructed. A restart resumes this generation's turn
- * and indexed native key; a held native consumer cannot starve other accounts. */
-export async function reconcileRestoredAuthPage(
-  database: Pool,
-  restored: AuthRestoredGeneration,
-  emailChangeDelivery?: Pick<EmailChangeDelivery, 'erase'>,
-): Promise<Pending> {
-  const deadline = Date.now() + 5000;
-  const local = restoreDatabaseWithin(database, deadline);
-  const turn = (
-    await local.query<{ turn: number; replay_after: string }>(
-      `UPDATE auth_restore_live_generation SET reconcile_turn=1-reconcile_turn WHERE generation=$1
-     RETURNING 1-reconcile_turn AS turn,replay_after`,
-      [restored.generation],
-    )
-  ).rows[0];
-  if (!turn || turn.turn === 0) return stageRestoredAuthObligations(database, restored, deadline);
-  const inventory = await inventoryFor(database, restored, deadline);
-  await bindInventory(local, inventory);
-  if (await attachOriginalReplayPage(local, restored.generation))
-    return sourceBoundary(local, restored, { pending: 'native-replay-pending' });
-  const select = (after: string) =>
-    local.query<{ obligation_id: string }>(
-      `SELECT obligation_id FROM auth_restore_live_work WHERE generation=$1 AND obligation_id>$2
-     AND state<>'external' ORDER BY obligation_id LIMIT 1`,
-      [restored.generation, after],
-    );
-  const row = (await select(turn.replay_after)).rows[0] ?? (await select('0')).rows[0];
-  if (!row) {
-    if (await reconcileRestoredAuthCoverage(local, restored))
-      return sourceBoundary(local, restored, { pending: 'native-replay-pending' });
-    return stageRestoredAuthObligations(database, restored, deadline);
-  }
-  await local.query('UPDATE auth_restore_live_generation SET replay_after=$2 WHERE generation=$1', [
-    restored.generation,
-    row.obligation_id,
-  ]);
-  const result = await replayRestoredAuthPage(
-    database,
-    restored,
-    row.obligation_id,
-    undefined,
-    deadline,
-    emailChangeDelivery,
-  );
-  await local.query(
-    `UPDATE auth_restore_live_work SET state=CASE WHEN r.phase<>${NATIVE_PHASE_END} THEN 'native' WHEN r.copies_completed_at IS NOT NULL THEN 'external'
-     WHEN r.native_completed_at IS NOT NULL AND r.consent_completed_at IS NOT NULL THEN 'receiving' ELSE 'native' END
-     FROM auth_restore_replay r WHERE auth_restore_live_work.generation=$1 AND auth_restore_live_work.obligation_id=$2
-     AND r.generation=$1 AND r.obligation_id=$2`,
-    [restored.generation, row.obligation_id],
-  );
-  return sourceBoundary(local, restored, result);
-}
-
-/** Earlier restored-generation consumers already imported genuine immutable
- * progress. Attach at most 48 existing primary keys, rather than discovering
- * that work through an unindexed pending scan or treating an empty NEW queue as
- * native completion. Later imports enqueue in their original transaction. */
-async function attachOriginalReplayPage(database: Pool, generation: string): Promise<boolean> {
-  const client = await database.connect();
-  try {
-    await client.query('BEGIN');
-    const state = (
-      await client.query<{ replay_inventory_after: string; replay_inventory_complete: boolean }>(
-        'SELECT replay_inventory_after,replay_inventory_complete FROM auth_restore_live_generation WHERE generation=$1 FOR UPDATE',
-        [generation],
-      )
-    ).rows[0]!;
-    if (state.replay_inventory_complete) {
-      await client.query('COMMIT');
-      return false;
-    }
-    const rows = (
-      await client.query<{ obligation_id: string; state: string }>(
-        `SELECT obligation_id,CASE WHEN phase<>${NATIVE_PHASE_END} THEN 'native' WHEN copies_completed_at IS NOT NULL THEN 'external'
-       WHEN native_completed_at IS NOT NULL AND consent_completed_at IS NOT NULL THEN 'receiving' ELSE 'native' END AS state
-       FROM auth_restore_replay WHERE generation=$1 AND obligation_id>$2 ORDER BY obligation_id LIMIT 48`,
-        [generation, state.replay_inventory_after],
-      )
-    ).rows;
-    if (rows.length)
-      await client.query(
-        `INSERT INTO auth_restore_live_work(generation,obligation_id,state)
-       SELECT $1,id,state FROM unnest($2::bigint[],$3::text[]) AS old(id,state) WHERE true ON CONFLICT DO NOTHING`,
-        [generation, rows.map((row) => row.obligation_id), rows.map((row) => row.state)],
-      );
-    await client.query(
-      `UPDATE auth_restore_live_generation SET replay_inventory_after=$2,replay_inventory_complete=$3 WHERE generation=$1`,
-      [generation, rows.at(-1)?.obligation_id ?? state.replay_inventory_after, rows.length < 48],
-    );
-    await client.query('COMMIT');
-    return true;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-async function sourceBoundary(local: Pool, restored: AuthRestoredGeneration, result: Pending): Promise<Pending> {
-  const source = (
-    await local.query<{ source_cursor: unknown; source_verify_partition: number }>(
-      'SELECT source_cursor,source_verify_partition FROM auth_restore_generation WHERE generation=$1',
-      [restored.generation],
-    )
-  ).rows[0]!;
-  if (source.source_cursor !== null || source.source_verify_partition !== 4096)
-    return { pending: 'source-consumer-pending' };
-  const live = (
-    await local.query<{ live_verified_partitions: number }>(
-      'SELECT live_verified_partitions FROM auth_restore_live_generation WHERE generation=$1',
-      [restored.generation],
-    )
-  ).rows[0]!;
-  if (!restored.live || live.live_verified_partitions !== 4096) return { pending: 'source-live-handoff-pending' };
-  return result;
-}
-
-/** Apply the same absolute deadline to the EXISTING native engines without
- * mutating a shared pool or introducing another erasure implementation. Every
- * standalone query commits/releases before the caller can cross an owner port. */
-export function restoreDatabaseWithin(database: Pool, deadline: number): Pool {
-  const remaining = () => {
-    if (Date.now() >= deadline) refuse('native-replay-pending');
-    return String(Math.max(1, deadline - Date.now()));
-  };
-  const connect = async (): Promise<PoolClient> => {
-    const wait = Number(remaining());
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let expired = false;
-    const acquiring = database.connect().then((client) => {
-      if (expired) {
-        client.release();
-        refuse('native-replay-pending');
-      }
-      return client;
-    });
-    let client: PoolClient;
-    try {
-      client = await Promise.race([
-        acquiring,
-        new Promise<never>((_, reject) => {
-          timer = setTimeout(() => {
-            expired = true;
-            reject(new AuthRestoreAdmissionError('native-replay-pending'));
-          }, wait);
-        }),
-      ]);
-    } finally {
-      clearTimeout(timer);
-    }
-    let transaction = false;
-    return new Proxy(client, {
-      get(target, property) {
-        if (property === 'query')
-          return async (...args: unknown[]) => {
-            const sql = String(args[0]);
-            if (/^ROLLBACK\b/i.test(sql)) {
-              transaction = false;
-              return Reflect.apply(target.query, target, args);
-            }
-            const ms = remaining();
-            if (transaction)
-              await target.query("SELECT set_config('statement_timeout',$1,true),set_config('lock_timeout',$1,true)", [
-                ms,
-              ]);
-            const result = await Reflect.apply(target.query, target, args);
-            if (/^BEGIN\b/i.test(sql)) {
-              transaction = true;
-              await target.query("SELECT set_config('statement_timeout',$1,true),set_config('lock_timeout',$1,true)", [
-                remaining(),
-              ]);
-            }
-            if (/^COMMIT\b/i.test(sql)) transaction = false;
-            return result;
-          };
-        const value = Reflect.get(target, property);
-        return typeof value === 'function' ? value.bind(target) : value;
-      },
-    });
-  };
-  return new Proxy(database, {
-    get(target, property) {
-      if (property === 'connect') return connect;
-      if (property === 'query')
-        return async (...args: unknown[]) => {
-          const client = await connect();
-          try {
-            await client.query('BEGIN');
-            const result = await Reflect.apply(client.query, client, args);
-            await client.query('COMMIT');
-            return result;
-          } catch (error) {
-            await client.query('ROLLBACK');
-            throw error;
-          } finally {
-            client.release();
-          }
-        };
-      const value = Reflect.get(target, property);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
 }

@@ -264,7 +264,7 @@ export function matchingEntries(item: SavedClip, term: string, filters: ClipFilt
       if (filters.annotated && !mark.note.trim()) continue;
       const quote = excerpt(text, mark);
       if (!sourceMatch && !quote.toLowerCase().includes(term) && !mark.note.toLowerCase().includes(term)) continue;
-      const host = new URL(item.url).host;
+      const host = item.url ? new URL(item.url).host : '';
       parts ??= readingParts(text);
       const { label } = location(parts, mark.start);
       results.push({
@@ -312,8 +312,8 @@ export function matchingEntries(item: SavedClip, term: string, filters: ClipFilt
       ...item.identifiers.map(({ source, value }) => source + ' ' + value),
     ].some((value) => value.toLowerCase().includes(term))
   ) {
-    const host = new URL(item.url).host;
-    const body = item.quote?.exact ?? (filters.later ? item.markdown : '');
+    const host = item.url ? new URL(item.url).host : '';
+    const body = item.quote?.exact ?? (filters.later || !item.url ? item.markdown : '');
     const queuePreview = filters.later && !term;
     const place = item.reading;
     const parts = place && (place.part || place.start !== undefined) ? readingParts(savedText(item)) : undefined;

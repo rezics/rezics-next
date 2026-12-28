@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import type { createApp } from '../http/route-metadata.ts';
@@ -23,13 +24,17 @@ const closed = { additionalProperties: false } as const;
 const itemsPath = '/v1/economy/inventory/items';
 const balancesPath = '/v1/economy/inventory/balances';
 const cursor = t.String({ minLength: 1, maxLength: 4096 });
-const query = t.Object(
-  {
-    limit: t.Optional(t.Numeric({ minimum: 1, maximum: WALLET_BALANCE_PAGE_LIMIT, multipleOf: 1 })),
-    cursor: t.Optional(cursor),
-  },
-  closed,
-);
+function inventoryQuery() {
+  return memoizedValue(inventoryQuery, () =>
+    t.Object(
+      {
+        limit: t.Optional(t.Numeric({ minimum: 1, maximum: WALLET_BALANCE_PAGE_LIMIT, multipleOf: 1 })),
+        cursor: t.Optional(cursor),
+      },
+      closed,
+    ),
+  );
+}
 const next = t.Union([cursor, t.Null()]);
 const item = t.Object(
   {
@@ -116,6 +121,7 @@ async function page<Page extends { next: string | null }>(
 }
 
 export function inventoryItemRoutes(app: ReturnType<typeof createApp>, deps: Dependencies) {
+  const query = inventoryQuery();
   return app.get(
     itemsPath,
     {
@@ -134,6 +140,7 @@ export function inventoryItemRoutes(app: ReturnType<typeof createApp>, deps: Dep
 }
 
 export function inventoryBalanceRoutes(app: ReturnType<typeof createApp>, deps: Dependencies) {
+  const query = inventoryQuery();
   return app.get(
     balancesPath,
     {

@@ -26,7 +26,7 @@ export function ProjectShelf(props: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const applied = useRef(false);
   const { save } = props;
-  const sync = save.enabled ? syncedLabels[getLocale()] : null;
+  const account = save.adapter ? syncedLabels[getLocale()] : null;
   if (!save.store) return null;
   return (
     <>
@@ -44,13 +44,13 @@ export function ProjectShelf(props: Props) {
         }}
       >
         <FolderOpen aria-hidden />
-        {sync?.projects ?? copy.projects}
+        {account?.projects ?? copy.projects}
       </Button>
       <ResponsiveDialog
         open={open}
         onOpenChange={setOpen}
-        title={sync?.projects ?? copy.projects}
-        description={save.visitor ? copy.visitor : (sync?.member ?? copy.member)}
+        title={account?.projects ?? copy.projects}
+        description={account?.member ?? copy.visitor}
         className="sm:max-w-xl"
         closeLabel={m.editor_workbench_close()}
         finalFocus={() => (applied.current ? false : (trigger.current ?? false))}
@@ -98,7 +98,7 @@ type Action = { kind: 'open' | 'remove'; item: ProjectHead } | { kind: 'create' 
 function Shelf({ save, comparison, undoable, enter }: Props) {
   const locale = getLocale();
   const copy = projectLabels[locale];
-  const sync = save.enabled ? syncedLabels[locale] : null;
+  const account = save.adapter ? syncedLabels[locale] : null;
   const store = save.store!;
   const active = save.active;
   const populated = !!(comparison.sources.length || comparison.claim || comparison.conclusion);
@@ -229,7 +229,7 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
   );
   return (
     <div className="space-y-4 text-sm [overflow-wrap:anywhere]">
-      <p>{sync?.scope ?? copy.local}</p>
+      <p>{account ? (save.enabled ? account.scope : account.paused) : copy.local}</p>
       {error && <p role="alert">{copy[error]}</p>}
       {busy && (
         <p role="status">
@@ -286,7 +286,7 @@ function Shelf({ save, comparison, undoable, enter }: Props) {
               )}
             </p>
           )}
-          {action.kind === 'remove' && <p>{sync?.confirm ?? copy.confirm}</p>}
+          {action.kind === 'remove' && <p>{account?.confirm ?? copy.confirm}</p>}
           {discarding && <p>{copy.discard}</p>}
           <div className="flex flex-wrap gap-2">
             <Button

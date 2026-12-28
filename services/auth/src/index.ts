@@ -216,10 +216,10 @@ export type PasskeyEffect =
 export {
   AuthRestoreAdmissionError,
   importRestoredAuthProgress,
+  reconcileRestoredAuthPage,
   replayRestoredAuthPage,
   stageRestoredAuthObligations,
 } from './restore-admission.ts';
-export { reconcileRestoredAuthPage } from './restore-live.ts';
 export type {
   AuthRestoredGeneration,
   AuthRestoreDatabaseOwner,

@@ -1,3 +1,5 @@
+import { SearchAnalysisOverloadedError, SearchAnalysisTokenLimitError } from './operation-outcomes.ts';
+export { SearchAnalysisTokenLimitError };
 import { CJK_ANALYZER, NAME_PREFIX_ANALYZER, type EngineToken } from './disclosure/admission.ts';
 export { CJK_ANALYZER, NAME_PREFIX_ANALYZER, type EngineToken } from './disclosure/admission.ts';
 import { OpenSearchError, SearchUnavailableError, type OpenSearch, type SearchRequestOptions } from './opensearch.ts';
@@ -29,21 +31,6 @@ function record(value: unknown): value is Record<string, unknown> {
 
 function unavailable(message = 'OpenSearch analysis is malformed'): never {
   throw new SearchUnavailableError(message);
-}
-
-class SearchAnalysisOverloadedError extends SearchUnavailableError {
-  readonly reason = 'overloaded';
-
-  constructor(message: string) {
-    super(message);
-    this.name = 'SearchAnalysisOverloadedError';
-  }
-}
-
-export class SearchAnalysisTokenLimitError extends SearchUnavailableError {
-  constructor() {
-    super('OpenSearch analysis exceeded its token limit');
-  }
 }
 
 function analysisHttpFailure(status: number, body: unknown): never {

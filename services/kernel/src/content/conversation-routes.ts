@@ -1,7 +1,6 @@
+import { memoizedValue } from '../memoized.ts';
 import type { createApp } from '../http/route-metadata.ts';
-import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
-import type { TSchema } from 'typebox';
 import {
   conversationAppendSchema,
   conversationByteLimit,
@@ -11,11 +10,10 @@ import {
 import { strictContentSchema } from './schema-validation.ts';
 import {
   commandContext,
-  failures,
-  headers,
+  knowledgeHeaders,
+  knowledgeResponse as response,
   operation,
   requireAccount,
-  responseHeaders,
   sessionComponent,
   writeRate,
   writeSecurity,
@@ -33,39 +31,43 @@ import {
 const base = '/v1/accounts/:accountId/conversations';
 const entry = '/v1/accounts/:accountId/conversations/:id';
 const closed = { additionalProperties: false };
-const owner = t.Object({ accountId: uuid }, closed);
-const draftParams = t.Object({ accountId: uuid, id: uuid }, closed);
-const address = t.Object({ id: uuid }, closed);
-const nullable = t.Union([uuid, t.Null()]);
-const hash = t.String({ pattern: '^[0-9a-f]{64}$' });
-const review = { expectedRevisionId: uuid, selection: conversationSelectionSchema };
-const receipt = t.Object({ id: uuid, revisionId: uuid, publicationId: nullable, publicId: nullable }, closed);
-const draft = t.Object({ ...receipt.properties, conversation: conversationSchema }, closed);
-const published = t.Object(
-  {
-    id: uuid,
-    revisionId: uuid,
-    anonymous: t.Boolean(),
-    edited: t.Boolean(),
-    excerpt: t.Boolean(),
-    conversation: conversationSchema,
-  },
-  closed,
-);
-const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
-const page = t.Object(
-  {
-    items: t.Array(t.Object({ id: uuid, revisionId: uuid, title: t.String(), messageCount: t.Integer() }, closed), {
-      maxItems: 32,
-    }),
-    nextCursor: t.Union([t.String(), t.Null()]),
-  },
-  closed,
-);
-
-function response<S extends TSchema>(schema: S) {
-  return { 200: withHeaders(strictContentSchema(schema), responseHeaders), ...failures() };
+function conversationSchemas() {
+  return memoizedValue(conversationSchemas, buildConversationSchemas);
 }
+
+function buildConversationSchemas() {
+  const owner = t.Object({ accountId: uuid }, closed);
+  const draftParams = t.Object({ accountId: uuid, id: uuid }, closed);
+  const address = t.Object({ id: uuid }, closed);
+  const nullable = t.Union([uuid, t.Null()]);
+  const hash = t.String({ pattern: '^[0-9a-f]{64}$' });
+  const review = { expectedRevisionId: uuid, selection: conversationSelectionSchema };
+  const receipt = t.Object({ id: uuid, revisionId: uuid, publicationId: nullable, publicId: nullable }, closed);
+  const draft = t.Object({ ...receipt.properties, conversation: conversationSchema }, closed);
+  const published = t.Object(
+    {
+      id: uuid,
+      revisionId: uuid,
+      anonymous: t.Boolean(),
+      edited: t.Boolean(),
+      excerpt: t.Boolean(),
+      conversation: conversationSchema,
+    },
+    closed,
+  );
+  const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
+  const page = t.Object(
+    {
+      items: t.Array(t.Object({ id: uuid, revisionId: uuid, title: t.String(), messageCount: t.Integer() }, closed), {
+        maxItems: 32,
+      }),
+      nextCursor: t.Union([t.String(), t.Null()]),
+    },
+    closed,
+  );
+  return { owner, draftParams, address, nullable, hash, review, receipt, draft, published, cursor, page };
+}
+
 function privateDetail(name: string, write = false) {
   return {
     operationId: 'conversation.' + name,
@@ -89,6 +91,9 @@ function publicDetail(name: string) {
   };
 }
 export function conversationRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
+  const { headers } = knowledgeHeaders();
+  const { owner, draftParams, address, nullable, hash, review, receipt, draft, published, cursor, page } =
+    conversationSchemas();
   return app
     .get(
       base,

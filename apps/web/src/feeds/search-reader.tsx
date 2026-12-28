@@ -9,7 +9,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { discoveryKey } from '../search/discovery';
 import { useDiscoveryPersonalResults } from '../search/discovery-personal-host';
 import { discoverySearchHref, type SearchLoaderDeps } from '../search/search-params';
-import type { SearchPageData } from '../search/search-query-contract';
+import type { SearchPageData } from '../search/search';
 import { readSearchResults, searchApplication } from '../search/search-query-options';
 import { SearchResultsRegion } from '../search/search-regions/results';
 import { discoveryRequest } from '../search/search-request';

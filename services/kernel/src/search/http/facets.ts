@@ -1,3 +1,4 @@
+import { memoizedValue } from '../../memoized.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import { FILTER_LIMITS } from '@rezics/filter';
@@ -28,109 +29,121 @@ export const searchTextSchema = t.Union([
       'A structured text expression. Leaves have a value, negation has a child, and conjunctions and disjunctions have children.',
   }),
 ]);
-const facetQueryFields = {
-  text: t.Optional(searchTextSchema),
-  textField: t.Optional(t.Literal('credited_creator')),
-  creditQualifiers: t.Optional(
-    t.Array(
-      t.Object(
-        {
-          property: t.String({ minLength: 1, maxLength: 256 }),
-          value: t.String({ minLength: 1, maxLength: 256 }),
-        },
-        object,
-      ),
-      { minItems: 1, maxItems: 4 },
-    ),
-  ),
-  filter: t.Optional(t.Any()),
-  conditions: t.Optional(t.Any()),
-  kinds: t.Optional(t.Array(t.String({ minLength: 1, maxLength: 128 }), { minItems: 1, maxItems: FILTER_LIMITS.in })),
-  languages: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 8 })),
-  scope: t.Optional(
-    t.Object(
-      { kind: t.Union([t.Literal('realm'), t.Literal('collection')]), id: t.String({ format: 'uuid' }) },
-      object,
-    ),
-  ),
-};
-export const facetRequestSchema = t.Object(
-  {
-    ...facetQueryFields,
-    facets: t.Array(
-      t.Object(
-        {
-          property: t.String(),
-          size: t.Optional(t.Integer({ minimum: 1, maximum: 20 })),
-          cursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
-        },
-        object,
-      ),
-      { minItems: 1, maxItems: 8 },
-    ),
-  },
-  object,
-);
-export const facetPreviewRequestSchema = t.Object(
-  {
-    query: t.Object(facetQueryFields, object),
-    properties: t.Array(t.String({ minLength: 1, maxLength: 256 }), { minItems: 1, maxItems: 9, uniqueItems: true }),
-    keepType: t.Boolean(),
-    deferForCheckedBook: t.Optional(t.Literal(true)),
-  },
-  object,
-);
-
-export const facetResponse = t.Object(
-  {
-    facets: t.Array(
-      t.Object(
-        {
-          property: t.String(),
-          next: t.Union([t.String(), t.Null()]),
-          values: t.Array(
-            t.Object(
-              {
-                value: t.String(),
-                labels: t.Record(t.String(), t.String()),
-              },
-              object,
-            ),
+export function facetSchemas() {
+  return memoizedValue(facetSchemas, () => {
+    const facetQueryFields = {
+      text: t.Optional(searchTextSchema),
+      textField: t.Optional(t.Literal('credited_creator')),
+      creditQualifiers: t.Optional(
+        t.Array(
+          t.Object(
+            {
+              property: t.String({ minLength: 1, maxLength: 256 }),
+              value: t.String({ minLength: 1, maxLength: 256 }),
+            },
+            object,
           ),
+          { minItems: 1, maxItems: 4 },
+        ),
+      ),
+      filter: t.Optional(t.Any()),
+      conditions: t.Optional(t.Any()),
+      kinds: t.Optional(
+        t.Array(t.String({ minLength: 1, maxLength: 128 }), { minItems: 1, maxItems: FILTER_LIMITS.in }),
+      ),
+      languages: t.Optional(t.Array(t.String(), { minItems: 1, maxItems: 8 })),
+      scope: t.Optional(
+        t.Object(
+          { kind: t.Union([t.Literal('realm'), t.Literal('collection')]), id: t.String({ format: 'uuid' }) },
+          object,
+        ),
+      ),
+    };
+    const facetRequestSchema = t.Object(
+      {
+        ...facetQueryFields,
+        facets: t.Array(
+          t.Object(
+            {
+              property: t.String(),
+              size: t.Optional(t.Integer({ minimum: 1, maximum: 20 })),
+              cursor: t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength })),
+            },
+            object,
+          ),
+          { minItems: 1, maxItems: 8 },
+        ),
+      },
+      object,
+    );
+    const facetPreviewRequestSchema = t.Object(
+      {
+        query: t.Object(facetQueryFields, object),
+        properties: t.Array(t.String({ minLength: 1, maxLength: 256 }), {
+          minItems: 1,
+          maxItems: 9,
+          uniqueItems: true,
+        }),
+        keepType: t.Boolean(),
+        deferForCheckedBook: t.Optional(t.Literal(true)),
+      },
+      object,
+    );
+
+    const facetResponse = t.Object(
+      {
+        facets: t.Array(
+          t.Object(
+            {
+              property: t.String(),
+              next: t.Union([t.String(), t.Null()]),
+              values: t.Array(
+                t.Object(
+                  {
+                    value: t.String(),
+                    labels: t.Record(t.String(), t.String()),
+                  },
+                  object,
+                ),
+              ),
+            },
+            object,
+          ),
+        ),
+        as_of: t.String({ format: 'date-time' }),
+      },
+      object,
+    );
+
+    const facetPreviewProblemSchema = t.Object(
+      {
+        ...problemObject('internal_error').properties,
+        type: t.String(),
+        title: t.String(),
+        status: t.Integer({ minimum: 400, maximum: 599 }),
+        code: t.String(),
+        retryable: t.Boolean(),
+      },
+      { additionalProperties: true },
+    );
+    const facetPreviewResponseSchema = t.Union([
+      t.Object({ status: t.Literal(200), data: facetResponse }, object),
+      t.Object(
+        {
+          status: facetPreviewProblemSchema.properties.status,
+          error: facetPreviewProblemSchema,
+          retryAfter: t.Optional(t.String()),
         },
         object,
       ),
-    ),
-    as_of: t.String({ format: 'date-time' }),
-  },
-  object,
-);
+    ]);
+    return { facetRequestSchema, facetPreviewRequestSchema, facetResponse, facetPreviewResponseSchema };
+  });
+}
 
-const facetPreviewProblemSchema = t.Object(
-  {
-    ...problemObject('internal_error').properties,
-    type: t.String(),
-    title: t.String(),
-    status: t.Integer({ minimum: 400, maximum: 599 }),
-    code: t.String(),
-    retryable: t.Boolean(),
-  },
-  { additionalProperties: true },
-);
-export const facetPreviewResponseSchema = t.Union([
-  t.Object({ status: t.Literal(200), data: facetResponse }, object),
-  t.Object(
-    {
-      status: facetPreviewProblemSchema.properties.status,
-      error: facetPreviewProblemSchema,
-      retryAfter: t.Optional(t.String()),
-    },
-    object,
-  ),
-]);
-export type FacetPreviewResponse = Static<typeof facetPreviewResponseSchema>;
+export type FacetPreviewResponse = Static<ReturnType<typeof facetSchemas>['facetPreviewResponseSchema']>;
 
-type FacetPreviewRequest = Static<typeof facetPreviewRequestSchema>;
+type FacetPreviewRequest = Static<ReturnType<typeof facetSchemas>['facetPreviewRequestSchema']>;
 type FacetApplicability = 'all' | 'partial' | 'none' | 'unknown';
 
 export function selectFacetPreview(

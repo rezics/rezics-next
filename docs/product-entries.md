@@ -4,7 +4,7 @@
 See [Products](../apps/web/src/routes/products.tsx) (`/products`), [first visits](products/applications/web.md), [owners](product-model.md) and [alternatives](research/index/product-entries.md).
 [Release scope](scope.md) separates proposed addresses, approved hosts and releases.
 
-Choose [what to sync](accounts/device-sync.md) in **Settings → Account** on each device.
+Saved work [syncs automatically](accounts/device-sync.md) with your REZICS account where access allows. Change categories in **Settings → Account**.
 
 ## Pick a starting point
 

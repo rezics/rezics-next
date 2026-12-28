@@ -1,11 +1,11 @@
-import { isSyncArea, type SyncEntry, type SyncMutation } from '@rezics/operations/account-sync';
+import { syncAreas, isReplicaArea, type SyncEntry, type SyncMutation } from '@rezics/operations/account-sync';
 import type { FakeRoute } from '../fake-modules';
 
 type Shelf = { generation: number; sequence: number; rows: Map<string, SyncEntry & { sequence: number }> };
 const shelves = new Map<string, Shelf>();
 const path = /^\/v1\/accounts\/[^/]+\/application-data\/sync\/([a-z-]+)$/;
 async function answer({ request, match }: { request: Request; match: RegExpExecArray | null }) {
-  if (!isSyncArea(match?.[1])) return;
+  if (!isReplicaArea(match?.[1])) return;
   const url = new URL(request.url);
   const state: Shelf = shelves.get(url.pathname) ?? { generation: 0, sequence: 0, rows: new Map() };
   if (request.method === 'GET') {
@@ -45,3 +45,18 @@ async function answer({ request, match }: { request: Request; match: RegExpExecA
   return { status: 200, generation: state.generation };
 }
 export const routes: FakeRoute[] = ['GET', 'PUT'].map((method) => ({ method, path, story: answer, fixture: answer }));
+
+function versions({ request }: { request: Request }) {
+  const prefix = new URL(request.url).pathname.replace(/-heads$/, '/');
+  const items = syncAreas.flatMap((area) => {
+    const state = shelves.get(prefix + area);
+    return state ? [{ area, generation: state.generation, sequence: String(state.sequence) }] : [];
+  });
+  return { status: 200, writable: true, items };
+}
+routes.push({
+  method: 'GET',
+  path: /^\/v1\/accounts\/[^/]+\/application-data\/sync-heads$/,
+  story: versions,
+  fixture: versions,
+});

@@ -1,4 +1,4 @@
-import { readPlaceAdministrativeCandidates } from '../geo/gazetteer/reads.ts';
+import { readPlaceAdministrativeCandidates } from '../geo/gazetteer/index.ts';
 import type { Pool } from 'pg';
 import { readGeoSearchReaderCut } from '../access/geo-search-reader-cut.ts';
 import type { GeoSpatialProjection } from '../geo/reader.ts';

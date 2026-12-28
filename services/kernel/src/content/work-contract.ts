@@ -14,7 +14,9 @@ export const CONTENT_WORKFLOWS = {
 
 /** DBOS queues are provisioned by the corresponding kernel/content runtime. */
 export const CONTENT_QUEUES = {
-  image: MEDIA_QUEUE,
+  get image(): typeof MEDIA_QUEUE {
+    return MEDIA_QUEUE;
+  },
   purge: 'governance',
   collect: 'maintenance',
   authorErase: 'governance',

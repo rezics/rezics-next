@@ -1,12 +1,13 @@
+import { memoizedValue } from '../memoized.ts';
 import type { PoolClient } from 'pg';
 import { openLocatorWork } from '../access/erasure.ts';
 import type { EffectSlot } from '../events/effects.ts';
-import { SEMANTIC_LOCATOR_ADVANCED } from './erasure-locator-receipt.ts';
 import {
   CANONICAL_GENERATION_DELIVERED,
   IDENTITY_EPOCH_PROGRESS,
   LINKS_CHANGED,
   LINKS_PROJECTED,
+  SEMANTIC_LOCATOR_ADVANCED,
   SUBJECT_PAGE_DEPENDENCIES_CHANGED,
   SUBJECT_PAGE_WORK_COMMITTED,
 } from './events.ts';
@@ -15,12 +16,18 @@ const effect = 'semantic_erasure_locator';
 const created = 'com.rezics.subject.created.v1';
 // These notices describe a projection step. They can have real roles, including
 // roles captured by deferred triggers. Only a post-commit empty seek can close one.
-const progress = new Set<string>([
-  CANONICAL_GENERATION_DELIVERED,
-  IDENTITY_EPOCH_PROGRESS,
-  LINKS_PROJECTED,
-  SUBJECT_PAGE_WORK_COMMITTED,
-]);
+function progressEvents() {
+  return memoizedValue(
+    progressEvents,
+    () =>
+      new Set<string>([
+        CANONICAL_GENERATION_DELIVERED,
+        IDENTITY_EPOCH_PROGRESS,
+        LINKS_PROJECTED,
+        SUBJECT_PAGE_WORK_COMMITTED,
+      ]),
+  );
+}
 
 /** Only the deferred native role closure can install this immutable receipt.
  * An open workflow keeps custody even if the role set is already complete. */
@@ -69,6 +76,7 @@ export async function transferLocatorSources(client: PoolClient, slots: readonly
       .map(({ envelope, workflowId }) => [envelope, workflowId]),
   );
   const terminal = await deliveredOriginals(client, births);
+  const progress = progressEvents();
   const anchors = new Set<string>();
   const claims = [];
   for (const { envelope, eventSeq, workflowId } of slots) {

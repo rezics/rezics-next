@@ -58,8 +58,9 @@ fails, show that the position is unavailable. Never substitute the same words fr
 alternative or the default paragraph.
 
 To use an exact quotation on another device, open **Tools → Quotation sync** in the signed-in
-Reader. Open **Quotation bookmarks** and choose **Enable sync** on each device. Device bookmarks
-stay local. In the original chapter, use **Preview match** to distinguish repeated words, then
+Reader. **Quotation bookmarks** syncs account copies by default. Device bookmarks
+stay local. If you paused sync, you can still open copies already on this device.
+Resume before adding another. In the original chapter, use **Preview match** to distinguish repeated words, then
 choose **Copy for sync** beside the name to include. Expand folded text first. The Reader verifies
 that occurrence again and checks the saved name and address against the device entry in one
 local write. The copy keeps the name, versioned chapter and block address, range and digest.

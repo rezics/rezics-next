@@ -5,11 +5,12 @@ import { memoizedValue } from '../../memoized.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { LIST_CURSOR_BOUNDS } from '../../tokens/list-cursor.ts';
 import { EmptyRecoveryActionsSchema } from './empty-recovery-schemas.ts';
-import { facetPreviewRequestSchema, searchTextSchema } from './facets.ts';
+import { facetSchemas, searchTextSchema } from './facets.ts';
 
 const closed = { additionalProperties: false } as const;
 export function searchRequest() {
   return memoizedValue(searchRequest, () => {
+    const { facetPreviewRequestSchema } = facetSchemas();
     const cursor = t.Optional(t.String({ maxLength: LIST_CURSOR_BOUNDS.search.maxTokenLength }));
     const geo = t.Object(
       {

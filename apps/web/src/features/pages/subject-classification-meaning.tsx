@@ -3,11 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { ConceptMeaning, ConceptMeaningReader, ConceptMeaningRequest } from '../catalogue/source-concept-explorer';
 import { m } from '../../paraglide/messages.js';
-
-const readMeaning: ConceptMeaningReader = async (data) => {
-  const { readConceptMeaning } = await import('../catalogue/source-concept-explorer/actions');
-  return readConceptMeaning({ data });
-};
+import { readMeaning } from '../catalogue/source-concept-explorer/read-meaning';
 
 export type MeaningRead = { kind: 'loading' } | { kind: 'settled'; value: ConceptMeaning | null };
 

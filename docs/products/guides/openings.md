@@ -63,17 +63,17 @@ availability and prices before publishing.
 
 ## Continue a scenario on another device
 
-Open the scenario title menu and choose **Save in this browser**. This account has one
-saved scenario in this browser profile. **Apply** updates the calculation on screen.
-Saving replaces the previous snapshot after confirmation.
+Open the scenario title menu and choose **Save scenario**, or **Save in this browser**
+when sync is paused. This account has one saved scenario. **Apply** updates the
+calculation on screen. Saving replaces the previous snapshot after confirmation.
 
-1. Under **Opening scenarios**, choose **Sync with account** and review what travels
-   before selecting **Enable sync**. The saved copy includes the venue, dates, costs,
+1. **Opening scenarios** syncs by default. Open its controls to check status,
+   pause or resume on this device. The saved copy includes the venue, dates, costs,
    activities and anonymous groups. Sync sends no listing, request or booking.
 2. Edit Group 1 in *Midnight cinema*. Set the exact bid per person to 126, apply and
    choose **Save scenario**. If offline, return online and wait for **Synced**.
-3. In the other browser, sign in to the same account and enable sync for Opening
-   scenarios. Choose **Open saved scenario**. An incoming update leaves the open
+3. In the other browser, sign in to the same account. Check **Opening scenarios**
+   for sync status. Choose **Open saved scenario**. An incoming update leaves the open
    calculation and unfinished form intact. Choose **Stay** to keep working here.
 4. If both devices saved changes, open **Review changes**. For example, compare
    128 and 132 for Group 1. Each choice keeps a whole scenario. Export the open

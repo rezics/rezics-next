@@ -4,7 +4,7 @@ import { useContext, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'r
 import { FollowSignIn } from '../../library/follow-sign-in';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import type { VerificationConfig } from '../../report/turnstile';
+import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import type { FeedItemPresentation } from '../feed/feed-results';
 import type { useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
 import { useHomeReactionCurrentness } from '../feed/home-reaction-currentness';

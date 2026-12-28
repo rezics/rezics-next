@@ -12,14 +12,7 @@ import { TextDiagnosticSchema } from './text-diagnostic.ts';
 export { FactSchema } from './catalogue.ts';
 import { searchResponse, type SearchHttpResponse } from './catalogue.ts';
 import { releaseGroupsResponse, releaseChildrenResponse, releaseResponse } from './releases.ts';
-import {
-  facetPreviewProblem,
-  facetPreviewResponseSchema,
-  facetRequestSchema,
-  facetResponse,
-  selectFacetPreview,
-  type FacetPreviewResponse,
-} from './facets.ts';
+import { facetPreviewProblem, facetSchemas, selectFacetPreview, type FacetPreviewResponse } from './facets.ts';
 import { suggestResponse } from './suggest.ts';
 import { prepareQueryShare, unavailableQueryShare } from '../query-share.ts';
 import { QueryShareSchema } from './query-share-schemas.ts';
@@ -108,8 +101,9 @@ function resource() {
   return memoizedValue(resource, () => ({ route: 0, id: GLOBAL_CONTEXT }));
 }
 function subjectSearchResponse() {
-  return memoizedValue(subjectSearchResponse, () =>
-    t.Union([
+  return memoizedValue(subjectSearchResponse, () => {
+    const { facetPreviewResponseSchema } = facetSchemas();
+    return t.Union([
       t.Object({ ...searchResponse().properties, facetPreview: t.Optional(facetPreviewResponseSchema) }, object),
       geoClusterPageSchema,
       t.Object({ ...DiscoveryPageSchema().properties, facetPreview: t.Optional(facetPreviewResponseSchema) }, object),
@@ -117,8 +111,8 @@ function subjectSearchResponse() {
       releaseGroupsResponse(),
       releaseChildrenResponse(),
       QueryShareSchema,
-    ]),
-  );
+    ]);
+  });
 }
 function emptyRecoveryCheck() {
   return memoizedValue(emptyRecoveryCheck, () => Compile(EmptyRecoverySchema));
@@ -176,6 +170,7 @@ export function searchRoutes<App>(
     tokens?: KeyRing;
   },
 ) {
+  const { facetRequestSchema, facetResponse } = facetSchemas();
   const { searchRequestBody, searchRequestSchema, checkSearchFields } = searchRequest();
   // A direct Access override without prepare owns its full decision and cannot evaluate domain floors.
   const includeEligibility = !access || typeof access === 'function' || typeof access.prepare === 'function';

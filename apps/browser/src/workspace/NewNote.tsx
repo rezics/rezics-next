@@ -17,6 +17,8 @@ import {
   type NoteText,
   type ResearchNote,
 } from './note-library';
+import { useShelf } from './WorkspaceAccount';
+import { openAccountNote, saveAccountNote } from './account-library';
 import { TabAlreadyOpened } from './tabMembership';
 
 type Draft = NoteText & { saving?: boolean; error?: string };
@@ -40,12 +42,14 @@ export function NewNoteDrafts({
       if (!previous.size) return previous;
       const ids = new Set(spaces.map((s) => s.id));
       const next = new Map(previous);
-      for (const id of next.keys()) if (!ids.has(id)) next.delete(id);
+      for (const id of next.keys()) if (!id.startsWith('account:') && !ids.has(id)) next.delete(id);
       return next.size === previous.size ? previous : next;
     });
   }, [spaces]);
 
-  const id = space.id;
+  // Account writing follows its owner across workspaces, including an unfinished draft.
+  const { active } = useShelf();
+  const id = active ? 'account:' + active.owner : space.id;
   function change(value?: Draft) {
     setDrafts((previous) => {
       // A late rejection cannot recreate a draft after the workspace was removed.
@@ -116,7 +120,8 @@ function SavedNote({
 
 export function NewNote({ space, codes }: { space: Workspace; codes: ReadonlyMap<string, string> }) {
   const [saved, setSaved] = useState<Saved>();
-  const target = saved && space.notes?.find((note) => note.id === saved.id);
+  const { active } = useShelf();
+  const target = saved && (active?.notes ?? space.notes)?.find((note) => note.id === saved.id);
   const unavailable = saved?.state === 'unavailable' || (saved?.state === 'retry' && !target);
   const { draft, change } = useContext(DraftContext)!;
   const [open, setOpen] = useState(false);
@@ -163,11 +168,12 @@ export function NewNote({ space, codes }: { space: Workspace; codes: ReadonlyMap
       const current = await readLibrary();
       if (controller.signal.aborted) return;
       const owner = current.spaces.find((s) => s.id === space.id);
-      if (current.current !== space.id || !owner?.notes?.some((note) => note.id === id)) {
+      if (current.current !== space.id || (!active && !owner?.notes?.some((note) => note.id === id))) {
         setSaved({ id, state: 'unavailable' });
         return;
       }
-      await openNote(space.id, id);
+      if (active) await openAccountNote(space.id, id);
+      else await openNote(space.id, id);
       setSaved(undefined);
       setOpen(false);
     } catch (error) {
@@ -195,7 +201,9 @@ export function NewNote({ space, codes }: { space: Workspace; codes: ReadonlyMap
     change({ ...value, saving: true });
     let id: string;
     try {
-      id = await saveNote(space.id, { ...value, references: [] }, undefined, { create: controller.signal });
+      id = active
+        ? await saveAccountNote(active.account, { ...value, references: [] })
+        : await saveNote(space.id, { ...value, references: [] }, undefined, { create: controller.signal });
     } catch (error) {
       change({
         ...value,
@@ -248,7 +256,7 @@ export function NewNote({ space, codes }: { space: Workspace; codes: ReadonlyMap
             <SavedNote
               note={unavailable ? undefined : target}
               code={codes.get(saved.id)}
-              message={unavailable ? 'This note is no longer available in this workspace.' : saved.message}
+              message={unavailable ? 'This note is no longer available here.' : saved.message}
               close={close}
               retry={!unavailable && saved.state === 'retry' ? () => void openSaved(saved.id) : undefined}
             />
@@ -257,7 +265,7 @@ export function NewNote({ space, codes }: { space: Workspace; codes: ReadonlyMap
         {discard && (
           <div className="workspace-form">
             <p className="[overflow-wrap:anywhere]">
-              Discard this unsaved note in <bdi>{space.name}</bdi>? You cannot undo this.
+              Discard this unsaved note in <bdi>{active ? 'Account notes' : space.name}</bdi>? You cannot undo this.
             </p>
             <FormActions className="justify-end max-sm:pt-2">
               <Button ref={keep} variant="outline" className="ui-control" onClick={close}>
@@ -330,8 +338,18 @@ export function NewNote({ space, codes }: { space: Workspace; codes: ReadonlyMap
             />
           </Label>
           <p className="text-xs [overflow-wrap:anywhere]">
-            Closing or reloading this tab clears drafts. Anyone using this profile can read notes saved as plain text in{' '}
-            <bdi>{space.name}</bdi>.
+            Closing or reloading this tab clears drafts.{' '}
+            {active ? (
+              <>
+                Save to your REZICS account <bdi>{active.owner.slice(0, 8)}</bdi>
+                {active.account.enabled ? ' to sync across browsers' : ' on this device while sync is off'}. Keep
+                passwords, local paths and private links out.
+              </>
+            ) : (
+              <>
+                Anyone using this profile can read notes saved as plain text in <bdi>{space.name}</bdi>.
+              </>
+            )}
           </p>
           {draft?.error && (
             <p ref={failure} className="[overflow-wrap:anywhere]" role="alert" tabIndex={-1}>

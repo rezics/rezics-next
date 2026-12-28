@@ -202,7 +202,7 @@ function BoardRows({
     <>
       {error ? <p role="alert">{error}</p> : null}
       {!rows && !error ? <p role="status">{m.candidate_loading()}</p> : null}
-      {rows && !rows.length ? <p role="status">{m.rank_empty()}</p> : null}
+      {rows && !rows.length ? <p role="status">{account ? libraryCopy().empty : m.rank_empty()}</p> : null}
       {rows?.length ? (
         <ul className="min-w-0 divide-y">
           {rows.map((row) => {

@@ -6,7 +6,7 @@ import { appearanceSelection, restoreChapterSearch, type DiscoveryVisit } from '
 import { ChapterSearch } from '../../books/reader/chapter-search';
 import { CatalogueContents, useChapterViewer } from '../../books/reader/catalogue-contents';
 import { chapterMembership } from '../../books/reader/catalogue-chapters';
-import type { Subject } from '../../subject/types';
+import type { Subject } from '../../subject/read-contract';
 import { CataloguePartEditor } from './subject-page-application';
 import { subjectPageRealm } from './subject-page-summary';
 import type { SubjectPageData } from './page-model';

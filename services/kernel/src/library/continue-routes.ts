@@ -13,7 +13,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { continuePageSchema, createContinuePageAdapter, type DisclosedContinuePage } from './adapters/continue-page.ts';
 import type { SearchService } from '../search/service-scope.ts';
 import { languageRanges } from '../semantic/language.ts';
-import { ContinuePreparing } from './continue-position.ts';
+import { continuePreparingClass } from './continue-position.ts';
 
 const closed = { additionalProperties: false } as const;
 
@@ -31,6 +31,7 @@ export function continueRoutes(
   },
 ) {
   const { operations, ...runtimeDependencies } = deps;
+  const ContinuePreparing = continuePreparingClass();
   let reads: ReturnType<typeof createContinuePageAdapter> | undefined;
   const operation = bindOperation(
     operations,

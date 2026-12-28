@@ -173,8 +173,8 @@ export function QuotationSync({
       }
     >
       <div className="grid min-w-0 gap-2">
-        <p className="text-muted-foreground">{copy.scope}</p>
-        <AccountSync adapter={library.adapter} onApplied={refresh} />
+        <p className="text-muted-foreground">{enabled ? copy.scope : copy.paused}</p>
+        <AccountSync adapter={library.adapter} explain={copy.scope} onApplied={refresh} />
         <div aria-busy={busy} className="grid min-w-0 gap-1">
           <p role="status" className="wrap-anywhere empty:hidden">
             {message}
@@ -232,7 +232,7 @@ export function QuotationSync({
               </ul>
             </>
           )}
-          {snapshot && !available?.length && !snapshot.saved.length && !message && <p>{copy.hint}</p>}
+          {enabled && snapshot && !available?.length && !snapshot.saved.length && !message && <p>{copy.hint}</p>}
         </div>
       </div>
     </NativeDisclosure>

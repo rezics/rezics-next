@@ -11,7 +11,7 @@ import type { AuthenticationConfig } from './authenticate.ts';
 import { AuthenticationError, type AccessContext, type AuthenticationContext } from './check.ts';
 import { remaining, within } from './deadline.ts';
 import { AccessUnavailableError, throwAccessUnavailable } from './unavailable.ts';
-import { DEVICE_STATUS_WORK } from './authentication-work.ts';
+import { deviceStatusWork } from './authentication-work.ts';
 
 const digest = /^[A-Za-z0-9_-]{43}$/;
 
@@ -68,13 +68,14 @@ export async function activeDevice(
     .digest('base64url');
   let bytes = Buffer.byteLength(proof);
   if (bytes > proofLimit) return false;
+  const statusWork = deviceStatusWork();
   const check = async () => {
     const key = await verifyDPoP(proof, resource.method, target, token);
     if (!key) throw new AuthenticationError(401, 'DPoP error="invalid_dpop_proof"');
     if (key.jkt !== jkt) return false;
     const body = JSON.stringify({ grant_id, device_check, binding, exp, replay: key.replay });
     bytes += Buffer.byteLength(body);
-    if (bytes > DEVICE_STATUS_WORK.bytes) return false;
+    if (bytes > statusWork.bytes) return false;
     const deadline = Math.min(context.deadline, Date.now() + 3000);
     const timeout = AbortSignal.timeout(remaining(deadline));
     const signal = context.signal ? AbortSignal.any([context.signal, timeout]) : timeout;
@@ -106,9 +107,9 @@ export async function activeDevice(
   return context.work
     ? context.work.run(
         'access.authentication.device-status',
-        DEVICE_STATUS_WORK,
+        statusWork,
         check,
-        () => ({ ...DEVICE_STATUS_WORK, bytes }),
+        () => ({ ...statusWork, bytes }),
         'owner',
         context.deadline,
       )

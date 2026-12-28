@@ -19,7 +19,7 @@ import { useReplyCitation, type ReplySource } from './reply-citation';
 import { EditionChapterCheck, SerialBasis, verifyEditionSerial } from './edition-chapter-check';
 import { isLocale } from '../../paraglide/runtime.js';
 import { editorRequest } from './editor-request';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { EditionCorrectionIdentity } from './edition-correction-identity';
 import { useCorrectionFieldReturn, useCorrectionFieldTarget } from './correction-field-return';
 import { CorrectionEntry } from './correction-entry';

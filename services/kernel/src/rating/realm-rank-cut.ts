@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import type { PoolClient } from 'pg';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { sqlParameter } from '../database/pg-parameters.ts';
@@ -29,7 +30,10 @@ type Cut = {
 // Keep the standalone inventory's sentinel, overflow row and complete home checks.
 // A missing singleton yields no group. The hash includes positions and coverage on
 // homes that produced no hit. Pack eight consecutive partition numbers per byte.
-const compact = `WITH frontier AS MATERIALIZED (
+function compact() {
+  return memoizedValue(
+    compact,
+    () => `WITH frontier AS MATERIALIZED (
   ${homes.sql.trim().replace(/;$/, '')}
 ), checked AS (
   SELECT placement, count(partition)::integer AS size,
@@ -54,7 +58,9 @@ SELECT checked.*, packed.* FROM checked CROSS JOIN (
   SELECT decode(string_agg(lpad(to_hex(COALESCE(occupied,0)),2,'0'),'' ORDER BY bucket),'hex') AS occupied,
          decode(string_agg(lpad(to_hex(COALESCE(published,0)),2,'0'),'' ORDER BY bucket),'hex') AS published
   FROM generate_series(0,511) AS bytes(bucket) LEFT JOIN masks USING (bucket)
-) packed`;
+) packed`,
+  );
+}
 
 export type RankCut = Pick<Cut, 'placement' | 'generation' | 'occupied' | 'published'> & { count: number };
 export function contains(mask: Buffer, partition: number) {
@@ -62,7 +68,7 @@ export function contains(mask: Buffer, partition: number) {
 }
 
 export async function readRankCut(client: PoolClient, scope: SelectionEvidence): Promise<RankCut | null> {
-  const { rows } = await client.query<Cut>(compact, inventoryValues(scope));
+  const { rows } = await client.query<Cut>(compact(), inventoryValues(scope));
   if (!rows.length) return null;
   const { placement, available, valid, size, generation, occupied, published } = rows[0]!;
   if (available === false) throw new ProblemError('partition_unavailable');

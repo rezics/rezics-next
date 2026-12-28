@@ -1,3 +1,4 @@
+import { memoizedValue } from '../../memoized.ts';
 import { correlateSql } from '../../database/pg-parameters.ts';
 import partition from '../../partition/read.sql';
 import { partitionOf, routeOf } from '../../route/route.ts';
@@ -12,21 +13,27 @@ function statement(query: { sql: string; params: readonly string[] }) {
   return correlateSql(query, { route: '$1', context_id: '$2', partition_no: '$3', scopes: '$4' });
 }
 
-// The custodian statement already joins the exact active, unfenced Account. Return the selected
-// id so an unroutable grant fails the same check as the separate Account lookup.
-const creator = `CASE WHEN c.kind='community' THEN (${statement(custodian)}) END AS creator`;
-const source = `FROM (${statement(context)}) c CROSS JOIN (${statement(partition)}) home`;
-const sql = `SELECT c.kind, c.defaults, ${creator}, EXISTS (${statement(pending)}) AS pending ${source}`;
-const fields = `c.id, c.kind, c.labels, c.settings_id, c.settings_release, c.defaults,
+function contextStatements() {
+  return memoizedValue(contextStatements, () => {
+    // The custodian statement already joins the exact active, unfenced Account. Return the selected
+    // id so an unroutable grant fails the same check as the separate Account lookup.
+    const creator = `CASE WHEN c.kind='community' THEN (${statement(custodian)}) END AS creator`;
+    const source = `FROM (${statement(context)}) c CROSS JOIN (${statement(partition)}) home`;
+    const sql = `SELECT c.kind, c.defaults, ${creator}, EXISTS (${statement(pending)}) AS pending ${source}`;
+    const fields = `c.id, c.kind, c.labels, c.settings_id, c.settings_release, c.defaults,
   home."partitionNo", home.epoch, home.position`;
-const selection = `SELECT ${fields} ${source}`;
-const subject = `SELECT ${fields}, ${creator} ${source}`;
+    const selection = `SELECT ${fields} ${source}`;
+    const subject = `SELECT ${fields}, ${creator} ${source}`;
+    return { sql, selection, subject };
+  });
+}
 
 /** Preserve the time of the custodian grant check after an explicit Access decision.
  * A holder snapshot with no such decision can select all three points together. */
 export const readPageContext: NonNullable<ContextAccessPort['readPageContext']> = async (client, id, authorize) => {
   const route = routeOf(id);
   if (route === null) return null;
+  const { selection, subject } = contextStatements();
   const {
     rows: [row],
   } = await client.query<{
@@ -75,7 +82,7 @@ export const readRelationContext: NonNullable<ContextAccessPort['readRelationCon
     pending: boolean;
   }>({
     name: 'semantic_relation_context_snapshot_v1',
-    text: sql,
+    text: contextStatements().sql,
     values: [route, id, partitionOf(route), JSON.stringify(relationRangeInputs([range]))],
   });
   if (!row || (row.kind === 'community' && (!row.creator || routeOf(row.creator) === null))) return null;

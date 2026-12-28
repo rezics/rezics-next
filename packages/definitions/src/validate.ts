@@ -6,7 +6,7 @@ import {
   type Release,
 } from './portable.ts';
 import { Compile } from 'typebox/schema';
-import { checkDocument, serializeDocument } from '@rezics/document';
+import { checkDocument, serializeDocument } from '@rezics/document/snapshot';
 import spdxLicenseIds from 'spdx-license-ids';
 import { catalogueDestinationUrl, catalogueWebUrl, isGameDestinationProperty } from './game-destinations.ts';
 import { isPostPlacement, aboutPostPath, aboutPostStatement } from './about-post.ts';

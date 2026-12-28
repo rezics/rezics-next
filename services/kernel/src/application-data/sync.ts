@@ -1,4 +1,10 @@
-import { syncAreas, syncLimits, type SyncArea } from '@rezics/operations/account-sync';
+import {
+  installedSyncAreas,
+  syncAreas,
+  syncLimits,
+  type ReplicaArea,
+  type SyncArea,
+} from '@rezics/operations/account-sync';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { runCommand, principalCommandIdentity } from '../command/command.ts';
@@ -11,68 +17,10 @@ import { accessCheck, type Access, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { syncAccess } from './access.ts';
-import { changeDocuments, readDocuments, syncStore } from './sync-store.ts';
+import { changeDocuments, readDocuments, readSyncHeads, syncStore } from './sync-store.ts';
 
 type Config = { pool: Pool; access(): Access; clock(): Date; tokens: KeyRing };
 const path = '/v1/accounts/:accountId/application-data/sync/:area';
-const closed = { additionalProperties: false } as const;
-const params = t.Object(
-  {
-    accountId: t.String({ format: 'uuid' }),
-    area: t.Unsafe<SyncArea>(t.Union(syncAreas.map((area) => t.Literal(area)))),
-  },
-  closed,
-);
-const revision = t.Integer({ minimum: 0, maximum: syncLimits.revision });
-const cursor = t.String({ minLength: 1, maxLength: 4096 });
-const id = t.String({ pattern: syncLimits.key });
-const value = t.Nullable(t.String({ minLength: 2, maxLength: syncLimits.bytes }));
-const change = t.Object(
-  { id, expectedRevision: t.Integer({ minimum: 0, maximum: syncLimits.revision - 1 }), value },
-  closed,
-);
-const body = t.Union([
-  t.Object(
-    {
-      operation: t.Literal('save'),
-      generation: revision,
-      changes: t.Array(change, { minItems: 1, maxItems: syncLimits.batch }),
-    },
-    closed,
-  ),
-  t.Object({ operation: t.Literal('clear'), cursor }, closed),
-]);
-const page = t.Object(
-  {
-    items: t.Array(t.Object({ id, revision, value }, closed), { maxItems: 32 }),
-    cursor,
-    hasMore: t.Boolean(),
-    generation: revision,
-    writable: t.Boolean(),
-  },
-  closed,
-);
-const detail = {
-  'x-authority-anchor': 'own-account',
-  'x-authority-resource-types': ['access.account'],
-  'x-exposure': 'gate:application_data',
-  'x-private-response': true,
-  security: [{ bearerAuth: [] }],
-};
-const failures = {
-  400: problemSchema('invalid_request', 'invalid_cursor'),
-  409: problemSchema('conflict', 'stale_cursor'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('platform_closed', 'forbidden', 'account_suspended'),
-  503: problemSchema(
-    'overloaded',
-    'deadline_exceeded',
-    'dependency_unavailable',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-  ),
-};
-
 function ownerOf(actor: Actor, accountId: string) {
   if (
     actor.kind !== 'account' ||
@@ -87,7 +35,108 @@ function ownerOf(actor: Actor, accountId: string) {
 }
 
 export function accountSyncRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const closed = { additionalProperties: false } as const;
+  const params = t.Object(
+    {
+      accountId: t.String({ format: 'uuid' }),
+      area: t.Unsafe<ReplicaArea>(t.Union(installedSyncAreas.map((area) => t.Literal(area)))),
+    },
+    closed,
+  );
+  const revision = t.Integer({ minimum: 0, maximum: syncLimits.revision });
+  const cursor = t.String({ minLength: 1, maxLength: 4096 });
+  const id = t.String({ pattern: syncLimits.key });
+  const value = t.Nullable(t.String({ minLength: 2, maxLength: syncLimits.bytes }));
+  const change = t.Object(
+    { id, expectedRevision: t.Integer({ minimum: 0, maximum: syncLimits.revision - 1 }), value },
+    closed,
+  );
+  const body = t.Union([
+    t.Object(
+      {
+        operation: t.Literal('save'),
+        generation: revision,
+        changes: t.Array(change, { minItems: 1, maxItems: syncLimits.batch }),
+      },
+      closed,
+    ),
+    t.Object({ operation: t.Literal('clear'), cursor }, closed),
+  ]);
+  const page = t.Object(
+    {
+      items: t.Array(t.Object({ id, revision, value }, closed), { maxItems: 32 }),
+      cursor,
+      hasMore: t.Boolean(),
+      generation: revision,
+      writable: t.Boolean(),
+    },
+    closed,
+  );
+  const heads = t.Object(
+    {
+      writable: t.Boolean(),
+      items: t.Array(
+        t.Object(
+          {
+            area: t.Unsafe<SyncArea>(t.Union(syncAreas.map((area) => t.Literal(area)))),
+            generation: revision,
+            sequence: t.String({ pattern: '^[0-9]{1,16}$' }),
+          },
+          closed,
+        ),
+        { maxItems: syncAreas.length },
+      ),
+    },
+    closed,
+  );
+  const detail = {
+    'x-authority-anchor': 'own-account',
+    'x-authority-resource-types': ['access.account'],
+    'x-exposure': 'gate:application_data',
+    'x-private-response': true,
+    security: [{ bearerAuth: [] }],
+  };
+  const failures = {
+    400: problemSchema('invalid_request', 'invalid_cursor'),
+    409: problemSchema('conflict', 'stale_cursor'),
+    401: problemSchema('authentication_required', 'invalid_credentials'),
+    403: problemSchema('platform_closed', 'forbidden', 'account_suspended'),
+    503: problemSchema(
+      'overloaded',
+      'deadline_exceeded',
+      'dependency_unavailable',
+      'partition_unavailable',
+      'transaction_retry_exhausted',
+    ),
+  };
+
   return app
+    .get(
+      '/v1/accounts/:accountId/application-data/sync-heads',
+      {
+        params: t.Object({ accountId: t.String({ format: 'uuid' }) }, closed),
+        query: t.Object({}, closed),
+        response: { 200: heads, ...failures },
+        detail: { ...detail, operationId: 'application_data.sync_heads', 'x-action': syncAccess.read },
+      },
+      async (ctx) => {
+        ctx.set.headers['cache-control'] = 'private, no-store';
+        const { actor, owner } = ownerOf(ctx.actor, ctx.params.accountId);
+        const context = { pool: config.pool, deadline: ctx.job.deadline };
+        const read = await accessCheck(config.access(), actor, syncAccess.read, owner, context);
+        const write = actor.scopes.includes(syncAccess.write)
+          ? await accessCheck(config.access(), actor, syncAccess.write, owner, context)
+          : null;
+        return ctx.admission.run('normal', ctx.job, () =>
+          withBoundedReadOnlyTransaction(config.pool, ctx.job.deadline, async (client) => {
+            const db = await partitionReadClient(client, partitionOf(owner.route));
+            if (!(await read(db))) throw new ProblemError('forbidden');
+            const writable = write ? await write(db) : false;
+            return { items: await readSyncHeads(db, owner), writable };
+          }),
+        );
+      },
+    )
     .get(
       path,
       {

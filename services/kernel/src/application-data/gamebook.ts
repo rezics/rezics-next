@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import {
   firstOnPage,
   isChoiceHint,
@@ -54,41 +55,46 @@ function namespace(owner: Owner) {
 
 type RecordKind = keyof Records;
 type Stored = Records[RecordKind];
-const uuid = new RegExp(occurrencePattern);
-export const gamebooks = createApplicationDataStore<RecordKind, Stored>({
-  name: 'gamebook',
-  reserveBytes(value) {
-    if (!('head' in value)) return 0;
-    // Visiting another saved branch changes the active prefix, the cursor and possibly the language.
-    // Charge their maximum compact JSON size up front. All three fields contain only ASCII.
-    const { head, active } = value;
-    const flags = head.count - active.length;
-    const digits = String(head.count).length - String(head.cursor).length;
-    const language = saveLimits.language - (head.language?.length ?? 0) + (head.language ? 0 : ',"language":""'.length);
-    return flags + digits + language;
-  },
-  isKey(key): key is { kind: RecordKind; id: string } {
-    if (!key || typeof key !== 'object' || !('id' in key) || typeof key.id !== 'string' || !('kind' in key))
-      return false;
-    const [catalogue, release, first, ...extra] = key.id.split('/');
-    if (!catalogue || !uuid.test(catalogue) || extra.length) return false;
-    if (!release || !uuid.test(release)) return false;
-    if (key.kind === 'head') return first === undefined;
-    return (
-      key.kind === 'page' &&
-      !!first &&
-      /^[1-9]\d{0,4}$/.test(first) &&
-      Number(first) <= saveLimits.visits &&
-      firstOnPage(Number(first)) === Number(first)
-    );
-  },
-  isValue(kind, input): input is Stored {
-    if (kind === 'head') return isDatedHead(input);
-    if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length !== 1) return false;
-    if (!('visits' in input) || !Array.isArray(input.visits)) return false;
-    return input.visits.length > 0 && input.visits.length <= saveLimits.page && input.visits.every(isVisit);
-  },
-});
+export function gamebookResources() {
+  return memoizedValue(gamebookResources, () => {
+    const uuid = new RegExp(occurrencePattern);
+    const gamebooks = createApplicationDataStore<RecordKind, Stored>({
+      name: 'gamebook',
+      reserveBytes(value) {
+        if (!('head' in value)) return 0;
+        // Visiting another saved branch changes the active prefix, the cursor and possibly the language.
+        // Charge their maximum compact JSON size up front. All three fields contain only ASCII.
+        const { head, active } = value;
+        const flags = head.count - active.length;
+        const digits = String(head.count).length - String(head.cursor).length;
+        const language = saveLimits.language - (head.language?.length ?? 0) + (head.language ? 0 : ',"language":""'.length);
+        return flags + digits + language;
+      },
+      isKey(key): key is { kind: RecordKind; id: string } {
+        if (!key || typeof key !== 'object' || !('id' in key) || typeof key.id !== 'string' || !('kind' in key))
+          return false;
+        const [catalogue, release, first, ...extra] = key.id.split('/');
+        if (!catalogue || !uuid.test(catalogue) || extra.length) return false;
+        if (!release || !uuid.test(release)) return false;
+        if (key.kind === 'head') return first === undefined;
+        return (
+          key.kind === 'page' &&
+          !!first &&
+          /^[1-9]\d{0,4}$/.test(first) &&
+          Number(first) <= saveLimits.visits &&
+          firstOnPage(Number(first)) === Number(first)
+        );
+      },
+      isValue(kind, input): input is Stored {
+        if (kind === 'head') return isDatedHead(input);
+        if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).length !== 1) return false;
+        if (!('visits' in input) || !Array.isArray(input.visits)) return false;
+        return input.visits.length > 0 && input.visits.length <= saveLimits.page && input.visits.every(isVisit);
+      },
+    });
+    return { uuid, gamebooks };
+  });
+}
 
 const keys = ({ catalogueId, releaseId }: Edition) => {
   const id = catalogueId + '/' + releaseId;
@@ -101,6 +107,7 @@ const empty: Head = { count: 0, cursor: 0 };
 
 // readRecord validates the key and its corresponding product value before projecting it.
 async function stored<K extends RecordKind>(db: Pick<PoolClient, 'query'>, owner: Owner, key: { kind: K; id: string }) {
+  const { gamebooks } = gamebookResources();
   const { value, revision, generation } = await gamebooks.readRecord(db, owner, key);
   return { value: value as Records[K] | null, revision, generation };
 }
@@ -143,6 +150,7 @@ export async function listGamebooks(db: ReadDb, owner: Owner, before?: string) {
 }
 
 function gamebooksKey(id: string) {
+  const { uuid } = gamebookResources();
   const parts = id.split('/');
   return parts.length === 2 && parts.every((part) => uuid.test(part));
 }
@@ -287,6 +295,7 @@ export async function writeGamebook(
   }
   const { head, appended } = updated;
   const active = await activePath(tx, owner, key.head.id, record.value, input.change);
+  const { gamebooks } = gamebookResources();
   const receipt = await gamebooks.mutateRecords(tx, tokens, owner, {
     operation: 'write',
     key: key.head,

@@ -18,10 +18,18 @@ import purgeGeoSubscription from './account-fact-purge-geo-subscription.sql';
 import purgeLog from './published-log-account-purge.sql';
 
 const pointQueries = {
-  entry: purgeEntry,
-  follow: purgeFollow,
-  published_log: purgeLog,
-  geo_subscription: purgeGeoSubscription,
+  get entry() {
+    return purgeEntry;
+  },
+  get follow() {
+    return purgeFollow;
+  },
+  get published_log() {
+    return purgeLog;
+  },
+  get geo_subscription() {
+    return purgeGeoSubscription;
+  },
 };
 
 type FactKind = 'copy' | keyof typeof pointQueries;

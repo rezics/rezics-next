@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { bindSqlOperands } from '../database/pg-parameters.ts';
 import { partitionOf, routeOf } from '../route/contract.ts';
 import type { AccessClient } from '../request/access.ts';
@@ -17,7 +18,10 @@ export const selectedAccounts = `SELECT a.account_id::text AS id, a.state, a.aut
 // A current small Global range can prove absence for all requested relation
 // properties in one seek. The ninth present row always requires the general
 // per-property readers. Keep provenance in column order for the List proof.
-const closeInputs = `WITH requested AS MATERIALIZED (
+function closeInputs() {
+  return memoizedValue(
+    closeInputs,
+    () => `WITH requested AS MATERIALIZED (
     SELECT * FROM jsonb_to_recordset($3::jsonb)
       AS k(route integer,id uuid,epoch integer,position bigint,properties text[])
   ), covered AS MATERIALIZED (
@@ -43,7 +47,9 @@ const closeInputs = `WITH requested AS MATERIALIZED (
     (SELECT coalesce(jsonb_agg(a ORDER BY id),'[]'::jsonb) FROM accounts a) AS accounts
   FROM covered WHERE ok AND NOT EXISTS (
     SELECT FROM origins WHERE source IS NOT NULL AND source <> 'null'::jsonb
-  )`;
+  )`,
+  );
+}
 
 /** Only on the authorized List closing snapshot for fully guarded original Books. */
 export async function readScalarBookClose(
@@ -101,7 +107,7 @@ export async function readScalarBookClose(
   } = await client.query<{
     origins: Parameters<typeof proof.confirm>[0] | null;
     accounts: ListAccount[];
-  }>({ name: 'semantic_list_scalar_close_v1', text: closeInputs, values });
+  }>({ name: 'semantic_list_scalar_close_v1', text: closeInputs(), values });
   if (!row?.origins) return;
   const confirmed = proof.confirm(row.origins);
   if (confirmed.size === holders.length)

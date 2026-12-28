@@ -1,7 +1,13 @@
 import { createHash } from 'node:crypto';
 import type { IndexedSubject } from './source.ts';
 import type { TextLeaf } from './text.ts';
-import { MATCH_ATOM_LIMITS, matchAtom, publicMatchAtoms, type MatchAtom } from './match-atoms.ts';
+import {
+  MATCH_ATOM_LIMITS,
+  MATCH_EVIDENCE_LIMITS,
+  matchAtom,
+  publicMatchAtoms,
+  type MatchAtom,
+} from './match-atoms.ts';
 
 export type MatchEvidenceField = 'title' | 'alias' | 'description';
 export type MatchEvidenceReason = {
@@ -21,15 +27,7 @@ export type MatchEvidence =
       reasons: MatchEvidenceReason[];
     };
 
-export const MATCH_EVIDENCE_LIMITS = Object.freeze({
-  reasons: 3,
-  spans: 8,
-  textBytes: 256,
-  fragmentBytes: 1024,
-  scanBytes: MATCH_ATOM_LIMITS.scanBytes,
-  enginePageBytes: 262_144,
-  pageBytes: 131_072,
-});
+export { MATCH_EVIDENCE_LIMITS };
 
 export type MatchEvidenceQuery = Readonly<{
   query: Record<string, unknown>;

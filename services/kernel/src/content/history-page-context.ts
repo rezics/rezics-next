@@ -29,7 +29,6 @@ const HISTORY_AUTHOR_LIMIT = HISTORY_REVISION_LIMIT + 2;
 const HISTORY_MENTION_LIMIT = 100;
 const HISTORY_SUBJECT_LIMIT = 4;
 const HISTORY_MEDIA_PER_REVISION = 32;
-const HISTORY_QUESTION_LIMIT = HISTORY_REVISION_LIMIT * MAX_REVIEW_CITATIONS;
 const ACCOUNT_SUMMARY_BATCH_LIMIT = 100;
 const MAX_AUTHOR_DISPLAY_BYTES = 32 * 1024;
 const MAX_SUBJECT_DISPLAY_BYTES = 128 * 1024;
@@ -291,6 +290,7 @@ async function readReviewQuestions(
   deadline: number,
 ): Promise<ReadonlyMap<string, RatingQuestionView | null>> {
   const ids = [...new Set(posts.flatMap((post) => revisionCitations(post).map((citation) => citation.questionId)))];
+  const HISTORY_QUESTION_LIMIT = HISTORY_REVISION_LIMIT * MAX_REVIEW_CITATIONS;
   if (ids.length > HISTORY_QUESTION_LIMIT) throw new RangeError('History question bound exceeded');
   const questions = await Promise.all(
     ids.map(async (id) => {

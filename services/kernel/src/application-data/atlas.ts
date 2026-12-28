@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { explorationBytes, explorationSchema, isExploration, type Exploration } from '@rezics/document/atlas';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
@@ -15,27 +16,11 @@ import { createApplicationDataStore, type Owner } from './store.ts';
 
 type Config = { pool: Pool; access(): Access; clock(): Date; tokens: KeyRing };
 const key = { kind: 'exploration', id: 'default' } as const;
-const store = createApplicationDataStore<'exploration', Exploration>({
-  name: 'atlas',
-  isKey(input): input is typeof key {
-    return (
-      !!input &&
-      typeof input === 'object' &&
-      'kind' in input &&
-      input.kind === key.kind &&
-      'id' in input &&
-      input.id === key.id
-    );
-  },
-  isValue: (_kind, input): input is Exploration => isExploration(input),
-});
-
 const path = '/v1/accounts/:accountId/application-data/atlas/exploration';
 const closed = { additionalProperties: false } as const;
 const params = t.Object({ accountId: t.String({ format: 'uuid' }) }, closed);
 const revision = t.Integer({ minimum: 0, maximum: 2147483647 });
 const counters = { generation: revision, revision };
-const value = t.Nullable(t.Unsafe<Exploration>(explorationSchema));
 const detail = {
   'x-authority-anchor': 'own-account',
   'x-authority-resource-types': ['access.account'],
@@ -43,18 +28,38 @@ const detail = {
   'x-private-response': true,
   security: [{ bearerAuth: [] }],
 };
-const failures = {
-  400: problemSchema('invalid_request'),
-  401: problemSchema('authentication_required', 'invalid_credentials'),
-  403: problemSchema('platform_closed', 'forbidden', 'account_suspended'),
-  503: problemSchema(
-    'overloaded',
-    'deadline_exceeded',
-    'dependency_unavailable',
-    'partition_unavailable',
-    'transaction_retry_exhausted',
-  ),
-};
+function explorationResources() {
+  return memoizedValue(explorationResources, () => {
+    const store = createApplicationDataStore<'exploration', Exploration>({
+      name: 'atlas',
+      isKey(input): input is typeof key {
+        return (
+          !!input &&
+          typeof input === 'object' &&
+          'kind' in input &&
+          input.kind === key.kind &&
+          'id' in input &&
+          input.id === key.id
+        );
+      },
+      isValue: (_kind, input): input is Exploration => isExploration(input),
+    });
+    const value = t.Nullable(t.Unsafe<Exploration>(explorationSchema));
+    const failures = {
+      400: problemSchema('invalid_request'),
+      401: problemSchema('authentication_required', 'invalid_credentials'),
+      403: problemSchema('platform_closed', 'forbidden', 'account_suspended'),
+      503: problemSchema(
+        'overloaded',
+        'deadline_exceeded',
+        'dependency_unavailable',
+        'partition_unavailable',
+        'transaction_retry_exhausted',
+      ),
+    };
+    return { store, value, failures };
+  });
+}
 
 function ownerOf(actor: Actor, accountId: string) {
   if (
@@ -71,6 +76,7 @@ function ownerOf(actor: Actor, accountId: string) {
 
 type Change = { generation: number; expectedRevision: number; value: Exploration | null };
 async function save(tx: CommandTransaction, tokens: KeyRing, owner: Owner, body: Change) {
+  const { store } = explorationResources();
   if (body.value !== null) return store.mutateRecords(tx, tokens, owner, { operation: 'write', key, ...body });
 
   // The user reviewed the single record. Match that version, then bind clear to the exact index
@@ -82,6 +88,7 @@ async function save(tx: CommandTransaction, tokens: KeyRing, owner: Owner, body:
 }
 
 export function atlasExplorationRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const { store, value, failures } = explorationResources();
   return app
     .get(
       path,

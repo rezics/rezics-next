@@ -32,7 +32,7 @@ import { exactRevisionHref, exactRevisionRoute } from './exact-revision-href';
 import { PostHistory } from './post-history';
 import { FeedActionBar } from '../features/feed/action-bar';
 import { Byline } from './byline';
-import type { VerificationConfig } from '../report/turnstile';
+import type { VerificationConfig } from '../report/contract/contribution-actions';
 import { ResourceMoreActions } from '../report/content-actions';
 import type { ThreadPost } from './reads';
 import type { PageAuthors } from '../identity/read';

@@ -1,6 +1,6 @@
 import { collectionTargetSchema } from '../resource/schemas.ts';
 import { FicItemSchema } from '@rezics/operations/fic';
-import { hostedReadingId, hostedReadingDigest } from './hosted-reading-schema.ts';
+import { hostedReadingFields as readingFields } from './hosted-reading-schema.ts';
 import { strict } from './collection-schema-validation.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
@@ -190,6 +190,7 @@ const anilistEvidenceRecord = t.Object(
   closed,
 );
 function exportRecord() {
+  const { hostedReadingId, hostedReadingDigest } = readingFields();
   const hostedReadingFields = {
     section: t.Literal('hostedReading'),
     subject_id: text,
