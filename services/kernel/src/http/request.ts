@@ -4,7 +4,8 @@ export { requestDigest, anonymousCommandTarget, anonymousRequestDigest } from '.
 import type { ActionCatalogue } from '../request/access.ts';
 import { kernelWriteRateFor } from './write-rate-routes.ts';
 export { SESSION_HEADER, IDEMPOTENCY_HEADER } from './headers.ts';
-export type { Admission, AdmissionYield, JobContext } from './admission.ts';
+export type { Admission } from './admission.ts';
+export type { AdmissionYield, JobContext } from './job.ts';
 
 /** Marks public uncharged handlers that enter the normal lane after authentication. */
 export const requiresNativeAdmission = Symbol('requiresNativeAdmission');

@@ -84,7 +84,7 @@ import { createDiscoveryProducerEntry } from './composition/discovery.ts';
 import { composeLibraryDomain } from './composition/library.ts';
 import { MAX_HTTP_BODY_LIMIT } from './http/body.ts';
 import { receiveSubjects, subjectDispatch } from './http/subject-dispatch.ts';
-import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './http/admission.ts';
+import { ADMISSION_LIMITS, ADMISSION_RETURN_LIMIT } from './http/admission-limits.ts';
 import {
   createListenerAdmission,
   listenerPorts,

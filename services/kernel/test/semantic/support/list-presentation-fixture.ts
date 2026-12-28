@@ -6,7 +6,7 @@ import type { Release } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { statementRelationSlot } from '@rezics/definitions/contract';
 import type { Actor } from '../../../src/request/access.ts';
-import type { Admission } from '../../../src/http/admission.ts';
+import type { Admission } from '../../../src/http/request.ts';
 import { partitionOf, routeOf } from '../../../src/route/route.ts';
 import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { linkProjection } from '../../../src/semantic/links.ts';

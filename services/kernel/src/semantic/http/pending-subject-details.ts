@@ -1,4 +1,5 @@
-import { requireLiveJob, type Admission, type JobContext } from '../../http/admission.ts';
+import { requireLiveJob, type JobContext } from '../../http/job.ts';
+import type { Admission } from '../../http/request.ts';
 import { waitForDetail } from '../wait-for-detail.ts';
 import type { Access } from '../../request/access.ts';
 import type { SubjectReadingPageResult } from '../subject-reading-application.ts';

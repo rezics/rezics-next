@@ -1,4 +1,5 @@
-import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
+import { requireLiveJob, type AdmissionYield, type JobContext } from '../../http/job.ts';
+import type { Admission } from '../../http/request.ts';
 
 type Start = () => void;
 

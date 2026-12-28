@@ -1,5 +1,5 @@
 import { isPostPlacement, aboutPostStatement } from '@rezics/definitions/about-post';
-import { requireLiveJob, type Admission, type AdmissionYield, type JobContext } from '../../http/admission.ts';
+import { requireLiveJob, type AdmissionYield, type JobContext } from '../../http/job.ts';
 import { runSubjectCreation } from './create-admission.ts';
 import { BOOK_DETAIL_ADMISSION_HEADER, claimBookDetailAdmission } from '../../http/book-detail-admission.ts';
 import { memoizedValue } from '../../memoized.ts';
@@ -90,6 +90,7 @@ import {
   nativeWritePreflight,
   requiresNativeAdmission,
   SESSION_HEADER,
+  type Admission,
 } from '../../http/request.ts';
 import {
   relatedReadDecisionEligibility,
