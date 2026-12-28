@@ -224,6 +224,7 @@ import outputPage from './collection-source-output-page.sql';
 import outputProbe from './collection-source-output-probe.sql';
 import logicalBindingQuery from './collection-source-native-logical-binding.sql';
 import { builtinCollectionId, type DynamicBuiltinCollectionKey } from './builtin-identity.ts';
+import { isReadNextCollection } from './read-next.ts';
 
 export type { NativeCollectionOrdinalPageBound } from './contract/index.ts';
 import type { NativeCollectionOrdinalPageBound } from './contract/index.ts';
@@ -1094,7 +1095,9 @@ function authorizeCollectionResource(
       if (
         actor.kind !== 'account' ||
         routeOf(actor.accountId) === null ||
-        (current.membershipKind === 'dynamic' && actor.accountId !== current.curatorAccountId)
+        (actor.accountId !== current.curatorAccountId &&
+          (current.membershipKind === 'dynamic' ||
+            isReadNextCollection(current.collectionId, current.curatorAccountId)))
       )
         return { authorized: false };
       const account = (

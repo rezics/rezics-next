@@ -3,6 +3,7 @@ types:
   schema:Book: '책'
   bf:Instance: 판
 properties:
+  schema:countryOfOrigin: '원작 국가'
   rezics:chapterKind: '장 유형'
   rezics:chapterPlacement: '목차 항목'
   rezics:chapter: '장'
@@ -38,6 +39,8 @@ libraryProfiles:
           label: '쪽'
           countForms:
             other: '쪽'
+        second: '오디오북 재생 시간'
+        percent: '퍼센트'
     copyKinds:
       physical: '실물'
       digital: '디지털'
@@ -60,6 +63,8 @@ libraryProfiles:
           label: '쪽'
           countForms:
             other: '쪽'
+        second: '오디오북 재생 시간'
+        percent: '퍼센트'
     copyKinds:
       physical: '실물'
       digital: '디지털'

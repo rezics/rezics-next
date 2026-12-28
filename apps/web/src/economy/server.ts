@@ -7,6 +7,7 @@ import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import {
+  giveawaySearch,
   inventorySearch,
   isMarketId,
   isWalletRecipientHandle,
@@ -14,6 +15,8 @@ import {
   walletSearch,
   type EconomyDestination,
 } from './address';
+import { giveawayRequest, type GiveawayResult } from './giveaways/request';
+import { requestGiveaway } from './giveaways/native';
 import { shopRequest, type ShopResult } from './asset-shop';
 import { requestShop } from './asset-shop-native';
 import { readCommand, type CommandOutcome } from './commands';
@@ -72,7 +75,8 @@ export const readEconomyPage = createServerFn({ method: 'GET' })
     const address = inputRecord(input.address);
     const search = inputRecord(address.search);
     let destination: EconomyDestination;
-    if (address.kind === 'wallet') destination = { kind: 'wallet', search: walletSearch(search) };
+    if (address.kind === 'giveaways') destination = { kind: 'giveaways', search: giveawaySearch(search) };
+    else if (address.kind === 'wallet') destination = { kind: 'wallet', search: walletSearch(search) };
     else if (address.kind === 'inventory') destination = { kind: 'inventory', search: inventorySearch(search) };
     else if (address.kind === 'market') destination = { kind: 'market', search: marketSearch(search) };
     else throw new Error('Invalid Economy destination');
@@ -142,5 +146,21 @@ export const accessAssetShop = createServerFn({ method: 'POST' })
     } catch (error) {
       if (error instanceof Response && error.status === 403) return { kind: 'denied' };
       return { kind: 'key' in data.request ? 'uncertain' : 'unavailable' };
+    }
+  });
+
+export const accessGiveaway = createServerFn({ method: 'POST' })
+  .validator((value: unknown) => {
+    const input = inputRecord(value);
+    return { ...viewerInput(input), request: v.parse(giveawayRequest, input.request) };
+  })
+  .handler(async ({ data }): Promise<GiveawayResult> => {
+    try {
+      const authorization = await currentAuthorization(data.subject);
+      if (!authorization) return { kind: 'denied' };
+      return await requestGiveaway(kernelClient(data.locale, authorization), data.request, getRequest().signal);
+    } catch (error) {
+      if (error instanceof Response && error.status === 403) return { kind: 'denied' };
+      return { kind: data.request.kind === 'download' ? 'unavailable' : 'uncertain' };
     }
   });

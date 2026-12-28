@@ -51,6 +51,25 @@ function detail(operation: string, scope: string, selling = false) {
     security: [{ bearerAuth: [] }],
   };
 }
+export { failure as shopFailures, type Scope as ShopScope };
+export async function visitShopAccount<T>(pool: Pool, ctx: Scope, work: (request: ShopRequest) => Promise<T>) {
+  ctx.set.headers['cache-control'] = 'private, no-store';
+  const { actor, authorize, admission, job } = ctx;
+  if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+  const route = routeOf(actor.accountId);
+  if (route === null) throw new ProblemError('forbidden');
+  try {
+    const check = await authorize({ id: actor.accountId, route });
+    return await admission.run('normal', job, async () => {
+      if (!(await withBoundedReadConnection(pool, job.deadline, check))) throw new ProblemError('forbidden');
+      return work({ accountId: actor.accountId, deadline: job.deadline });
+    });
+  } catch (error) {
+    throwAccessUnavailable(error, job.deadline);
+    throw error;
+  }
+}
+
 export function assetShopRoutes(app: ReturnType<typeof createApp>, deps: { pool: Pool; shop?: AssetShopPort }) {
   const {
     cart,
@@ -64,23 +83,11 @@ export function assetShopRoutes(app: ReturnType<typeof createApp>, deps: { pool:
     submissionPage,
   } = assetShopSchemas();
   const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
-  async function visit<T>(ctx: Scope, work: (shop: AssetShopPort, request: ShopRequest) => Promise<T>) {
-    ctx.set.headers['cache-control'] = 'private, no-store';
-    const { actor, authorize, admission, job } = ctx;
-    if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
-    const route = routeOf(actor.accountId);
-    if (route === null) throw new ProblemError('forbidden');
-    try {
-      const check = await authorize({ id: actor.accountId, route });
-      return await admission.run('normal', job, async () => {
-        if (!(await withBoundedReadConnection(deps.pool, job.deadline, check))) throw new ProblemError('forbidden');
-        if (!deps.shop) throw new ProblemError('dependency_unavailable');
-        return work(deps.shop, { accountId: actor.accountId, deadline: job.deadline });
-      });
-    } catch (error) {
-      throwAccessUnavailable(error, job.deadline);
-      throw error;
-    }
+  function visit<T>(ctx: Scope, work: (shop: AssetShopPort, request: ShopRequest) => Promise<T>) {
+    return visitShopAccount(deps.pool, ctx, (request) => {
+      if (!deps.shop) throw new ProblemError('dependency_unavailable');
+      return work(deps.shop, request);
+    });
   }
   function commit(ctx: Scope, header: string, command: ShopCommand) {
     const key = idempotencyKeyOf(header);

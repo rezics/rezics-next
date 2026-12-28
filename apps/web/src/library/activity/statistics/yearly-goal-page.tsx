@@ -1,3 +1,8 @@
+import { YEARLY_COMPLETION_GOAL_METRIC, YEARLY_GOAL_METRICS, type YearlyGoalMetric } from '@rezics/progress';
+import { LibraryKinds, libraryKindLink } from '../../workspace/library-kinds';
+import type { ReadingReportReader } from '@rezics/client/reading-report';
+import { ReadingGoalProgress } from './reading-insights/book-portrait';
+import { formatGoalTarget, parseGoalTarget } from './yearly-goal-target';
 import { PageContent } from '../../../shell/page-content';
 import { ResourceDetails } from '../../../resource-details';
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -33,7 +38,7 @@ export type YearlyGoalReadResult =
 /** The UI hands this exact command to its server adapter; the key is sent as the native header. */
 export type YearlyGoalCommand = Readonly<{
   year: number;
-  metric: 'completed_consumption_occurrences';
+  metric: YearlyGoalMetric;
   target: number | null;
   expectedRevision: string | null;
   idempotencyKey: string;
@@ -77,28 +82,60 @@ type FocusRequest = {
   api: YearlyGoalPageApi;
 };
 
-async function readCurrent(api: YearlyGoalPageApi, year: number): Promise<YearlyGoalReadResult> {
+async function readCurrent(
+  api: YearlyGoalPageApi,
+  year: number,
+  metric: YearlyGoalMetric,
+): Promise<YearlyGoalReadResult> {
   try {
-    return await api.read(year);
+    const answer = await api.read(year);
+    if (answer.state === 'ready' && (answer.value.year !== year || answer.value.metric !== metric))
+      return { state: 'unavailable' };
+    return answer;
   } catch {
     return { state: 'unavailable' };
   }
 }
 
+function goalLabel(metric: YearlyGoalMetric) {
+  switch (metric) {
+    case 'books':
+      return m.library_yearly_goal_books();
+    case 'pages':
+      return m.library_yearly_goal_pages();
+    case 'seconds':
+      return m.library_yearly_goal_audio();
+    default:
+      return m.library_yearly_goal_all();
+  }
+}
+
 function YearlyGoalScreen({
   year,
+  metric,
+  reader,
   sessionState,
   viewerSubject,
   api,
 }: {
   year?: number | undefined;
+  metric: YearlyGoalMetric;
+  reader?: ReadingReportReader | undefined;
   sessionState: 'signed-in' | 'signed-out' | 'unknown' | 'unavailable';
   viewerSubject: string | null;
   api?: YearlyGoalPageApi | undefined;
 }) {
   const locale = getLocale();
   const path = `/${locale}/library/goals`;
-  const returnTo = `${path}${year === undefined ? '' : `?year=${year}`}`;
+  const goalHref = (selectedYear: number, selectedMetric = metric) =>
+    `${path}?year=${selectedYear}${selectedMetric === YEARLY_COMPLETION_GOAL_METRIC ? '' : `&metric=${selectedMetric}`}`;
+  const returnTo = year === undefined ? path : goalHref(year);
+  const invalidMessage =
+    metric === 'seconds'
+      ? m.library_yearly_goal_audio_format()
+      : metric === 'pages'
+        ? m.library_yearly_goal_invalid_pages()
+        : m.library_yearly_goal_invalid_target();
   const [loaded, setLoaded] = useState<Loaded>(() =>
     api && sessionState === 'signed-in' && viewerSubject ? { state: 'loading' } : { state: 'unavailable' },
   );
@@ -124,7 +161,7 @@ function YearlyGoalScreen({
   const readbackRetryRef = useRef<HTMLButtonElement>(null);
   const resultStatusRef = useRef<HTMLParagraphElement>(null);
   const [focusSequence, setFocusSequence] = useState(0);
-  const live = () => api !== undefined && (api.current?.() ?? true);
+  const live = api?.current ?? (() => api !== undefined);
 
   function requestFocus(destination: FocusDestination) {
     if (!api || !live()) return;
@@ -206,7 +243,7 @@ function YearlyGoalScreen({
       setLoaded({ state: 'unavailable' });
     } else {
       inFlight.current = true;
-      void readCurrent(api, year).then((result) => {
+      void readCurrent(api, year, metric).then((result) => {
         if (generation.current !== current || !live()) return;
         inFlight.current = false;
         setLoaded(result);
@@ -217,7 +254,7 @@ function YearlyGoalScreen({
       unresolved.current = undefined;
       focusRequest.current = undefined;
     };
-  }, [api, sessionState, viewerSubject, year]);
+  }, [api, sessionState, viewerSubject, year, metric]);
 
   const snapshot = loaded.state === 'ready' ? loaded.value : undefined;
   const busy = operation === 'sending' || operation === 'refreshing';
@@ -230,8 +267,8 @@ function YearlyGoalScreen({
     inFlight.current = true;
     const current = generation.current;
     setOperation('refreshing');
-    if (purpose !== 'manual') setLoaded({ state: 'loading' });
-    const result = await readCurrent(api, year);
+    if (purpose !== 'manual' || metric !== YEARLY_COMPLETION_GOAL_METRIC) setLoaded({ state: 'loading' });
+    const result = await readCurrent(api, year, metric);
     if (generation.current !== current || !live()) return;
     inFlight.current = false;
     setLoaded(result);
@@ -270,7 +307,7 @@ function YearlyGoalScreen({
       setLoaded({ state: 'loading' });
       setOperation('refreshing');
       if (year === undefined) return;
-      const readback = await readCurrent(api, year);
+      const readback = await readCurrent(api, year, metric);
       if (generation.current !== current || !live()) return;
       inFlight.current = false;
       setLoaded(readback);
@@ -305,7 +342,7 @@ function YearlyGoalScreen({
     if (target === null && (snapshot.target.state !== 'set' || !snapshot.viewer.actions.clearTarget.allowed)) return;
     const command: YearlyGoalCommand = Object.freeze({
       year,
-      metric: 'completed_consumption_occurrences',
+      metric,
       target,
       expectedRevision: snapshot.target.revision,
       idempotencyKey: crypto.randomUUID(),
@@ -320,13 +357,8 @@ function YearlyGoalScreen({
   function submitTarget(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!live() || inFlight.current || unresolved.current) return;
-    if (!/^[0-9]+$/.test(draft)) {
-      requestFocus('edit-input');
-      setInvalidTarget(true);
-      return;
-    }
-    const target = Number(draft);
-    if (!Number.isSafeInteger(target) || target < 1 || target > 1000) {
+    const target = parseGoalTarget(metric, draft);
+    if (target === undefined) {
       requestFocus('edit-input');
       setInvalidTarget(true);
       return;
@@ -338,7 +370,7 @@ function YearlyGoalScreen({
   function beginEdit() {
     if (!snapshot || !live() || inFlight.current || unresolved.current) return;
     setAcknowledged(undefined);
-    setDraft(snapshot.target.state === 'set' ? String(snapshot.target.target) : '');
+    setDraft(snapshot.target.state === 'set' ? formatGoalTarget(metric, snapshot.target.target) : '');
     setOperation(null);
     setInvalidTarget(false);
     requestFocus('edit-input');
@@ -367,13 +399,32 @@ function YearlyGoalScreen({
 
   return (
     <PageContent className="@container/goals mx-auto w-full min-w-0 max-w-6xl space-y-4 [overflow-wrap:anywhere]">
-      <ActivityNavigation active="goals" year={year} />
+      <ActivityNavigation active="goals" year={year} currentHref={returnTo} />
       <header className="space-y-3">
         <StatisticsHeading active="goals" year={year} />
-        <p className="text-sm text-muted-foreground">{m.library_yearly_goal_metric()}</p>
+        {year !== undefined ? (
+          <LibraryKinds label={m.library_yearly_goal_title()}>
+            {YEARLY_GOAL_METRICS.map((value) => (
+              <a
+                key={value}
+                className={libraryKindLink}
+                aria-current={value === metric ? 'page' : undefined}
+                href={goalHref(year, value)}
+              >
+                {goalLabel(value)}
+              </a>
+            ))}
+          </LibraryKinds>
+        ) : null}
+        <p className="text-sm text-muted-foreground">
+          {metric === YEARLY_COMPLETION_GOAL_METRIC
+            ? m.library_yearly_goal_metric()
+            : m.library_yearly_goal_book_coverage()}
+        </p>
       </header>
       <div className="flex flex-wrap items-end justify-between gap-x-6">
         <form action={path} method="get" className="flex flex-wrap items-end gap-3">
+          {metric === YEARLY_COMPLETION_GOAL_METRIC ? null : <input type="hidden" name="metric" value={metric} />}
           <div className="grid gap-2">
             <label htmlFor="yearly-goal-year">{m.library_diary_year_select()}</label>
             <Input
@@ -400,12 +451,12 @@ function YearlyGoalScreen({
           <div className="flex flex-wrap items-center justify-between gap-3">
             <nav aria-label={m.library_diary_period_navigation()} className="flex flex-wrap gap-3">
               {year > 1 ? (
-                <a href={`${path}?year=${year - 1}`} className={control}>
+                <a href={goalHref(year - 1)} className={control}>
                   {m.library_yearly_goal_previous()}
                 </a>
               ) : null}
               {year < 9999 ? (
-                <a href={`${path}?year=${year + 1}`} className={control}>
+                <a href={goalHref(year + 1)} className={control}>
                   {m.library_yearly_goal_next()}
                 </a>
               ) : null}
@@ -443,7 +494,7 @@ function YearlyGoalScreen({
                 <div role="status" className="flex items-center justify-between rounded-lg bg-muted px-3 py-2 text-sm">
                   <span>{acknowledged === null ? m.library_yearly_goal_cleared() : m.library_yearly_goal_saved()}</span>
                   {acknowledged !== null && loaded.state === 'unavailable' ? (
-                    <strong className="ms-2 tabular-nums">{acknowledged}</strong>
+                    <strong className="ms-2 tabular-nums">{formatGoalTarget(metric, acknowledged)}</strong>
                   ) : null}
                 </div>
               ) : null}
@@ -497,8 +548,11 @@ function YearlyGoalScreen({
                         tabIndex={-1}
                         className={`text-4xl font-semibold tabular-nums tracking-tight ${focusIndicator}`}
                       >
-                        {snapshot.target.target}
+                        {formatGoalTarget(metric, snapshot.target.target)}
                       </p>
+                      {metric !== YEARLY_COMPLETION_GOAL_METRIC ? (
+                        <p className="text-sm text-muted-foreground">{goalLabel(metric)}</p>
+                      ) : null}
                       {snapshot.progress.state === 'available' ? (
                         <div className="my-3 text-sm font-medium">
                           <ProgressRow
@@ -533,21 +587,25 @@ function YearlyGoalScreen({
                           ref={editInputRef}
                           id="yearly-goal-target-value"
                           type="text"
-                          inputMode="numeric"
-                          pattern="[0-9]*"
-                          minLength={1}
-                          maxLength={4}
+                          inputMode={metric === 'seconds' ? 'text' : 'numeric'}
+                          maxLength={32}
                           value={draft}
                           onChange={(event) => {
                             setDraft(event.currentTarget.value);
                             if (invalidTarget) setInvalidTarget(false);
                           }}
                           aria-invalid={invalidTarget || undefined}
-                          aria-describedby={invalidTarget ? 'yearly-goal-target-error' : undefined}
+                          aria-describedby={
+                            invalidTarget || metric === 'seconds' ? 'yearly-goal-target-format' : undefined
+                          }
                         />
-                        {invalidTarget ? (
-                          <p id="yearly-goal-target-error" role="alert">
-                            {m.library_yearly_goal_invalid_target()}
+                        {invalidTarget || metric === 'seconds' ? (
+                          <p
+                            id="yearly-goal-target-format"
+                            className="text-sm"
+                            role={invalidTarget ? 'alert' : undefined}
+                          >
+                            {invalidMessage}
                           </p>
                         ) : null}
                         {operation === 'review' ? <p role="status">{m.library_yearly_goal_review()}</p> : null}
@@ -625,7 +683,7 @@ function YearlyGoalScreen({
               {busy && loaded.state !== 'loading' ? <p role="status">{m.library_yearly_goal_loading()}</p> : null}
               {operation === 'key-conflict' ? <p role="alert">{m.library_yearly_goal_key_conflict()}</p> : null}
               {operation === 'erased' ? <p role="status">{m.library_yearly_goal_receipt_erased()}</p> : null}
-              {operation === 'invalid' ? <p role="alert">{m.library_yearly_goal_invalid_target()}</p> : null}
+              {operation === 'invalid' ? <p role="alert">{invalidMessage}</p> : null}
               {operation === 'stale' ? (
                 <div className="space-y-3" role="alert">
                   <p>{m.library_yearly_goal_stale()}</p>
@@ -666,15 +724,26 @@ function YearlyGoalScreen({
                 </Button>
               ) : null}
             </section>
-            {snapshot ? (
+            {snapshot && viewerSubject ? (
               <section
                 aria-labelledby="yearly-goal-progress"
                 className="min-w-0 space-y-4 border-t pt-5 @min-[52rem]/goals:border-s @min-[52rem]/goals:border-t-0 @min-[52rem]/goals:ps-6 @min-[52rem]/goals:pt-0"
               >
                 <h2 id="yearly-goal-progress" className="text-lg font-semibold">
-                  {m.library_diary_year_heading({ year })}
+                  {metric === YEARLY_COMPLETION_GOAL_METRIC
+                    ? m.library_diary_year_heading({ year })
+                    : m.library_progress_heading()}
                 </h2>
-                {snapshot.progress.state === 'available' ? (
+                {metric !== YEARLY_COMPLETION_GOAL_METRIC ? (
+                  <ReadingGoalProgress
+                    viewer={viewerSubject}
+                    year={year}
+                    metric={metric}
+                    target={snapshot.target.state === 'set' ? snapshot.target.target : null}
+                    current={live}
+                    {...(reader ? { reader } : {})}
+                  />
+                ) : snapshot.progress.state === 'available' ? (
                   <SummaryView year={year} returnTo={returnTo} summary={snapshot.progress.summary} />
                 ) : (
                   <p role="status">{m.library_diary_year_unavailable()}</p>
@@ -743,20 +812,34 @@ function SummaryView({ year, returnTo, summary }: { year: number; returnTo: stri
   );
 }
 
-/** A year/viewer keyed lifetime prevents retained private data and late async completions crossing owners. */
+/** A change of year, metric or viewer retires private drafts and in-flight callbacks. */
 export function YearlyGoalPage({
   year,
+  metric = YEARLY_COMPLETION_GOAL_METRIC,
+  reader,
   sessionState,
   viewerSubject = null,
   api,
 }: {
   year?: number | undefined;
+  metric?: YearlyGoalMetric | undefined;
+  reader?: ReadingReportReader | undefined;
   sessionState: 'signed-in' | 'signed-out' | 'unknown' | 'unavailable';
   viewerSubject?: string | null;
   api?: YearlyGoalPageApi | undefined;
 }) {
   const source = useRef({ api, version: 0 });
   if (source.current.api !== api) source.current = { api, version: source.current.version + 1 };
-  const key = `${getLocale()}:${year ?? 'invalid'}:${viewerSubject ?? 'no-viewer'}:${sessionState}:${source.current.version}`;
-  return <YearlyGoalScreen key={key} year={year} sessionState={sessionState} viewerSubject={viewerSubject} api={api} />;
+  const key = `${getLocale()}:${metric}:${year ?? 'invalid'}:${viewerSubject ?? 'no-viewer'}:${sessionState}:${source.current.version}`;
+  return (
+    <YearlyGoalScreen
+      key={key}
+      year={year}
+      metric={metric}
+      reader={reader}
+      sessionState={sessionState}
+      viewerSubject={viewerSubject}
+      api={api}
+    />
+  );
 }

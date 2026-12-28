@@ -4,6 +4,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Undo2 } from 'lucide-react';
 import { useId, useState, type RefObject } from 'react';
+import { BookChoiceTrigger } from '../books/choice/trigger';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { bookDirection, bookSearchChoices } from './book-directions';
@@ -68,7 +69,10 @@ export function BookDirectionForm({
             </Button>
           )}
         </div>
-        {settings && <InterestEditor compact />}
+        <div className="flex shrink-0 items-center gap-1">
+          <BookChoiceTrigger draft={draft} />
+          {settings && <InterestEditor compact />}
+        </div>
       </div>
       <form
         id={id + '-form'}

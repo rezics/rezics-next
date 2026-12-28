@@ -1,3 +1,7 @@
+import { measureInput } from './elapsed-time';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { ProgressReadingAction, completionLabel, useReadingAction } from '../reading-finish/action';
+import { bookReading, bookSessionSubject } from '../reading-finish/target';
 import { CompareViewing, ViewingDateComparison, ViewingDates, useViewingDates } from './film-dates';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { plannedFilms, ViewingFilters, ViewingVersions } from './film-viewings';
@@ -912,6 +916,9 @@ function ProgressIndexPageContent({
   const router = useRouter();
   const identity = authority?.key ?? page;
   const creatable = useOperation('progress_session.create');
+  const readJournal = useOperation('progress_session_journal.read');
+  const updateJournal = useOperation('progress_session_journal.update');
+  const journalAllowed = readJournal && updateJournal;
   const admission = useRef(creatable);
   admission.current = creatable;
   const episode = useProgressAction(authority, 'progress_session.create', creatable, identity);
@@ -959,6 +966,11 @@ function ProgressIndexPageContent({
   const choiceRequest = useRef(0);
   const [choosing, setChoosing] = useState(false);
   const [total, setTotal] = useState('');
+  const [withPercent, setWithPercent] = useState(false);
+  const elapsed = mode === 'scalar_amount' && pair?.dimension === 'elapsed_seconds';
+  const percent = elapsed ? units.find((item) => item.dimension === 'percent' && item.total !== 'required') : undefined;
+  const additionalUnit = withPercent && percent ? percent.id : undefined;
+  const totalInput = measureInput(total, pair?.dimension);
   const [validateTotal, setValidateTotal] = useState(false);
   const [key, setKey] = useState(page.idempotencyKey);
   const [alert, setAlert] = useState<string | null>(null);
@@ -1046,6 +1058,7 @@ function ProgressIndexPageContent({
       setChoosing(false);
       setVersion([]);
       setTotal('');
+      setWithPercent(false);
       setValidateTotal(false);
       setUnit('');
       setMode(page.progressChoices?.[0]?.mode);
@@ -1062,7 +1075,7 @@ function ProgressIndexPageContent({
 
   const draftLocked = pending || (!!authority && intent.current !== null);
   const [, renderDraft] = useState(0);
-  const draftScope = JSON.stringify([subject, chosen[0]?.type, version[0]?.id, mode, unit, total, key]);
+  const draftScope = JSON.stringify([subject, chosen[0]?.type, version[0]?.id, mode, unit, additionalUnit, total, key]);
   const draftRef = useRef<{ scope: string; token: object }>({ scope: draftScope, token: {} });
   if (draftRef.current.scope !== draftScope) draftRef.current = { scope: draftScope, token: {} };
   const draft = draftRef.current;
@@ -1079,6 +1092,7 @@ function ProgressIndexPageContent({
     versionSubjectId: version[0]?.id ?? '',
     mode,
     unit,
+    ...(additionalUnit ? { additionalUnit } : {}),
     total,
   };
   const changed = progressStartDraftChanged(initialDraft.current, startDraft);
@@ -1201,12 +1215,12 @@ function ProgressIndexPageContent({
     if (!current() || !draftCurrent() || origin.pending || (!intent.current && (!mode || !pair))) return;
     if (!intent.current) {
       setValidateTotal(true);
-      if (acceptsTotal && progressDecimalIssue(total, pair, pair?.total === 'required')) return;
+      if (acceptsTotal && progressDecimalIssue(totalInput, pair, pair?.total === 'required')) return;
     }
     origin.pending = true;
     setAlert(null);
     setPending(true);
-    const totalValue = acceptsTotal ? total.trim() : '';
+    const totalValue = acceptsTotal ? totalInput : '';
     try {
       const headers = authority ? authority.headers() : csrfHeaders();
       if (!headers || !current()) return;
@@ -1216,6 +1230,7 @@ function ProgressIndexPageContent({
           ...(version[0] ? { versionSubjectId: version[0].id } : {}),
           mode: mode!,
           unit,
+          ...(additionalUnit ? { additionalMeasures: [{ unit: additionalUnit }] } : {}),
           idempotencyKey: key,
           ...(totalValue ? { total: totalValue } : {}),
         },
@@ -1352,6 +1367,18 @@ function ProgressIndexPageContent({
     { value: '', label: m.library_progress_discovery_any_filter() },
     ...modeChoices.map((choice) => ({ value: choice.value, label: choice.label() })),
   ];
+  // The empty active list reached from Reader already identifies this work.
+  // Keep the filter accessible without putting a second work picker ahead of setup.
+  const readerStart =
+    creatable &&
+    viewerState === 'signed_in' &&
+    !!page.subjectId &&
+    page.selectedSubject?.id === page.subjectId &&
+    page.state === 'active' &&
+    !page.sessions.length &&
+    !cursor &&
+    !page.next &&
+    page.progressChoices?.some((choice) => choice.units.some((item) => item.dimension === 'elapsed_seconds')) === true;
   const progressUnitOptions = units.map((choice) => ({ value: choice.id, label: choice.label }));
   return (
     <ProgressIndexWorkspace
@@ -1369,6 +1396,13 @@ function ProgressIndexPageContent({
               </span>
               {film && <ResourceIdentifier value={page.subjectId} label={m.library_progress_subject()} />}
             </div>
+            {bookReading(page.selectedSubject.type) && page.selectedSubject.id === page.subjectId && (
+              <ProgressReadingAction
+                subject={page.selectedSubject}
+                current={() => authority?.isCurrent() !== false && !loading && !pending}
+                refresh={() => windowActions?.refresh?.(false)}
+              />
+            )}
             {film && (
               <Exposure operation="library_entry.list">
                 <Link
@@ -1424,13 +1458,14 @@ function ProgressIndexPageContent({
             <details
               open={
                 (!!page.subjectId && !page.selectedSubject) ||
-                (filterKind !== 'none' && (!film || filterKind !== 'state')) ||
+                (filterKind !== 'none' && (!film || filterKind !== 'state') && !readerStart) ||
                 undefined
               }
               className="min-w-0 space-y-3 open:w-full"
             >
               <LibraryDisclosureSummary className="text-sm font-medium">
                 {m.library_progress_discovery_filter_by()}
+                {readerStart ? ' · ' + m.library_progress_state_active() : null}
               </LibraryDisclosureSummary>
               <div className="grid min-w-0 items-end gap-3 @min-[30rem]/progress:grid-cols-[minmax(0,1fr)_auto]">
                 <Field>
@@ -1547,12 +1582,15 @@ function ProgressIndexPageContent({
                 <span className="font-semibold">{stateLabel(departed.state)}</span>
                 {receipt.allowedActions?.open.allowed !== false ? (
                   <Exposure operation="progress_session.read">
-                    <a
-                      className="ui-control inline-flex items-center underline underline-offset-4"
-                      href={`/${getLocale()}/library/progress/${encodeURIComponent(receipt.id)}`}
-                    >
-                      {m.library_progress_discovery_action_open()}
-                    </a>
+                    <SessionLink
+                      id={receipt.id}
+                      journal={
+                        departed.state === 'completed' &&
+                        !!bookSessionSubject(receipt) &&
+                        receipt.allowedActions?.edit.allowed !== false &&
+                        journalAllowed
+                      }
+                    />
                   </Exposure>
                 ) : null}
               </div>
@@ -1576,6 +1614,7 @@ function ProgressIndexPageContent({
                   session={session}
                   ratio={ratio}
                   sourcePage={page}
+                  journalAllowed={journalAllowed}
                   authority={authority}
                   reviewRow={reviewRow}
                   refreshWindow={windowActions?.refresh}
@@ -1687,8 +1726,7 @@ function ProgressIndexPageContent({
       }
       startOpen={
         viewerState === 'signed_in' &&
-        !page.subjectId &&
-        !page.state &&
+        ((!page.subjectId && !page.state) || readerStart) &&
         !page.mode &&
         !page.profileId &&
         !sessions.length &&
@@ -1712,6 +1750,7 @@ function ProgressIndexPageContent({
                   const request = ++choiceRequest.current;
                   const latest = () => current() && request === choiceRequest.current;
                   setChosen(value);
+                  setWithPercent(false);
                   setVersion([]);
                   setTotal('');
                   setChoices(undefined);
@@ -1785,29 +1824,30 @@ function ProgressIndexPageContent({
                 {!startingFilm && (
                   <p className="text-sm text-muted-foreground">{m.library_progress_new_session_scope()}</p>
                 )}
-                {!fixedFilmUnit && (
-                  <fieldset className="space-y-3">
-                    <FieldLegend variant="label">{m.library_progress_mode()}</FieldLegend>
-                    <RadioGroup
-                      name="progress-mode"
-                      disabled={draftLocked}
-                      value={mode}
-                      onValueChange={(value) => {
-                        changeDraft(() => setMode(value as ProgressMode));
-                      }}
-                      className="flex flex-wrap gap-x-6 gap-y-3"
-                    >
-                      {choices
-                        ?.map((allowed) => modeChoices.find((choice) => choice.value === allowed.mode)!)
-                        .map((choice) => (
-                          <label key={choice.value} className="flex items-center gap-2 text-sm">
-                            <RadioGroupItem value={choice.value} />
-                            {choice.label()}
-                          </label>
-                        ))}
-                    </RadioGroup>
-                  </fieldset>
-                )}
+                {!fixedFilmUnit &&
+                  (choices.length > 1 || !units.some((item) => item.dimension === 'elapsed_seconds')) && (
+                    <fieldset className="space-y-3">
+                      <FieldLegend variant="label">{m.library_progress_mode()}</FieldLegend>
+                      <RadioGroup
+                        name="progress-mode"
+                        disabled={draftLocked}
+                        value={mode}
+                        onValueChange={(value) => {
+                          changeDraft(() => setMode(value as ProgressMode));
+                        }}
+                        className="flex flex-wrap gap-x-6 gap-y-3"
+                      >
+                        {choices
+                          ?.map((allowed) => modeChoices.find((choice) => choice.value === allowed.mode)!)
+                          .map((choice) => (
+                            <label key={choice.value} className="flex items-center gap-2 text-sm">
+                              <RadioGroupItem value={choice.value} />
+                              {choice.label()}
+                            </label>
+                          ))}
+                      </RadioGroup>
+                    </fieldset>
+                  )}
                 <div className="grid min-w-0 gap-4 @min-[17rem]/start:grid-cols-2">
                   {!fixedFilmUnit && (
                     <ProgressChoice
@@ -1817,7 +1857,15 @@ function ProgressIndexPageContent({
                       value={unit}
                       options={progressUnitOptions}
                       disabled={draftLocked}
-                      onValueChange={(value) => changeDraft(() => setUnit(value))}
+                      onValueChange={(value) =>
+                        changeDraft(() => {
+                          if (value === unit) return;
+                          setUnit(value);
+                          setWithPercent(false);
+                          setTotal('');
+                          setValidateTotal(false);
+                        })
+                      }
                     />
                   )}
                   {acceptsTotal ? (
@@ -1829,9 +1877,12 @@ function ProgressIndexPageContent({
                       <ProgressDecimalInput
                         id="progress-total"
                         name="total"
+                        dimension={pair?.dimension}
                         disabled={draftLocked}
                         rules={pair}
-                        issue={validateTotal ? progressDecimalIssue(total, pair, pair?.total === 'required') : null}
+                        issue={
+                          validateTotal ? progressDecimalIssue(totalInput, pair, pair?.total === 'required') : null
+                        }
                         required={pair?.total === 'required'}
                         value={total}
                         onChange={(event) => {
@@ -1842,6 +1893,23 @@ function ProgressIndexPageContent({
                     </Field>
                   ) : null}
                 </div>
+                {percent ? (
+                  <label className="ui-control flex items-center gap-2 text-sm">
+                    <Checkbox
+                      aria-label={m.library_audio_add_percent()}
+                      checked={withPercent}
+                      disabled={draftLocked}
+                      onCheckedChange={(checked) => changeDraft(() => setWithPercent(checked === true))}
+                    />
+                    {m.library_audio_add_percent()}
+                  </label>
+                ) : null}
+                {mode === 'scalar_amount' &&
+                (elapsed || pair?.dimension === 'percent') &&
+                chosen[0]?.type === 'schema:Book' &&
+                version[0]?.type !== 'bf:Instance' ? (
+                  <p className="text-sm text-muted-foreground">{m.library_audio_edition_hint()}</p>
+                ) : null}
                 {alert ? (
                   <p role="alert" className="rounded-lg border border-border bg-card p-3">
                     {alert}
@@ -1894,10 +1962,22 @@ function sessionIdentityMetadata(session: ProgressIndex['sessions'][number]) {
   );
 }
 
+function SessionLink({ id, journal }: { id: string; journal: boolean }) {
+  return (
+    <a
+      className="ui-control inline-flex items-center underline underline-offset-4"
+      href={`/${getLocale()}/library/progress/${encodeURIComponent(id)}${journal ? '#reading-journal' : ''}`}
+    >
+      {journal ? m.reading_finish_correct() : m.library_progress_discovery_action_open()}
+    </a>
+  );
+}
+
 function SessionRow({
   session: initial,
   ratio,
   sourcePage,
+  journalAllowed,
   authority,
   reviewRow,
   refreshWindow,
@@ -1907,6 +1987,7 @@ function SessionRow({
   session: ProgressIndex['sessions'][number];
   ratio: CoverRatio;
   sourcePage: ProgressIndex;
+  journalAllowed: boolean;
   authority?: ProgressAuthority | undefined;
   reviewRow?: ProgressRowReview | undefined;
   refreshWindow?: ProgressWindowActions['refresh'];
@@ -2136,6 +2217,16 @@ function SessionRow({
       }
     }
   }
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const book = bookSessionSubject(session);
+  const journal = book && readable && journalAllowed && session.allowedActions?.open.allowed !== false;
+  const reading = useReadingAction({
+    admitted: !!journal && listable && completable && !confirming && !pending && !reviewing && !needsReview.current,
+    subject: book && { id: book.id, type: book.type, label: displayLibraryTitle(book.label, getLocale()).text },
+    session,
+    current: () => rowCurrent('complete') && !intent.current && !complete.pending && !abandon.pending,
+    refresh: () => refreshWindow?.(false),
+  });
   const entries: MenuEntry[] = [
     ...(readable && session.allowedActions?.edit.allowed === true
       ? [
@@ -2161,11 +2252,20 @@ function SessionRow({
           },
         ]
       : []),
+    ...(reading
+      ? [
+          {
+            type: 'item' as const,
+            label: m.reading_finish_dated(),
+            onSelect: () => reading.start(menuTrigger.current),
+          },
+        ]
+      : []),
     ...(session.state === 'active' && session.allowedActions?.complete.allowed !== false && completable
       ? [
           {
             type: 'item' as const,
-            label: m.library_progress_complete(),
+            label: completionLabel(session),
             onSelect: () => confirm('complete'),
           },
         ]
@@ -2216,7 +2316,7 @@ function SessionRow({
         [
           [m.library_progress_discovery_action_open(), session.allowedActions.open],
           [m.library_progress_discovery_edit(), session.allowedActions.edit],
-          [m.library_progress_complete(), session.allowedActions.complete],
+          [completionLabel(session), session.allowedActions.complete],
           [m.library_progress_abandon(), session.allowedActions.abandon],
         ] as const
       ).filter(([, action]) => !action.allowed)
@@ -2272,6 +2372,7 @@ function SessionRow({
               menu={
                 <ListRowControl className="pointer-events-auto max-md:p-2.5 pointer-coarse:p-2.5">
                   <ResourceDetails
+                    triggerRef={menuTrigger}
                     label={m.library_progress_details()}
                     className="text-sm"
                     renderMenu={(details, triggerRef) => (
@@ -2323,6 +2424,12 @@ function SessionRow({
               }
             />
           </div>
+          {reading?.dialog}
+          {journal && session.state === 'completed' && session.allowedActions?.edit.allowed !== false ? (
+            <ListRowControl className="w-fit">
+              <SessionLink id={session.id} journal />
+            </ListRowControl>
+          ) : null}
           {viewing && readable && session.state === 'completed' ? (
             <CompareViewing row={session} label={[record.text, started].join(' · ')} />
           ) : null}
@@ -2331,7 +2438,7 @@ function SessionRow({
             <Exposure operation={confirming === 'abandon' ? 'progress_session.abandon' : 'progress_session.complete'}>
               <ListRowControl className="flex flex-wrap gap-2">
                 <Button
-                  className="ui-control"
+                  className={book ? 'ui-control h-auto whitespace-normal' : 'ui-control'}
                   disabled={
                     pending ||
                     (!!authority &&
@@ -2343,7 +2450,7 @@ function SessionRow({
                   onClick={() => void finish(confirming)}
                 >
                   {confirming === 'complete'
-                    ? m.library_progress_confirm_complete()
+                    ? completionLabel(session, true)
                     : m.library_progress_confirm_abandon()}
                 </Button>
                 <Button

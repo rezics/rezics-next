@@ -13,6 +13,22 @@ the original visit deadline; uncertain transaction clients are discarded without
 - Bound: The Collection point is `R` `O(1)`, `B` `O(L(N))`, `S` 1, plus the account read when the viewer is an account, the Access check, and begin and commit.
 - Growth check: `test/library/growth-collections.test.ts`: `Collection read has constant rows and statements as collections and its members grow`. Whole-operation rows and statements are constant and blocks logarithmic at scales 1, 4 and 16, including authorization. Other accounts' and the curator's own other Collections and members, Access rows, receipts, outbox and write-basis rows grow by 500 x scale per partition; each probe Collection has 250 x scale members (250, 1000 and 4000). Every run uses a fresh probe.
 
+## Read next
+
+A last-used or title lookup can miss an older queue outside the directory window and a same-name list
+can be unrelated. The selector uses one [declared primary-key point](collection-directory-bounds.ts)
+on the curator's route, replacing directory and logical-builtin enumeration. Existing owner checks,
+presentation and terminal partition and resource checks still apply. The client reads that selector
+twice around one FULL member page, once for a missing header. It compares the revision and forwards
+the opaque next position even on a sparse page. No full queue is loaded. For a queue, BASIC and FULL
+seal `revision + orderEpoch + 1` so a reorder across the boundary invalidates both positions.
+
+An edit pays one selector and one existing member command. An add also reads one exact Subject and the
+first add creates one private Collection. These requests do not scale with directory size. For a stable
+queue of N raw placements the reader needs max(1, ceil(N / limit)) pages, at most 100 placements per
+page. Each edited list can invalidate a visit and require a fresh read. The client never loops on a
+moving target. Native positioning and [repair](collections.md) retain the Collection limits.
+
 ## Direct Collection Search
 
 [Visitor admission](direct-collection.ts) derives a separate window for public and unlisted curated Collections

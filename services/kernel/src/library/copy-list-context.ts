@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
-import { classifyUnavailability, requireAccessDeadline } from '../access/unavailable.ts';
-import { AccessUnavailableError } from '../access/contract/errors.ts';
+import { requireAccessDeadline } from '../access/unavailable.ts';
+import { optionalSemanticFailure } from './optional-semantic.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
@@ -37,20 +37,6 @@ type ContextRow<T> = T & { platformLabel?: string; subject: SubjectSummary | nul
 
 const unavailable = (): CopyListContext => ({ state: 'unavailable' });
 const forbiddenAssociation = 'schema:exampleOfWork';
-const softSemanticFailures = new Set([
-  'semantic_not_ready',
-  'dependency_unavailable',
-  'partition_unavailable',
-  'transaction_retry_exhausted',
-  'overloaded',
-]);
-
-function semanticFailure(error: unknown): boolean {
-  if (error instanceof AccessUnavailableError) return error.reason !== 'deadline';
-  const reason = classifyUnavailability(error);
-  if (reason !== undefined) return reason !== 'deadline';
-  return error instanceof ProblemError && softSemanticFailures.has(error.code);
-}
 
 function sameMapping(left: IdentityMapping | undefined, right: IdentityMapping | undefined): boolean {
   if (!left || !right || left.state !== right.state) return false;
@@ -149,7 +135,7 @@ async function attachCopyListContextWithinDeadline<T extends ContextCopy>(
     if (!semanticUnavailable && mappedOriginals.length)
       facts = await semantic.facts(deps, mappedOriginals, languageOptions);
   } catch (error) {
-    if (!semanticFailure(error)) throw error;
+    if (!optionalSemanticFailure(error)) throw error;
     semanticUnavailable = true;
   }
 
@@ -157,7 +143,7 @@ async function attachCopyListContextWithinDeadline<T extends ContextCopy>(
     try {
       after = await semantic.mappings(deps.pool, validOriginals);
     } catch (error) {
-      if (!semanticFailure(error)) throw error;
+      if (!optionalSemanticFailure(error)) throw error;
       semanticUnavailable = true;
     }
   }
@@ -167,7 +153,7 @@ async function attachCopyListContextWithinDeadline<T extends ContextCopy>(
     if (!active || !releaseBefore || active.digest !== releaseBefore.digest || active.head !== releaseBefore.head)
       semanticUnavailable = true;
   } catch (error) {
-    if (!semanticFailure(error)) throw error;
+    if (!optionalSemanticFailure(error)) throw error;
     semanticUnavailable = true;
   }
 

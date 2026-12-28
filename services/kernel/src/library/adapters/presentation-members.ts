@@ -1,4 +1,5 @@
 import { readingOwner } from '../collection-reading.ts';
+import { collectionMemberEpoch, isForeignReadNext } from '../read-next.ts';
 import { createBuiltinRuntime } from '../builtin-runtime.ts';
 import { canManageUnavailable, discloseOccurrences } from '../member-presentation.ts';
 import { withCollectionReadSnapshot } from '../collection-read-connection.ts';
@@ -80,6 +81,7 @@ export async function readNativeFullMembers(
         !(
           allowed &&
           actor.kind === 'account' &&
+          !isForeignReadNext(collection, actor.accountId) &&
           viewer &&
           viewer.route === routeOf(actor.accountId) &&
           viewer.accountId === actor.accountId &&
@@ -94,6 +96,7 @@ export async function readNativeFullMembers(
       )
         throw new ProblemError('not_found');
       if (collection.membershipKind === 'dynamic') return { dynamic: true } as const;
+      const epoch = collectionMemberEpoch(collection) + 1;
       let after: { ordinalKey: string; memberId: string } | null = null;
       if (options.cursor !== undefined) {
         const cursor = ports.cursors.decode(deps.tokens, binding, options.cursor);
@@ -106,7 +109,7 @@ export async function readNativeFullMembers(
           routeOf(cursor.after[1]) !== route
         )
           throw new ProblemError('invalid_cursor');
-        if (cursor.epoch !== collection.orderEpoch + 1) throw new ProblemError('stale_cursor');
+        if (cursor.epoch !== epoch) throw new ProblemError('stale_cursor');
         after = { ordinalKey: cursor.after[0], memberId: cursor.after[1] };
       }
       const rows = await memberPage.run(client, {
@@ -117,7 +120,7 @@ export async function readNativeFullMembers(
         after_member_id: after?.memberId ?? null,
         limit: limit + 1,
       });
-      return { rows, epoch: collection.orderEpoch + 1, fence: collection };
+      return { rows, epoch, fence: collection };
     });
   }
   const page = await readPage();

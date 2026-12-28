@@ -244,7 +244,15 @@ export function Participate({
       ) : (
         <form onSubmit={submit} key={action + revision}>
           <fieldset className="grid min-w-0 gap-4" disabled={locked}>
-            <p className={help}>{run || match ? m.benchmark_share() : m.benchmark_declared_help()}</p>
+            <p className={help}>
+              {run || match ? (
+                <>
+                  {m.benchmark_share()} {m.benchmark_usage_sponsor()}
+                </>
+              ) : (
+                m.benchmark_declared_help()
+              )}
+            </p>
             {pair && !match && <p className={help}>{m.benchmark_distinct()}</p>}
             {match ? (
               <p>{m.benchmark_blind()}</p>

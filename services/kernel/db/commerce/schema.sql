@@ -1433,6 +1433,59 @@ CREATE TABLE commerce.test_asset_upload (
 
 
 --
+-- Name: test_book_command; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.test_book_command (
+    book_id text NOT NULL,
+    account_id uuid NOT NULL,
+    operation text NOT NULL,
+    intent text NOT NULL
+);
+
+
+--
+-- Name: test_book_entry; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.test_book_entry (
+    book_id text NOT NULL,
+    giveaway_id text NOT NULL,
+    reader_id uuid NOT NULL,
+    ticket uuid NOT NULL,
+    slot integer NOT NULL,
+    claimed_at timestamp with time zone,
+    CONSTRAINT test_book_entry_slot_check CHECK ((slot > 0))
+);
+
+
+--
+-- Name: test_book_giveaway; Type: TABLE; Schema: commerce; Owner: -
+--
+
+CREATE TABLE commerce.test_book_giveaway (
+    book_id text NOT NULL,
+    giveaway_id text NOT NULL,
+    approval text NOT NULL,
+    review text NOT NULL,
+    terms text NOT NULL,
+    copies integer NOT NULL,
+    starts_at timestamp with time zone NOT NULL,
+    ends_at timestamp with time zone NOT NULL,
+    entries integer DEFAULT 0 NOT NULL,
+    drawn_at timestamp with time zone,
+    winners uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    claimed integer DEFAULT 0 NOT NULL,
+    CONSTRAINT test_book_giveaway_book_id_check CHECK ((book_id ~~ 'test:%'::text)),
+    CONSTRAINT test_book_giveaway_check CHECK ((ends_at > starts_at)),
+    CONSTRAINT test_book_giveaway_check1 CHECK (((claimed >= 0) AND (claimed <= cardinality(winners)))),
+    CONSTRAINT test_book_giveaway_check2 CHECK ((((drawn_at IS NULL) AND (cardinality(winners) = 0)) OR ((drawn_at IS NOT NULL) AND (drawn_at >= ends_at) AND (cardinality(winners) = LEAST(entries, copies))))),
+    CONSTRAINT test_book_giveaway_copies_check CHECK (((copies >= 1) AND (copies <= 100))),
+    CONSTRAINT test_book_giveaway_entries_check CHECK ((entries >= 0))
+);
+
+
+--
 -- Name: test_subscription; Type: TABLE; Schema: commerce; Owner: -
 --
 
@@ -1914,6 +1967,46 @@ ALTER TABLE ONLY commerce.test_asset_submission
 
 ALTER TABLE ONLY commerce.test_asset_upload
     ADD CONSTRAINT test_asset_upload_pkey PRIMARY KEY (book_id, submission_id, sha256, byte_offset);
+
+
+--
+-- Name: test_book_command test_book_command_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_book_command
+    ADD CONSTRAINT test_book_command_pkey PRIMARY KEY (book_id, account_id, operation);
+
+
+--
+-- Name: test_book_entry test_book_entry_book_id_giveaway_id_slot_key; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_book_entry
+    ADD CONSTRAINT test_book_entry_book_id_giveaway_id_slot_key UNIQUE (book_id, giveaway_id, slot);
+
+
+--
+-- Name: test_book_entry test_book_entry_book_id_giveaway_id_ticket_key; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_book_entry
+    ADD CONSTRAINT test_book_entry_book_id_giveaway_id_ticket_key UNIQUE (book_id, giveaway_id, ticket);
+
+
+--
+-- Name: test_book_entry test_book_entry_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_book_entry
+    ADD CONSTRAINT test_book_entry_pkey PRIMARY KEY (book_id, giveaway_id, reader_id);
+
+
+--
+-- Name: test_book_giveaway test_book_giveaway_pkey; Type: CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_book_giveaway
+    ADD CONSTRAINT test_book_giveaway_pkey PRIMARY KEY (book_id, giveaway_id);
 
 
 --
@@ -2590,6 +2683,14 @@ ALTER TABLE ONLY commerce.purchase_order_retention_policy
 
 ALTER TABLE ONLY commerce.test_asset_upload
     ADD CONSTRAINT test_asset_upload_book_id_submission_id_fkey FOREIGN KEY (book_id, submission_id) REFERENCES commerce.test_asset_submission(book_id, submission_id);
+
+
+--
+-- Name: test_book_entry test_book_entry_book_id_giveaway_id_fkey; Type: FK CONSTRAINT; Schema: commerce; Owner: -
+--
+
+ALTER TABLE ONLY commerce.test_book_entry
+    ADD CONSTRAINT test_book_entry_book_id_giveaway_id_fkey FOREIGN KEY (book_id, giveaway_id) REFERENCES commerce.test_book_giveaway(book_id, giveaway_id);
 
 
 --

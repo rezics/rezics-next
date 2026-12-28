@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.40"
+    "version": "1.0.41"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -2057,6 +2057,7 @@
         "schema:character",
         "schema:citation",
         "schema:contributor",
+        "schema:countryOfOrigin",
         "schema:creativeWorkStatus",
         "schema:datePublished",
         "schema:editor",
@@ -2083,6 +2084,7 @@
         "schema:author",
         "schema:illustrator",
         "schema:editor",
+        "schema:countryOfOrigin",
         "schema:character",
         "schema:genre",
         "schema:keywords",
@@ -9828,6 +9830,35 @@
         "zh-Hans": "填写这部作品或这个版本的字数，可以估算。",
         "zh-Hant": "填寫這部作品或這個版本的字數，可以估算。"
       }
+    },
+    "schema:countryOfOrigin": {
+      "iri": "http://schema.org/countryOfOrigin",
+      "labels": {
+        "de": "Ursprungsland",
+        "en": "country of origin",
+        "es": "país de origen",
+        "fr": "pays d’origine",
+        "ja": "原作の国",
+        "ko": "원작 국가",
+        "zh-Hans": "作品来源国",
+        "zh-Hant": "作品來源國"
+      },
+      "mappings": [],
+      "datatype": "wikibase-item",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+      },
+      "relation": {
+        "group": "association",
+        "order": "name",
+        "inverse": "none"
+      },
+      "targets": [
+        "schema:Country"
+      ]
     },
     "schema:exampleOfWork": {
       "iri": "http://schema.org/exampleOfWork",
@@ -22221,6 +22252,53 @@
                     "other": "頁"
                   }
                 }
+              },
+              {
+                "id": "second",
+                "dimension": "elapsed_seconds",
+                "minimum": "0",
+                "precision": 0,
+                "totalPolicy": "optional",
+                "identity": {
+                  "kind": "none"
+                },
+                "structure": {
+                  "kind": "none"
+                },
+                "labels": {
+                  "en": "Audiobook time",
+                  "de": "Hörbuchzeit",
+                  "es": "Tiempo de audiolibro",
+                  "fr": "Temps d’écoute",
+                  "ja": "オーディオブックの再生時間",
+                  "ko": "오디오북 재생 시간",
+                  "zh-Hans": "有声书播放时间",
+                  "zh-Hant": "有聲書播放時間"
+                }
+              },
+              {
+                "id": "percent",
+                "dimension": "percent",
+                "minimum": "0",
+                "maximum": "100",
+                "precision": 2,
+                "totalPolicy": "forbidden",
+                "identity": {
+                  "kind": "none"
+                },
+                "structure": {
+                  "kind": "none"
+                },
+                "labels": {
+                  "en": "percent",
+                  "de": "Prozent",
+                  "es": "porcentaje",
+                  "fr": "pourcentage",
+                  "ja": "パーセント",
+                  "ko": "퍼센트",
+                  "zh-Hans": "百分比",
+                  "zh-Hant": "百分比"
+                }
               }
             ]
           }
@@ -22434,6 +22512,53 @@
                   "zh-Hant": {
                     "other": "頁"
                   }
+                }
+              },
+              {
+                "id": "second",
+                "dimension": "elapsed_seconds",
+                "minimum": "0",
+                "precision": 0,
+                "totalPolicy": "optional",
+                "identity": {
+                  "kind": "none"
+                },
+                "structure": {
+                  "kind": "none"
+                },
+                "labels": {
+                  "en": "Audiobook time",
+                  "de": "Hörbuchzeit",
+                  "es": "Tiempo de audiolibro",
+                  "fr": "Temps d’écoute",
+                  "ja": "オーディオブックの再生時間",
+                  "ko": "오디오북 재생 시간",
+                  "zh-Hans": "有声书播放时间",
+                  "zh-Hant": "有聲書播放時間"
+                }
+              },
+              {
+                "id": "percent",
+                "dimension": "percent",
+                "minimum": "0",
+                "maximum": "100",
+                "precision": 2,
+                "totalPolicy": "forbidden",
+                "identity": {
+                  "kind": "none"
+                },
+                "structure": {
+                  "kind": "none"
+                },
+                "labels": {
+                  "en": "percent",
+                  "de": "Prozent",
+                  "es": "porcentaje",
+                  "fr": "pourcentage",
+                  "ja": "パーセント",
+                  "ko": "퍼센트",
+                  "zh-Hans": "百分比",
+                  "zh-Hant": "百分比"
                 }
               }
             ]

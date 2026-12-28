@@ -424,7 +424,13 @@ function changeHold(context: Context, id: string, at: Date, change: HoldChange):
 }
 
 function validAllocationPurpose(value: HoldAllocationPurpose): boolean {
-  return value === 'spot_fill' || value === 'market_trade' || value === 'withdrawal' || value === 'prediction_position';
+  return (
+    value === 'spot_fill' ||
+    value === 'market_trade' ||
+    value === 'withdrawal' ||
+    value === 'prediction_position' ||
+    value === 'inference'
+  );
 }
 
 function validAllocationRef({ holdId, purpose, reference }: AllocationRef): boolean {
@@ -441,7 +447,7 @@ async function getAllocation(
   key: HoldAllocationKey,
 ): Promise<AllocationRow | undefined> {
   const result = await client.query<AllocationRow>(
-    `SELECT purpose, reference, amount::text, status, recipient_id::text AS "recipientId",
+    `SELECT purpose, reference, amount::text, captured::text, status, recipient_id::text AS "recipientId",
             allocated_at AS "allocatedAt", resolved_at AS "resolvedAt"
      FROM economy.hold_allocation
      WHERE book_id = $1 AND asset_id = $2 AND account_id = $3 AND hold_id = $4 AND purpose = $5 AND reference = $6`,
@@ -456,16 +462,17 @@ async function finishAllocation(
   bookId: string,
   key: HoldAllocationKey,
   recipientId: string | null,
+  captured: bigint,
   transactionId: string,
   at: Date,
 ): Promise<void> {
   const status = recipientId === null ? 'released' : 'captured';
   const result = await client.query(
     `UPDATE economy.hold_allocation
-     SET status = $7, recipient_id = $8, terminal_transaction_id = $9, resolved_at = $10
+     SET status = $7, recipient_id = $8, terminal_transaction_id = $9, resolved_at = $10, captured = $11
      WHERE book_id = $1 AND asset_id = $2 AND account_id = $3 AND hold_id = $4 AND purpose = $5 AND reference = $6
        AND status = 'protected'`,
-    [...allocationOperands(bookId, key), status, recipientId, transactionId, at],
+    [...allocationOperands(bookId, key), status, recipientId, transactionId, at, captured.toString()],
   );
   if (result.rowCount !== 1) throw new Error('Protected Economy allocation changed while locked');
 }
@@ -751,13 +758,16 @@ export function createEconomyLedger(
   function resolveAllocation(
     input: HoldAllocationKey & Pick<Operation, 'operationId'>,
     recipient: string | null,
-    spot?: Readonly<{ capture: SpotCapture; connection: Query }>,
+    settlement?: Readonly<{ capture: SpotCapture; connection: Query }> | Readonly<{ measured: bigint }>,
   ): Promise<EconomyResult<EconomyReceipt>> {
     if (!validAllocationRef(input)) return Promise.resolve(failure('invalid_operation'));
     const { holdId, purpose, reference } = input;
     const kind = recipient === null ? 'release_allocation' : 'capture_allocation';
     const operands = recipient === null ? [purpose, reference] : [purpose, reference, recipient];
+    const spot = settlement && 'capture' in settlement ? settlement : undefined;
     const spotCapture = spot?.capture;
+    const measured = settlement && 'measured' in settlement ? settlement.measured : undefined;
+    if (measured !== undefined) operands.push(measured.toString());
     if (spotCapture) operands.push(spotCapture.amount.toString(), spotCapture.feeAccountId, spotCapture.fee.toString());
     return command(
       input,
@@ -773,6 +783,9 @@ export function createEconomyLedger(
         if (allocation.status !== 'protected') return failure('allocation_closed');
 
         const amount = BigInt(allocation.amount);
+        const captured = recipient === null ? 0n : (measured ?? amount);
+        if (captured > amount) return failure('insufficient_funds');
+        if (measured !== undefined && purpose !== 'inference' && measured !== amount) return failure('invalid_amount');
         if (spotCapture && amount !== spotCapture.amount) return failure('operation_conflict');
         if (spotCapture && !context.asset.transferable) return failure('asset_not_transferable');
         const fee = spotCapture?.fee ?? 0n;
@@ -781,10 +794,9 @@ export function createEconomyLedger(
         if (fee > 0n && feeAccountId !== undefined) keys.push(feeAccountId);
         const locked = await lockPositions(context, keys);
         const owner = locked.get(context.accountId)!;
-        const captured = recipient === null ? 0n : amount;
         const released = amount - captured;
         const changes = [delta(owner, -captured, -amount)];
-        if (recipient !== null && amount > fee) changes.push(delta(locked.get(recipient)!, amount - fee));
+        if (recipient !== null && captured > fee) changes.push(delta(locked.get(recipient)!, captured - fee));
         if (fee > 0n && feeAccountId !== undefined) changes.push(delta(locked.get(feeAccountId)!, fee));
         const at = await getTime(context.client);
         return {
@@ -792,7 +804,7 @@ export function createEconomyLedger(
           deltas: changes,
           persistHold: async (transactionId) => {
             await changeHold(context, holdId, at, { captured, released, allocated: -amount });
-            await finishAllocation(context.client, bookId, key, recipient, transactionId, at);
+            await finishAllocation(context.client, bookId, key, recipient, captured, transactionId, at);
           },
         };
       },
@@ -977,7 +989,7 @@ export function createEconomyLedger(
             if (key !== null) {
               const captured = kind === 'withdrawal' ? amount : 0n;
               await changeHold(context, key.holdId, at, { captured, released: amount - captured, allocated: -amount });
-              await finishAllocation(context.client, bookId, key, recipient, transactionId, at);
+              await finishAllocation(context.client, bookId, key, recipient, captured, transactionId, at);
             }
             await bindFundingJournal(context, proof, transactionId);
           },
@@ -1696,6 +1708,7 @@ export function createEconomyLedger(
       if (!validAllocationRef(input)) return Promise.resolve(failure('invalid_operation'));
       const { holdId, purpose, reference } = input;
       return command(input, 'allocate', holdId, [purpose, reference, amount.toString()], async (context) => {
+        if (purpose === 'inference' && !context.asset.transferable) return failure('asset_not_transferable');
         const hold = await getHold(context, holdId, true);
         if (hold === undefined) return failure('hold_missing');
         const key = { accountId: context.accountId, assetId: context.asset.id, holdId, purpose, reference };
@@ -1742,7 +1755,10 @@ export function createEconomyLedger(
       const recipient = walletAccount(input.recipientId);
       if (recipient === null || recipient === walletAccount(input.accountId))
         return Promise.resolve(failure('invalid_operation'));
-      return resolveAllocation(input, recipient);
+      if (input.amount === undefined) return resolveAllocation(input, recipient);
+      const measured = positiveInteger(input.amount);
+      if (measured === null) return Promise.resolve(failure('invalid_amount'));
+      return resolveAllocation(input, recipient, { measured });
     },
 
     releaseAllocation: (input) => resolveAllocation(input, null),

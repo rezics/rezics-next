@@ -303,7 +303,7 @@ test(
       expect(response.headers.get('x-content-type-options')).toBe('nosniff');
       expect(response.headers.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
       expect(response.headers.get('permissions-policy')).toBe(
-        'camera=(), microphone=(), geolocation=(self), payment=(), usb=()',
+        'camera=(self), microphone=(), geolocation=(self), payment=(), usb=()',
       );
       expect(response.headers.get('cross-origin-opener-policy')).toBe('same-origin');
       expect(response.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
@@ -312,6 +312,7 @@ test(
     const { securityHeaders } = await import('../src/security/headers.ts');
     const headers = securityHeaders(new Request('https://rezics.test/en'), 'test', `${fake.url.origin}/auth`);
     expect(headers.get('strict-transport-security')).toBe('max-age=31536000; includeSubDomains');
+    expect(headers.get('permissions-policy')).toContain('camera=()');
     const tab = await page();
     try {
       await tab.route('**/frame-parent', (route) =>

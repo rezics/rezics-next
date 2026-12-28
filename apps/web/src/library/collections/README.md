@@ -387,8 +387,14 @@ account answer can only gain a new question. Keep its completion. The browser
 original stays in place.
 
 The [reading shelf](reader/collection-public-reading/reading-shelf.ts)
-syncs one record per guide and occurrence, and one [calendar selection](../../../../../docs/library/collections.md#a-calendar-for-selected-readings)
-per guide. Keep deadlines, questions and completion independent of the curator's
+syncs one record per guide and occurrence, one [calendar selection](../../../../../docs/library/collections.md#a-calendar-for-selected-readings)
+per guide and up to 12 [challenge choices](../../../../../docs/library/reading-clubs.md#choose-a-challenge).
+A reading can carry an exact placement, pinned passage coordinates and a public Book
+ID for [edition comparison](../../../../../docs/library/reading-clubs.md). This ID filters
+the local list. Recheck both live work links on review and confirmation. A challenge holds
+only its reviewed rule, guide ID, optional shared entry and display title. Recheck completion from current
+public occurrences and private marks. Never sync the result or a one-use edition comparison.
+Keep deadlines, questions and completion independent of the curator's
 prompt, event file, discussion and Library progress. Save no route or download
 URLs. Reject signed query links in synced text. A synced snapshot grants no
 access to a reading. Check the public source again before reuse.

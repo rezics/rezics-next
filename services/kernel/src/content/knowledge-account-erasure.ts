@@ -1,5 +1,6 @@
 import eraseMemoViews from './memos/erase-views.sql';
 import eraseReports from './benchmark-reports/erase.sql';
+import eraseSponsorship from './benchmarks/sponsor-erase.sql';
 import eraseBenchmarks from './benchmarks/erase.sql';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { authoritativeTimeValue, commandTime, type CommandTransaction } from '../command/command.ts';
@@ -245,6 +246,11 @@ export async function advanceKnowledgeAccountErasure(
   }
   // The same owner lock fences new drafts. Each deleted row cascades at most 320 role edges.
   if (cursor.phase === 'conversations') {
+    const sponsorRecords = await tx.query<{ removed: number }>(
+      eraseSponsorship.sql,
+      nativeQueryValues(eraseSponsorship, { account: accountId, size: Math.min(limit, 16) }),
+    );
+    if (sponsorRecords.rows[0]!.removed) return { next: cursor, found: sponsorRecords.rows[0]!.removed };
     const removedBenchmarks = await tx.query<{ removed: number }>(
       eraseBenchmarks.sql,
       nativeQueryValues(eraseBenchmarks, { route, account: accountId, size: Math.min(limit, 16) }),

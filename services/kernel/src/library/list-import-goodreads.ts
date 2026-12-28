@@ -114,7 +114,7 @@ export function createGoodreadsImport(
       const status =
         duplicateOf !== null
           ? 'duplicate'
-          : !result.complete
+          : !result.complete || candidates.length !== result.editions.length
             ? 'incomplete'
             : candidates.length === 0
               ? 'unmatched'

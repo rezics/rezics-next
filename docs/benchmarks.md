@@ -345,8 +345,25 @@ runner read [operator settings](../services/kernel/src/benchmarks/provider-confi
 credentials and raw network replies stay outside public responses and durable results. The HTTP
 route can load without constructing the runner. Only validated output can settle a successful claim.
 
-Use [provider configuration](../services/kernel/README.md#benchmark-providers) to authorize spending.
+Only an explicitly configured operator pays for platform calls. Your Wallet is never charged.
+A run shares the task with the selected gateway. A match involves two calls and an AI assessment
+sends the candidate output to a separate judge. Confirm the intended task and its visibility
+before starting work. [Provider configuration](../services/kernel/docs/benchmark-providers.md)
+covers sponsorship, per-call ceilings, optional daily caps and staff recovery.
 The Kernel queues an immutable request. The worker claims up to eight jobs per scheduled pass, runs
 two concurrently and settles only a still-present claim. A lost claim becomes failed after five minutes.
 A new attempt may incur another charge. Provider errors do not publish partial results. Each version
 holds up to 1,024 entries including pending and failed requests. Retract an unwanted entry to free space.
+
+Open **Benchmarks → My benchmark usage** while signed in, or use the private
+`benchmark_usage` agent tool. The `benchmark.usage` operation at
+`GET /v1/accounts/{accountId}/benchmarks/usage` requires self access with `account:read`.
+Follow `nextBefore` as `before` for the next 30 UTC days with activity. The daily totals
+include each admitted call once. `held` counts pending calls, including uncertain outcomes.
+`released` counts calls confirmed to have no charge. Tokens cover verified text and code usage.
+Media carries a fixed cost. `costPicoUsd` and `heldPicoUsd` are confirmed costs and outstanding
+maxima in trillionths of a dollar. Counts and costs are decimal integer strings.
+
+A failed run can still have a confirmed cost or outstanding call. Review usage and wait for
+operator resolution before starting a new attempt. Withdrawing a result leaves any expense
+intact. Private totals disclose no provider, model, prompt, response or match identity.

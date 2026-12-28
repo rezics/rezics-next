@@ -473,11 +473,14 @@ export const journeys: Journey[] = [
   },
   {
     topic: 'library',
-    title: 'Import a Goodreads shelf',
+    title: 'Import a StoryGraph or Goodreads shelf',
+    capacity: 'Review the ISBN matches together. Dated readings, ratings, private text and labels each need consent.',
     terms: ['CSV', 'transfer', 'edition', 'matching', '导入', '迁移', '匹配', '匯入', '導入', '遷移', '配對'],
-    task: 'Match a paperback by edition, keep the book already on your shelf and find the row that still needs a decision.',
+    task: 'Use the 1,000-book sample. Inspect the exceptions, import dated readings, resume after interruption and open the reported year. Compare two Goodreads paperbacks.',
     steps: [
-      { label: 'Preview the CSV', story: 'library-imports-goodreads-import--catalogue-editions' },
+      { label: 'Match the StoryGraph sample', story: 'library-imports-book-transfer--story-graph' },
+      { label: 'Resume the same selection', story: 'library-imports-book-transfer--interrupted' },
+      { label: 'Preview Goodreads by page', story: 'library-imports-goodreads-import--catalogue-editions' },
       { label: 'Compare two paperbacks', story: 'library-imports-goodreads-import--matching-editions' },
       { label: 'Find the unmatched book', story: 'library-imports-goodreads-import--preview-and-confirm' },
     ],
@@ -542,6 +545,19 @@ export const journeys: Journey[] = [
   },
   {
     topic: 'library',
+    title: 'Finish a book or log a past reading',
+    capacity: 'A second page holds the 21st reading. A shelf change can fail after the reading is saved.',
+    terms: ['reread', 'book', 'private score', 'finish date', '重读', '讀完', '阅读记录', '閱讀紀錄'],
+    task: 'Keep a zero score on the illustrated edition at page 200. Record a past reading with only its year, then recover a lost reply and an interrupted shelf change.',
+    steps: [
+      { label: 'Choose the later session', story: 'library-progress-finish-a-book--repeat' },
+      { label: 'Log a past reading', story: 'library-progress-finish-a-book--past' },
+      { label: 'Retry the same reading', story: 'library-progress-finish-a-book--lost-reply' },
+      { label: 'Retry just the status', story: 'library-progress-finish-a-book--interrupted-shelf' },
+    ],
+  },
+  {
+    topic: 'library',
     title: 'Fill gaps in a reading goal',
     terms: ['statistics', 'year', 'completion', '读完', '阅读目标', '统计', '閱讀目標', '統計', '讀完'],
     task: 'Record November 2026 for the paperback. Compare the monthly and annual counts after saving another finish with just a year.',
@@ -559,6 +575,31 @@ export const journeys: Journey[] = [
     steps: [
       { label: 'Compare the borrowers', story: 'pages-library-loans--reading-group' },
       { label: 'Check the revised dates', story: 'pages-library-loans--changed-calendar' },
+    ],
+  },
+  {
+    topic: 'discovery',
+    title: 'Pick a book with your own model',
+    capacity: 'Read beyond an empty window. A later purchased edition can replace an earlier match.',
+    terms: ['personal agent', 'reading', 'AI', 'mood', '帮我挑一本', '幫我挑一本', '选书'],
+    task: 'Find a light Chinese book up to 200,000 characters. Avoid tragedy. Compare purchase and reading evidence.',
+    steps: [
+      { label: 'Review the public source', story: 'books-choice--guest' },
+      { label: 'Check book and edition evidence', story: 'books-choice--my-shelf' },
+      { label: 'Resume a search and an uncertain queue save', story: 'books-choice--interrupted' },
+    ],
+  },
+  {
+    topic: 'discovery',
+    title: 'Review an optional hosted suggestion',
+    capacity: 'One approval authorizes one bounded prompt. Retry a lost reply with the same key.',
+    terms: ['usage', 'AI', 'Wallet', '计费', '額度'],
+    task: 'Check the price and prompt. Inspect the difference between an old quote, a pending hold and a replay.',
+    steps: [
+      { label: 'Inspect a proposed book introduction', story: 'patterns-ai-hosted--book-preview' },
+      { label: 'Refuse a stale prompt', story: 'patterns-ai-hosted--changed-prompt' },
+      { label: 'Read the previous receipt', story: 'patterns-ai-hosted--lost-response' },
+      { label: 'Look up a pending hold', story: 'patterns-ai-hosted--unconfirmed' },
     ],
   },
   {

@@ -1,3 +1,5 @@
+import { MyChallenges } from './reader/collection-public-reading/reading-challenges';
+import { ReadingMatchChoices } from '../../features/pages/reading-matches';
 import { planCopy } from './plan/copy';
 import { ficEntryCopy } from '../fic/entry-copy';
 import { ficEntry } from '../fic/discovery/entry';
@@ -140,7 +142,9 @@ export function ListsStart({
           <BookOpenText className="size-4" aria-hidden />
           Fic · {ficEntryCopy[locale].task}
         </a>
+        <ReadingMatchChoices locale={locale} />
       </div>
+      <MyChallenges />
       <SavedReadings />
     </header>
   );

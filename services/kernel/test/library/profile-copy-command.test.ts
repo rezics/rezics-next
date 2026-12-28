@@ -116,7 +116,19 @@ async function problem(response: Response, status: number, code: string) {
 }
 function publicCopy(copy: Record<string, unknown>) {
   expect(Object.keys(copy).sort()).toEqual(
-    ['id', 'subjectId', 'kind', 'status', 'revision', 'location', 'source', 'acquiredOn', 'disposedOn', 'note'].sort(),
+    [
+      'id',
+      'subjectId',
+      'kind',
+      'status',
+      'revision',
+      'location',
+      'source',
+      'purchase',
+      'acquiredOn',
+      'disposedOn',
+      'note',
+    ].sort(),
   );
   privateFree(copy);
 }
@@ -601,6 +613,7 @@ test('owner detail resolves the actual stored pin, keeps accepted labels through
     revision: 1,
     location: null,
     source: null,
+    purchase: null,
     acquiredOn: null,
     disposedOn: null,
     note: 'Private licence',

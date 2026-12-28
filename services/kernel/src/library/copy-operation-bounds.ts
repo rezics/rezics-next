@@ -33,6 +33,7 @@ import copySubjectKindStatusPage from './copies-subject-kind-status-page.sql';
 import copyRead from './entry-store-copy-read.sql';
 import copyUpdate from './entry-store-copy-update.sql';
 import copyInventoryOptions from './copy-inventory-options.sql';
+import copyOwnedPurchase from './copy-owned-purchase.sql';
 import copyDetailRead from './copy-store-read.sql';
 import copyRetentionRead from './copy-retention-read.sql';
 import copyRetentionRestore from './copy-retention-restore.sql';
@@ -98,6 +99,8 @@ type WorkShape = Readonly<{
 
 const UUID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 const ID64 = '\0'.repeat(64);
+// Byte reservation only. A patch that omits the answer can retain the longest stored value.
+const LONGEST_PURCHASE_ANSWER = 'purchased';
 const PIN = {
   provenance: 'profile',
   releaseDigest: `sha256:${'f'.repeat(64)}`,
@@ -129,6 +132,7 @@ const COPY_PAGE_ROW = {
   platformAccount: '\0'.repeat(200),
   location: '\0'.repeat(200),
   source: '\0'.repeat(200),
+  purchase: LONGEST_PURCHASE_ANSWER,
   acquiredOn: '\0'.repeat(64),
   disposedOn: '\0'.repeat(64),
   note: '\0'.repeat(1000),
@@ -148,6 +152,7 @@ const COPY_STORE_ROW = {
   platformAccount: '\0'.repeat(200),
   location: '\0'.repeat(200),
   source: '\0'.repeat(200),
+  purchase: LONGEST_PURCHASE_ANSWER,
   acquiredOn: '\0'.repeat(64),
   disposedOn: '\0'.repeat(64),
   note: '\0'.repeat(1000),
@@ -320,6 +325,16 @@ export function copyPageStatementPlan(
   if (kind !== null) return pagePlan('copy.page.kind', copyKindPage, { ...input, kind });
   if (status !== null) return pagePlan('copy.page.status', copyStatusPage, { ...input, status });
   return pagePlan('copy.page.account', copyPage, input);
+}
+
+export function copyOwnedPurchaseStatementPlan(input: Parameters<typeof copyOwnedPurchase.run>[1]) {
+  return copyStatementPlan(
+    'copy.inventory.purchase',
+    copyOwnedPurchase,
+    input,
+    { candidateKeys: 2, nativeRows: 2, nativePoints: 2, emptySeeks: 2, projectionRows: 1 },
+    { purchased: false, unanswered: false },
+  );
 }
 
 type InventoryOptionsInput = { route: number; account_id: string; limit: number };
@@ -837,6 +852,7 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND library_profile_pin=:pin)
         platform_account: input.platformAccount ?? null,
         location: input.location ?? null,
         source: input.source ?? null,
+        purchase: input.purchase ?? null,
         acquired_on: input.acquiredOn ?? null,
         disposed_on: input.disposedOn ?? null,
         note: input.note ?? null,
@@ -860,6 +876,7 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND library_profile_pin=:pin)
         platform_account: input.platformAccount ?? '\0'.repeat(200),
         location: input.location ?? '\0'.repeat(200),
         source: input.source ?? '\0'.repeat(200),
+        purchase: input.purchase === undefined ? LONGEST_PURCHASE_ANSWER : input.purchase,
         acquired_on: input.acquiredOn ?? '\0'.repeat(64),
         disposed_on: input.disposedOn ?? '\0'.repeat(64),
         note: input.note ?? '\0'.repeat(1000),
@@ -1027,6 +1044,14 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND library_profile_pin=:pin)
       input.location,
       input.platformId,
     ).bound;
+    const purchase =
+      input.purchaseSummary && input.subjectId
+        ? copyOwnedPurchaseStatementPlan({
+            route: input.route,
+            account_id: input.accountId,
+            subject_id: input.subjectId,
+          }).bound
+        : bytes(0);
     const options = copyInventoryValuesStatementPlan({
       route: input.route,
       account_id: input.accountId,
@@ -1041,13 +1066,14 @@ AND subject_id=:subject_id AND deletion_id IS NULL AND library_profile_pin=:pin)
     const rawResponses = sumBounds(
       repeatBound(bytes(COPY_PAGE_RESPONSE_BYTES()), input.limit),
       bytes(2 * MAX_COPY_FILTER_OPTIONS_BYTES),
+      bytes(input.purchaseSummary ? 3 * Buffer.byteLength(JSON.stringify({ purchased: false })) : 0),
       repeatBound(bytes(projectedBytes(INVENTORY_OPTION_ROW, 2)), 2 * COPY_FILTER_OPTION_QUERY_LIMIT),
     );
     return copyInventoryPlan(input, {
       readonly,
       page,
       sentinel,
-      options,
+      options: sumBounds(options, purchase),
       pins: distinctPins,
       cursor: bytes(Buffer.byteLength(input.cursor ?? '')),
       responses: rawResponses,

@@ -1,3 +1,7 @@
+import { checkedPassage, passageDraft, SchedulePassage } from './schedule-passage';
+import type { CollectionMember } from '../../reads';
+import { clubLabels } from '../club-labels';
+import { ClubChallengeEditor } from './club-challenge-editor';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -12,11 +16,15 @@ import { readingNote, readingTarget, type ReadingTarget } from '../reading-sched
 import { collectionTextIssue, collectionTextLimits } from './collection-text-input';
 
 export function ReadingScheduleEditor({
+  anchor,
+  members,
   occurrence,
   note,
   disabled,
   onChange,
 }: {
+  anchor: string;
+  members: readonly CollectionMember[];
   occurrence: string;
   note: string | null;
   disabled: boolean;
@@ -25,15 +33,20 @@ export function ReadingScheduleEditor({
   const id = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<ReadingTarget>();
+  const [citation, setCitation] = useState(() => passageDraft());
   const [link, setLink] = useState('');
   const [open, setOpen] = useState(false);
   const saved = readingTarget(note);
   const label = m.collection_lists_reading_schedule();
   const discussion = link.trim() ? readingDiscussion(link, window.location.origin) : undefined;
-  const invalid = !!link.trim() && !discussion;
+  const passage = checkedPassage(citation);
+  const invalidLink = !!link.trim() && !discussion;
+  const invalid = invalidLink || passage === null || !!(draft?.challenge && !draft.challenge.members.includes(anchor));
   const value =
     draft &&
     readingNote({
+      ...(passage ? { passage } : {}),
+      ...(draft.challenge ? { challenge: draft.challenge } : {}),
       chapter: draft.chapter.trim(),
       day: draft.day,
       prompt: draft.prompt,
@@ -57,6 +70,7 @@ export function ReadingScheduleEditor({
         aria-controls={draft ? id : undefined}
         disabled={disabled}
         onClick={() => {
+          setCitation(passageDraft(saved?.passage));
           setLink(saved?.discussion ? discussionHref(saved.discussion, getLocale()) : '');
           setDraft(saved ?? { day: '', chapter: '', prompt: note ?? '' });
           setOpen(true);
@@ -119,15 +133,30 @@ export function ReadingScheduleEditor({
                 dir="ltr"
                 autoComplete="off"
                 maxLength={8192}
-                aria-invalid={invalid}
+                aria-invalid={invalidLink}
                 aria-describedby={id + '-hint'}
                 value={link}
                 onChange={(event) => setLink(event.target.value)}
               />
-              <p id={id + '-hint'} className={invalid ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>
-                {invalid ? m.collection_lists_agenda_invalid() : m.collection_lists_agenda_audience()}
+              <p
+                id={id + '-hint'}
+                className={invalidLink ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}
+              >
+                {invalidLink ? m.collection_lists_agenda_invalid() : m.collection_lists_agenda_audience()}
               </p>
             </Field>
+            {discussion && <p className="text-sm text-muted-foreground">{clubLabels().different}</p>}
+            <SchedulePassage draft={citation} change={setCitation} />
+            {draft.challenge && !draft.challenge.members.includes(anchor) && <p role="alert">{clubLabels().changed}</p>}
+            <ClubChallengeEditor
+              anchor={anchor}
+              members={members}
+              rule={draft.challenge}
+              change={(challenge) => {
+                const { challenge: _previous, ...rest } = draft;
+                setDraft(challenge ? { ...rest, challenge } : rest);
+              }}
+            />
             <Field>
               <FieldLabel htmlFor={id + '-prompt'}>{m.collection_lists_reading_prompt()}</FieldLabel>
               <Textarea

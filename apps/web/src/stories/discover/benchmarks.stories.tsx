@@ -271,6 +271,18 @@ const accountVisit = (prepareFixture: typeof contributions, path = '/benchmarks?
     prepareFixture={prepareFixture}
   />
 );
+const sponsored = () => prepareBenchmarks('usage');
+export const SponsoredUsage: Story = {
+  name: 'Review sponsored calls by day',
+  render: () => accountVisit(sponsored, '/benchmarks?id=' + timetable + '#task-1-run'),
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const page = within(within(canvasElement).getByRole('main'));
+    await userEvent.click(await page.findByText(m.benchmark_usage_title()));
+    await page.findByRole('button', { name: m.benchmark_usage_older() });
+  },
+};
+
 const withdrawals = () => prepareBenchmarks('withdrawals');
 const blindWithdrawal = () => prepareBenchmarks('blindWithdrawal');
 const retryVersion = () => prepareBenchmarks('versionRetry');

@@ -5,6 +5,14 @@ export type {
   PublishingGrantInput,
   PublishingRecipient,
 } from '@rezics/access';
+export {
+  bookGiveawayAccess,
+  sendBookGiveaway,
+  type BookGiveawayPage,
+  type BookGiveaway,
+  type BookGiveawayCommand,
+  type BookGiveawayDownload,
+} from './book-giveaways.ts';
 export { libraryOffers, wishRows, wishlistPrices, priceDrops, type WishPrice } from './asset-prices.ts';
 export type {
   AssetWorkspacePage,
@@ -271,6 +279,7 @@ export type StaffAuditQuery = StaffAuditGet['query'];
 export { COPY_CONDITION_VALUES } from './copy-contracts.ts';
 export type {
   CopyPlatformFields,
+  CopyPurchase,
   CopyConditionChoice,
   CopyConditionEditing,
   CopyConditionPresentation,

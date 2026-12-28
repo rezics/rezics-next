@@ -6,6 +6,7 @@ import {
   sessionReadPlan,
   sessionUpdatePlan,
   sessionSubjectPagePlan,
+  sessionHistoryPlan,
   sessionJournalReadPlan,
   sessionJournalLockPlan,
   sessionJournalUpdatePlan,
@@ -474,6 +475,21 @@ export async function pageSessionsWithCursor(
     limit: Math.min(MAX_PROGRESS_PAGE_SIZE, page.limit),
   }).run(client);
   return rows.map((row) => ({ session: asSession(row), cursorStartedAt: sessionCursorTime(row.startedAt) }));
+}
+
+export async function sessionHistory(
+  client: Client,
+  route: number,
+  accountId: string,
+  subjectId: string,
+  excludeSessionId: string | null,
+) {
+  return sessionHistoryPlan({
+    route,
+    account_id: accountId,
+    subject_id: subjectId,
+    exclude_session_id: excludeSessionId,
+  }).run(client);
 }
 
 export async function progressDiscoveryGeneration(client: Client, route: number, accountId: string): Promise<string> {

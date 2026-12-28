@@ -85,7 +85,7 @@ Omit both values in either row to leave that client disabled. Partial configurat
 
 | Client | Settings |
 | --- | --- |
-| Main `rezics-website` | `SITE_ORIGINS` is a comma-separated list of up to 16 distinct HTTPS origins. Each registers exactly `/auth/callback` and the root post-logout URL. `WEBSITE_PUBLIC_JWKS` authenticates the [Website BFF](website.md#website-client). Scopes come from the default deployment action declarations. |
+| Main `rezics-website` | `SITE_ORIGINS` is a comma-separated list of up to 16 distinct HTTPS origins. Each registers exactly `/auth/callback` and the root post-logout URL. `WEBSITE_PUBLIC_JWKS` authenticates the [Website BFF](website.md#website-client). Scopes come from the installed action declarations, including any [explicit inference choice](#optional-hosted-inference). |
 | Vault `rezics-vault-web` | `VAULT_ORIGIN` is one distinct HTTPS origin, for example `https://vault.rezics.com`. Its sole redirect is `https://vault.rezics.com/auth/callback` in that example. `VAULT_PUBLIC_JWKS` authenticates the Vault backend. |
 
 List Main first in `SITE_ORIGINS`, followed only by approved in-place Website origins. Exclude redirect aliases.
@@ -120,6 +120,44 @@ grantor issuance. Drain old replicas and close the affected backend sessions whe
 Already issued tokens keep their ordinary lifetime and Access checks. Use native revocation for an
 immediate authority change. Re-enabling a client requires explicitly supplying both settings again.
 Use the existing client reduction workflow before applying a smaller Website scope set.
+
+## Reviewing sponsored model usage
+
+The default action catalogue includes the [sponsored benchmark review](../kernel/docs/benchmark-providers.md#inspect-and-resolve-uncertain-usage).
+Account registers `rezics-benchmark-reviewer` with only `benchmark:reconcile` when that
+action is mounted. Website sign-in and hosted Wallet review both exclude that scope.
+An operator needs a direct account and Global permission. Registering the client does
+not enable a provider, grant an operator permission or authorize payment.
+
+## Optional hosted inference
+
+Leave `AUTH_ECONOMY_INFERENCE` unset on first-public installations. A private deployment
+can match the [Kernel inference installation](../kernel/src/ai/README.md) using one value
+in the Account environment. Use the same setting for `bindings`, `provision` and `serve`.
+Account does not need the provider key or price configuration.
+
+| Account setting | Installed actions beyond the default | Website change |
+| --- | --- | --- |
+| Unset | None | None |
+| `recovery` | `inference:reconcile` | None. Receipt history uses the existing `wallet:read` |
+| `hosted` | Recovery plus `inference:quote` and `inference:run` | Adds quote and run |
+
+Generate the Account Pages and Website bindings from the same release. Reloading a session
+cannot increase its consent. Sign in again after granting new scopes. Every charge still
+requires a [separate approval](../../docs/economy/inference.md#authorize-one-request).
+An unsupported setting or a release missing the requested mount fails startup.
+
+Both enabled profiles register the separate first-party native client
+`rezics-inference-reviewer` with only `inference:reconcile`. The operator must sign in
+through that client and hold the direct Economy grant and the Global authority.
+Enabling this profile creates no operator and issues no credentials.
+
+Stop dispatch in Kernel first when closing a hosted service. Keep the original book and
+receipt keys. Preserve the existing Website ceiling until the [client reduction](configuration.md)
+has committed, then reduce Account to `recovery` and refresh the matching bindings.
+Keep operator access until outstanding receipts are resolved. Retire grants and the
+review client explicitly when closing the service. Removing a setting alone does not
+revoke issued credentials or delete a native client.
 
 ## Optional Connect Library preview
 

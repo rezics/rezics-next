@@ -21,6 +21,7 @@ const nativeCopy = (number: number, context: object) => ({
   revision: number,
   location: `Shelf ${number}`,
   source: 'Bookshop',
+  purchase: null,
   acquiredOn: '2024-03-01',
   disposedOn: null,
   note: `Note ${number}`,

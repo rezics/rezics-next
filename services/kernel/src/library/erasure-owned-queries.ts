@@ -37,11 +37,14 @@ import purgeTypePreparationProgress from './erasure-owned-type-preparation-progr
 import purgeTypePreparationHeader from './erasure-owned-type-preparation-header.sql';
 import purgeBulkTarget from './erasure-owned-bulk-target.sql';
 import purgeAniList from './list-import-anilist-erase.sql';
+import purgeYearlyGoals from './erasure-owned-yearly-goals.sql';
 import purgeDiaryNavigation from './erasure-owned-diary-navigation.sql';
 import purgeCopyLoan from './erasure-owned-copy-loan.sql';
 import purgeCopyLoanGeneration from './erasure-owned-copy-loan-generation.sql';
 import purgeCollectionReading from './erasure-owned-collection-reading.sql';
 import purgeFic from './erasure-owned-fic.sql';
+import purgeReadingMatch from './erasure-owned-reading-match.sql';
+import purgeReadingDay from './erasure-owned-reading-day.sql';
 import purgeHostedReading from './erasure-owned-hosted-reading.sql';
 import purgePassageBookmarks from './erasure-owned-passage-bookmarks.sql';
 import purgeCollectionListingHistory from './erasure-owned-listing-history.sql';
@@ -87,11 +90,14 @@ export function ownedQueries(): {
   readonly type_preparation_progress: typeof purgeTypePreparationProgress;
   readonly type_preparation_header: typeof purgeTypePreparationHeader;
   readonly bulk_target: typeof purgeBulkTarget;
+  readonly yearly_completion_goals: typeof purgeYearlyGoals;
   readonly diary_navigation: typeof purgeDiaryNavigation;
   readonly copy_loan: typeof purgeCopyLoan;
   readonly copy_loan_generation: typeof purgeCopyLoanGeneration;
   readonly collection_reading_choice: typeof purgeCollectionReading;
   readonly fic: typeof purgeFic;
+  readonly reading_match: typeof purgeReadingMatch;
+  readonly reading_day: typeof purgeReadingDay;
   readonly hosted_reading: typeof purgeHostedReading;
   readonly passage_bookmark_set: typeof purgePassageBookmarks;
   readonly collection_listing_history: typeof purgeCollectionListingHistory;
@@ -140,11 +146,14 @@ export function ownedQueries(): {
         type_preparation_progress: purgeTypePreparationProgress,
         type_preparation_header: purgeTypePreparationHeader,
         bulk_target: purgeBulkTarget,
+        yearly_completion_goals: purgeYearlyGoals,
         diary_navigation: purgeDiaryNavigation,
         copy_loan: purgeCopyLoan,
         copy_loan_generation: purgeCopyLoanGeneration,
         collection_reading_choice: purgeCollectionReading,
         fic: purgeFic,
+        reading_match: purgeReadingMatch,
+        reading_day: purgeReadingDay,
         hosted_reading: purgeHostedReading,
         passage_bookmark_set: purgePassageBookmarks,
         collection_listing_history: purgeCollectionListingHistory,

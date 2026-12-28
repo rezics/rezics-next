@@ -12,10 +12,11 @@ import { readFollowVisibility } from './follow-visibility-server';
 import { changeSavedAudience } from './saved-record-actions';
 import type { RecordAudience } from './record-audience';
 import { FollowAudienceChoices } from './follow-audience-choices';
+import { RecordVisibility } from './record-visibility';
 
 const operations = ['follow.get', 'follow.audience', 'follow.list', 'account.collections'] as const;
 
-/** Mounted only while the options for an existing follow are open. */
+/** A privacy review can also inspect a target without an existing follow. */
 export function FollowVisibility({
   targetId,
   locale,
@@ -24,6 +25,7 @@ export function FollowVisibility({
   close,
   remove,
   isCurrent,
+  compactTitle,
 }: {
   targetId: string;
   locale: Locale;
@@ -32,6 +34,7 @@ export function FollowVisibility({
   close: () => void;
   isCurrent?: (() => boolean) | undefined;
   remove: ReactNode;
+  compactTitle?: string;
 }) {
   const address = useHistoryAddress(null, undefined, locale);
   const origin = useHistoryCurrentOrigin(JSON.stringify([address.key, targetId]), operations);
@@ -64,7 +67,8 @@ export function FollowVisibility({
     },
     origin.client,
   );
-  const record = read.isSuccess && origin.allowed[0] ? read.data : null;
+  const observed = read.isSuccess && origin.allowed[0] ? read.data : null;
+  const record = observed?.transactionId && (!compactTitle || observed.directory === 'subject') ? observed : null;
   const choice =
     record &&
     (draft?.transactionId === record.transactionId && (allowPublic || draft.audience === 'private')
@@ -72,7 +76,8 @@ export function FollowVisibility({
       : record.audience);
   const busy = saving || read.isFetching;
   // The reviewed edge supplies the audience. Only the follower's own profile can supply the switch.
-  const checkProfile = !busy && record?.audience === 'public' && !!origin.subject && origin.allowed[3] === true;
+  const checkProfile =
+    !compactTitle && !busy && record?.audience === 'public' && !!origin.subject && origin.allowed[3] === true;
   const profile = useQuery(
     {
       queryKey: ['follow-profile', origin.readKey(0), origin.readKey(3), targetId, record?.transactionId],
@@ -95,12 +100,12 @@ export function FollowVisibility({
     if (!current() || !origin.current(operation)) event.preventDefault();
     else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) close();
   }
-  async function save() {
+  async function save(selected = choice) {
     if (
       !record ||
-      !choice ||
-      choice === record.audience ||
-      (choice === 'public' && !allowPublic) ||
+      !selected ||
+      selected === record.audience ||
+      (selected === 'public' && !allowPublic) ||
       !origin.subject ||
       !canEdit ||
       busy ||
@@ -120,7 +125,7 @@ export function FollowVisibility({
           id: targetId,
           kind: 'following',
           transactionId: record.transactionId,
-          audience: choice,
+          audience: selected,
           idempotencyKey: crypto.randomUUID(),
           expectedReader: origin.subject,
           expectedCredential: token,
@@ -133,7 +138,10 @@ export function FollowVisibility({
       if (!current()) return;
       setDraft(undefined);
       setOutcome(
-        check.isSuccess && check.data?.transactionId === record.transactionId && check.data.audience === choice
+        check.isSuccess &&
+          check.data?.transactionId === record.transactionId &&
+          (!compactTitle || check.data.directory === record.directory) &&
+          check.data.audience === selected
           ? 'saved'
           : 'failed',
       );
@@ -142,6 +150,26 @@ export function FollowVisibility({
       setSaving(false);
     }
   }
+  if (compactTitle && allowPublic && record)
+    return (
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+        {m.library_follow_visibility({}, options)}
+        <RecordVisibility
+          key={record.transactionId}
+          id={targetId}
+          title={compactTitle}
+          detail={m.library_follow_visibility({}, options)}
+          value={record.audience}
+          disabled={busy || !canEdit}
+          onSave={(value) => void save(value)}
+        />
+        {busy && <p role="status">{m.library_follow_pending({}, options)}</p>}
+        {outcome === 'saved' && <p role="status">{m.settings_saved({}, options)}</p>}
+        {outcome === 'failed' && <p role="alert">{m.favorites_action_failed({}, options)}</p>}
+      </div>
+    );
+  if (compactTitle && observed?.transactionId === null && !busy && !outcome)
+    return <p className="flex min-h-11 items-center text-muted-foreground">{m.reading_privacy_no_follow()}</p>;
   return (
     <>
       {busy ? (
@@ -218,22 +246,24 @@ export function FollowVisibility({
         </div>
       )}
       {record && outcome === 'failed' && <p role="alert">{m.favorites_action_failed({}, options)}</p>}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {!saving && remove}
-        <Button ref={dismiss} className="ui-control" type="button" variant="ghost" onClick={close}>
-          {draft && !saving ? m.action_cancel({}, options) : m.library_destination_close({}, options)}
-        </Button>
-        {canEdit && record && (
-          <Button
-            className="ui-control"
-            type="button"
-            disabled={busy || choice === record.audience}
-            onClick={() => void save()}
-          >
-            {m.library_subject_save({}, options)}
+      {!compactTitle && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!saving && remove}
+          <Button ref={dismiss} className="ui-control" type="button" variant="ghost" onClick={close}>
+            {draft && !saving ? m.action_cancel({}, options) : m.library_destination_close({}, options)}
           </Button>
-        )}
-      </div>
+          {canEdit && record && (
+            <Button
+              className="ui-control"
+              type="button"
+              disabled={busy || choice === record.audience}
+              onClick={() => void save()}
+            >
+              {m.library_subject_save({}, options)}
+            </Button>
+          )}
+        </div>
+      )}
     </>
   );
 }

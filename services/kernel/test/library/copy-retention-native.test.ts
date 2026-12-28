@@ -93,6 +93,7 @@ async function made(person = owner, vertical: 'game' | 'record' = 'game') {
       status: 'licensed',
       note: 'private original',
       source: 'original shop',
+      purchase: 'other',
       acquiredOn: '2020-02-29',
       location: 'original shelf',
     },
@@ -169,6 +170,7 @@ test('native exact copies retain original pins/times, suppress live facts, and r
   expect(await row(copy.value.id)).toMatchObject({
     subject_id: before.subject_id,
     library_profile_pin: before.library_profile_pin,
+    purchase: 'other',
     revision: before.revision + 1,
     deletion_id: d1.body.deletionId,
     note: before.note,
@@ -218,6 +220,7 @@ test('native exact copies retain original pins/times, suppress live facts, and r
   });
   expect(await row(copy.value.id)).toMatchObject({
     library_profile_pin: before.library_profile_pin,
+    purchase: 'other',
     created_at: before.created_at,
     updated_at: before.updated_at,
     deletion_id: null,

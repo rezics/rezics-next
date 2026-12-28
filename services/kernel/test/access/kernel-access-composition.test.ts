@@ -33,6 +33,23 @@ afterAll(async () => {
   await db?.close();
 });
 
+test('Account can install inference recovery without requesting spending authority', () => {
+  const input = {
+    pool: db.pool,
+    routeKey: testRouteKey(),
+    receiptKeys: testReceiptKeys(),
+    describeEconomyInference: true,
+  } as const;
+  const recovery = declaredAccountActions('recovery');
+  expect(recovery).toEqual(actionCatalogue(createKernel(input)));
+  expect(recovery.has('inference:reconcile')).toBe(true);
+  expect(recovery.has('inference:run')).toBe(false);
+  const hosted = declaredAccountActions('hosted');
+  expect(hosted).toEqual(actionCatalogue(createKernel({ ...input, describeHostedInference: true })));
+  for (const name of ['inference:quote', 'inference:run'])
+    expect(hosted.get(name)).toEqual({ anonymous: false, authority: 'own-account' });
+});
+
 test('the default kernel Access receives every mounted action and resolves the complete resource role catalogue once', async () => {
   const realCreateAccess = accessModule.createAccess;
   let installed: Access | undefined;

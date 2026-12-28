@@ -1,4 +1,5 @@
 import { newestPublication } from './discussion-selection';
+import { readingClub, readingClubPollId } from './realm-club';
 import { storyFollowPoint } from './follow-point';
 import { documentText, fromPlainText } from '@rezics/document';
 import type { ReadingPageResponse } from '@rezics/client';
@@ -735,6 +736,8 @@ function fixtureRealmHome(request: Request) {
     return { status: 503, code: 'dependency_unavailable' };
   }
   const home = interfaceRealmHome(signedIn, requestLanguages(request));
+  const club = signedIn && readingClub();
+  if (club) home.presentation = { ...home.presentation, readingSchedule: club.schedule };
   if (recovery) {
     home.realm.title = recovery.title;
     home.presentation = { ...home.presentation, name: recovery.title };
@@ -1097,6 +1100,7 @@ export const routes: FakeRoute[] = [
         return { status: 400, code: 'invalid_cursor' };
       const items = cursor ? ordered.slice(replyWindow) : ordered.slice(0, replyWindow);
       const page = authoredReadingPage(countedThread, items, items.length ? [author, mira, jonas] : [author]);
+      if (signedIn && selected.id === readingClubPollId && readingClub()) page.hasPoll = true;
       page.query.cursor = cursor;
       page.replies.next = !cursor && ordered.length > replyWindow ? lateReplies : null;
       const comments = discussionComments(selected.id);

@@ -184,6 +184,11 @@ Without the extra field, completing the current step still clears the pointer.
 
 ### Reading club schedules
 
+Start a [reading club](reading-clubs.md) with a public curated guide. Use the
+[Realm schedule](realm-clubs.md) for invitations, meeting discussions, a next-book poll and
+manager access to members. A reader can separately choose [reading partners](reading-matches.md)
+on a Book. Reading, matching, following and joining a Realm are independent decisions.
+
 The [schedule editor](../../apps/web/src/library/collections/editor/reading-schedule-editor.tsx)
 changes one draft occurrence through the ordinary curator-note operation. A schedule is a
 [plain-text note convention](../../packages/operations/src/reading-schedule.ts).
@@ -207,7 +212,10 @@ lowercase Thread UUID, optionally followed by `/` and the Post UUID, before the 
 bracket. [Local parsing](../../apps/web/src/library/collections/reading-discussion.ts)
 keeps neither the title slug nor the reader’s cursor and private returns. The IDs are
 part of the admitted note. Do not put private invitations in this field. Only the
-destination can decide whether someone may read or join the discussion.
+destination can decide whether someone may read or join the discussion. Open the exact
+entry to [review chapter reactions or a cited passage](reading-clubs.md#read-and-respond).
+A [club challenge](reading-clubs.md#choose-a-challenge) adds its minimum and selected
+entry IDs to the same header. Review them with any chapter link before publishing the note.
 
 **Next reading on this page** focuses the earliest visible date on or after today,
 breaking ties in display order. **[Reading dates](../../apps/web/src/library/collections/reader/collection-public-reading/reading-calendar.tsx)**
@@ -222,7 +230,9 @@ access can make that address unavailable. Never substitute a sibling. Its
 [calendar download](../../apps/web/src/library/collections/reader/collection-public-reading/reading-download.tsx)
 contains one transparent all-day event with title, stopping point and the occurrence
 URL. Its identity survives a date edit. The file contains no prompt, discussion,
-attendees or alarm. A saved copy does not synchronise or send an RSVP.
+or attendees. The optional **Ask my calendar to remind me one day before** adds a
+generic display alarm. The calendar app handles delivery. A saved copy does not
+synchronise or send an RSVP.
 [When a club needs a meeting service](../research/product-visits/clubagenda.md)
 
 #### Shift several deadlines
@@ -248,8 +258,10 @@ Keep a [participant’s question](../research/product-visits/clubdesk.md) with
 one public guide and occurrence. **My progress and question** saves only on
 explicit action. [Local session operations](../../apps/web/src/library/collections/reader/collection-public-reading/session-notes.ts)
 hold up to 12 readings across guides per shelf. Each stores the guide and entry IDs,
-target family and ID, guide and item titles, chapter, day, completion and up to
-500 characters of personal text. Anyone using the browser can see guest saves.
+target family and ID, any specific placement and passage, guide and item titles,
+chapter, day, completion and up to 500 characters of personal text. An exact public
+chapter may also carry the Book ID for [edition comparison](reading-clubs.md).
+This hint cannot establish completion or replace the live catalogue check. Anyone using the browser can see guest saves.
 Clearing site data loses browser-only changes. Keep these answers out of guides, prompts, links and calendars.
 A reader can [reuse their question](guide-adaptation.md#reuse-a-saved-question) in a separate private
 draft by explicitly adding the text to their own note.
@@ -258,7 +270,7 @@ draft by explicitly adding the text to their own note.
 exact public occurrence on request. A missing reading leaves its local copy
 available. A failed check can be retried. Open the current reading and explicitly
 save to accept changes. Preserve completion on a date change, clear the proposed
-checkmark for a changed chapter and keep a changed target separate. Nothing
+checkmark for a changed chapter, placement or passage and keep a changed target separate. Nothing
 here writes Library progress, confirms attendance or joins a discussion.
 
 #### Sync selected club readings
@@ -269,7 +281,8 @@ When signed in, choose **Save to my readings**. Find the saved question in
 It starts automatically. Signing in leaves guest readings here.
 [Review one browser save](../../apps/web/src/library/collections/README.md#sync-selected-club-readings)
 before copying it. Include your question only by choice. The shared original stays here.
-Calendars, discussions and Library progress remain separate.
+[Saved challenges](reading-clubs.md#choose-a-challenge) use the same private shelf.
+Signing in leaves guest challenges on this browser. Calendars, discussions and Library progress remain separate.
 
 #### Carry one preparation between browsers
 
@@ -306,7 +319,8 @@ and **Replace my plan** apply to [your own shelf](#sync-selected-club-readings)
 even while sync is paused. **Review this browser’s plan** rechecks
 one older plan. Choose its readings and explicitly save or replace the account
 plan at download. The original stays on this browser. Keep only selected IDs, titles, chapters and days,
-the comparison range and visible occurrence IDs in it. **Compare saved plan**
+the comparison range and visible occurrence IDs in it. Choose the reminder again on each download.
+A [personal challenge](reading-clubs.md#choose-a-challenge) can use the reviewed choices without downloading or saving a calendar. **Compare saved plan**
 offers newly visible readings separately. A skipped reading is not a new one.
 Replacement needs another explicit choice. Forgetting leaves imported events intact.
 [What an imported calendar can miss](../research/product-visits/clubcalendar.md)

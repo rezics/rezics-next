@@ -24,7 +24,15 @@ export const MAX_COPY_FILTER_OPTIONS_BYTES = 65_536;
 export const COPY_DEFAULT_LIMIT = 20;
 export const COPY_MAX_LIMIT = 100;
 
+// A private owner answer, independent of store transactions and free-text source.
+export const COPY_PURCHASE_ANSWERS = ['purchased', 'other', null] as const;
+export type CopyPurchase = (typeof COPY_PURCHASE_ANSWERS)[number];
+export function isCopyPurchase(value: unknown): value is CopyPurchase {
+  return COPY_PURCHASE_ANSWERS.some((answer) => answer === value);
+}
+
 export type CopyPageOptions = {
+  purchaseSummary?: boolean;
   cursor?: string;
   limit?: number;
   subjectId?: string;
@@ -41,6 +49,7 @@ export type CopyFields = {
   platformAccount?: string | null;
   location: string | null;
   source: string | null;
+  purchase: CopyPurchase;
   acquiredOn: string | null;
   disposedOn: string | null;
   note: string | null;

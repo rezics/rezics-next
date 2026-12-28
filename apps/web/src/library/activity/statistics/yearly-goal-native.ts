@@ -1,3 +1,4 @@
+import { YEARLY_COMPLETION_GOAL_METRIC, validYearlyGoalTarget, type YearlyGoalMetric } from '@rezics/progress';
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError } from '../../../session/reading-policy';
 import type { YearlyGoalCommand, YearlyGoalReadResult, YearlyGoalWriteResult } from './yearly-goal-page';
@@ -6,19 +7,18 @@ export type NativeYearlyGoal = NonNullable<
   Awaited<ReturnType<KernelClient['libraryYearlyCompletionGoal']['get']>>['data']
 >;
 
-export const YEARLY_GOAL_METRIC = 'completed_consumption_occurrences' as const;
-
 /** One bounded native composition; no diary scan or independently cached summary. */
 export async function readYearlyGoal(
   client: KernelClient,
   authorization: string,
   year: number,
   signal: AbortSignal,
+  metric: YearlyGoalMetric = YEARLY_COMPLETION_GOAL_METRIC,
 ): Promise<YearlyGoalReadResult> {
   let result;
   try {
     result = await client.libraryYearlyCompletionGoal.get({
-      query: { year },
+      query: metric === YEARLY_COMPLETION_GOAL_METRIC ? { year } : { year, metric },
       headers: { authorization },
       fetch: { cache: 'no-store', redirect: 'manual', signal },
     });
@@ -29,7 +29,9 @@ export async function readYearlyGoal(
   if (
     !result.error &&
     result.data?.year === year &&
-    result.data.metric === YEARLY_GOAL_METRIC &&
+    result.data.metric === metric &&
+    (result.data.target.state !== 'set' || validYearlyGoalTarget(metric, result.data.target.target)) &&
+    (result.data.progress.state === 'reading_report') === (metric !== YEARLY_COMPLETION_GOAL_METRIC) &&
     result.data.viewer.state === 'owner' &&
     (result.data.progress.state !== 'available' || result.data.progress.summary.year === year)
   )

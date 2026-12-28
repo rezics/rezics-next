@@ -1,3 +1,4 @@
+import { formatGoalTarget, parseGoalTarget } from '../src/library/activity/statistics/yearly-goal-target';
 import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
@@ -150,6 +151,17 @@ test('year selection accepts the native Gregorian bounds and keeps invalid addre
   }
   for (const year of [0, 10000, -1, 1.5, '', '02026', '1e3', 'invalid', ['2026'], null])
     expect(yearlyGoalSearch({ year })).toEqual({ year: 'invalid' });
+});
+
+test('a listening target may exceed one day and must survive a full edit without rounding', () => {
+  expect(parseGoalTarget('seconds', '25')).toBe(90000);
+  expect(parseGoalTarget('seconds', '25:30')).toBe(91800);
+  expect(parseGoalTarget('seconds', '25:30:01')).toBe(91801);
+  expect(formatGoalTarget('seconds', 91801)).toBe('25:30:01');
+  for (const invalid of ['0:00:00', '1:60:00', '1:00:60', '10000:00:01', '1.25'])
+    expect(parseGoalTarget('seconds', invalid)).toBeUndefined();
+  expect(parseGoalTarget('pages', '12500')).toBe(12500);
+  expect(parseGoalTarget('books', '12500')).toBeUndefined();
 });
 
 test('all eight locales expose the goal metric, unavailable state and selected-year Insights', () => {

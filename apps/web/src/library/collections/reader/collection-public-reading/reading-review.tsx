@@ -1,3 +1,4 @@
+import { ChallengeOffer } from './reading-challenges';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Download } from 'lucide-react';
@@ -5,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { collectionSharedMemberAddress } from '../../../../subject/collection-return';
 import { ReadingChoices, type Selection } from './reading-choices';
-import { downloadReadings } from './reading-download';
+import { downloadReadings, ReadingReminder } from './reading-download';
 import { saveCalendar } from './reading-shelf';
 import { shelfLabels } from './reading-shelf-labels';
 import { checkPlan, planLimit, type Review, type SavedPlan } from './reading-plan';
@@ -31,6 +32,7 @@ export function ReadingReview({
   const [request, setRequest] = useState({ choices, previous: compare });
   const [result, setResult] = useState<Review>();
   const [busy, setBusy] = useState(true);
+  const [remind, setRemind] = useState(false);
   const [remember, setRemember] = useState(false);
   const [message, setMessage] = useState('');
   const receipt = useRef<HTMLParagraphElement>(null);
@@ -101,6 +103,7 @@ export function ReadingReview({
             if (!href) throw new Error('Missing reading address');
             return { ...row, href, collectionId, memberId: row.id };
           }),
+          remind,
         );
       } catch {
         setMessage(m.library_export_save_failed());
@@ -173,7 +176,13 @@ export function ReadingReview({
           )}
           {result.partial && <p>{m.collection_plan_partial()}</p>}
           {choices.length >= planLimit && <p>{m.collection_plan_limit()}</p>}
+          {selected.length > 0 && selected.length === choices.length && !busy && (
+            <ChallengeOffer
+              selection={{ collectionId, members: selected.map(({ id }) => id), minimum: selected.length }}
+            />
+          )}
           <p className="text-muted-foreground">{m.collection_plan_file()}</p>
+          <ReadingReminder remind={remind} change={setRemind} disabled={busy} />
           <label className="ui-control flex cursor-pointer items-center gap-3">
             <Checkbox disabled={busy} checked={remember} onCheckedChange={setRemember} />
             {owner

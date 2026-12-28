@@ -9,6 +9,8 @@ import {
   progressDisplay,
   progressSessionProfile,
 } from '../src/library/activity/progress/progress-profile.ts';
+import { measureInput, measureText } from '../src/library/activity/progress/elapsed-time.ts';
+import { progressDecimalIssue } from '../src/library/activity/progress/progress-decimal-input.ts';
 
 const profile: LibraryProfile = {
   id: 'profile-test',
@@ -101,7 +103,15 @@ test('the form presents declared pairs in order with their labels, bounds, preci
       mode: 'scalar_amount',
       units: [
         { id: 'folio-x', label: 'Folio', min: '0.25', max: '98.5', step: '0.01', total: 'required' },
-        { id: 'ratio-x', label: 'Coverage', min: '0', max: '120', step: '0.1', total: 'forbidden' },
+        {
+          id: 'ratio-x',
+          label: 'Coverage',
+          dimension: 'percent',
+          min: '0',
+          max: '120',
+          step: '0.1',
+          total: 'forbidden',
+        },
       ],
     },
     {
@@ -109,6 +119,19 @@ test('the form presents declared pairs in order with their labels, bounds, preci
       units: [{ id: 'coordinate-x', label: 'Position', min: '0', max: '999', step: 'any', total: 'optional' }],
     },
   ]);
+});
+
+test('long audiobook times round trip without treating a page or percent as elapsed seconds', () => {
+  for (const type of ['schema:Book', 'bf:Instance']) {
+    const units = progressFormChoices(bundledRelease, type, 'en')![0]!.units;
+    const time = units.find((unit) => unit.id === 'second')!;
+    expect(measureText('93602', time.dimension)).toBe('26:00:02');
+    expect(measureInput('26:00:02', time.dimension)).toBe('93602');
+    expect(progressDecimalIssue(measureInput('0:60:00', time.dimension), time)).toBe('syntax');
+    expect(progressDecimalIssue(measureInput('0.5', time.dimension), time)).toBe('precision');
+    for (const unit of units.filter((item) => item.id === 'page' || item.id === 'percent'))
+      expect(progressDecimalIssue(measureInput('1:00:00', unit.dimension), unit)).toBe('syntax');
+  }
 });
 
 test('missing profiles and profiles without progress have no choices', () => {

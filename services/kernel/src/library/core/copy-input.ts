@@ -1,4 +1,4 @@
-import { COPY_CONDITION_CHOICES, CopyInvalidError } from '../contract/index.ts';
+import { COPY_CONDITION_CHOICES, CopyInvalidError, isCopyPurchase } from '../contract/index.ts';
 import type {
   CopyConditionValue,
   CopyConditionField,
@@ -19,6 +19,7 @@ const CREATE_FIELDS = [
   'platformAccount',
   'location',
   'source',
+  'purchase',
   'acquiredOn',
   'disposedOn',
   'note',
@@ -33,6 +34,7 @@ const UPDATE_FIELDS = [
   'platformAccount',
   'location',
   'source',
+  'purchase',
   'acquiredOn',
   'disposedOn',
   'note',
@@ -203,6 +205,11 @@ export function mergeCopyPlatform(
   return { platformId, externalItemId, platformAccount };
 }
 
+function purchaseValue(value: unknown) {
+  if (!isCopyPurchase(value)) throw new CopyInvalidError('purchase');
+  return value;
+}
+
 export function parseCreate(input: unknown): CopyInput {
   const value = plain(input);
   const foreign = unexpected(value, CREATE_FIELDS);
@@ -215,6 +222,7 @@ export function parseCreate(input: unknown): CopyInput {
     kind: vocabularyValue(value.kind, 'kind'),
     status: vocabularyValue(value.status, 'status'),
     location: textValue(Object.hasOwn(value, 'location') ? value.location : null, 'location'),
+    purchase: purchaseValue(Object.hasOwn(value, 'purchase') ? value.purchase : null),
     source: textValue(Object.hasOwn(value, 'source') ? value.source : null, 'source'),
     acquiredOn: dateValue(Object.hasOwn(value, 'acquiredOn') ? value.acquiredOn : null, 'acquiredOn'),
     disposedOn: dateValue(Object.hasOwn(value, 'disposedOn') ? value.disposedOn : null, 'disposedOn'),
@@ -231,6 +239,7 @@ export function parseUpdate(input: unknown): CopyPatch {
   const patch: CopyPatch = { revision: revisionValue(value.revision) };
   if (Object.hasOwn(value, 'status')) patch.status = vocabularyValue(value.status, 'status');
   if (Object.hasOwn(value, 'location')) patch.location = textValue(value.location, 'location');
+  if (Object.hasOwn(value, 'purchase')) patch.purchase = purchaseValue(value.purchase);
   if (Object.hasOwn(value, 'source')) patch.source = textValue(value.source, 'source');
   if (Object.hasOwn(value, 'acquiredOn')) patch.acquiredOn = dateValue(value.acquiredOn, 'acquiredOn');
   if (Object.hasOwn(value, 'disposedOn')) patch.disposedOn = dateValue(value.disposedOn, 'disposedOn');

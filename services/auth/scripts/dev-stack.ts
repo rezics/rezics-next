@@ -14,7 +14,7 @@ import {
 import { bundledRelease, bundledDigest } from '@rezics/definitions/bundled';
 import { booksPilotAuthorScopes } from './books-pilot.ts';
 import { migrate } from './database.ts';
-import { mountedWebsiteConfiguration } from './website-composition.ts';
+import { mountedWebsiteConfiguration, registerUsageReviewers } from './website-composition.ts';
 import { catalogueWebOutputEnv } from '../../../apps/web/scripts/bundled-web-startup.ts';
 import { catalogueLocaleModules } from '../../../apps/web/scripts/paraglide-vite.ts';
 import { websiteWorkerScopes } from '../../../apps/web/scripts/website-configuration.ts';
@@ -263,8 +263,12 @@ export async function developmentWebsiteConfiguration(env?: Record<string, strin
     const config = await phase('catalogue-configuration', () => readConfig(environment));
     const pool = new Pool({ connectionString: config.databaseUrl });
     try {
+      const { bindEconomyInference } = await import('../../kernel/src/composition/economy-inference-binding.ts');
+      const inference = bindEconomyInference(pool, config);
       const economyTestFunding = bindEconomyTestFunding(pool, config, environment.NODE_ENV);
+      const { bindGiveaways } = await import('../../kernel/src/composition/giveaways.ts');
       const { bindAssetShop } = await import('../../kernel/src/composition/asset-shop.ts');
+      const giveaways = bindGiveaways(pool, config, environment.NODE_ENV);
       const assetShop = bindAssetShop(pool, config, environment.NODE_ENV);
       // The reusable projection is produced only by this real native mount, without compiling HTTP handlers.
       const catalogue = await phase('catalogue-native-mount', () =>
@@ -272,8 +276,11 @@ export async function developmentWebsiteConfiguration(env?: Record<string, strin
           pool,
           tokens: config.tokens,
           routeKey: config.routeKey,
+          ...inference,
           ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+          ...(giveaways === undefined ? {} : { giveaways }),
           ...(assetShop === undefined ? {} : { assetShop }),
+          ...(config.inferenceProvider && { inferenceProvider: config.inferenceProvider }),
           ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),
         }),
       );
@@ -660,7 +667,11 @@ export async function kernelEnvironment(checkout = root): Promise<Record<string,
   if (ordinaryAuthWalk() || firstPublicWebWalk()) {
     const { readCommerceConfig } = await import('../../kernel/src/commerce/config.ts');
     const bindings = { ...process.env, ...environment };
-    if (readCommerceConfig(bindings) || bindings.KERNEL_TEST_ASSET_SHOP !== undefined)
+    if (
+      readCommerceConfig(bindings) ||
+      bindings.KERNEL_TEST_ASSET_SHOP !== undefined ||
+      bindings.KERNEL_TEST_BOOK_GIVEAWAYS !== undefined
+    )
       throw new Error('This first-public fixture requires Commerce to be unconfigured');
   }
   return environment;
@@ -794,7 +805,7 @@ export async function assemble(options?: {
     );
   });
   const config = readConfig(env);
-  if (registrationOnly && (config.commerce || config.assetShop))
+  if (registrationOnly && (config.commerce || config.assetShop || config.giveaways))
     throw new Error('The first-public fixture requires Commerce to be unconfigured');
   const authUrl = options?.authDatabaseUrl ?? authDatabaseUrl(env);
   const kernelPool = new Pool({ connectionString: config.databaseUrl });
@@ -855,15 +866,22 @@ export async function assemble(options?: {
         return service.handler(new Request(jwksUrl, init));
       },
     };
+    const { bindEconomyInference } = await import('../../kernel/src/composition/economy-inference-binding.ts');
+    const inference = bindEconomyInference(kernelPool, config);
     const economyTestFunding = bindEconomyTestFunding(kernelPool, config, env.NODE_ENV);
+    const { bindGiveaways } = await import('../../kernel/src/composition/giveaways.ts');
     const { bindAssetShop } = await import('../../kernel/src/composition/asset-shop.ts');
+    const giveaways = bindGiveaways(kernelPool, config, env.NODE_ENV);
     const assetShop = bindAssetShop(kernelPool, config, env.NODE_ENV);
     const kernel = createKernel({
       pool: kernelPool,
       tokens: config.tokens,
       routeKey: config.routeKey,
+      ...inference,
       ...(economyTestFunding === undefined ? {} : { economyTestFunding }),
+      ...(giveaways === undefined ? {} : { giveaways }),
       ...(assetShop === undefined ? {} : { assetShop }),
+      ...(config.inferenceProvider && { inferenceProvider: config.inferenceProvider }),
       ...(config.receiptKeys ? { receiptKeys: config.receiptKeys } : {}),
       access: (mounted) => createAccess({ ...mounted, auth: kernelAuth }),
     });
@@ -928,6 +946,7 @@ export async function assemble(options?: {
       'auth-registration',
       (async () => {
         if (registrationOnly) return;
+        await registerUsageReviewers(service, actions);
         await service.internal.registerWebsiteClient({
           publicJwks: { keys: [publicKey(keys.website)] } as import('../src/index.ts').PublicJwks,
           redirectUris: [`${origins.web}/auth/callback`],
@@ -1382,7 +1401,9 @@ function loopbackServe(
   return Bun.serve({
     hostname: '127.0.0.1',
     port,
-    fetch: async (request) => {
+    fetch: async (request, server) => {
+      if (request.method === 'POST' && new URL(request.url).pathname === '/v1/inference/run')
+        server.timeout(request, 40);
       if (new URL(request.url).hostname !== '127.0.0.1') return new Response('Loopback only', { status: 403 });
       return fetch(request);
     },

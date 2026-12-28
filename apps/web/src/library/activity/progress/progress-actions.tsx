@@ -1,3 +1,4 @@
+import { measureText } from './elapsed-time';
 import { ResourceIdentifier } from '../../../resource-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -63,6 +64,7 @@ export function ProgressChoice({
 export function ProgressCorrectionReview({
   data,
   measureLabel,
+  dimension,
   children,
   savedAmount,
   retry,
@@ -75,6 +77,7 @@ export function ProgressCorrectionReview({
 }: {
   data: ProgressRecordInput;
   measureLabel: string | undefined;
+  dimension?: string | undefined;
   children: ReactNode;
   savedAmount: string | undefined;
   retry: boolean;
@@ -119,7 +122,9 @@ export function ProgressCorrectionReview({
               {savedAmount !== undefined ? (
                 <dd className="text-muted-foreground">{m.library_progress_current_total({ value: savedAmount })}</dd>
               ) : null}
-              <dd className="font-medium">{m.library_progress_resulting_total({ value: data.amount })}</dd>
+              <dd className="font-medium">
+                {m.library_progress_resulting_total({ value: measureText(data.amount, dimension) })}
+              </dd>
             </div>
           ) : null}
           {data.locator !== undefined ? (

@@ -49,6 +49,58 @@ Trace one private entry from its active slot through clear, Undo and collection.
   envelopes and live-slot contention. They do not establish every state writer or the terminal graph obligation.
   [Filtered lists](../../../../docs/filtered-lists.md) retains ownership of filter-plan numeric budgets.
 
+## Book shelf pages
+
+- Touches: owner `library_record.list` keeps the existing authenticated, rechecked index window
+  of at most 21 keys per observation. A smaller limit of 1–20 bounds the presented records and
+  binds continuation to the requested size. An exact tracked selection requires both list and read,
+  two observations of one owner entry key, no other filters or cursor, and at most one FULL
+  presentation. Failure to present that row cannot prove absence. The optional `expectedState`
+  clear condition compares the locked entry in the existing transaction and binds its receipt.
+- Bound: [Books by work](../../../../docs/library/reading-shelf.md) spends one Everything request
+  and up to six exact Subject reads, six outgoing relation pages, six copy pages and six session
+  pages. Explicit selection replaces Everything with up to six exact status reads. Comparison
+  reads a selected Subject, its optional outgoing page and work, one inverse page of four
+  editions, up to eight verification reads and up to eighteen personal pages. For each edition
+  that could still be untouched, one BASIC history probe checks the exact version index. A
+  positive answer can need one current session window on the verified parent work. Bound the
+  extra reads by twelve in Everything or an explicit selection and ten for a comparison with
+  at most five editions. The maxima are 37, 42 and 40 native reads respectively. Each copy or
+  session page selects at most six records. The Web may add one queue header and one viewer-actions
+  read. A queue page uses two header reads, one member page, one viewer-actions read and up to
+  42 selected-book reads. No automatic refill or total.
+- Growth check: exercise sparse owner pages, exact lookup and receipt replay across unrelated
+  entries, editions and retained sessions. The [HTTP cases](../../test/library/full-views.test.ts)
+  cover selection isolation and replay. These bounds describe source paths, without measured
+  whole-journey database costs.
+
+## Picking a book
+
+- [Selection](../../../../packages/client/src/reading-choice.ts) reuses authenticated
+  shelf, copy, session, Collection and Continue windows, plus public book lookups and
+  one exact signal summary per distinct candidate. Everything presents up to six
+  checked rows, with up to 37 personal and six signal calls. An explicit selected page
+  for the picker uses up to five subjects with up to seven native calls each and five
+  signal summaries. The private queue adds up to four header, membership and authority
+  calls. A catalogue, collection or inactive source instead adds one originating page.
+- A series reference uses one anchor and one outgoing membership window with at most
+  one inverse window of five ties. A continuation from history additionally uses one
+  completed-entry or session key and its inspected reference. Enumerating editions reads
+  the root, a page of four inverse relations and their own direct links. A requested
+  private overlay rechecks each direct link before using it. Include the possible
+  initial work lookup for an edition reference. No cursor applies to a different source.
+- The reader sees at most five matches and five uncertain choices. An opening walk
+  visits up to four pages, stopping early on a completed source or five fully preferred
+  matches. Compare more keeps the current frontier. An explicit walk of a selected list
+  runs one bounded step at a time until pause, failure, backoff or exhaustion. Each
+  occurrence is evaluated in source order using current evidence. A later placement
+  updates its matching visible ID. This is a live selection without snapshot guarantees.
+- A private taste suggestion walks one report page per authorized request and keeps
+  only fixed vocabulary counts, generation and continuation evidence. Discard mixed
+  years, changed revisions and stuck cursors. Only a complete pass can suggest values.
+  Public selection and taste review perform no paid requests. A reader starts
+  [hosted inference](../ai/README.md) separately.
+
 ## Entry put
 
 - Touches: One subject resolve, then own-account `library_entry:update`. A missing revision inserts one `entry`

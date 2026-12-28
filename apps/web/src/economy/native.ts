@@ -1,4 +1,5 @@
-import type { KernelClient } from '@rezics/client';
+import { bookGiveawayAccess, type BookGiveawayPage, type KernelClient } from '@rezics/client';
+import type { GiveawayAdmission } from './giveaways/request';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import {
   isMarketId,
@@ -15,8 +16,10 @@ const limit = 12;
 const fetch = { cache: 'no-store', redirect: 'manual' } as const;
 
 export type EconomyAdmission = {
+  giveaways?: GiveawayAdmission;
   inventory?: { items: boolean; balances: boolean };
   wallet: boolean;
+  inferenceHistory?: boolean;
   shop?: ShopAdmission;
   transfer?: boolean;
   testFunding?: boolean;
@@ -57,7 +60,12 @@ function page(cursor?: string) {
 }
 
 /** Only the current account is used for discovery. Kernel applies scope and direct Economy admission. */
-async function admission(client: KernelClient, subject: string, signal?: AbortSignal): Promise<EconomyAdmission> {
+async function admission(
+  client: KernelClient,
+  subject: string,
+  signal?: AbortSignal,
+  discovery: 'browse' | 'stock' | 'skip' | undefined = undefined,
+): Promise<EconomyAdmission> {
   const response = resultData(
     await client.viewerActions.post(
       { resources: [{ type: 'access.account', id: subject }] },
@@ -68,10 +76,19 @@ async function admission(client: KernelClient, subject: string, signal?: AbortSi
   const operations = new Set(
     owner && 'viewerActions' in owner ? owner.viewerActions.flatMap((action) => action.operations) : [],
   );
+  const giveaways =
+    discovery === 'skip'
+      ? null
+      : await bookGiveawayAccess(client, operations, signal, discovery).catch((error) => {
+          if (discovery) throw error;
+          return null;
+        });
   const inventory = { items: operations.has('inventory.items'), balances: operations.has('inventory.balances') };
   return {
+    ...(giveaways ? { giveaways } : {}),
     ...(inventory.items || inventory.balances ? { inventory } : {}),
     wallet: operations.has('wallet.list'),
+    ...(operations.has('wallet.inference_history') ? { inferenceHistory: true } : {}),
     ...(operations.has('wallet.list') &&
     (operations.has('asset_shop.browse') ||
       operations.has('asset_shop.sales') ||
@@ -128,10 +145,16 @@ export async function readEconomyMenuDestinations(
   signal?: AbortSignal,
   shopOnly = false,
 ): Promise<EconomyDestination[]> {
-  const { inventory, wallet, spot, items, auctions, shop } = await admission(client, subject, signal);
+  const { inventory, wallet, spot, items, auctions, shop, giveaways } = await admission(
+    client,
+    subject,
+    signal,
+    shopOnly ? 'skip' : undefined,
+  );
   if (shopOnly) return shop?.browse ? [{ kind: 'wallet', search: {} }] : [];
 
   const links: EconomyDestination[] = [];
+  if (giveaways) links.push({ kind: 'giveaways', search: giveaways.browse ? {} : { view: 'host' } });
   if (inventory) links.push({ kind: 'inventory', search: {} });
   if (wallet) links.push({ kind: 'wallet', search: {} });
   else if (spot) links.push({ kind: 'market', search: {} });
@@ -181,7 +204,7 @@ async function fundingAsset(client: KernelClient) {
   }
 }
 
-async function wallet(client: KernelClient, search: WalletSearch, canReadFunding: boolean) {
+async function wallet(client: KernelClient, search: WalletSearch, allowed: EconomyAdmission) {
   const wallets = client.economy.wallets;
   const selected = search.asset ? wallets({ assetId: search.asset }) : null;
   const readStatement =
@@ -195,13 +218,20 @@ async function wallet(client: KernelClient, search: WalletSearch, canReadFunding
       : selected.statement
           .get({ query: { limit, ...(search.before ? { before: search.before } : {}) }, fetch })
           .then(resultData));
-  const [directory, balance, statement, funding] = await Promise.all([
+  const [directory, balance, statement, funding, usage] = await Promise.all([
     wallets.get({ query: { limit, ...(search.after ? { after: search.after } : {}) }, fetch }).then(resultData),
     selected?.get({ fetch }).then(resultData) ?? null,
     readStatement,
-    canReadFunding ? fundingAsset(client) : null,
+    allowed.testFunding ? fundingAsset(client) : null,
+    allowed.inferenceHistory
+      ? privateDirectory(
+          client.economy.inference
+            .get({ query: { limit, ...(search.usage ? { after: search.usage } : {}) }, fetch })
+            .then(resultData),
+        )
+      : null,
   ]);
-  return { directory, balance, statement, ...(funding ? { funding } : {}) };
+  return { directory, balance, statement, ...(funding ? { funding } : {}), ...(usage ? { usage } : {}) };
 }
 
 async function spot(client: KernelClient, search: MarketSearch) {
@@ -309,6 +339,7 @@ export type ItemViewData = Awaited<ReturnType<typeof items>>;
 export type SellerViewData = Awaited<ReturnType<typeof seller>>;
 export type AuctionViewData = Awaited<ReturnType<typeof auctions>>;
 export type EconomyPage =
+  | { kind: 'giveaways'; admission: EconomyAdmission; data: BookGiveawayPage; host: boolean }
   | { kind: 'inventory'; admission: EconomyAdmission; data: InventoryViewData }
   | { kind: 'wallet'; admission: EconomyAdmission; data: WalletViewData }
   | { kind: 'spot'; admission: EconomyAdmission; data: SpotViewData }
@@ -323,7 +354,20 @@ export async function readEconomy(
   destination: EconomyDestination,
 ): Promise<EconomyPage> {
   try {
-    const allowed = await admission(client, subject);
+    const allowed = await admission(
+      client,
+      subject,
+      undefined,
+      destination.kind === 'giveaways' ? (destination.search.view === 'host' ? 'stock' : 'browse') : undefined,
+    );
+    if (destination.kind === 'giveaways') {
+      const { after, view } = destination.search;
+      const host = view === 'host' || (!view && !after && !allowed.giveaways?.browse);
+      if (!allowed.giveaways?.[host ? 'stock' : 'browse']) return { kind: 'denied' };
+      const route = host ? client.bookGiveaways.stock : client.bookGiveaways;
+      const data = resultData(await route.get({ query: after ? { after } : {}, fetch }));
+      return { kind: 'giveaways', admission: allowed, data, host };
+    }
     if (destination.kind === 'inventory') {
       if (!allowed.inventory) return { kind: 'denied' };
       return {
@@ -337,7 +381,7 @@ export async function readEconomy(
       return {
         kind: 'wallet',
         admission: allowed,
-        data: await wallet(client, destination.search, !!allowed.testFunding),
+        data: await wallet(client, destination.search, allowed),
       };
     }
     if (destination.search.panel === 'prediction') {

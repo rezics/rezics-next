@@ -2,11 +2,10 @@ import { ResourceIdentifier } from '../resource-identifier';
 import { CopyPlatform } from './copy-platform';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { copyConditionDisplayText, copyConditionDraftOf } from './copy-condition';
-import type { CopyDraft } from './copy-fields';
+import { copyConditionDisplayText } from './copy-condition';
+import { copyPurchaseLabel } from './copy-purchase';
+import { copyDraftOf, type CopyDraft } from './copy-fields';
 import type { CopyItem } from './copies-read';
-
-const empty = (value: string | null | undefined) => value ?? '';
 
 /** Keep local field edits and take newly read values only for fields the owner has not changed. */
 export function adoptCopyConflictDraft(
@@ -14,19 +13,7 @@ export function adoptCopyConflictDraft(
   local: { draft: CopyDraft; kind: string },
   incoming: CopyItem,
 ): { copy: CopyItem; draft: CopyDraft; kind: string } {
-  const incomingDraft: CopyDraft = {
-    platformId: empty(incoming.platformId),
-    externalItemId: empty(incoming.externalItemId),
-    platformAccount: empty(incoming.platformAccount),
-    status: incoming.status ?? '',
-    location: empty(incoming.location),
-    source: empty(incoming.source),
-    acquiredOn: empty(incoming.acquiredOn),
-    disposedOn: empty(incoming.disposedOn),
-    note: empty(incoming.note),
-    mediaCondition: copyConditionDraftOf(incoming.mediaCondition),
-    packagingCondition: copyConditionDraftOf(incoming.packagingCondition),
-  };
+  const incomingDraft = copyDraftOf(incoming);
   const draft = { ...incomingDraft };
   for (const key of Object.keys(incomingDraft) as (keyof CopyDraft)[]) {
     if (local.draft[key] !== baseline.draft[key]) draft[key] = local.draft[key];
@@ -124,6 +111,7 @@ export function CopyConflictReview({
               [m.library_copy_platform_account(), copy.platformAccount],
               [m.library_copy_location(), copy.location],
               [m.library_copy_source(), copy.source],
+              [m.library_copy_purchase(), copyPurchaseLabel(copy.purchase)],
               [m.library_copy_acquired(), copy.acquiredOn],
               [m.library_copy_disposed(), copy.disposedOn],
               [m.library_copy_note(), copy.note],

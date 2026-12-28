@@ -1,4 +1,6 @@
+import { ScheduledPassage } from './scheduled-passage';
 import { literaryReaderType } from '@rezics/composition';
+import { finishedReadingStop, sameReadingStop } from '@rezics/operations/resource';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -17,7 +19,14 @@ import { readingSession } from './session-file';
 import { PreparationDownload } from './session-file-review';
 import { readingDate, type ReadingTarget } from '../../reading-schedule';
 import type { SharedCollectionMember } from './guide-start-query';
-import { questionLimit, savedSessions, sessionKey, type Session, type SessionNote } from './session-notes';
+import {
+  questionLimit,
+  sameSessionNote,
+  savedSessions,
+  sessionKey,
+  type Session,
+  type SessionNote,
+} from './session-notes';
 
 export function SessionPreparation({
   page,
@@ -46,6 +55,7 @@ export function SessionPreparation({
     );
   return (
     <div className="min-w-0 max-w-prose space-y-2 text-sm" data-session-preparation>
+      {target.passage && <ScheduledPassage passage={target.passage} owner={owner} />}
       {contents && (
         <a
           href={contents}
@@ -136,8 +146,9 @@ function Preparation({
   const [previous, setPrevious] = useState(() =>
     savedSessions(owner)?.find((row) => sessionKey(row) === sessionKey(session)),
   );
-  const changed = previous && (previous.chapter !== session.chapter || previous.target !== session.target);
-  const [finished, setFinished] = useState(!changed && !!previous?.finished);
+  const changed = previous && !sameReadingStop(session, previous);
+  const savedFinished = finishedReadingStop(session, previous);
+  const [finished, setFinished] = useState(savedFinished);
   const [question, setQuestion] = useState(previous?.question ?? '');
   const [result, setResult] = useState<Awaited<ReturnType<typeof saveReading>>>();
   const feedback = useRef<HTMLParagraphElement>(null);
@@ -146,25 +157,19 @@ function Preparation({
   }, [result]);
   const moved = previous && (changed || previous.day !== session.day || previous.title !== session.title);
   const retargeted = previous && previous.target !== session.target;
-  const dirty = question !== (previous?.question ?? '') || finished !== (!changed && !!previous?.finished);
+  const dirty = question !== (previous?.question ?? '') || finished !== savedFinished;
   useEffect(() => {
     setEditing(dirty ? owner : undefined);
   }, [dirty, owner, setEditing]);
   function reload(row: SessionNote | undefined) {
     setPrevious(row);
     setQuestion(row?.question ?? '');
-    setFinished(row?.chapter === session.chapter && row.target === session.target && row.finished);
+    setFinished(finishedReadingStop(session, row));
     setResult(undefined);
   }
   useEffect(() => {
     const incoming = savedSessions(owner)?.find((row) => sessionKey(row) === sessionKey(session));
-    if (
-      busy ||
-      (incoming
-        ? previous && (Object.keys(incoming) as (keyof SessionNote)[]).every((key) => incoming[key] === previous[key])
-        : !previous)
-    )
-      return;
+    if (busy || sameSessionNote(incoming, previous)) return;
     if (dirty) setResult('changed');
     else reload(incoming);
   }, [revision, busy, owner, session, previous, dirty]);

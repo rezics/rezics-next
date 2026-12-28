@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Link, useRouter } from '@tanstack/react-router';
 import { editionReadingFragment } from '../books/reader/book-link';
@@ -9,8 +10,10 @@ import { HostedBookSubjectReaderLink } from '../books/reader/link';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-navigation';
 import { CalendarDayField } from '../library/calendar-day-field';
 import { m } from '../paraglide/messages.js';
+import { ResourceIdentifier } from '../resource-identifier';
 import { mapPicker } from '../search/picker-suggestions';
 import { conditionEntityPicker } from '../search/condition-entity';
+import { collectionSharedMemberAddress } from '../subject/collection-return';
 import type { CommunityVisitApplication } from './contract/visit';
 import {
   isRealmReadingScheduleHash,
@@ -32,20 +35,32 @@ import {
 } from './reading-schedule';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { useRealmPageLifetime } from './realm-page-lifetime';
+import { RealmMembersLink } from './members/entry';
+import { realmClubLabels } from './realm-club-labels';
+import { guideAddress, guideFromLink, threadFromLink } from './realm-club-links';
+import { CopyRealmLink } from './realm-community/discovery-reference';
+import { pollDirectoryHref } from './realm-community/polls-address';
+import { threadLocation } from '../threads/thread-href';
 
 export function ReadingScheduleView({
   schedule,
   locale,
   currentHref,
   discussion,
+  manage = false,
+  polls = false,
 }: {
   schedule: ReadingSchedule;
   locale: string;
   currentHref: string;
   discussion?: { realmId: string; current: () => boolean } | null;
+  manage?: boolean;
+  polls?: boolean;
 }) {
   const router = useRouter({ warn: false });
   const lifetime = useRealmPageLifetime();
+  const realmId = lifetime?.admission.realmId;
+  const labels = realmClubLabels();
   const heading = useRef<HTMLHeadingElement>(null);
   const meeting = useRef<HTMLLIElement>(null);
   const path = currentHref.split(/[?#]/u, 1)[0];
@@ -80,8 +95,8 @@ export function ReadingScheduleView({
   const first = dates?.at(0);
   const last = dates?.at(-1);
   const missing = schedule !== null && hash?.startsWith(`${realmReadingScheduleHeading}-`) && !selected;
-  if (schedule?.length === 0 && !missing) return null;
-  const rows = schedule?.map(({ id, date, edition, reading }) => {
+  if (schedule?.length === 0 && !missing && !manage) return null;
+  const rows = schedule?.map(({ id, date, edition, reading, guide, pollThreadId, discussionThreadId }) => {
     const anchor = realmReadingMeetingAnchor(id);
     const meetingHref = realmReadingReturn(`${path}#${anchor}`, locale);
     const editionHref = edition
@@ -90,7 +105,35 @@ export function ReadingScheduleView({
     const title = edition
       ? edition.label || m.realm_reading_schedule_edition()
       : m.realm_reading_schedule_edition_unavailable();
-    return { id, date, edition, reading, anchor, meetingHref, editionHref, title, day: format.format(new Date(date)) };
+    const guideHref =
+      guide && collectionSharedMemberAddress(`/${locale}/collections/${guide.collectionId}`, guide.memberId);
+    const threadHref = (threadId?: string) =>
+      threadId && realmId
+        ? threadLocation(
+            locale,
+            { id: threadId },
+            undefined,
+            undefined,
+            undefined,
+            `/${locale}/realms/${realmId}#${anchor}`,
+          )
+        : undefined;
+    return {
+      id,
+      date,
+      edition,
+      reading,
+      links: [
+        { label: labels.guide, href: guideHref },
+        { label: labels.discussion, href: threadHref(discussionThreadId) },
+        { label: labels.vote, href: threadHref(pollThreadId) },
+      ].filter(({ href }) => href),
+      anchor,
+      meetingHref,
+      editionHref,
+      title,
+      day: format.format(new Date(date)),
+    };
   });
   const agenda = rows?.flatMap(({ id, day, title, reading, meetingHref }) => {
     if (!included.includes(id) || !meetingHref) return [];
@@ -110,6 +153,64 @@ export function ReadingScheduleView({
       {first && last && first !== last && (
         <p className="text-sm text-muted-foreground">{format.formatRange(new Date(first), new Date(last))}</p>
       )}
+      {realmId && schedule && (
+        <div className="flex flex-wrap items-center gap-2 empty:hidden">
+          <details className="min-w-0 text-sm open:basis-full">
+            <summary className="ui-control cursor-pointer py-2 font-medium text-primary">{labels.invite}</summary>
+            <p className="mb-2 max-w-prose text-muted-foreground">{labels.inviteHint}</p>
+            <CopyRealmLink
+              key={realmId}
+              href={`/${locale}/realms/${realmId}#${realmReadingScheduleHeading}`}
+              current={current}
+              label={labels.invite}
+            />
+          </details>
+          {discussion?.realmId === realmId && (
+            <Link
+              className={buttonVariants({
+                variant: 'outline',
+                className: 'ui-control h-auto max-w-full py-2 whitespace-normal',
+              })}
+              to="/discussions/new/$placeId"
+              params={{ placeId: realmId }}
+              search={{ bookPoll: 'next' }}
+              preload={false}
+              onClick={guardDiscussion}
+              onAuxClick={guardDiscussion}
+              onContextMenu={guardDiscussion}
+            >
+              {labels.create}
+            </Link>
+          )}
+          {polls && (
+            <a
+              className="ui-control inline-flex items-center text-sm text-primary underline"
+              href={pollDirectoryHref(`/${locale}/realms/${realmId}`, { status: 'open' })}
+              onClick={guard}
+            >
+              {m.realm_view_polls()}
+            </a>
+          )}
+          {manage && (
+            <>
+              <Link
+                className={buttonVariants({
+                  variant: 'outline',
+                  className: 'ui-control h-auto max-w-full py-2 whitespace-normal',
+                })}
+                to="/realms/$id/manage"
+                params={{ id: realmId }}
+                search={{ section: 'schedule', from: `/${locale}/realms/${realmId}#${realmReadingScheduleHeading}` }}
+                preload={false}
+                onClick={guard}
+              >
+                {schedule.length ? m.realm_reading_schedule_edit() : m.realm_reading_schedule_add()}
+              </Link>
+              <RealmMembersLink realmId={realmId} label={m.realm_members_heading()} />
+            </>
+          )}
+        </div>
+      )}
       {missing && (
         <p role="status">
           {schedule?.length ? m.realm_reading_schedule_missing() : m.realm_reading_schedule_last_meeting_removed()}
@@ -121,7 +222,7 @@ export function ReadingScheduleView({
         </p>
       ) : rows?.length ? (
         <ul className="divide-y">
-          {rows.map(({ id, date, edition, reading, anchor, meetingHref, editionHref, title, day }) => {
+          {rows.map(({ id, date, edition, reading, links, anchor, meetingHref, editionHref, title, day }) => {
             const checked = included.includes(id);
             return (
               <li
@@ -197,6 +298,25 @@ export function ReadingScheduleView({
                       </p>
                     ) : null}
                   </div>
+                  {links.length > 0 && (
+                    <div className="flex flex-wrap gap-x-4 text-sm font-medium text-primary underline-offset-4">
+                      {links.map(({ label, href }) => (
+                        <a
+                          key={label}
+                          href={href}
+                          className="ui-touch-target inline-flex min-h-10 items-center underline"
+                          aria-describedby={reading ? `${anchor}-reading` : undefined}
+                          onClick={guard}
+                        >
+                          {label}
+                          <span className="sr-only">
+                            {' '}
+                            {day} · {title}
+                          </span>
+                        </a>
+                      ))}
+                    </div>
+                  )}
                   {meetingHref && discussion && lifetime?.admission.realmId === discussion.realmId && (
                     <Link
                       to="/discussions/new/$placeId"
@@ -246,18 +366,32 @@ export function ReadingScheduleView({
   );
 }
 
+const linkFields = ['guideLink', 'discussionLink', 'pollLink'] as const;
+const emptyLinks = { guideLink: '', discussionLink: '', pollLink: '' };
+
 type MeetingDraft = {
   id: string;
   date: string;
   reading: string;
   edition: EntityPickerSubject | null;
-};
+} & typeof emptyLinks;
 
-function meetingDraft({ id, date, edition, reading }: ReadingScheduleEntry): MeetingDraft {
+function meetingDraft({
+  id,
+  date,
+  edition,
+  reading,
+  guide,
+  pollThreadId,
+  discussionThreadId,
+}: ReadingScheduleEntry): MeetingDraft {
   return {
     id,
     date,
     reading,
+    guideLink: guide ? guideAddress(guide) : '',
+    discussionLink: discussionThreadId ? `/threads/${discussionThreadId}` : '',
+    pollLink: pollThreadId ? `/threads/${pollThreadId}` : '',
     edition: edition
       ? {
           id: edition.id,
@@ -297,11 +431,27 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
   const router = useRouter();
   const { subject, csrfToken } = application.session;
   const { locale } = application;
+  const labels = realmClubLabels();
   const format = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }), [locale]);
   // Keep removed rows in position but exclude them from validation, dirty checks and delivery.
   const [rows, setRows] = useState(() => schedule.map(meetingDraft));
   const [removed, setRemoved] = useState<string[]>([]);
-  const draft = rows.filter((row) => !removed.includes(row.id));
+  const origin = typeof window === 'undefined' ? 'https://rezics.com' : window.location.origin;
+  const entries = rows.map((row) => {
+    const guide = guideFromLink(row.guideLink, origin);
+    const discussionThreadId = threadFromLink(row.discussionLink, origin);
+    const pollThreadId = threadFromLink(row.pollLink, origin);
+    return {
+      ...row,
+      links: {
+        ...(guide ? { guide } : {}),
+        ...(discussionThreadId ? { discussionThreadId } : {}),
+        ...(pollThreadId ? { pollThreadId } : {}),
+      },
+      references: { guideLink: guide?.memberId, discussionLink: discussionThreadId, pollLink: pollThreadId },
+    };
+  });
+  const draft = entries.filter((row) => !removed.includes(row.id));
   const full = draft.length >= maxReadingMeetings;
   const [notice, setNotice] = useState('');
   const focusTarget = useRef<string | null>(null);
@@ -328,17 +478,20 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
   }, []);
 
   const locked = busy || result === 'conflict' || result === 'saved' || result === 'denied' || result === 'unavailable';
-  const ready = draft.every(({ date, edition, reading }) => date && edition && validReadingAssignment(reading));
+  const ready = draft.every(
+    (row) => row.date && row.edition && validReadingAssignment(row.reading) && linkFields.every((field) => !row[field].trim() || row.references[field]),
+  );
   const changed =
     draft.length !== schedule.length ||
-    draft.some(({ id, date, edition, reading }, index) => {
-      const original = schedule[index];
+    draft.some((row, index) => {
+      const original = schedule[index] && meetingDraft(schedule[index]);
       return (
         !original ||
-        original.id !== id ||
-        original.date !== date ||
-        original.edition?.id !== edition?.id ||
-        original.reading !== reading
+        original.id !== row.id ||
+        original.date !== row.date ||
+        original.edition?.id !== row.edition?.id ||
+        original.reading !== row.reading ||
+        linkFields.some((field) => row[field] !== original[field])
       );
     });
   useAuthoringDeparture(
@@ -357,7 +510,7 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
     },
   );
 
-  function change(id: string, fields: Partial<Pick<MeetingDraft, 'date' | 'reading' | 'edition'>>) {
+  function change(id: string, fields: Partial<Omit<MeetingDraft, 'id'>>) {
     if (!editable()) return;
     setRows((rows) => rows.map((row) => (row.id === id ? { ...row, ...fields } : row)));
     setResult(null);
@@ -386,13 +539,19 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
     if (!editable() || full) return;
     const id = crypto.randomUUID();
     if (rows.some((row) => row.id === id)) return;
-    setRows([...rows, { id, date: '', reading: '', edition: null }]);
+    setRows([...rows, { id, date: '', reading: '', edition: null, ...emptyLinks }]);
     announce(`${heading}-date-${id}`, m.rm_edit_added());
   }
 
   function repeat(edition: EntityPickerSubject, dates: string[]) {
     if (!editable() || !dates.length || draft.length + dates.length > maxReadingMeetings) return;
-    const additions = dates.map((date) => ({ id: crypto.randomUUID(), date, edition, reading: '' }));
+    const additions = dates.map((date) => ({
+      id: crypto.randomUUID(),
+      date,
+      edition,
+      reading: '',
+      ...emptyLinks,
+    }));
     const next = [...rows, ...additions];
     if (new Set(next.map((row) => row.id)).size !== next.length) return;
     setRows(next);
@@ -451,7 +610,13 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
         head,
         key: crypto.randomUUID(),
         subject,
-        readingSchedule: draft.map(({ id, date, reading, edition }) => ({ id, date, reading, editionId: edition!.id })),
+        readingSchedule: draft.map(({ id, date, reading, edition, links }) => ({
+          id,
+          date,
+          reading,
+          editionId: edition!.id,
+          ...links,
+        })),
       };
       pending.current = command;
     }
@@ -487,7 +652,8 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
         {notice && `${notice} ${draft.length}/${maxReadingMeetings}`}{' '}
         {full && !locked ? m.rm_edit_full({ limit: maxReadingMeetings }) : null}
       </p>
-      {rows.map(({ id, date, reading, edition }) =>
+      {rows.length > 0 && <p className="text-sm text-muted-foreground">{labels.audience}</p>}
+      {entries.map(({ id, date, reading, edition, references, ...addresses }) =>
         removed.includes(id) ? (
           <div key={id} className="flex flex-wrap items-center gap-2 border-t py-3 text-sm">
             <span id={`${heading}-removed-${id}`} className="min-w-0 wrap-anywhere">
@@ -548,6 +714,44 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
               value={reading}
               onChange={(reading) => change(id, { reading })}
             />
+            {linkFields.map((field) => {
+              const link = addresses[field];
+              const reference = references[field];
+              const invalid = link.trim() !== '' && !reference;
+              const control = `${heading}-${field}-${id}`;
+              return (
+                <div
+                  key={field}
+                  className={`grid min-w-0 content-start gap-1.5 text-sm ${field === 'guideLink' ? 'sm:col-span-2' : ''}`}
+                >
+                  <label htmlFor={control}>{labels[field]}</label>
+                  <Input
+                    id={control}
+                    value={link}
+                    inputMode="url"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={8192}
+                    aria-invalid={invalid}
+                    aria-describedby={invalid ? `${control}-error` : undefined}
+                    onChange={(event) => change(id, { [field]: event.currentTarget.value })}
+                  />
+                  {invalid && (
+                    <span id={`${control}-error`} className="text-destructive">
+                      {labels.invalid}
+                    </span>
+                  )}
+                  {reference && (
+                    <ResourceIdentifier
+                      value={reference}
+                      label={labels[field]}
+                      locale={locale}
+                      peers={draft.flatMap((entry) => entry.references[field] ?? [])}
+                    />
+                  )}
+                </div>
+              );
+            })}
             {!locked && !full && date && edition && (
               <RepeatMeetings
                 key={date + edition.id}

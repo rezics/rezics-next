@@ -1,3 +1,4 @@
+import { MyChallenges } from './reading-challenges';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -143,6 +144,7 @@ function Dates({ collectionId, pageHref, owner }: { collectionId: string; pageHr
     );
   return (
     <div className="min-w-0 space-y-3 text-sm" data-reading-calendar>
+      <MyChallenges collectionId={collectionId} />
       <SavedReadings collectionId={collectionId} />
       {owner && device && !choices.length && (
         <Button

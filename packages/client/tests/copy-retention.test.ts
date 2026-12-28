@@ -13,6 +13,7 @@ test('copy clear carries its CAS guard and exact receipt into the typed Undo req
     revision: 9,
     location: null,
     source: null,
+    purchase: null,
     acquiredOn: null,
     disposedOn: null,
     note: 'private edition',

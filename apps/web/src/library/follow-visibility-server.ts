@@ -19,12 +19,13 @@ export const readFollowVisibility = createServerFn({ method: 'GET' })
     const authorization = viewerCredential(request);
     if (!authorization || sessionSubject(request) !== data.subject) return null;
     const result = await getFollowPoint(kernelClient(), data.targetId, authorization);
+    const absent = { transactionId: null, audience: null, directory: null };
+    if (result.status === 404) return absent;
     if (result.error || result.status !== 200) return null;
     const follow = result.data?.follow;
+    if (!follow || follow.ownerId !== data.subject || follow.targetId !== data.targetId) return null;
+    if (follow.state === 'unfollowed') return absent;
     if (
-      !follow ||
-      follow.ownerId !== data.subject ||
-      follow.targetId !== data.targetId ||
       follow.state !== 'following' ||
       !v.is(uuid, follow.transactionId) ||
       (follow.audience !== 'private' && follow.audience !== 'public')

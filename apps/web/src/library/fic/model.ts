@@ -1,20 +1,12 @@
+import { spoilerReadiness, type ReadingReadiness } from '@rezics/operations/resource';
 import type { FicDraft, FicItem, FicPoint, FicReading } from '@rezics/operations/fic';
 
-export type FicReadiness = 'unknown' | 'waiting' | 'ready' | 'unmarked';
+export type FicReadiness = ReadingReadiness;
 
 /** A sequence must agree on both its named version and its optional exact subject.
  * Route numbers name alternatives. Later route numbers imply no earlier completion. */
 export function pointReadiness(waiting?: FicPoint, canon?: FicPoint): FicReadiness {
-  if (!waiting) return 'unmarked';
-  if (
-    !canon ||
-    waiting.subjectId !== canon.subjectId ||
-    waiting.unit !== canon.unit ||
-    waiting.version.trim().normalize() !== canon.version.trim().normalize()
-  )
-    return 'unknown';
-  if (waiting.unit === 'route' && waiting.chapter !== canon.chapter) return 'unknown';
-  return canon.chapter >= waiting.chapter ? 'ready' : 'waiting';
+  return spoilerReadiness({ kind: 'sequence', waiting, canon });
 }
 
 export function ficReadiness({ waiting, canon }: FicDraft): FicReadiness {

@@ -80,12 +80,23 @@ async function recordExport(): Promise<number> {
       `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id) VALUES($1,$2,'schema:Book',$3)`,
       [route, subject, owner],
     );
+    await sql("INSERT INTO library.reading_day(route,account_id,day,revision) VALUES($1,$2,DATE '2024-02-29',$3)", [
+      route,
+      owner,
+      newId(route),
+    ]);
     const acceptedPin = {
       provenance: 'profile',
       releaseDigest: bundledDigest,
       acceptingType: 'schema:Book',
       profileId: 'book.reading',
     };
+    await sql(
+      `INSERT INTO library.copy(route,account_id,copy_id,subject_id,kind,status,purchase,
+      library_profile_pin,kind_profile_pin,status_profile_pin,revision,created_at,updated_at,transaction_id)
+      VALUES($1,$2,$3,$4,'physical','owned','purchased',$5,$5,$5,1,$6,$6,$2)`,
+      [route, owner, newId(route), subject, acceptedPin, clock.toISOString()],
+    );
     for (const units of [null, 0]) {
       await sql(
         `INSERT INTO library.progress_session(route,account_id,session_id,subject_id,mode,unit,
@@ -110,6 +121,11 @@ async function recordExport(): Promise<number> {
         Buffer.alloc(32, 7),
         clock.toISOString(),
       ],
+    );
+    await sql(
+      `INSERT INTO library.reading_feedback(route,account_id,subject_id,revision,feedback,shared)
+      VALUES($1,$2,$3,$4,$5,false)`,
+      [route, owner, subject, newId(route), JSON.stringify({ moods: ['lighthearted'], warnings: [] })],
     );
     const vndb = parseVndb(
       '<vndb-export version="1.0"><vns><vn id="v1"><vote>0</vote><started>2004-02-00</started><label>Unfamiliar</label></vn></vns></vndb-export>',

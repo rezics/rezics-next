@@ -11,6 +11,10 @@ Open **Books** to find something to read. Open **My Library** to return to your 
 shelves or manage your follows. [Feeds](feeds.md) can put updates from those works and
 authors on Home.
 
+Bringing your shelf from [StoryGraph or Goodreads](../../library/import-goodreads.md)?
+In **Library → Import**, review edition matches and choose which private details to keep.
+Select **Record dated readings in History** to count past finishes in your reports.
+
 ## Keep the edition a friend sent you
 
 Check the language, format and translator on the edition page. A Web serial and a translated
@@ -31,12 +35,32 @@ A [saved link](saved.md) takes you back to a page. **Follow** adds a source for 
 An **In progress** status also follows the edition unless you previously unfollowed it.
 Use [Continue](progress.md) to resume actual reading. Adding an edition creates no reading position.
 
+## Compare editions and choose what to read next
+
+Open **My Library → Books by work**. Use [**Pick a book**](../../library/reading-choice.md)
+to compare suggestions or **View all editions** to compare versions. From a book, choose
+**My editions and reading history**. Check the language and format before changing a plan.
+Select **Progress** to find earlier readings or **Owned copies** to inspect your copies.
+
+Finished the original and still want to read the translation? Leave it planned. To change
+your choice, use **Plan to read** on the edition you want. **Clear this plan** asks you to
+review one edition and keeps your copies, progress and notes.
+
+Use **Add to Read next** to put one book or edition in your private queue. In **Read next**,
+choose **Move**, then choose the top, end or the book to place it after. You can change pages
+while moving it. **Remove** takes out that occurrence and its note. Other placements of the
+same book and your reading plans stay in place.
+
 ## Record something you have
 
 1. Find the work or its particular edition in the [Catalogue](../knowledge/catalogue.md).
 2. In **Library → Copies**, choose the work, the kind of copy and its status.
 3. Add a location, a platform or a private account nickname if useful. Leave passwords out.
 4. Record a second copy separately. A paper copy lent to a friend can coexist with your ebook.
+
+To remember which copies you bought, open **More → How I got this copy (private)** while adding
+or editing a copy. Choose **I bought it** or **I got it another way**. Choose **Not recorded**
+to leave the question open or clear an earlier answer.
 
 For a book in hand, open **Copies → Check ISBN**. Scan or paste one number and press
 Enter. Check the binding and publication date against the book. If your signed copy is

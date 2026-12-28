@@ -10,16 +10,18 @@ export type Stock = { inventory: Inventory; files: ReadonlyMap<string, StockFile
 
 // The operator approves a fixed portfolio and its beneficiaries before any seller can list a file.
 // Load only immutable digest paths. A client cannot supply a storage URL or a path.
+export function readStockDefinition(directory: string, filename: string): unknown {
+  const max = 256 * 1024;
+  const path = join(directory, filename);
+  const info = lstatSync(path);
+  if (!info.isFile() || info.size > max) throw new Error('Invalid test shop file.');
+  const bytes = readFileSync(path);
+  if (bytes.length > max) throw new Error('Oversize test shop file.');
+  return JSON.parse(bytes.toString('utf8'));
+}
+
 export function loadStock(directory: string): Stock {
-  function read(name: string, max: number) {
-    const path = join(directory, name);
-    const info = lstatSync(path);
-    if (!info.isFile() || info.size > max) throw new Error('Invalid test shop file.');
-    const bytes = readFileSync(path);
-    if (bytes.length > max) throw new Error('Oversize test shop file.');
-    return bytes;
-  }
-  const inventory: unknown = JSON.parse(read('store.json', 256 * 1024).toString('utf8'));
+  const inventory = readStockDefinition(directory, 'store.json');
   if (!Value.Check(assetInventorySchema(), inventory)) throw new Error('Invalid asset shop inventory.');
   const ids = new Set(inventory.offers.map((row) => row.id));
   if (ids.size !== inventory.offers.length) throw new Error('Duplicate offer ID.');

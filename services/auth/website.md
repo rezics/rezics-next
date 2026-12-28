@@ -35,10 +35,12 @@ Register the client through the trusted deployment process. There is no HTTP reg
 Use [websiteDeploymentScopes](src/website-scopes.ts) with the mounted action catalogue. Keep `openid`
 and `offline_access` first, then the sorted, distinct action names including anonymous-capable private
 branches and Auth's `organization:create`, `account:manage` and `account:delete`. Exclude
-`publishing_grant:claim`. Local setup, host and launch share this rule. The standalone host reads the compact
-
+`publishing_grant:claim` and `inference:reconcile` at registration and when requesting scopes.
+The [Website client policy](../../packages/auth-contract/src/index.ts) keeps these operations on
+separate native clients. Local setup, host and launch share this rule. The standalone host reads the compact
 [`contracts/actions.json`](../../contracts/actions.json) generated alongside Kernel OpenAPI by [`services/kernel/scripts/action-manifest.ts`](../kernel/scripts/action-manifest.ts).
-It applies the same Website scope selection to those declarations. Internal actions augment only the
+A row's optional third field names a required mount. Only the [selected Account profile](production.md#optional-hosted-inference)
+can include those rows. It applies the same Website scope selection to those declarations. Internal actions augment only the
 Account catalogue. The default Kernel composition test compares every action and its metadata with
 the shipped declaration. Auth's Access-supplied `siteActions` refuses
 unmounted names.

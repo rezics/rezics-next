@@ -9,6 +9,7 @@ import entryRead from './entry-store-entry-read.sql';
 import entryUpdate from './entry-store-entry-update.sql';
 import { decodeLibraryProfilePin } from './profile-pin.ts';
 import { decodeCopyConditionFacts } from './copy-condition.ts';
+import { isCopyPurchase, type CopyPurchase } from './contract/index.ts';
 import type { LibraryProfilePin } from './profile.ts';
 import {
   copyDeleteStatementPlan,
@@ -64,6 +65,11 @@ function asEntry(row: EntryResult): Entry {
   };
 }
 
+export function decodeCopyPurchase(value: unknown): CopyPurchase {
+  if (!isCopyPurchase(value)) throw new TypeError('Invalid stored copy purchase answer');
+  return value;
+}
+
 function asCopy(row: CopyResult): Copy {
   const conditionFacts = decodeCopyConditionFacts(row.mediaCondition, row.packagingCondition);
   return {
@@ -81,6 +87,7 @@ function asCopy(row: CopyResult): Copy {
       : {}),
     location: row.location,
     source: row.source,
+    purchase: decodeCopyPurchase(row.purchase),
     acquiredOn: row.acquiredOn,
     disposedOn: row.disposedOn,
     note: row.note,
@@ -237,6 +244,7 @@ export async function insertCopy(
     platform_account: copy.platformAccount ?? null,
     location: copy.location,
     source: copy.source,
+    purchase: copy.purchase,
     acquired_on: copy.acquiredOn,
     disposed_on: copy.disposedOn,
     note: copy.note,
@@ -285,6 +293,7 @@ export async function updateCopy(
     platform_account: changes.platformAccount ?? null,
     location: changes.location,
     source: changes.source,
+    purchase: changes.purchase,
     acquired_on: changes.acquiredOn,
     disposed_on: changes.disposedOn,
     note: changes.note,
