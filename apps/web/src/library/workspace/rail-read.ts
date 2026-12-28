@@ -7,7 +7,8 @@ import { locales } from '../../paraglide/runtime.js';
 import type { SessionEnv } from '../../session/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../session/reading-policy';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { collectionMemberOf, libraryFullQuery, libraryListQuery, subjectOf } from '../reads';
+import { collectionMemberOf, subjectOf } from '../reads';
+import { libraryFullQuery, libraryListQuery } from '../read-query';
 import type { RailSelection, RailState } from './rail-model';
 
 export const railSize = 8;

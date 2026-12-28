@@ -22,16 +22,14 @@ import { readCollectionFollow, readCollectionViewerActions, type CollectionViewe
 import {
   collectionMemberOf,
   type RawMember,
-  libraryFullQuery,
-  libraryListQuery,
-  readLibraryResult,
-  StaleCursorError,
   subjectOf,
   type CollectionPageData,
   type CollectionMember,
   type CollectionViewerFacts,
   type LibraryAccount,
 } from '../../reads';
+import { libraryFullQuery, libraryListQuery } from '../../read-query';
+import { readLibraryResult, StaleCursorError } from '../../read-result';
 import {
   dynamicCollectionTitle,
   type CuratedCollectionRead,

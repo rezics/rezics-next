@@ -3,7 +3,7 @@ import { expect as browserExpect } from 'playwright/test';
 import type { BrowserContext, Page } from 'playwright';
 import { decodePreferenceValues } from '@rezics/client';
 import { PROBLEMS } from '../../../../services/kernel/src/http/problem-error.ts';
-import { LIBRARY_PAGE_LIMIT } from '../../src/library/reads.ts';
+import { LIBRARY_PAGE_LIMIT } from '../../src/library/read-query.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { prepareEverythingSource, prepareLibraryDirectory } from './library-directory-readiness.ts';
 import { createLibraryEntry, prepareLibraryEntryCreator } from './library-navigation-fixture.ts';

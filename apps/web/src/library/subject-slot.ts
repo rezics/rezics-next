@@ -17,7 +17,8 @@ import { readRelease } from '../subject/definitions';
 import { requestLocale } from '../kernel/client';
 import { operationIsAdmitted } from '../kernel/exposure';
 import { assertPublicCacheReadAllowed } from '../security/page-cache';
-import { libraryFullQuery, readLibraryResult, StaleCursorError } from './reads';
+import { libraryFullQuery } from './read-query';
+import { readLibraryResult, StaleCursorError } from './read-result';
 import { readSubjectLabelAssignments, type SubjectLabel } from './subject-label-results';
 import {
   collectionCursor,

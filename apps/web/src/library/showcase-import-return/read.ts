@@ -5,7 +5,7 @@ import type { SessionEnv } from '../../session/client';
 import { prepareExpectedReader, type ExpectedReader } from '../../session/expected-reader';
 import { sessionSubject } from '../../session/request';
 import { shelfCursor } from '../shelf/shelf-params';
-import { StaleCursorError } from '../reads';
+import { StaleCursorError } from '../read-result';
 import type { ImportLibraryLabels } from './presentation';
 
 export type ImportLibraryPage = Awaited<ReturnType<typeof readEntryPage>>;

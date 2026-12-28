@@ -1,4 +1,4 @@
-import { readLibraryResult } from './reads';
+import { readLibraryResult } from './read-result';
 import { dynamicCollectionTitle } from './collections/reader/dynamic-collection';
 import { shelfColumnLabel } from './shelf/shelf-column-label';
 import { libraryShelfType, shelfHref } from './shelf/shelf-params';

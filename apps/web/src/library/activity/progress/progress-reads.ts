@@ -15,16 +15,9 @@ import { isNotFound } from '@tanstack/react-router';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../../session/reading-policy';
 import type { SessionEnv } from '../../../session/client';
 import { prepareSession, viewerCredential } from '../../../session/request';
-import {
-  libraryFullQuery,
-  libraryListQuery,
-  LibraryReadForbiddenError,
-  readLibraryResult,
-  StaleCursorError,
-  subjectOf as presentSubject,
-  type LibraryLabel,
-  type LibrarySubject,
-} from '../../reads';
+import { libraryFullQuery, libraryListQuery } from '../../read-query';
+import { LibraryReadForbiddenError, readLibraryResult, StaleCursorError } from '../../read-result';
+import { subjectOf as presentSubject, type LibraryLabel, type LibrarySubject } from '../../reads';
 
 export const PROGRESS_BATCH_LIMIT = 100;
 /** Installed producer cap (`MAX_PROGRESS_MEASURES`); Web never fabricates extra units to fill it. */

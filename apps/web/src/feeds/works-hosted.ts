@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { bodySearch, hostedBookHref, hostedBookVisitSchema } from '../books/reader/address';
 import { hostedBodySchema, hostedId } from '../books/reader/native-api';
-import { StaleCursorError } from '../library/reads';
+import { StaleCursorError } from '../library/read-result';
 import type { Locale } from '../paraglide/runtime.js';
 import { readAuthorReleases } from '../syndication/author-releases.server';
 import type { FeedEntry } from './model';

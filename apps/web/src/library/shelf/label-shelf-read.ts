@@ -4,7 +4,7 @@ import { isPlatformClosedError, isPlatformClosedProblem } from '../../session/re
 import type { SessionEnv } from '../../session/client';
 import { readSubjectSlotSession, type SubjectLabelUndo } from '../subject-slot';
 import { subjectOf, type LibrarySubject } from '../reads';
-import { readLibraryResult } from '../reads';
+import { readLibraryResult } from '../read-result';
 import { progressView } from '../activity/progress/progress-label';
 import type { ProgressLabelInput } from '../activity/progress/progress-label';
 import type { LibraryLabelSummary } from '../subject-labels.ts';

@@ -3,13 +3,8 @@ import { followingKind } from './following-kind-navigation/address';
 import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import {
-  LibraryReadForbiddenError,
-  readLibraryResult,
-  StaleCursorError,
-  subjectOf,
-  type LibrarySubject,
-} from './reads';
+import { LibraryReadForbiddenError, readLibraryResult, StaleCursorError } from './read-result';
+import { subjectOf, type LibrarySubject } from './reads';
 import { PERSONAL_DIRECTORY_CURSOR_LIMITS, personalDirectoryAddress } from './personal-directory-address';
 import {
   deleteFollow,

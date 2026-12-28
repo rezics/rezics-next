@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { LIBRARY_PAGE_LIMIT } from '../reads';
+import { LIBRARY_PAGE_LIMIT } from '../read-query';
 
 /** Native reads that constitute one exact profiled Subject visit. Profile resolution is local. */
 export const CONFIGURED_VISIT_COMPONENTS = {

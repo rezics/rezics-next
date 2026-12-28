@@ -1,4 +1,4 @@
-import { libraryListQuery } from '../reads';
+import { libraryListQuery } from '../read-query';
 
 /** Installed `pageQuery` default; native cap is 100. */
 export const SUBJECT_COLLECTION_PAGE_LIMIT = 20;

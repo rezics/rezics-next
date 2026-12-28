@@ -1,4 +1,4 @@
-import { LIBRARY_PAGE_LIMIT } from '../../reads';
+import { LIBRARY_PAGE_LIMIT } from '../../read-query';
 import { COLLECTION_PREVIEW_PAGE_LIMIT } from './collection-preview';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
