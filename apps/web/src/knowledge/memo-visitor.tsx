@@ -80,6 +80,10 @@ function VisitorDraft({
   const list = useRef<HTMLButtonElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
   const remove = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (panel) returnTo.current = panel === 'open' ? list.current : panel === 'delete' ? remove.current : keep.current;
+  }, [panel]);
   const composer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (!editor.key) return;
@@ -245,7 +249,11 @@ function VisitorDraft({
         }}
         title={panel === 'delete' ? copy.remove : panel === 'keep' ? copy.keep : copy.open}
         description={panel === 'delete' ? copy.confirm : copy.risk}
-        finalFocus={() => keep.current ?? remove.current ?? list.current ?? false}
+        finalFocus={() =>
+          returnTo.current?.isConnected
+            ? returnTo.current
+            : (composer.current?.querySelector<HTMLElement>('.ProseMirror') ?? false)
+        }
         closeLabel={m.editor_workbench_close()}
       >
         {panel === 'open' ? (

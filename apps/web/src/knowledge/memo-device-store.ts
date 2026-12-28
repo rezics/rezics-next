@@ -42,11 +42,11 @@ function valid(row: Stored) {
   );
 }
 
-// A Blob lets a write count the whole shelf without parsing or retaining other people's writing.
+// Blob sizes let a write check the total without parsing any other memo.
 async function transact<T>(
   current: () => boolean,
   change: boolean,
-  select: (store: IDBObjectStore) => IDBRequest,
+  select: (store: IDBObjectStore) => IDBRequest<Stored[]>,
   apply: (store: IDBObjectStore, result: Stored[]) => T,
 ): Promise<T | Failed> {
   const db = await open();
@@ -91,10 +91,11 @@ export async function deviceEntries(current: () => boolean) {
     let size = 0;
     for (const row of rows) {
       if (!current()) return { state: 'unavailable' } as const;
-      if (!valid(row) || (size += row.data.size) > memoPortableBytes) {
+      if (!valid(row) || size + row.data.size > memoPortableBytes) {
         skipped = true;
         continue;
       }
+      size += row.data.size;
       try {
         const { body } = decode(await row.data.text(), row.data.size);
         items.push({
@@ -157,11 +158,11 @@ export async function changeDeviceMemo(
       const previous = 'save' in change ? change.previous : change.remove;
       const prior = rows.find((item) => item.id === previous?.id);
       if (previous && !matches(prior, previous)) return { state: 'changed' } as const;
-      if (!data) {
-        store.delete(previous!.id);
+      if ('remove' in change) {
+        store.delete(change.remove.id);
         return { state: 'removed' } as const;
       }
-      if (!rows.every(valid)) return { state: 'unavailable' } as const;
+      if (!data || !rows.every(valid)) return { state: 'unavailable' } as const;
       const other = rows.filter((item) => item !== prior);
       if (other.length >= maximum || other.reduce((sum, item) => sum + item.data.size, data.size) > memoPortableBytes)
         return { state: 'full' } as const;
