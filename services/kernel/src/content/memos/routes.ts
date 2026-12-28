@@ -33,7 +33,9 @@ import {
   MEMO_TAG_PAGE,
 } from './organization.ts';
 import { listMemos, memoHistory, readMemo, searchMemos } from './reads.ts';
+import { MEMO_VIEW_LIMIT, MEMO_VIEW_NAME, readMemoViews, replaceMemoViews } from './views.ts';
 
+const views = '/v1/accounts/:accountId/knowledge/memo-views';
 const base = '/v1/accounts/:accountId/knowledge/memos';
 const entry = `${base}/:memoId` as const;
 const closed = { additionalProperties: false };
@@ -71,6 +73,27 @@ const listQuery = t.Object(
 );
 const instant = t.String({ format: 'date-time', minLength: 24, maxLength: 24 });
 const proof = t.String({ minLength: 1, maxLength: 512 });
+const filters = {
+  q: t.Optional(t.String({ minLength: 1, maxLength: MEMO_QUERY_LENGTH })),
+  tag: t.Optional(tag),
+  tasks: t.Optional(t.Union([t.Literal('open'), t.Literal('done'), t.Literal('any')])),
+  pinned: t.Optional(t.Boolean()),
+  from: t.Optional(instant),
+  until: t.Optional(instant),
+  order: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+};
+const viewSet = t.Array(
+  t.Object(
+    {
+      id: uuid,
+      name: t.String({ minLength: 1, maxLength: MEMO_VIEW_NAME }),
+      filters: t.Object({ ...filters, alsoTag: t.Optional(tag) }, { ...closed, minProperties: 1 }),
+    },
+    closed,
+  ),
+  { maxItems: MEMO_VIEW_LIMIT },
+);
+const viewVersion = t.Union([uuid, t.Null()]);
 const searchQuery = t.Object(
   {
     topic: t.Optional(
@@ -97,13 +120,7 @@ const searchQuery = t.Object(
       t.Object({ prefix: t.String({ maxLength: MEMO_TAG_LENGTH }), after: t.Optional(tag) }, closed),
     ),
     dayBounds: t.Optional(t.Array(instant, { minItems: 2, maxItems: 32 })),
-    q: t.Optional(t.String({ minLength: 1, maxLength: MEMO_QUERY_LENGTH })),
-    tag: t.Optional(tag),
-    tasks: t.Optional(t.Union([t.Literal('open'), t.Literal('done'), t.Literal('any')])),
-    pinned: t.Optional(t.Boolean()),
-    from: t.Optional(instant),
-    until: t.Optional(instant),
-    order: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+    ...filters,
     limit: t.Optional(t.Integer({ minimum: 1, maximum: KNOWLEDGE_PAGE_LIMIT })),
     cursor: KnowledgePageQuerySchema.properties.cursor,
   },
@@ -164,6 +181,45 @@ function metadata(name: string, write = false) {
 
 export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDependencies) {
   return app
+    .get(
+      views,
+      {
+        params: owner,
+        query: strictContentSchema(t.Object({}, closed)),
+        response: response(t.Object({ versionId: viewVersion, views: viewSet }, closed)),
+        detail: metadata('views'),
+      },
+      async ({ params, actor, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () => readMemoViews(deps, params.accountId, { actor, deadline: job.deadline })),
+        );
+        session.record(sessionComponent(result.anchor));
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .put(
+      views,
+      {
+        params: owner,
+        headers,
+        body: strictContentSchema(t.Object({ expectedVersionId: viewVersion, views: viewSet }, closed)),
+        response: response(t.Object({ versionId: uuid }, closed)),
+        detail: { ...metadata('replace_views', true), 'x-body-limit': 65536 },
+      },
+      async ({ params, body, request, actor, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            replaceMemoViews(deps, actor, params.accountId, body, commandContext(request, job.deadline)),
+          ),
+        );
+        session.record(result);
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
     .get(
       base,
       {

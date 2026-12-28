@@ -73,6 +73,7 @@ export const COMMAND_HISTORY_COVERAGE = Object.freeze({
     'content.knowledge.memo.revise',
     'content.knowledge.memo.trash',
     'content.knowledge.memo.restore',
+    'content.knowledge.memo.replace_views',
     'content.manuscript.set_title_editor',
     'content.manuscript.edit_title',
     'content.manuscript.set_order_editor',

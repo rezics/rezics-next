@@ -1,3 +1,4 @@
+import eraseMemoViews from './memos/erase-views.sql';
 import eraseReports from './benchmark-reports/erase.sql';
 import eraseBenchmarks from './benchmarks/erase.sql';
 import { nativeQueryValues } from '../database/native-source-query.ts';
@@ -258,6 +259,10 @@ export async function advanceKnowledgeAccountErasure(
     );
     found = removed.rowCount ?? 0;
     if (found === size) return { next: cursor, found };
+    // With the conversation page drained there is room for the owner's one view set.
+    const views = await tx.query(eraseMemoViews.sql, nativeQueryValues(eraseMemoViews, { route, owner: accountId }));
+    found += views.rowCount ?? 0;
+    if (found === limit) return { next: cursor, found };
     used += found;
     cursor = { ...initial(), phase: 'memos' };
   }

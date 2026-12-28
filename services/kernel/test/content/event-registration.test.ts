@@ -60,6 +60,7 @@ const fixtures = {
   'com.rezics.content.edition.published.v1': { editionId: itemId, editionRevision: '2' },
   'com.rezics.content.edition.unpublished.v1': { editionId: itemId, editionRevision: '3' },
   'com.rezics.content.knowledge.memo.changed.v1': {},
+  'com.rezics.content.knowledge.memo-views.changed.v1': {},
   'com.rezics.content.knowledge.lifecycle.changed.v1': {
     documentId: itemId,
     notebookId: containerId,

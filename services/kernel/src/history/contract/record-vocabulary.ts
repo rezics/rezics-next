@@ -37,6 +37,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'content.knowledge.memo.revise': 2008,
   'content.knowledge.memo.trash': 2009,
   'content.knowledge.memo.restore': 2010,
+  'content.knowledge.memo.replace_views': 2015,
   'context.create': 3000,
   'context:delete': 3001,
   'context:restore': 3002,

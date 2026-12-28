@@ -32,6 +32,8 @@ export const operationGroups = {
   'knowledge_notebook.collaboration': 'knowledge_notebook.collaboration',
   'knowledge_document.collaboration_revise': 'knowledge_document.collaboration_revise',
   'knowledge_document.collaboration_compare': 'knowledge_document.collaboration_compare',
+  'knowledge_memo.views': 'knowledge_memo.views',
+  'knowledge_memo.replace_views': 'knowledge_memo.replace_views',
   'knowledge_memo.list': 'knowledge_memo.list',
   'knowledge_memo.search': 'knowledge_memo.search',
   'knowledge_memo.read': 'knowledge_memo.read',
