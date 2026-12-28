@@ -18,15 +18,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, useState } from 'react';
 import { m } from '../paraglide/messages.js';
-import {
-  emptyRun,
-  fields,
-  markTarget,
-  saveRun,
-  selectRun,
-  type RunField,
-  type RunLabels,
-} from './progress-model';
+import { emptyRun, fields, markTarget, saveRun, selectRun, type RunField, type RunLabels } from './progress-model';
 import { currentAtlasSession } from './api';
 import type { NoteDraft, NoteEdit } from './progress-drafts';
 import type { ProgressSession } from './progress-session';

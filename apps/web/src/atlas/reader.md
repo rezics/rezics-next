@@ -104,7 +104,8 @@ chapter, choices, private notes, search, zoom or checks.
 Visits and notes belong to the selected playthrough. An explicitly shared target ties appearances together
 across sheets. Otherwise the sheet and marker key identify the target. Counts cover distinct targets in
 enabled layers before search or hiding visited items. Filtering and travel leave progress intact. Preview
-mode has no playthrough, note editor or sharing action.
+mode has no playthrough, note editor or sharing action. An [unfinished note](progress.md#resume-a-map-note)
+stays at the entrance where you began it. Return to that sheet and playthrough to resume.
 
 ## Acceptance
 

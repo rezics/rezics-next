@@ -16,7 +16,7 @@ writing and local recovery retain the layout and discard the upload. Reattach a 
 The map and searchable list share one result set and selection. A numbered pin groups nearby
 markers at the current zoom. Open the number to choose a place from that group. Close its details to return to the same group. **Locate** centers
 and enlarges the selected place. Expanding and closing the map preserves zoom and
-keeps the same location in view. **Layers** shows which categories are visible.
+keeps the same location in view. **Fit** resets zoom. **Layers** shows which categories are visible.
 
 Use **Find a place** even when the image cannot load. Down Arrow moves into the results. Use the
 arrow keys to move between places and Enter to select. Enter in search selects a single match
@@ -35,7 +35,9 @@ Use **Visited** to check a location off. **Hide visited** and **Clear filters** 
 Counts cover the enabled layers, independent of the search. A playthrough keeps checks and private notes
 for the exact Post, revision and map occurrence. A notebook icon marks places with a saved private note.
 Filter to these places or search the text of your notes within enabled layers. Searches stay in the
-reader and a shared link carries neither search text nor personal filters.
+reader and a shared link carries neither search text nor personal filters. To continue typing after
+a search, use [Resume note](../../atlas/progress.md#resume-a-map-note) on the same drawing.
+Expand and Escape keep your edit. Save before leaving the page.
 Guests keep a tab journal. Signed-in readers can review
 the local journal in Library and choose whether to synchronize it. [Exploration](../../atlas/progress.md)
 describes account changes, limits and recovery. Draft previews never record progress.

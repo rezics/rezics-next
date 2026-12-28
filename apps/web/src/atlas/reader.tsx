@@ -405,11 +405,7 @@ function Drawing({
         wide={!embedded}
         editing={!progress}
         position={visit.position}
-        progress={
-          progress
-            ? { ...progress, target, hasDraft: (key) => progress.hasDraft(place(key)) }
-            : undefined
-        }
+        progress={progress ? { ...progress, target, hasDraft: (key) => progress.hasDraft(place(key)) } : undefined}
         destination={(marker) => {
           const portal = portalFor(marker.key);
           return portal && !index.gates.get(portal.key) ? sheetName(portal) : undefined;
