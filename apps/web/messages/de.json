@@ -21032,7 +21032,7 @@
   "zone_editor_retry_after": "Nach {seconds} Sekunden erneut versuchen.",
   "zone_editor_review_apply": "Geprüfte Seiten übernehmen",
   "zone_editor_review_base": "Ausgangsversion {revision}",
-  "zone_editor_review_choose": "Beide Seiten haben diese Seite bearbeitet. Wähle eine Version für alle Sprachen. Kopiere vorher benötigten Text aus der anderen Version.",
+  "zone_editor_review_choose": "Diese Seite wurde in beiden Sitzungen geändert. Wähle eine Version für alle Sprachen. Kopiere vorher benötigten Text aus der anderen Version.",
   "zone_editor_review_compare": "Text vergleichen",
   "zone_editor_review_done": "Auswahl übernommen. Nichts gespeichert.",
   "zone_editor_review_draft": "Mein Entwurf",
