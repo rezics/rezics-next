@@ -21,11 +21,11 @@ import { recoveryCopyRoles, recoveryCopyPendingCode, type RecoveryCopyPending } 
 import type { EmailChangeDelivery, EmailChangeDeliveryKey } from './email-change-delivery.ts';
 import { readEmailChangeDeliveryPage, removeEmailChangeDelivery } from './email-change.ts';
 import { nativeRoleStores, nativeRoleCoverageComplete, reconcileNativeRoleCoveragePage } from './erasure-coverage.ts';
+import { nativeRequestConsumer } from './request-retention.ts';
 import {
   closeCredentialConsumer,
   registrationTerminal,
   recoveryTerminal,
-  nativeRequestConsumer,
   continueNativeConsumer,
   type NativeConsumerRuntime,
   type NativeConsumerLocator,
