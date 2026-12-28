@@ -5,7 +5,8 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ArrowRight, ArrowUpDown, Check, Download, FolderOpen, Plus, Save, Shuffle } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { AccountSync } from '../../account-sync';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
@@ -26,7 +27,9 @@ import type { Answer } from './challenge-answer';
 import { answerCopy } from './rank-answer-copy';
 import { challengeFormat } from './challenge-model';
 import { rankTransfer } from './rank-invitation';
-import type { SavedBoard } from './rank-storage';
+import { readSavedBoard, type SavedBoard } from './rank-storage';
+import { RankLibrary, useRankSync } from './rank-sync';
+import { libraryCopy } from './rank-library-copy';
 import { BoardFields, useBoardEditor, useRankDeparture } from './workshop';
 
 type Start = { board: SubjectBoard; saved?: SavedBoard; resumed?: boolean; answer?: Answer | undefined };
@@ -41,12 +44,15 @@ export function RankPage() {
     key: 0,
     ...(interrupted ? { board: interrupted.value, resumed: true } : blank()),
   }));
+  const library = useRankSync();
   useLayoutEffect(() => interrupted?.retire(), [interrupted]);
   return (
     <AuthoringDepartureProvider sessionBound="subject">
-      <PreviewScope identity={start.key}>
-        <RankWorkspace key={start.key} start={start} replace={(next) => setStart({ ...next, key: start.key + 1 })} />
-      </PreviewScope>
+      <RankLibrary.Provider value={library}>
+        <PreviewScope identity={start.key}>
+          <RankWorkspace key={start.key} start={start} replace={(next) => setStart({ ...next, key: start.key + 1 })} />
+        </PreviewScope>
+      </RankLibrary.Provider>
     </AuthoringDepartureProvider>
   );
 }
@@ -68,8 +74,24 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
   const reviewButton = useRef<HTMLButtonElement>(null);
   const first = useRef(true);
   const transferring = useRef<(() => void) | null>(null);
-  const stored = saved?.board === board;
-  const dirty = !stored && (board !== start.board || !!start.saved || !!start.resumed);
+  const library = useContext(RankLibrary);
+  const [stale, setStale] = useState<SavedBoard>();
+  // A sync updates storage only. Preserve the open board, selection and undo history.
+  useEffect(() => {
+    if (!library || !saved?.owner || saved.owner !== library.account.owner) return;
+    let active = true;
+    void readSavedBoard(saved.id, () => active, library.account)
+      .catch(() => null)
+      .then((row) => {
+        if (active && library.account.current()) setStale(row?.version === saved.version ? undefined : saved);
+      });
+    return () => {
+      active = false;
+    };
+  }, [library, saved]);
+  const changed = !!saved && stale === saved;
+  const stored = !changed && saved?.board === board;
+  const dirty = !stored && (board !== start.board || !!saved || !!start.saved || !!start.resumed);
   const leave = useRankDeparture(() => dirty && !transferring.current);
   const session = useSession();
   const client = useQueryClient();
@@ -165,13 +187,18 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
           {stored ? (
             <>
               <Check className="size-4" aria-hidden />
-              {m.rank_saved()}
+              {saved?.owner ? libraryCopy().saved : m.rank_saved()}
             </>
+          ) : changed ? (
+            libraryCopy().changed
           ) : (
             m.rank_private()
           )}
         </p>
         <div className="flex min-w-0 flex-wrap items-center gap-1 sm:gap-2">
+          {library ? (
+            <AccountSync key={library.account.owner} adapter={library.adapter} onApplied={library.refreshed} />
+          ) : null}
           {hasItems || board.title || saved ? (
             <Button
               type="button"
@@ -325,8 +352,8 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
           onCompare={canCompare ? show : undefined}
           onOpen={(row) => open({ board: row.board, saved: row })}
           close={() => show(undefined)}
-          onDelete={(id) => {
-            if (saved?.id === id) setSaved(undefined);
+          onDelete={(row) => {
+            if (saved?.id === row.id && saved.owner === row.owner) setSaved(undefined);
           }}
         />
       ) : null}
@@ -334,6 +361,7 @@ function RankWorkspace({ start, replace }: { start: Start; replace: (next: Start
         <SaveBoard
           board={board}
           previous={saved}
+          changed={changed}
           close={() => show(undefined)}
           saved={(row) => {
             change(row.board);
