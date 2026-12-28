@@ -1,14 +1,13 @@
-import { markdownArchive, type DocumentNode } from '@rezics/document';
+import { markdownArchive } from '@rezics/document';
 import { readFolder } from './folder-source';
 import { manualDigest, manualSource } from './manual-file';
 import type { KnowledgeOutlineRow, KnowledgeOutlineSnapshot } from './navigation-reading';
-import type { KnowledgePrivateHead } from './private-knowledge';
 import {
   exportKnowledgeOwnTransferRequest,
   readKnowledgeNotebookMetadataVisit,
   readKnowledgePrivateVisit,
 } from './private-server';
-import { componentReferenceId } from './reference-model';
+import { renderPage, type Page } from './notebook-export-markdown';
 
 export const selectionLimit = 8;
 export type ExportVisit = {
@@ -129,86 +128,9 @@ async function savedPage(job: Job, title: string, { row }: Entry) {
   return { head, stamp: String(sha256) };
 }
 
-function literal(value: string) {
-  return value
-    .replace(/\r\n?/gu, '\n')
-    .replace(/[\\\x60*_{}[\]<>#!|~&]/gu, '\\$&')
-    .replace(
-      /^([ \t]*)([-+]|[0-9]{1,9}[.)])(?=\s|$)/gmu,
-      (_, space, token) => space + token.slice(0, -1) + '\\' + token.at(-1),
-    );
-}
-function relative(from: string, to: string) {
-  const parent = from.split('/').slice(0, -1);
-  const target = to.split('/');
-  while (parent.length && parent[0] === target[0]) {
-    parent.shift();
-    target.shift();
-  }
-  return '../'.repeat(parent.length) + target.map(encodeURIComponent).join('/');
-}
-type Page = { path: string; head: KnowledgePrivateHead; stamp: string };
-function renderPage(page: Page, pages: Page[]) {
-  const { head, path } = page;
-  const links: string[] = [];
-  let omitted = 0;
-  let excerpt = '';
-  function text(node: DocumentNode): string {
-    if (node.attrs?.conceal === true || node.marks?.some((mark) => mark.type === 'spoiler')) {
-      omitted++;
-      return ' … ';
-    }
-    if (node.type === 'text') {
-      const visible = node.text ?? '';
-      if (!excerpt && visible.trim())
-        excerpt = visible
-          .trim()
-          .slice(0, 96)
-          .replace(/[\uD800-\uDBFF]$/u, '');
-      return literal(visible);
-    }
-    if (node.type === 'hardBreak') return '  \n';
-    const id = componentReferenceId(node);
-    if (id) {
-      const target = head.references?.find((ref) => ref.id === id)?.target;
-      const other =
-        target && (target.kind === 'document' || target.kind === 'revision')
-          ? pages.find(
-              (p) =>
-                p.head.documentId === target.documentId &&
-                (target.kind === 'document' ||
-                  (!target.blockId && p.head.revisionId === target.revisionId && p.head.sha256 === target.sha256)),
-            )
-          : undefined;
-      const fallback = String(node.attrs?.fallback ?? '');
-      const label = literal(fallback || other?.head.title || '…').replace(/\n/gu, ' ');
-      const href = other && relative(path, other.path);
-      let value = label;
-      if (other && href && href.length <= 512 && label.length <= 512 && !/[\[\]]/u.test(label)) {
-        value = '[' + label + '](' + href + ')';
-        links.push(other.path);
-      } else omitted++;
-      return node.type === 'extensionBlock' ? value + '\n\n' : value;
-    }
-    if (node.type === 'image' || node.type === 'media') {
-      omitted++;
-      return literal(String(node.attrs?.alt ?? node.attrs?.caption ?? '')) + '\n\n';
-    }
-    if (!node.content) {
-      if (node.type === 'paragraph') return '\n\n';
-      omitted++;
-      return ' … ';
-    }
-    const children = node.content.map(text).join('');
-    return ['paragraph', 'heading', 'codeBlock'].includes(node.type) ? children + '\n\n' : children;
-  }
-  const markdown = '# ' + literal(head.title).replace(/\n/gu, ' ') + '\n\n' + text(head.body.doc).trim() + '\n';
-  return { path, markdown, excerpt, links, omitted, stamp: page.stamp };
-}
-
 export type ExportReview = {
   name: string;
-  rows: { path: string; excerpt: string; stamp: string; links: string[]; omitted: number }[];
+  rows: Omit<ReturnType<typeof renderPage>, 'markdown'>[];
 };
 export async function prepareArchive(
   job: Job,
@@ -231,7 +153,14 @@ export async function prepareArchive(
   const folder = '00-Notes';
   const review: ExportReview = {
     name: 'rezics-notebook-pages.zip',
-    rows: files.map(({ path, excerpt, stamp, links, omitted }) => ({ path, excerpt, stamp, links, omitted })),
+    rows: files.map(({ path, excerpt, stamp, links, omitted, structure }) => ({
+      path,
+      excerpt,
+      stamp,
+      links,
+      omitted,
+      structure,
+    })),
   };
   let file: File;
   try {
