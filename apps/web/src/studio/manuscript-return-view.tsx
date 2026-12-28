@@ -7,10 +7,17 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { downloadLocalBlob } from '../shell/local-download';
+import { graphemePrefix } from '../threads/prose-prefix';
 import { ComparedText, comparePassages } from './manuscript-text-diff';
 import type { ManuscriptEditorVisit } from './manuscript-editor-visit';
 import { exportCopy } from './manuscript-export-copy';
-import { applyParagraphs, chapterCopy, compareChapter, type ParagraphEdit } from './manuscript-review-file';
+import {
+  applyParagraphs,
+  chapterCopy,
+  compareChapter,
+  reviewLines,
+  type ParagraphEdit,
+} from './manuscript-review-file';
 import { returnCopy } from './manuscript-return-copy';
 import { RevisionReference } from './version-reference';
 
@@ -87,6 +94,8 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
   const saved = state.saved!;
   const copy = returnCopy[locale];
   const options = { locale };
+  const sourceLines = useMemo(() => reviewLines(saved), [saved]);
+  const compare = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<string>();
   const [requested, setRequested] = useState(false);
@@ -99,6 +108,7 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
   useLayoutEffect(() => () => request.current?.abort(), []);
   useLayoutEffect(() => {
     if (review) heading.current?.focus();
+    else compare.current?.focus();
   }, [review]);
   const edit = review?.edits[page - 1];
 
@@ -120,7 +130,7 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
         if (current()) done(visit.stageChapter(state, body));
         return;
       }
-      const source = await chapterCopy(saved);
+      const source = await chapterCopy(saved, locale);
       if (!current()) return;
       if (typeof source === 'string') return setIssue(copy[source]);
       if (action === 'download') {
@@ -131,7 +141,11 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
       } else if (action !== 'apply') {
         const edits = await compareChapter(action, source.header, saved, state.working.body);
         if (!current()) return;
-        if (typeof edits === 'string') return setIssue(copy[edits]);
+        if (typeof edits === 'string') {
+          return setIssue(
+            edits === 'limit' || edits === 'invalid' || edits === 'mismatch' ? copy[edits] : edits + ' ' + copy.repair,
+          );
+        }
         setReview({ name: action.name, edits });
       }
     } catch {
@@ -219,34 +233,60 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
       ) : (
         <>
           <p>{copy.scope}</p>
-          <p className="text-muted-foreground">{copy.guide}</p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              className="ui-control"
-              variant="outline"
-              disabled={busy}
-              onClick={() => void run('download')}
-            >
-              <Download />
-              {exportCopy[locale].download}
-            </Button>
-            <input
-              hidden
-              ref={input}
-              type="file"
-              accept=".txt"
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = '';
-                if (file) void run(file);
-              }}
-            />
-            <Button type="button" className="ui-control" disabled={busy} onClick={() => input.current?.click()}>
-              <Upload />
-              {copy.choose}
-            </Button>
-          </div>
+          {typeof sourceLines === 'string' ? (
+            <p role="status">{copy[sourceLines]}</p>
+          ) : (
+            <>
+              {sourceLines.mixed && (
+                <div className="grid gap-2 border-y py-3">
+                  <p className="font-medium">
+                    {copy.editable} ({sourceLines.editable}) · {copy.withheld} ({sourceLines.withheld})
+                  </p>
+                  <p>{copy.protected}</p>
+                  {sourceLines.example && (
+                    <p dir="auto" className="line-clamp-3 text-base leading-6 whitespace-pre-wrap">
+                      {graphemePrefix(sourceLines.example, 256)}
+                      {sourceLines.example.length > 256 && '…'}
+                    </p>
+                  )}
+                </div>
+              )}
+              <p className="text-muted-foreground">{copy.guide}</p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  type="button"
+                  className="ui-control"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void run('download')}
+                >
+                  <Download />
+                  {exportCopy[locale].download}
+                </Button>
+                <input
+                  hidden
+                  ref={input}
+                  type="file"
+                  accept=".txt"
+                  onChange={(event) => {
+                    const file = event.currentTarget.files?.[0];
+                    event.currentTarget.value = '';
+                    if (file) void run(file);
+                  }}
+                />
+                <Button
+                  ref={compare}
+                  type="button"
+                  className="ui-control"
+                  disabled={busy}
+                  onClick={() => input.current?.click()}
+                >
+                  <Upload />
+                  {copy.choose}
+                </Button>
+              </div>
+            </>
+          )}
           {requested && <p role="status">{exportCopy[locale].requested}</p>}
         </>
       )}
@@ -257,13 +297,25 @@ function Review({ state, visit, locale, done }: Props & { done: (receipt: Receip
 }
 
 function Difference({ edit, locale }: { edit: ParagraphEdit; locale: Locale }) {
-  const comparison = useMemo(() => comparePassages(edit.before, edit.after, locale), [edit, locale]);
+  const comparison = useMemo(() => {
+    const runs = edit.parts.map((part) => {
+      if (part.before !== part.after) return comparePassages(part.before, part.after, locale);
+      const same = [{ text: part.before, changed: false }];
+      return { before: same, after: same, limited: false };
+    });
+    return {
+      before: runs.flatMap((run) => run.before),
+      after: runs.flatMap((run) => run.after),
+      limited: runs.some((run) => run.limited),
+    };
+  }, [edit, locale]);
   return (
     <div
       aria-live="polite"
       className="grid max-h-[42dvh] gap-3 overflow-auto border-y py-3 sm:grid-cols-2 sm:gap-6"
       tabIndex={0}
     >
+      {edit.parts.some((part) => part.locked) && <p className="sm:col-span-2">{returnCopy[locale].protected}</p>}
       {comparison.limited && <p className="text-muted-foreground sm:col-span-2">{returnCopy[locale].unmarked}</p>}
       {[comparison.before, comparison.after].map((runs, index) => (
         <div key={index} className="min-w-0 space-y-1">
