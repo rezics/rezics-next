@@ -41,6 +41,21 @@ An exact match can be intentional dual mono. The count says nothing about the si
 of a difference, the source recording or the equipment. Mono has no pair to compare. If every
 decoded sample is zero, the player says so for either format. A quiet nonzero signal can also look flat.
 
+## Listen in mono
+
+For a [short stereo insert](../../../../../../docs/products/creation/assets.md#listen-for-a-missing-part-in-mono),
+switch the output while the selected passage repeats. The existing gain node uses the
+[speaker downmix](https://www.w3.org/TR/webaudio-1.0/#down-mix) in explicit one-channel mode.
+Each output sample is the mean of the pair. Return to max mode to follow the source again.
+This changes neither the playback source nor its schedule. It needs no second decoded buffer
+or waveform pass. The option belongs to this loaded stereo clip, including when paused.
+
+In **Only the first two notes survive mono playback** in the [audio stories](../../../stories/catalogue/files-and-evidence/audio-channels.stories.tsx),
+press Play. Both channels carry four notes. The right channel reverses polarity on the
+last two. They cancel in mono even though the two traces have similar peaks.
+Switch back to hear all four on a stereo output. A single changed sample in the other
+story also breaks channel equality but can be inaudible.
+
 ## Input and analysis limits
 
 The host offers WAV, MP3, Ogg, Opus, FLAC, M4A, AAC and WebM. Actual codec support depends on both the

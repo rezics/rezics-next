@@ -455,6 +455,7 @@
   "asset_media_inspect": "像素查看器",
   "asset_media_joins": "查看接缝",
   "asset_media_length": "循环格数",
+  "asset_media_listen_mono": "单声道试听",
   "asset_media_loading": "正在准备预览…",
   "asset_media_local": "本地文件",
   "asset_media_loop": "循环播放",

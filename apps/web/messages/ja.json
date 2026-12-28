@@ -455,6 +455,7 @@
   "asset_media_inspect": "ピクセル検査",
   "asset_media_joins": "継ぎ目を確認",
   "asset_media_length": "ループするマス数",
+  "asset_media_listen_mono": "モノラルで聴く",
   "asset_media_loading": "プレビューを準備中…",
   "asset_media_local": "ローカルファイル",
   "asset_media_loop": "ループ",

@@ -455,6 +455,7 @@
   "asset_media_inspect": "Pixel inspector",
   "asset_media_joins": "Inspect joins",
   "asset_media_length": "Cells to loop",
+  "asset_media_listen_mono": "Listen in mono",
   "asset_media_loading": "Preparing preview…",
   "asset_media_local": "Local file",
   "asset_media_loop": "Loop",
