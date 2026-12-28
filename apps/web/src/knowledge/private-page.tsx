@@ -1960,7 +1960,10 @@ function PrivateKnowledgeEditor({
     }
   }
 
+  // A confirmed departure clears the fields before browser history moves. The cleared
+  // values differ from the localized defaults but no draft remains to protect.
   const createDirty =
+    !retired &&
     address.kind === 'create' &&
     !documentReceipt &&
     (notebookTitle !== copy.notebookTitle ||

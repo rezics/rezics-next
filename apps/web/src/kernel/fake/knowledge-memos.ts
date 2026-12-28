@@ -290,7 +290,13 @@ function setup(mode: Scenario) {
   }
   return {
     items,
-    passage: mode === 'passage' ? { revised: items[2]!.memoId, removed: items[3]!.memoId, reads: 0 } : undefined,
+    passage:
+      mode === 'passage'
+        ? new Map([
+            [items[2]!.memoId, { remove: false, reads: 0 }],
+            [items[3]!.memoId, { remove: true, reads: 0 }],
+          ])
+        : undefined,
     interruptions,
     interrupted: mode === 'find',
     tagRetry: mode === 'tags',
@@ -357,9 +363,9 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
     }
     if (visit.expired === id) return { status: 403, code: 'forbidden', headers };
     if (!item || item.deletedAt) return missing;
-    const passage = visit.passage;
-    if (passage && !action && (passage.revised === id || passage.removed === id) && ++passage.reads === 3) {
-      if (id === passage.removed) {
+    const passage = visit.passage?.get(id);
+    if (passage && !action && ++passage.reads === 3) {
+      if (passage.remove) {
         item.deletedAt = new Date().toISOString();
         return missing;
       }
