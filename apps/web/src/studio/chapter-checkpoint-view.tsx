@@ -20,6 +20,7 @@ import { RevisionReference } from './version-reference';
 
 type Props = {
   visit: ManuscriptEditorVisit;
+  chapterNumber?: number | undefined;
   state: ReturnType<ManuscriptEditorVisit['snapshot']>;
   locale: Locale;
   author: string;
@@ -89,7 +90,14 @@ export function ChapterCheckpoint(props: Props) {
   );
 }
 
-function BackupDialog({ visit, state, locale, author, done }: Props & { done: (receipt: Receipt) => void }) {
+function BackupDialog({
+  visit,
+  state,
+  locale,
+  author,
+  chapterNumber,
+  done,
+}: Props & { done: (receipt: Receipt) => void }) {
   const { saved, working } = state;
   const { selection } = visit;
   const copy = checkpointCopy(locale);
@@ -175,8 +183,8 @@ function BackupDialog({ visit, state, locale, author, done }: Props & { done: (r
     <div ref={host} data-private-writing className="grid min-w-0 gap-3 text-sm wrap-anywhere" aria-busy={busy}>
       <div>
         <p className="font-semibold">
-          {placement?.chapterNumber ? (
-            <>{m.atlas_reader_chapter({ chapter: placement.chapterNumber.toLocaleString(locale) }, options)} · </>
+          {chapterNumber ? (
+            <>{m.atlas_reader_chapter({ chapter: chapterNumber.toLocaleString(locale) }, options)} · </>
           ) : null}
           <bdi>{placement?.title ?? saved?.title ?? manuscriptCopy[locale].newChapter}</bdi>
           {placement?.language && (

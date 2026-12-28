@@ -72,7 +72,8 @@ mock.module('../src/library/configured-profile-controls/actions', () => ({
 const { loadConfiguredLibraryVisit } = await import('../src/library/configured-profile-controls/visit');
 const { readConfiguredProfileCapabilities, MANGA_SERIES_TYPE, MANGA_VOLUME_TYPE } =
   await import('../src/library/configured-profile-controls/capabilities');
-const { ConfiguredProfileControls } = await import('../src/library/configured-profile-controls/view');
+const { ConfiguredProfileControls, ConfiguredLibraryVisitView } =
+  await import('../src/library/configured-profile-controls/view');
 const { ConfiguredProgressPanel } = await import('../src/library/configured-profile-controls/progress-panel');
 const { createGuardedCommand, dispatchGuardedCommand, progressWriteOutcome } =
   await import('../src/library/configured-profile-controls/commands');
@@ -223,12 +224,14 @@ function kernel(store: Store): KernelClient {
         return { status: 200, data: { copies: slice, next }, error: null };
       },
     },
-    progressSessions: {
-      get: async (options: { query?: { subjectId?: string; cursor?: string; limit?: number } }) => {
+    progressSessionDiscovery: {
+      get: async (options: { query?: { subjectId?: string; cursor?: string; state?: string; limit?: number } }) => {
         const subjectId = options.query?.subjectId;
-        const matched = store.sessions.filter((session) => !subjectId || session.subjectId === subjectId);
+        const matched = store.sessions.filter(
+          (session) => session.subjectId === subjectId && session.state === options.query?.state,
+        );
         const { slice, next } = pageSlice(matched, options.query?.cursor, options.query?.limit ?? 100);
-        return { status: 200, data: { progressSessions: slice, next }, error: null };
+        return { status: 200, data: { viewerState: 'signed_in', progressSessions: slice, next }, error: null };
       },
     },
   } as KernelClient;
@@ -289,13 +292,19 @@ async function visit(
   type: string,
   subjectId: string,
   store: Store,
-  extra: { copyCursor?: string; release?: Release } = {},
+  extra: { copyCursor?: string; sessionCursor?: string; release?: Release } = {},
 ) {
   return loadConfiguredLibraryVisit(
     kernel(store),
     request(),
     {},
-    { subjectId, type, locale: 'en', ...(extra.copyCursor ? { copyCursor: extra.copyCursor } : {}) },
+    {
+      subjectId,
+      type,
+      locale: 'en',
+      ...(extra.copyCursor ? { copyCursor: extra.copyCursor } : {}),
+      ...(extra.sessionCursor ? { sessionCursor: extra.sessionCursor, sessionUnit: 'chapter' } : {}),
+    },
     extra.release ?? release,
   );
 }
@@ -494,7 +503,7 @@ test('released Subject Progress loads and links the exact session without Copy a
     identity: null,
     entry: { meaning: 'current', state: 'in_progress' },
     progress: { meaning: 'recorded', session: { id: id(201), unit: 'percent' } },
-    work: { nativeCalls: ['libraryEntries.get', 'progressSessions.get'], nativeCallCount: 2 },
+    work: { nativeCalls: ['libraryEntries.get', 'progressSessionDiscovery.get'], nativeCallCount: 2 },
   });
   expect(await load('schema:Person')).toMatchObject({ state: 'unsupported', work: { nativeCallCount: 0 } });
 
@@ -508,6 +517,80 @@ test('released Subject Progress loads and links the exact session without Copy a
   } finally {
     copyListAllowed = true;
   }
+});
+
+test('a partial active-session page never offers Start or obscures a later matching unit', async () => {
+  const completed = Array.from({ length: 99 }, (_, i) => ({
+    ...sessionRow(i, SERIES, '8', 'chapter'),
+    state: 'completed' as const,
+  }));
+  const active = sessionRow(100, SERIES, '3', 'chapter');
+  const store = populate(0, { copies: [], sessions: [...completed, active] });
+  const load = (sessionCursor?: string) =>
+    visit(MANGA_SERIES_TYPE, SERIES, store, sessionCursor ? { sessionCursor } : {});
+  expect(await load()).toMatchObject({ progress: { meaning: 'recorded', session: { id: active.id } } });
+  store.sessions.unshift(...Array.from({ length: 20 }, (_, i) => sessionRow(i + 101, SERIES, '2', 'page')));
+  const first = await load();
+  expect(first).toMatchObject({ progress: { meaning: 'more', next: '20', unit: 'chapter' } });
+  const html = markup(first, { id: SERIES, type: MANGA_SERIES_TYPE, label: 'Book' });
+  expect(html).toContain(m.library_configured_check_more());
+  expect(html).not.toContain(m.library_configured_start_progress());
+  expect(html).not.toContain(m.library_configured_absent_progress());
+  const last = await load('20');
+  expect(last).toMatchObject({
+    progress: { meaning: 'recorded', session: { id: active.id, revision: active.revision } },
+  });
+  expect(markup(last, { id: SERIES, type: MANGA_SERIES_TYPE, label: 'Book' })).toContain(
+    `/library/progress/${active.id}`,
+  );
+  active.unit = 'page';
+  expect(await load('20')).toMatchObject({ progress: { meaning: 'absent' } });
+});
+
+test('a withheld subject summary keeps its independent measure and exact point read after recording', async () => {
+  const active = {
+    ...sessionRow(100, SERIES, '28', 'page'),
+    subject: null,
+    measures: [
+      { unit: 'page', amount: '28', total: null, presentation: knownPresentation },
+      { unit: 'chapter', amount: '7', total: null, presentation: knownPresentation },
+    ],
+  };
+  const store = populate(0, { copies: [], sessions: [active] });
+  const selected = await visit(MANGA_SERIES_TYPE, SERIES, store);
+  expect(selected).toMatchObject({
+    progress: { meaning: 'recorded', session: { id: active.id, unit: 'chapter', amount: '7' } },
+  });
+  const point = mock(({ sessionId }: { sessionId: string }) => ({
+    get: async () => ({
+      status: 200,
+      error: null,
+      data: { progressSession: { ...active, id: sessionId, revision: 4 } },
+    }),
+  }));
+  const refresh = () =>
+    loadConfiguredLibraryVisit(
+      { ...kernel(store), progressSessions: point } as unknown as KernelClient,
+      request(),
+      {},
+      {
+        subjectId: SERIES,
+        type: MANGA_SERIES_TYPE,
+        locale: 'en',
+        sessionUnit: 'chapter',
+        sessionId: active.id,
+        scope: 'progress',
+      },
+      release,
+    );
+  active.measures[1]!.amount = '9';
+  expect(await refresh()).toMatchObject({
+    progress: { meaning: 'recorded', session: { id: active.id, unit: 'chapter', amount: '9', revision: 4 } },
+    work: { nativeCalls: ['libraryEntries.get', 'progressSessions.get'] },
+  });
+  expect(point).toHaveBeenCalledWith({ sessionId: active.id });
+  active.state = 'completed';
+  expect(await refresh()).toMatchObject({ state: 'unavailable', restartProgress: true });
 });
 
 test('a completed occurrence never receives the next reread value', async () => {
@@ -583,6 +666,8 @@ test('refresh updates pristine Progress, preserves local edits, and keeps exact 
       mode: 'scalar_amount',
       state: 'active',
       meaning: 'known',
+      canOpen: true,
+      canEdit: true,
       recordingState: 'supported',
       unitLabel: 'Chapters',
     },
@@ -717,6 +802,78 @@ test('refresh updates pristine Progress, preserves local edits, and keeps exact 
   restoreDomGlobals();
 });
 
+test('checking further focuses a supported read-only amount unless the reader has moved on', async () => {
+  const { Window } = await import('happy-dom');
+  const window = new Window();
+  const restore = installReactGlobals(window);
+  const { createRoot } = await import('react-dom/client');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const denied = { allowed: false, reason: 'not_authorized' };
+  const active = {
+    ...sessionRow(100, SERIES, '24', 'chapter'),
+    total: '360',
+    allowedActions: { open: { allowed: true, reason: null }, edit: denied, complete: denied, abandon: denied },
+  };
+  const store = populate(0, {
+    copies: [],
+    sessions: [...Array.from({ length: 20 }, (_, i) => sessionRow(i, SERIES, '1', 'page')), active],
+  });
+  const first = await visit(MANGA_SERIES_TYPE, SERIES, store);
+  const last = await visit(MANGA_SERIES_TYPE, SERIES, store, { sessionCursor: '20' });
+  const turn = mock(() => {});
+  const render = (data: ConfiguredLibraryVisit, pending = false) =>
+    act(async () => {
+      root.render(
+        <ConfiguredLibraryVisitView
+          subject={{ id: SERIES, type: MANGA_SERIES_TYPE, label: 'Book' }}
+          locale="en"
+          release={release}
+          visit={data}
+          credential="csrf"
+          current={() => true}
+          returnTo="/en/subjects/series"
+          copyListAdmitted={false}
+          progressListAdmitted
+          onCopyPage={() => {}}
+          onProgressPage={turn}
+          progressRefresh={{ pending, read() {} }}
+          onRefresh={() => {}}
+        />,
+      );
+    });
+  async function checkMore() {
+    await render(first);
+    const button = host.querySelector('button')!;
+    button.focus();
+    await act(async () => button.click());
+    await render(first, true);
+    expect(button.disabled).toBe(true);
+  }
+  try {
+    await checkMore();
+    expect(turn).toHaveBeenCalledWith({ cursor: '20', unit: 'chapter' });
+    await render(last);
+    expect(document.activeElement?.textContent).toContain('24 / 360');
+    expect(document.activeElement?.tagName).toBe('P');
+    expect(host.textContent).not.toContain(m.library_progress_measure_recording_unavailable());
+    expect(host.textContent).not.toContain(m.library_configured_record_progress());
+    expect(host.textContent).not.toContain(m.library_configured_clear_progress());
+    expect(host.querySelector('input')).toBeNull();
+    expect(host.querySelector('a[data-configured-progress-session]')?.getAttribute('href')).toContain(active.id);
+    await checkMore();
+    const back = host.querySelector<HTMLAnchorElement>('a[href="/en/subjects/series"]')!;
+    back.focus();
+    await render(last);
+    expect(document.activeElement).toBe(back);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    restore();
+  }
+});
+
 test('owner populations 32, 256 and 2048 keep three native calls and page-bounded work for the selected series', async () => {
   const selected = {
     copies: [copyRow(900, SERIES, 'physical'), copyRow(901, SERIES, 'digital')],
@@ -738,7 +895,11 @@ test('owner populations 32, 256 and 2048 keep three native calls and page-bounde
     expect(loaded.state).toBe('ready');
     if (loaded.state !== 'ready') return;
     expect(loaded.work.nativeCallCount).toBe(CONFIGURED_VISIT_NATIVE_CALLS);
-    expect([...loaded.work.nativeCalls].sort()).toEqual(['copies.get', 'libraryEntries.get', 'progressSessions.get']);
+    expect([...loaded.work.nativeCalls].sort()).toEqual([
+      'copies.get',
+      'libraryEntries.get',
+      'progressSessionDiscovery.get',
+    ]);
     expect(loaded.work.pageRows).toBeLessThanOrEqual(CONFIGURED_PAGE_ROW_CAP);
     expect(loaded.work.valuesProcessed).toBe(fields + loaded.work.pageRows);
     expect(loaded.copies.items).toHaveLength(2);

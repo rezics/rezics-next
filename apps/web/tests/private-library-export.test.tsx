@@ -37,6 +37,9 @@ import { libraryNavigation } from '../src/library/navigation';
 import type { ExportVisit } from '../src/library/private-export/visit';
 import { exportRecording, recordedExportPort } from '../src/library/private-export/recording';
 import { completedArchiveFor } from '../src/library/private-export/custody';
+import { notebookExample } from '../src/stories/library/private-data/passage-notebook';
+import { PassageNotebookDownloadContext, type NotebookDownloadPort } from '../src/library/passage-notebook/download';
+import { readPassageNotebook } from '../src/library/passage-notebook/model';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -561,6 +564,52 @@ test('mounted canonical coverage reaches the completed download state with all 2
     URL.createObjectURL = originalCreate;
     URL.revokeObjectURL = originalRevoke;
   }
+});
+
+test('a missed file and a lost read retry separately, then the last bookmark is file-local row zero', async () => {
+  const current = visit('0192f3a0-6c1e-7b2a-9d4e-000000000001');
+  const example = notebookExample(current.subject, true, true);
+  const seeks: (string | null)[] = [];
+  const files: ExportArtifact[] = [];
+  const notebook: NotebookDownloadPort = {
+    read(data, live, signal) {
+      seeks.push(data.cursor);
+      return example.read(data, live, signal);
+    },
+    deliver(file) {
+      files.push(file);
+      return example.deliver(file);
+    },
+  };
+  await mount(
+    recordedExportPort(exportRecording()).port,
+    current,
+    {},
+    <PassageNotebookDownloadContext.Provider value={notebook}>
+      <PrivateLibraryExportPage visit={current} />
+    </PassageNotebookDownloadContext.Provider>,
+  );
+  const download = m.library_passage_notebook_download();
+  button(download)!.closest('details')!.open = true;
+  expect(seeks).toEqual([]);
+  await keyboardClick(download);
+  expect(button(m.library_passage_notebook_next({ number: 2 }))).toBeUndefined();
+  await click(m.library_export_retry_save());
+  expect(files[1]!.bytes).toBe(files[0]!.bytes);
+  expect(readPassageNotebook(files[1]!.bytes).rows).toHaveLength(128);
+  expect(seeks).toEqual([null]);
+  await click(m.library_passage_notebook_next({ number: 2 }));
+  expect(files).toHaveLength(2);
+  await click(m.library_export_retry_save());
+  expect(seeks).toEqual([null, expect.any(String), seeks[1]]);
+  expect(files[2]!.filename).not.toBe(files[1]!.filename);
+  const final = readPassageNotebook(files[2]!.bytes);
+  expect(final.rows).toHaveLength(1);
+  expect(final.rows[0]!.name).toBe('The return voyage');
+  expect(button(m.library_passage_notebook_next({ number: 3 }))).toBeUndefined();
+  await click(m.library_passage_notebook_retry({ number: 2 }));
+  expect(files[3]!.bytes).toBe(files[2]!.bytes);
+  expect(seeks).toHaveLength(3);
 });
 
 test('mounted note export includes only selected owner notes and their exact source references', async () => {

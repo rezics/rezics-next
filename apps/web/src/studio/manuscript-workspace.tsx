@@ -18,12 +18,13 @@ import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
 import { BookOpen, Files, Plus } from 'lucide-react';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import { m } from '../paraglide/messages.js';
-import { bookTocRows, chapterNumbers, manuscriptBookLink } from './book-toc';
-import type { BookStructure } from './contract';
+import { manuscriptBookLink } from './book-toc';
+import { readDraftPointLocation } from './hosted-draft-point-location';
 import { sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
 import { readSourceHash } from './narrata-source-address';
-import { readHostedDraftLanguages } from './hosted-actions';
+import { hostedOutlineWindowNative, readHostedDraftLanguages } from './hosted-actions';
+import { chapterDestinations } from './narrata-choice';
 import { useManuscriptSubjectReturn } from './manuscript-subject-return';
 import { ManuscriptEditor, ManuscriptEnded, type OpeningObservation } from './manuscript-editor';
 import { manuscriptCopy } from './manuscript-editor-copy';
@@ -55,10 +56,9 @@ export function ManuscriptBookTools({ owner, ...props }: BookProps & BookEntry) 
   return <ManuscriptWorkspace {...props} viewer={owner.viewer} owner={owner} />;
 }
 
-/** Resolve the occurrence only against the freshly admitted complete outline. Never substitute another pin. */
+/** Check the exact current pin before opening the working head. */
 export function ManuscriptOutlineEditor({
   owner,
-  structure,
   occurrenceId,
   expectedDocument,
   revision,
@@ -66,7 +66,6 @@ export function ManuscriptOutlineEditor({
   bookHref,
   ...binding
 }: BookProps & {
-  structure: BookStructure | null;
   occurrenceId: string;
   expectedDocument?: string | undefined;
   revision: string;
@@ -74,92 +73,96 @@ export function ManuscriptOutlineEditor({
   bookHref: string;
 }) {
   const router = useRouter({ warn: false });
-  const { catalogueId } = owner.item;
+  const { catalogueId, threadId, headRevisionId } = owner.item;
+  const { locale } = binding;
   // Read the initial focus hint once. A fragment change must never replace an in-progress editor.
   const [sourceJump] = useState(() => readSourceHash(router?.state.location.hash ?? '', occurrenceId));
-  const canonical = useMemo<ManuscriptSelection | null>(() => {
-    if (
-      owner.item.threadId !== null ||
-      owner.item.headRevisionId !== revision ||
-      structure?.catalogueId !== catalogueId ||
-      structure.revision !== revision
-    )
-      return null;
-    const row = structure.placements.find((item) => item.occurrenceId === occurrenceId);
-    if (row?.target.kind !== 'chapter') return null;
-    const target = row.target.document;
-    if (!('documentId' in target) || target.catalogueId !== catalogueId || target.documentId === catalogueId)
-      return null;
-    return {
-      kind: 'chapter',
-      catalogueId,
-      documentId: target.documentId,
-      placement: {
-        occurrenceId,
-        sourceJump,
-        title: row.title,
-        language: row.defaultLanguage,
-        target,
-        revisionId: revision,
-        chapterNumber: chapterNumbers(bookTocRows(structure)).get(occurrenceId),
-      },
-    };
-  }, [catalogueId, owner.item, sourceJump, structure, occurrenceId, revision]);
-  const base = canonical?.kind === 'chapter' ? canonical.placement : undefined;
-  const language = base?.sourceJump?.language;
-  const translated = !!language && language !== base?.language;
-  const [resolved, setResolved] = useState<{
-    revision: string;
-    occurrenceId: string;
-    selection: ManuscriptSelection | null;
-  }>();
-  const locale = binding.locale;
+  const [attempt, retry] = useState(0);
+  const [resolved, setResolved] = useState<ManuscriptSelection | null | 'unavailable'>();
+  const admitted = threadId === null && headRevisionId === revision;
   useEffect(() => {
-    if (!translated || !language || !base || !current()) return;
+    if (!admitted || !current()) return;
     const request = new AbortController();
     const { signal } = request;
-    const data = {
-      catalogueId,
-      revisionId: revision,
-      occurrenceId,
-      expectedViewer: owner.viewer,
-      query: { language },
-      locale,
-    };
-    void readHostedDraftLanguages({ data, signal })
-      .catch(() => null)
-      .then((result) => {
-        if (signal.aborted || !current()) return;
-        const row = result?.ok && 'occurrence' in result.value ? result.value.occurrence : null;
-        const target = row?.target;
-        const selection: ManuscriptSelection | null =
-          row &&
-          row.selectedLanguage === language &&
-          target &&
-          'documentId' in target &&
-          target.catalogueId === catalogueId
-            ? {
-                kind: 'chapter',
-                catalogueId,
-                documentId: target.documentId,
-                placement: { ...base, language, title: row.title, target, translation: true },
-              }
-            : null;
-        setResolved({ revision, occurrenceId, selection });
+    const data = { catalogueId, revisionId: revision, occurrenceId, expectedViewer: owner.viewer };
+    async function resolve(): Promise<ManuscriptSelection | null | 'unavailable'> {
+      const canonical = await readDraftPointLocation({ data, signal });
+      if (!canonical || signal.aborted || !current()) return 'unavailable';
+      if (canonical.occurrenceId !== occurrenceId) return null;
+      const language = sourceJump?.language;
+      const translation = !!language && language !== canonical.selectedLanguage;
+      let row = canonical;
+      if (translation) {
+        const result = await readHostedDraftLanguages({ data: { ...data, query: { language }, locale }, signal });
+        if (!result.ok) return result.error.kind === 'unavailable' ? 'unavailable' : null;
+        if (!('occurrence' in result.value) || result.value.occurrence.selectedLanguage !== language) return null;
+        row = result.value.occurrence;
+      }
+      const { target } = row;
+      if (
+        row.occurrenceId !== occurrenceId ||
+        !('documentId' in target) ||
+        target.catalogueId !== catalogueId ||
+        target.documentId === catalogueId ||
+        (expectedDocument && target.documentId !== expectedDocument)
+      )
+        return null;
+      return {
+        kind: 'chapter',
+        catalogueId,
+        documentId: target.documentId,
+        placement: {
+          occurrenceId,
+          sourceJump,
+          title: row.title,
+          language: row.selectedLanguage,
+          translation,
+          target,
+          revisionId: revision,
+        },
+      };
+    }
+    void resolve()
+      .catch(() => 'unavailable' as const)
+      .then((selection) => {
+        if (!signal.aborted && current()) setResolved(selection);
       });
     return () => request.abort();
-  }, [base, catalogueId, current, language, locale, occurrenceId, owner.viewer, revision, translated]);
-  const selection = !translated
-    ? canonical
-    : resolved?.revision === revision && resolved.occurrenceId === occurrenceId
-      ? resolved.selection
-      : undefined;
+  }, [
+    admitted,
+    attempt,
+    catalogueId,
+    current,
+    expectedDocument,
+    locale,
+    occurrenceId,
+    owner.viewer,
+    revision,
+    sourceJump,
+  ]);
+  const selection = admitted ? resolved : null;
   if (!current()) return <ManuscriptEnded locale={binding.locale} />;
   if (selection === undefined) return <p role="status">{m.studio_draft_point_loading({}, { locale })}</p>;
-  if (!selection || (expectedDocument && (selection.kind !== 'chapter' || selection.documentId !== expectedDocument)))
+  if (!selection || selection === 'unavailable')
     return (
       <div className="studio-stack" role="alert">
-        <p>{manuscriptCopy[binding.locale].stale}</p>
+        <p>
+          {selection === 'unavailable'
+            ? m.studio_document_operation_unavailable({}, { locale })
+            : manuscriptCopy[locale].stale}
+        </p>
+        {selection === 'unavailable' && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setResolved(undefined);
+              retry(attempt + 1);
+            }}
+          >
+            {m.studio_books_retry({}, { locale })}
+          </Button>
+        )}
         {expectedDocument && (
           <ShellPathLink className="studio-skip" {...manuscriptBookLink(bookHref + '&manuscript=' + expectedDocument)}>
             {m.studio_release_edit_draft({}, { locale })}
@@ -178,7 +181,6 @@ export function ManuscriptOutlineEditor({
       bookHref={bookHref}
       point={{
         selection,
-        structure,
         current,
         back: () => {
           if (!router) window.location.assign(bookHref);
@@ -266,7 +268,6 @@ type WorkspaceProps = ManuscriptBinding &
     owner?: HostedOwnedBook;
     point?: {
       selection: ManuscriptSelection;
-      structure?: BookStructure | null;
       current: () => boolean;
       back: (refresh: boolean) => void;
     };
@@ -328,7 +329,18 @@ function ManuscriptTools({
   const initial = requestedDocument ? 'drafts' : entry;
   const [listing, setListing] = useState<{ returnTo?: ChapterReturn } | undefined>(initial ? {} : undefined);
   // Refresh chapter links independently of the editor's original selection, history and undo state.
-  const [navigation, setNavigation] = useState(point?.structure);
+  const placement = point?.selection.kind === 'chapter' ? point.selection.placement : undefined;
+  const [navigation, setNavigation] = useState<string | null>(placement?.revisionId ?? null);
+  const [chapterNumber, setChapterNumber] = useState<number>();
+  const [destinations] = useState(() =>
+    placement && owner
+      ? chapterDestinations({
+          catalogueId: owner.item.catalogueId,
+          revision: placement.revisionId,
+          native: hostedOutlineWindowNative,
+        })
+      : undefined,
+  );
   const [selection, setSelection] = useState<ManuscriptSelection | undefined>(() =>
     startCreating
       ? { kind: 'create' }
@@ -379,8 +391,12 @@ function ManuscriptTools({
           title={owner.item.title?.trim() || copy.opening}
           directDocument={Boolean(requestedDocument && active)}
           locale={locale}
-          structure={navigation}
-          occurrenceId={active?.kind === 'chapter' ? active.placement?.occurrenceId : undefined}
+          revision={navigation}
+          destinations={destinations}
+          placement={placement}
+          viewer={binding.viewer}
+          current={point?.current ?? current}
+          onNumber={setChapterNumber}
         />
       )}
       {active ? (
@@ -430,8 +446,9 @@ function ManuscriptTools({
                 }
               : undefined
           }
-          structure={point?.structure}
-          onNavigationChange={bookHref && point?.structure ? setNavigation : undefined}
+          chapterNumber={chapterNumber}
+          destinations={destinations}
+          onNavigationChange={bookHref && placement ? setNavigation : undefined}
           creation={active.kind === 'opening' ? creation : undefined}
           fromChapterList={Boolean(!point && !directOpening && (initial || listing?.returnTo))}
           bookHref={bookHref}

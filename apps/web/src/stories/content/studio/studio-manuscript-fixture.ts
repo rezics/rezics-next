@@ -77,6 +77,8 @@ const target = ({ catalogueId, documentId, revisionId, sha256 }: ManuscriptView)
 // The proposed release uses the outline version even with a newer private save.
 export const correctionAddress = { bodyDocument: id(73), bodyRevision: id(105), occurrence: id(74) };
 export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevision=' + id(72);
+export const lastChapterPath =
+  bookPath + '&manuscript=' + id(3519) + '&chapter=' + id(5519) + '&outlineRevision=' + id(72);
 type Scenario =
   | 'scene'
   | 'scene-change'

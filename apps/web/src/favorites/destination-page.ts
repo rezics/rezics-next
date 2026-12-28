@@ -11,8 +11,10 @@ export async function loadSaveDestinationPage(
   subject: string,
   cursor?: string,
   subjectId?: string,
+  title?: string,
 ) {
-  const page = await loadSubjectLibraryCollections(client, request, env, cursor, subjectId ? { subjectId } : undefined);
+  const search = subjectId || title ? { ...(subjectId ? { subjectId } : {}), ...(title ? { title } : {}) } : undefined;
+  const page = await loadSubjectLibraryCollections(client, request, env, cursor, search);
   if (!page.provenance || page.provenance.viewer !== subject || !page.provenance.csrfToken)
     return { state: 'failed' } as const;
   if (page.state === 'expired') return { state: 'expired' } as const;

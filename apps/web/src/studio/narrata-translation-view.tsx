@@ -37,7 +37,7 @@ function LanguagePicker({
   choose,
 }: Source & { chapter: DraftChapter; choose: (item: DraftChapter) => void }) {
   const { locale } = host;
-  const read = useMemo(() => source.languages.bind(source, chapter.occurrenceId), [source, chapter]);
+  const read = useMemo(() => source.languages.bind(source, chapter), [source, chapter]);
   const pages = useTitlePages(read);
   const copy = authorCopy[locale];
   // A chapter can have translations without a declared default language. Only declared rows are paged.
@@ -57,7 +57,9 @@ function LanguagePicker({
           onClick={() => choose(item)}
         />
       ))}
-      {!others.length && !pages.pending && !pages.error && !pages.more ? <p>{copy.noLanguage}</p> : null}
+      {!others.length && !pages.pending && !pages.error && !pages.more && !pages.cursor ? (
+        <p>{copy.noLanguage}</p>
+      ) : null}
       <PageActions locale={locale} pages={pages} more={copy.moreLanguages} />
     </div>
   );

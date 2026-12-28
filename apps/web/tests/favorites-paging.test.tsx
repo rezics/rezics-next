@@ -1,0 +1,137 @@
+import './support/ensure-document.ts';
+import { expect, mock, test } from 'bun:test';
+import { Window } from 'happy-dom';
+import { act } from 'react';
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { favoriteAddress, type FavoriteListRead } from '../src/favorites/contract';
+
+test('a local miss waits for Next and Back rechecks just the addressed save with its private filter', async () => {
+  const window = new Window({ url: 'https://site.test/favorites' });
+  const restore = installLayoutGlobals(window, {
+    scrollTo: window.scrollTo.bind(window),
+    ShadowRoot: window.ShadowRoot,
+    NodeFilter: window.NodeFilter,
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+  });
+  const reader = { id: 1, subject: 'owner', csrfToken: 'csrf', current: () => true, snapshot: {} };
+  const reads: FavoriteListRead[] = [];
+  let delay: Promise<void> | undefined;
+  mock.module('../src/kernel/exposure', () => ({ useOperationAdmission: () => 'denied' }));
+  mock.module('../src/favorites/current', () => ({
+    favoritesKey: ['favorites'],
+    useFavoritesReader: () => reader,
+    useFavoriteAdmission: (op: string) => (op === 'list' ? 'available' : 'denied'),
+    lastSavedFavorite: () => undefined,
+    useFavoriteCommand: () => ({ busy: false, batch: null, failed: false }),
+    readCurrentFavorites: async (_: unknown, input: FavoriteListRead) => {
+      reads.push(input);
+      await delay;
+      const last = input.cursor === 'later';
+      const stamp = '2026-12-02T00:00:00Z';
+      return {
+        kind: 'list',
+        page: {
+          nextCursor: last ? null : 'later',
+          entries: [
+            {
+              id: last ? 'b' : 'a',
+              addedAt: stamp,
+              updatedAt: stamp,
+              audience: 'private',
+              note: last ? 'translation' : 'earlier',
+              target: { family: 'thread', id: last ? 'b' : 'a', title: last ? 'Second' : 'First' },
+            },
+          ],
+        },
+      };
+    },
+  }));
+  const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider, Outlet } =
+    await import('@tanstack/react-router');
+  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { createRoot } = await import('react-dom/client');
+  const { FavoritesPage } = await import('../src/favorites/page');
+  const { m } = await import('../src/paraglide/messages.js');
+  const queryClient = new QueryClient();
+  const app = createRootRoute({
+    component: () => (
+      <QueryClientProvider client={queryClient}>
+        <Outlet />
+      </QueryClientProvider>
+    ),
+  });
+  const list = createRoute({
+    getParentRoute: () => app,
+    path: '/favorites',
+    validateSearch: favoriteAddress,
+    component: function Page() {
+      const address = list.useSearch();
+      // Admission can remount the list on a private route replacement.
+      return <FavoritesPage key={address.cursor} address={address} />;
+    },
+  });
+  const source = createRoute({ getParentRoute: () => app, path: '/$', component: () => <p>Source</p> });
+  const history = createMemoryHistory({ initialEntries: ['/favorites'] });
+  const router = createRouter({ routeTree: app.addChildren([list, source]), history });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const filter = () => host.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const button = (name: string) =>
+    Array.from(host.querySelectorAll('button')).find((button) => button.textContent === name)!;
+  async function settle(until: () => boolean) {
+    for (let i = 0; i < 30 && !until(); i++)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      });
+    expect(until()).toBe(true);
+  }
+  try {
+    await router.load();
+    await act(async () => root.render(<RouterProvider router={router} />));
+    await settle(() => !!button(m.favorites_next()));
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(filter(), 'translation');
+      filter().dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
+    expect(host.querySelector('li[data-favorite-id]')).toBeNull();
+    expect(reads).toHaveLength(1);
+    button(m.favorites_next()).focus();
+    await act(async () => button(m.favorites_next()).click());
+    await settle(() => !!host.querySelector('[data-favorite-id="b"]'));
+    expect(document.activeElement).toBe(host.querySelector('[data-favorite-id="b"]'));
+    expect(filter().value).toBe('translation');
+    expect(history.location.href).toContain('cursor=later');
+    expect(JSON.stringify(history.location)).not.toContain('translation');
+    await act(async () => host.querySelector<HTMLAnchorElement>('a[data-saved-source]')!.click());
+    await settle(() => host.textContent === 'Source');
+    await act(async () => history.back());
+    await settle(() => button(m.favorites_previous())?.disabled === false);
+    expect(document.activeElement).toBe(host.querySelector('a[data-saved-source]'));
+    expect(filter().value).toBe('translation');
+    expect(reads.map(({ cursor }) => cursor)).toEqual([undefined, 'later', 'later']);
+    expect(JSON.stringify(reads)).not.toContain('translation');
+    button(m.favorites_previous()).focus();
+    await act(async () => button(m.favorites_previous()).click());
+    await settle(() => !!button(m.favorites_next()));
+    expect(reads.at(-1)?.cursor).toBeUndefined();
+    expect(filter().value).toBe('translation');
+    expect(document.activeElement?.textContent).toBe(m.favorites_filter_none({ total: 1 }));
+    const pending = Promise.withResolvers<void>();
+    delay = pending.promise;
+    button(m.favorites_next()).focus();
+    await act(async () => button(m.favorites_next()).click());
+    await settle(() => reads.length === 5);
+    const manage = host.querySelector<HTMLAnchorElement>('a')!;
+    manage.focus();
+    pending.resolve();
+    await settle(() => button(m.favorites_previous())?.disabled === false);
+    expect(document.activeElement).toBe(manage);
+  } finally {
+    await act(async () => root.unmount());
+    queryClient.clear();
+    host.remove();
+    restore();
+  }
+});

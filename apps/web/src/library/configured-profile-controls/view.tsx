@@ -1,9 +1,10 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { personalRead } from '../../session/reading-policy';
 import { Exposure, useOperation, type GatedOperation } from '../../kernel/exposure';
 import { useLibraryWorkspaceAdmission } from '../workspace/library-workspace-admission';
+import { usePageResultFocus } from '../use-page-result-focus';
 import { csrfHeaders } from '../../threads/composer';
 import type { useSession } from '../../session';
 import type { Release } from '../../subject/definitions';
@@ -15,6 +16,7 @@ import type { ConfiguredLibraryVisit, ConfiguredVisitInput } from './visit';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 
 type ReaderSession = ReturnType<typeof useSession>;
+type SessionPosition = { unit: string } & ({ cursor: string; id?: never } | { id: string; cursor?: never });
 
 const operations = [
   'copy.list',
@@ -35,11 +37,29 @@ const linkClass = buttonVariants({
   className: 'ui-control',
 });
 
-function ConfiguredRetry({ message, disabled, onRetry }: { message: string; disabled?: boolean; onRetry: () => void }) {
+function ConfiguredRetry({
+  message,
+  disabled,
+  onRetry,
+  restart,
+  resultRef,
+}: {
+  message: string;
+  disabled?: boolean;
+  onRetry: () => void;
+  restart?: boolean | undefined;
+  resultRef?: (element: HTMLParagraphElement | null) => void;
+}) {
   const statusId = useId();
   return (
     <div className="min-w-0 space-y-2">
-      <p role="status" id={statusId} className="h-auto min-w-0 text-sm [overflow-wrap:anywhere]">
+      <p
+        ref={resultRef}
+        tabIndex={-1}
+        role="status"
+        id={statusId}
+        className="h-auto min-w-0 scroll-mt-20 text-sm [overflow-wrap:anywhere]"
+      >
         {message}
       </p>
       <Button
@@ -50,7 +70,7 @@ function ConfiguredRetry({ message, disabled, onRetry }: { message: string; disa
         aria-describedby={statusId}
         onClick={onRetry}
       >
-        {m.library_configured_retry()}
+        {restart ? m.footprint_first() : m.library_configured_retry()}
       </Button>
     </div>
   );
@@ -64,10 +84,11 @@ export function configuredLibraryVisitQuery(
   ready: boolean,
   lifetime: string,
   scope?: ConfiguredVisitInput['scope'],
+  position?: SessionPosition,
 ) {
   return queryOptions({
     ...personalRead,
-    queryKey: ['configured-library-visit', subjectId, type, locale, copyCursor, lifetime, scope] as const,
+    queryKey: ['configured-library-visit', subjectId, type, locale, copyCursor, lifetime, scope, position] as const,
     queryFn: () =>
       readConfiguredLibraryVisit({
         data: {
@@ -75,9 +96,21 @@ export function configuredLibraryVisitQuery(
           type,
           locale,
           ...(copyCursor ? { copyCursor } : {}),
+          ...(position ? { sessionUnit: position.unit } : {}),
+          ...(position?.cursor ? { sessionCursor: position.cursor } : {}),
+          ...(position?.id ? { sessionId: position.id } : {}),
           ...(scope ? { scope } : {}),
         },
       }),
+    placeholderData: (previous: ConfiguredLibraryVisit | undefined) => {
+      if (previous?.state !== 'ready' || !position) return;
+      const progress = previous.progress;
+      // Keep the continuation mounted only while reading the page it offered.
+      if (progress.meaning === 'more')
+        return position.cursor === progress.next && position.unit === progress.unit ? previous : undefined;
+      // Preserve a conflict draft only when rechecking the reviewed session.
+      return 'session' in progress && progress.session.id === position.id ? previous : undefined;
+    },
     enabled: personalRead.enabled && ready,
     gcTime: 0,
     retry: false,
@@ -90,7 +123,7 @@ function identityLabel(identity: 'series' | 'volume'): string {
   return identity === 'series' ? m.library_configured_series() : m.library_configured_volume();
 }
 
-function VisitBody({
+export function ConfiguredLibraryVisitView({
   visit,
   subject,
   locale,
@@ -101,6 +134,7 @@ function VisitBody({
   copyListAdmitted,
   progressListAdmitted,
   onCopyPage,
+  onProgressPage,
   onRefresh,
   progressRefresh,
 }: {
@@ -114,10 +148,20 @@ function VisitBody({
   copyListAdmitted: boolean;
   progressListAdmitted: boolean;
   onCopyPage: (cursor: string) => void;
+  onProgressPage: (position?: SessionPosition) => void;
   onRefresh: () => void;
   progressRefresh?: { pending: boolean; read: () => void };
 }) {
   const [copies, setCopies] = useState(visit.state === 'ready' ? visit.copies.items : []);
+  const turn = usePageResultFocus(subject.id);
+  const result = useRef<HTMLElement | null>(null);
+  const resultRef = (element: HTMLElement | null) => {
+    result.current = element;
+  };
+  useLayoutEffect(() => {
+    if (!progressRefresh?.pending)
+      turn.settle(progressListAdmitted && current('progress_session.list') ? result.current : null);
+  }, [visit, progressRefresh?.pending, progressListAdmitted]);
   const visitKey = visit.state === 'ready' ? visit.copies.addKey : '';
   const seen = useRef(visitKey);
   if (seen.current !== visitKey) {
@@ -142,24 +186,43 @@ function VisitBody({
   if (visit.state === 'signed-out') return null;
   if (visit.state === 'refused')
     return (
-      <p role="status" className="h-auto min-w-0 text-sm [overflow-wrap:anywhere]">
+      <p
+        ref={resultRef}
+        tabIndex={-1}
+        role="status"
+        className="h-auto min-w-0 scroll-mt-20 text-sm [overflow-wrap:anywhere]"
+      >
         {m.library_configured_refused()}
       </p>
     );
   if (visit.state === 'unavailable')
     return (
       <ConfiguredRetry
-        message={visit.closed ? m.library_subject_closed() : m.library_configured_unavailable()}
-        onRetry={() => current() && onRefresh()}
+        resultRef={resultRef}
+        message={
+          visit.restartProgress
+            ? m.library_progress_discovery_stale()
+            : visit.closed
+              ? m.library_subject_closed()
+              : m.library_configured_unavailable()
+        }
+        restart={visit.restartProgress}
+        onRetry={() => current() && (visit.restartProgress ? onProgressPage() : onRefresh())}
       />
     );
   if (visit.state === 'unsupported')
     return (
-      <p role="status" className="h-auto min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      <p
+        ref={resultRef}
+        tabIndex={-1}
+        role="status"
+        className="h-auto min-w-0 scroll-mt-20 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+      >
         {m.library_configured_unsupported()}
       </p>
     );
 
+  const progress = visit.progress;
   const onCreated = (copy: CopyItem) => {
     if (!current()) return;
     setCopies((items) => [copy, ...items.filter((item) => item.id !== copy.id)]);
@@ -214,19 +277,50 @@ function VisitBody({
           onRemoved={onRemoved}
         />
       ) : null}
-      {progressListAdmitted && (visit.entry.meaning !== 'unsupported' || visit.progress.meaning !== 'unsupported') && (
-        <ConfiguredProgressPanel
-          subjectId={subject.id}
-          type={subject.type}
-          locale={locale}
-          release={release}
-          progress={visit.progress}
-          credential={credential}
-          current={() => current('progress_session.list')}
-          onAcknowledged={onRefresh}
-          {...(progressRefresh ? { refresh: progressRefresh } : {})}
-        />
+      {progressListAdmitted && progress.meaning === 'more' && (
+        <section className="min-w-0 space-y-3">
+          <h3 className="text-base font-medium">{m.library_configured_progress_heading()}</h3>
+          <Button
+            type="button"
+            ref={resultRef}
+            variant="outline"
+            disabled={progressRefresh?.pending}
+            onClick={(event) => {
+              if (!current('progress_session.list')) return;
+              turn.capture(event.currentTarget);
+              onProgressPage({ cursor: progress.next, unit: progress.unit });
+            }}
+          >
+            {m.library_configured_check_more()}
+          </Button>
+          <a
+            className={linkClass}
+            href={`/${locale}/library/progress?subjectId=${encodeURIComponent(subject.id)}&state=active`}
+          >
+            {m.book_reader_progress_active()}
+          </a>
+        </section>
       )}
+      {progressListAdmitted &&
+        progress.meaning !== 'more' &&
+        (visit.entry.meaning !== 'unsupported' || progress.meaning !== 'unsupported') && (
+          <ConfiguredProgressPanel
+            resultRef={resultRef}
+            subjectId={subject.id}
+            type={subject.type}
+            locale={locale}
+            release={release}
+            progress={progress}
+            credential={credential}
+            current={() => current('progress_session.list')}
+            onAcknowledged={() => {
+              if ('session' in progress && current('progress_session.read'))
+                onProgressPage({ id: progress.session.id, unit: progress.session.unit });
+              else onProgressPage();
+            }}
+            {...(progressRefresh ? { refresh: progressRefresh } : {})}
+          />
+        )}
       <Exposure operation="library_entry.get">
         <a className={linkClass} href={returnTo}>
           {m.library_configured_return()}
@@ -237,25 +331,26 @@ function VisitBody({
 }
 
 /** Mounted owner-private Library visit using the current released Subject profile. */
-export function ConfiguredProfileControls({
-  subject,
-  locale,
-  session,
-  returnTo,
-  visit: supplied,
-  release,
-}: {
+export function ConfiguredProfileControls(props: ConfiguredProfileProps) {
+  const { session, subject, locale } = props;
+  return <ConfiguredVisit key={JSON.stringify([session.subject, subject.id, subject.type, locale])} {...props} />;
+}
+
+type ConfiguredProfileProps = {
   subject: { id: string; type: string; label: string };
   locale: string;
   session: ReaderSession;
   returnTo: string;
   visit?: ConfiguredLibraryVisit;
   release?: Release;
-}) {
+};
+
+function ConfiguredVisit({ subject, locale, session, returnTo, visit: supplied, release }: ConfiguredProfileProps) {
   const copyListAdmitted = useOperation('copy.list');
   const progressListAdmitted = useOperation('progress_session.list');
   const { store: admission } = useLibraryWorkspaceAdmission(operations);
   const [copyCursor, setCopyCursor] = useState<string | null>(null);
+  const [position, setPosition] = useState<SessionPosition>();
   const lifetime = useRef({ id: crypto.randomUUID(), active: true });
   const latestSession = useRef(session);
   latestSession.current = session;
@@ -293,6 +388,7 @@ export function ConfiguredProfileControls({
     ready && !supplied,
     lifetime.current.id,
     scope,
+    progressListAdmitted ? position : undefined,
   );
   const loaded = useQuery(query);
   const visit = supplied ?? loaded.data;
@@ -306,6 +402,11 @@ export function ConfiguredProfileControls({
       />
     ) : null;
   }
+  const progressPage = (next?: SessionPosition) => {
+    if (supplied || !isCurrent('progress_session.list')) return;
+    if ((!next && !position) || (next?.id && next.id === position?.id)) void loaded.refetch();
+    else setPosition(next);
+  };
   const progressRefresh =
     supplied || !progressListAdmitted
       ? undefined
@@ -316,7 +417,7 @@ export function ConfiguredProfileControls({
           },
         };
   return (
-    <VisitBody
+    <ConfiguredLibraryVisitView
       visit={visit}
       subject={subject}
       locale={locale}
@@ -326,6 +427,7 @@ export function ConfiguredProfileControls({
       returnTo={returnTo}
       copyListAdmitted={copyListAdmitted}
       progressListAdmitted={progressListAdmitted}
+      onProgressPage={progressPage}
       onCopyPage={(cursor) => isCurrent('copy.list') && setCopyCursor(cursor)}
       onRefresh={() => {
         if (supplied || !isCurrent()) return;

@@ -1,23 +1,61 @@
 # Private Passage Notebook
 
-The Library export page can download an owner's passage bookmarks as a local file. The Library archive recovery
-page can review the file and restore selected bookmarks into the signed-in account. The operations use the existing
-reading-progress gate and owner scopes. The separate `https://rezics.com/formats/passage-notebook` format uses
-version `1`. The [canonical Library archive](export.md) retains its fixed 22 sections.
+On **Export your Library**, open **Passage Notebook** and choose **Download Passage Notebook**.
+Check your downloads after each file. If **Download file 2** appears, use it to continue.
+Repeat until you see **Final file** or the empty notebook message. For example, four
+editions with 32 bookmarks each fill file 1. The single bookmark in a fifth edition
+arrives in file 2.
 
-The file holds the source account and up to 128 bookmark rows within 512 KiB. Each row records a source bookmark ID,
-its name, and the exact catalogue, publication revision, occurrence, body language, Post, Post revision,
-digest and block start. The downloadable file and its preview remain private. The file carries no reading entitlement.
+- If the file is missing, download that number again before moving on. A failed read retries
+  the same position. A failed local save retries the same bytes.
+- If bookmarks change or you pause for more than 15 minutes between reads, start a new
+  export. Keep the new set of files separate. Leaving the page or switching accounts also
+  ends the visit. Each file you already saved remains usable on its own.
+- Keep these JSON files private. Each records the source account, bookmark IDs and names,
+  exact catalogue, publication revision, occurrence, body language when present, Post or
+  manuscript document, revision, digest and block start. No file grants reading access.
 
-Recovery previews up to 20 explicitly addressed rows at a time. The receiver's current reading admission checks
-the exact released block. The preview reports rows ready to restore, previously imported, unavailable, or blocked
-by the exact Edition's bookmark limit. A restore selects original row ordinals and uses the same file, receiver
-and idempotency key throughout an uncertain retry.
+To restore bookmarks, choose **Restore entries and labels** on the export page. Open
+**Passage Notebook** near the bottom of the recovery page and choose one file. Select
+and preview up to 20 bookmarks per batch, then restore the reviewed bookmarks into the
+signed-in account. You can start with any file. Recovery checks the receiver's current access to
+the exact released block. The preview reports rows ready to restore, previously imported,
+unavailable, or blocked by the edition's bookmark limit. Row numbers start at zero in
+each file. An uncertain restore retries the same file, selected rows, receiver and
+idempotency key.
 
 A restore creates a bookmark under a fresh recipient-local ID. The receiver's stored source identity uses the
 source account, catalogue, publication revision and source bookmark ID. Subsequent imports keep intervening
 renames and deletions. An existing recipient bookmark at the exact passage stays in place. Neither the source
 account nor its bookmark ID addresses a write. Recipient account erasure removes its private import provenance.
+
+## Export cost and continuation
+
+The [export](../../services/kernel/src/library/passage-notebook.ts) retains the reading-progress
+gate and owner scopes. Each file uses version `1` of `https://rezics.com/formats/passage-notebook`
+and holds up to 128 rows within 512 KiB of compact UTF-8 JSON. The
+[canonical Library archive](export.md) keeps its separate 22 sections.
+
+`GET /v1/libraryPassageNotebook` returns `notebook` and `nextCursor`. Save only `notebook`.
+Pass the returned cursor unchanged as `cursor` for the next file until it is null. The
+[directory seek](../../services/kernel/src/library/passage-bookmark-directory.sql) uses the
+route and account key, then catalogue ID and publication revision ID in ascending order.
+Each read examines up to five edition sets and returns up to four in stored bookmark order.
+The writer checks row and byte limits before including a whole set. The cursor resumes
+after the last included set. An empty account yields one empty file. No chapter reads,
+prefix replay or account-wide count are needed. With the current field bounds, every four
+sets fit, so 401 populated editions take 101 reads plus explicit retries.
+
+The cursor binds the reader, client, scopes, authentication and partition epochs, operation
+and bookmark revision. Saving, removing or restoring bookmarks advances one private
+[revision](../../services/kernel/src/library/passage-bookmark-advance.sql) per effective
+command in its transaction. The nil subject key in the hosted reading fence lies outside
+the v7/v8 subject domain. It survives deleting the last bookmark and leaves with the
+account's other reading fences. The seek reads that revision in the same statement as
+the page. A changed revision stops continuation even for a change in a previous file.
+The [Web visit](../../apps/web/src/library/passage-notebook/download.ts) retains only the
+current file for repeat delivery and the next seek in memory. The cursor stays outside
+the file and browser address.
 
 ## Passage notes
 

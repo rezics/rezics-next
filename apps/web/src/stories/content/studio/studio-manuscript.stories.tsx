@@ -20,6 +20,7 @@ import {
   catalogueId,
   chapter,
   correctionAddress,
+  lastChapterPath,
   manuscriptPreview,
   opening,
   placedChapterPath,
@@ -424,9 +425,22 @@ export const ReturnToChapter: Story = {
   },
 };
 
+async function waitForChapter(canvasElement: HTMLElement, text: string) {
+  const editor = await within(canvasElement).findByRole('textbox', { name: copy().chapterText }, { timeout: 10_000 });
+  await waitFor(() => expect(editor).toHaveTextContent(text));
+}
+
 export const PlacedChapter: Story = {
   name: 'Write a chapter from the outline',
   render: () => <ManuscriptPage scenario="placed" />,
+  play: ({ canvasElement }) => waitForChapter(canvasElement, chapter.text),
+};
+
+const longManuscript = prepareManuscript('export-long');
+export const LastChapter: Story = {
+  name: 'Resume the last of 521 chapters',
+  render: () => <PageStory {...manuscriptPreview} path={lastChapterPath} prepareFixture={longManuscript} />,
+  play: ({ canvasElement }) => waitForChapter(canvasElement, 'Crossing 521.'),
 };
 
 export const ChapterPreview: Story = {

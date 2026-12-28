@@ -10,6 +10,7 @@ import { manuscriptCopy } from './manuscript-editor-copy';
 import { validManuscriptTitle } from './manuscript-editor-visit';
 import { addChapter, draftDocuments, inspectDraft, type AddResult } from './narrata-add-chapter';
 import { authorCopy } from './narrata-author-copy';
+import { choiceCopy } from './narrata-choice-copy';
 import { PageActions, TitleRow, useTitlePages } from './narrata-book-picker';
 import type { ChoiceHost } from './narrata-choice-view';
 import { useTrialOutlineChanged } from './narrata-trial-entry';
@@ -42,7 +43,10 @@ function DraftList({ host, choose }: { host: ChoiceHost; choose: (item: Manuscri
         aria-label={copy.chooseDraft}
         placeholder={copy.chooseDraft}
         value={query}
-        onChange={(event) => search(event.target.value)}
+        onChange={(event) => {
+          pages.cancelSearch();
+          search(event.target.value);
+        }}
       />
       <div className="grid max-h-48 min-w-0 divide-y overflow-y-auto">
         {items.map((item) => (
@@ -55,13 +59,19 @@ function DraftList({ host, choose }: { host: ChoiceHost; choose: (item: Manuscri
         ))}
       </div>
       {!items.length && !pages.pending && !pages.error ? (
-        <p role="status">{m.own_drafts_empty({}, { locale })}</p>
+        <p role="status">
+          {pages.items.length
+            ? choiceCopy[locale].noResults
+            : pages.cursor || pages.more
+              ? m.own_drafts_empty_page({}, { locale })
+              : m.own_drafts_empty({}, { locale })}
+        </p>
       ) : null}
       <PageActions
         pages={pages}
         locale={locale}
-        more={query ? copy.search : m.studio_workspace_next({}, { locale })}
-        match={match}
+        more={query.trim() ? copy.search : copy.chooseDraft}
+        {...(query.trim() ? { match } : {})}
       />
     </div>
   );

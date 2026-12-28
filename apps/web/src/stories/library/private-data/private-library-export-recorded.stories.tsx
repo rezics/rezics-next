@@ -13,7 +13,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Routed examples at the captured clock. Settings uses fictional owner notes. Other examples replay canonical v1 producer HTTP responses. Delivery is simulated. These stories do not establish current native acceptance. Choose locale and viewport manually.',
+          'Routed examples at the captured clock. The archive replays v1 producer responses. Settings notes and the 129 Passage Notebook bookmarks are fictional. Delivery is simulated. The missing page example drops the second notebook file response once. Choose locale and viewport manually.',
       },
     },
   },

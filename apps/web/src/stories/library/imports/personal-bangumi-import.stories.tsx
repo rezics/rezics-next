@@ -224,7 +224,7 @@ function makePort(navigation?: NavigationState, cleanup?: CleanupState, catalogu
       };
     },
     async searchLabels() {
-      return { kind: 'label-options', labels: [{ id: subjectId, name: 'café', revision: 3 }] };
+      return { kind: 'label-options', next: null, labels: [{ id: subjectId, name: 'café', revision: 3 }] };
     },
     async reviewLabels(command) {
       labelState = {

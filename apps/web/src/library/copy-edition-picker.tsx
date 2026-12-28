@@ -16,11 +16,19 @@ import { Combobox, ComboboxContent, ComboboxInput, ComboboxItem, ComboboxList } 
 import { useEffect, useId, useRef, useState } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { PickerNavigation, type PickerPosition } from '../search/picker-navigation';
 import { validSuggestionText } from '../search/typeahead';
 import { ContentSubjectSearchError, searchContentSubjects } from '../threads/content-subject-search';
 
 type Phase = 'idle' | 'loading' | 'ready' | 'invalid' | 'unavailable' | 'forbidden' | 'closed';
-type Results = { phase: Phase; query: string; items: EntityPickerSubject[] };
+type Results = {
+  phase: Phase;
+  query: string;
+  items: EntityPickerSubject[];
+  page?: PickerPosition | undefined;
+  next?: string | null;
+};
 
 export function EditionIdentity({
   subject,
@@ -93,6 +101,9 @@ export function CopyEditionPicker({
   onChange: (subject: EntityPickerSubject | null) => void;
 }) {
   const hintId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
 
   const [text, setText] = useState('');
   const [results, setResults] = useState<Results>({ phase: 'idle', query: '', items: [] });
@@ -103,7 +114,7 @@ export function CopyEditionPicker({
   };
   useEffect(() => cancel, []);
 
-  function search(typed: string) {
+  function search(typed: string, page?: PickerPosition, delay = 250) {
     cancel();
     const query = typed.trim();
     const lookup = query && classifySubjectInput(query, window.location.origin);
@@ -113,25 +124,44 @@ export function CopyEditionPicker({
     }
     const controller = new AbortController();
     pending.current = { controller };
-    setResults({ phase: 'loading', query, items: [] });
+    setResults({ phase: 'loading', query, items: [], page });
     pending.current.timer = setTimeout(async () => {
       try {
-        const items =
-          platform && lookup.kind === 'name'
-            ? await searchContentSubjects(query, controller.signal, 'rezics:Platform')
-            : (await searchSubjectChoices(query, controller.signal)).filter(
-                (item) => !platform || item.types.includes('rezics:Platform'),
-              );
-        if (!controller.signal.aborted) setResults({ phase: 'ready', query, items });
+        const { items, next } = page
+          ? await searchContentSubjects.page(
+              query,
+              controller.signal,
+              page.cursor,
+              platform ? 'rezics:Platform' : undefined,
+            )
+          : {
+              items:
+                platform && lookup.kind === 'name'
+                  ? await searchContentSubjects(query, controller.signal, 'rezics:Platform')
+                  : (await searchSubjectChoices(query, controller.signal)).filter(
+                      (item) => !platform || item.types.includes('rezics:Platform'),
+                    ),
+              next: null,
+            };
+        if (controller.signal.aborted) return;
+        if (list.current) list.current.scrollTop = 0;
+        setResults({ phase: 'ready', query, items, page, next });
       } catch (error) {
         if (!controller.signal.aborted)
           setResults({
             phase: error instanceof ContentSubjectSearchError ? error.reason : 'unavailable',
             query,
+            page,
             items: [],
           });
       }
-    }, 250);
+    }, delay);
+  }
+
+  function move(page?: PickerPosition) {
+    if (disabled || results.query !== text.trim()) return;
+    input.current?.focus();
+    search(text, page, 0);
   }
 
   const peers = entityPickerPeers(results.items);
@@ -147,7 +177,11 @@ export function CopyEditionPicker({
             : results.phase === 'closed'
               ? m.library_copy_lookup_closed()
               : results.phase === 'ready' && !results.items.length
-                ? m.library_copy_lookup_empty()
+                ? results.next
+                  ? m.search_recovery_sparse()
+                  : !results.page && searchSubjectChoices.canSearchAll(results.query)
+                    ? m.search_no_suggestions()
+                    : m.library_copy_lookup_empty()
                 : null;
 
   return (
@@ -173,6 +207,7 @@ export function CopyEditionPicker({
             return;
           cancel();
           setText(subject.title);
+          setResults({ phase: 'idle', query: '', items: [] });
           const distinction = entityPickerDistinctions(results.items, peers).get(subject.id);
           onChange(distinction ? { ...subject, distinction } : subject);
         }}
@@ -191,6 +226,15 @@ export function CopyEditionPicker({
         }}
       >
         <ComboboxInput
+          ref={input}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.key !== 'Tab' || event.shiftKey) return;
+            const action = controls.current?.querySelector<HTMLButtonElement>('button:enabled');
+            if (action) {
+              event.preventDefault();
+              action.focus();
+            }
+          }}
           aria-label={label}
           placeholder={label}
           onBlur={() => {
@@ -207,14 +251,26 @@ export function CopyEditionPicker({
           showTrigger={false}
           className="w-full"
         />
-        <ComboboxContent aria-busy={results.phase === 'loading'}>
-          <ComboboxList aria-label={label} tabIndex={results.items.length ? 0 : -1}>
+        <ComboboxContent aria-busy={results.phase === 'loading'} className="flex flex-col">
+          <ComboboxList ref={list} className="min-h-0" aria-label={label} tabIndex={results.items.length ? 0 : -1}>
             {(subject: EntityPickerSubject) => (
               <ComboboxItem key={subject.id} value={subject}>
-                <EditionIdentity subject={subject} peers={peers.get(subject.id)} />
+                <EditionIdentity subject={subject} peers={peers.get(subject.id) ?? (results.page ? [] : undefined)} />
               </ComboboxItem>
             )}
           </ComboboxList>
+          {(results.phase === 'ready' || results.page) && searchSubjectChoices.canSearchAll(results.query) && (
+            <div ref={controls} className="shrink-0 px-2">
+              <PickerNavigation
+                position={results.page}
+                next={results.next}
+                locale={getLocale()}
+                section={label}
+                busy={disabled || results.phase === 'loading'}
+                onChange={move}
+              />
+            </div>
+          )}
         </ComboboxContent>
       </Combobox>
       <p id={hintId} className="text-sm text-muted-foreground">
@@ -232,7 +288,7 @@ export function CopyEditionPicker({
           size="sm"
           disabled={disabled}
           className="ui-control-sm justify-self-start px-0"
-          onClick={() => search(text)}
+          onClick={() => move(results.page)}
         >
           {m.subject_view_retry()}
         </Button>

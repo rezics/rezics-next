@@ -85,6 +85,8 @@ test('HTTP boundary rejects malformed addresses, oversized pages and misaddresse
   ])
     expect(admitKnowledgeNavigationPage(200, bad, root)).toEqual({ state: 'unavailable' });
   expect(admitKnowledgeNavigationPage(409, { code: 'stale_cursor' }, root)).toEqual({ state: 'changed' });
+  expect(admitKnowledgeNavigationPage(400, { code: 'invalid_cursor' }, { ...root, cursor: 'expired' }))
+    .toEqual({ state: 'changed' });
   expect(admitKnowledgeNavigationPage(403, {}, root)).toEqual({ state: 'denied' });
 });
 
