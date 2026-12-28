@@ -127,8 +127,12 @@ function riverJournal(withHidden = false): KnowledgePrivateHead {
 }
 
 function scenarioOperations(scenario: string): KnowledgePrivateOperations {
-  if (scenario.startsWith('extract')) return extractionVisit(scenarioOperations('sections'), scenario.startsWith('extract-briefing') ? weeklyBriefing(head) : riverJournal(true), scenario,
-    {viewer,csrfToken:session.csrfToken,credential});
+  if (scenario.startsWith('extract')) {
+    const source = scenario.startsWith('extract-briefing') ? weeklyBriefing(head) : riverJournal(true);
+    return extractionVisit(scenarioOperations('sections'), source, scenario, {
+      viewer, csrfToken: session.csrfToken, credential,
+    });
+  }
   let currentHead = scenario === 'sections' ? riverJournal() : head;
   let failNextRead = scenario === 'create';
   let wrongDocument = false;
@@ -377,6 +381,8 @@ export const JournalSections: Story = {
   args: { scenario: 'sections' },
 };
 
+export const ExtractBriefing: Story = { args: { scenario: 'extract-briefing' } };
+export const ExtractBriefingChanged: Story = { args: { scenario: 'extract-briefing-changed' } };
 export const ExtractPage: Story = {args:{scenario:'extract'}};
 export const ExtractRetry: Story = {args:{scenario:'extract-retry'}};
 export const ExtractChanged: Story = {args:{scenario:'extract-changed'}};
@@ -468,5 +474,3 @@ export const AccessRetirement: Story = {
     await expect(canvas.queryByRole('textbox')).toBeNull();
   },
 };
-export const ExtractBriefing: Story = {args:{scenario:'extract-briefing'}};
-export const ExtractBriefingChanged: Story = {args:{scenario:'extract-briefing-changed'}};

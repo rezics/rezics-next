@@ -3,7 +3,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId } from 'react';
 import { Square } from 'lucide-react';
 import { choosePrompt, type Outline } from './blank-outline';
-import { outlineCopy } from './blank-outline-copy';
+import type { outlineCopy } from './blank-outline-copy';
 
 export function OutlineFields({
   outline,
