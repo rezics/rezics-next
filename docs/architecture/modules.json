@@ -971,12 +971,22 @@
       "id": "kernel-content-contract",
       "kind": "contract",
       "owner": "content",
-      "paths": ["services/kernel/src/content/contract/**"],
-      "publicEntries": [
-        "services/kernel/src/content/contract/hosted-chapters-limits.ts",
-        "services/kernel/src/content/contract/index.ts"
+      "paths": [
+        "services/kernel/src/atlas/events.ts",
+        "services/kernel/src/content/contract/**",
+        "services/kernel/src/rating/events.ts",
+        "services/kernel/src/rating/question-scale.ts",
+        "services/kernel/src/templates/events.ts"
       ],
-      "allowedDependencies": ["definitions", "kernel-library-contract", "kernel-semantic-contract"],
+      "publicEntries": [
+        "services/kernel/src/atlas/events.ts",
+        "services/kernel/src/content/contract/hosted-chapters-limits.ts",
+        "services/kernel/src/content/contract/index.ts",
+        "services/kernel/src/rating/events.ts",
+        "services/kernel/src/rating/question-scale.ts",
+        "services/kernel/src/templates/events.ts"
+      ],
+      "allowedDependencies": ["definitions", "kernel-library-contract", "kernel-memoized", "kernel-semantic-contract"],
       "capabilities": ["content-vocabulary"]
     },
     {
@@ -1098,11 +1108,14 @@
       "kind": "adapter",
       "owner": "content",
       "paths": ["services/kernel/src/rating/**", "services/kernel/db/rating/**"],
-      "excludes": ["services/kernel/src/rating/application/**"],
+      "excludes": [
+        "services/kernel/src/rating/application/**",
+        "services/kernel/src/rating/events.ts",
+        "services/kernel/src/rating/question-scale.ts"
+      ],
       "publicEntries": [
         "services/kernel/src/rating/index.ts",
         "services/kernel/src/rating/module.ts",
-        "services/kernel/src/rating/events.ts",
         "services/kernel/src/rating/own-votes-review.ts",
         "services/kernel/src/rating/identity-work-frame-limits.ts",
         "services/kernel/src/rating/vote-observation.ts",
@@ -1126,7 +1139,8 @@
         "kernel-semantic",
         "kernel-rating-application",
         "kernel-semantic-contract",
-        "source-rating-contract"
+        "source-rating-contract",
+        "kernel-content-contract"
       ],
       "capabilities": ["rating"],
       "postgresPaths": ["services/kernel/src/rating/**"]
@@ -1135,7 +1149,7 @@
       "id": "kernel-library-contract",
       "kind": "contract",
       "owner": "commerce",
-      "paths": ["services/kernel/src/library/contract/**"],
+      "paths": ["services/kernel/src/library/contract/**", "services/kernel/src/library/geo-subscription-events.ts"],
       "publicEntries": [
         "services/kernel/src/library/contract/native-public-output.ts",
         "services/kernel/src/library/contract/work-dimensions.ts",
@@ -1144,7 +1158,8 @@
         "services/kernel/src/library/contract/collection-policy.ts",
         "services/kernel/src/library/contract/members-preparation.ts",
         "services/kernel/src/library/contract/semantic-observation.ts",
-        "services/kernel/src/library/contract/hosted-reading.ts"
+        "services/kernel/src/library/contract/hosted-reading.ts",
+        "services/kernel/src/library/geo-subscription-events.ts"
       ],
       "allowedDependencies": ["operations-resource", "progress-contract"],
       "capabilities": []
@@ -1178,7 +1193,8 @@
       "excludes": [
         "services/kernel/src/library/contract/**",
         "services/kernel/src/library/core/**",
-        "services/kernel/src/library/application/**"
+        "services/kernel/src/library/application/**",
+        "services/kernel/src/library/geo-subscription-events.ts"
       ],
       "publicEntries": [
         "services/kernel/src/library/follows.ts",
@@ -1315,14 +1331,15 @@
       ],
       "excludes": [
         "services/kernel/src/presentation/catalogue-page-metadata/**",
-        "services/kernel/src/search/contract/**"
+        "services/kernel/src/search/contract/**",
+        "services/kernel/src/search/identity-epoch-participant-events.ts",
+        "services/kernel/src/search/query-events.ts"
       ],
       "publicEntries": [
         "services/kernel/src/search/account-context-native.ts",
         "services/kernel/src/search/source-publication-binding.ts",
         "services/kernel/src/search/index.ts",
         "services/kernel/src/search/composition.ts",
-        "services/kernel/src/search/query-events.ts",
         "services/kernel/src/search/rated-source.ts",
         "services/kernel/src/search/realm-discovery.ts",
         "services/kernel/src/search/work.ts",
@@ -1695,16 +1712,22 @@
       "publicEntries": [
         "services/kernel/src/templates/availability.ts",
         "services/kernel/src/templates/discovery.ts",
-        "services/kernel/src/templates/events.ts",
         "services/kernel/src/templates/routes.ts"
       ],
-      "allowedDependencies": ["document", "kernel-access", "kernel-community", "kernel-platform"],
+      "allowedDependencies": [
+        "document",
+        "kernel-access",
+        "kernel-community",
+        "kernel-content-contract",
+        "kernel-platform"
+      ],
       "capabilities": ["creation-templates"],
       "postgresPaths": [
         "services/kernel/src/templates/commands.ts",
         "services/kernel/src/templates/discovery.ts",
         "services/kernel/src/templates/reads.ts"
-      ]
+      ],
+      "excludes": ["services/kernel/src/templates/events.ts"]
     },
     {
       "id": "kernel-geo",
@@ -1724,18 +1747,25 @@
       "capabilities": ["geo-query"]
     },
     {
+      "id": "kernel-geo-gazetteer-contract",
+      "kind": "contract",
+      "owner": "geo",
+      "paths": ["services/kernel/src/geo/gazetteer/events.ts"],
+      "publicEntries": ["services/kernel/src/geo/gazetteer/events.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
       "id": "kernel-geo-gazetteer",
       "kind": "adapter",
       "owner": "geo",
       "paths": ["services/kernel/src/geo/gazetteer/**", "services/kernel/db/geo/**"],
-      "publicEntries": [
-        "services/kernel/src/geo/gazetteer/events.ts",
-        "services/kernel/src/geo/gazetteer/http.ts",
-        "services/kernel/src/geo/gazetteer/index.ts"
-      ],
+      "publicEntries": ["services/kernel/src/geo/gazetteer/http.ts", "services/kernel/src/geo/gazetteer/index.ts"],
       "allowedDependencies": [
         "definitions",
         "kernel-access",
+        "kernel-geo-gazetteer-contract",
+        "kernel-library-contract",
         "kernel-platform",
         "kernel-route-contract",
         "kernel-semantic"
@@ -1747,7 +1777,8 @@
         "services/kernel/src/geo/gazetteer/reads.ts",
         "services/kernel/src/geo/gazetteer/store.ts",
         "services/kernel/src/geo/gazetteer/writes.ts"
-      ]
+      ],
+      "excludes": ["services/kernel/src/geo/gazetteer/events.ts"]
     },
     {
       "id": "kernel-geo-spatial",
@@ -1770,18 +1801,24 @@
       "postgresPaths": ["services/kernel/src/geo/spatial-store.ts"]
     },
     {
+      "id": "kernel-footprint-contract",
+      "kind": "contract",
+      "owner": "footprint",
+      "paths": ["services/kernel/src/footprint/events.ts"],
+      "publicEntries": ["services/kernel/src/footprint/events.ts"],
+      "allowedDependencies": [],
+      "capabilities": []
+    },
+    {
       "id": "kernel-footprint",
       "kind": "adapter",
       "owner": "footprint",
       "paths": ["services/kernel/src/footprint/**", "services/kernel/db/footprint/**"],
-      "publicEntries": [
-        "services/kernel/src/footprint/routes.ts",
-        "services/kernel/src/footprint/events.ts",
-        "services/kernel/src/footprint/steam.ts"
-      ],
-      "allowedDependencies": ["kernel-platform"],
+      "publicEntries": ["services/kernel/src/footprint/routes.ts", "services/kernel/src/footprint/steam.ts"],
+      "allowedDependencies": ["kernel-footprint-contract", "kernel-platform"],
       "capabilities": ["personal-footprint"],
-      "postgresPaths": ["services/kernel/src/footprint/**"]
+      "postgresPaths": ["services/kernel/src/footprint/**"],
+      "excludes": ["services/kernel/src/footprint/events.ts"]
     },
     {
       "id": "kernel-openings",
@@ -1798,10 +1835,18 @@
       "kind": "adapter",
       "owner": "content",
       "paths": ["services/kernel/src/atlas/**", "services/kernel/db/atlas/**"],
-      "publicEntries": ["services/kernel/src/atlas/events.ts", "services/kernel/src/atlas/routes.ts"],
-      "allowedDependencies": ["document-schema", "kernel-platform", "kernel-community", "kernel-access", "document"],
+      "publicEntries": ["services/kernel/src/atlas/routes.ts"],
+      "allowedDependencies": [
+        "document-schema",
+        "kernel-platform",
+        "kernel-community",
+        "kernel-access",
+        "document",
+        "kernel-content-contract"
+      ],
       "capabilities": ["atlas-publication"],
-      "postgresPaths": ["services/kernel/src/atlas/**"]
+      "postgresPaths": ["services/kernel/src/atlas/**"],
+      "excludes": ["services/kernel/src/atlas/events.ts"]
     },
     {
       "id": "kernel-messaging",
@@ -1955,16 +2000,13 @@
         "kernel-access",
         "kernel-access-contract",
         "kernel-achievement",
-        "kernel-atlas",
         "kernel-openings",
         "kernel-commerce",
         "kernel-economy-contract",
         "kernel-economy-core",
         "kernel-community",
         "kernel-content",
-        "kernel-footprint",
         "kernel-geo",
-        "kernel-geo-gazetteer",
         "kernel-geo-spatial",
         "kernel-history-application",
         "kernel-history-contract",
@@ -1973,13 +2015,10 @@
         "kernel-messaging",
         "kernel-library-contract",
         "kernel-memoized",
-        "kernel-rating",
         "kernel-route-contract",
-        "kernel-search",
         "kernel-semantic",
         "kernel-semantic-contract",
         "kernel-strict-json",
-        "kernel-templates",
         "kernel-work-application",
         "kernel-work-contract",
         "kernel-work-core",
@@ -1987,7 +2026,11 @@
         "launcher-contract",
         "narrata",
         "operations",
-        "operations-resource"
+        "operations-resource",
+        "kernel-content-contract",
+        "kernel-footprint-contract",
+        "kernel-geo-gazetteer-contract",
+        "kernel-search-contract"
       ],
       "capabilities": ["kernel-runtime"],
       "postgresPaths": [
@@ -4835,10 +4878,16 @@
       "id": "kernel-search-contract",
       "kind": "contract",
       "owner": "search",
-      "paths": ["services/kernel/src/search/contract/**"],
+      "paths": [
+        "services/kernel/src/search/contract/**",
+        "services/kernel/src/search/identity-epoch-participant-events.ts",
+        "services/kernel/src/search/query-events.ts"
+      ],
       "publicEntries": [
         "services/kernel/src/search/contract/index.ts",
-        "services/kernel/src/search/contract/indexing.ts"
+        "services/kernel/src/search/contract/indexing.ts",
+        "services/kernel/src/search/identity-epoch-participant-events.ts",
+        "services/kernel/src/search/query-events.ts"
       ],
       "allowedDependencies": [],
       "capabilities": ["search-execution-values", "search-preparation-vocabulary"]
