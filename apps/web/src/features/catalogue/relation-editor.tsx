@@ -1,3 +1,5 @@
+import { PressingPlan } from './pressing-plan/view';
+import { trackField, type TrackLookup } from './pressing-plan/model';
 import {
   AddArtist,
   roleFirst,
@@ -164,7 +166,9 @@ function RelationEditorLive({
   initialSlot,
   initialTarget,
   resolveTarget,
+  trackLookup,
 }: {
+  trackLookup?: TrackLookup;
   id: string;
   locale: string;
   transport: RelationTransport;
@@ -220,6 +224,15 @@ function RelationEditorLive({
   const options = { locale: locale as never };
   const formId = useId();
   const [read, setRead] = useState(initial);
+  const [planning, setPlanning] = useState(false);
+  const planTrigger = useRef<HTMLButtonElement>(null);
+  const returningFromPlan = useRef(false);
+  useLayoutEffect(() => {
+    if (!planning && returningFromPlan.current) {
+      returningFromPlan.current = false;
+      planTrigger.current?.focus();
+    }
+  }, [planning]);
   const [draft, setDraft] = useState<RelationDraft>(() =>
     initialLocator &&
     initialProperty &&
@@ -1738,6 +1751,34 @@ function RelationEditorLive({
       <bdi>{field.label}</bdi>
     </>
   );
+  const planAvailable =
+    !embedded &&
+    focusedPart &&
+    field?.id === 'schema:track' &&
+    current &&
+    trackField(current, id) &&
+    !initialSlot &&
+    !slot &&
+    !dirty &&
+    !proposed &&
+    !frozen &&
+    !failure &&
+    !relatedWorkHandoff &&
+    !creditHandoff;
+  if (planning && current && visible)
+    return (
+      <PressingPlan
+        read={current}
+        locale={locale}
+        search={search}
+        transport={transport}
+        lookup={trackLookup}
+        back={() => {
+          returningFromPlan.current = true;
+          setPlanning(false);
+        }}
+      />
+    );
   const content = visible ? (
     <section aria-label={m.relation_title({}, options)} className={relationSurface} aria-busy={busy}>
       {composition ? (
@@ -1768,6 +1809,17 @@ function RelationEditorLive({
             {focusedPart ? partHeading : chapterFact || m.relation_title({}, options)}
           </h1>
         )
+      )}
+      {planAvailable && (
+        <Button
+          ref={planTrigger}
+          type="button"
+          variant="outline"
+          className="ui-control"
+          onClick={() => setPlanning(true)}
+        >
+          {m.music_plan_title({}, options)}
+        </Button>
       )}
       {closeConfirmation && composition && onClose && (
         <ContentItemFrame
