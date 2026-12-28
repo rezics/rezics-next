@@ -669,9 +669,15 @@ test('fixture deadline terminates and awaits a pending setup command', async () 
 });
 
 test('native preparation reuses real mounted output and refreshes database, schema, source and compiler inputs', async () => {
-  const { developmentNativeWebsite, disposeDevelopmentNative, prepareDevelopmentNative, withDevelopmentDatabase } =
-    await import('../scripts/dev-stack-native.ts');
+  const {
+    developmentNativeClones,
+    developmentNativeWebsite,
+    disposeDevelopmentNative,
+    prepareDevelopmentNative,
+    withDevelopmentDatabase,
+  } = await import('../scripts/dev-stack-native.ts');
   const { prepareReyloAnalysisCache } = await import('../../kernel/scripts/reylo-cache.ts');
+  let template!: Awaited<ReturnType<typeof prepareReyloAnalysisCache>>;
   await mkdir(resolve(root, '.temp'), { recursive: true });
   const directory = await mkdtemp(resolve(root, '.temp/native-preparation-'));
   const workspace = resolve(directory, 'kernel');
@@ -718,6 +724,7 @@ test('native preparation reuses real mounted output and refreshes database, sche
           return { status: 0, stdout: '', stderr: '' };
         },
       });
+      template = analysis;
       privateViews.push(dirname(analysis.environment.REYLO_CONFIG!));
       return analysis;
     },
@@ -764,6 +771,14 @@ test('native preparation reuses real mounted output and refreshes database, sche
     await developmentNativeWebsite(env, mount, dependencies);
     expect(mounts).toBe(7);
     expect(generated).toBe(5);
+
+    const bind = developmentNativeClones(template, { 'schema.sql': schema }, dependencies.sourceIdentity)!;
+    const clone = { ...env, DATABASE_URL: 'postgres://127.0.0.1:54330/kernel_test_1', ...bind('kernel_test_1') };
+    expect((await prepareDevelopmentNative(clone, dependencies)).REYLO_CONFIG).toBe(template.environment.REYLO_CONFIG);
+    expect(generated).toBe(5);
+    const other = { ...clone, DATABASE_URL: 'postgres://127.0.0.1:54330/kernel_test_2' };
+    expect((await prepareDevelopmentNative(other, dependencies)).REYLO_CONFIG).not.toBe(clone.REYLO_CONFIG);
+    expect(generated).toBe(6);
   } finally {
     if (previousArtifact === undefined) delete process.env.WEBSITE_CONFIGURATION_FILE;
     else process.env.WEBSITE_CONFIGURATION_FILE = previousArtifact;
