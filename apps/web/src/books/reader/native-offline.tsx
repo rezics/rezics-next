@@ -486,9 +486,15 @@ function OfflineDeviceCheckpoint({
     <section
       ref={controls}
       aria-label={m.editor_preferences_device({}, options)}
-      className="flex min-w-0 flex-wrap items-center gap-2"
+      className={
+        place
+          ? 'grid min-w-0 grid-cols-2 items-center gap-2 max-sm:max-w-[calc(100dvw-6rem)] sm:flex sm:flex-wrap'
+          : 'flex min-w-0 flex-wrap items-center gap-2'
+      }
     >
-      <span className="text-sm font-medium">{m.editor_preferences_device({}, options)}</span>
+      <span className={place ? 'text-sm font-medium max-sm:sr-only' : 'text-sm font-medium'}>
+        {m.editor_preferences_device({}, options)}
+      </span>
       {place && (
         <Button className="ui-control" variant="outline" disabled={status === 'saving'} onClick={resume}>
           {m.book_reader_checkpoint_go({}, options)}
@@ -508,7 +514,7 @@ function OfflineDeviceCheckpoint({
           {place ? m.book_reader_checkpoint_replace({}, options) : m.book_reader_checkpoint_save({}, options)}
         </Button>
       )}
-      <p role="status" className="text-sm text-muted-foreground">
+      <p role="status" className="col-span-full text-sm text-muted-foreground empty:hidden">
         {observation?.state === 'unavailable'
           ? m.book_reader_checkpoint_unavailable({}, options)
           : status === 'missing'
