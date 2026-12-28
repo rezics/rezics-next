@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { usePageFind } from '../search/header-search/page-find';
+import { productIds, productName, type ProductId } from '../shell/product-navigation';
 import { browserSessionOwner } from '../session/browser-state';
 import { directoryCopy } from './copy';
 
@@ -60,6 +61,42 @@ export function directoryMatcher(query: string) {
     const text = words(fields.join(' ')).join(' ');
     return tokens.length > 0 && tokens.every((word) => text.includes(word));
   };
+}
+
+// People often remember a destination heading better than the product name.
+function destinationNames(locale: Locale): Record<ProductId, string[]> {
+  const o = { locale };
+  return {
+    notes: [m.knowledge_memo_new({}, o), m.knowledge_memo_recent({}, o)],
+    studio: [m.studio_books_heading({}, o)],
+    dialogue: [m.conversation_title({}, o), m.conversation_create({}, o)],
+    research: [m.research_compare({}, o), m.research_claim({}, o)],
+    compare: [m.subject_compare_title({}, o)],
+    cite: [m.cite_bibliography({}, o), m.cite_add({}, o)],
+    lists: [m.library_collections({}, o), m.collection_discovery_heading({}, o)],
+    rank: [m.rank_new({}, o), m.rank_saved_boards({}, o)],
+    worlds: [m.atlas_entry_public({}, o), m.atlas_entry_mine({}, o)],
+  };
+}
+
+export function matchingProducts(locale: Locale, matches: ReturnType<typeof directoryMatcher>, filtered: boolean) {
+  if (!filtered) return productIds.map((product) => ({ product, heading: undefined }));
+  const local = destinationNames(locale);
+  const english = locale === 'en' ? local : destinationNames('en');
+  return productIds.flatMap((product) => {
+    const name = productName(product, locale);
+    const card = [
+      name,
+      directoryCopy[locale].tasks[product],
+      productName(product, 'en'),
+      directoryCopy.en.tasks[product],
+    ];
+    if (matches(...card)) return [{ product, heading: undefined }];
+    // A single action must explain the match. "New" and "Saved" can name different commands.
+    const heading = local[product].find((label, i) => matches(...card, label, english[product][i]));
+    if (!heading) return [];
+    return [{ product, heading: heading === name ? undefined : heading }];
+  });
 }
 
 export function DirectoryFind({

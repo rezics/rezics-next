@@ -63,6 +63,7 @@ function tasks(locale: Locale) {
         search: { view: 'notebooks' },
         privateAction: true,
         next: m.knowledge_body_open({}, o),
+        terms: m.knowledge_private_default_notebook({}, o),
       }),
       task(productPaths.notes, m.notes_daily_journal({}, o), CalendarDays, {
         search: { view: 'journal' },
@@ -77,7 +78,8 @@ function tasks(locale: Locale) {
         terms: 'memo',
       }),
       task(productPaths.notes, tableFileActions[locale].name, Table2, {
-        terms: 'spreadsheet board',
+        terms: 'spreadsheet',
+        next: tableFileActions[locale].board,
         via: notes,
         search: { view: 'table' },
       }),
@@ -136,6 +138,7 @@ export function taskSections(locale: Locale, matches: (...fields: (string | unde
           alias?.label,
           alias?.via,
           alias?.next,
+          alias?.terms,
         );
       }),
     }))
@@ -211,7 +214,7 @@ export function TaskLinks({
                             filtered ? 'mt-1 text-sm/5' : 'text-xs/5',
                           )}
                         >
-                          {via || next}
+                          {filtered && via && next ? via + ' · ' + next : via || next}
                         </span>
                       )}
                     </span>
