@@ -97,6 +97,8 @@ import {
   matchesAny,
   ownedModulesForPaths,
   moduleForFile,
+  ownershipIssue,
+  missingWorkspaceRoot,
   isIncludedByRoot,
 } from './architecture-map.ts';
 const BASELINE_PATH = 'docs/architecture/boundary-baseline.json';
@@ -1376,15 +1378,9 @@ export function auditArchitecture(
   const ownerByFile = new Map<string, ArchitectureModule>();
   for (const file of files) {
     const owners = moduleForFile(file, manifest);
-    if (owners.length === 0) {
-      errors.push(`rule 1: ${file}: production file belongs to no declared module`);
-    } else if (owners.length > 1) {
-      errors.push(
-        `rule 1: ${file}: production file belongs to multiple modules: ${owners.map((module) => module.id).join(', ')}`,
-      );
-    } else {
-      ownerByFile.set(file, owners[0]!);
-    }
+    const issue = ownershipIssue(owners);
+    if (issue) errors.push(`rule 1: ${file}: ${issue}`);
+    else ownerByFile.set(file, owners[0]!);
   }
   const kernelFiles = files.filter((file) => file.startsWith('services/kernel/src/'));
   for (const read of findLoadTimeReads(root, graph, kernelFiles)) {
@@ -1729,7 +1725,11 @@ function architectureInputsUnchanged(
   const environmentPaths = architectureEnvironmentPaths(manifest);
   const relevantPaths = new Set([MANIFEST_PATH, BASELINE_PATH, ...environmentPaths]);
   for (const path of changedPathsFromBase(root, base)) {
-    if (relevantPaths.has(path) || manifest.sourceRoots.some((sourceRoot) => isIncludedByRoot(path, sourceRoot)))
+    if (
+      relevantPaths.has(path) ||
+      missingWorkspaceRoot(manifest, path) ||
+      manifest.sourceRoots.some((sourceRoot) => isIncludedByRoot(path, sourceRoot))
+    )
       return false;
   }
   for (const path of environmentPaths) {
@@ -1761,6 +1761,11 @@ function architectureDeltaErrors(
     previousCounts.set(identity, (previousCounts.get(identity) ?? 0) + 1);
   }
   const errors: string[] = [];
+  for (const path of changedPaths) {
+    const missing = missingWorkspaceRoot(manifest, path);
+    if (missing && lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile())
+      errors.push(`rule 1: ${path}: missing source root for ${missing}`);
+  }
   for (const error of currentResult.errors) {
     const identity = architectureErrorIdentity(error);
     const count = previousCounts.get(identity) ?? 0;

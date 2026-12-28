@@ -81,6 +81,21 @@ export function missingWorkspaceRoot(manifest: ArchitectureManifest, file: strin
   if (!manifest.sourceRoots.some(({ path }) => file === path || file.startsWith(path + '/'))) return directory;
 }
 
+export function ownershipIssue(owners: readonly ArchitectureModule[]): string | undefined {
+  if (!owners.length) return 'production file belongs to no declared module';
+  if (owners.length > 1) return 'production file belongs to multiple modules: ' + owners.map(({ id }) => id).join(', ');
+}
+
+// A directory lookup can offer nearby modules. For a production file use exactly the
+// owners the checker sees, even before a new workspace has a manifest entry.
+export function productionOwnership(manifest: ArchitectureManifest, file: string) {
+  const missing = missingWorkspaceRoot(manifest, file);
+  if (missing) return { modules: [], issue: 'missing source root for ' + missing };
+  if (!manifest.sourceRoots.some((root) => isIncludedByRoot(file, root))) return;
+  const modules = moduleForFile(file, manifest);
+  return { modules, issue: ownershipIssue(modules) };
+}
+
 function compactModuleId(id: string): string {
   return id.replace(/^kernel-/, 'k').replace(/^web-/, 'w');
 }
