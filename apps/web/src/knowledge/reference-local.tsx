@@ -339,8 +339,8 @@ export function LocalReferencePicker({
         <ReferenceFinder
           source={source}
           locale={locale}
-          position={search}
-          move={setSearch}
+          initial={search}
+          remember={setSearch}
           close={() => {
             setSearch(undefined);
             panel.current?.focus();
