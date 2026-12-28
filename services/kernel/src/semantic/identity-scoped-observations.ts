@@ -25,7 +25,7 @@ import {
   type NativeSourceFrontier,
 } from '../library/native-source-custody.ts';
 import { NativeCollectionWork, instrumentNativeCollectionWork } from '../library/collection-native-work.ts';
-import { libraryIdentityFootprint } from '../library/identity-native-planner-work.ts';
+import { libraryIdentityFootprint } from '../library/identity-receiving-work.ts';
 import {
   foreignLibraryDriverManifest,
   readForeignLibraryDriverManifest,
@@ -42,7 +42,7 @@ import type { NativePublicOutputApplication } from '../library/contract/native-p
 import { requireLibraryDomain } from '../library/domain-binding.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';
-import type { ForeignLibraryPlanClaim } from '../library/identity-native-planner-types.ts';
+import type { ForeignLibraryPlanClaim } from '../library/identity-receiving-plan.ts';
 import { digest, identityScopeAddress, libraryScopeSourceKey, params, persistedSeal } from './identity-scope-address.ts';
 import type * as S from './identity-scope-types.ts';
 import {
@@ -1773,7 +1773,7 @@ export function createIdentityScopedObservations(
     // Never consume an unsealed prefix: it could omit an earlier newly enrolled selection.
     if (page.status !== 'sealed') {
       if (advanceLogicalPlan && logicalPlanner) {
-        const { advanceLibraryIdentityNativePlan } = await import('../library/identity-native-planner.ts');
+        const { advanceLibraryIdentityNativePlan } = await import('../library/identity-receiving-plan.ts');
         const planned = await budget.compose((allowance) =>
           advanceLibraryIdentityNativePlan(pool, {
             ...nativeKey,

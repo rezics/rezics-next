@@ -59,7 +59,6 @@ import {
   equalLibraryIdentityValue,
   libraryIdentityCommand,
   libraryIdentityPlanKey,
-  readLibraryIdentityEffectOperationWithWork,
   readLibraryIdentityPlan,
 } from './identity-native-planner.ts';
 import {
@@ -67,7 +66,10 @@ import {
   bindLibraryIdentityPrepaidWork,
   libraryIdentityFootprint,
 } from './identity-native-planner-work.ts';
-import type { ForeignLibraryReceivingSource } from './identity-native-planner-types.ts';
+import {
+  readLibraryIdentityEffectOperationWithWork,
+  type ForeignLibraryReceivingSource,
+} from './identity-receiving-plan.ts';
 import { libraryIdentitySQL } from './identity-native-planner-statements.ts';
 import { advanceLibraryIdentityOwnerReadback } from './identity-owner-readback.ts';
 import { advanceFundedLibraryDirectoryTicket, advanceLibraryAdmittedDirectory } from './identity-admitted-directory.ts';

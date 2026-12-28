@@ -25,8 +25,8 @@ import {
   type NativeSourceCustodyOperation,
 } from '../library/native-source-custody-bounds.ts';
 import { builtinCollectionId } from '../library/builtin-identity.ts';
-import type { ForeignLibraryReceivingSource } from '../library/identity-native-planner-types.ts';
-import { allowance as remainingLibraryWork, deadlineOf } from '../library/identity-native-planner-work.ts';
+import type { ForeignLibraryReceivingSource } from '../library/identity-receiving-plan.ts';
+import { deadlineOf, remainingLibraryWork } from '../library/identity-receiving-work.ts';
 import type { LibraryScopeEffectSeal } from '../library/identity-scope-effects.ts';
 import type { NativeCollectionWork } from '../library/collection-source-work.ts';
 import { readPartition } from '../partition/partition.ts';
@@ -492,7 +492,7 @@ async function prepareLibraryReceivingBinding(
   let proof: LogicalEverythingReceivingProof | undefined;
   if (logicalWork) {
     // Load the Library planner only for a fresh manifest adoption. Its Store adapter uses this module.
-    const { readLibraryIdentityEffectOperationWithWork } = await import('../library/identity-native-planner.ts');
+    const { readLibraryIdentityEffectOperationWithWork } = await import('../library/identity-receiving-plan.ts');
     const operation = (await readLibraryIdentityEffectOperationWithWork(
       pool,
       { job: selection.job, sourceIdentity: identity, scope: selection.scope },
