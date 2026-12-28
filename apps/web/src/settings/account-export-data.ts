@@ -1,7 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
-import { readSessionState } from '../session/state';
+import { readSessionIdentity } from '../session/state';
 import {
   watchPagesPerFile,
   type AccountExportRequest,
@@ -116,7 +116,7 @@ export async function loadAccountExport(
         ]);
         signal.throwIfAborted();
         // Bypass the per-request identity memo after paging. A revoked or replaced session gets no file.
-        const current = await readSessionState(new Request(request.url, { headers: request.headers }), env);
+        const current = await readSessionIdentity(new Request(request.url, { headers: request.headers }), env);
         if (current.state !== 'signed-in' || current.subject !== accountId || current.csrfToken !== token)
           return { state: 'denied' };
         if (watches && watches.state !== 'ready') return watches;

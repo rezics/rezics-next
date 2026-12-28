@@ -6,6 +6,7 @@ import {
   carriesSession,
   csrfTokenFromRequest,
   csrfTokenMatches,
+  isActiveSession,
   isAllowedSiteOrigin,
   isUnsafeRequest,
 } from './csrf.ts';
@@ -42,9 +43,7 @@ export async function prepareSession(
   const store = env.SESSIONS.get(env.SESSIONS.idFromName(sessionStoreName(request, id, env)));
   if (requireCsrf && explicitAuthorization) {
     const session = await store.signedIn();
-    const signedIn = typeof session === 'boolean' ? session : session.signedIn;
-    const csrfToken = typeof session === 'boolean' ? null : session.csrfToken;
-    if (!signedIn || !csrfTokenMatches(csrfToken ?? undefined, await csrfTokenFromRequest(request)))
+    if (!isActiveSession(session) || !csrfTokenMatches(session.csrfToken, await csrfTokenFromRequest(request)))
       throw problem(403, 'forbidden', 'Forbidden');
     return false;
   }

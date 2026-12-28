@@ -13,7 +13,7 @@ import {
   unknownSession,
   type BrowserSession,
 } from './browser-state';
-import { readSessionState } from './state';
+import { readSessionIdentity } from './state';
 import { deviceViewerObservationTime, observeDeviceDraftSession } from './device-draft-viewer';
 
 export { sessionCsrfToken } from './browser-state';
@@ -21,7 +21,7 @@ export { sessionCsrfToken } from './browser-state';
 const readSession = createServerFn({ method: 'GET' }).handler(async () => {
   const { env } = await import('cloudflare:workers');
   setResponseHeader('Cache-Control', 'private, no-store');
-  const { state, csrfToken, subject } = await readSessionState(getRequest(), env as Partial<SessionEnv>);
+  const { state, csrfToken, subject } = await readSessionIdentity(getRequest(), env as Partial<SessionEnv>);
   return { state, csrfToken, subject: subject ?? null };
 });
 
