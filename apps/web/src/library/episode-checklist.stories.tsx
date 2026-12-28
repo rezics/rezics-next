@@ -181,10 +181,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const MixedCataloguePage: Story = {
-  args: { example: 'mixed' },
-};
-
 export const RetainedDetachedCompletion: Story = {
   args: { example: 'detached' },
   play: async ({ canvasElement }) => {
@@ -224,6 +220,10 @@ export const UncertainExactReplay: Story = {
 
 export const LargeChecklist: Story = {
   args: { example: 'large' },
+};
+
+export const MixedCataloguePage: Story = {
+  args: { example: 'mixed' },
 };
 
 export const LargeChecklistPagination: Story = {

@@ -11536,7 +11536,7 @@
   "library_progress_episode_page_failed": "{number} ページ目を読み込めませんでした。",
   "library_progress_episode_page_limit": "個別に選択してください。一度に変更できるのは{count}件までです。",
   "library_progress_episode_page_revert": "ページの一括選択を取り消す（{count}件）",
-  "library_progress_episode_page_select": "このページの未記録の話を選択（{count}件）",
+  "library_progress_episode_page_select": "このページの未記録エピソードを選択（{count}件）",
   "library_progress_episode_page_totals": "完了にする：{add}件 · 外す：{remove}件",
   "library_progress_episode_page_undo": "変更を元に戻す",
   "library_progress_episode_page_undo_all": "すべての変更を元に戻す",
