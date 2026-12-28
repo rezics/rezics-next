@@ -9,6 +9,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowUpRight, Paperclip, Unlink, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from './common';
+import { SavedTabs } from './SavedTabs';
 import { describeLink, errorText, useLibrary, type Item } from './library';
 import {
   hasNoteContent,
@@ -72,11 +73,12 @@ export function NoteTab({ id }: { id: string }) {
   const [draft, edit] = useState<Draft>();
   const [pending, setPending] = useState(false);
   const [failure, report] = useState('');
-  const [dialog, show] = useState<'add' | 'discard'>();
+  const [dialog, show] = useState<'add' | 'discard' | 'find'>();
   const space = library?.spaces.find((s) =>
     draft ? s.id === draft.spaceId : s.notes?.some((note) => note.id === noteId),
   );
   const active = library?.spaces.find((s) => s.id === library.current);
+  const canFind = space && space.id === active?.id && !!space.layouts?.length && !pending;
   const current = space?.notes?.find((note) => note.id === noteId);
   const note = draft?.value ?? current;
   const stale = draft && current?.updated !== draft.original.updated;
@@ -135,7 +137,13 @@ export function NoteTab({ id }: { id: string }) {
     <main
       className="work"
       onKeyDown={(event) => {
-        if (dialog || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return;
+        if (dialog || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return;
+        if (canFind && event.shiftKey && event.key.toLowerCase() === 'f') {
+          event.preventDefault();
+          show('find');
+          return;
+        }
+        if (event.key.toLowerCase() !== 's') return;
         event.preventDefault();
         if (!stale) void save();
       }}
@@ -239,6 +247,17 @@ export function NoteTab({ id }: { id: string }) {
                 </Button>
               )}
             </div>
+            {canFind && (
+              <Button
+                className="ui-control mb-2"
+                variant="outline"
+                aria-keyshortcuts="Control+Shift+F Meta+Shift+F"
+                title="Find saved tabs (Ctrl or Command + Shift + F)"
+                onClick={() => show('find')}
+              >
+                Find saved tabs
+              </Button>
+            )}
             {!note.references.length && (
               <p>
                 {available.length
@@ -294,6 +313,9 @@ export function NoteTab({ id }: { id: string }) {
               })}
             </ul>
           </section>
+          {dialog === 'find' && space && active?.id === space.id && (
+            <SavedTabs space={space} close={() => show(undefined)} />
+          )}
           {dialog === 'add' && (
             <AddReferences
               items={available}
