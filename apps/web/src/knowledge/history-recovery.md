@@ -24,6 +24,9 @@ Keep it somewhere private and delete it after checking the recovered save.
 * Keep a page with an uncertain save open when possible. Downloading the
   changes leaves the original retry available. Only that retry uses the
   original command. The file carries no operation, receipt or session.
+* For a [protected memo draft](writing.md#add-to-a-saved-note), the changes file also
+  carries `requireUnshared: true`. Applying any selected changes retains that restriction.
+  Saving still requires fresh destination review. The file cannot grant access.
 * Return to the same account, notebook and note with no unsaved edits.
   Open **Draft recovery** and choose your own file. The editor checks the
   base revision ID and digest. A later version requires history and comparison

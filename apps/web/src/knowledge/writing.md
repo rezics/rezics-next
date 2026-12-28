@@ -315,12 +315,12 @@ confirmation. Cancel discards the selection. A changed or missing source needs a
 For **Add to end of draft**, check the size of the combined snapshot. Submit only the new blocks
 through the shared editor's `appendBlocksRef` against the reviewed body. The mounted editor owns
 the insertion and undo. Keep the title, intervening edits, references, selection and placement.
-Only new owner notes before their first save offer this action. A pending editor, unconfirmed
+A pending editor, unconfirmed
 destination or unresolved save blocks insertion. Keep the blank start and
 [repeat passage flow](../../../../docs/research/product-visits/assemble.md) independent of a
 [first append to existing writing](../../../../docs/research/product-visits/firstpassage.md).
 
-That first append also requires owner metadata access. Before inserting, recheck notebook ID,
+The first append to a new note also requires owner metadata access. Before inserting, recheck notebook ID,
 title, Subject and current unshared state. With outline access, check the parent and structure
 revision again against one page. The source must still match after this read. A failed check
 leaves the original draft and save conditions alone. After a successful editor transaction,
@@ -348,9 +348,34 @@ A list of collaborators can go stale without any structure change. Only the nati
 check for grants at commit. A shared notebook blocks this save and leaves the editable draft in
 place. An unknown outcome retries the same guarded command and key. A receipt confirms the
 audience at insertion only. Anyone subsequently granted notebook access may read the saved note.
-Ordinary new notes and later revisions follow the existing [collaboration rules](../../../../docs/knowledge/access.md).
+Ordinary new notes and unguarded revisions follow the existing [collaboration rules](../../../../docs/knowledge/access.md).
 [Mounted examples](../stories/content/knowledge/knowledge-memo-insert.stories.tsx) include
 duplicate copies, a changed or deleted source, an intervening grant and a lost response.
+
+### Add to a saved note
+
+In a personal Blocks document, choose **Add a memo passage** beside **Save revision**.
+Select the exact range in the saved memo. Check the words, notebook, saved page and any
+edited title. **Add to end of draft** leaves earlier edits, references and the memo alone.
+The [reader](memo-source.ts) needs current memo list and read access, private document
+read, revise and owner metadata admission. Search remains separate. A collaboration
+editor cannot start this transfer. [Why the second occurrence matters](../../../../docs/research/product-visits/appendmemo.md)
+
+Before appending, read the notebook metadata and the exact private head once each.
+Check the notebook, title, Subject, placement, structure revision, document revision
+and digest. Refuse an installed grant. Check the active memo again and append through
+the mounted editor only if the reviewed draft is still current. Undo removes that
+edit. Redo can restore it, so the private save condition stays with the visit.
+
+**Save revision** and the editor shortcut now open the same
+[destination review](revision-destination.tsx). Check the current page and proposed title.
+Only confirmation sends the [guarded revision](../../../../docs/knowledge/access.md#revise-in-an-unshared-notebook).
+If another session shares the notebook after review, keep the draft. Resolve access before
+trying again. For a changed destination or head, reread and review the saved version
+before another save. An uncertain reply keeps the frozen request and key for exact retry.
+Later saves in this visit still require review, including after a memo-based first save,
+a conflict or a [recovery file](history-recovery.md#keep-unsaved-writing). A new visit to
+a saved note starts ordinary editing. Sharing later can expose the saved passage.
 
 ### Write from Connect
 

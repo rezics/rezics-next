@@ -335,6 +335,26 @@ test('a grant between receipt lookup and insertion blocks a private note but pre
       ({ statement }) => statement.includes('FROM content.knowledge_notebook') && statement.includes('FOR UPDATE'),
     );
     if (!lock) throw new Error('Missing notebook lock');
+    const revise = `/v1/knowledge/documents/${saved.body.documentId}/revisions:revise`;
+    const metadata = await request('GET', `/v1/accounts/${owner.actor.accountId}${base}`, owner.bearer, 200);
+    const unsharedDestination = {
+      notebookId: notebook.notebookId,
+      metadataRevisionId: metadata.body.metadataRevisionId,
+      placementId: saved.body.placementId,
+      structureRevisionId: saved.body.structureRevisionId,
+    };
+    const revision = {
+      ...documentInput(first.title),
+      body: fromPlainText('First idea with a passage'),
+      expectedHeadRevisionId: saved.body.revisionId,
+      unsharedDestination,
+    };
+    await request('POST', revise, owner.bearer, 412, {
+      ...revision,
+      unsharedDestination: { ...unsharedDestination, structureRevisionId: notebook.structureRevisionId },
+    });
+    const revisionKey = crypto.randomUUID();
+    const revised = await request('POST', revise, owner.bearer, 200, revision, revisionKey);
     const next = {
       ...guarded,
       ...documentInput('Second idea'),
@@ -357,6 +377,16 @@ test('a grant between receipt lookup and insertion blocks a private note but pre
     expect(await pending).toMatchObject({
       status: 412,
       value: { code: 'precondition_failed', reason: 'notebook_shared', effect_status: 'not_applied' },
+    });
+    // A later grant cannot erase the first receipt or admit a new guarded revision.
+    expect((await request('POST', revise, owner.bearer, 200, revision, revisionKey)).body).toEqual(revised.body);
+    const subsequent = { ...revision, expectedHeadRevisionId: revised.body.revisionId };
+    const blocked = await request('POST', revise, owner.bearer, 412, subsequent);
+    expect(blocked.body).toMatchObject({ reason: 'notebook_shared', effect_status: 'not_applied' });
+    await request('PATCH', `/v1${base}/collaboration/documents/${saved.body.documentId}`, peer.bearer, 400, subsequent);
+    await request('POST', revise, owner.bearer, 200, {
+      ...documentInput(first.title),
+      expectedHeadRevisionId: revised.body.revisionId,
     });
     const outline = await request('GET', `/v1${base}/collaboration/outline`, peer.bearer, 200);
     expect(outline.body).toMatchObject({
