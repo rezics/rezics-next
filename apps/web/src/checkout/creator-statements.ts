@@ -5,8 +5,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { freshPrivateRequest } from './private-read';
+import { freshPrivateRequest, prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { locales } from '../paraglide/runtime.js';
 import { UUID } from './price';
 

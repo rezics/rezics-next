@@ -1,11 +1,10 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
-import { freshPrivateRequest } from '../checkout/private-read';
 import { creatorSaleEditionReader } from '../content-editions/sale-review';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { freshPrivateRequest, prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { readSessionIdentity } from '../session/state';
 import {
   creatorOffersInput,

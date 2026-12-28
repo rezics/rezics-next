@@ -1,7 +1,7 @@
 import { isPlatformClosedError, type KernelClient } from '@rezics/client';
 import { MediaProblem } from '../media/kernel';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { freshPrivateRequest, prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import {
   readFollowRecord,
   validFollowInput,
@@ -31,7 +31,7 @@ export async function loadCurrentFollowState(
   let subject: string | null = null;
   try {
     // A reused Request's old WeakMap entries must not impersonate this preparation.
-    const current = new Request(request);
+    const current = freshPrivateRequest(request);
     if (await prepareSession(current, sessionEnv)) return { subject, targetId, edge: { state: 'signed-out' } };
     const authorization = viewerCredential(current);
     subject = sessionSubject(current) ?? null;

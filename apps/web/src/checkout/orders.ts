@@ -6,8 +6,7 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { freshPrivateRequest } from './private-read';
+import { freshPrivateRequest, prepareSession, sessionSubject, viewerCredential } from '../session/request';
 
 export const ORDER_HISTORY_PAGE_SIZE = 20;
 

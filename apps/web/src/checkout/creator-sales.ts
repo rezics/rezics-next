@@ -7,10 +7,9 @@ import * as v from 'valibot';
 import { kernelClient } from '../kernel/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
-import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { freshPrivateRequest, prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { isSessionUnavailableError } from '../session/unavailable';
 import { recordedMoneyUnit, recordedTaxBehavior } from './money-schema';
-import { freshPrivateRequest } from './private-read';
 import { UUID } from './price';
 
 export const CREATOR_SALES_PAGE_SIZE = 20;
