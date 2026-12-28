@@ -27,7 +27,7 @@ export function sameReviewedSave(head: KnowledgePrivateHead, other: KnowledgeHis
 }
 
 // Compare the whole normalized block, including its identity, type and attributes.
-function finalText(block: DocumentNode, current: DocumentNode | undefined) {
+function unchangedText(block: DocumentNode, current: DocumentNode | undefined) {
   if (block.type !== 'paragraph' && block.type !== 'heading') return;
   const part = block.content?.[0];
   if (block.content?.length !== 1 || part?.type !== 'text' || part.marks?.length || !part.text?.trim()) return;
@@ -40,8 +40,8 @@ export function parallelWriting(base: KnowledgePrivateHead, draft: ParallelDraft
     if (!sameMetadata(base, draft) || base.body.profile !== current.body.profile) return null;
     const original = { ...base, body: normalizeDocument(base.body) };
     const local = { ...draft, body: normalizeDocument(draft.body) };
-    const { file } = captureWriting(original, local);
-    if (!file) return null;
+    const { file, partial } = captureWriting(original, local);
+    if (!file || partial) return null;
 
     // Prove that replay on the original reconstructs the entire visible draft, including order and marks.
     const all = new Set(file.edits.map(([id]) => id));
@@ -50,41 +50,47 @@ export function parallelWriting(base: KnowledgePrivateHead, draft: ParallelDraft
       return null;
 
     const linked = new Set([...(base.references ?? []), ...(current.references ?? [])].map((ref) => ref.sourceBlockId));
-    const before = new Map(original.body.doc.content!.map((node) => [node.attrs?.id, node]));
-    const rows = reviewWriting(file, original, current).map((row) => ({
+    const blocks = original.body.doc.content!;
+    const before = new Map(blocks.map((node) => [node.attrs?.id, node]));
+    const changes = reviewWriting(file, original, current).map((row) => ({
       ...row,
       previous: row.id ? (before.get(row.id)?.content?.[0]?.text ?? '') : base.title,
     }));
-    if (rows.some((row) => !row.available || linked.has(row.id))) return null;
-
+    const rows = changes.filter((row) => !row.insert);
     const additions = file.edits.filter(([, , after]) => after !== undefined);
     const first = additions[0];
+    let following: string | undefined;
     if (first) {
-      // Exact replay above rules out local moves and omissions. Only one contiguous
-      // group may follow the original last block, which must still end the save.
-      const tail = original.body.doc.content!.at(-1)!;
+      // Replay proves the local order. Resolve a single gap from the original IDs,
+      // then check both edges at the left block's position in the current save.
       const anchor = first[2];
-      if (
-        !anchor ||
-        anchor !== tail.attrs?.id ||
-        linked.has(anchor) ||
-        additions.some(([, , after]) => after !== anchor)
-      )
-        return null;
-      const saved = finalText(tail, normalizeDocument(current.body).doc.content!.at(-1));
-      if (!saved || all.has(anchor)) return 'unsafe-end' as const;
+      if (!anchor || linked.has(anchor) || additions.some(([, , after]) => after !== anchor)) return null;
+      const index = blocks.findIndex((block) => block.attrs?.id === anchor);
+      const left = blocks[index]!;
+      const right = blocks[index + 1];
+      const group = changes.find((row) => row.insert)!;
+      const position = group.position;
+      const now = normalizeDocument(current.body).doc.content!;
+      const saved = position ? unchangedText(left, now[position - 1]) : undefined;
+      if (right) {
+        const id = String(right.attrs?.id);
+        if (linked.has(id)) return null;
+        following = position ? unchangedText(right, now[position]) : undefined;
+        if (!saved || !following || all.has(anchor) || all.has(id)) return 'unsafe-gap' as const;
+      } else if (!saved || all.has(anchor) || position !== now.length) return 'unsafe-end' as const;
       const text = additions.map(([, line]) => line).join('\n');
       if (!text.trim()) return null;
 
-      // Show the entire addition once, even across review pages. Verify that it
-      // fits and that none of its IDs collide with nested nodes in the newer save.
+      // Keep the group together even across pages. Parsing the result checks
+      // size, references and collisions with nested IDs in the newer save.
       if (!applyWriting(file, current, new Set(additions.map(([id]) => id)))) return null;
-      const group = rows.splice(rows.length - additions.length)[0]!;
       rows.unshift({ ...group, saved, text });
     }
+    if (changes.some((row) => !row.available || linked.has(row.id))) return null;
 
     return {
       rows,
+      following,
       combine(selected: Set<string>) {
         const ids = new Set(selected);
         if (first) {

@@ -238,7 +238,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
       }),
     },
   };
-  if (scenario === 'ParallelEdits' || scenario === 'ParallelRace' || scenario === 'ParallelLoss' || scenario === 'ParallelRetry' ||
+  if (scenario === 'ParallelEdits' || scenario === 'ParallelInterval' || scenario === 'ParallelRace' || scenario === 'ParallelLoss' || scenario === 'ParallelRetry' ||
     scenario === 'ParallelEnd' || scenario === 'ParallelTail' || scenario === 'ParallelCompeting' || scenario === 'OwnerTabs')
     return parallelFixture(fixture, original, scenario);
   if (scenario === 'MarkedWriting' || scenario === 'MarkedLater' || scenario === 'MarkedRace' || scenario === 'MarkedDrift')
@@ -614,6 +614,7 @@ export const DraftFile: Story = { args: { scenario: 'DraftFile' } };
 export const LaterDraft: Story = { args: { scenario: 'LaterDraft' } };
 export const DraftRace: Story = { args: { scenario: 'DraftRace' } };
 
+export const ParallelInterval: Story = { args: { scenario: 'ParallelInterval' } };
 export const ParallelEdits: Story = { args: { scenario: 'ParallelEdits' } };
 export const ParallelRace: Story = { args: { scenario: 'ParallelRace' } };
 export const ParallelLoss: Story = { args: { scenario: 'ParallelLoss' } };

@@ -50,7 +50,7 @@ export function ParallelReview(props: ReviewProps) {
 function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { cancel: () => void }) {
   const options = { locale: locale as never };
   const review = useMemo(() => parallelWriting(base, draft, saved), [base, draft, saved]);
-  const plan = review === 'unsafe-end' ? null : review;
+  const plan = typeof review === 'string' ? null : review;
   const [selected, setSelected] = useState(
     () => new Set(plan?.rows.filter((row) => !row.conflict && !row.same).map((row) => row.id)),
   );
@@ -71,6 +71,7 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
   }, [offset]);
 
   if (review === 'unsafe-end') return <p role="alert">{m.knowledge_parallel_end_changed({}, options)}</p>;
+  if (review === 'unsafe-gap') return <p role="alert">{m.knowledge_parallel_gap_changed({}, options)}</p>;
   if (!plan) return <p role="alert">{m.knowledge_parallel_unsupported({}, options)}</p>;
   const peers = [base.revisionId, saved.revisionId];
   const pageSize = 4;
@@ -98,6 +99,7 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
       </h3>
       <div className="divide-y border-y">
         {rows.slice(offset, offset + pageSize).map((row) => {
+          const following = row.insert && plan.following;
           const name = row.id
             ? m.noterescue_block({ position: row.position! }, options)
             : m.knowledge_private_document_title({}, options);
@@ -120,9 +122,11 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
                       setState('idle');
                     }}
                   />
-                  {row.insert
-                    ? m.knowledge_parallel_append({ position: row.position! }, options)
-                    : m.knowledge_parallel_use({ name }, options)}
+                  {following
+                    ? m.knowledge_parallel_between({ left: row.position!, right: row.position! + 1 }, options)
+                    : row.insert
+                      ? m.knowledge_parallel_append({ position: row.position! }, options)
+                      : m.knowledge_parallel_use({ name }, options)}
                 </label>
               )}
               {row.conflict && <p className="font-medium">{m.knowledge_parallel_both({}, options)}</p>}
@@ -135,19 +139,41 @@ function Choices({ base, draft, saved, locale, apply, cancel }: ReviewProps & { 
                 {!row.same && (
                   <div>
                     <dt className="text-muted-foreground">
-                      {row.insert ? m.knowledge_parallel_last({}, options) : m.revisiondesk_current({}, options)}
+                      {following
+                        ? name
+                        : row.insert
+                          ? m.knowledge_parallel_last({}, options)
+                          : m.revisiondesk_current({}, options)}
                     </dt>
                     <dd dir="auto" className="text-base whitespace-pre-wrap">
                       {row.saved || '—'}
                     </dd>
                   </div>
                 )}
-                <div>
+                <div
+                  className={
+                    following
+                      ? selected.has(row.id)
+                        ? 'border-s-2 border-primary bg-muted/50 px-3 py-2'
+                        : 'border-s-2 px-3 py-2 text-muted-foreground line-through'
+                      : undefined
+                  }
+                >
                   <dt className="text-muted-foreground">{m.knowledge_private_your_draft({}, options)}</dt>
                   <dd dir="auto" className="text-base whitespace-pre-wrap">
                     {row.text || '—'}
                   </dd>
                 </div>
+                {following && (
+                  <div>
+                    <dt className="text-muted-foreground">
+                      {m.noterescue_block({ position: row.position! + 1 }, options)}
+                    </dt>
+                    <dd dir="auto" className="text-base whitespace-pre-wrap">
+                      {following}
+                    </dd>
+                  </div>
+                )}
               </dl>
             </div>
           );
