@@ -142,7 +142,7 @@ export function WeekPassages({
                     select(next);
                   }}
                 />
-                <span className="text-muted-foreground tabular-nums">{i + 1}.</span>
+                <span className="shrink-0 text-muted-foreground tabular-nums">{i + 1}.</span>
                 <bdi className="min-w-0 whitespace-pre-wrap">{text}</bdi>
               </label>
             </li>
