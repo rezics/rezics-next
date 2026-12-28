@@ -3,9 +3,13 @@ import { ArrowDown, ArrowLeft } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Check } from '../controls';
 import { ExportPreview } from './export';
-import { excerpt, location, savedText, highlightMarkdown } from './highlights';
+import { excerpt, location, savedText, highlightMarkdown, type Highlight } from './highlights';
 import type { SavedClip } from './saved';
 import { useCapture, type CaptureServices } from './services';
+
+function sameMark(mark: Highlight, other?: Highlight) {
+  return other && mark.start === other.start && mark.end === other.end && mark.note === other.note;
+}
 
 // The same address and words can belong to several captures. Only a newer
 // revision of this exact saved text can be adopted after a conflict.
@@ -22,6 +26,7 @@ async function readCopy(
       copy.mode !== item.mode ||
       copy.url !== item.url ||
       savedText(copy) !== savedText(item) ||
+      !Number.isSafeInteger(copy.revision) ||
       copy.revision < item.revision
     )
       return 'replaced';
@@ -32,11 +37,9 @@ async function readCopy(
         copy.site !== item.site ||
         copy.published !== item.published ||
         copy.subjectId !== item.subjectId ||
+        copy.note !== item.note ||
         copy.highlights?.length !== item.highlights?.length ||
-        item.highlights?.some((mark, index) => {
-          const other = copy.highlights?.[index];
-          return !other || other.start !== mark.start || other.end !== mark.end || other.note !== mark.note;
-        }))
+        item.highlights?.some((mark, index) => !sameMark(mark, copy.highlights?.[index])))
     )
       return 'replaced';
     return copy;
@@ -71,6 +74,7 @@ export function HighlightCopy({
 }) {
   const { readSelection } = useCapture();
   const [state, setState] = useState<'checking' | 'ready' | 'updated' | keyof typeof problems>('checking');
+  const [dropped, setDropped] = useState<string[]>([]);
   const [loading, load] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const output = useRef<HTMLDivElement>(null);
@@ -112,13 +116,13 @@ export function HighlightCopy({
     load(false);
     if (typeof copy === 'string') return setState(copy);
     const kept = new Map<number, boolean>();
+    const removed: string[] = [];
     for (const mark of marks) {
-      if (
-        chosen.has(mark.start) &&
-        copy.highlights?.some((next) => next.start === mark.start && next.end === mark.end && next.note === mark.note)
-      )
-        kept.set(mark.start, false);
+      if (!chosen.has(mark.start)) continue;
+      if (copy.highlights?.some((next) => sameMark(mark, next))) kept.set(mark.start, false);
+      else removed.push(location(parts, mark.start).label);
     }
+    setDropped(removed);
     choose(kept);
     refresh(copy);
     setState('updated');
@@ -134,7 +138,7 @@ export function HighlightCopy({
           if (event.key === 'Escape') exit();
         }}
       >
-        <Button size="sm" variant="ghost" className="ui-control-sm" onClick={exit}>
+        <Button autoFocus size="sm" variant="ghost" className="ui-control-sm" onClick={exit}>
           <ArrowLeft aria-hidden /> {problem ? backLabel : 'Back to reading'}
         </Button>
         <h1 ref={heading} tabIndex={-1}>
@@ -202,9 +206,11 @@ export function HighlightCopy({
           Copy highlights
         </h1>
         {state === 'updated' && (
-          <p className="notice" role="status">
-            Only unchanged highlights stay selected. Choose the URL and private notes again.
-          </p>
+          <div className="notice my-2" role="status">
+            {dropped.length === 1 && <p>{dropped[0]} changed or was removed.</p>}
+            {dropped.length > 1 && <p>{dropped.length} selections changed or were removed.</p>}
+            <p>Only unchanged highlights stay selected. Choose the URL and private notes again.</p>
+          </div>
         )}
         <strong dir="auto">{item.title}</strong>
         <p>Choose the words and private notes to include with the citation. Check for links in the text.</p>
