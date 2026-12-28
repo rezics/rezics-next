@@ -1,3 +1,4 @@
+import { useShoppingChoice } from './recipe-shopping-departure';
 import { useRef, useState } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -132,6 +133,7 @@ export function CombineReview({ dishes, locale, apply, cancel, units }: ReviewPr
   const o = { locale: locale as never };
   const [selected, setSelected] = useState(new Set<ShoppingLine>());
   const step = useRef<HTMLHeadingElement>(null);
+  useShoppingChoice(selected.size > 0);
   const [review, setReview] = useState(false);
   const members = dishes.flatMap((item) => item.lines.filter((row) => selected.has(row)).map((row) => ({ item, row })));
   const unit = members.length ? exactUnit(members[0]!.row) : undefined;
@@ -222,6 +224,7 @@ export function CombineReview({ dishes, locale, apply, cancel, units }: ReviewPr
 export function ServingReview({ dishes, locale, dish, apply, cancel }: ReviewProps & { dish: Dish }) {
   const o = { locale: locale as never };
   const [count, setCount] = useState(dish.servings!);
+  useShoppingChoice(count !== dish.servings);
   const valid = validServings(count);
   const updated = valid ? changeServingCount(dishes, dish, count) : [];
   const current = updated[dishes.indexOf(dish)];

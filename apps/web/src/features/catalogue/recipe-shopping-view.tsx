@@ -14,6 +14,7 @@ import {
   type ShoppingLine,
   type Dish,
 } from './recipe-shopping';
+import { useShoppingChoice } from './recipe-shopping-departure';
 import type { ShoppingImport } from './recipe-shopping-import';
 import { ShoppingImportReview } from './recipe-shopping-import-review';
 import { includeOmitted, omittedIngredients } from './recipe-shopping-omissions';
@@ -70,7 +71,7 @@ export function RecipeShopping({
   input: VersionInput;
   active: Side | undefined;
   dishes: Dish[];
-  change: (items: Dish[]) => void;
+  change: (items: Dish[], restored?: boolean) => void;
   back: () => void;
 }) {
   const { locale } = input;
@@ -86,6 +87,8 @@ export function RecipeShopping({
   const [chosen, setChosen] = useState(
     () => new Set(current.lines.filter((row) => row.name).map((row) => row.statement)),
   );
+  const choosing = picking && choices.some((row) => !!row.name && chosen.has(row.statement) !== !saved);
+  useShoppingChoice(choosing);
   const addButton = useRef<HTMLButtonElement>(null);
   const added = useRef<string | null>(null);
   const [editing, setEditing] = useState<Dish | 'combine'>();
@@ -163,9 +166,9 @@ export function RecipeShopping({
     setNotice('');
     focusHeading();
   }
-  function showList(items: Dish[]) {
+  function showList(items: Dish[], restored = false) {
     edit();
-    change(items);
+    change(items, restored);
     setPicking(!items.length);
     if (!items.length) setChosen(new Set(current.lines.filter((row) => row.name).map((row) => row.statement)));
     setRemaining(false);
@@ -187,10 +190,10 @@ export function RecipeShopping({
     setNotice(message);
     requestAnimationFrame(() => error.current?.focus());
   }
-  function accept(result: ReturnType<typeof combineShopping>) {
+  function accept(result: ReturnType<typeof combineShopping>, restored = false) {
     if (result === 'limit') fail(m.recipe_shop_limit({}, o));
     else if ('duplicate' in result) fail(dishLabel(result.duplicate, locale) + ' · ' + m.recipe_shop_duplicate({}, o));
-    else showList(result);
+    else showList(result, restored);
   }
   function replace(items: Dish[]) {
     accept(combineShopping([], items));
@@ -200,7 +203,7 @@ export function RecipeShopping({
     try {
       const incoming = await openShopping(file);
       if (latest.current !== dishes) fail(m.recipe_import_stale({}, o));
-      else if (!dishes.length) accept(combineShopping([], incoming));
+      else if (!dishes.length) accept(combineShopping([], incoming), true);
       else {
         setNotice('');
         setRemove(undefined);
@@ -258,7 +261,7 @@ export function RecipeShopping({
         <Button
           type="button"
           autoFocus
-          className={editing ? 'hidden' : 'ui-control'}
+          className={editing || choosing ? 'hidden' : 'ui-control'}
           variant="outline"
           disabled={opening}
           onClick={back}
@@ -295,7 +298,7 @@ export function RecipeShopping({
               type="button"
               className="ui-control"
               variant="outline"
-              disabled={opening}
+              disabled={opening || choosing}
               ref={opener}
               onClick={() => file.current?.click()}
             >
@@ -383,8 +386,20 @@ export function RecipeShopping({
                 >
                   {m.recipe_shop_add({ count: selected.length }, o)}
                 </Button>
-                {!!dishes.length && (
-                  <Button type="button" className="ui-control" variant="ghost" onClick={cancelSelection}>
+                {(!!dishes.length || choosing) && (
+                  <Button
+                    type="button"
+                    className="ui-control"
+                    variant="ghost"
+                    onClick={
+                      dishes.length
+                        ? cancelSelection
+                        : () => {
+                            beginSelection();
+                            requestAnimationFrame(() => opener.current?.focus());
+                          }
+                    }
+                  >
                     {m.action_cancel({}, o)}
                   </Button>
                 )}
