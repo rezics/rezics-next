@@ -517,7 +517,7 @@ function Results({
         query={query}
         labels={labels}
         locale={locale}
-        origin={origin}
+        origin={discussion?.start === 'sign-in' ? sharedManagedHref(place, query) : origin}
         current={current}
         replies={replies}
       />

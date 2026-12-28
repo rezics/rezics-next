@@ -176,7 +176,10 @@ export const EditionQuestions: Story = {
   render: render(editionQuestions, 'edition', participationAccountId, 'empty'),
 };
 const glossary = { ...editionQuestions, query: 'glossary' };
-export const GuestGlossary: Story = { parameters: publicDirectory, render: render(glossary, 'edition', null) };
+export const GuestEditionQuestions: Story = {
+  parameters: publicDirectory,
+  render: render(editionQuestions, 'edition', null),
+};
 export const ReadOnlyGlossary: Story = {
   render: render(glossary, 'edition', participationAccountId, 'empty', 'read-only'),
 };
