@@ -83,6 +83,8 @@ export function restoreCatalogueLink(guide: HTMLElement | null, filter?: (query:
   if (!link || !guide.contains(link)) return;
   if (saved.query) filter?.(saved.query);
   if (link.closest('[hidden]')) return;
+  const task = link.closest<HTMLDetailsElement>('details[data-journey]');
+  if (task) task.open = true;
   link.focus({ preventScroll: true });
   link.scrollIntoView({ block: 'center' });
 }

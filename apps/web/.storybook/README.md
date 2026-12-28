@@ -126,8 +126,8 @@ the current toolbar choices into the composed story. Back returns through the vi
 
 Expand **Journeys** for a topic or open [All journeys](https://storybook.rezics.com/?path=/docs/journeys--docs)
 from the Web row in Overview. Filter all tasks there or narrow the list inside a topic. Search for
-`time loop`, `標籤投票` or a story ID. A match keeps the steps together. Each link starts a fresh visit.
-Use Back to return to the filtered task.
+`time loop`, `標籤投票`, a story ID or a pasted Storybook link. Open a task to see its steps.
+Each step starts a fresh visit. Back restores the filter, opens the task and focuses that step.
 
 For a task that depends on a [capacity boundary](../../../docs/development/feature-design.md#research-and-capacity),
 fill in `capacity` once on its topic entry. The **Large collections** guide and `bun run guide capacity`

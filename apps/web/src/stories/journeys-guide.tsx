@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
   findJourneys,
-  inJourneyTopic,
   journeyPath,
   journeys,
   journeyTopics,
@@ -16,7 +15,7 @@ export function JourneyGuide({ topic }: { topic?: JourneyTopic }) {
   const [query, setQuery] = useState(catalogueQuery);
   const current = journeyTopics.find(({ id }) => id === topic);
   const terms = query.trim().split(/\s+/).filter(Boolean);
-  const results = findJourneys(terms).filter((item) => inJourneyTopic(item, topic));
+  const results = findJourneys(terms, topic);
 
   useLayoutEffect(() => restoreCatalogueLink(guide.current), []);
 
@@ -39,10 +38,10 @@ export function JourneyGuide({ topic }: { topic?: JourneyTopic }) {
         label="Filter journeys"
         placeholder={
           topic === 'capacity'
-            ? 'Try ratings, tags, messages or a story ID'
+            ? 'Try ratings, tags or a story link'
             : current
-              ? 'Filter this topic by task or story ID'
-              : 'Filter by task, topic or story ID'
+              ? 'Filter by task, story ID or link'
+              : 'Try a task, topic, story ID or link'
         }
         query={query}
         count={terms.length ? results.length : undefined}
@@ -59,9 +58,11 @@ export function JourneyGuide({ topic }: { topic?: JourneyTopic }) {
         </nav>
       ) : (
         <nav data-catalogue-links="" className="catalogue-journeys" aria-label="Reader tasks">
-          {results.map(({ title, task, steps, capacity }) => (
-            <div key={title} data-journey={title}>
-              <h2>{title}</h2>
+          {results.map(({ title, task, steps, capacity }, index) => (
+            <details key={title} data-journey={title} open={index === 0 || results.length <= 3}>
+              <summary>
+                <h2>{title}</h2>
+              </summary>
               {topic === 'capacity' && <p>{capacity}</p>}
               <p>{task}</p>
               <ol>
@@ -73,7 +74,7 @@ export function JourneyGuide({ topic }: { topic?: JourneyTopic }) {
                   </li>
                 ))}
               </ol>
-            </div>
+            </details>
           ))}
         </nav>
       )}

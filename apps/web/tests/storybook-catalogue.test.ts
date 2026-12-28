@@ -393,7 +393,7 @@ describe('Storybook catalogue', () => {
       await docs.getByRole('heading', { name: 'Assess a tag' }).waitFor();
       const search = docs.getByRole('searchbox', { name: 'Filter journeys' });
       const id = 'pages-work-tag-reading--time-loop-vote';
-      await search.fill(id);
+      await search.fill('https://storybook.rezics.com/?path=/story/' + id + '&globals=locale:zh-Hans');
       const steps = docs.getByRole('navigation', { name: 'Reader tasks' }).getByRole('link');
       expect(await steps.count()).toBe(3);
       await docs.getByRole('link', { name: 'All journeys' }).press('Enter');
@@ -407,6 +407,17 @@ describe('Storybook catalogue', () => {
       await vote.waitFor();
       expect(await search.inputValue()).toBe('標籤投票');
       expect(await vote.evaluate((link) => link === link.ownerDocument.activeElement)).toBe(true);
+
+      // The public-links example belongs to two tasks. Return to the one that was opened.
+      await search.fill('lists');
+      const saved = docs.locator('[data-journey="Check which saved links are public"]');
+      await saved.locator('summary').press('Enter');
+      const publicLinks = saved.getByRole('link', { name: 'View the public links' });
+      await publicLinks.press('Enter');
+      await page.waitForURL((url) => url.searchParams.get('path') === '/story/pages-library-saved-links--shared-links');
+      await page.goBack();
+      await publicLinks.waitFor();
+      expect(await publicLinks.evaluate((link) => link === link.ownerDocument.activeElement)).toBe(true);
     });
   }, 120_000);
 

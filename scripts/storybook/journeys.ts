@@ -58,6 +58,7 @@ export function journeyPath(topic?: JourneyTopic) {
 type Journey = {
   topic: Exclude<JourneyTopic, 'capacity'>;
   capacity?: string;
+  leadInCapacity?: true;
   title: string;
   terms: string[];
   task: string;
@@ -82,6 +83,7 @@ export const journeys: Journey[] = [
     topic: 'ratings',
     title: 'Find a community’s rating question',
     capacity: 'Search 10,000 communities and 10,000 questions without opening either full list.',
+    leadInCapacity: true,
     terms: [
       'advanced ratings',
       '复杂评分',
@@ -158,6 +160,27 @@ export const journeys: Journey[] = [
   },
   {
     topic: 'ratings',
+    title: 'Choose where to publish a review',
+    capacity: 'A joined community can be on page 500. An empty page can still have a next page.',
+    terms: [
+      'destination',
+      'joined communities',
+      'r/',
+      '发布社区',
+      '发布位置',
+      '已加入的社区',
+      '發佈位置',
+      '已加入的社群',
+    ],
+    task: 'Look up r/red-chamber-readers. Choose the reading circle, check who can see your review, then stay with your draft.',
+    steps: [
+      { label: 'Browse joined communities', story: 'book-works-review-composer--previous-realm-page' },
+      { label: 'Check a known address', story: 'book-works-review-composer--known-joined-realm' },
+      { label: 'Keep an unfinished review', story: 'book-works-review-composer--change-destination' },
+    ],
+  },
+  {
+    topic: 'ratings',
     title: 'Update a rating in a review',
     capacity: 'Find a later answer without replacing the citations already in the draft.',
     terms: ['citations', 'edit', '书评引用', '评分来源', '修改评分', '書評引用', '評分來源', '修改評分'],
@@ -182,6 +205,27 @@ export const journeys: Journey[] = [
   },
   {
     topic: 'ratings',
+    title: 'Find reviews by theme',
+    capacity: 'A review can match a theme outside the six leading counts and the first eight search results.',
+    terms: [
+      'themes',
+      'review filters',
+      'Memory',
+      '评论主题',
+      '书评标签',
+      '按标签筛选',
+      '評論主題',
+      '書評標籤',
+      '按標籤篩選',
+    ],
+    task: 'Search all matches for Memory. Choose the ninth result, ending in 2039. Open the review and go back. Clearing Memory should keep the Character development question.',
+    steps: [
+      { label: 'Find a theme in Reviews', story: 'pages-community-review-rating-citations--find-review-theme' },
+      { label: 'See the author’s choices', story: 'pages-community-review-rating-citations--author-themes' },
+    ],
+  },
+  {
+    topic: 'ratings',
     title: 'Change the question used to filter reviews',
     capacity: 'An empty result keeps the community, question and place of publication.',
     terms: ['community', 'review filters', '评论展示', '評論展示', '按社群筛选', '按社群篩選', '同名问题', '同名問題'],
@@ -194,10 +238,22 @@ export const journeys: Journey[] = [
   {
     topic: 'ratings',
     title: 'Compare translation ratings',
-    terms: ['edition', 'scores', '翻译评分', '版本对比', '翻譯評分', '版本對比'],
+    capacity: 'Jump to r/tide-archive among 10,000 memberships. Browsing another page keeps both scores in view.',
+    terms: [
+      'edition',
+      'scores',
+      'rating source',
+      '评分来源',
+      '翻译评分',
+      '版本对比',
+      '評分來源',
+      '翻譯評分',
+      '版本對比',
+    ],
     task: 'Compare the wording scores for two editions. Which one has a review that cites the score of zero?',
     steps: [
       { label: 'Compare the editions', story: 'pages-library-edition-ratings--translation' },
+      { label: 'Find the source by address', story: 'pages-library-edition-ratings--known-rating-source' },
       { label: 'Read the hardback review', story: 'pages-library-edition-ratings--cited-reviews' },
       { label: 'Check the other edition', story: 'pages-library-edition-ratings--no-cited-reviews' },
     ],
@@ -522,7 +578,7 @@ export const journeys: Journey[] = [
     title: 'Choose the ninth tag named 猫',
     capacity: 'The eight suggestions are a shortcut. The selected entry keeps its own identifier.',
     terms: ['search', 'namesakes', 'filters', '复杂标签', '複雜標籤', '同名标签', '同名標籤', '标签搜索', '標籤搜尋'],
-    task: 'Open Length & tags and add a tag. Search for 猫, search all matches and require the entry ending in 000009 on page two. Reopen the filters and check the same identifier in tag details.',
+    task: 'In Length & tags, add a tag and search all matches for 猫. Check the eighth tag’s scheme and go back. Require the ninth tag in Settings on page two. Reopen the filters to verify its ID.',
     steps: [
       { label: 'Try a tag filter', story: 'discover-search-book-criteria--title-and-tags' },
       { label: 'Find 猫 on page two', story: 'discover-search-book-criteria--namesakes' },
@@ -708,16 +764,32 @@ export function inJourneyTopic(journey: Journey, topic?: JourneyTopic) {
   return !topic || journey.topic === topic;
 }
 
-export function findJourneys(words: string[]) {
-  if (!words.length) return journeys;
+function storyId(word: string) {
+  if (!word.includes('/')) return word;
+  try {
+    const url = new URL(word, 'https://storybook.rezics.com');
+    const path = url.searchParams.get('path') ?? url.pathname;
+    return path.startsWith('/story/') ? path.slice('/story/'.length) : (url.searchParams.get('id') ?? word);
+  } catch {
+    return word;
+  }
+}
+
+export function findJourneys(words: string[], scope?: JourneyTopic) {
+  const candidates = scope ? journeys.filter((item) => inJourneyTopic(item, scope)) : journeys;
   const query = words.join(' ').toLowerCase();
   const topic = journeyTopics.find(({ id, title }) => id === query || title.toLowerCase() === query);
-  if (topic) return journeys.filter((journey) => inJourneyTopic(journey, topic.id));
+  if (!words.length || topic || capacityTerms.includes(query)) {
+    const group = topic?.id ?? (query ? 'capacity' : scope);
+    const tasks = candidates.filter((item) => inJourneyTopic(item, group));
+    if (group === 'capacity') tasks.sort((a, b) => Number(!!b.leadInCapacity) - Number(!!a.leadInCapacity));
+    return tasks;
+  }
 
   // A folder name such as Ratings and Reviews can describe more than the reader's task.
-  const ids = words.filter((word) => word.includes('--'));
+  const ids = words.filter((word) => word.includes('--')).map(storyId);
   const text = words.filter((word) => !word.includes('--'));
-  const results = journeys.filter(({ topic, title, terms, task, steps, capacity }) => {
+  const results = candidates.filter(({ topic, title, terms, task, steps, capacity }) => {
     if (!ids.every((id) => steps.some(({ story }) => story.includes(id.toLowerCase())))) return false;
     const extra = capacity ? [...capacityTerms, 'large collections', capacity] : [];
     return matches([topic, title, ...terms, ...extra, task, ...steps.map(({ label }) => label)].join(' '), text);

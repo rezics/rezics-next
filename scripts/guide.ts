@@ -130,7 +130,7 @@ async function guide(query: string, path?: string, all = false) {
   const capacity = capacityTerms.includes(words[0]!.toLowerCase());
   if (capacity || words[0]?.toLowerCase() === 'journeys') {
     const origin = 'https://storybook.rezics.com/?path=';
-    const results = findJourneys(words.slice(1)).filter((journey) => !capacity || journey.capacity);
+    const results = findJourneys(words.slice(1), capacity ? 'capacity' : undefined);
     return {
       guide: origin + journeyPath(capacity ? 'capacity' : undefined),
       ...(capacity

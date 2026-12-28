@@ -43,7 +43,7 @@ manual phone/desktop and theme changes.
 For a complete reader task, expand **Journeys** in Web or search
 [All journeys](https://storybook.rezics.com/?path=/docs/journeys--docs) from Overview.
 Run `bun run guide journeys` for the same topics, tasks, ordered steps and links. Use a topic ID to
-open its guide, or search by task, Chinese terms or story ID. Each story starts with its own sample
+open its guide, or search by task, Chinese terms, story ID or a pasted link. Each story starts with its own sample
 data. Stay in one preview to follow a write through to its result. Back returns to the filtered task.
 
 [Large collections](https://storybook.rezics.com/?path=/docs/journeys-capacity--docs) collects the
@@ -57,6 +57,7 @@ bun run guide journeys 复杂评分
 bun run guide journeys review 表单
 bun run guide journeys 標籤投票
 bun run guide journeys pages-work-tag-reading--time-loop-vote
+bun run guide journeys 'https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--answer-narration&globals=locale:zh-Hans'
 bun run guide capacity
 bun run guide capacity ratings --path apps/web/src/features/pages/review-section.tsx
 ```
