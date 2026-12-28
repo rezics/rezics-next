@@ -551,7 +551,7 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
         const file = fields[i + 1]!;
         if (fields[i] === 'A') added.push(file);
         if (fields[i] === 'D') removed.push(file);
-        else if (/\.[cm]?[jt]sx?$/.test(file)) sources.push(file);
+        else if (file === MANIFEST_PATH || /\.[cm]?[jt]sx?$/.test(file)) sources.push(file);
         if (file.startsWith('services/')) migrations.push([fields[i]!, file]);
         if (!file.startsWith('.temp/') && /(?:\.md|\.capabilities\.[^/]*)$/.test(file))
           documents.push([fields[i]!, file]);
@@ -597,10 +597,10 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
           if (++issues <= 8) console.warn(`Review ${MANIFEST_PATH} for ${file} — ${issue}`);
         }
         if (issues > 8) console.warn(`${issues - 8} more ownership issues. Use bun run guide --path <file>.`);
-        if (sources.length) {
+        if (sources.length || removed.length) {
           const review = `bun scripts/architecture.ts --imports ${base} ${tip}`;
           try {
-            const { issues, outsideRoots, initializers } = reviewPublishedImports(
+            const { issues, outsideRoots, initializers, exceptions } = reviewPublishedImports(
               root,
               manifest,
               sources,
@@ -608,13 +608,16 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
               tip,
               env,
               1024,
+              removed,
             );
             const notices = [
               ...issues.map((issue) => 'Review ' + issue),
               ...initializers.map((notice) => 'Review ' + notice),
               ...outsideRoots.map((path) => 'Check whether this code ships: ' + path),
+              ...exceptions,
             ];
-            for (const notice of notices.slice(0, 8)) console.warn(notice);
+            for (const notice of notices.slice(0, 8))
+              console.warn(notice.slice(0, 320).replace(/[\x00-\x1f\x7f]/g, '?'));
             if (notices.length > 8) console.warn(`${notices.length - 8} more import notices. See all with ${review}`);
           } catch {
             console.warn(
