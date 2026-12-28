@@ -4,6 +4,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { choiceCopy } from '../../../studio/narrata-choice-copy';
 import { authorCopy } from '../../../studio/narrata-author-copy';
+import { reportCopy } from '../../../studio/narrata-report-copy';
 import { trialCopy } from '../../../studio/narrata-trial-copy';
 import { trialMenuCopy } from '../../../studio/narrata-trial-menu';
 import { workbenchCopy } from '../../../studio/workbench-copy';
@@ -30,19 +31,38 @@ export const Draft: StoryObj<typeof meta> = {
   render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={prepareTrial} />,
 };
 
+async function openTrial(canvasElement: HTMLElement) {
+  const page = within(canvasElement.ownerDocument.body);
+  const copy = trialCopy(getLocale());
+  await userEvent.click(await page.findByRole('button', { name: copy.menu }, ready));
+  await userEvent.click(await page.findByText(copy.play, {}, ready));
+  const trial = within(await page.findByRole('dialog', { name: copy.trial }, ready));
+  const choose = async (name: string) => {
+    const button = await trial.findByRole('button', { name }, ready);
+    await waitFor(() => expect(button).toBeEnabled(), ready);
+    await userEvent.click(button);
+  };
+  return { trial, choose, copy };
+}
+
+export const ReportReview: StoryObj<typeof meta> = {
+  name: 'Review an observation before requesting a playtest file',
+  play: async ({ canvasElement }) => {
+    const { trial, choose } = await openTrial(canvasElement);
+    await choose('Keep it at the desk');
+    await choose('Take the unlit stairs');
+    await trial.findByRole('button', { name: 'Wait for another whistle' }, ready);
+    await choose(reportCopy(getLocale()).save);
+    const note = await trial.findByRole('textbox', {}, ready);
+    await userEvent.type(note, 'The switch is locked on arrival. How many whistles should I wait for?');
+  },
+  render: () => <PageStory {...manuscriptPreview} path={placedChapterPath} prepareFixture={prepareTrial} />,
+};
+
 export const ComparePaths: StoryObj<typeof meta> = {
   name: 'Compare the stairs with a detour to the quay',
   play: async ({ canvasElement }) => {
-    const page = within(canvasElement.ownerDocument.body);
-    const copy = trialCopy(getLocale());
-    await userEvent.click(await page.findByRole('button', { name: copy.menu }, ready));
-    await userEvent.click(await page.findByText(copy.play, {}, ready));
-    const trial = within(await page.findByRole('dialog', { name: copy.trial }, ready));
-    const choose = async (name: string) => {
-      const button = await trial.findByRole('button', { name }, ready);
-      await waitFor(() => expect(button).toBeEnabled(), ready);
-      await userEvent.click(button);
-    };
+    const { trial, choose, copy } = await openTrial(canvasElement);
     await choose('Lend him the lamp');
     await choose('Walk to the quay');
     await choose(copy.tryAnother + ' · ' + copy.step + ' 2');
