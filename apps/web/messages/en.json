@@ -864,6 +864,8 @@
   "atlas_chronology_none": "No matching dates at different marked places.",
   "atlas_chronology_compare": "Compare places",
   "atlas_chronology_back": "Back to “{title}”",
+  "atlas_rehearse_help": "No manual reveals. A blank chapter means no progress.",
+  "atlas_rehearse_blocked": "Turn off simulated Post restrictions to recheck these views.",
   "atlas_rehearse_keep": "Keep for recheck",
   "atlas_rehearse_kept": "Kept until you leave this draft",
   "atlas_rehearse_replace": "Replace kept views",

@@ -864,6 +864,8 @@
   "atlas_chronology_none": "Aucune date commune à des lieux marqués différents.",
   "atlas_chronology_compare": "Comparer les lieux",
   "atlas_chronology_back": "Retour à « {title} »",
+  "atlas_rehearse_help": "Aucune révélation manuelle. Un chapitre vide suppose une lecture non commencée.",
+  "atlas_rehearse_blocked": "Désactivez les restrictions simulées sur les publications pour revérifier ces vues.",
   "atlas_rehearse_keep": "Garder pour revérifier",
   "atlas_rehearse_kept": "Conservées jusqu’à la fermeture du brouillon",
   "atlas_rehearse_replace": "Remplacer les vues",

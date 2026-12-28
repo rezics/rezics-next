@@ -864,6 +864,8 @@
   "atlas_chronology_none": "서로 다른 장소에 표시된 사건 중 날짜가 같은 사건이 없습니다.",
   "atlas_chronology_compare": "장소 비교",
   "atlas_chronology_back": "“{title}”(으)로 돌아가기",
+  "atlas_rehearse_help": "수동 공개는 적용하지 않습니다. 장을 비우면 읽기 전으로 간주합니다.",
+  "atlas_rehearse_blocked": "보기를 다시 확인하려면 게시물 접근 제한 시뮬레이션을 끄세요.",
   "atlas_rehearse_keep": "다시 확인할 보기 유지",
   "atlas_rehearse_kept": "초안을 닫을 때까지 유지",
   "atlas_rehearse_replace": "유지한 보기 바꾸기",

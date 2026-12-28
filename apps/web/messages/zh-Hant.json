@@ -864,6 +864,8 @@
   "atlas_chronology_none": "不同標記地點沒有日期相同的事件。",
   "atlas_chronology_compare": "比較地點",
   "atlas_chronology_back": "返回「{title}」",
+  "atlas_rehearse_help": "不使用手動揭示。章節留空表示尚未閱讀。",
+  "atlas_rehearse_blocked": "請關閉模擬貼文存取限制以複查檢視。",
   "atlas_rehearse_keep": "保留以便複查",
   "atlas_rehearse_kept": "保留至離開此草稿",
   "atlas_rehearse_replace": "取代已保留的檢視",

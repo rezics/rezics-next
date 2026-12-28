@@ -864,6 +864,8 @@
   "atlas_chronology_none": "Keine gleichen Daten an verschiedenen markierten Orten.",
   "atlas_chronology_compare": "Orte vergleichen",
   "atlas_chronology_back": "Zurück zu „{title}“",
+  "atlas_rehearse_help": "Keine manuellen Enthüllungen. Leeres Kapitel bedeutet keinen Lesefortschritt.",
+  "atlas_rehearse_blocked": "Deaktiviere simulierte Beitragsbeschränkungen, um diese Ansichten nachzuprüfen.",
   "atlas_rehearse_keep": "Zum Nachprüfen behalten",
   "atlas_rehearse_kept": "Bis zum Verlassen des Entwurfs behalten",
   "atlas_rehearse_replace": "Ansichten ersetzen",
