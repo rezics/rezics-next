@@ -728,6 +728,7 @@
         "services/kernel/src/economy/storage/funding-ledger.ts",
         "services/kernel/src/economy/storage/funding-test-rail.ts",
         "services/kernel/src/economy/storage/creator-contract.ts",
+        "services/kernel/src/economy/storage/market-reads.ts",
         "services/kernel/src/economy/storage/market-store.ts",
         "services/kernel/src/economy/storage/market-runner.ts",
         "services/kernel/src/economy/storage/market-repair.ts",
@@ -1214,7 +1215,8 @@
         "services/kernel/src/search/config.ts",
         "services/kernel/src/search/global-context.ts",
         "services/kernel/src/search/native-bindings.ts",
-        "services/kernel/src/search/native-ports.ts"
+        "services/kernel/src/search/native-ports.ts",
+        "services/kernel/src/search/template-metadata.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -1513,12 +1515,17 @@
       "paths": ["services/kernel/src/templates/**", "services/kernel/db/templates/**"],
       "publicEntries": [
         "services/kernel/src/templates/availability.ts",
+        "services/kernel/src/templates/discovery.ts",
         "services/kernel/src/templates/events.ts",
         "services/kernel/src/templates/routes.ts"
       ],
       "allowedDependencies": ["document", "kernel-access", "kernel-community", "kernel-platform"],
       "capabilities": ["creation-templates"],
-      "postgresPaths": ["services/kernel/src/templates/commands.ts", "services/kernel/src/templates/reads.ts"]
+      "postgresPaths": [
+        "services/kernel/src/templates/commands.ts",
+        "services/kernel/src/templates/discovery.ts",
+        "services/kernel/src/templates/reads.ts"
+      ]
     },
     {
       "id": "kernel-geo",
