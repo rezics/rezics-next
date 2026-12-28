@@ -1,15 +1,15 @@
 import { useMemo } from 'react';
-import { CandidateReview } from '../../subject/candidate-review';
-import { subjectHref } from '../../subject/subject-href';
-import { contextReviewReturn, reviewedField } from './context-curation-view';
-import { contextFixture, type ContextScenario } from '../../kernel/fake/context-curation';
-import { SubjectFrame, subjectFrame } from '../pages/subject-frame';
-import { subjectTabs } from '../pages/views';
-import { viewTabLabels } from '../pages/route-support';
-import type { SubjectPageData } from '../pages/subject';
-import recording from '../../kernel/recorded/subject-page.json';
-import { getLocale } from '../../paraglide/runtime';
-import { m } from '../../paraglide/messages.js';
+import { CandidateReview } from '../../../subject/candidate-review';
+import { subjectHref } from '../../../subject/subject-href';
+import { contextReviewReturn, reviewedField } from '../../../features/catalogue/context-curation-view';
+import { contextFixture, type ContextScenario } from '../../../kernel/fake/context-curation';
+import { SubjectFrame, subjectFrame } from '../../../features/pages/subject-frame';
+import { subjectTabs } from '../../../features/pages/views';
+import { viewTabLabels } from '../../../features/pages/route-support';
+import type { SubjectPageData } from '../../../features/pages/subject';
+import recording from '../../../kernel/recorded/subject-page.json';
+import { getLocale } from '../../../paraglide/runtime';
+import { m } from '../../../paraglide/messages.js';
 
 export function ContextCurationStory({
   scenario = 'inherited',

@@ -1,7 +1,7 @@
 import { fromPlainText } from '@rezics/document';
-import definitions from '../../../kernel/recorded/definitions-release.json';
-import { peopleProfileFixture } from '../../../kernel/fake/catalogue-people-profile';
-import type { PersonStatement, PersonDefinitions } from './model';
+import definitions from '../../kernel/recorded/definitions-release.json';
+import { peopleProfileFixture } from '../../kernel/fake/catalogue-people-profile';
+import type { PersonStatement, PersonDefinitions } from '../../features/catalogue/person-reader/model';
 
 /** Illustrative admitted responses, not a native configuration or publication. */
 export function personReaderExample(state: 'admitted' | 'empty' | 'withheld' | 'unsupported' = 'admitted') {

@@ -7,7 +7,7 @@ import type { Release } from '@rezics/definitions';
 import { mountCatalogueReader } from './helpers/catalogue-reader';
 import { withPageVisitHost } from './helpers/subject-render';
 import * as start from '../.storybook/react-start';
-import { gameExample } from '../src/features/catalogue/game-reader/examples';
+import { gameExample } from '../src/kernel/fixtures/game-reader';
 import type { GameReaderRead, GameReaderTransport } from '../src/features/catalogue/game-reader/model';
 import {
   albumEditionHistoryLimit,

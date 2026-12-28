@@ -6,7 +6,7 @@ import {
   reviewedHead,
   workspacePhase,
 } from '../src/features/catalogue/definition-publication/model';
-import { definitionPublicationFixture } from '../src/features/catalogue/definition-publication/fixtures';
+import { definitionPublicationFixture } from '../src/stories/staff/catalogue/definition-publication-fixtures';
 import { grantedPublicationOperations } from '@rezics/definitions';
 
 test('imported file diagnostics name the repairable field and grant-closed workspaces stay closed', () => {

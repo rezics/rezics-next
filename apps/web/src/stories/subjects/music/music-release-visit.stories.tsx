@@ -3,12 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { MusicReleaseReader } from '../../../features/catalogue/music-release-reader/view';
-import {
-  musicReleaseExample,
-  musicAddress,
-  releaseId,
-  type MusicReleaseExample,
-} from '../../../features/catalogue/music-release-reader/examples';
+import { musicReleaseExample, musicAddress, releaseId, type MusicReleaseExample } from './music-release-examples';
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';

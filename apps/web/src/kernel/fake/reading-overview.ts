@@ -9,7 +9,7 @@ import type { KernelRecording } from '../fake';
 import { anime, animeSummary } from '../fixtures/anime-showcase';
 import { game as harbour, gameSummary } from '../fixtures/game-showcase';
 import { discoveryArtwork } from '../fixtures/manga-anime-discovery-artwork';
-import { gameExample } from '../../features/catalogue/game-reader/examples';
+import { gameExample } from '../fixtures/game-reader';
 import pageRecording from '../recorded/subject-page.json';
 import subjectRecording from '../recorded/subject.json';
 

@@ -1,7 +1,7 @@
 import type { WorkReleaseCard } from '@rezics/client';
-import { gameExample, type GameExample } from './examples';
-import type { GameStatement } from './model';
-import type { ReleaseCardFields } from '../work-release-cards';
+import { gameExample, type GameExample } from '../../../kernel/fixtures/game-reader';
+import type { GameStatement } from '../../../features/catalogue/game-reader/model';
+import type { ReleaseCardFields } from '../../../features/catalogue/work-release-cards';
 
 export type ComparisonExample =
   | 'partial'

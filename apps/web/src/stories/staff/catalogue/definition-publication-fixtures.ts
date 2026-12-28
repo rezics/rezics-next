@@ -1,6 +1,11 @@
 import { CATALOGUE_FORMAT, KIND_FORMAT, KIND_REDUCTION } from '@rezics/definitions/catalogue';
 import { closedPublicationOperations, grantedPublicationOperations } from '@rezics/definitions';
-import type { CatalogueBuildStatus, PublicationPreview, PublicationRead, PublicationTransport } from './model';
+import type {
+  CatalogueBuildStatus,
+  PublicationPreview,
+  PublicationRead,
+  PublicationTransport,
+} from '../../../features/catalogue/definition-publication/model';
 
 export type PublicationScenario =
   | 'review'

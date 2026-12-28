@@ -1,7 +1,11 @@
 import { createKernelClient, type KernelClient, type SubjectRead } from '@rezics/client';
 import { GREGORIAN_CALENDAR } from '../../../subject/time-presentation';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { readMusicLocation, musicLocationSnapshot, type MusicLocationAddress } from './model';
+import {
+  readMusicLocation,
+  musicLocationSnapshot,
+  type MusicLocationAddress,
+} from '../../../features/catalogue/music-location-reader/model';
 
 type Endpoint = ReturnType<KernelClient['subjects']>;
 type Forward = NonNullable<Awaited<ReturnType<Endpoint['relations']['get']>>['data']>;

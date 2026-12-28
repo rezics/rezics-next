@@ -1,6 +1,6 @@
 import definitions from '../../../kernel/recorded/definitions-release.json';
-import { personReaderExample } from '../person-reader/examples';
-import type { PersonDefinitions } from '../person-reader/model';
+import { personReaderExample } from '../../support/person-reader-examples';
+import type { PersonDefinitions } from '../../../features/catalogue/person-reader/model';
 
 /** Supplied response examples for mounted consumers; these are not native seeded journeys. */
 export function peopleFactsExample(character = false) {

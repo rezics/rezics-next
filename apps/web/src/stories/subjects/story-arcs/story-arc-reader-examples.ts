@@ -2,7 +2,7 @@ import { createKernelClient, type KernelClient, type SubjectRead } from '@rezics
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { GREGORIAN_CALENDAR } from '../../../subject/time-presentation';
 import { candidateContext } from '../../../subject/candidates';
-import { readArc, type ArcAddress } from './model';
+import { readArc, type ArcAddress } from '../../../features/catalogue/story-arc-reader/model';
 
 type Endpoint = ReturnType<KernelClient['subjects']>;
 type Forward = NonNullable<Awaited<ReturnType<Endpoint['relations']['get']>>['data']>;

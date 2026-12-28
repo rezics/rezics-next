@@ -7,7 +7,7 @@ import { relationActor, relationFixture, relationProperty } from '../src/kernel/
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import { creditVisit, type CreditVisit } from '../src/features/catalogue/credit-inspection/model';
 import { creditReturn, creditWindowHref } from '../src/features/catalogue/credit-inspection/navigation';
-import { personReaderExample } from '../src/features/catalogue/person-reader/examples';
+import { personReaderExample } from '../src/stories/support/person-reader-examples';
 import { personCreditOrigin } from '../src/features/catalogue/person-reader/credit-origin';
 import { OverviewContext } from '../src/features/pages/overview-context';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';

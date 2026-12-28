@@ -1,7 +1,12 @@
 import { createKernelClient, type KernelClient, type SubjectRead, type WorkReleaseCards } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { candidateContext } from '../../../subject/candidates';
-import { readGameReader, editionProperty, type GameStatement, type GameReaderAddress } from './model';
+import { candidateContext } from '../../subject/candidates';
+import {
+  readGameReader,
+  editionProperty,
+  type GameStatement,
+  type GameReaderAddress,
+} from '../../features/catalogue/game-reader/model';
 
 type Endpoint = ReturnType<KernelClient['subjects']>;
 type Links = NonNullable<Awaited<ReturnType<Endpoint['links']['get']>>['data']> & {

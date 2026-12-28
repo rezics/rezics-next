@@ -1,8 +1,8 @@
 import { createKernelClient, type KernelClient, type SubjectRead } from '@rezics/client';
 import { candidateContext } from '../../../subject/candidates';
 import recordedRelease from '../../../kernel/recorded/definitions-release.json';
-import type { GuideRelease } from '../definition-guide';
-import { readMusicRelease, type MusicReleaseAddress } from './model';
+import type { GuideRelease } from '../../../features/catalogue/definition-guide';
+import { readMusicRelease, type MusicReleaseAddress } from '../../../features/catalogue/music-release-reader/model';
 
 type Endpoint = ReturnType<KernelClient['subjects']>;
 type Forward = NonNullable<Awaited<ReturnType<Endpoint['relations']['get']>>['data']>;

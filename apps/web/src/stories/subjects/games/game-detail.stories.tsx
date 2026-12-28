@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { GameWork } from '../../../features/catalogue/game-reader/view';
 import { WorkReadingBinding } from '../../../features/pages/work-reading-binding';
-import { gameExample, type GameExample } from '../../../features/catalogue/game-reader/examples';
+import { gameExample, type GameExample } from '../../../kernel/fixtures/game-reader';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';

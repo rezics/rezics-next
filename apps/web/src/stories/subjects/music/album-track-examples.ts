@@ -1,7 +1,7 @@
 import { createKernelClient, type KernelClient, type SubjectRead } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { candidateContext } from '../../../subject/candidates';
-import { readAlbumTracks, type AlbumTrackAddress } from './model';
+import { readAlbumTracks, type AlbumTrackAddress } from '../../../features/catalogue/album-track-reader/model';
 
 type Endpoint = ReturnType<KernelClient['subjects']>;
 type Links = NonNullable<Awaited<ReturnType<Endpoint['links']['get']>>['data']>;

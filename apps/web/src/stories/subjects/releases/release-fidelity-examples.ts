@@ -1,10 +1,10 @@
 import { relationActions } from '../../../kernel/fake/catalogue-actions';
-import { readStatementEditor } from '../statement-editor';
+import { readStatementEditor } from '../../../features/catalogue/statement-editor';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { GREGORIAN_CALENDAR } from '../../../subject/time-presentation';
 import definitions from '../../../kernel/recorded/definitions-release.json';
-import { readReleaseFidelity } from './read';
-import type { ReleaseFidelityTransport } from './view';
+import { readReleaseFidelity } from '../../../features/catalogue/release-fidelity/read';
+import type { ReleaseFidelityTransport } from '../../../features/catalogue/release-fidelity/view';
 const id = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 export const visitRelease = id(1),
   visitTarget = id(2),

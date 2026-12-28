@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages';
 import { StoryArcReader } from '../../../features/catalogue/story-arc-reader/view';
-import { arcExample, arcAddress, type ArcExample } from '../../../features/catalogue/story-arc-reader/examples';
+import { arcExample, arcAddress, type ArcExample } from './story-arc-reader-examples';
 import { getLocale } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';

@@ -1,18 +1,18 @@
 import { useMemo } from 'react';
 import { pickText } from '@rezics/composition';
-import { ContextReturnLink } from '../contexts/return-link';
-import { editorialSubjectLinks } from './editorial-context-navigation';
-import { EditorialContextWorkspace } from './editorial-context-view';
-import { policyFixture } from '../../kernel/fake/context-policies';
-import { editorialContextFixture, type EditorialScenario } from '../../kernel/fake/editorial-context';
-import { CandidateReview } from '../../subject/candidate-review';
-import { subjectHref } from '../../subject/subject-href';
-import { getLocale } from '../../paraglide/runtime';
-import { SubjectFrame } from '../pages/subject-frame';
-import { viewTabLabels } from '../pages/route-support';
-import { m } from '../../paraglide/messages.js';
-import { AppShell } from '../../shell/shell';
-import { PatternStory } from '../../stories/page';
+import { ContextReturnLink } from '../../../features/contexts/return-link';
+import { editorialSubjectLinks } from '../../../features/catalogue/editorial-context-navigation';
+import { EditorialContextWorkspace } from '../../../features/catalogue/editorial-context-view';
+import { policyFixture } from '../../../kernel/fake/context-policies';
+import { editorialContextFixture, type EditorialScenario } from '../../../kernel/fake/editorial-context';
+import { CandidateReview } from '../../../subject/candidate-review';
+import { subjectHref } from '../../../subject/subject-href';
+import { getLocale } from '../../../paraglide/runtime';
+import { SubjectFrame } from '../../../features/pages/subject-frame';
+import { viewTabLabels } from '../../../features/pages/route-support';
+import { m } from '../../../paraglide/messages.js';
+import { AppShell } from '../../../shell/shell';
+import { PatternStory } from '../../page';
 
 export function EditorialContextStory({
   scenario = 'ready',

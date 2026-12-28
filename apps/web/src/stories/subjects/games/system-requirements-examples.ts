@@ -1,9 +1,9 @@
 import type { SubjectRead, WorkReleaseCard } from '@rezics/client';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { gameExample } from '../game-reader/examples';
-import type { GameStatement } from '../game-reader/model';
-import type { ReleaseCardFields } from '../work-release-cards';
-import type { GameRequirementsCopy } from './section';
+import { gameExample } from '../../../kernel/fixtures/game-reader';
+import type { GameStatement } from '../../../features/catalogue/game-reader/model';
+import type { ReleaseCardFields } from '../../../features/catalogue/work-release-cards';
+import type { GameRequirementsCopy } from '../../../features/catalogue/game-requirements/section';
 
 export const requirementExampleCopy: GameRequirementsCopy = {
   title: 'System requirements',

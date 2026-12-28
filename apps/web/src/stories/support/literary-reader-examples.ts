@@ -1,4 +1,4 @@
-import type { LiteraryWorkIdentity } from './model';
+import type { LiteraryWorkIdentity } from '../../features/catalogue/literary-reader/model';
 
 export const literaryWorkExample = {
   identity: {
@@ -18,10 +18,10 @@ export const literaryWorkExample = {
 
 import type { SelectedContext } from '@rezics/composition';
 import type { Release, ReleasedRelationDirectionResult } from '@rezics/definitions';
-import type { Subject, Related } from '../../../subject/types';
-import type { ProfileRelationWindow } from '../../pages/views';
-import type { Stmt } from '../../pages/shared';
-import recorded from '../../../kernel/recorded/definitions-release.json';
+import type { Subject, Related } from '../../subject/types';
+import type { ProfileRelationWindow } from '../../features/pages/views';
+import type { Stmt } from '../../features/pages/shared';
+import recorded from '../../kernel/recorded/definitions-release.json';
 
 export const literaryDefinitions = recorded.release as Release;
 export const literaryDigest = recorded.digest;

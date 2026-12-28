@@ -1,12 +1,12 @@
-import { PlainLink } from '../../pages/shared';
+import { PlainLink } from '../../../features/pages/shared';
 import { defaultReader } from '../../../subject/reader';
-import { peopleFactsExample } from '../people-facts/examples';
+import { peopleFactsExample } from '../people/people-facts-examples';
 import type {
   CharacterConnectionRead,
   CharacterConnectionStream,
   CharacterConnectionVisit,
   CharacterPage,
-} from '../character-reading-port';
+} from '../../../features/catalogue/character-reading-port';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const snak = (property: string, content: unknown, data_type = 'wikibase-item') => ({

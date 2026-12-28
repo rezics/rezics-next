@@ -4,7 +4,7 @@ import {
   literaryGrainExample,
   literaryDefinitions,
   literaryIds,
-} from '../src/features/catalogue/literary-reader/examples';
+} from '../src/stories/support/literary-reader-examples';
 import {
   literaryCompositionCost,
   literaryGrain,

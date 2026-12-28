@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { organizationCurrent } from '../src/features/catalogue/organization-reader';
 import type { PeopleRead } from '../src/features/catalogue/people-profile';
 import { peopleProfileFixture } from '../src/kernel/fake/catalogue-people-profile';
-import { personReaderExample } from '../src/features/catalogue/person-reader/examples';
+import { personReaderExample } from '../src/stories/support/person-reader-examples';
 import {
   connectionReturnHref,
   organizationHistoryVisitReturn,

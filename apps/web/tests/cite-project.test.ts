@@ -6,7 +6,7 @@ import { chicagoNote } from '../src/features/catalogue/cite/chicago';
 import { comparePassages } from '../src/features/catalogue/cite/history';
 import { formatBibliography, formatCsl } from '../src/features/catalogue/cite/format';
 import { projectSource, type Source } from '../src/features/catalogue/cite/source';
-import { literaryDirection } from '../src/features/catalogue/literary-reader/examples';
+import { literaryDirection } from '../src/stories/support/literary-reader-examples';
 import {
   bookId,
   bookShowcaseDefinitions,

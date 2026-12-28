@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
-import { CandidateStory } from '../../../subject/candidate-story';
+import { CandidateStory } from './candidate-story';
 import { m } from '../../../paraglide/messages.js';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { AppShell } from '../../../shell/shell';

@@ -8,7 +8,7 @@ import { pathHref } from '../../../paths/address';
 import { AppShell } from '../../../shell/shell';
 import { releaseEntryHref, releaseVisitFromHash } from '../../../features/catalogue/release-fidelity/navigation';
 import { ReleaseFidelityPage, type ReleaseFidelityTransport } from '../../../features/catalogue/release-fidelity/view';
-import { releaseVisitExample, visitContext, visitRelease } from '../../../features/catalogue/release-fidelity/examples';
+import { releaseVisitExample, visitContext, visitRelease } from './release-fidelity-examples';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { candidateContext } from '../../../subject/candidates';
 import { getLocale } from '../../../paraglide/runtime';

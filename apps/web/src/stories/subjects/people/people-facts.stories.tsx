@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { peopleFactsExample } from '../../../features/catalogue/people-facts/examples';
+import { peopleFactsExample } from './people-facts-examples';
 import { PersonReader } from '../../../features/catalogue/person-reader/reader';
 import { CharacterReader } from '../../../features/pages/showcase-people/character';
 import { getLocale } from '../../../paraglide/runtime';

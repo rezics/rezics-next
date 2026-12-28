@@ -14,7 +14,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { identifierVisitExample, identifierExampleAddress, identifierExampleDuplicate } =
-  await import('../src/features/catalogue/identifier-current-visit-examples');
+  await import('../src/stories/catalogue/files-and-evidence/identifier-current-visit-examples');
 const { identifierEvidenceFromPage, survivingIdentifierOccurrence } =
   await import('../src/features/catalogue/identifier-current-visit-evidence');
 const { IdentifierCurrentVisit, IdentifierOccurrence } =

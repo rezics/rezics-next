@@ -3,7 +3,7 @@ import { mock } from 'bun:test';
 import { act, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
-import { arcId } from '../src/features/catalogue/story-arc-reader/examples';
+import { arcId } from '../src/stories/subjects/story-arcs/story-arc-reader-examples';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);

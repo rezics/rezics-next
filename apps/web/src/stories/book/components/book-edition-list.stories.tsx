@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { LiteraryReaderEntry } from '../../../features/catalogue/literary-reader/entry';
 import { BookStory } from '../../support/book-showcase-story';
-import { literaryGrainExample } from '../../../features/catalogue/literary-reader/examples';
+import { literaryGrainExample } from '../../support/literary-reader-examples';
 import { grainExample, literaryReaderContext } from '../../support/literary-grain-story';
 
 const meta = {

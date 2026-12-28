@@ -1,11 +1,11 @@
 import { useEffect, useMemo } from 'react';
-import { CandidateReview } from './candidate-review';
-import { candidateFixture, type CandidateScenario } from '../kernel/fake/subject-candidates';
-import { getLocale } from '../paraglide/runtime';
-import { SubjectPage, type SubjectPageData } from '../features/pages/subject';
-import { subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
-import { subjectTabs } from '../features/pages/views';
-import recording from '../kernel/recorded/subject-page.json';
+import { CandidateReview } from '../../../subject/candidate-review';
+import { candidateFixture, type CandidateScenario } from '../../../kernel/fake/subject-candidates';
+import { getLocale } from '../../../paraglide/runtime';
+import { SubjectPage, type SubjectPageData } from '../../../features/pages/subject';
+import { subjectPageMessages, viewTabLabels } from '../../../features/pages/route-support';
+import { subjectTabs } from '../../../features/pages/views';
+import recording from '../../../kernel/recorded/subject-page.json';
 
 export function CandidateStory({
   scenario = 'ready',
