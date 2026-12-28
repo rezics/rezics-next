@@ -26,12 +26,22 @@ window.addEventListener('pageshow', (event) => {
 // Reconnecting does not navigate. Android owns the original return to Contents for this exact pin.
 async function retryAndroid(href: string): Promise<'opening' | 'offline' | 'unavailable'> {
   const bridge = bridgeForNativeHost();
-  if (controller.signal.aborted || !bridge?.retryPackagedChapter || isDesktopDownload(bridge)
-    || href !== location.pathname + location.search) return 'unavailable';
+  if (
+    controller.signal.aborted ||
+    !bridge?.retryPackagedChapter ||
+    isDesktopDownload(bridge) ||
+    href !== location.pathname + location.search
+  )
+    return 'unavailable';
   try {
     const result = await bridge.retryPackagedChapter({ href });
-    if (result && typeof result === 'object' && 'state' in result
-      && (result.state === 'offline' || result.state === 'opening')) return result.state;
+    if (
+      result &&
+      typeof result === 'object' &&
+      'state' in result &&
+      (result.state === 'offline' || result.state === 'opening')
+    )
+      return result.state;
   } catch {
     // Never replace a refused native retry with a reload of the shortened URL.
   }

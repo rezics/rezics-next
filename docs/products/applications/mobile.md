@@ -53,6 +53,18 @@ device. Each reader can keep a separate position. Removing a chapter clears **al
 device positions for that copy. After reconnecting, review any difference between
 your device position and your [Library position](../personal/progress.md) before saving.
 
+## Return to the website
+
+If you started the app offline with a downloaded chapter, you can continue
+reading when the connection returns. Switching back to the app also leaves
+an open removal review in place. Choose **Cancel** to keep that copy.
+
+Open **More actions → Retry this reading** to reopen the chapter online.
+If you are still offline, keep reading and try again later. The website
+checks access again. If the original link came from a page of **Contents**,
+the same chapter can return you to that page. Another download or
+translation opens with its own starting point.
+
 ## Switch chapters offline
 
 Open **Downloaded chapters** above the chapter. **Reading now** marks your

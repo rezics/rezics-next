@@ -46,9 +46,13 @@ serving origin and the account confirmed by its own persistent Website session. 
 operation obtains the existing exact offer directly. The offline view serves the retained exact chapter
 after checking the same session binding and file integrity. Its library omits damaged records. A confirmed
 signed-out session has its own library. Origin and account changes retire access to the previous scope.
-A browser online event leaves the Desktop package open, including a pending removal review.
-Use **Retry this reading** to return to the Website. Initial online admission, restored page
-revalidation and Website refusals keep their existing authority.
+
+A browser online event leaves either packaged reader open, including a pending removal review.
+Use **Retry this reading** to return to the Website. Desktop keeps its own `retryOnline` operation.
+[Android](../../../../mobile/README.md#retry-a-packaged-chapter) verifies the active copy and
+owns its original return to Contents. Keep those coordinates out of the download key.
+Initial admission, hosted connectivity checks, restored page revalidation and Website
+refusals keep their existing authority.
 
 The Website supplies Atlas rendering and manuscript Subject reads through `HostedBookReader`. Its
 `BookReaderSurface` and the document body in `threads/reading-body.tsx` also run in the packaged reader.
