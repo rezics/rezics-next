@@ -188,6 +188,9 @@ function LoadedHistory({
         ) : null}
         <HistoryFind
           locale={locale}
+          members={members}
+          viewerAccountId={viewerAccountId}
+          self={copy.self}
           messages={messages}
           hasOlder={!!hasOlder && !!onLoadOlder}
           selected={selected}
