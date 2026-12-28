@@ -163,10 +163,20 @@ or album relationship retires that check. No private inventory is prefetched.
 
 ## Compare two track lists
 
-Use **Check edition** twice on the same album page. Choose **Compare track lists**
-on the first pressing, then **Compare with** on the second. Use **Edition order**
-to read each list as supplied. In the aligned view the first appearance of each
-recording sets its group, with new groups from the second list at the end.
+On the album, use **Check edition** and choose **Compare track lists** on
+the first pressing. Use **Next page** if needed. Check another pressing and
+choose **Compare with**. Each side must be a distinct release. A second
+listing of the same release cannot fill the other side.
+[Two pressings across a page boundary](../research/product-visits/twoeditions.md)
+
+Away from the chosen row, use **Show in list** beside the edition to reopen
+its position. **Clear selection** drops a single choice. Turning edition
+pages keeps the track comparison and its filters. If an edition or its
+album statement changes or disappears, check the editions again.
+
+Use **Edition order** to read each list as supplied. In the aligned view the
+first appearance of each recording sets its group. New groups from the
+second list follow at the end.
 **Differences only** keeps repeats and uncertain entries for review.
 
 Match only exact recording IDs. The supplied name (`wdt:P1932`) takes priority
@@ -180,8 +190,8 @@ the statement, citation and available correction on its own edition.
 Use **Load more tracks** on either side. Results are provisional until both
 visible streams end with current indexes and no known gaps. A count or an
 empty list cannot establish what the physical release contains. Retry the
-interrupted page in place. Closing either edition check,
-changing the album page or leaving the album discards the comparison.
+interrupted page in place. Closing either selected edition check, choosing
+a recording comparison or leaving the album discards the comparison.
 
 ### Find and check a track
 
@@ -230,8 +240,14 @@ same exact edition address for copying or opening separately.
 
 ### Track list cost
 
-Previously the twenty-first track replaced the first page. The
-[comparison](../../apps/web/src/features/catalogue/music-release-reader/track-comparison.tsx)
+The [edition list](../../apps/web/src/features/catalogue/music-edition-rows.tsx)
+keeps one page of up to 20 memberships. Each of two choices retains its
+release and membership IDs, pinned revision and definitions, visible label
+and origin with at most eight previous addresses. Returning to a choice
+reads its page directly and reopens the matching checks. The album visit
+holds these choices in memory. No earlier pages are scanned.
+
+The [comparison](../../apps/web/src/features/catalogue/music-release-reader/track-comparison.tsx)
 requests one [edition window](#music-edition-cost) per side initially and one
 on explicit continuation or retry. Keep up to 50 windows of compact occurrence
 data per edition (1,000 entries, 4 MiB serialized, plus bounded cursors).
