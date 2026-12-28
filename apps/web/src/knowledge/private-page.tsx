@@ -3626,6 +3626,7 @@ function PrivateKnowledgeEditor({
                   if (!canSave || saveReview || !currentPassage()) return;
                   setDraft(copyDraft(head));
                   setEditorGeneration(version => version + 1);
+                  focusRevisionResult();
                 }}>
                 {researchSectionLabels[locale as Locale].undo}
               </Button>
