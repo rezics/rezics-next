@@ -9,7 +9,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { Route } from '../../../routes/automated.new';
-import { button, waitFor } from '../../support/auth-story';
+import { button, fill, waitFor } from '../../support/auth-story';
 import { m } from '../../../paraglide/messages.js';
 
 export default {
@@ -42,6 +42,35 @@ export const LostResponse = {
   play: ({ canvasElement }: { canvasElement: HTMLElement }) => confirm(canvasElement),
 };
 export const FromManagedOrganization = { render: () => <DeparturePage linked /> };
+
+export const ChangeOperator = {
+  render: () => <DeparturePage linked />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const handle = () => canvasElement.querySelector<HTMLInputElement>('#automated-handle');
+    const confirmation = () => canvasElement.querySelector<HTMLInputElement>('#automated-confirm');
+    const review = () => button(canvasElement, m.auth_automated_review())!.click();
+    const input = await waitFor(handle);
+    canvasElement.querySelector<HTMLElement>('[role="radio"]')!.click();
+    fill(input, 'Atlas_Digest');
+    review();
+    (await waitFor(confirmation)).click();
+    await waitFor(() => button(canvasElement, m.auth_automated_submit())?.disabled === false);
+    button(canvasElement, m.auth_automated_change())!.click();
+    const returned = await waitFor(handle);
+    if (returned.value !== 'Atlas_Digest') throw new Error('The handle must keep its original spelling.');
+    const [organization, personal] = canvasElement.querySelectorAll<HTMLElement>('[role="radio"]');
+    if (organization?.getAttribute('aria-checked') !== 'true' || !personal)
+      throw new Error('The selected organization must be retained.');
+    personal.click();
+    await waitFor(() => personal.getAttribute('aria-checked') === 'true');
+    review();
+    const corrected = await waitFor(confirmation);
+    if (!canvasElement.textContent?.includes('@avery') || !canvasElement.textContent.includes('@atlas_digest'))
+      throw new Error('The corrected review must pair the same handle with the personal operator.');
+    if (corrected.checked || !button(canvasElement, m.auth_automated_submit())?.disabled)
+      throw new Error('Changing the operator requires fresh confirmation.');
+  },
+};
 
 function DeparturePage({ linked = false }: { linked?: boolean }) {
   const [router] = useState(() => {

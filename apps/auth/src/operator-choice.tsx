@@ -94,12 +94,14 @@ export function OperatorChoice({
       </RadioGroup>
       <details ref={details}>
         <NativeDisclosureSummary className="auth-disclosure">
-          {m.auth_automated_other()}
-          {manual && selected.trim() && (
-            <bdi className="ms-2 font-mono text-xs wrap-anywhere" dir="ltr">
-              {shortenIdentifier(selected.trim(), choices)}
-            </bdi>
-          )}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+            <span>{m.auth_automated_other()}</span>
+            {manual && selected.trim() && (
+              <bdi className="font-mono text-xs wrap-anywhere" dir="ltr">
+                {shortenIdentifier(selected.trim(), choices)}
+              </bdi>
+            )}
+          </span>
         </NativeDisclosureSummary>
         <Field data-invalid={invalid || undefined}>
           <FieldLabel htmlFor="automated-operator">{m.auth_opening_account_id()}</FieldLabel>
@@ -113,9 +115,7 @@ export function OperatorChoice({
             disabled={busy}
             aria-invalid={invalid}
             aria-describedby={invalid ? 'automated-operator-error' : undefined}
-            onChange={(event) => {
-              choose(event.target.value, true);
-            }}
+            onChange={(event) => choose(event.target.value, true)}
           />
         </Field>
       </details>
