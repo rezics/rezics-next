@@ -263,35 +263,10 @@ here writes Library progress, confirms attendance or joins a discussion.
 
 #### Sync selected club readings
 
-In Lists, open **Club readings** and enable sync to use **Saved readings in my account**.
-New saves go to a separate shelf for this account. The browser shelf remains
-available to everyone using this browser, including after sign-out. Enabling sync
-never imports it. To bring over one reading, expand its browser entry and choose
-**Review for my account**. Check the current assignment. Choose **Include my
-question** only if the question is yours, then save. The [same review as a file](#carry-one-preparation-between-browsers)
-compares the public occurrence, typed target and existing answer. An earlier
-account answer can only gain a new question. Keep its completion. The browser
-original stays in place.
-
-The [reading shelf](../../apps/web/src/library/collections/reader/collection-public-reading/reading-shelf.ts)
-syncs one record per guide and occurrence, and one [calendar selection](#a-calendar-for-selected-readings)
-per guide. Keep deadlines, questions and completion independent of the curator's
-prompt, event file, discussion and Library progress. Save no route or download
-URLs. Reject signed query links in synced text. A synced snapshot grants no
-access to a reading. Check the public source again before reuse.
-
-Write the selected local shelf first, including while offline. Keep the last
-read version during editing. Incoming changes can refresh an idle editor.
-If another device changed a draft's saved copy, keep the draft for copying
-or download before reloading. Refuse stale or over-capacity writes without
-evicting another reading. Stopping sync returns to the browser shelf. It leaves local account data on
-this device. Signing out or changing accounts hides the previous account shelf.
-
-[Chrome's instructions for device data](https://support.google.com/chrome/answer/165139?hl=en)
-separate signing in from saving earlier device items. A shared browser may
-hold several readers' questions, so require a separate decision per occurrence.
-Use an [exclusive Web Lock](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API)
-per account around comparison and local writes from either editor or sync.
+In **Club readings**, [enable sync](../accounts/device-sync.md) for a separate shelf.
+[Review one browser save](../../apps/web/src/library/collections/README.md#sync-selected-club-readings)
+before copying it. Include your question only by choice. The shared original stays here.
+Calendars, discussions and Library progress remain separate.
 
 #### Carry one preparation between browsers
 

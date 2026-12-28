@@ -7,6 +7,13 @@ Keep private downloads and account recovery on their own surfaces. The
 [Library archive](../library/private-export/README.md) has separate admission
 and custody rules.
 
+## Sync across devices
+
+In **Settings → Account**, [choose the features](../../../../docs/accounts/device-sync.md) allowed
+to sync for this account in this browser. [Save choices](../account-sync/selection.tsx) changes
+permission on this device. Each feature handles its own first read, edits, conflicts and erasure.
+A selected checkbox alone says nothing about whether a save reached the account.
+
 ## Contribution progress and daily activity
 
 **Settings → Account → Contribution progress** shows the current recipient’s private first-post track.

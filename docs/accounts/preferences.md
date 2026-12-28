@@ -1,7 +1,7 @@
 # Personal settings, notifications and exports
 
 [Account rules](../accounts.md) · [Account guide](../products/platform/accounts.md#get-your-data-before-leaving) ·
-[Native preferences][access-preferences]
+[Native preferences][access-preferences] · [Sync across devices](device-sync.md)
 
 Use the account named by the session. Private preferences require the acting account and path
 account to match, even if another account holds a grant. An operator-opened session acts as the

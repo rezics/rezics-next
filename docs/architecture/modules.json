@@ -1549,6 +1549,7 @@
         "apps/web/src/library/collections/editor/collection-draft-navigation.tsx",
         "apps/web/src/library/continue/hosted-checkpoint-books.tsx",
         "apps/web/src/library/continue/chapter-marks.ts",
+        "apps/web/src/library/continue/chapter-mark-sync.ts",
         "apps/web/src/library/reading-plan.tsx",
         "apps/web/src/library/private-lifetime.tsx",
         "apps/web/src/library/follow-control.tsx",
@@ -2330,6 +2331,8 @@
         "apps/web/src/reader/lifetime/**"
       ],
       "publicEntries": [
+        "apps/web/src/account-sync/index.tsx",
+        "apps/web/src/account-sync/selection.tsx",
         "apps/web/src/paths/address.ts",
         "apps/web/src/paths/destination.ts",
         "apps/web/src/paths/guide-address.ts",
