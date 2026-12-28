@@ -28,6 +28,8 @@ export interface ArchitectureModule {
   paths: string[];
   excludes?: string[];
   publicEntries: string[];
+  /** Exact source files offered only to composition roots that already depend on this module. */
+  compositionEntries?: string[];
   allowedDependencies: string[];
   capabilities: string[];
   postgresPaths?: string[];
@@ -1174,11 +1176,24 @@ export function validateManifest(manifest: ArchitectureManifest): string[] {
     ) {
       errors.push(`${module.id}: publicEntries, allowedDependencies, and capabilities must be arrays`);
     }
-    for (const field of ['paths', 'excludes', 'publicEntries', 'allowedDependencies', 'capabilities'] as const) {
+    if (module.compositionEntries !== undefined && !Array.isArray(module.compositionEntries)) {
+      errors.push(`${module.id}: compositionEntries must be an array`);
+    }
+    for (const field of [
+      'paths',
+      'excludes',
+      'publicEntries',
+      'compositionEntries',
+      'allowedDependencies',
+      'capabilities',
+    ] as const) {
       const entries = module[field];
       if (!Array.isArray(entries)) continue;
       const seen = new Set<string>();
       for (const entry of entries) {
+        if (field === 'compositionEntries' && (typeof entry !== 'string' || !/^[\w./$-]+\.[cm]?[jt]sx?$/.test(entry))) {
+          errors.push(`${module.id}: composition entry must be an exact source path: ${entry}`);
+        }
         if (seen.has(entry)) errors.push(`${module.id}: duplicate ${field} entry ${entry}`);
         seen.add(entry);
       }
@@ -1462,6 +1477,12 @@ export function auditArchitecture(
   const packages = packageRoots(root, manifest);
   const exportTargets = packageExportTargetMap(root, manifest);
   for (const module of manifest.modules) {
+    for (const entry of module.compositionEntries ?? []) {
+      if (ownerByFile.get(entry)?.id !== module.id || !Object.hasOwn(graph.hashes, entry))
+        errors.push(`rule 2: ${module.id}: composition entry ${entry} has no source owned by this module`);
+      else if (isPublicTarget(entry, entry, module, exportTargets))
+        errors.push(`rule 2: ${module.id}: composition entry ${entry} is already public`);
+    }
     for (const entry of module.publicEntries) {
       if (entry.includes('*')) continue;
       const candidates = entry.startsWith('@')
@@ -1503,7 +1524,9 @@ export function auditArchitecture(
         if (!targetModule) continue;
         locatedEdges.push({ source, sourceModule, edge, target, targetModule });
         if (sourceModule.id === targetModule.id) continue;
-        const publicTarget = isPublicTarget(edge.specifier, target, targetModule, exportTargets);
+        const publicTarget =
+          isPublicTarget(edge.specifier, target, targetModule, exportTargets) ||
+          (sourceModule.kind === 'composition root' && targetModule.compositionEntries?.includes(target));
         if (!publicTarget)
           add(sourceModule.id, 'rule 2', source, stableEdge(edge, target), `${sourceModule.id} -> ${targetModule.id}`);
         if (!(
