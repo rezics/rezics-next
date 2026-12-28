@@ -182,14 +182,26 @@ bound a separate paged search. Changing the query or page keeps the choices.
 The day, other filters and short return on the main list stay put. Closing
 the sheet, changing the owner or leaving the visit drops the selection.
 
-The review sorts the chosen summaries by effective capture time.
-[Preparation](memo-week.ts) reads at most ten current bodies sequentially with link resolution
-off. Reject a different identity or capture instant. A changed version needs
-a fresh review with every other choice rechecked. A missing or concealed
-source can be removed. Retrying an interrupted read writes nothing.
-Bound the plain-text draft at 64,000 UTF-16 units and 1,000 lines before
-allocating paragraph IDs. The preview is a copy of the verified reads,
-without a cross-record transaction. A later edit cannot rewrite that copy.
+Choose up to ten memos and **Preview draft**. Open **Choose passages**
+and find each entry by its local capture time and first retained line.
+The [passage picker](memo-week-passages.tsx) shows the full entry in groups
+of 16 passages. Clear the selection to start with none. Keep at least one
+passage per entry. A list, quote or code block stays together. **Cancel**
+returns to the previous choices. **Apply** updates the preview. Reopen
+any entry to change it or use **Edit selection** to remove a whole memo.
+See [the two shifts](../../../../docs/research/product-visits/weekcarry.md).
+
+[Preparation](memo-week.ts) checks each current body in effective capture
+order with link resolution off. **Open in editor** repeats those checks.
+Reject a different identity or capture instant. A changed version needs
+a fresh review. Choose passages again for a shortened entry that changed.
+A missing or concealed source can be removed. Retrying an interrupted read
+writes nothing. The reads are sequential and cannot lock the whole week.
+
+When the result is too long, choose fewer passages before opening it.
+Bound the preview including dates and spacing at 64,000 UTF-16 units and
+1,000 lines before allocating paragraph IDs. Check the serialized draft
+against the 2 MiB memo limit and verify its text matches the preview.
 
 The [weekly projection](memo-week-text.ts) keeps surrounding paragraphs
 and records each real task as numbered text. Read the checked state of
