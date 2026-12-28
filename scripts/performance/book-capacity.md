@@ -132,6 +132,14 @@ before the offer. Allocate a longer remote deadline for a large population. Reco
 execution, WAL and block costs with `KERNEL_CHECK_STATEMENTS=1`. Use `REZICS_CAPACITY_COSTS=1`
 with one, two or four listeners to capture lease and query intervals. On the durable
 256 MiB fixture this also enables `track_wal_io_timing` before any client connects.
+For a separate WAL comparison set `REZICS_CAPACITY_WAL_COMPRESSION` to `off` or `lz4`
+on the durable 256 MiB fixture. Run both orders on fresh deployments with identical
+inputs. Compare the same window at the same population age. Check the effective
+settings and reset times. `samples.json` includes WAL insert position in bytes,
+cluster WAL and checkpointer counters on the existing sampler query. Include
+the gaps between offers and the final drain. A change in bytes alone establishes
+neither higher throughput nor a recovery guarantee.
+
 Use the `wal` entries in the three table snapshots to compare WAL writes and syncs
 by backend type and context. Check timing, reset timestamps and increasing counters
 before differencing. The client aggregate includes writers and relay work. Allow
