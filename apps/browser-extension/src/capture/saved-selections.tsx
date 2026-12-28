@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Bookmark, RefreshCw, Trash2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import type { KeptHighlights } from './kept-highlights';
+import { RecoverSelection } from './recover-selection';
+import type { KeptHighlights, SelectionEntry } from './kept-highlights';
 import type { PickedHighlight } from './reading-note';
 import { useCapture } from './services';
 
@@ -56,8 +57,8 @@ export function SaveSelection({ picks, close }: { picks: PickedHighlight[]; clos
         />
       </label>
       <p>
-        Only the name and references are saved. Sharing choices reset on reopen. Editing or deleting a saved copy will
-        stop this selection from reopening.
+        Only the name and references are saved. Sharing choices reset on reopen. You can review changed copies and skip
+        missing highlights later.
       </p>
       {error && <p role="alert">{error}</p>}
       <div className="row">
@@ -93,6 +94,7 @@ export function SavedSelections({
   const { listSelections, reopenSelection, forgetSelection } = useCapture();
   const [history, setHistory] = useState<string[]>([]);
   const [result, show] = useState<Awaited<ReturnType<typeof listSelections>>>();
+  const [recovery, recover] = useState<{ row: KeptHighlights; entries: SelectionEntry[] }>();
   const [confirm, ask] = useState<Action>();
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
@@ -130,7 +132,7 @@ export function SavedSelections({
     trigger.current?.focus();
   }
 
-  async function perform({ row, forget }: Action) {
+  async function perform({ row, forget }: Action, replace = false) {
     wait(true);
     ask(undefined);
     fail('');
@@ -141,8 +143,15 @@ export function SavedSelections({
         tell('Forgot “' + row.name + '”. Your highlights are unchanged.');
         page([]);
       } else {
-        const picks = await reopenSelection(row);
-        if (heading.current) open(row.name, picks);
+        const entries = await reopenSelection(row);
+        if (!heading.current) return;
+        if (entries.some((e) => e.status !== 'intact')) recover({ row, entries });
+        else if (count && !replace) ask({ row, forget });
+        else
+          open(
+            row.name,
+            entries.map((e) => e.pick!),
+          );
       }
     } catch (e) {
       fail('“' + row.name + '” · ' + (e instanceof Error ? e.message : 'Could not check the selection. Try again.'));
@@ -156,12 +165,12 @@ export function SavedSelections({
     trigger.current = button;
     fail('');
     tell('');
-    if (count || forget) ask({ row, forget });
+    if (forget) ask({ row, forget });
     else void perform({ row, forget });
   }
 
-  return (
-    <section className="stack clip-review">
+  const list = (
+    <section hidden={!!recovery} className="stack clip-review">
       <div className="row justify-between clip-status">
         <Button className="ui-control-sm" variant="ghost" size="sm" disabled={busy} onClick={back}>
           <ArrowLeft aria-hidden /> Highlights
@@ -256,7 +265,7 @@ export function SavedSelections({
                     className="ui-control-sm"
                     size="sm"
                     variant={confirm.forget ? 'destructive' : 'default'}
-                    onClick={() => void perform(confirm)}
+                    onClick={() => void perform(confirm, true)}
                   >
                     {confirm.forget ? 'Forget selection' : 'Replace selection'}
                   </Button>
@@ -289,5 +298,23 @@ export function SavedSelections({
         </div>
       )}
     </section>
+  );
+
+  return (
+    <>
+      {recovery && (
+        <RecoverSelection
+          row={recovery.row}
+          initial={recovery.entries}
+          count={count}
+          open={(picks) => open('', picks)}
+          cancel={() => {
+            recover(undefined);
+            requestAnimationFrame(() => trigger.current?.focus());
+          }}
+        />
+      )}
+      {list}
+    </>
   );
 }

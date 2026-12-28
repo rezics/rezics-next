@@ -51,28 +51,44 @@ function validate(refs: Reference[]) {
     throw Error('Invalid selection. Choose highlights again.');
 }
 
+export type SelectionEntry =
+  | { status: 'intact' | 'changed'; pick: PickedHighlight; note: string }
+  | { status: 'missing' | 'removed'; pick?: undefined; title?: string };
+
 // Saved text is immutable for a clip ID. Every edit, including a note change, advances the revision.
 export function resolveHighlights(refs: Reference[], clips: Map<string, SavedClip>, saving?: PickedHighlight[]) {
   validate(refs);
   const parts = new Map<string, string[]>();
-  return refs.map(({ id, revision, start, end }, index) => {
+  return refs.map<SelectionEntry>(({ id, revision, start, end }, index) => {
     const clip = clips.get(id);
     const mark = clip?.highlights?.find((m) => m.start === start && m.end === end);
     const text = clip && savedText(clip);
-    const unavailable =
-      'The copy for highlight ' + (index + 1) + (clip ? ' changed.' : ' is missing.') + ' Choose highlights again.';
-    if (!clip || clip.id !== id || clip.revision !== revision || !mark || !text || end > text.length)
-      throw Error(unavailable);
+    const available = clip && clip.id === id && Number.isSafeInteger(clip.revision) && clip.revision >= revision;
+    // Only reopening can offer recovery. Saving a working selection still requires every original pick.
+    if (
+      saving &&
+      (!available ||
+        clip.revision !== revision ||
+        !mark ||
+        !text ||
+        end > text.length ||
+        excerpt(text, mark) !== saving[index]?.exact)
+    )
+      throw Error(
+        'The copy for highlight ' + (index + 1) + (clip ? ' changed.' : ' is missing.') + ' Choose highlights again.',
+      );
+    if (!available) return { status: 'missing' };
+    if (!mark || !text || end > text.length) return { status: 'removed', title: clip.title };
     const exact = excerpt(text, mark);
-    if (saving && saving[index]?.exact !== exact) throw Error(unavailable);
     if (!parts.has(id)) parts.set(id, readingParts(text));
     const { label } = location(parts.get(id)!, start);
-    return pickedHighlight({
+    const pick = pickedHighlight({
       id,
       title: clip.title,
       host: new URL(clip.url).host,
-      highlight: { start, end, revision, exact, label },
+      highlight: { start, end, revision: clip.revision, exact, label },
     });
+    return { status: clip.revision === revision ? 'intact' : 'changed', pick, note: mark.note };
   });
 }
 
@@ -86,7 +102,7 @@ export function listSelections(after?: string) {
 
 // Check the name, membership and source revisions in one snapshot, including when saving.
 function resolve(selection: KeptHighlights, saving?: PickedHighlight[]) {
-  return transaction<PickedHighlight[]>(
+  return transaction<SelectionEntry[]>(
     ['selections', 'clips'],
     saving ? 'readwrite' : 'readonly',
     (store, done, fail) => {
