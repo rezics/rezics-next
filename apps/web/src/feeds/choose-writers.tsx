@@ -73,7 +73,10 @@ function Writers({ subscribed, authors, start, busy, cancel }: Props & { cancel:
       return updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
     },
   );
-  const following = ids.flatMap((id) => directory.data?.find((author) => author.id === id) ?? []);
+  const following =
+    directory.isError || directory.isPaused || directory.isFetching
+      ? []
+      : ids.flatMap((id) => directory.data?.find((author) => author.id === id) ?? []);
   const candidates = following.filter((writer) => !subscribed.includes(writer.id));
   // Keep cross-page choices by ID. Resolve their current handles again on each page.
   const elsewhere = changes.filter((id) => !ids.includes(id));
@@ -85,7 +88,8 @@ function Writers({ subscribed, authors, start, busy, cancel }: Props & { cancel:
       return updateAuthors({ ...options, data: { ...options.data, lookup: { ids: elsewhere } } });
     },
   );
-  const known = earlier.isError || earlier.isFetching || earlier.isPaused ? [] : (earlier.data ?? []);
+  const resolving = query.isFetching || directory.isFetching || earlier.isFetching;
+  const known = earlier.isError || resolving || earlier.isPaused ? [] : (earlier.data ?? []);
   const missing = picked.filter((id) => ![...authors, ...candidates, ...known].some((writer) => writer.id === id));
   const remove = (id: string) => pick(picked.filter((value) => value !== id));
   function choice(writer: Writer) {
@@ -154,7 +158,7 @@ function Writers({ subscribed, authors, start, busy, cancel }: Props & { cancel:
             {m.feeds_author_updates_limit()}
           </p>
         )}
-        {(elsewhere.length > 0 || missing.length > 0) && (
+        {!resolving && (elsewhere.length > 0 || missing.length > 0) && (
           <div className="flex max-h-24 flex-wrap gap-1 overflow-auto">
             {earlier.isError && <Retry retry={() => void earlier.refetch()} />}
             {picked
@@ -182,14 +186,7 @@ function Writers({ subscribed, authors, start, busy, cancel }: Props & { cancel:
           </Button>
           <Button
             className="ui-control max-w-full whitespace-normal"
-            disabled={
-              busy ||
-              !picked.length ||
-              !!missing.length ||
-              query.isFetching ||
-              directory.isFetching ||
-              earlier.isFetching
-            }
+            disabled={busy || !picked.length || !!missing.length || resolving}
             onClick={() => void start(picked)}
           >
             {changes.length

@@ -266,11 +266,18 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     router,
   ]);
 
+  const filters: Record<QueueFilter, string> = {
+    all: m.feeds_queue_all(),
+    unread: m.feeds_queue_unread(),
+    read: m.feeds_queue_read(),
+    changed: m.feeds_changedissue_filter(),
+    starred: m.feeds_queue_starred(),
+  };
   if (active)
     return (
       <div className="min-w-0 scroll-mt-20" ref={root} tabIndex={-1} data-history-return-heading>
-        <Button variant="ghost" className="ui-control" onClick={() => play(-1)}>
-          <ArrowLeft aria-hidden className="rtl:rotate-180" /> {m.feeds_queue_return()}
+        <Button variant="ghost" className="ui-control max-w-full whitespace-normal" onClick={() => play(-1)}>
+          <ArrowLeft aria-hidden className="rtl:rotate-180" /> {m.feeds_queue_return()} · {filters[filter]}
         </Button>
         <div className="flex items-center justify-between gap-2 py-3">
           <h2 className="text-lg font-semibold" aria-live="polite">
@@ -320,15 +327,13 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           >
             <ChevronLeft className="rtl:rotate-180" aria-hidden /> {m.search_window_previous()}
           </Button>
-          {sequence.index + 1 < sequence.items.length ? (
-            <Button className="ui-control" onClick={() => play(sequence.index + 1)}>
-              {m.search_window_next()} <ChevronRight className="rtl:rotate-180" aria-hidden />
-            </Button>
-          ) : (
-            <Button className="ui-control" onClick={() => play(-1)}>
-              {m.feeds_queue_return()}
-            </Button>
-          )}
+          <Button
+            className="ui-control"
+            disabled={sequence.index + 1 >= sequence.items.length}
+            onClick={() => play(sequence.index + 1)}
+          >
+            {m.search_window_next()} <ChevronRight className="rtl:rotate-180" aria-hidden />
+          </Button>
         </div>
       </div>
     );
@@ -354,21 +359,11 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
             move({ ...queue, filter: value, position: firstPosition() });
         }}
       >
-        <ToggleGroupItem value="all" className={choiceItemClass}>
-          {m.feeds_queue_all()}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="unread" className={choiceItemClass}>
-          {m.feeds_queue_unread()}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="read" className={choiceItemClass}>
-          {m.feeds_queue_read()}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="changed" className={choiceItemClass}>
-          {m.feeds_changedissue_filter()}
-        </ToggleGroupItem>
-        <ToggleGroupItem value="starred" className={choiceItemClass}>
-          {m.feeds_queue_starred()}
-        </ToggleGroupItem>
+        {Object.entries(filters).map(([value, label]) => (
+          <ToggleGroupItem key={value} value={value} className={choiceItemClass}>
+            {label}
+          </ToggleGroupItem>
+        ))}
       </ToggleGroup>
       <IssueFind
         ids={ids}

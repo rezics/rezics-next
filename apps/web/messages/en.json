@@ -21963,7 +21963,7 @@
   "feeds_lettersdesk_title": "Up next",
   "feeds_lettersdesk_add": "Add to Up next",
   "feeds_lettersdesk_remove": "Remove from Up next",
-  "feeds_lettersdesk_session": "In pick order for this queue only. Changing authors or reloading clears the list.",
+  "feeds_lettersdesk_session": "Read in the order you choose. The list clears on reload or when you switch authors.",
   "feeds_lettersdesk_except": "Stars and Up next start unchecked. Only checked posts will be marked read.",
   "feeds_lettersdesk_outside": "Last opened · Outside these results",
   "feeds_lettersdesk_opened": "Last opened"
