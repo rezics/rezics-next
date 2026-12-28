@@ -2331,6 +2331,7 @@
         "apps/web/src/features/pages/subject-community-navigation.ts",
         "apps/web/src/features/pages/subject-discussion-actions.ts",
         "apps/web/src/features/pages/subject-discussion-view.tsx",
+        "apps/web/src/features/pages/showcase-people/presentation.tsx",
         "apps/web/src/features/pages/subject-visit-navigation.ts",
         "apps/web/src/features/pages/subject-slots.tsx",
         "apps/web/src/search/search.tsx",
