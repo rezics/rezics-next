@@ -6,25 +6,28 @@ import { ImportFileField } from '../../features/import-review/file-field';
 import { m } from '../../paraglide/messages.js';
 import { downloadLocalBlob } from '../../shell/local-download';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import type { ChecklistRow } from './contract';
+import { PairedEpisodes, ResumePairs, type ResumeBangumi } from './bangumi-review';
+import type { ChecklistRow, ChecklistViewerBinding } from './contract';
 import { type EpisodeFile, type FileMark, episodeFileBlob, knownEpisodes, readEpisodeFile } from './episode-file';
 import { type EpisodeName, EpisodeTitle, EpisodeLink } from './episode-return';
 
 export type FileReview = {
   file: EpisodeFile | null;
+  resume?: ResumeBangumi | undefined;
   prepare?: (() => void) | undefined;
+  current: () => boolean;
   facts: ReadonlyMap<string, EpisodeName>;
   change: (file: EpisodeFile | null) => void;
 };
 
 export function EpisodeFiles({
   rows,
-  parent,
+  binding,
   prepare,
   change,
 }: {
   rows: ChecklistRow[];
-  parent: string;
+  binding: ChecklistViewerBinding;
   prepare?: FileReview['prepare'];
   change: FileReview['change'];
 }) {
@@ -41,9 +44,10 @@ export function EpisodeFiles({
     setStatus('');
     setError('');
     reading.current = file;
-    const result = await readEpisodeFile(file, parent).catch(() => null);
+    const result = await readEpisodeFile(file, binding).catch(() => null);
     if (reading.current !== file) return;
     if (!result) setError(m.library_episode_file_invalid());
+    else if (result === 'progress') setError(m.library_episode_pairs_first());
     else if (result === 'parent') setError(m.library_episode_file_wrong());
     else change(result);
   }
@@ -62,7 +66,7 @@ export function EpisodeFiles({
           variant="outline"
           onClick={() => {
             try {
-              downloadLocalBlob(episodeFileBlob(rows, parent), 'rezics-episodes.json');
+              downloadLocalBlob(episodeFileBlob(rows, binding.subjectId), 'rezics-episodes.json');
               setStatus(m.library_export_check_downloads());
             } catch {
               setStatus(m.library_export_save_failed());
@@ -114,6 +118,8 @@ export function CompareEpisodes({
   names,
   file,
   facts,
+  current,
+  resume,
   change,
   busy,
   onToggle,
@@ -126,24 +132,32 @@ export function CompareEpisodes({
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const picker = useRef<HTMLButtonElement>(null);
+  const [resuming, setResuming] = useState(false);
   const [choice, choose] = useState<string | null>(null);
+  const device = file.source === 'device';
+  const showResume = resuming && !device && !file.pairs.size;
   useLayoutEffect(() => {
     heading.current?.focus();
-  }, []);
+  }, [showResume]);
+  if (showResume && resume) {
+    return <ResumePairs busy={busy} resume={resume} cancel={() => setResuming(false)} />;
+  }
   const known = knownEpisodes(rows);
   const matches = known.filter(({ id }) => file.entries.has(id));
   const differences = matches.filter(({ id, marked }) => file.entries.get(id)?.marked !== marked);
   const selected = new Set([...facts.values()].map((name) => name.source?.id));
   const options =
     file.source === 'bangumi'
-      ? [...file.entries.values()].filter((item) => !selected.has(item.id) && !file.used.has(item.id))
+      ? [...file.entries.values()].filter((item) => !selected.has(item.id) && !file.pairs.has(item.id))
       : [];
   const chosen = options.find((item) => item.id === choice);
   const items = [
     { value: null, label: m.library_episode_file_choose() },
     ...options.map((item) => ({ value: item.id, label: item.label })),
   ];
-  const device = file.source === 'device';
+  const reserved = new Map(
+    device ? [] : [...file.pairs].map(([entry, target]) => [target, file.entries.get(entry)!] as const),
+  );
   const candidates = device ? differences : known;
   return (
     <section className="space-y-3 text-sm">
@@ -174,6 +188,29 @@ export function CompareEpisodes({
           <p role="status">
             {m.library_episode_file_count({ left: options.length, watched: file.entries.size, ignored: file.ignored })}
           </p>
+          {!facts.size && file.pairs.size > 0 && (
+            <PairedEpisodes current={current} file={file} rows={rows} names={names} busy={busy} />
+          )}
+          {!facts.size &&
+            !file.pairs.size &&
+            !!options.length &&
+            resume &&
+            (file.identity ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control"
+                disabled={busy}
+                onClick={() => {
+                  choose(null);
+                  setResuming(true);
+                }}
+              >
+                {m.library_episode_pairs_resume()}
+              </Button>
+            ) : (
+              <p role="status">{m.library_episode_pairs_unavailable()}</p>
+            ))}
           {options.length > 0 && <p>{m.library_episode_file_pair()}</p>}
           {options.length > 0 && (
             <Select<string, false> items={items} value={choice} onValueChange={choose} disabled={busy}>
@@ -203,11 +240,12 @@ export function CompareEpisodes({
           {candidates.map(({ row, id, marked }) => {
             const name = names.get(id);
             const staged = facts.get(id)?.source;
-            const source = device ? file.entries.get(id) : (staged ?? chosen);
+            const previous = reserved.get(id);
+            const source = device ? file.entries.get(id) : previous ? undefined : (staged ?? chosen);
             return (
               <li key={id} className="flex min-w-0 items-center gap-2">
                 <label className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2 wrap-anywhere">
-                  {(device || !marked) && (
+                  {(device || (!marked && !previous)) && (
                     <NativeCheckbox
                       className="shrink-0"
                       checked={!!staged}
@@ -226,9 +264,13 @@ export function CompareEpisodes({
                     <span className="font-medium">
                       <EpisodeTitle name={name} />
                     </span>
-                    <FileEvidence mark={device ? source : staged} />
+                    <FileEvidence mark={device ? source : (staged ?? previous)} />
                     <span className="block text-muted-foreground">
-                      {marked ? m.library_episode_file_marked() : m.library_progress_episodes_unmarked()}
+                      {marked
+                        ? m.library_episode_file_marked()
+                        : previous
+                          ? m.library_episode_pairs_cleared()
+                          : m.library_progress_episodes_unmarked()}
                       {device || (source && !marked) ? (
                         <span className="font-medium text-foreground">
                           {' '}

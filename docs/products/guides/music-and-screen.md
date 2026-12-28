@@ -48,6 +48,16 @@ choose **Update cue** beside that credit. Check the time and cut, then choose
 **Use this page** to keep its place in the sheet. **Cancel** keeps the old location.
 Removing a cue leaves the catalogue alone.
 
+## Take the cue sheet with you
+
+Open **Cue sheet** and choose **Preview text**. Compare the cuts, times and
+citations in the order you chose. A missing credit keeps its number. If a page
+changed, go **Back to credits** and choose **Use current credit** to include
+the updated entry. Choose **Check and download .txt** to save your selection.
+If the credits change during the check, review the sheet and preview it again.
+If the tab can’t confirm your selection, choose **Reload cue sheet** to check
+the latest saved order.
+
 ## Keep or share the connection
 
 Save the recording to a [Collection](../personal/collections.md) or

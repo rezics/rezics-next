@@ -10,6 +10,7 @@ import { DraftAudit } from './narrata-audit';
 import { AuditView } from './narrata-audit-view';
 import { DraftIssue } from './narrata-draft';
 import { explainReport, type PlaytestReport } from './narrata-report';
+import { ReportPicker, type ReportList } from './narrata-report-picker';
 import { ReportView } from './narrata-report-view';
 import { reportCopy } from './narrata-report-copy';
 import { trialCopy } from './narrata-trial-copy';
@@ -53,6 +54,8 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   const { locale } = binding;
   const copy = trialCopy(locale);
   const [coverage, setCoverage] = useState<Coverage>();
+  const [reports, setReports] = useState<ReportList>({ files: [] });
+  const reportReturn = useRef<number | undefined>(undefined);
   const [reporting, setReporting] = useState(false);
   const [open, setOpen] = useState(false);
   const [play, setPlay] = useState<TrialPlay>();
@@ -71,6 +74,10 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   const panel = useRef<HTMLDivElement>(null);
   const issued = useRef<TrialCommand | null>(null);
 
+  function listed(trial: TrialPlay | undefined) {
+    return reports.files.length > 1 && trial?.report && reports.files.find((file) => file.data === trial.report);
+  }
+
   function remember(trial: TrialPlay | undefined) {
     if (!trial || trial.simulation || !trial.steps.length || trial.problem) return;
     save(captured(trial.book, recordedRoute(trial)));
@@ -88,11 +95,12 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
 
   function close() {
     stop();
-    if (!inspection) remember(play);
+    if (!inspection && !listed(play)) remember(play);
     setOpen(false);
   }
 
   function retire() {
+    setReports({ files: [] });
     setCoverage(undefined);
     setReporting(false);
     setAudit(undefined);
@@ -134,7 +142,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     setOrigin(undefined);
     setInspection(undefined);
     setPlay(next);
-    if (!next.simulation) paused.current = next;
+    if (!next.simulation && !listed(next)) paused.current = next;
   }
 
   async function fresh(signal: AbortSignal) {
@@ -152,7 +160,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
 
   function explore(book: TrialBook, first: string) {
     run(async (signal) => {
-      const result = await inspectCoverage(book, first, paused.current, saved, signal);
+      const result = await inspectCoverage(book, first, listed(play) ? play : paused.current, saved, signal);
       signal.throwIfAborted();
       setCoverage(result);
     });
@@ -174,13 +182,25 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     setCoverage(undefined);
     auditReturn.current = null;
     setOpen(true);
-    setReporting(next.kind === 'report');
+    setReporting(false);
     setFailure(undefined);
     setAudit(undefined);
     setOrigin(undefined);
     setInspection(undefined);
     setPlay(undefined);
-    if (next.kind === 'report') return;
+    if (next.kind === 'report') {
+      if (reports.files.length < 2) {
+        setReports({ files: [] });
+        setReporting(true);
+        return;
+      }
+      run(async (signal) => {
+        await fresh(signal);
+        signal.throwIfAborted();
+        setReporting(true);
+      });
+      return;
+    }
     if (next.kind === 'audit') {
       let scan: DraftAudit | undefined;
       run(async (signal) => {
@@ -273,6 +293,15 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   useEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => {
+      if (reporting && !play && reportReturn.current !== undefined) {
+        const row = panel.current?.querySelector<HTMLButtonElement>('[data-report="' + reportReturn.current + '"]');
+        reportReturn.current = undefined;
+        if (row && !row.disabled) {
+          row.focus({ preventScroll: true });
+          row.closest('li')?.scrollIntoView({ block: 'center' });
+          return;
+        }
+      }
       const target = auditReturn.current;
       if (audit && !origin && !play && !failure && target?.isConnected) {
         auditReturn.current = null;
@@ -294,6 +323,10 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
         stop();
         retire();
         setOpen(false);
+      } else if (!request.current && !failure && reporting && !play && reports.files.length > 1) {
+        run(async (signal) => {
+          await fresh(signal);
+        });
       } else if (active && !request.current && !failure)
         run(async (signal) => {
           const { book } = active;
@@ -305,8 +338,9 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     };
     window.addEventListener('focus', check);
     return () => window.removeEventListener('focus', check);
-  }, [open, active, binding, failure]);
+  }, [open, active, binding, failure, reporting, play, reports]);
 
+  const selectedReport = listed(play);
   const activeRoute = play && saved.length ? JSON.stringify(recordedRoute(play)) : undefined;
   const description = book?.overlay ? copy[book.overlay] + ' · ' + book.local.title : copy.session;
   const changed =
@@ -372,17 +406,29 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
         )}
         <fieldset disabled={busy} className="grid min-w-0 gap-3">
           {origin && <TrialSourceView origin={origin} bookHref={bookHref} back={() => setOrigin(undefined)} />}
-          {reporting && (
+          {reporting && !play && (
+            <ReportPicker
+              binding={binding}
+              list={reports}
+              update={(list) => {
+                setFailure(undefined);
+                setReports(list);
+              }}
+              run={run}
+              fresh={fresh}
+              replay={(report) => replay(report.route, report)}
+              close={close}
+            />
+          )}
+          {reporting && play && (
             <ReportView
               binding={binding}
               play={play}
               run={run}
-              replay={(report) => replay(report.route, report)}
               edited={() => setFailure(undefined)}
               back={() => {
                 setFailure(undefined);
-                if (play) setReporting(false);
-                else close();
+                setReporting(false);
               }}
             />
           )}
@@ -395,7 +441,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
               }}
               follow={(item) =>
                 run(async (signal) => {
-                  const prior = paused.current;
+                  const prior = listed(play) ? play : paused.current;
                   const next = await followChoice(coverage, item, prior, signal);
                   signal.throwIfAborted();
                   remember(prior);
@@ -422,6 +468,21 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
                   inspect={inspect}
                 />
               </div>
+            )}
+            {selectedReport && !inspection && (
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control mb-3"
+                onClick={() => {
+                  reportReturn.current = selectedReport.id;
+                  setFailure(undefined);
+                  setPlay(undefined);
+                  setReporting(true);
+                }}
+              >
+                {reportCopy(locale).back}
+              </Button>
             )}
             {audit && play && (
               <Button

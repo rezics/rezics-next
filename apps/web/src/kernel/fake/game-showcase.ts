@@ -72,6 +72,7 @@ export type GameShowcaseState =
   | 'sparse'
   | 'release-failure'
   | 'package-failure'
+  | 'prerequisite-withdrawn'
   | 'release-withheld'
   | 'review-failure'
   | 'theme-failure'
@@ -998,6 +999,10 @@ export const routes: FakeRoute[] = [
         query.get('language') ?? language(request),
         query.get('context') ?? PAGE_GLOBAL_CONTEXT,
       );
+      if (scenario === 'prerequisite-withdrawn' && id === gameId(546)) {
+        // The old label is still present, but the related record now redirects to a namesake.
+        read.related[gameId(547)] = { ...read.related[gameId(547)]!, redirect: gameId(549) };
+      }
       const documents = query.get('includeDocuments') === 'true' && gameProfiles.bySubject.get(id);
       if (documents) read.documents = documents;
       if (coverEditor && id === game.id) {

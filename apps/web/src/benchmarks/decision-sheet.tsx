@@ -12,6 +12,7 @@ import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { originName } from './evidence-controls';
 import { DecisionRecord } from './decision-record';
 import { SheetComparison } from './sheet-comparison';
+import { SheetFile } from './sheet-file';
 import { SheetActions } from './sheet-actions';
 import {
   capacity,
@@ -198,7 +199,7 @@ function SheetEditor({
   const identity = reportIdentity(ids, labels);
   return (
     <>
-      <SheetActions compare={compare} store={store} dirty={!!draft} checks={checks} />
+      <SheetActions accountId={accountId} compare={compare} store={store} dirty={!!draft} checks={checks} />
       <form
         className="grid min-w-0 gap-3"
         onSubmit={(event) => {
@@ -334,12 +335,14 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
   const [review, setReview] = useState(false);
   const key = sheet && pairKey(sheet.pair) + (review ? '/review' : '');
   const heading = useRef<HTMLHeadingElement>(null);
-  const previous = useRef(key);
+  const previous = useRef<string | undefined>(undefined);
   useEffect(() => {
-    const changed = previous.current && previous.current !== key;
-    previous.current = key;
+    if (!state) return;
+    const next = key ?? '';
+    const changed = previous.current !== undefined && previous.current !== next;
+    previous.current = next;
     if (changed) heading.current?.focus();
-  }, [key]);
+  }, [key, state]);
   return (
     <>
       <PageHeading className="justify-self-start" tabIndex={-1} ref={heading}>
@@ -362,7 +365,12 @@ export function DecisionSheet({ accountId }: { accountId: string | null }) {
       ) : state?.invalid ? (
         <p role="alert">{m.benchmark_sheet_invalid()}</p>
       ) : (
-        state && <p>{m.benchmark_sheet_empty()}</p>
+        state && (
+          <div className={row}>
+            <p>{m.benchmark_sheet_empty()}</p>
+            <SheetFile accountId={accountId} store={store} />
+          </div>
+        )
       )}
       {!sheet && error && (
         <div className={row}>

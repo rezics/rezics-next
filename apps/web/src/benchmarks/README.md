@@ -54,6 +54,10 @@ use the unfiltered version.
 - **Compare sheets** opens a [read-only comparison](sheet-comparison.tsx) for the same A.
   One read per distinct report selection feeds both sets of requirement facts. The editor
   remounts on return. Keep the two sheet names and the temporary choice out of URLs.
+- **Sheet file** opens [single-sheet transfer](sheet-file.tsx) from the empty state or saved
+  sheet actions. Validate with the [store](decision-store.ts) before querying a file’s IDs.
+  Use fresh [report reads](requirement.ts) again for the final action. The file carries the
+  original fingerprints. Only the editor can accept changes and reset targets.
 - **Export decision** rechecks every saved row and opens a read-only text preview.
   [Requirement facts](requirement.ts) drive both the editor and [record](decision-text.ts).
   [Review and export](decision-record.tsx) owns the note choice, copy recovery and local file.

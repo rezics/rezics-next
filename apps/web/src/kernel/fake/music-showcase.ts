@@ -294,15 +294,18 @@ const films = [
     ),
   ]),
 );
-let review: { firstPages: number; persistent: boolean } | undefined;
+let review: { firstPages: number; narrowAt: number; persistent: boolean } | undefined;
 export function narrowSceneReview() {
   return scenePages(false);
 }
 export function relocateSceneReview() {
   return scenePages(true);
 }
-function scenePages(persistent: boolean) {
-  const current = { firstPages: 0, persistent };
+export function narrowSceneDownload() {
+  return scenePages(true, 3);
+}
+function scenePages(persistent: boolean, narrowAt = 2) {
+  const current = { firstPages: 0, narrowAt, persistent };
   review = current;
   return () => {
     if (review === current) review = undefined;
@@ -409,7 +412,7 @@ export const routes = catalogueRoutes({
       subject === musicSubjects.recording &&
       query.get('property') === 'rezics:usesMusic' &&
       !query.has('cursor') &&
-      (++review.firstPages === 2 || (review.persistent && review.firstPages > 2))
+      (++review.firstPages === review.narrowAt || (review.persistent && review.firstPages > review.narrowAt))
     )
       return { limit: 1 };
     if (

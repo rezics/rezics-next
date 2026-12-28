@@ -2,8 +2,11 @@ import { env } from 'cloudflare:workers';
 import { pickZoneName } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { setStoryRequestContext } from '../../../../.storybook/react-start';
+import { prepareStoryServerRequests, setStoryRequestContext } from '../../../../.storybook/react-start';
 import { prepareCollectionDirectory } from '../../../kernel/fake/a-collection-review';
+import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
+import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
+import { resetLoansStoryMode, setLoansStoryMode } from '../../../kernel/fake/loans';
 import { holdZoneDirectoryStoryRead, prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
 import { editions } from '../../../kernel/fake/zone-static-editions';
 import { m } from '../../../paraglide/messages.js';
@@ -11,6 +14,7 @@ import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
 import { directoryCopy } from '../../../products/copy';
 import { productName, productsPath } from '../../../shell/product-navigation';
 import { PageStory, type PageStoryContext } from '../../page';
+import { prepareBenchmarks } from '../benchmark-fixture';
 
 function directories() {
   const releaseCollections = prepareCollectionDirectory();
@@ -90,7 +94,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Guest: Story = {};
+function sharedSheet() {
+  const release = directories();
+  const close = prepareBenchmarks('sheets');
+  return () => {
+    close();
+    release();
+  };
+}
+
+export const Guest: Story = {
+  render: () => <PageStory visitor="Signed Out" path={productsPath} prepareFixture={sharedSheet} />,
+};
 
 export const Websites: Story = {
   render: websiteDirectory,
@@ -131,8 +146,25 @@ export const WithdrawnWebsite: Story = {
   },
 };
 
+function privateFiles() {
+  const release = directories();
+  const requests = prepareStoryServerRequests();
+  setCopiesStoryMode('walk-afternoon');
+  setLoansStoryMode('inventory');
+  selectAnimeShowcase('episode-file');
+  return () => {
+    selectAnimeShowcase();
+    resetLoansStoryMode();
+    setCopiesStoryMode('many');
+    requests();
+    release();
+  };
+}
+
 export const Member: Story = {
-  render: () => <PageStory visitor="Signed In" path={productsPath} prepareFixture={directories} />,
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path={productsPath} prepareFixture={privateFiles} />
+  ),
 };
 export const UnavailableGuides: Story = {
   render: () => <PageStory visitor="Signed Out" path={productsPath} prepareFixture={unavailableDirectory} />,

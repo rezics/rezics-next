@@ -37,12 +37,17 @@ function packageFacts({ subject, related }: SubjectRead, base: string, locale: s
     return { property, values };
   });
   // Only the visible direct preview. Other prerequisites may exist beyond this Subject response.
+  let unavailable = false;
   const others = (subject.statements[packageRequirement] ?? []).flatMap((row) => {
     const target = row.value.type === 'value' ? row.value.content : undefined;
     if (
       typeof target !== 'string' ||
       !gameUuid.test(target) ||
       target === base ||
+      target === subject.id ||
+      !gameUuid.test(row.id) ||
+      !Number.isSafeInteger(row.rezics.revision) ||
+      row.rezics.revision < 1 ||
       row.property.id !== packageRequirement ||
       row.property.data_type !== 'wikibase-item' ||
       row.rezics.release !== subject.release ||
@@ -50,12 +55,16 @@ function packageFacts({ subject, related }: SubjectRead, base: string, locale: s
     )
       return [];
     const versions = versionRequirements(row.qualifiers);
-    const type = related[target]?.type;
-    const label = pickText(related[target]?.labels ?? {}, locale);
-    if (!versions || !label.text || !type) return [];
-    return [{ type, label, versions, ...evidence(row) }];
+    if (!versions) return [];
+    const entry = related[target];
+    const label = pickText(entry?.labels ?? {}, locale);
+    if (!entry?.type || entry.redirect !== undefined || !label.text.trim()) {
+      unavailable = true;
+      return [];
+    }
+    return [{ target, type: entry.type, label, versions, ...evidence(row) }];
   });
-  return { fields, others };
+  return { fields, others, unavailable };
 }
 
 /** A return address or earlier page supplies only intent. Recheck the exact inverse occurrence before reading its holder. */

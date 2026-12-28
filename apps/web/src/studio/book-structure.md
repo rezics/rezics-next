@@ -244,11 +244,26 @@ clears on exit. [Report handoff](../../../../docs/research/product-visits/review
 covers cancellation and checking the file.
 
 **Open playtest report** checks the file locally against the same Book and language. The
-[review](narrata-report-view.tsx) flags changed revisions, a different working placement and
+[review](narrata-report-picker.tsx) flags changed revisions, a different working placement and
 unsaved copies. Replay starts at the recorded opening with fresh private reads and empty
-state. No input can supply an alternate document or executable move. The first difference
-keeps the remaining inputs available for **Replay after edits**. A match covers choices and
-the stop. Lines and counter values can differ. See the [editor comparison](../../../../docs/research/product-visits/storyreport.md).
+state. No input can supply an alternate document or executable move. For a single report,
+the first difference keeps the remaining inputs available for **Replay after edits**.
+A match covers choices and the stop. Lines and counter values can differ. See the
+[editor comparison](../../../../docs/research/product-visits/storyreport.md).
+
+**Check reports** compares two to four chosen files in selection order. Each file has its
+own note and result, even with duplicate names or routes. A refused file occupies a row
+without supplying any input. An addition over four files leaves the list unchanged.
+A list holds at most 640 KiB of report input. A check replays at most 512 moves. It uses a fresh
+TrialBook and shares only the programs read during that command. Each route starts empty.
+An interrupted check can be retried as a whole. A denied read retires the list.
+
+A check leaves recorded routes, the paused trial and automatic coverage alone. **Replay**
+opens one result with fresh private reads. **Back to reports** returns to its row.
+After correcting the source, reopen **Open playtest report** and choose **Check again**.
+Changed draft inputs invalidate the earlier results. The list lives only in this chapter
+editor until cleared or retired. Changing the selection resets results. See the
+[worked repair](../../../../docs/research/product-visits/storybatch.md).
 
 A report over 160 KiB or 128 moves is refused whole. The ordinary in-editor replay remains
 available for longer paths. Download rechecks each distinct visited placement. Replay reads

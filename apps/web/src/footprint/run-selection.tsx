@@ -4,6 +4,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
+import { RunComparison, interval, duration } from './run-comparison';
 import { RunTimeline, sameReader } from './run-timeline';
 import { importLauncherRun } from './server';
 import type { Row } from './launcher-file';
@@ -33,14 +34,6 @@ type Props = ImportProps & {
   back: () => void;
 };
 
-function interval(row: Row) {
-  const { startedAt, endedAt } = row.run;
-  const start = startedAt.slice(0, 10);
-  const end = endedAt.slice(0, 10);
-  const clock = (value: string) => value.slice(11, -1).replace(/\.000$/, '');
-  return start + ' · ' + clock(startedAt) + ' – ' + (start === end ? '' : end + ' · ') + clock(endedAt) + ' UTC';
-}
-
 export function RunSelection({
   viewer,
   csrfToken,
@@ -64,7 +57,7 @@ export function RunSelection({
   const [page, turn] = useState(() => {
     const first = rows.findIndex((row) => chosen.includes(row.line));
     if (first >= 0) return Math.floor(first / 12);
-    const retry = rows.findIndex((row) => outcomes.get(row.line) === 'retry');
+    const retry = rows.findIndex((row) => outcomes.get(row.line)?.state === 'retry');
     return Math.max(0, Math.floor(retry / 12));
   });
   const [confirm, setConfirm] = useState(false);
@@ -73,7 +66,7 @@ export function RunSelection({
   const current = rows.slice(page * 12, page * 12 + 12);
   const selected = current.filter((row) => chosen.includes(row.line));
   const visible = confirm ? selected : current;
-  const verified = rows.filter((row) => outcomes.get(row.line) === 'verified').length;
+  const verified = rows.filter((row) => outcomes.get(row.line)?.state === 'verified').length;
   const available = current.filter((row) => !outcomes.has(row.line));
   const locked = disabled || busy;
   useLayoutEffect(() => () => controller.current?.abort(), []);
@@ -100,12 +93,19 @@ export function RunSelection({
           ...(device && { deviceId: device.id }),
         };
         requests.current.set(row.line, data);
-        const result = await importLauncherRun({ data, signal: request.signal }).catch(() => 'retry' as const);
+        const result = await importLauncherRun({ data, signal: request.signal }).catch(
+          () => ({ state: 'retry' }) as const,
+        );
         if (request.signal.aborted || !sameReader(client, data)) return;
-        if (result !== 'retry') requests.current.delete(row.line);
-        report(row.line, result);
+        if (result.state !== 'retry') requests.current.delete(row.line);
+        const previous = outcomes.get(row.line);
+        // An ambiguous replay cannot invalidate a previously acknowledged locator.
+        report(
+          row.line,
+          result.state === 'retry' && !('id' in result) && previous?.state === 'retry' ? previous : result,
+        );
         choose((previous) => previous.filter((line) => line !== row.line));
-        if (result === 'verified' || result === 'changed') refresh = true;
+        if (result.state === 'verified' || result.state === 'changed' || result.state === 'missing') refresh = true;
         else break;
       }
       if (refresh && !request.signal.aborted) await reload();
@@ -121,6 +121,7 @@ export function RunSelection({
   const status = {
     verified: m.footprint_run_match,
     changed: m.footprint_run_changed,
+    missing: m.footprint_run_missing,
     retry: m.footprint_failed_retryable,
     refused: m.footprint_failed,
   };
@@ -156,7 +157,7 @@ export function RunSelection({
       <ul className="divide-y border-y">
         {visible.map((row) => {
           const outcome = outcomes.get(row.line);
-          const seconds = row.run.durationSeconds;
+          const receipt = outcome && 'id' in outcome ? outcome.id : undefined;
           const label = m.footprint_run_line({ line: row.line });
           return (
             <li key={row.line} className="py-2">
@@ -165,36 +166,43 @@ export function RunSelection({
                   <Checkbox
                     checked={chosen.includes(row.line)}
                     disabled={locked}
-                    aria-label={label + ' · ' + interval(row)}
+                    aria-label={label + ' · ' + interval(row.run)}
                     onCheckedChange={(checked) =>
                       choose((old) => (checked ? [...old, row.line] : old.filter((line) => line !== row.line)))
                     }
                   />
                 )}
                 <div className="min-w-0 flex-1">
-                  <p className="font-medium tabular-nums">{interval(row)}</p>
+                  <p className="font-medium tabular-nums">{interval(row.run)}</p>
                   <div className="flex flex-wrap items-center gap-x-3 text-muted-foreground">
                     <span>{label}</span>
                     <ResourceIdentifier value={row.run.originId} peers={current.map((item) => item.run.originId)} />
                   </div>
                 </div>
-                <span className="tabular-nums">
-                  {m.footprint_duration({
-                    hours: String(Math.floor(seconds / 3600)),
-                    minutes: String(Math.floor((seconds % 3600) / 60)),
-                    seconds: String(seconds % 60),
-                  })}
-                </span>
+                <span className="tabular-nums">{duration(row.run.durationSeconds)}</span>
               </div>
               {outcome && (
-                <p role={outcome === 'verified' ? 'status' : 'alert'} className="flex flex-wrap items-center gap-2">
-                  {status[outcome]()}
-                  {outcome === 'retry' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span role={outcome.state === 'verified' ? 'status' : 'alert'}>{status[outcome.state]()}</span>
+                  {receipt && (
+                    <RunComparison
+                      id={receipt}
+                      row={row}
+                      title={title}
+                      device={device}
+                      software={software}
+                      viewer={viewer}
+                      csrfToken={csrfToken}
+                      disabled={locked}
+                      uncertain={outcome.state === 'retry'}
+                    />
+                  )}
+                  {outcome.state === 'retry' && (
                     <Button className="ui-control" type="button" disabled={locked} onClick={() => void send([row])}>
                       {m.footprint_retry()}
                     </Button>
                   )}
-                </p>
+                </div>
               )}
             </li>
           );

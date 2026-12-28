@@ -1,4 +1,5 @@
 import { recordedProgressPresentation } from './library-progress-labels';
+import { discoveryActions } from './library-progress-story';
 import { emptyProgressJournal } from './empty-progress-journal';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -957,6 +958,28 @@ export const routes: FakeRoute[] = [
             subject: animeSummary(subject),
           },
         ],
+        next: null,
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/progressSessionDiscovery',
+    story: ({ request }) => {
+      if (scenario !== 'episode-file') return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      const query = new URL(request.url).searchParams;
+      const session = animeProgressSession(animeSeasons[0]!.id, language(request));
+      const match =
+        !query.has('cursor') &&
+        !query.has('profileId') &&
+        (!query.has('subjectId') || query.get('subjectId') === session.subjectId) &&
+        (!query.has('state') || query.get('state') === session.state) &&
+        (!query.has('mode') || query.get('mode') === session.mode);
+      return {
+        status: 200,
+        viewerState: 'signed_in',
+        progressSessions: match ? [{ ...session, allowedActions: discoveryActions }] : [],
         next: null,
       };
     },

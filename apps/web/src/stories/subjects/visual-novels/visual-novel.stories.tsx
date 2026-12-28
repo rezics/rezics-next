@@ -23,35 +23,56 @@ function packageSlot(number: number) {
   return { holder, statement: gameSubjectMap.get(holder)!.statements['rezics:requires']![0]!.id };
 }
 
+function prerequisiteReturn(previousTarget: number) {
+  const holder = gameId(546);
+  const fact = gameSubjectMap.get(holder)!.statements['rezics:requires']![1]!;
+  return gameItemFragment({
+    group: 'package',
+    ...packageSlot(546),
+    compare: packageSlot(541),
+    evidence: { holder, statement: fact.id, revision: fact.rezics.revision, target: gameId(previousTarget) },
+  });
+}
+
 function VisualNovelWork({
   entry = 'work',
 }: {
-  entry?: 'work' | 'exact' | 'pack' | 'linux' | 'cartridge' | 'changed' | 'withdrawn';
+  entry?: 'work' | 'exact' | 'pack' | 'linux' | 'cartridge' | 'changed' | 'withdrawn' | 'redirect' | 'retarget';
 }) {
   const locale = getLocale();
   const prepare = useMemo(
-    () => () => prepareGameShowcase(entry === 'linux' ? 'package-failure' : 'rich', 'show'),
+    () => () =>
+      prepareGameShowcase(
+        entry === 'linux' ? 'package-failure' : entry === 'redirect' ? 'prerequisite-withdrawn' : 'rich',
+        'show',
+      ),
     [entry],
   );
   const id =
     entry === 'work'
       ? visualNovel.id
-      : letterReleases[{ pack: 0, changed: 0, withdrawn: 0, cartridge: 1, exact: 2, linux: 3 }[entry]]!.id;
+      : letterReleases[
+          { pack: 0, changed: 0, withdrawn: 0, redirect: 0, retarget: 0, cartridge: 1, exact: 2, linux: 3 }[entry]
+        ]!.id;
   const fragment =
-    entry === 'changed'
-      ? gameItemFragment({ group: 'package', ...packageSlot(541), compare: packageSlot(542) })
-      : entry === 'withdrawn'
-        ? gameItemFragment({
-            group: 'package',
-            ...packageSlot(541),
-            compare: packageSlot(548),
-            evidence: {
-              holder: gameId(548),
-              statement: gameSubjectMap.get(gameId(548))!.statements['rezics:packageKind']![0]!.id,
-              revision: 1,
-            },
-          })
-        : '';
+    entry === 'redirect'
+      ? prerequisiteReturn(547)
+      : entry === 'retarget'
+        ? prerequisiteReturn(549)
+        : entry === 'changed'
+          ? gameItemFragment({ group: 'package', ...packageSlot(541), compare: packageSlot(542) })
+          : entry === 'withdrawn'
+            ? gameItemFragment({
+                group: 'package',
+                ...packageSlot(541),
+                compare: packageSlot(548),
+                evidence: {
+                  holder: gameId(548),
+                  statement: gameSubjectMap.get(gameId(548))!.statements['rezics:packageKind']![0]!.id,
+                  revision: 1,
+                },
+              })
+            : '';
   const start = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale).href;
   return (
     <PageStory
@@ -154,6 +175,16 @@ export const WithdrawnSource: Story = {
   },
 };
 
+export const WithdrawnPrerequisite: Story = {
+  name: 'Return after a required package redirects to a namesake',
+  args: { entry: 'redirect' },
+};
+
+export const ChangedPrerequisite: Story = {
+  name: 'Return to a requirement that now names a different package',
+  args: { entry: 'retarget' },
+};
+
 export const ChangedRequirement: Story = {
   name: 'Return after a package changes its required release',
   args: { entry: 'changed' },
@@ -173,7 +204,8 @@ export const PackagePages: Story = {
   parameters: {
     docs: {
       description: {
-        story: 'Open the separate packages and advance past 20 typeface mods. Retry the failed page to reach Vollkorn.',
+        story:
+          'Open the separate packages and advance past 20 typeface mods. Retry the failed page to reach Vollkorn. Compare it with Atkinson. Their identically named requirements point to different records.',
       },
     },
   },

@@ -241,7 +241,7 @@ function sources(locale: Locale, guest: boolean): ImportChoice[] {
       format,
       path: `/library/import-${id}` as const,
       next: id === 'bangumi' ? m.library_heading({}, o) + ' · rezics.bangumi-collection.v1' : m.library_heading({}, o),
-      terms: id === 'goodreads' ? 'goodreads_library_export' : id,
+      terms: id === 'goodreads' ? 'goodreads_library_export.csv' : id,
     })),
     {
       id: 'episodes',
@@ -250,6 +250,36 @@ function sources(locale: Locale, guest: boolean): ImportChoice[] {
       next: [m.library_progress_heading({}, o), copy.activeTitle, m.library_episode_file_heading({}, o)].join(' → '),
       format: 'JSON',
       terms: 'rezics-episodes.json rezics-episode-marks',
+    },
+    {
+      id: 'bangumi-progress',
+      name: m.library_episode_pairs_open({}, o),
+      path: '/library/progress',
+      next: [
+        copy.activeTitle,
+        m.library_episode_file_heading({}, o),
+        copy.openOriginal,
+        m.library_episode_pairs_resume({}, o),
+      ].join(' → '),
+      format: 'JSON + JSON',
+      terms: 'rezics-bangumi-progress.json',
+    },
+    {
+      id: 'shelf',
+      name: m.library_walk_file_choose({}, o),
+      path: '/library/copies',
+      next: [m.library_copy_heading({}, o), m.library_walk_check({}, o), m.library_walk_file_open({}, o)].join(' → '),
+      format: 'JSON',
+      terms: 'rezics-shelf.json',
+    },
+    {
+      id: 'decision-sheet',
+      name: m.benchmark_title({}, o) + ' · ' + m.benchmark_sheet({}, o),
+      path: '/benchmarks',
+      search: { view: 'reports', sheet: '1' },
+      next: m.benchmark_file_title({}, o) + ' → ' + m.software_pair_pick_file({}, o),
+      format: 'JSON',
+      terms: 'rezics-decision-sheet.json',
     },
     {
       id: 'film-progress',
@@ -288,7 +318,13 @@ function suggestedSources(filename: string): string[] | undefined {
 export function importChoices(locale: Locale, query: string, guest: boolean) {
   const all = sources(locale, guest);
   if (!query) return all;
-  const filename = query.trim().normalize('NFKC').toLowerCase();
+  // Browsers can number repeat downloads. Ignore the counter only for a recognized filename,
+  // keeping arbitrary numbers in the search and all multipart memo identifiers intact.
+  const filename = query
+    .trim()
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/ \([1-9]\d{0,2}\)(?=\.[a-z0-9]+$)/u, '');
   if (filename.includes('.')) {
     const exact = all.filter(({ format, terms }) => format === filename || terms?.split(' ').includes(filename));
     if (exact.length) return exact;

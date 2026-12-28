@@ -4,17 +4,19 @@ import { ChevronDown, X } from 'lucide-react';
 import { pickText } from '@rezics/composition';
 import { catalogueDestinationUrl } from '@rezics/definitions/contract';
 import { solvePackages } from '@rezics/distribution/solver';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../../paraglide/messages.js';
 import { languageName } from '../../../../subject/language';
 import { subjectHref } from '../../../../subject/subject-href';
 import { assetCodeLabel } from '../../asset-codes';
-import type { GameSlot, PackageEvidence } from '../../game-content-visit';
+import type { GameItemAddress, GameSlot, PackageEvidence } from '../../game-content-visit';
 import { gameTarget, gameUuid } from '../../game-profile';
 import { loadPackageChoice } from '../actions';
 import { packageRequirement, type GameDefinitions } from '../contents';
 import type { PackageAddress } from '../package-choice';
 import { gameVisit, useGameReturnFocus } from './navigation';
+import { PrerequisiteLink, type Prerequisite } from './prerequisite';
 
 export function Sources({ urls, locale, title }: { urls: string[]; locale: string; title: string }) {
   return urls.map((href, index) => {
@@ -56,7 +58,14 @@ type Props = {
   current: () => boolean;
 };
 
-type Row = { label: string; text: string; fact: Fact | null; language?: string | undefined; lang?: string | undefined };
+type Row = {
+  target?: Prerequisite;
+  label: string;
+  text: string;
+  fact: Fact | null;
+  language?: string | undefined;
+  lang?: string | undefined;
+};
 
 function rowsFor(choice: Choice, definitions: GameDefinitions, locale: string): Row[] {
   const o = { locale: locale as never };
@@ -90,6 +99,7 @@ function rowsFor(choice: Choice, definitions: GameDefinitions, locale: string): 
     ...fields,
     ...others.map((fact) => ({
       label: m.game_reader_package_also({}, o),
+      target: { id: fact.target, label: fact.label.text },
       text: fact.label.text + ' · ' + (fact.versions.join(' · ') || m.game_reader_version_unspecified({}, o)),
       fact,
       lang: fact.label.lang ?? undefined,
@@ -151,11 +161,19 @@ export function PackageChoices(props: Props) {
     const active =
       item.holder === evidence?.holder
         ? rows.find(
-            ({ fact }) => cited(fact) && fact.statement === evidence.statement && fact.revision === evidence.revision,
+            ({ fact, target }) =>
+              fact?.statement === evidence.statement &&
+              fact.revision === evidence.revision &&
+              (evidence.target ? target?.id === evidence.target : cited(fact)),
           )
         : undefined;
     return { item, choice, rows, active, query };
   });
+  const peers = identityPeers(
+    columns.flatMap(({ rows }) => rows.flatMap((row) => (row.target ? [row.target] : []))),
+    (target) => target.id,
+    (target) => [target.label],
+  );
   const selected = columns.find(({ active }) => active);
   return (
     <div className="grid min-w-0 gap-x-6 divide-y divide-border border-t border-border @xl:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] @xl:divide-y-0">
@@ -172,6 +190,7 @@ export function PackageChoices(props: Props) {
             item={item}
             choice={choice}
             rows={rows}
+            peers={peers}
             active={active}
             shared={shared?.fact && peer?.choice ? { fact: shared.fact, title: peer.choice.label.value } : undefined}
             pending={query.isFetching}
@@ -189,6 +208,7 @@ function PackageChoice({
   item,
   choice,
   rows,
+  peers,
   active,
   pending,
   retry,
@@ -209,6 +229,7 @@ function PackageChoice({
   item: GameSlot;
   choice: Choice | null;
   rows: Row[];
+  peers: ReturnType<typeof identityPeers>;
   active: Row | undefined;
   shared: { fact: Fact; title: string } | undefined;
   pending: boolean;
@@ -219,10 +240,18 @@ function PackageChoice({
   const o = { locale: locale as never };
   const lost = evidence?.holder === item.holder && !active && !pending;
   const ref = useGameReturnFocus(!!choice && returning === item.holder && !evidence);
-  const control = useGameReturnFocus<HTMLButtonElement>(!!active && !!returning);
+  const control = useGameReturnFocus<HTMLButtonElement>(!!active && !!returning && !evidence?.target);
+  const dependency = useGameReturnFocus(!!active && !!returning && !!evidence?.target);
   const unavailable = useGameReturnFocus<HTMLParagraphElement>(!!returning && lost);
   const close = m.game_reader_package_remove({}, o);
   const heading = choice?.label.value;
+  const address: GameItemAddress = {
+    group: 'package',
+    holder: item.holder,
+    statement: item.statement,
+    ...(item.cursor ? { cursor: item.cursor } : {}),
+    ...(compare ? { compare } : {}),
+  };
   return (
     <div className="min-w-0 py-2" data-slot="package-choice">
       <div className="flex items-start justify-between gap-2">
@@ -236,14 +265,7 @@ function PackageChoice({
               origin,
               locale,
               realm,
-              {
-                group: 'package',
-                holder: item.holder,
-                statement: item.statement,
-                ...(item.cursor ? { cursor: item.cursor } : {}),
-                ...(compare ? { compare } : {}),
-                ...(confirmed ? { evidence: confirmed } : {}),
-              },
+              confirmed ? { ...address, evidence: confirmed } : address,
             )}
           >
             {heading}
@@ -276,7 +298,9 @@ function PackageChoice({
       </div>
       {lost && (
         <p role="status" tabIndex={-1} ref={unavailable} className="py-2">
-          {m.game_reader_package_withdrawn({}, o)}
+          {evidence?.target
+            ? m.game_reader_package_prerequisite_changed({}, o)
+            : m.game_reader_package_withdrawn({}, o)}
         </p>
       )}
       {choice && (
@@ -285,20 +309,54 @@ function PackageChoice({
           <dl className="mt-2">
             {rows.map((row, index) => {
               const { label, text, fact } = row;
-              const expanded = row === active;
+              const expanded = row === active && cited(fact);
               const title = [choice.label.value, label, text].join(' · ');
               return (
                 <div
                   key={fact?.statement ?? label}
-                  className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3"
+                  className={row.target ? 'pt-1' : 'grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-3'}
                 >
                   <dt className="py-1 text-muted-foreground">{label}</dt>
-                  <dd className={index === 0 ? 'font-semibold' : ''}>
+                  <dd
+                    className={
+                      row.target
+                        ? 'flex flex-wrap items-center justify-between gap-x-3'
+                        : index === 0
+                          ? 'font-semibold'
+                          : ''
+                    }
+                  >
+                    {row.target && fact && (
+                      <PrerequisiteLink
+                        ref={row === active ? dependency : undefined}
+                        target={row.target}
+                        peers={peers.get(row.target.id)}
+                        address={{
+                          ...address,
+                          evidence: {
+                            holder: item.holder,
+                            statement: fact.statement,
+                            revision: fact.revision,
+                            target: row.target.id,
+                          },
+                        }}
+                        origin={origin}
+                        locale={locale}
+                        realm={realm}
+                        text={text}
+                        lang={row.lang}
+                        current={current}
+                      />
+                    )}
                     {cited(fact) ? (
                       <Button
                         ref={expanded ? control : undefined}
                         variant="link"
-                        className="h-auto min-h-9 w-full justify-between rounded-md px-0 text-start font-[inherit] whitespace-normal"
+                        className={
+                          row.target
+                            ? 'h-auto min-h-10 rounded-md px-0'
+                            : 'h-auto min-h-9 w-full justify-between rounded-md px-0 text-start font-[inherit] whitespace-normal'
+                        }
                         aria-label={title + ' · ' + m.release_fidelity_sources({}, o)}
                         aria-expanded={expanded}
                         onClick={() =>
@@ -309,10 +367,10 @@ function PackageChoice({
                           )
                         }
                       >
-                        <bdi lang={row.lang}>{text}</bdi>
+                        {row.target ? m.release_fidelity_sources({}, o) : <bdi lang={row.lang}>{text}</bdi>}
                         <ChevronDown aria-hidden className={expanded ? 'rotate-180' : ''} />
                       </Button>
-                    ) : (
+                    ) : row.target ? null : (
                       <bdi lang={row.lang}>{text}</bdi>
                     )}
                   </dd>
@@ -344,6 +402,11 @@ function PackageChoice({
               );
             })}
           </dl>
+          {choice.unavailable && !(lost && evidence?.target) && (
+            <p role="status" className="py-2 text-muted-foreground">
+              {m.game_reader_package_prerequisite_missing({}, o)}
+            </p>
+          )}
           {!choice.caughtUp && <p role="status">{m.game_reader_packages_partial({}, o)}</p>}
         </>
       )}

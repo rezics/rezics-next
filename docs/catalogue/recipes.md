@@ -139,9 +139,10 @@ Check off ingredients here or in the ordinary checklist. They share one set of c
   active version's letter and numeric adjustments. **Update saved dish** replaces just
   this recipe's saved choices. Use it after changes before switching dishes. To keep
   both drafts, names and family notes, [download them](#compare-family-versions).
-- Pause and expand **Saved dishes** in the checklist. Follow another recipe's title,
-  open its checklist and choose **Resume saved dish**. The summary shows the saved
-  step, version, servings when present and check count. The checklist initially shows
+- Pause and expand **Saved dishes** in the checklist. [Keep any shopping changes](#leave-a-shopping-list)
+  separately. Follow another recipe's title, open its checklist and choose **Resume saved dish**.
+  The summary shows the saved step, version, servings when present and check count.
+  The checklist initially shows
   the current source. Resume applies the saved choices together once the method loads.
   If you start editing first, the guide uses your current choices. See the
   [two-dish example](../research/product-visits/cookreturn.md).
@@ -227,6 +228,27 @@ new slot. Each addition freezes the displayed recipe, revision, serving counts, 
 rows. Changes to the cooking checklist leave this snapshot alone. **Remove dish** splits any
 totals the dish contributes to and leaves other dishes' checks intact. Treat files as unverified personal
 copies. They never grant access or change a recipe, family version or cooking checklist.
+
+#### Leave a shopping list
+
+When you follow a saved dish, another internal link or use Back with shopping changes,
+choose **Stay** to continue here. If you have unapplied selections or a serving edit, apply
+or cancel those first. A shopping file can contain only the list you have already applied.
+
+- Choose **Save JSON** to request a private copy. The request leaves the warning in place.
+  **Verify file and leave** asks you to select the downloaded file. Only a byte-for-byte
+  match to the current shopping JSON continues that departure. A different or unreadable
+  file leaves the list open. Retry or stay. Open the copy with **Open JSON** on the next dish.
+- **Discard and leave** lets this departure proceed without checking for a copy.
+  Neither option gives permission for a later departure. Cancelling the file chooser
+  keeps the decision open.
+- Opening a valid list into an empty one sets the comparison point. Returning to those
+  exact contents or confirming removal of the last dish clears the shopping warning.
+  Cooking checks, **Save dish in tab**, filters and **Download text** do not save purchases.
+
+Reloading or closing the tab may show a generic browser warning. Cancel it and save here.
+Mobile interruptions and changes of account can end a visit without warning. The list stays
+in memory for this visit only. See the [two-recipe walkthrough](../research/product-visits/shopstay.md).
 
 #### Compare two shopping files
 

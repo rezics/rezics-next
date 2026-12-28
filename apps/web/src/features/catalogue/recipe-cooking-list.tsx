@@ -1,7 +1,6 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
-import { searchSessionOwner } from '../../search/search-session-owner';
-import { useSession } from '../../session/query';
+import { useShoppingList } from './recipe-shopping-departure';
 import { useSavedDishes } from './recipe-guide';
 import { SavedDishIssue, SavedDishList } from './recipe-saved-dishes';
 import { RecipeCookMode } from './recipe-cook-mode';
@@ -26,7 +25,6 @@ import {
 } from './recipe-versions';
 import { RecipeVersionAmounts, RecipeVersionNames, RecipeVersionNotes } from './recipe-version-comparison';
 import { RecipeShopping } from './recipe-shopping-view';
-import type { Dish } from './recipe-shopping';
 import { RecipeVersionFiles } from './recipe-version-files';
 
 function IngredientName({ children, lang }: LinkProps) {
@@ -41,7 +39,7 @@ type CookingProps = {
 };
 
 export function RecipeCookingList(props: CookingProps) {
-  const owner = searchSessionOwner(useSession());
+  const { owner } = useShoppingList();
   return <CookingVisit key={owner ?? 'unknown'} {...props} owner={owner} />;
 }
 
@@ -55,7 +53,7 @@ function CookingVisit({ read, locale, showOriginal, readMethod, owner }: Cooking
   const [checked, setChecked] = useState(() => new Set<string>());
   const [versions, setVersions] = useState(emptyVersions);
   const [shopping, setShopping] = useState(false);
-  const [dishes, setDishes] = useState<Dish[]>([]);
+  const { dishes, change } = useShoppingList();
   const shop = useRef<HTMLButtonElement>(null);
   const [comparing, setComparing] = useState(false);
   const [active, setActive] = useState<Side>();
@@ -191,7 +189,7 @@ function CookingVisit({ read, locale, showOriginal, readMethod, owner }: Cooking
           input={input}
           active={active}
           dishes={dishes}
-          change={setDishes}
+          change={change}
           back={() => {
             setShopping(false);
             requestAnimationFrame(() => shop.current?.focus());

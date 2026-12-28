@@ -142,6 +142,23 @@ the same target. Keep disagreements visible. No cross-sheet rating or delta.
 Review leaves notes in the editor and writes no selection. An intervening storage change
 invalidates the review. Returning to the sheet rereads the current evidence.
 
+**Sheet file** moves [one working comparison](research/product-visits/sheetfile.md).
+Web reads a UTF-8 JSON object of at most 16 KiB. The exact fields are `format`
+(`rezics.benchmark-sheet.v1`), `pair` (ordered A and B), `rows` (one to five requirements)
+and optional `note`. Each requirement has `id`, optional `against`, the original `stamp`
+and a finite numeric or null `target`. Apply the local ID, uniqueness and length rules.
+Exclude names, cached evidence, other sheets and reader state. Ask separately to include
+the note when downloading and to keep it when adding. A fingerprint detects changes
+in the reviewed basis. Anyone can edit the file, including its fingerprints.
+
+Recheck up to five public scopes for preview and again on download or add. Preserve A/B
+order and show the selected observations’ positions in each source. Require both releases
+across the available evidence. A failed scope or one covering neither release can be left
+out only by explicit choice. Drop the whole requirement, including its target. Retain the
+original stamp on changed evidence so the editor still withholds judgment. A change in
+admission, selected facts or displayed positions during review stops the operation.
+Add only a new ordered pair in the current browser scope. Keep every previous sheet.
+
 **Export decision** prepares a [reviewable record](research/product-visits/modelrecord.md)
 from the saved sheet. Recheck each public scope once under current access. Apply the same rules as
 the editor. Keep a failed read as a numbered gap without its old facts or identifiers. If all reads

@@ -105,6 +105,24 @@ Expand **Source** for the citation. **Refresh** checks the reports again.
 Use **Back to sheet** to edit your decision or switch sheets. Comparing leaves
 both notes and the active selection intact.
 
+### Continue in another browser
+
+1. Save edits and open **Sheet file → Review current sheet**. Check A and B by ID.
+   The number after # is a result’s position in the report, independent of your selection.
+2. Choose **Download .json**. The file keeps one pair, its report IDs, evidence fingerprints
+   and targets. Leave **Include my private note** off unless anyone with the file may read it.
+   Keep your copy private. Sheet names stay in the original browser.
+3. In the destination browser and profile, open **Reports → Decision sheet → Sheet file**.
+   Use **Choose a file** and review the current results. If a note is present, select
+   **Save the note from this file** to inspect it. Clear that option to leave it behind.
+4. Choose **Add sheet to this browser**. Give it a local name with **Rename**.
+   You need a free slot and a pair you haven’t saved here. An existing pair stays intact.
+
+If a report changed, review it in the editor and reset the target before judging the new
+result. If a report is unavailable, retry later or explicitly leave that requirement out.
+Both releases must still appear in the remaining public evidence. Keep the original file
+to retry. Use a text record below when your colleague only needs to read the decision.
+
 ### Explain the choice to a colleague
 
 **Save changes**, then choose **Export decision**. Check the release order and the time

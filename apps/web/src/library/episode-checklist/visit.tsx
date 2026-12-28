@@ -10,6 +10,7 @@ import {
   cancelChecklistReview,
   checklistDirty,
   checklistLocked,
+  matchingBinding,
   preparingVisit,
   replaceBinding,
   stageChecklistClear,
@@ -25,6 +26,7 @@ import {
   type EpisodeSender,
 } from './commands';
 import { checklistSessionHref } from './navigation';
+import { resumeBangumi } from './bangumi-progress';
 import { EpisodeFileExport } from './file-export';
 import type { EpisodeFile } from './episode-file';
 import { EpisodeChecklistEditor, EpisodeChecklistReadout, EpisodeChecklistReview } from './editor';
@@ -355,6 +357,61 @@ export function EpisodeChecklistVisit({
     }
   }
 
+  async function resumePairs(progress: File) {
+    if (
+      !load ||
+      file?.source !== 'bangumi' ||
+      !visit.binding ||
+      !visit.catalogue ||
+      !current() ||
+      visitRef.current !== visit ||
+      checklistDirty(visit) ||
+      checklistLocked(visit) ||
+      failed?.expired
+    )
+      return;
+    const operation = beginActivity('refresh');
+    if (!operation) return;
+    const active = () => activityIsCurrent(operation) && visitRef.current === visit;
+    try {
+      const restored = await resumeBangumi(file, progress).catch(() => null);
+      if (!active()) return;
+      if (!restored) return m.library_episode_pairs_invalid();
+      const next = await load(
+        position.cursor
+          ? {
+              cursor: position.cursor,
+              ...(visit.catalogue.session ? { session: visit.catalogue.session } : {}),
+            }
+          : {},
+      );
+      if (!active()) return;
+      if (next.kind === 'denied' || next.kind === 'retired' || next.kind === 'stale') {
+        setFile(null);
+        updateVisit(next);
+        return;
+      }
+      if (!next.catalogue || (next.kind !== 'ready' && next.kind !== 'empty') || next.membership === 'unavailable')
+        return m.library_episode_pairs_retry();
+      if (
+        !next.binding ||
+        !matchingBinding(visit.binding, next.binding) ||
+        next.inspectRevision !== visit.binding.revision
+      ) {
+        setFile(null);
+        updateVisit({ ...preparingVisit(visit.binding), kind: 'stale' });
+        return;
+      }
+      setFailed(null);
+      setFile(restored);
+      updateVisit(next);
+    } catch {
+      if (active()) return m.library_episode_pairs_retry();
+    } finally {
+      finishActivity(operation);
+    }
+  }
+
   async function refresh() {
     if (!current() || !load || activityRef.current) return;
     const capturedVisit = visitRef.current;
@@ -416,11 +473,11 @@ export function EpisodeChecklistVisit({
     if (!current() || accepted.outcome?.state !== 'acknowledged') return;
     commands.current = undefined;
     if (file?.source === 'bangumi') {
-      const used = new Set(file.used);
-      for (const { source } of admittedFacts.current.values()) {
-        if (source) used.add(source.id);
+      const pairs = new Map(file.pairs);
+      for (const [target, { source }] of admittedFacts.current) {
+        if (source) pairs.set(source.id, target);
       }
-      setFile({ ...file, used });
+      setFile({ ...file, pairs });
     }
     admittedFacts.current.clear();
     const scopeAtAcknowledgement = scopeRef.current;
@@ -675,7 +732,9 @@ export function EpisodeChecklistVisit({
           }
           transfer={{
             file,
+            current: () => current() && !activityRef.current && visitRef.current === visit,
             facts: admittedFacts.current,
+            resume: load ? resumePairs : undefined,
             prepare:
               load && visit.catalogue?.next && !failed
                 ? () => {
@@ -694,6 +753,16 @@ export function EpisodeChecklistVisit({
           }}
           onToggle={(id, completed, source) => {
             if (!current() || activityRef.current || visitRef.current.pending) return;
+            if (
+              file?.source === 'bangumi' &&
+              (!source ||
+                completed ||
+                !file.entries.has(source.id) ||
+                file.pairs.has(source.id) ||
+                [...file.pairs.values()].includes(id) ||
+                [...admittedFacts.current].some(([target, fact]) => target !== id && fact.source?.id === source.id))
+            )
+              return;
             const name = episodeNames(visit.rows).get(id);
             updateVisit((currentVisit) => {
               const next = toggleRow(currentVisit, id, completed);

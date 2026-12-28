@@ -6,6 +6,7 @@ import { compareVisibleBlocks } from './public-comparison';
 import { readKnowledgeDocument, type KnowledgePublicDocument } from './public-read';
 import type { KnowledgePublicationIntent, KnowledgePublicationPreview } from './publication';
 import type { KnowledgePublicationOperations } from './publication-panel';
+import { PublicationReferences } from './publication-references';
 import { PublicationSubjects } from './publication-subjects';
 import { knowledgeControl, KnowledgeDetails } from './workspace';
 
@@ -29,7 +30,7 @@ export function PublicationComparison({
   readPublic: KnowledgePublicationOperations['readPublic'];
   preview: NonNullable<KnowledgePublicationOperations['preview']>;
   onFailure: (reason: Failure) => void;
-  onClose: () => void;
+  onClose: (referenceId?: string) => void;
 }) {
   const [live, setLive] = useState<KnowledgePublicDocument | null>(null);
   const fail = useEffectEvent(onFailure);
@@ -136,7 +137,7 @@ function Changes({
   live: KnowledgePublicDocument;
   candidate: Candidate;
   locale: string;
-  onClose: () => void;
+  onClose: (referenceId?: string) => void;
 }) {
   const options = { locale: locale as never };
   const changes = useMemo(
@@ -261,7 +262,8 @@ function Changes({
           })}
         </div>
       )}
-      <Button type="button" variant="outline" className={knowledgeControl} onClick={onClose}>
+      <PublicationReferences live={live} candidate={candidate} locale={locale} onReturn={onClose} />
+      <Button type="button" variant="outline" className={knowledgeControl} onClick={() => onClose()}>
         {m.guide_close_compare({}, options)}
       </Button>
     </div>

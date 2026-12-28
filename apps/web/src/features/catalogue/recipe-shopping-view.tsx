@@ -14,10 +14,11 @@ import {
   type ShoppingLine,
   type Dish,
 } from './recipe-shopping';
+import { useShoppingChoice } from './recipe-shopping-departure';
 import type { ShoppingImport } from './recipe-shopping-import';
 import { ShoppingImportReview } from './recipe-shopping-import-review';
 import { includeOmitted, omittedIngredients } from './recipe-shopping-omissions';
-import { shoppingGroups, shoppingText, splitGroups } from './recipe-shopping-totals';
+import { shoppingProgress, shoppingText, splitGroups } from './recipe-shopping-totals';
 import { CombineReview, DishName, LineInfo, ServingReview, ShoppingTotal } from './recipe-shopping-review';
 import type { Side, VersionInput } from './recipe-versions';
 
@@ -70,7 +71,7 @@ export function RecipeShopping({
   input: VersionInput;
   active: Side | undefined;
   dishes: Dish[];
-  change: (items: Dish[]) => void;
+  change: (items: Dish[], restored?: boolean) => void;
   back: () => void;
 }) {
   const { locale } = input;
@@ -86,6 +87,8 @@ export function RecipeShopping({
   const [chosen, setChosen] = useState(
     () => new Set(current.lines.filter((row) => row.name).map((row) => row.statement)),
   );
+  const choosing = picking && choices.some((row) => !!row.name && chosen.has(row.statement) !== !saved);
+  useShoppingChoice(choosing);
   const addButton = useRef<HTMLButtonElement>(null);
   const added = useRef<string | null>(null);
   const [editing, setEditing] = useState<Dish | 'combine'>();
@@ -96,9 +99,13 @@ export function RecipeShopping({
   const [review, setReview] = useState<ShoppingImport>();
   const opener = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<'file' | 'list' | null>(null);
-  const latest = useRef(dishes);
+  const latest = useRef<Dish[] | null>(dishes);
   useLayoutEffect(() => {
     latest.current = dishes;
+    return () => {
+      // The list outlives a replaced cooking reading. Its old file picker must not.
+      latest.current = null;
+    };
   }, [dishes]);
   useLayoutEffect(() => {
     // A file read can finish before React replaces the list with the review.
@@ -107,9 +114,7 @@ export function RecipeShopping({
     returnTo.current = null;
   }, [review]);
   const filter = useRef<HTMLSpanElement>(null);
-  const groups = shoppingGroups(dishes);
-  const rest = dishes.flatMap((item) => item.lines.filter((row) => !row.group));
-  const lines = [...rest, ...Array.from(groups.values(), (members) => members[0]!.row)];
+  const { groups, rest, done, total } = shoppingProgress(dishes);
   const seen = new Set<string>();
   const units = new Set<string>();
   for (const row of rest) {
@@ -118,7 +123,6 @@ export function RecipeShopping({
     if (seen.has(unit)) units.add(unit);
     seen.add(unit);
   }
-  const done = lines.filter((row) => row.bought).length;
   const selected = choices.filter((row) => row.name && chosen.has(row.statement));
 
   function beginSelection() {
@@ -163,9 +167,9 @@ export function RecipeShopping({
     setNotice('');
     focusHeading();
   }
-  function showList(items: Dish[]) {
+  function showList(items: Dish[], restored = false) {
     edit();
-    change(items);
+    change(items, restored);
     setPicking(!items.length);
     if (!items.length) setChosen(new Set(current.lines.filter((row) => row.name).map((row) => row.statement)));
     setRemaining(false);
@@ -187,10 +191,10 @@ export function RecipeShopping({
     setNotice(message);
     requestAnimationFrame(() => error.current?.focus());
   }
-  function accept(result: ReturnType<typeof combineShopping>) {
+  function accept(result: ReturnType<typeof combineShopping>, restored = false) {
     if (result === 'limit') fail(m.recipe_shop_limit({}, o));
     else if ('duplicate' in result) fail(dishLabel(result.duplicate, locale) + ' · ' + m.recipe_shop_duplicate({}, o));
-    else showList(result);
+    else showList(result, restored);
   }
   function replace(items: Dish[]) {
     accept(combineShopping([], items));
@@ -199,8 +203,9 @@ export function RecipeShopping({
     setOpening(true);
     try {
       const incoming = await openShopping(file);
+      if (!latest.current) return;
       if (latest.current !== dishes) fail(m.recipe_import_stale({}, o));
-      else if (!dishes.length) accept(combineShopping([], incoming));
+      else if (!dishes.length) accept(combineShopping([], incoming), true);
       else {
         setNotice('');
         setRemove(undefined);
@@ -258,7 +263,7 @@ export function RecipeShopping({
         <Button
           type="button"
           autoFocus
-          className={editing ? 'hidden' : 'ui-control'}
+          className={editing || choosing ? 'hidden' : 'ui-control'}
           variant="outline"
           disabled={opening}
           onClick={back}
@@ -295,7 +300,7 @@ export function RecipeShopping({
               type="button"
               className="ui-control"
               variant="outline"
-              disabled={opening}
+              disabled={opening || choosing}
               ref={opener}
               onClick={() => file.current?.click()}
             >
@@ -383,8 +388,20 @@ export function RecipeShopping({
                 >
                   {m.recipe_shop_add({ count: selected.length }, o)}
                 </Button>
-                {!!dishes.length && (
-                  <Button type="button" className="ui-control" variant="ghost" onClick={cancelSelection}>
+                {(!!dishes.length || choosing) && (
+                  <Button
+                    type="button"
+                    className="ui-control"
+                    variant="ghost"
+                    onClick={
+                      dishes.length
+                        ? cancelSelection
+                        : () => {
+                            beginSelection();
+                            requestAnimationFrame(() => opener.current?.focus());
+                          }
+                    }
+                  >
                     {m.action_cancel({}, o)}
                   </Button>
                 )}
@@ -394,7 +411,7 @@ export function RecipeShopping({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span role="status" className="text-sm tabular-nums">
-                  {m.recipe_cook_progress({ done, total: lines.length }, o)}
+                  {m.recipe_cook_progress({ done, total }, o)}
                 </span>
                 {units.size > 0 && (
                   <Button
@@ -420,7 +437,7 @@ export function RecipeShopping({
                   {m.recipe_shop_remaining({}, o)}
                 </label>
               </div>
-              {remaining && done === lines.length && <p>{m.recipe_shop_done({}, o)}</p>}
+              {remaining && done === total && <p>{m.recipe_shop_done({}, o)}</p>}
               {Array.from(groups, ([group, members]) => {
                 const first = members[0]!.row;
                 if (remaining && first.bought) return null;

@@ -1,6 +1,6 @@
 /** Public statement and target identity on one native page. */
 export type GameSlot = { holder: string; statement: string; cursor?: string };
-export type PackageEvidence = { holder: string; statement: string; revision: number };
+export type PackageEvidence = { holder: string; statement: string; revision: number; target?: string };
 export type GameItemAddress = GameSlot & {
   group: 'edition' | 'bundle' | 'addon' | 'release' | 'arc' | 'package';
   included?: GameSlot;
@@ -18,7 +18,9 @@ const item = new RegExp(
     uuid +
     ')-(' +
     uuid +
-    ')-([1-9][0-9]{0,15}))?$',
+    ')-([1-9][0-9]{0,15})(?:-(' +
+    uuid +
+    '))?)?$',
 );
 
 function point({ holder, statement, cursor }: GameSlot) {
@@ -33,7 +35,14 @@ export function gameItemFragment(address: GameItemAddress) {
     point(address) +
     (address.included ? '?included=' + point(address.included) : '') +
     (address.compare ? '?compare=' + point(address.compare) : '') +
-    (evidence ? (address.compare ? '&' : '?') + 'evidence=' + point(evidence) + '-' + evidence.revision : '')
+    (evidence
+      ? (address.compare ? '&' : '?') +
+        'evidence=' +
+        point(evidence) +
+        '-' +
+        evidence.revision +
+        (evidence.target ? '-' + evidence.target : '')
+      : '')
   );
 }
 function parseSlot(match: RegExpExecArray, index: number): GameSlot | undefined {
@@ -57,11 +66,19 @@ export function gameItemReturn(fragment: string): GameItemAddress | undefined {
     const compare = group === 'package' ? parseSlot(match, 5) : undefined;
     if (compare?.holder === base.holder) return;
     const evidence =
-      match[8] && match[9] ? { holder: match[8], statement: match[9], revision: Number(match[10]) } : undefined;
+      match[8] && match[9]
+        ? {
+            holder: match[8],
+            statement: match[9],
+            revision: Number(match[10]),
+            ...(match[11] ? { target: match[11] } : {}),
+          }
+        : undefined;
     if (
       evidence &&
       (group !== 'package' ||
         !Number.isSafeInteger(evidence.revision) ||
+        evidence.target === evidence.holder ||
         (evidence.holder !== base.holder && evidence.holder !== compare?.holder))
     )
       return;

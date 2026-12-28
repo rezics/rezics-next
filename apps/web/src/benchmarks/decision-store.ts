@@ -31,20 +31,45 @@ export function pairKey(pair: Sheet['pair']) {
   return pair.join('/').toLowerCase();
 }
 
+function checkIds(sheet: Sheet) {
+  const ids = sheet.rows.flatMap((row) => (row.against ? [row.id, row.against] : [row.id]));
+  if (
+    sheet.pair[0].toLowerCase() === sheet.pair[1].toLowerCase() ||
+    new Set(ids.map((id) => id.toLowerCase())).size !== ids.length
+  )
+    throw new Error();
+}
+
+// This format never serializes a browser record or the reports returned for review.
+const format = 'rezics.benchmark-sheet.v1';
+const fileSchema = v.strictObject({
+  format: v.literal(format),
+  pair: fields.pair,
+  rows: fields.rows,
+  note: v.exactOptional(fields.note),
+});
+
+export async function readSheetFile(file: File): Promise<Sheet> {
+  if (file.size > 16 * 1024) throw new Error();
+  const json = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer());
+  const { pair, rows, note = '' } = v.parse(fileSchema, JSON.parse(json));
+  const sheet = { pair, rows, note };
+  checkIds(sheet);
+  return sheet;
+}
+
+export function sheetFile({ pair, rows, note }: Sheet) {
+  const data = { format, pair, rows, ...(note ? { note } : {}) };
+  return new Blob([JSON.stringify(data)], { type: 'application/json' });
+}
+
 // One bounded write keeps the selected comparison and the other saved pairs together.
 function decode(raw: string): Sheet[] {
   if (raw.length > 48000) throw new Error();
   const { others = [], ...active } = v.parse(collection, JSON.parse(raw));
   const sheets = [active, ...others];
   if (new Set(sheets.map((s) => pairKey(s.pair))).size !== sheets.length) throw new Error();
-  for (const sheet of sheets) {
-    const ids = sheet.rows.flatMap((row) => (row.against ? [row.id, row.against] : [row.id]));
-    if (
-      sheet.pair[0].toLowerCase() === sheet.pair[1].toLowerCase() ||
-      new Set(ids.map((id) => id.toLowerCase())).size !== ids.length
-    )
-      throw new Error();
-  }
+  sheets.forEach(checkIds);
   return sheets;
 }
 
