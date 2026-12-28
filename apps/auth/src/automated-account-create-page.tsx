@@ -421,8 +421,8 @@ export function AutomatedAccountCreatePage({
       target?.focus();
       return;
     }
+    // Keep entered text in the mounted form and normalize only the reviewed selection.
     const selection = Object.freeze({ accountId, operatorId: operatorId.trim(), handle: normalized! });
-    // Keep the entered text in the mounted form. Only the review uses normalized values.
     // Ordinary sessions can authenticate before any privileged selected-operator read.
     if (page?.readiness === 'authentication-needed') {
       setDraft(selection);
@@ -449,8 +449,9 @@ export function AutomatedAccountCreatePage({
   function changeDetails() {
     if (!canChange || !attempt || !lifetime.current || lock.current || work.current.attempt !== attempt) return;
     // A submitted marker can arrive without changing the operation key.
-    if (JSON.stringify(restoreAutomatedAttempt()) !== JSON.stringify(attempt)) {
-      revoked('refused');
+    const saved = restoreAutomatedAttempt();
+    if (JSON.stringify(saved) !== JSON.stringify(attempt)) {
+      revoked(possiblySent(saved) ? 'blocked' : 'unavailable');
       return;
     }
     discardAutomatedReview(attempt);
