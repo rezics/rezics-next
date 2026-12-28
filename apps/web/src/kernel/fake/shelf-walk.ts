@@ -72,12 +72,14 @@ export function shelfWalkFixture(mode: WalkMode) {
   if (afternoon || mode === 'walk-morning') {
     rows.push(
       { ...blue, id: id(9710), note: 'Cloth slipcase.' },
-      { ...guide, id: id(9711), note: 'Spare key to the map drawer.', location: afternoon ? south : north },
+      ...(!afternoon ? [{ ...guide, id: id(9711), note: 'Spare key to the map drawer.' }] : []),
       ...Array.from({ length: afternoon ? 196 : 195 }, (_, i) => ({ ...guide, id: id(97000 + i), kind: 'digital' })),
       { ...guide, id: id(9712), note: 'Loose map.' },
       { ...guide, id: id(9713), note: 'Red ribbon.' },
     );
     if (afternoon) {
+      // The off-shelf copy now falls beyond the digital-only second inventory page.
+      rows.push({ ...guide, id: id(9711), note: 'Spare key to the map drawer.', location: south, revision: 2 });
       guide.revision++;
       guide.note = 'New stamp inside the front cover.';
     }
@@ -162,6 +164,13 @@ export function shelfWalkFixture(mode: WalkMode) {
       receipts.set(key, { ...copy });
       if (partial && copy === guide) return failure;
       return { status: 200, copy };
+    }
+    if (afternoon && !location && query.get('kind') === 'physical' && offset === 100) {
+      if (!interrupted) {
+        interrupted = true;
+        return failure;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1200));
     }
     if (afternoon && location === north) {
       if (offset === 0 && !reads++) failLoans = true;

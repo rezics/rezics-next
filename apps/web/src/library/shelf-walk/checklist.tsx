@@ -15,7 +15,8 @@ import { LibraryTitle } from '../title';
 
 import { VisitedPageNavigation } from '../../search/visited-page-navigation';
 import { SaveObservations } from './files';
-import { savedMark, type Suggestions } from './observation-file';
+import { comparisonText } from './comparison-text';
+import { compareCopy, type Suggestions } from './observation-file';
 import { MOVE_LIMIT, type Picked } from './move';
 import { outcome, WALK_PAGES, withEntries, type Mark, type Outcome, type Position, type Sheet } from './walk';
 
@@ -100,6 +101,7 @@ export function Tally({ sheet }: { sheet: Sheet }) {
 type Props = {
   location: string;
   suggestions: Suggestions | undefined;
+  compare(current: Sheet): void;
   forget(): void;
   origin: CopiesOrigin;
   picks: Picked[];
@@ -116,6 +118,7 @@ type Props = {
 export function Checklist({
   location,
   suggestions,
+  compare,
   forget,
   origin,
   sheet,
@@ -131,25 +134,24 @@ export function Checklist({
   const { copies, next, changed, restarted, pages, index, cursor } = sheet;
   const loans = useInventoryLoans(origin, copies);
   const ids = useMemo(() => copies.map((copy) => copy.id), [copies]);
+  const matches = useMemo(
+    () =>
+      copies.map((copy) =>
+        suggestions && suggestions.location === location && copy.location === location && copy.subject
+          ? compareCopy(suggestions, copy.id, copy.revision, copy.subject.id)
+          : undefined,
+      ),
+    [copies, suggestions, location],
+  );
   const entries = new Map(pages[index]!.entries);
-  const rows = copies.map((copy) => {
+  const rows = copies.map((copy, index) => {
     const entry = entries.get(copy.id)!;
     const loan = loans.forCopy(copy.id);
     const state = outcome(entry.mark, loan);
     entries.set(copy.id, { ...entry, outcome: state });
-    const suggestion =
-      suggestions &&
-      suggestions.location === location &&
-      !review &&
-      !entry.mark &&
-      loan === null &&
-      copy.subject &&
-      copy.location === location &&
-      copy.kind === 'physical' &&
-      copy.status === 'owned'
-        ? savedMark(suggestions, copy.id, copy.revision, copy.subject.id)
-        : undefined;
-    return { copy, loan, suggestion, mark: entry.mark, state };
+    const match = matches[index];
+    const suggestion = !review && !entry.mark && loan === null ? match?.mark : undefined;
+    return { copy, loan, suggestion, revised: !!match?.changed && !entry.mark, mark: entry.mark, state };
   });
   const current = withEntries(sheet, entries);
   const canMove = review || !copies.length;
@@ -256,6 +258,11 @@ export function Checklist({
         {suggestions && (
           <div className="flex flex-wrap items-center gap-x-4 text-sm">
             <span>{m.library_walk_file_active()}</span>
+            {canMove && suggestions.items.size > 0 && (
+              <Button variant="outline" className="ui-control" onClick={() => compare(current)}>
+                {comparisonText().compare}
+              </Button>
+            )}
             <Button variant="link" className="ui-control px-0" onClick={forget}>
               {m.library_walk_file_stop()}
             </Button>
@@ -287,6 +294,7 @@ export function Checklist({
 const ChecklistRow = memo(function ChecklistRow({
   copy,
   suggestion,
+  revised,
   mark,
   loan,
   state,
@@ -299,6 +307,7 @@ const ChecklistRow = memo(function ChecklistRow({
 }: {
   copy: CopyItem;
   suggestion: Mark | undefined;
+  revised: boolean;
   mark: Mark | undefined;
   loan: CopyLoanSummary | null | undefined;
   state: Outcome;
@@ -326,6 +335,7 @@ const ChecklistRow = memo(function ChecklistRow({
         </div>
         {copy.note && <p className="whitespace-pre-wrap text-sm">{copy.note}</p>}
         <InventoryLoan loan={loan} />
+        {revised && <p className="text-sm font-medium">{comparisonText().changed}</p>}
         {suggestion && (
           <p className="text-sm font-medium">
             {m.library_walk_file_prior()} · {labels[suggestion]}
