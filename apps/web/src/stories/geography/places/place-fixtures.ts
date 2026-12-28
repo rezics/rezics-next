@@ -223,3 +223,55 @@ export function subscriptionFixture({
     port,
   };
 }
+
+const walks = ['Alder', 'Birch', 'Cedar', 'Elm', 'Juniper', 'Willow'];
+const landmarks = ['Reading room', 'Gallery', 'Archive', 'Pavilion', 'Workshop', 'Garden'];
+const stops: GeoRow[] = walks.flatMap((walk, line) =>
+  landmarks.map((name, index) => {
+    const n = line * landmarks.length + index;
+    const angle = n * 2.4;
+    const km = 0.14 + n / 10;
+    return {
+      id: id(100 + n),
+      subjectId: id(200 + n),
+      kind: 'places' as const,
+      label: walk + ' ' + name,
+      geometry: {
+        type: 'Point' as const,
+        coordinates: [121.56 + (Math.cos(angle) * km) / 101, 25.06 + (Math.sin(angle) * km) / 111] as [number, number],
+      },
+      accuracyMeters: null,
+    };
+  }),
+);
+
+export type NearbyExample = 'retry' | 'expired' | 'denied';
+
+export function nearbyFixture(interruption: NearbyExample): GeoReaderPort {
+  let original: string | undefined;
+  let interrupted = false;
+  return {
+    ...mapFixture,
+    async query(query, signal) {
+      if (query.window.kind !== 'radius') return mapFixture.query(query, signal);
+      const key = JSON.stringify([query.search, query.window]);
+      const { items } = searchRows(stops, query).data;
+      if (!query.cursor) {
+        original = key;
+        return { state: 'ready', data: { items: items.slice(0, 30), next: items.length > 30 ? 'more-stops' : null } };
+      }
+      if (key !== original || query.cursor !== 'more-stops') return { state: 'unavailable', restart: true };
+      if (!interrupted) {
+        interrupted = true;
+        if (interruption === 'denied') return { state: 'denied' };
+        if (interruption === 'expired') return { state: 'unavailable', restart: true };
+        return { state: 'unavailable' };
+      }
+      return { state: 'ready', data: { items: items.slice(30), next: null } };
+    },
+    async details(row, signal) {
+      if (!stops.some((stop) => stop.id === row.id)) return mapFixture.details(row, signal);
+      return { state: 'ready', data: { areas: [], sources: [{ label: row.label + ' survey' }] } };
+    },
+  };
+}

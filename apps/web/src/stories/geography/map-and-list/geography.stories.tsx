@@ -28,6 +28,8 @@ import {
   citySubject,
   mapFixture,
   namesakeFixture,
+  nearbyFixture,
+  type NearbyExample,
   subscriptionFixture,
   venueId,
   venueLabel,
@@ -65,14 +67,16 @@ function GeographyExample({
   paged = false,
   offlineMap = false,
   namesakes = false,
+  nearby,
 }: {
   paged?: boolean;
   offlineMap?: boolean;
   namesakes?: boolean;
+  nearby?: NearbyExample;
 }) {
   // The map and shell must observe the same camera replacements, panel visits and returns.
   const { history } = useRouter();
-  const fixture = namesakes ? namesakeFixture : mapFixture;
+  const [fixture] = useState(() => (nearby ? nearbyFixture(nearby) : namesakes ? namesakeFixture : mapFixture));
   const href = useSyncExternalStore(history.subscribe, () => history.location.href);
   const [reader, setReader] = useState<Reader>('with-grant');
   const [subscriptions] = useState(() => subscriptionFixture({ pointOnly: true }));
@@ -102,6 +106,7 @@ function GeographyExample({
       }
       const result = await fixture.query(query, signal);
       if (result.state !== 'ready') return result;
+      if (nearby) return result;
       const { items } = result.data;
       const slice = !paged ? items : query.cursor ? items.slice(1) : items.slice(0, 1);
       return {
@@ -318,6 +323,21 @@ let copiedAddress: string | undefined;
 
 export const SearchPlaces: Story = {
   parameters: { shell: true },
+};
+
+export const NearbyPages: Story = {
+  parameters: { shell: true },
+  args: { nearby: 'retry' },
+};
+
+export const NearbyExpired: Story = {
+  parameters: { shell: true },
+  args: { nearby: 'expired' },
+};
+
+export const NearbyAccessEnded: Story = {
+  parameters: { shell: true },
+  args: { nearby: 'denied' },
 };
 
 export const SameNamePlaces: Story = {
