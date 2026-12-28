@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { comparisonCode, type DeviceRequest, type State } from '@rezics/vault';
-import { Refused } from '@rezics/vault/view';
+import type { DeviceRequest, State } from '@rezics/vault';
+import { comparisonCode, Refused } from '@rezics/vault/view';
 import { FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
