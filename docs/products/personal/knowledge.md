@@ -496,11 +496,15 @@ same text, subject to the reader's current access.
 In your notebook, open a branch and use **Filter loaded titles**. **More** checks
 the next group under that parent. Clear the filter to explore unopened branches.
 
-If you remember the beginning of the title, choose **Find page**. For words
-inside a saved page, open a notebook you own and choose **Find text**. Type
+If you remember the beginning of the title, choose **Find page**. If you
+remember the words but forgot which notebook, choose **Your notebooks →
+Find text**. Filter by Subject first to narrow the search. You can also
+open one notebook you own and choose **Find text** there. Type
 a phrase from a single paragraph without quotation marks. Compare the words
 around the first match on each page. While the search is unfinished, continue
-to the next group even if this one has no matches.
+to the next group even if this one has no matches. Compare the notebook
+name and reference when two results look alike. If you skip the rest of a
+notebook, restart the search to include the pages you skipped.
 
 Open a result to edit the passage. If the saved page changed, check the new
 version first. **Return to results** checks that group again. Search from the

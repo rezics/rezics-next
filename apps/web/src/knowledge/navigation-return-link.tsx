@@ -35,7 +35,10 @@ export function useKnowledgeNavigationReturn() {
   const router = useRouter();
   const returning = knowledgeNavigationReturn(client);
   useLayoutEffect(
-    () => router.subscribe('onBeforeNavigate', ({ toLocation }) => returning.leave(toLocation.pathname)),
+    () =>
+      router.subscribe('onBeforeNavigate', ({ toLocation }) =>
+        returning.leave(toLocation.pathname, toLocation.search.view),
+      ),
     [router, returning],
   );
   return returning;
@@ -60,9 +63,10 @@ export function KnowledgeNavigationReturnLink({
   return (
     <div className={embedded ? 'min-w-0' : 'mx-auto w-full min-w-0 max-w-6xl px-4 pt-4 sm:px-6'}>
       <Link
-        to="/knowledge/notebooks/$notebookId"
+        {...(returning.fromDirectory
+          ? { to: '/knowledge' as const, search: { view: 'notebooks' as const } }
+          : { to: '/knowledge/notebooks/$notebookId' as const, params: { notebookId: address.notebookId } })}
         activeOptions={{ exact: true }}
-        params={{ notebookId: address.notebookId }}
         preload={false}
         className={`${knowledgeActionLink} gap-2 text-sm`}
         onClick={(event) => {

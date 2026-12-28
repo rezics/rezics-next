@@ -1,19 +1,18 @@
 import { NotebookBodySearch } from './body-search';
+import type { DirectoryBodyReader } from './directory-scan';
 import type { BodyRequest, BodyRead } from './body-read';
 import { NotebookTitleSearch } from './title-search';
 import type { TitleRequest, TitleRead } from './title-read';
 import { Input } from '@rezics/ui/shadcn/input';
 import { outlineFilter } from './outline-filter';
 import { placementLabels } from './placement-labels';
-import { notebookChoices, NotebookInformation } from './notebook-identity';
+import { KnowledgeNavigationRows, NavigationFailure } from './navigation-directory';
+import { useKnowledgeNavigationOrientation } from './navigation-focus';
+import { NotebookInformation } from './notebook-identity';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { knowledgeSummary } from './workspace';
-import { ArrowLeft, BookOpen, ChevronRight, Plus, Search, X } from 'lucide-react';
-import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
-import { coverSrc } from '../media/cover-src';
-import { searchContentSubjects } from '../threads/content-subject-search';
+import { ArrowLeft, ChevronRight, Plus, Search, X } from 'lucide-react';
 import { KnowledgeOrganizationOwner } from './organization-page';
 import type { OrganizationOperations } from './organization-read';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -36,7 +35,6 @@ import {
   type KnowledgeOutlineSnapshot,
 } from './navigation-reading';
 import { KnowledgeNavigationReturn } from './navigation-return';
-import { useKnowledgeNavigationOrientation } from './navigation-focus';
 import type { KnowledgeNavigationRestoration } from './navigation-return';
 import { knowledgeNavigationControl, knowledgeNavigationLink } from './navigation-return-link';
 
@@ -44,6 +42,7 @@ export type KnowledgeNavigationAccess = 'available' | 'preparing' | 'denied' | '
 export type KnowledgeNavigationOperations = Readonly<{
   read: KnowledgeNavigationReader;
   findBodies?: (request: BodyRequest, signal: AbortSignal) => Promise<BodyRead>;
+  findAcross?: DirectoryBodyReader;
   findTitles?: (request: TitleRequest) => Promise<TitleRead>;
   organization?: OrganizationOperations;
   canCreateChild?: boolean;
@@ -247,8 +246,13 @@ function KnowledgeNavigationOwner({
   const [reading, setReading] = useState<KnowledgeNavigationReading>();
   useLayoutEffect(() => {
     if (!initial.current) {
-      const restored = address.kind === 'outline' ? returning?.take(binding, address.notebookId) : undefined;
-      if (address.kind === 'owned') returning?.clear();
+      const restored =
+        address.kind === 'outline'
+          ? returning?.take(binding, address.notebookId)
+          : !address.subjectId && !embedded && operations.findAcross
+            ? returning?.take(binding)
+            : undefined;
+      if (address.kind === 'owned' && !restored) returning?.clear();
       if (restored?.frontier?.titles) setSearch({ mode: 'title', query: restored.frontier.titles.titlePrefix });
       if (restored?.frontier?.bodies) setSearch({ mode: 'body', query: restored.frontier.bodies.q });
       initial.current = {
@@ -263,7 +267,8 @@ function KnowledgeNavigationOwner({
       setInitialized(true);
       return;
     }
-    const current = new KnowledgeNavigationReading(operations.read, frontier, expired, operations.current);
+    const directory = { request: frontier.request, breadcrumbs: [] };
+    const current = new KnowledgeNavigationReading(operations.read, directory, expired, operations.current);
     const stop = operations.subscribeRetirement?.(() => current.retire());
     setReading(current);
     if (!expired)
@@ -274,7 +279,7 @@ function KnowledgeNavigationOwner({
       stop?.();
       current.retire();
     };
-  }, [JSON.stringify(address), binding, operations, returning]);
+  }, [JSON.stringify(address), binding, operations, returning, embedded]);
   if (address.kind === 'outline' && initialized && initial.current) {
     if (search && (search.mode === 'body' ? operations.findBodies : operations.findTitles)) {
       const SearchView = search.mode === 'body' ? NotebookBodySearch : NotebookTitleSearch;
@@ -322,179 +327,12 @@ function KnowledgeNavigationOwner({
       locale={locale}
       embedded={!!embedded}
       filterable={!embedded && address.kind === 'owned' && address.subjectId === undefined}
+      search={
+        operations.findAcross && returning && !embedded && address.kind === 'owned' && !address.subjectId
+          ? { operations, binding, returning, conceal, restored: initial.current ?? undefined }
+          : undefined
+      }
     />
-  );
-}
-
-/** The flat owned-notebook directory deliberately keeps replacing native pages. */
-function KnowledgeNavigationRows({
-  reading,
-  locale,
-  embedded,
-  filterable,
-}: {
-  reading: KnowledgeNavigationReading;
-  locale: string;
-  embedded: boolean;
-  filterable: boolean;
-}) {
-  const snapshot = useSyncExternalStore(reading.subscribe, reading.getSnapshot, reading.getSnapshot);
-  const options = { locale: locale as never };
-  const { boundary, activate } = useKnowledgeNavigationOrientation(snapshot, reading.getSnapshot);
-  const rowPrefix = useId();
-  const [subjects, setSubjects] = useState<EntityPickerSubject[]>([]);
-  const actions = reading.actions(snapshot);
-  const page = snapshot.page?.kind === 'owned' ? snapshot.page : undefined;
-  const RowHeading = embedded ? 'h3' : 'h2';
-  const pending = snapshot.state === 'preparing' || snapshot.state === 'retired';
-  useLoadingFeedback(snapshot.state === 'preparing', page ? 'activity' : 'cover');
-  const denied = snapshot.state === 'denied' || snapshot.state === 'signed-out' || snapshot.state === 'retired';
-  return (
-    <section
-      ref={boundary}
-      tabIndex={-1}
-      className="min-w-0 space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
-      aria-label={m.knowledge_navigation_reading({}, options)}
-      aria-busy={pending}
-    >
-      {filterable && !denied && (
-        <div className="min-w-0 sm:max-w-80">
-          <EntityPicker
-            search={searchContentSubjects}
-            src={coverSrc}
-            placeholder={m.rw_knowledge_filter({}, options)}
-            label={m.rw_knowledge_filter({}, options)}
-            value={subjects}
-            onValueChange={(next) => {
-              if (reading.getSnapshot() !== snapshot) return;
-              setSubjects(next);
-              actions.filter(next[0]?.id);
-            }}
-          />
-        </div>
-      )}
-      {page && (
-        <>
-          {page.notebooks.length === 0 && (
-            <p role="status" className="border-t border-border py-6 text-muted-foreground">
-              {page.next
-                ? m.knowledge_navigation_sparse({}, options)
-                : snapshot.frontier.request.kind === 'owned' && snapshot.frontier.request.subjectId
-                  ? m.rw_knowledge_filtered_empty({}, options)
-                  : m.knowledge_navigation_empty({}, options)}
-            </p>
-          )}
-          <ul className="min-w-0 divide-y divide-border empty:hidden border-y border-border">
-            {notebookChoices(page.notebooks, locale).map(({ row, date: created, reference }) => (
-              <li key={row.notebookId}>
-                <Link
-                  to="/knowledge/notebooks/$notebookId"
-                  activeOptions={{ exact: true }}
-                  params={{ notebookId: row.notebookId }}
-                  aria-label={`${m.knowledge_navigation_open_notebook({}, options)}: ${row.title}`}
-                  aria-describedby={`${rowPrefix}-date-${row.notebookId}`}
-                  preload={false}
-                  className="group flex min-w-0 items-center gap-3 rounded-sm py-4 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:gap-5 sm:px-2"
-                >
-                  <BookOpen aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
-                    <RowHeading className="min-w-0 flex-1 font-semibold leading-snug group-hover:underline">
-                      <bdi>{row.title}</bdi>
-                    </RowHeading>
-                    <span
-                      id={`${rowPrefix}-date-${row.notebookId}`}
-                      className="text-sm tabular-nums text-muted-foreground"
-                    >
-                      {m.knowledge_organization_notebook_created({}, options)} ·{' '}
-                      <time dateTime={row.createdAt}>{created}</time>
-                      {reference ? (
-                        <>
-                          {' '}
-                          · <bdi>{reference}</bdi>
-                        </>
-                      ) : null}
-                    </span>
-                  </div>
-                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {page.next && (
-            <Button
-              variant="outline"
-              className={knowledgeNavigationControl}
-              disabled={pending}
-              onClick={(event) => activate(event, actions.more)}
-            >
-              {m.knowledge_navigation_more({}, options)}
-            </Button>
-          )}
-        </>
-      )}
-      {filterable && snapshot.state === 'denied' && subjects.length > 0 && (
-        <Button
-          variant="outline"
-          className={knowledgeNavigationControl}
-          onClick={() => {
-            setSubjects([]);
-            actions.filter();
-          }}
-        >
-          {m.rw_knowledge_notebooks({}, options)}
-        </Button>
-      )}
-      {pending ? (
-        <div role="status" className="space-y-3 text-sm text-muted-foreground">
-          {m.knowledge_navigation_preparing({}, options)}
-          {!page && <Skeleton className="h-12 w-full" />}
-        </div>
-      ) : snapshot.state !== 'ready' ? (
-        <NavigationFailure
-          state={snapshot.state}
-          locale={locale}
-          retry={(event) => activate(event, actions.retry)}
-          restart={(event) => activate(event, actions.restart)}
-        />
-      ) : null}
-    </section>
-  );
-}
-
-function NavigationFailure({
-  state,
-  locale,
-  retry,
-  restart,
-}: {
-  state: string;
-  locale: string;
-  retry: React.MouseEventHandler<HTMLButtonElement>;
-  restart: React.MouseEventHandler<HTMLButtonElement>;
-}) {
-  const options = { locale: locale as never };
-  return (
-    <div role="alert" className="space-y-3">
-      <p>
-        {state === 'changed'
-          ? m.knowledge_navigation_changed({}, options)
-          : state === 'denied'
-            ? m.knowledge_navigation_denied({}, options)
-            : state === 'signed-out'
-              ? m.knowledge_navigation_signed_out({}, options)
-              : m.knowledge_navigation_unavailable({}, options)}
-      </p>
-      {state === 'changed' && (
-        <Button type="button" className={knowledgeNavigationControl} onClick={restart}>
-          {m.knowledge_navigation_restart({}, options)}
-        </Button>
-      )}
-      {state === 'unavailable' && (
-        <Button type="button" className={knowledgeNavigationControl} onClick={retry}>
-          {m.knowledge_navigation_retry({}, options)}
-        </Button>
-      )}
-    </div>
   );
 }
 
