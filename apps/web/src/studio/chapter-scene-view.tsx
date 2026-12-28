@@ -153,7 +153,7 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
         <>
           <p role="alert">{failure === 'changed' ? copy.changed : m.studio_book_chapter_unavailable({}, options)}</p>
           <Button type="button" className="ui-control justify-self-end" onClick={() => close(true)}>
-            {m.studio_workspace_reload({}, options)}
+            {m.realm_shelf_restart({}, options)}
           </Button>
         </>
       ) : !source ? (
@@ -204,7 +204,7 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
                 >
                   <bdi className="truncate font-semibold">
                     {row.level ? 'H' + row.level + ' · ' : ''}
-                    {row.label === null ? copy.blocked : row.label || '—'}
+                    {row.label === null ? copy.blocked : row.label.slice(0, 256) || '—'}
                   </bdi>
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {row.first === row.last ? row.first : row.first + '–' + row.last}
@@ -216,14 +216,14 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
                           <bdi>{row.parent}</bdi> ·{' '}
                         </>
                       )}
-                      <bdi>{source.blocks[row.first]?.label ?? copy.blocked}</bdi>
+                      <bdi>{source.blocks[row.first]?.label?.slice(0, 256) ?? copy.blocked}</bdi>
                     </span>
                   )}
                 </Button>
               </li>
             ))}
           </ol>
-          {!rows.length && <p role="status">{m.settings_watches_filter_empty({}, options)}</p>}
+          {!rows.length && <p role="status">{m.editor_workbench_no_matches({}, options)}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
               {copy.blocks} · 1–{total}
@@ -269,7 +269,7 @@ function Review({ host, request, locale, close, invalidate }: Props & { invalida
             ))}
           </div>
           <label className="grid gap-1 font-medium">
-            {m.studio_workspace_title({}, options)}
+            {m.studio_root_append_title({}, options)}
             <Input
               value={title}
               disabled={checking}
