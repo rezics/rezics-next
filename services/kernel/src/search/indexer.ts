@@ -1,7 +1,9 @@
 import { memoizedValue } from '../memoized.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { withConnection } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { REALM_DISCOVERY_NATIVE_EVENTS, realmDiscoveryInvalidation } from './native-bindings.ts';
+import singleSubjectKeys from './discovery-single-subject-keys.sql';
 import type { DiscoveryKey } from './discovery.ts';
 import type { DiscoveryProjection } from './account-discovery.ts';
 import type { CreditDependents } from './credit-dependent-run.ts';
@@ -332,21 +334,33 @@ async function readDiscoverySubjectKeys(
   partition: number,
   ids: readonly string[],
 ): Promise<DiscoveryKey[]> {
+  // Both tables enforce the UUID route. Expose one exact key to the planner
+  // without dropping retained kinds when the Subject changes or disappears.
+  const route = ids.length === 1 ? routeOf(ids[0]!) : null;
   const keys: DiscoveryKey[] = [];
   for (let offset = 0; offset < ids.length; offset += 256) {
-    const rows = await withConnection(
-      pool,
-      async (client) =>
-        (
-          await client.query<{ id: string; route: number; kind: string }>({
-            ...(ids.length === 1 && { name: 'search_discovery_single_subject_keys_v1' }),
-            text: `SELECT subject_id::text AS id,route,type AS kind FROM semantic.subject WHERE route >= $1 AND route < $2 AND subject_id=ANY($3::uuid[])
+    const rows = await withConnection(pool, async (client) => {
+      const query =
+        route !== null && partitionOf(route) === partition
+          ? {
+              name: 'search_discovery_single_subject_keys_v2',
+              text: singleSubjectKeys.sql,
+              values: nativeQueryValues(singleSubjectKeys, {
+                route,
+                id: ids[0]!,
+                prefix,
+                generation: BigInt(generation),
+              }),
+            }
+          : {
+              ...(ids.length === 1 && { name: 'search_discovery_single_subject_keys_v1' }),
+              text: `SELECT subject_id::text AS id,route,type AS kind FROM semantic.subject WHERE route >= $1 AND route < $2 AND subject_id=ANY($3::uuid[])
              UNION SELECT source_id::text,route,kind FROM search.discovery_copy WHERE prefix=$4 AND generation=$5
              AND route >= $1 AND route < $2 AND source_id=ANY($3::uuid[]) AND kind <> 'account'`,
-            values: [partition * 16, (partition + 1) * 16, ids.slice(offset, offset + 256), prefix, generation],
-          })
-        ).rows,
-    );
+              values: [partition * 16, (partition + 1) * 16, ids.slice(offset, offset + 256), prefix, generation],
+            };
+      return (await client.query<{ id: string; route: number; kind: string }>(query)).rows;
+    });
     keys.push(...rows.map((row): DiscoveryKey => ({ owner: 'semantic', ...row })));
   }
   return keys;
