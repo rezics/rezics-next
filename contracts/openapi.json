@@ -88035,6 +88035,122 @@
                   {
                     "additionalProperties": false,
                     "properties": {
+                      "description": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "plan": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "destination": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "context": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "holderId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "language": {
+                                  "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                  "type": "string"
+                                },
+                                "languageStatement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "origin": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "series": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "statement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "context",
+                                "holderId",
+                                "statement"
+                              ],
+                              "type": "object"
+                            },
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "subjectId": {
+                              "format": "uuid",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "subjectId",
+                            "destination"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 13,
+                        "minItems": 1,
+                        "type": "array"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "visibility": {
+                        "const": "private",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "visibility",
+                      "plan"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
                       "copy": {
                         "additionalProperties": false,
                         "properties": {
@@ -89076,6 +89192,295 @@
         ]
       }
     },
+    "/v1/collections/plan-preview": {
+      "post": {
+        "operationId": "collection.plan_preview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "plan": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "destination": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "context": {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "holderId": {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "language": {
+                              "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                              "type": "string"
+                            },
+                            "languageStatement": {
+                              "format": "uuid",
+                              "type": "string"
+                            },
+                            "origin": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "statement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "statement"
+                              ],
+                              "type": "object"
+                            },
+                            "series": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "id": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "statement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "statement"
+                              ],
+                              "type": "object"
+                            },
+                            "statement": {
+                              "format": "uuid",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "context",
+                            "holderId",
+                            "statement"
+                          ],
+                          "type": "object"
+                        },
+                        "subjectId": {
+                          "format": "uuid",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "subjectId",
+                        "destination"
+                      ],
+                      "type": "object"
+                    },
+                    "maxItems": 13,
+                    "minItems": 1,
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "plan"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "members": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "destination": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "state": {
+                                    "const": "unavailable",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "context": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "holderId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "holderTitle": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "language": {
+                                    "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                    "type": "string"
+                                  },
+                                  "languageStatement": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "origin": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "statement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "statement"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "originUnavailable": {
+                                    "const": true,
+                                    "type": "boolean"
+                                  },
+                                  "position": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "series": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "statement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "statement"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "const": "available",
+                                    "type": "string"
+                                  },
+                                  "statement": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "context",
+                                  "holderId",
+                                  "statement",
+                                  "state",
+                                  "holderTitle",
+                                  "position"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
+                          "subjectId": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "subjectId",
+                          "destination"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 13,
+                      "minItems": 1,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "members"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_80bb5a493957618c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_0d15075f3f08377e"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_4c92668649c1182f"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_e76b46c4a5dbc3d6"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "collection:create",
+        "x-exposure": "gate:collections",
+        "x-private-response": true,
+        "x-read-only": true,
+        "x-resource-types": [
+          "library.collection"
+        ]
+      }
+    },
     "/v1/collections/{collectionId}": {
       "delete": {
         "operationId": "collection.delete",
@@ -89425,6 +89830,113 @@
                                           "addedAt": {
                                             "type": "string"
                                           },
+                                          "destination": {
+                                            "anyOf": [
+                                              {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "state": {
+                                                    "const": "unavailable",
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "state"
+                                                ],
+                                                "type": "object"
+                                              },
+                                              {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "context": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                  },
+                                                  "holderId": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                  },
+                                                  "holderTitle": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "language": {
+                                                    "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                                    "type": "string"
+                                                  },
+                                                  "languageStatement": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                  },
+                                                  "origin": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "id": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                      },
+                                                      "statement": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "id",
+                                                      "statement"
+                                                    ],
+                                                    "type": "object"
+                                                  },
+                                                  "originUnavailable": {
+                                                    "const": true,
+                                                    "type": "boolean"
+                                                  },
+                                                  "position": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "series": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "id": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                      },
+                                                      "statement": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "id",
+                                                      "statement"
+                                                    ],
+                                                    "type": "object"
+                                                  },
+                                                  "state": {
+                                                    "const": "available",
+                                                    "type": "string"
+                                                  },
+                                                  "statement": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "context",
+                                                  "holderId",
+                                                  "statement",
+                                                  "state",
+                                                  "holderTitle",
+                                                  "position"
+                                                ],
+                                                "type": "object"
+                                              }
+                                            ]
+                                          },
                                           "facts": {
                                             "maxProperties": 4,
                                             "patternProperties": {
@@ -89540,6 +90052,13 @@
                                               "string",
                                               "null"
                                             ]
+                                          },
+                                          "readingChoice": {
+                                            "enum": [
+                                              "skip",
+                                              "done"
+                                            ],
+                                            "type": "string"
                                           },
                                           "resource": {
                                             "additionalProperties": false,
@@ -89867,6 +90386,113 @@
                                               "addedAt": {
                                                 "type": "string"
                                               },
+                                              "destination": {
+                                                "anyOf": [
+                                                  {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "state": {
+                                                        "const": "unavailable",
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "state"
+                                                    ],
+                                                    "type": "object"
+                                                  },
+                                                  {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "context": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                      },
+                                                      "holderId": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                      },
+                                                      "holderTitle": {
+                                                        "type": [
+                                                          "string",
+                                                          "null"
+                                                        ]
+                                                      },
+                                                      "language": {
+                                                        "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                                        "type": "string"
+                                                      },
+                                                      "languageStatement": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                      },
+                                                      "origin": {
+                                                        "additionalProperties": false,
+                                                        "properties": {
+                                                          "id": {
+                                                            "format": "uuid",
+                                                            "type": "string"
+                                                          },
+                                                          "statement": {
+                                                            "format": "uuid",
+                                                            "type": "string"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "id",
+                                                          "statement"
+                                                        ],
+                                                        "type": "object"
+                                                      },
+                                                      "originUnavailable": {
+                                                        "const": true,
+                                                        "type": "boolean"
+                                                      },
+                                                      "position": {
+                                                        "type": [
+                                                          "string",
+                                                          "null"
+                                                        ]
+                                                      },
+                                                      "series": {
+                                                        "additionalProperties": false,
+                                                        "properties": {
+                                                          "id": {
+                                                            "format": "uuid",
+                                                            "type": "string"
+                                                          },
+                                                          "statement": {
+                                                            "format": "uuid",
+                                                            "type": "string"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "id",
+                                                          "statement"
+                                                        ],
+                                                        "type": "object"
+                                                      },
+                                                      "state": {
+                                                        "const": "available",
+                                                        "type": "string"
+                                                      },
+                                                      "statement": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "context",
+                                                      "holderId",
+                                                      "statement",
+                                                      "state",
+                                                      "holderTitle",
+                                                      "position"
+                                                    ],
+                                                    "type": "object"
+                                                  }
+                                                ]
+                                              },
                                               "facts": {
                                                 "maxProperties": 4,
                                                 "patternProperties": {
@@ -89982,6 +90608,13 @@
                                                   "string",
                                                   "null"
                                                 ]
+                                              },
+                                              "readingChoice": {
+                                                "enum": [
+                                                  "skip",
+                                                  "done"
+                                                ],
+                                                "type": "string"
                                               },
                                               "resource": {
                                                 "additionalProperties": false,
@@ -90299,6 +90932,9 @@
                                               "null"
                                             ]
                                           },
+                                          "destinationChanged": {
+                                            "type": "boolean"
+                                          },
                                           "inPlan": {
                                             "type": "boolean"
                                           },
@@ -90322,7 +90958,8 @@
                                           "current",
                                           "personalNote",
                                           "inPlan",
-                                          "noteChanged"
+                                          "noteChanged",
+                                          "destinationChanged"
                                         ],
                                         "type": "object"
                                       },
@@ -90593,6 +91230,27 @@
                                 "mixed"
                               ],
                               "type": "string"
+                            },
+                            "reading": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "currentMemberId": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "revision": {
+                                  "maximum": 2147483647,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "revision",
+                                "currentMemberId"
+                              ],
+                              "type": "object"
                             },
                             "revision": {
                               "maximum": 9007199254740991,
@@ -92232,6 +92890,113 @@
                           "addedAt": {
                             "type": "string"
                           },
+                          "destination": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "state": {
+                                    "const": "unavailable",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "context": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "holderId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "holderTitle": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "language": {
+                                    "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                    "type": "string"
+                                  },
+                                  "languageStatement": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "origin": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "statement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "statement"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "originUnavailable": {
+                                    "const": true,
+                                    "type": "boolean"
+                                  },
+                                  "position": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "series": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "statement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "statement"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "const": "available",
+                                    "type": "string"
+                                  },
+                                  "statement": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "context",
+                                  "holderId",
+                                  "statement",
+                                  "state",
+                                  "holderTitle",
+                                  "position"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
                           "id": {
                             "type": "string"
                           },
@@ -92240,6 +93005,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "readingChoice": {
+                            "enum": [
+                              "skip",
+                              "done"
+                            ],
+                            "type": "string"
                           },
                           "resource": {
                             "additionalProperties": false,
@@ -92459,6 +93231,113 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "destination": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "state": {
+                                    "const": "unavailable",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "context": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "holderId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "holderTitle": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "language": {
+                                    "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                    "type": "string"
+                                  },
+                                  "languageStatement": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "origin": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "statement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "statement"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "originUnavailable": {
+                                    "const": true,
+                                    "type": "boolean"
+                                  },
+                                  "position": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "series": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "statement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "statement"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "const": "available",
+                                    "type": "string"
+                                  },
+                                  "statement": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "context",
+                                  "holderId",
+                                  "statement",
+                                  "state",
+                                  "holderTitle",
+                                  "position"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
                           "id": {
                             "type": "string"
                           },
@@ -92749,6 +93628,113 @@
                               "addedAt": {
                                 "type": "string"
                               },
+                              "destination": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "state": {
+                                        "const": "unavailable",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "context": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "holderId": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "holderTitle": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "language": {
+                                        "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                        "type": "string"
+                                      },
+                                      "languageStatement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "origin": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "id": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          },
+                                          "statement": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "statement"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "originUnavailable": {
+                                        "const": true,
+                                        "type": "boolean"
+                                      },
+                                      "position": {
+                                        "type": [
+                                          "string",
+                                          "null"
+                                        ]
+                                      },
+                                      "series": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "id": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          },
+                                          "statement": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "statement"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "state": {
+                                        "const": "available",
+                                        "type": "string"
+                                      },
+                                      "statement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "context",
+                                      "holderId",
+                                      "statement",
+                                      "state",
+                                      "holderTitle",
+                                      "position"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
                               "facts": {
                                 "maxProperties": 4,
                                 "patternProperties": {
@@ -92864,6 +93850,13 @@
                                   "string",
                                   "null"
                                 ]
+                              },
+                              "readingChoice": {
+                                "enum": [
+                                  "skip",
+                                  "done"
+                                ],
+                                "type": "string"
                               },
                               "resource": {
                                 "additionalProperties": false,
@@ -94027,6 +95020,73 @@
                       "null"
                     ]
                   },
+                  "destination": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "context": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "holderId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "language": {
+                        "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                        "type": "string"
+                      },
+                      "languageStatement": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "origin": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "statement": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "statement"
+                        ],
+                        "type": "object"
+                      },
+                      "series": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "statement": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "statement"
+                        ],
+                        "type": "object"
+                      },
+                      "statement": {
+                        "format": "uuid",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "context",
+                      "holderId",
+                      "statement"
+                    ],
+                    "type": "object"
+                  },
                   "expectedVisibility": {
                     "enum": [
                       "private",
@@ -94089,6 +95149,113 @@
                         "addedAt": {
                           "type": "string"
                         },
+                        "destination": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "state": {
+                                  "const": "unavailable",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "state"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "context": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "holderId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "holderTitle": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "language": {
+                                  "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                  "type": "string"
+                                },
+                                "languageStatement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "origin": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "originUnavailable": {
+                                  "const": true,
+                                  "type": "boolean"
+                                },
+                                "position": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "series": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "available",
+                                  "type": "string"
+                                },
+                                "statement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "context",
+                                "holderId",
+                                "statement",
+                                "state",
+                                "holderTitle",
+                                "position"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -94097,6 +95264,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "readingChoice": {
+                          "enum": [
+                            "skip",
+                            "done"
+                          ],
+                          "type": "string"
                         },
                         "resource": {
                           "additionalProperties": false,
@@ -94369,6 +95543,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "ownerManagement",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -94405,6 +95587,113 @@
                       "properties": {
                         "addedAt": {
                           "type": "string"
+                        },
+                        "destination": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "state": {
+                                  "const": "unavailable",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "state"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "context": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "holderId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "holderTitle": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "language": {
+                                  "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                  "type": "string"
+                                },
+                                "languageStatement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "origin": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "originUnavailable": {
+                                  "const": true,
+                                  "type": "boolean"
+                                },
+                                "position": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "series": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "available",
+                                  "type": "string"
+                                },
+                                "statement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "context",
+                                "holderId",
+                                "statement",
+                                "state",
+                                "holderTitle",
+                                "position"
+                              ],
+                              "type": "object"
+                            }
+                          ]
                         },
                         "facts": {
                           "maxProperties": 4,
@@ -94521,6 +95810,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "readingChoice": {
+                          "enum": [
+                            "skip",
+                            "done"
+                          ],
+                          "type": "string"
                         },
                         "resource": {
                           "additionalProperties": false,
@@ -94918,19 +96214,127 @@
           "content": {
             "application/json": {
               "schema": {
-                "additionalProperties": false,
-                "properties": {
-                  "note": {
-                    "type": [
-                      "string",
-                      "null"
-                    ]
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "destination": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "context": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "holderId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "language": {
+                            "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                            "type": "string"
+                          },
+                          "languageStatement": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "origin": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "statement": {
+                                "format": "uuid",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "statement"
+                            ],
+                            "type": "object"
+                          },
+                          "series": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "statement": {
+                                "format": "uuid",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "statement"
+                            ],
+                            "type": "object"
+                          },
+                          "statement": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "context",
+                          "holderId",
+                          "statement"
+                        ],
+                        "type": [
+                          "object",
+                          "null"
+                        ]
+                      },
+                      "note": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "note"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "choice": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "skip",
+                              "done"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "const": "current",
+                            "type": "string"
+                          },
+                          {
+                            "const": "clear",
+                            "type": "string"
+                          }
+                        ]
+                      },
+                      "readingRevision": {
+                        "maximum": 2147483647,
+                        "minimum": 0,
+                        "type": "integer"
+                      }
+                    },
+                    "required": [
+                      "readingRevision",
+                      "choice"
+                    ],
+                    "type": "object"
                   }
-                },
-                "required": [
-                  "note"
-                ],
-                "type": "object"
+                ]
               }
             }
           },
@@ -94949,6 +96353,113 @@
                         "addedAt": {
                           "type": "string"
                         },
+                        "destination": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "state": {
+                                  "const": "unavailable",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "state"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "context": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "holderId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "holderTitle": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "language": {
+                                  "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                  "type": "string"
+                                },
+                                "languageStatement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "origin": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "originUnavailable": {
+                                  "const": true,
+                                  "type": "boolean"
+                                },
+                                "position": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "series": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "available",
+                                  "type": "string"
+                                },
+                                "statement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "context",
+                                "holderId",
+                                "statement",
+                                "state",
+                                "holderTitle",
+                                "position"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -94957,6 +96468,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "readingChoice": {
+                          "enum": [
+                            "skip",
+                            "done"
+                          ],
+                          "type": "string"
                         },
                         "resource": {
                           "additionalProperties": false,
@@ -95060,6 +96578,27 @@
                         "subjectId",
                         "note",
                         "addedAt"
+                      ],
+                      "type": "object"
+                    },
+                    "reading": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "currentMemberId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "revision": {
+                          "maximum": 2147483647,
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "revision",
+                        "currentMemberId"
                       ],
                       "type": "object"
                     }
@@ -95481,6 +97020,113 @@
                           "addedAt": {
                             "type": "string"
                           },
+                          "destination": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "state": {
+                                    "const": "unavailable",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "context": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "holderId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "holderTitle": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "language": {
+                                    "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                    "type": "string"
+                                  },
+                                  "languageStatement": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "origin": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "statement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "statement"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "originUnavailable": {
+                                    "const": true,
+                                    "type": "boolean"
+                                  },
+                                  "position": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "series": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "statement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "statement"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "const": "available",
+                                    "type": "string"
+                                  },
+                                  "statement": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "context",
+                                  "holderId",
+                                  "statement",
+                                  "state",
+                                  "holderTitle",
+                                  "position"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
                           "facts": {
                             "maxProperties": 4,
                             "patternProperties": {
@@ -95596,6 +97242,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "readingChoice": {
+                            "enum": [
+                              "skip",
+                              "done"
+                            ],
+                            "type": "string"
                           },
                           "resource": {
                             "additionalProperties": false,
@@ -96029,6 +97682,113 @@
                         "addedAt": {
                           "type": "string"
                         },
+                        "destination": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "state": {
+                                  "const": "unavailable",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "state"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "context": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "holderId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "holderTitle": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "language": {
+                                  "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                  "type": "string"
+                                },
+                                "languageStatement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "origin": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "originUnavailable": {
+                                  "const": true,
+                                  "type": "boolean"
+                                },
+                                "position": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "series": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "available",
+                                  "type": "string"
+                                },
+                                "statement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "context",
+                                "holderId",
+                                "statement",
+                                "state",
+                                "holderTitle",
+                                "position"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -96037,6 +97797,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "readingChoice": {
+                          "enum": [
+                            "skip",
+                            "done"
+                          ],
+                          "type": "string"
                         },
                         "resource": {
                           "additionalProperties": false,
@@ -96269,6 +98036,113 @@
                         "addedAt": {
                           "type": "string"
                         },
+                        "destination": {
+                          "anyOf": [
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "state": {
+                                  "const": "unavailable",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "state"
+                              ],
+                              "type": "object"
+                            },
+                            {
+                              "additionalProperties": false,
+                              "properties": {
+                                "context": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "holderId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "holderTitle": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "language": {
+                                  "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                  "type": "string"
+                                },
+                                "languageStatement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "origin": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "originUnavailable": {
+                                  "const": true,
+                                  "type": "boolean"
+                                },
+                                "position": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "series": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "id": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "statement"
+                                  ],
+                                  "type": "object"
+                                },
+                                "state": {
+                                  "const": "available",
+                                  "type": "string"
+                                },
+                                "statement": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "context",
+                                "holderId",
+                                "statement",
+                                "state",
+                                "holderTitle",
+                                "position"
+                              ],
+                              "type": "object"
+                            }
+                          ]
+                        },
                         "id": {
                           "type": "string"
                         },
@@ -96277,6 +98151,13 @@
                             "string",
                             "null"
                           ]
+                        },
+                        "readingChoice": {
+                          "enum": [
+                            "skip",
+                            "done"
+                          ],
+                          "type": "string"
                         },
                         "resource": {
                           "additionalProperties": false,
@@ -97729,6 +99610,113 @@
                           "addedAt": {
                             "type": "string"
                           },
+                          "destination": {
+                            "anyOf": [
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "state": {
+                                    "const": "unavailable",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "state"
+                                ],
+                                "type": "object"
+                              },
+                              {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "context": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "holderId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "holderTitle": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "language": {
+                                    "pattern": "^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$",
+                                    "type": "string"
+                                  },
+                                  "languageStatement": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "origin": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "statement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "statement"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "originUnavailable": {
+                                    "const": true,
+                                    "type": "boolean"
+                                  },
+                                  "position": {
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "series": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "id": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      },
+                                      "statement": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "statement"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "state": {
+                                    "const": "available",
+                                    "type": "string"
+                                  },
+                                  "statement": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "context",
+                                  "holderId",
+                                  "statement",
+                                  "state",
+                                  "holderTitle",
+                                  "position"
+                                ],
+                                "type": "object"
+                              }
+                            ]
+                          },
                           "id": {
                             "type": "string"
                           },
@@ -97737,6 +99725,13 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "readingChoice": {
+                            "enum": [
+                              "skip",
+                              "done"
+                            ],
+                            "type": "string"
                           },
                           "resource": {
                             "additionalProperties": false,
@@ -342884,6 +344879,31 @@
                     "maxLength": 128,
                     "minLength": 1,
                     "type": "string"
+                  },
+                  "through": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "position": {
+                        "maxLength": 1500,
+                        "minLength": 1,
+                        "pattern": "^[+-]?[0-9]+([.][0-9]+)?$",
+                        "type": "string"
+                      },
+                      "statement": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "subject": {
+                        "format": "uuid",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "subject",
+                      "statement",
+                      "position"
+                    ],
+                    "type": "object"
                   }
                 },
                 "required": [
@@ -342949,6 +344969,37 @@
                           "matched": {
                             "additionalProperties": false,
                             "properties": {
+                              "appearances": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "character": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "cited": {
+                                      "type": "boolean"
+                                    },
+                                    "holder": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    },
+                                    "statement": {
+                                      "format": "uuid",
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "character",
+                                    "holder",
+                                    "statement",
+                                    "cited"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 12,
+                                "type": "array"
+                              },
                               "characters": {
                                 "items": {
                                   "format": "uuid",
