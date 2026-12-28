@@ -9,7 +9,7 @@ import { sessionQuery } from '../session';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { BoundCollectionPrivacySection, BoundShelfPreferencesCard } from '../settings/adapters/library-view.tsx';
-import { RecordReviewNavigation } from '../settings/record-defaults';
+import { RecordReviewNavigation, type CollectionNavigation } from '../settings/privacy-navigation';
 import { settingsContent } from '../settings/adapters/presentation';
 import { m } from '../paraglide/messages.js';
 
@@ -39,8 +39,6 @@ export const Route = createFileRoute('/settings')({
     pageHead({ title: m.settings_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: SettingsRoute,
 });
-
-type CollectionNavigation = NonNullable<Parameters<typeof BoundCollectionPrivacySection>[0]['navigation']>;
 
 function usePrivacyNavigation(scope: 'settings-collections' | 'settings-records'): CollectionNavigation {
   const router = useRouter();
