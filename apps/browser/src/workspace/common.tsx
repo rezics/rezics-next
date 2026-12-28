@@ -4,6 +4,18 @@ import { FormActions } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { errorText } from './library';
 
+export function useDraftWarning(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+}
+
 export function Dialog({
   title,
   children,

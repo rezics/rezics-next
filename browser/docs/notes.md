@@ -7,6 +7,18 @@ The newest edits appear first. When several notes match, open **Edited** to reve
 Title uses the name shown in the list, including the opening words of an untitled note. Sorting keeps the search
 and applies to the current list only. **Recent notes** on Home always follows edit time.
 
+## Resume a new note
+
+Start typing in either field. **Keep draft**, **Close** or Escape returns you to the list.
+In that same tab, choose **Notes → Resume draft** to keep writing. If another tab switches
+workspaces, switch back first. Each workspace can hold one unfinished new note in this tab.
+
+- **Create and open** or **Ctrl+S** (**Command+S** on Mac) saves the note in the named workspace.
+  If saving fails, retry with the same text. If only the tab failed to open, open the saved note in **Notes**.
+- To start over, choose **Discard draft** and confirm. **Keep editing** or Escape cancels that decision.
+- Save before reloading, leaving or closing the tab. These drafts live only in memory. Removing a
+  workspace clears its unfinished new notes. Search and export include saved notes only.
+
 ## Take one note to Web Notes
 
 1. Save your edits. In **Notes → Export**, find the note by title or text. If titles repeat, expand the numbered rows to compare the writing. Row numbers stay with the same entries as you filter.
