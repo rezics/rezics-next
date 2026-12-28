@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffectEvent, useId, useLayoutEffect, useRef, useState, type ContextType, type ReactNode } from 'react';
-import { ArrowLeft, ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, SlidersHorizontal } from 'lucide-react';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../paraglide/messages.js';
@@ -16,13 +18,13 @@ import {
   displayRating,
   hasPublicMean,
   validRatingUnits,
-  type RatingQuestion,
   type RatingOutcome,
   type Figure,
 } from './subject-ratings';
 import { RatingSourceStatus } from './subject-ratings-view';
 import { type RatingControlContext } from './rating-control-context';
-import { WorkQuestionAnswer } from './work-question-answer';
+import type { WorkQuestionChoice } from './work-rating-directory';
+import { WorkQuestionAnswer, type PanelOperation } from './work-question-answer';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
 import { CommunityPicker, WorkQuestionPicker, type RatingVisit } from './work-rating-picker';
 import { aggregateMean, RealmQuestionFigure } from './work-ratings';
@@ -32,16 +34,15 @@ type Control = NonNullable<ContextType<typeof RatingControlContext>>;
 type Props = {
   header: (trigger?: ReactNode) => ReactNode;
   linked: boolean;
-  children: (compact: boolean) => ReactNode;
+  children: ReactNode;
   control: Control;
   visit: RatingVisit;
   title: string;
   href: string;
 };
-type Selection = Omit<Props, 'header' | 'linked' | 'children'> & {
-  realmId: string;
-  lock: (value: boolean) => void;
-  locked: boolean;
+type DirectoryProps = Pick<Props, 'visit' | 'control'> & {
+  active: boolean;
+  choose: (row: WorkQuestionChoice) => void;
 };
 
 function focusSelection(element: HTMLElement | null) {
@@ -50,28 +51,36 @@ function focusSelection(element: HTMLElement | null) {
   element.scrollIntoView({ block: 'nearest' });
 }
 
-/** Mounted by the primary Reviews route. A collapsed first visit performs no directory or private vote reads. */
+/** Reviews and its filters stay put. Selecting a question replaces the directory in the same panel. */
 export function AdvancedRatings({ header, linked, children, control, visit, title, href }: Props) {
   const [open, setOpen] = useState(false);
-  const [visited, setVisited] = useState(false);
+  const [mode, setMode] = useState<'questions' | 'communities'>('questions');
   const [realmId, select] = useState(visit.realm);
-  const [locked, lock] = useState(false);
+  const [visitedCommunities, visitCommunities] = useState(false);
+  const [question, choose] = useState<WorkQuestionChoice>();
+  const [revision, refresh] = useState(0);
+  const [operation, setOperation] = useState<PanelOperation>('idle');
   const region = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  function toggle(next: boolean) {
-    if (next && !visited) {
-      setVisited(true);
-      control.reviews?.readOverall();
-    }
-    setOpen(next);
+  const directory = useRef<HTMLDivElement>(null);
+  const choosing = open && !question;
+  function show() {
+    control.reviews?.readOverall();
+    setOpen(true);
   }
-  const reveal = useEffectEvent(() => {
-    toggle(true);
-    focusSelection(trigger.current);
-  });
+  function dismiss() {
+    if (operation === 'writing') return;
+    if (operation === 'idle') choose(undefined);
+    setOpen(false);
+  }
+  const reveal = useEffectEvent(show);
   useLayoutEffect(() => {
     if (linked) reveal();
   }, [linked]);
+  useLayoutEffect(() => {
+    if (revision)
+      directory.current?.querySelector<HTMLInputElement>('[data-slot="rating-questions"]:not([hidden]) input')?.focus();
+  }, [revision]);
   return (
     <>
       {header(
@@ -81,42 +90,96 @@ export function AdvancedRatings({ header, linked, children, control, visit, titl
           id={ADVANCED_RATINGS}
           ref={trigger}
           aria-expanded={open}
-          aria-controls={region}
+          aria-controls={open ? region : undefined}
+          aria-haspopup="dialog"
           className="ui-control h-auto min-h-11 max-w-full scroll-mt-52 whitespace-normal"
-          onClick={() => toggle(!open)}
+          onClick={show}
         >
           <SlidersHorizontal aria-hidden data-icon="inline-start" />
           {m.work_rating_advanced()}
-          <ChevronDown aria-hidden className={open ? 'rotate-180' : ''} data-icon="inline-end" />
         </Button>,
       )}
-      <section
+      <ResponsiveDialog
         id={region}
-        aria-labelledby={ADVANCED_RATINGS}
-        hidden={!open}
-        data-slot="advanced-ratings"
-        className="min-w-0 scroll-mt-24 border-b pb-5"
+        title={m.work_rating_advanced()}
+        description={<bdi>{title}</bdi>}
+        closeLabel={m.post_sections_close()}
+        finalFocus={() => trigger.current ?? false}
+        open={open}
+        onOpenChange={(next) => (next ? show() : dismiss())}
+        className="top-0 right-0 left-auto flex h-dvh max-h-dvh translate-x-0 translate-y-0 flex-col gap-4 rounded-none p-5 sm:max-w-[29rem]"
       >
-        {visited && (
-          <>
-            <CommunityPicker visit={visit} visible={!realmId} choose={(row) => select(row.id)} />
-            {realmId && (
-              <CommunityRatings
-                key={realmId}
-                control={control}
-                title={title}
-                href={href}
-                visit={visit}
-                realmId={realmId}
-                locked={locked}
-                lock={lock}
-                change={() => select(undefined)}
-              />
-            )}
-          </>
-        )}
-      </section>
-      {children(open && !!realmId)}
+        <div data-slot="advanced-ratings" className="min-w-0 text-sm max-md:min-h-[calc(85dvh-9rem)]" ref={directory}>
+          <div hidden={!!question}>
+            <Tabs
+              value={mode}
+              onValueChange={(value) => {
+                if (value === 'communities') visitCommunities(true);
+                setMode(value === 'communities' ? 'communities' : 'questions');
+              }}
+              className="gap-4"
+            >
+              <TabsList
+                variant="line"
+                aria-label={m.work_rating_advanced()}
+                className="h-11 w-full justify-start gap-4 border-b p-0"
+              >
+                <TabsTrigger value="questions" className="flex-none px-1 after:bottom-0">
+                  {m.work_rating_by_question()}
+                </TabsTrigger>
+                <TabsTrigger value="communities" className="flex-none px-1 after:bottom-0">
+                  {m.work_rating_by_community()}
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="questions" keepMounted>
+                <WorkQuestionPicker
+                  key={revision}
+                  visible={choosing && mode === 'questions'}
+                  visit={visit}
+                  choose={choose}
+                />
+              </TabsContent>
+              <TabsContent value="communities" keepMounted={visitedCommunities}>
+                <CommunityPicker
+                  visit={visit}
+                  visible={choosing && mode === 'communities' && !realmId}
+                  choose={(row) => select(row.id)}
+                />
+                {realmId && (
+                  <CommunityRatings
+                    key={realmId}
+                    visit={visit}
+                    control={control}
+                    active={choosing && mode === 'communities'}
+                    choose={choose}
+                    realmId={realmId}
+                    href={href}
+                    revision={revision}
+                    change={() => select(undefined)}
+                  />
+                )}
+              </TabsContent>
+            </Tabs>
+          </div>
+          {question && (
+            <ChosenQuestion
+              key={question.question.id}
+              question={question.question}
+              realmId={question.community.id}
+              visit={visit}
+              control={control}
+              operation={operation}
+              setOperation={setOperation}
+              back={() => choose(undefined)}
+              reload={() => {
+                choose(undefined);
+                refresh((value) => value + 1);
+              }}
+            />
+          )}
+        </div>
+      </ResponsiveDialog>
+      {children}
     </>
   );
 }
@@ -147,61 +210,67 @@ function usePopulation(visit: RatingVisit, control: Control, realmId: string, qu
   return { item, outcome, retry: () => void query.refetch({ cancelRefetch: false }) };
 }
 
-function CommunityRatings({ change, ...props }: Selection & { change: () => void }) {
-  const { visit, control, realmId, locked, href } = props;
+function PersonalOverall({ control, visit }: Pick<Props, 'control' | 'visit'>) {
+  const standard = useQuery(subjectRatingQuery(visit.subjectId, visit.locale, 'question')).data?.question;
+  const own = control.own;
+  if (
+    standard?.kind !== 'ready' ||
+    standard.value.id !== QUESTION ||
+    own?.kind !== 'ready' ||
+    own.reader !== visit.expectedReader ||
+    own.units === null ||
+    !validRatingUnits(own.units, standard.value.scale)
+  )
+    return null;
+  return (
+    <p className="mt-1 text-sm font-medium tabular-nums">
+      {bookRatingText(displayRating(own.units, standard.value.scale), visit.locale, true)}
+    </p>
+  );
+}
+
+function CommunityRatings({
+  change,
+  visit,
+  control,
+  realmId,
+  href,
+  active,
+  choose,
+  revision,
+}: DirectoryProps & {
+  realmId: string;
+  href: string;
+  revision: number;
+  change: () => void;
+}) {
   const { subjectId, locale } = visit;
-  const [question, select] = useState<RatingQuestion>();
-  const [revision, refresh] = useState(0);
   const changeSource = useRef<HTMLButtonElement>(null);
   const group = usePopulation(visit, control, realmId, QUESTION);
   const standard = useQuery(subjectRatingQuery(subjectId, locale, 'question')).data?.question;
   const publicResult = useQuery(subjectRatingQuery(subjectId, locale, 'figure')).data?.figure;
   const global = publicResult?.kind === 'ready' ? publicResult.value : undefined;
   const overall = standard?.kind === 'ready' && standard.value.id === QUESTION ? standard.value : undefined;
-  const own = control.own;
-  const score =
-    overall &&
-    own?.kind === 'ready' &&
-    own.reader === visit.expectedReader &&
-    own.units !== null &&
-    validRatingUnits(own.units, overall.scale)
-      ? displayRating(own.units, overall.scale)
-      : undefined;
   const figure = group.outcome.kind === 'ready' ? group.outcome.value : undefined;
   const mean = overall && figure ? aggregateMean(overall, figure) : undefined;
-  const name = group.item?.name;
+  const community = group.item;
+  const name = community?.name;
   const counts = ratingCounts(locale);
   useLayoutEffect(() => {
-    focusSelection(changeSource.current);
+    if (active) focusSelection(changeSource.current);
   }, []);
   return (
     <div className="min-w-0 space-y-4" data-slot="rating-community">
       <div className="min-w-0 wrap-anywhere">
-        <div className="flex flex-wrap items-center justify-between gap-x-2">
-          {name && (
-            <div className="flex min-w-0 flex-1 basis-44 flex-wrap items-baseline gap-x-2">
-              <h3 dir="auto" className="min-w-0 text-lg font-semibold text-pretty">
-                {name}
-              </h3>
-              {group.item?.address && (
-                <bdi dir="ltr" className="min-w-0 text-sm text-muted-foreground">
-                  r/{group.item.address}
-                </bdi>
-              )}
-            </div>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            ref={changeSource}
-            className="-me-2 min-h-11 scroll-mt-28 px-2"
-            disabled={locked}
-            onClick={change}
-          >
-            {m.work_rating_back_groups()}
-            <ChevronDown data-icon="inline-end" aria-hidden />
-          </Button>
-        </div>
+        <Button type="button" variant="ghost" ref={changeSource} className="-ms-2 mb-1 min-h-10 px-2" onClick={change}>
+          <ArrowLeft data-icon="inline-start" aria-hidden className="rtl:rotate-180" />
+          {m.work_rating_back_groups()}
+        </Button>
+        {name && (
+          <h3 dir="auto" className="mb-1 text-lg font-semibold text-pretty">
+            {name}
+          </h3>
+        )}
         <RatingSourceStatus
           outcome={group.outcome}
           locale={locale}
@@ -211,7 +280,7 @@ function CommunityRatings({ change, ...props }: Selection & { change: () => void
           owner={{ subject: subjectId, population: realmId }}
         >
           {name && figure && (
-            <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm tabular-nums">
+            <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm tabular-nums">
               <span>
                 {mean !== undefined && (
                   <strong className="me-1 text-xl">
@@ -236,37 +305,21 @@ function CommunityRatings({ change, ...props }: Selection & { change: () => void
             </div>
           )}
         </RatingSourceStatus>
-        {score !== undefined && (
-          <p className="mt-1 text-sm font-medium tabular-nums">{bookRatingText(score, locale, true)}</p>
+        <PersonalOverall control={control} visit={visit} />
+        {name && visit.realm !== realmId && (
+          <WorkReviewLink href={href} id={realmId} name={name} locale={locale} compact />
         )}
-        {name && (
-          <div className="flex min-w-0 flex-wrap items-start gap-x-4">
-            {overall && figure && workRatingBands(overall, figure, realmId) && (
-              <details className="min-w-0 max-w-full open:basis-full">
-                <NativeDisclosureSummary className="min-h-10 w-fit cursor-pointer py-2 text-sm font-medium">
-                  {m.subject_ratings_distribution()}
-                </NativeDisclosureSummary>
-                <WorkRatingDistribution question={overall} figure={figure} population={realmId} locale={locale} />
-              </details>
-            )}
-            {visit.realm !== realmId && <WorkReviewLink href={href} id={realmId} name={name} locale={locale} compact />}
-          </div>
+        {name && overall && figure && workRatingBands(overall, figure, realmId) && (
+          <details className="min-w-0 border-y">
+            <NativeDisclosureSummary className="min-h-11 w-full cursor-pointer py-2 text-sm font-medium">
+              {m.subject_ratings_distribution()}
+            </NativeDisclosureSummary>
+            <WorkRatingDistribution question={overall} figure={figure} population={realmId} locale={locale} />
+          </details>
         )}
       </div>
-      {name && (
-        <WorkQuestionPicker key={revision} visit={visit} realmId={realmId} visible={!question} choose={select} />
-      )}
-      {name && question && (
-        <ChosenQuestion
-          {...props}
-          question={question}
-          back={() => select(undefined)}
-          reload={() => {
-            select(undefined);
-            refresh((value) => value + 1);
-            focusSelection(changeSource.current);
-          }}
-        />
+      {community && (
+        <WorkQuestionPicker key={revision} visit={visit} community={community} visible={active} choose={choose} />
       )}
     </div>
   );
@@ -278,12 +331,14 @@ function ChosenQuestion({
   reload,
   visit,
   control,
-  title,
   realmId,
-  lock,
-  locked,
-}: Selection & {
-  question: RatingQuestion;
+  operation,
+  setOperation,
+}: Pick<Props, 'visit' | 'control'> & {
+  realmId: string;
+  question: WorkQuestionChoice['question'];
+  operation: PanelOperation;
+  setOperation: (value: PanelOperation) => void;
   back: () => void;
   reload: () => void;
 }) {
@@ -295,15 +350,20 @@ function ChosenQuestion({
     focusSelection(heading.current);
   }, []);
   return (
-    <div data-slot="work-rating-question" className="min-w-0 space-y-2 border-t pt-2 wrap-anywhere">
-      <Button type="button" variant="ghost" className="-ms-3 min-h-11" disabled={locked} onClick={back}>
+    <div data-slot="work-rating-question" className="min-w-0 space-y-3 wrap-anywhere">
+      <Button type="button" variant="ghost" className="-ms-3 min-h-11" disabled={operation !== 'idle'} onClick={back}>
         <ArrowLeft aria-hidden data-icon="inline-start" className="rtl:rotate-180" />
         {m.work_rating_back_questions()}
       </Button>
+      {item && (
+        <p className="text-sm text-muted-foreground">
+          <bdi>{item.name}</bdi>
+        </p>
+      )}
       <div className="flex min-w-0 items-baseline justify-between gap-3">
-        <h4 tabIndex={-1} ref={heading} className="min-w-0 scroll-mt-32 text-lg font-semibold outline-none">
+        <h3 tabIndex={-1} ref={heading} className="min-w-0 scroll-mt-32 text-lg font-semibold outline-none">
           {question.label}
-        </h4>
+        </h3>
         <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
           {number.format(question.scale.min)}–{number.format(question.scale.max)}
         </span>
@@ -319,30 +379,31 @@ function ChosenQuestion({
       >
         {item && outcome.kind === 'ready' && (
           <div className="space-y-3">
-            <RealmQuestionFigure
-              source={{ id: realmId, name: item.name, question, figure: outcome.value }}
-              population={item.name}
-              locale={locale}
-              inGroup
-            />
             <WorkQuestionAnswer
               source={{ id: realmId, name: item.name, question, figure: outcome.value, answerTarget: subjectId }}
-              title={m.home_question_work() + ' · ' + title}
+              title={question.label}
               population={item.name}
               control={control}
               selection={{
-                onLock: lock,
+                panel: setOperation,
                 refresh: retry,
                 changed: reload,
-                openIfCurrent: () =>
-                  !!heading.current?.matches(':focus') && !heading.current.closest('[hidden], [inert]'),
               }}
             />
+            <div className="space-y-1 border-t pt-2">
+              <PersonalOverall visit={visit} control={control} />
+              <RealmQuestionFigure
+                source={{ id: realmId, name: item.name, question, figure: outcome.value }}
+                population={item.name}
+                locale={locale}
+                inGroup
+              />
+            </div>
             <details className="min-w-0 text-sm">
               <NativeDisclosureSummary className="w-fit min-h-10 cursor-pointer py-2 font-medium text-muted-foreground">
                 {m.rating_source_details()}
               </NativeDisclosureSummary>
-              <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+              <dl className="grid min-w-0 gap-3 @sm:grid-cols-2">
                 <IdentifierDetail label={m.rw_realm_community()} value={realmId} locale={locale} />
                 <IdentifierDetail label={m.rating_population_source_question()} value={question.id} locale={locale} />
               </dl>

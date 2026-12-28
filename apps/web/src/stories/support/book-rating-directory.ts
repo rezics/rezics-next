@@ -6,7 +6,7 @@ import {
   bookId,
   bookGroupTotal as total,
   readingGroupNames as clubs,
-  numberedClub as community,
+  numberedClub,
   bookGroupIndex as groupIndex,
 } from '../../kernel/fixtures/book-showcase';
 import recorded from '../../kernel/recorded/realm.json';
@@ -17,11 +17,45 @@ const number = (index: number) => String(index).padStart(5, '0');
 export const firstClub = clubs[0]!;
 export const lastClub = 'Northlight Reading Club 10000';
 export const lastQuestion = 'Voice 10000 · Do the narrators sound distinct?';
+export const firstIntroduction = 'Close readings of memory and point of view in contemporary fiction.';
+const introductions = [
+  firstIntroduction,
+  'A monthly discussion of mysteries, clues and endings.',
+  'Read in parallel and compare the voice, rhythm and language of different editions.',
+  'Maps and illustrations that change how we read a novel.',
+];
+function community(index: number) {
+  const club = numberedClub(index);
+  const summary =
+    introductions[index - 1] ??
+    [
+      'A chapter at a time, with an emphasis on unreliable narrators.',
+      'Readers comparing coastal cities in fiction.',
+      'An evening reading group for speculative fiction.',
+    ][index % 3]!;
+  return { ...club, summary };
+}
 const angles = [
+  {
+    ...narrationQuestion,
+    id: bookId(9823),
+    realmId: community(4).id,
+    label: 'Can you follow the journey on the map?',
+    meaning: 'Consider how the maps and illustrations support the text.',
+  },
+  {
+    ...narrationQuestion,
+    id: bookId(9824),
+    realmId: community(3).id,
+    label: 'Does the translation keep the rhythm of the original?',
+    meaning: 'Compare the voice of the two narrators in both editions.',
+    scale: { min: 0, max: 5, displayStep: 1 },
+  },
   narrationQuestion,
   {
     ...narrationQuestion,
     id: bookId(9820),
+    realmId: community(2).id,
     label: 'How well does the finale work?',
     meaning: 'Consider how the two journeys fit together in the last chapter.',
     scale: { min: 1, max: 10, displayStep: 1 },
@@ -84,7 +118,8 @@ function windowOf<T>(
 /** The mock speaks the native protocols, including point reads that check the selected pair. */
 export function prepareBookRatingDirectory(scenario: BookScenario) {
   const previous = globalThis.fetch;
-  const large = scenario === 'rating-directory';
+  const sparse = scenario === 'rating-directory-sparse';
+  const large = scenario === 'rating-directory' || sparse;
   const size = large ? total : clubs.length;
   const captured = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const req = new Request(input, init);
@@ -95,6 +130,11 @@ export function prepareBookRatingDirectory(scenario: BookScenario) {
     if (path === primary + '/populations' && params.get('question') === QUESTION) {
       const { rows, next } = windowOf(size, community, cursor, 20);
       return Response.json({ populations: rows.map(({ id }) => ({ population: id, count: 82 })), next });
+    }
+    if (path === '/v1/realms:labels' && req.method === 'POST') {
+      const { ids } = (await req.clone().json()) as { ids: string[] };
+      const visible = ids.map(groupIndex).filter((index) => index > 0 && index <= size);
+      if (visible.length === ids.length) return Response.json({ realms: visible.map(community) });
     }
     if (path === '/v1/subjects:search' && req.method === 'POST') {
       const body = (await req.clone().json()) as {
@@ -146,10 +186,17 @@ export function prepareBookRatingDirectory(scenario: BookScenario) {
     if (path.startsWith('/v1/realms/')) {
       const id = path.slice('/v1/realms/'.length);
       const index = groupIndex(id);
-      if (index > 1 && index <= size) {
+      if (index >= 1 && index <= size) {
         const group = community(index);
         return Response.json({
-          realm: { ...recorded.realm, realmId: id, title: group.title, address: group.address, state: 'active' },
+          realm: {
+            ...recorded.realm,
+            realmId: id,
+            title: group.title,
+            address: group.address,
+            summary: group.summary,
+            state: 'active',
+          },
         });
       }
     }
@@ -168,7 +215,34 @@ export function prepareBookRatingDirectory(scenario: BookScenario) {
     }
     if (path === '/v1/me/realms' && req.headers.has('authorization')) {
       const { rows, next } = windowOf(size, community, cursor, 20);
-      return Response.json({ items: rows.map((row) => reviewMembership(row.id, row.title)), next });
+      return Response.json({
+        items: rows.map((row) => {
+          const item = reviewMembership(row.id, row.title);
+          return { ...item, current: { ...item.current, description: row.summary } };
+        }),
+        next,
+      });
+    }
+    if (path === '/v1/rating-questions/work') {
+      const prefix = normalize(params.get('prefix') ?? '');
+      // The first scan can contain only sources the current reader cannot see.
+      if (sparse && !prefix && !cursor) return Response.json({ rows: [], next: 'window.1' });
+      const limit = Math.min(Number(params.get('limit') ?? 20), 20);
+      const page = windowOf(
+        angles.length + (large ? total : 0),
+        (index) => angles[index - 1] ?? voice(index - angles.length),
+        cursor,
+        limit,
+        prefix,
+        (row) => row.label,
+      );
+      return Response.json({
+        rows: page.rows.map((question) => ({
+          question: { ...question, canonicalLabel: question.label, labelRevision: 1 },
+          community: community(groupIndex(question.realmId)),
+        })),
+        next: page.next,
+      });
     }
     if (path === '/v1/rating-questions' && params.get('grain') === 'work' && params.has('realm')) {
       const index = groupIndex(params.get('realm')!);
@@ -180,7 +254,9 @@ export function prepareBookRatingDirectory(scenario: BookScenario) {
       }
       if (index)
         return Response.json({
-          ratingQuestions: index === 1 ? angles.filter((row) => normalize(row.label).startsWith(prefix)) : [],
+          ratingQuestions: angles.filter(
+            (row) => row.realmId === community(index).id && normalize(row.label).startsWith(prefix),
+          ),
           next: null,
         });
     }

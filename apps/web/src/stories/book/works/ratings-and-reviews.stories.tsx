@@ -16,7 +16,7 @@ import { atlasEditorial, bookId } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { recordedUnits } from '../../../threads/review-rating-display';
-import { firstClub, lastClub, lastQuestion } from '../../support/book-rating-directory';
+import { firstClub, firstIntroduction, lastClub, lastQuestion } from '../../support/book-rating-directory';
 import { bookShelfState } from '../../support/book-shelf';
 import { BookStory, atView, bookReady, historyTo, openReadingStatus, visit } from '../../support/book-showcase-story';
 import { ClassicBookStory, classicBookReady } from '../../support/classic-book-story';
@@ -65,12 +65,12 @@ export const ClassicReviewChoices: Story = {
     await canvas.findByRole('link', { name: title }, { timeout: 10_000 });
     const controls = () =>
       within(context.canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!);
-    await userEvent.click(await controls().findByText(m.rating_population_source_question(), { exact: true }));
+    const filters = await reviewFilters(context.canvasElement);
     const pacing = reviewQuestions[1];
-    const link = await controls().findByRole('link', { name: pacing.label });
+    const link = await filters.findByRole('link', { name: pacing.label });
     await expect(link).toHaveAttribute('href', expect.stringContaining(`ratingQuestionId=${pacing.id}`));
     await expect(
-      controls().getByRole('link', { name: (label) => label.includes(m.review_rating_overall()) }),
+      filters.getByRole('link', { name: (label) => label.includes(m.review_rating_overall()) }),
     ).toBeVisible();
     link.focus();
     await userEvent.keyboard('{Enter}');
@@ -82,21 +82,27 @@ export const ClassicReviewChoices: Story = {
       controls().getByRole('link', { name: (label) => label.startsWith(m.subject_book_review_any_criterion()) }),
     );
     await expect(await canvas.findByRole('link', { name: title })).toBeVisible();
-    await waitFor(() =>
-      expect(controls().getByText(m.rating_population_source_question(), { exact: true })).toHaveFocus(),
-    );
+    await waitFor(() => expect(context.canvasElement.querySelector('[data-review-criteria]')).toHaveFocus());
   },
 };
+
+async function reviewFilters(canvasElement: HTMLElement) {
+  const region = canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!;
+  const trigger = await within(region).findByRole('button', { name: m.search_filters() });
+  await canvasElement.ownerDocument.fonts.ready;
+  trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+  const before = region.getBoundingClientRect().height;
+  await userEvent.click(trigger);
+  const panel = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.search_filters() });
+  await expect(region.getBoundingClientRect().height).toBe(before);
+  return within(panel);
+}
 
 async function openReviewQuestions(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
-  const region = canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!;
-  const controls = within(region);
-  await userEvent.click(await controls.findByText(m.rating_population_source_question(), { exact: true }));
+  const controls = await reviewFilters(canvasElement);
   const criterion = await controls.findByRole('link', { name: (label) => label.includes(reviewQuestions[4].meaning) });
-  await canvasElement.ownerDocument.fonts.ready;
-  region.scrollIntoView({ block: 'center', behavior: 'instant' });
   return { controls, criterion };
 }
 
@@ -448,45 +454,126 @@ function narrationSource() {
 
 type RatingStoryContext = { canvasElement: HTMLElement };
 
-async function openAdvanced(context: RatingStoryContext) {
+async function openRatingPanel(context: RatingStoryContext) {
   await atView(context, 'reviews');
   const scope = within(context.canvasElement);
   const trigger = await scope.findByRole('button', { name: m.work_rating_advanced() }, { timeout: 10000 });
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   trigger.focus();
   await userEvent.keyboard('{Enter}');
-  const panel = await scope.findByRole('region', { name: m.work_rating_advanced() });
-  const picker = within(panel);
-  await picker.findByRole('button', { name: (name) => name.startsWith(firstClub) });
+  const panel = await within(context.canvasElement.ownerDocument.body).findByRole('dialog', {
+    name: m.work_rating_advanced(),
+  });
+  await waitFor(() => expect(panel).toBeVisible());
+  return { picker: within(panel), panel, trigger };
+}
+
+async function openAdvanced(context: RatingStoryContext) {
+  const { picker, panel, trigger } = await openRatingPanel(context);
+  await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) });
   return { picker, panel, trigger };
 }
 
-async function seekCommunity(context: RatingStoryContext) {
+async function browseCommunities(context: RatingStoryContext) {
   const controls = await openAdvanced(context);
+  const { picker } = controls;
+  await userEvent.click(picker.getByRole('tab', { name: m.work_rating_by_community() }));
+  const first = await picker.findByRole('button', { name: (name) => name.startsWith(firstClub) });
+  await expect(first).toHaveTextContent(firstIntroduction);
+  await expect(first).not.toHaveTextContent('r/tide-archive');
+  return { ...controls, first };
+}
+
+async function seekCommunity(context: RatingStoryContext) {
+  const controls = await browseCommunities(context);
   const { picker } = controls;
   await userEvent.type(picker.getByRole('textbox', { name: m.work_rating_lookup() }), '10000{Enter}');
   const last = await picker.findByRole('button', { name: (name) => name.includes(lastClub) });
   return { ...controls, last };
 }
 
-async function seekQuestion(context: RatingStoryContext) {
-  const controls = await seekCommunity(context);
-  await userEvent.click(controls.last);
-  const { picker } = controls;
-  const input = await picker.findByRole('textbox', { name: m.rating_personal_prefix() });
+async function seekQuestion(picker: ReturnType<typeof within>) {
+  const input = await picker.findByRole('textbox', { name: m.work_rating_prefix() });
   await userEvent.type(input, 'Voice 10000{Enter}');
-  const target = await picker.findByRole('button', { name: (name) => name.includes(lastQuestion) });
-  return { ...controls, target };
+  return picker.findByRole('button', { name: (name) => name.includes(lastQuestion) });
 }
 
 export const AdvancedRatings: Story = {
-  name: 'Advanced ratings · browse communities from Reviews',
+  name: 'Advanced ratings · choose a question across communities',
   render: () => <BookStory view="reviews" state="rating-directory" />,
   play: async (context) => {
     const { picker } = await openAdvanced(context);
-    await expect(picker.getAllByRole('listitem')).toHaveLength(20);
-    await expect(picker.queryByRole('tab')).toBeNull();
-    await expect(picker.queryByRole('heading', { name: m.work_rating_questions() })).toBeNull();
+    await expect(picker.getByRole('tab', { name: m.work_rating_by_question() })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(picker.getAllByText(firstClub)[0]).toBeVisible();
+    await expect(picker.getByText('Harbour Translators')).toBeVisible();
+    await expect(picker.queryByRole('textbox', { name: m.work_rating_lookup() })).toBeNull();
+  },
+};
+
+export const SimilarRatingQuestions: Story = {
+  ...AdvancedRatings,
+  name: 'Two Pacing questions from one community',
+  play: async (context) => {
+    const { picker } = await openAdvanced(context);
+    await userEvent.type(picker.getByRole('textbox', { name: m.work_rating_prefix() }), 'Pacing{Enter}');
+    await waitFor(() => expect(picker.queryByText(narrationQuestion.label)).toBeNull());
+    const rows = await picker.findAllByRole('button', { name: /^Pacing / });
+    await expect(rows).toHaveLength(2);
+    await expect(rows[0]).toHaveTextContent('interludes');
+    await expect(rows[1]).toHaveTextContent('between chapters');
+  },
+};
+
+export const SparseRatingQuestions: Story = {
+  name: 'More rating questions after an empty page',
+  render: () => <BookStory view="reviews" state="rating-directory-sparse" />,
+  play: async (context) => {
+    const { picker } = await openRatingPanel(context);
+    await picker.findByText(m.work_rating_directory_next());
+    await expect(picker.queryByText(firstClub)).toBeNull();
+    await userEvent.click(picker.getByRole('button', { name: m.threads_next_page() }));
+    const result = await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) });
+    await expect(result).toHaveTextContent(firstClub);
+    await expect(picker.getByRole('button', { name: m.public_account_previous_page() })).toBeVisible();
+  },
+};
+
+export const GuestRatingQuestion: Story = {
+  name: 'A visitor reads a question before signing in',
+  render: () => <BookStory member={false} view="reviews" state="rating-directory" />,
+  play: async (context) => {
+    const { picker } = await openAdvanced(context);
+    await userEvent.click(picker.getByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) }));
+    const signIn = await picker.findByRole('link', { name: (name) => name.includes(narrationQuestion.label) });
+    await expect(signIn).toHaveTextContent(m.work_rating_sign_in());
+    const target = new URL(signIn.getAttribute('href')!, window.location.origin);
+    await expect(target.searchParams.get('return_to')).toMatch(/\/reviews#advanced-ratings$/);
+    await expect(picker.queryByRole('slider')).toBeNull();
+    await expect(picker.queryByText(bookRatingText(8.5, getLocale(), true))).toBeNull();
+  },
+};
+
+export const RatingCommunities: Story = {
+  ...AdvancedRatings,
+  name: 'Browse communities by name and introduction',
+  play: async (context) => {
+    await browseCommunities(context);
+  },
+};
+
+export const CommunityDistribution: Story = {
+  ...AdvancedRatings,
+  name: 'Compare one community with Global and expand its distribution',
+  play: async (context) => {
+    const { first, picker } = await browseCommunities(context);
+    await userEvent.click(first);
+    const label = await picker.findByText(m.subject_ratings_distribution());
+    await userEvent.click(label);
+    await expect(label.closest('details')).toHaveAttribute('open');
+    await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) });
   },
 };
 
@@ -501,9 +588,11 @@ export const ManyRatingGroups: Story = {
 
 export const ManyRatingQuestions: Story = {
   ...AdvancedRatings,
-  name: 'Find one of 10,000 rating questions by title',
+  name: 'Find a question across 10,000 communities by title',
   play: async (context) => {
-    const { target } = await seekQuestion(context);
+    const { picker } = await openAdvanced(context);
+    const target = await seekQuestion(picker);
+    await expect(target).toHaveTextContent(lastClub);
     await expect(target).toHaveTextContent('0–4');
   },
 };
@@ -513,25 +602,25 @@ export const LateAnswer: Story = {
   name: 'Interaction · answer the last question and return to both searches',
   tags: ['!dev', 'interaction'],
   play: async (context) => {
-    const { picker, target, last, trigger } = await seekQuestion(context);
+    const { picker, last, trigger } = await seekCommunity(context);
+    await userEvent.click(last);
+    const target = await seekQuestion(picker);
     target.focus();
     await userEvent.keyboard('{Enter}');
-    const dialog = within(
-      await within(context.canvasElement.ownerDocument.body).findByRole('dialog', { name: lastQuestion }),
-    );
-    const slider = await dialog.findByRole('slider');
+    const slider = await picker.findByRole('slider');
     slider.focus();
     await userEvent.keyboard('{Home}');
     await expect(slider).toHaveAttribute('aria-valuetext', '0 / 4');
-    await userEvent.click(dialog.getByRole('button', { name: m.subject_rating_control_save() }));
+    await userEvent.click(picker.getByRole('button', { name: m.subject_rating_control_save() }));
     await picker.findByText(m.work_rating_saved({ score: '0 / 4' }), { exact: false });
     await userEvent.click(picker.getByRole('button', { name: m.work_rating_back_questions() }));
     await waitFor(() => expect(target).toHaveFocus());
-    await expect(picker.getByRole('textbox', { name: m.rating_personal_prefix() })).toHaveValue('Voice 10000');
+    await expect(picker.getByRole('textbox', { name: m.work_rating_prefix() })).toHaveValue('Voice 10000');
     await userEvent.click(picker.getByRole('button', { name: m.work_rating_back_groups() }));
     await waitFor(() => expect(last).toHaveFocus());
     await expect(picker.getByRole('textbox', { name: m.work_rating_lookup() })).toHaveValue('10000');
-    await userEvent.click(trigger);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   },
 };
@@ -567,19 +656,22 @@ export const SkipNarration: Story = {
     await expect(link.getAttribute('href')).toMatch(/\/reviews#advanced-ratings$/);
     await userEvent.click(link);
     await atView(context, 'reviews');
-    await expect(await canvas.findByRole('region', { name: m.work_rating_advanced() })).toBeVisible();
+    const panel = await within(context.canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.work_rating_advanced(),
+    });
+    await waitFor(() => expect(panel).toBeVisible());
+    await within(panel).findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) });
   },
 };
 
 async function openNarration(context: RatingStoryContext) {
   const { canvasElement } = context;
   const canvas = within(canvasElement);
-  const dialogScope = within(canvasElement.ownerDocument.body);
-  const answer = () => canvasElement.querySelector<HTMLButtonElement>('[data-slot="work-question-answer"] button');
+  const body = canvasElement.ownerDocument.body;
+  const answer = () => body.querySelector<HTMLButtonElement>('[data-slot="work-question-answer"] > button');
   const ready = answer();
   if (!ready && canvas.queryByRole('button', { name: m.work_rating_advanced() })) {
     const { picker } = await openAdvanced(context);
-    await userEvent.click(picker.getByRole('button', { name: (name) => name.startsWith(firstClub) }));
     const question = await picker.findByRole('button', { name: (name) => name.startsWith(narrationQuestion.label) });
     question.focus();
     await userEvent.keyboard('{Enter}');
@@ -589,8 +681,8 @@ async function openNarration(context: RatingStoryContext) {
     target.focus();
     await userEvent.keyboard('{Enter}');
   }
-  const dialog = await dialogScope.findByRole('dialog', { name: narrationQuestion.label });
-  const editor = within(dialog);
+  const panel = body.querySelector<HTMLElement>('[data-slot="advanced-ratings"] [data-slot="work-rating-question"]');
+  const editor = within(panel ?? (await within(body).findByRole('dialog', { name: narrationQuestion.label })));
   await editor.findByRole('slider');
   return { trigger: answer()!, editor };
 }
@@ -624,9 +716,10 @@ export const SavedNarration: Story = {
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
     const section = trigger.closest<HTMLElement>('[data-slot="advanced-ratings"]')!;
     await waitFor(() => expect(trigger).toHaveTextContent(m.work_rating_edit()));
-    await within(section).findByText(bookRatingText(8.5, getLocale(), true));
+    await within(section).findByText(bookRatingText(8.5, getLocale(), true), {
+      selector: '[data-slot=work-rating-question] p',
+    });
     await context.canvasElement.ownerDocument.fonts.ready;
-    section.scrollIntoView({ block: 'center', behavior: 'instant' });
   },
 };
 
@@ -649,7 +742,7 @@ export const NarrationAnswer: Story = {
       await expect(row.getByRole('status')).toHaveTextContent(`${score} / 4`);
       await expect(row.getByRole('status')).toHaveTextContent(m.library_visibility_private());
       await expect(question).toHaveTextContent(m.work_rating_group_pending());
-      await expect(within(context.canvasElement).getByText(saved)).toBeVisible();
+      await expect(row.getByText(saved)).toBeVisible();
     };
     await chooseNarration(editor, 3);
     await save(editor, 3);
@@ -669,7 +762,7 @@ export const NarrationAnswer: Story = {
     await userEvent.click(clear.editor.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
     await waitFor(() => expect(trigger).toHaveFocus());
     await expect(trigger).toHaveTextContent(m.work_rating_answer());
-    await expect(within(context.canvasElement).getByText(saved)).toBeVisible();
+    await expect(row.getByText(saved)).toBeVisible();
     const fresh = await openNarration(context);
     await expect(fresh.editor.getByRole('slider')).toHaveAttribute(
       'aria-valuetext',
@@ -702,7 +795,7 @@ export const StaleNarrationAnswer: Story = {
     await expect(other.writes[1]!.key).not.toBe(other.writes[0]!.key);
     await expect(other.current()).toMatchObject({ revision: 2, units: 4, audience: 'private' });
     await expect(trigger).toHaveAccessibleDescription(/4 \/ 4/);
-    await expect(within(context.canvasElement).getByText(bookRatingText(8.5, getLocale(), true))).toBeVisible();
+    await expect(editor.getByText(bookRatingText(8.5, getLocale(), true))).toBeVisible();
     const reopened = await openNarration(context);
     await expect(reopened.editor.getByRole('slider')).toHaveAttribute('aria-valuenow', '4');
   },
@@ -736,7 +829,7 @@ export const StaleNarrationClear: Story = {
     await expect(other.writes[1]!.key).not.toBe(other.writes[0]!.key);
     await expect(other.current()).toBeUndefined();
     await expect(trigger).toHaveTextContent(m.work_rating_answer());
-    await expect(within(context.canvasElement).getByText(bookRatingText(8.5, getLocale(), true))).toBeVisible();
+    await expect(editor.getByText(bookRatingText(8.5, getLocale(), true))).toBeVisible();
   },
 };
 
@@ -923,10 +1016,12 @@ export const CommunityReviewFilter: Story = {
       within(context.canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!);
     const region = context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!;
     await waitFor(() => expect(region.querySelectorAll('[data-star-band]')).toHaveLength(10));
-    await userEvent.click(await controls().findByText(m.rating_population_source_question(), { exact: true }));
-    await expect(region.querySelector('details a[href*="stars="]')).toBeNull();
+    const filters = await reviewFilters(context.canvasElement);
+    await expect(filters.queryAllByRole('link').some((link) => link.getAttribute('href')?.includes('stars='))).toBe(
+      false,
+    );
     const pacing = reviewQuestions[1];
-    const criterion = await controls().findByRole('link', { name: pacing.label });
+    const criterion = await filters.findByRole('link', { name: pacing.label });
     await expect(criterion).toHaveAttribute('href', expect.stringContaining(`ratingQuestionId=${pacing.id}`));
     await userEvent.click(criterion);
     await atView(context, 'reviews');
@@ -1039,6 +1134,7 @@ export const SummaryReturnInteraction: Story = {
   globals: { locale: 'en' },
   render: () => <BookStory />,
   play: async (context) => {
+    await bookReady(context);
     const canvas = within(context.canvasElement);
     const readSummary = async () => {
       const heading = await canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
@@ -1049,11 +1145,16 @@ export const SummaryReturnInteraction: Story = {
     await expect(details).toHaveAttribute('aria-expanded', 'false');
     await expect(summary.queryByRole('link', { name: m.subject_review_summary_post() })).toBeNull();
     await userEvent.click(details);
-    await expect(summary.getByRole('link', { name: m.subject_review_summary_post() })).toHaveAttribute(
+    const panel = within(
+      await within(context.canvasElement.ownerDocument.body).findByRole('dialog', {
+        name: m.conversation_post_details(),
+      }),
+    );
+    await expect(panel.getByRole('link', { name: m.subject_review_summary_post() })).toHaveAttribute(
       'href',
       `/${getLocale()}/posts/${atlasEditorial.postId}/revisions/${bookId(2153)}`,
     );
-    const references = await summary.findByRole('button', { name: m.post_references_title() });
+    const references = await panel.findByRole('button', { name: m.post_references_title() });
     await userEvent.click(references);
     const dialog = await within(context.canvasElement.ownerDocument.body).findByRole('dialog', {
       name: m.post_references_title(),
@@ -1062,7 +1163,7 @@ export const SummaryReturnInteraction: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(references).toHaveFocus(), { timeout: 3000 });
     await userEvent.keyboard('{Escape}');
-    await expect(details).toHaveFocus();
+    await waitFor(() => expect(details).toHaveFocus());
     await expect(details).toHaveAttribute('aria-expanded', 'false');
     // The named link opens the recorded review, independently of the current feed row.
     await userEvent.click(summary.getByRole('link', { name: 'Gwen Field' }));

@@ -71,10 +71,12 @@ If it disappeared or became ambiguous, return to the section heading.
 
 [Overview](work-ratings.tsx) leads with the standard Work question. A Realm visit can show
 that Realm's admitted overall figure. Keep the short review preview and a route to Reviews.
-[Advanced ratings](advanced-ratings.tsx) on Reviews opens on demand. The first visit reads one
-directory page or the current Realm. Choosing a community reads its overall result and the first
-eligible question page. Only the selected question needs an aggregate and personal answer.
-Compare the same overall scale with Global. Keep the public review filters independent of voting.
+[Advanced ratings](advanced-ratings.tsx) in Reviews opens with one page of active Work questions
+across visible communities. [Search by title prefix](../../../../../services/kernel/src/rating/docs/questions.md#find-a-work-question-across-realms), keeping the source and native scale with each
+result. Open a single answer in the same panel. Read its exact population and the viewer's answer
+only on selection. **By community** reads a separate directory or the current Realm on demand.
+Compare the same overall scale with Global and browse that community's questions. Keep the public
+review filters independent of voting.
 
 `WORK_RATING_SOURCES` is an optional Web binding. Its `press` object maps a domain to a Realm UUID.
 Its `questions` object can nominate one additional Work question per Realm for the optional invitation.

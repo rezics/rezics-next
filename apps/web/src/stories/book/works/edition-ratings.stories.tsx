@@ -47,7 +47,12 @@ async function compare(canvasElement: HTMLElement, prefix?: string, byAddress = 
   const source = await panel.findByRole('combobox', { name: m.review_rating_source() });
   if (byAddress) {
     const lookup = await panel.findByRole('button', { name: m.rating_source_find_joined() });
+    const pages = panel.getByRole('group', { name: m.review_rating_source() });
+    const next = within(pages).getByRole('button', { name: m.threads_next_page() });
+    const before = next.getBoundingClientRect().top - lookup.getBoundingClientRect().top;
     await userEvent.click(lookup);
+    await expect(next).toBeVisible();
+    await expect(next.getBoundingClientRect().top - lookup.getBoundingClientRect().top).toBeCloseTo(before, 0);
     await userEvent.type(panel.getByRole('textbox', { name: m.realm_picker_input() }), 'r/tide-archive{Enter}');
     await userEvent.click(await panel.findByRole('button', { name: m.home_realm_select() }));
     await expect(lookup).toHaveFocus();

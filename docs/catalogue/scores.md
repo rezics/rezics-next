@@ -60,11 +60,16 @@ score and original reference before you confirm **Clear answer**. The destinatio
 You can see and clear only answers you still have permission to read.
 
 Overview can offer one optional community question. Choose **Skip** to dismiss it for this visit.
-To explore other points of view, open **Reviews → Advanced ratings**. Pick a community that rated the
-work, look through your memberships or follows, or search public communities by name or address.
-Inspect its overall rating alongside Global, then search its questions by the start of the title.
-Check the meaning and scale when titles match. Go back to change the question or community.
-Each list keeps its own search and page.
+Open **Reviews → Advanced ratings** to explore other points of view.
+
+- **By question** opens first. Browse active questions across communities or type the start of
+  a title. Check the community, wording and scale when titles match.
+- **By community** shows communities that rated the work. You can also check your memberships
+  or follows, or search public communities by name or address. Use the introduction to identify
+  a community. Compare its overall rating with Global, expand the distribution or browse its questions.
+
+Each list keeps its own search and page when you open a question and go back.
+If a page has no visible results and offers **Next page**, keep going or narrow your search.
 
 Open a question to read your answer for that exact work. Use the same star control as the
 overall rating on a scale it can represent. A zero on a scale that includes zero is a score.
@@ -83,7 +88,7 @@ Realm managers maintain these questions under Publishing. The directory can span
 Return to the same edition or release, community and question to reopen the answer. A title match
 never transfers a vote between versions.
 
-The question menu in Reviews filters published citations. It grants no permission to vote.
+The question under **Filters** in Reviews selects published citations. It grants no permission to vote.
 If a save conflicts with another edit, reload the question and your own rating. Reloading sends no vote.
 Compare the score and visibility, then keep the current answer or explicitly save your choice against
 the refreshed revision. A changed question or scale requires a fresh choice. If another tab changes
