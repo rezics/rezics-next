@@ -99,7 +99,7 @@ export function EditionReading({ edition, locale, returnTo, row, retry }: Readin
           {action === undefined ? m.subject_relation_loading({}, o) : m.literary_edition_unconfirmed({}, o)}
         </p>
         {action === null && (
-          <Button type="button" variant="link" onClick={retry}>
+          <Button type="button" variant="link" aria-describedby={row} onClick={retry}>
             {m.book_reader_retry({}, o)}
           </Button>
         )}
@@ -115,6 +115,7 @@ export function EditionReading({ edition, locale, returnTo, row, retry }: Readin
           <span className="block text-muted-foreground">{m.literary_edition_estimate_scope({}, o)}</span>
         </p>
       )}
+      {!href && <p className="text-sm text-muted-foreground">{m.literary_edition_contents_hint({}, o)}</p>}
       {href &&
         (action.resume ? (
           <SavedChapterLink editionRow={row} href={href} saved={action.saved} locale={locale} />

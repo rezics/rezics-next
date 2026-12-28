@@ -3,9 +3,14 @@ import { useEffect, useState, type MouseEvent } from 'react';
 import { browserSessionOwner } from '../../../session/browser-state';
 import type { EditionSelection } from '../edition-filters';
 
-type Visit = { scope: string; cursor?: string | undefined; focus?: string | undefined };
+type Visit = { preparingReader: boolean; scope: string; cursor?: string | undefined; focus?: string | undefined };
 export type EditionPick = { id: string; type: string; membership: string; returnTo: string };
-type Handoff = { destination: string; selection?: EditionSelection | undefined; picks: EditionPick[] };
+type Handoff = {
+  arrivalKey?: string;
+  destination: string;
+  selection?: EditionSelection | undefined;
+  picks: EditionPick[];
+};
 export const comparisonLimit = 3;
 
 // Only coordinates cross windows. Never cache an edition label, publication or reader result.
@@ -21,16 +26,25 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
   const router = useRouter({ warn: false });
   const destination = (cursor?: string, focus?: string) =>
     JSON.stringify([browserSessionOwner.getSnapshot().revision, visit?.scope, cursor, focus]);
+  const entry = router?.state.location.state.__TSR_key;
   const [arrival] = useState(() => {
     if (!router || !visit) return;
     const saved = pending.get(router);
+    if (saved?.arrivalKey && saved.arrivalKey !== entry) return;
     return saved?.destination === destination(visit.cursor, visit.focus) ? saved : undefined;
   });
   const [picks, setPicks] = useState<EditionPick[]>(arrival?.picks ?? []);
-  const active = !!visit;
+  const preparingReader = visit?.preparingReader;
   useEffect(() => {
-    if (router && active) pending.delete(router);
-  }, [active, router]);
+    if (!router || preparingReader === undefined) return;
+    const saved = pending.get(router);
+    if (!saved) return;
+    // The Work can mount with default preferences before the reader's actual settings.
+    // Give that second mount the same exact check, only on this arrival.
+    if (!arrival && preparingReader && entry && (!saved.arrivalKey || saved.arrivalKey === entry)) {
+      saved.arrivalKey = entry;
+    } else pending.delete(router);
+  }, [arrival, entry, preparingReader, router]);
 
   function carry(href: string, selection?: EditionSelection) {
     if (!router || !visit) return;

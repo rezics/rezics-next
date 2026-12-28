@@ -142,10 +142,25 @@ matches the work, its column withholds the facts and offers an independent retry
 the original node and cursor. Restore assertion focus only for an actual row. A choice found by ISBN
 outside the visible rows returns to the Work window where it was chosen.
 
-In Details, open **Reading options** on one confirmed column to check that edition’s publication.
-A different column replaces the check. Opening the text uses that choice's original Work page,
-including a page other than the one where the reader started comparing. The same-tab return
-restores the choices. Try [three printings on two pages](../../../stories/book/works/edition-return.stories.tsx).
+With two or three choices, use **Check reading options** in the picker or **Reading options** beside
+**Details** and **Chapters**. [Compare the printings](./edition-choice.tsx) in choice order. Each row
+keeps the edition language, translator and ISBN beside its own reading action. A missing credit
+does not prevent reading. An unverified Work link prevents checking that edition. Retry just the
+affected row. From **Details** the individual button still checks only one column at a time.
+
+Only the active reading view checks all selected publications. Each check uses the same
+[checkpoint and discovery rules](../../../books/reader/contents.md) as an individual printing.
+**Continue reading** identifies the saved chapter and its language when offered. **Read** opens the
+reader’s confirmed start. **Online contents** can be the only option. Catalogue chapters alone
+cannot confirm online access. Switching tabs closes the reading checks.
+
+**Change editions** in the reader uses that choice's original Work page, including a page other
+than the one where the reader started comparing. The same-tab return restores choices after
+reader preferences settle. Reopen the comparison to check current reading options again.
+Try [a saved paperback and a fresh serial](../../../stories/book/works/edition-availability.stories.tsx)
+or [three printings on two pages](../../../stories/book/works/edition-return.stories.tsx).
+[How to choose a readable printing](../../../../../../docs/research/product-visits/readedition.md)
+
 [Why availability needs a separate check](../../../../../../docs/research/product-visits/editionreturn.md)
 
 With two current `bf:Instance` columns, a signed-in reader can open [Ratings](edition-ratings.tsx)

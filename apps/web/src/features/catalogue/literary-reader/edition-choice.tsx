@@ -43,10 +43,9 @@ import { literaryStyle } from './style';
 
 const workProperty = 'schema:exampleOfWork';
 const formatProperty = 'wdt:P437';
+const readingFields = ['schema:inLanguage', editionTranslatorProperty, 'schema:isbn'] as const;
 const fields = [
-  'schema:inLanguage',
-  editionTranslatorProperty,
-  'schema:isbn',
+  ...readingFields,
   formatProperty,
   'schema:publisher',
   'schema:datePublished',
@@ -186,77 +185,101 @@ function editionColumn(
           spoiler: reader.spoilerLevel,
         }
       : undefined;
-  const details = current ? (
-    <dl className="row-start-2 -row-end-1 grid min-w-0 grid-rows-subgrid">
-      {fields.map((property, index) => {
-        const definitions = catalogue.definitions;
-        const descriptor = definitions?.properties[property];
-        const label = fieldLabel(pageText(descriptor?.labels, locale), locale);
-        const admitted =
-          property === editionTranslatorProperty
-            ? translator?.state === 'admitted'
-            : descriptor &&
-              definitions?.types[body.subject.type]?.properties.includes(property) &&
-              (!descriptor.relation || admitsRelation(property));
-        if (!label.text && !fallbackLabels[property]) return null;
-        const statements = admitted
-          ? literarySelected(body.subject, property, reader).filter(
-              (statement) =>
-                statement.property.id === property &&
-                (statement.property.data_type !== 'wikibase-item' ||
-                  statement.value.type !== 'value' ||
-                  (typeof statement.value.content === 'string' &&
-                    Object.hasOwn(body.related, statement.value.content))),
-            )
-          : [];
-        return (
-          <div key={property} data-property={property} style={{ gridRow: index + 1 }} className="min-w-0 border-t pt-2">
-            <dt className="text-xs text-muted-foreground" lang={label.lang}>
-              {label.text || fallbackLabels[property]}
-            </dt>
-            <dd className="min-w-0 space-y-1 text-sm font-medium">
-              {statements.length
-                ? statements.map((statement) => (
-                    <div key={statement.id}>
-                      {property === editionTranslatorProperty && translator ? (
-                        <EditionTranslatorCredit
-                          edition={body.subject}
-                          statement={statement}
-                          related={body.related}
-                          scope={translator}
-                          locale={locale}
-                          link={ExactEditionLink}
-                        />
-                      ) : property === 'schema:datePublished' &&
-                        statement.property.data_type === 'time' &&
-                        statement.value.type === 'value' ? (
-                        <ReadingDate value={statement.value.content} locale={locale} />
-                      ) : (
-                        (workQuantity(statement, locale) ?? (
-                          <CandidateValue
-                            snak={statement}
-                            locale={locale}
+  // Both views use the same admitted statements, including the translator's own credit and sources.
+  function facts(view: 'details' | 'reading') {
+    if (!current) return null;
+    const reading = view === 'reading';
+    return (
+      <dl className={reading ? 'min-w-0 space-y-1' : 'row-start-2 -row-end-1 grid min-w-0 grid-rows-subgrid'}>
+        {(reading ? readingFields : fields).map((property, index) => {
+          const definitions = catalogue.definitions;
+          const descriptor = definitions?.properties[property];
+          const label =
+            reading && property === 'schema:inLanguage'
+              ? { text: m.literary_edition_reading_language({}, o), lang: undefined }
+              : fieldLabel(pageText(descriptor?.labels, locale), locale);
+          const admitted =
+            property === editionTranslatorProperty
+              ? translator?.state === 'admitted'
+              : descriptor &&
+                definitions?.types[body.subject.type]?.properties.includes(property) &&
+                (!descriptor.relation || admitsRelation(property));
+          if (!label.text && !fallbackLabels[property]) return null;
+          const statements = admitted
+            ? literarySelected(body.subject, property, reader).filter(
+                (statement) =>
+                  statement.property.id === property &&
+                  (statement.property.data_type !== 'wikibase-item' ||
+                    statement.value.type !== 'value' ||
+                    (typeof statement.value.content === 'string' &&
+                      Object.hasOwn(body.related, statement.value.content))),
+              )
+            : [];
+          return (
+            <div
+              key={property}
+              data-property={property}
+              style={reading ? undefined : { gridRow: index + 1 }}
+              className={reading ? 'flex min-w-0 flex-wrap items-baseline gap-x-2' : 'min-w-0 border-t pt-2'}
+            >
+              <dt className="text-xs text-muted-foreground" lang={label.lang}>
+                {label.text || fallbackLabels[property]}
+              </dt>
+              <dd className="min-w-0 space-y-1 text-sm font-medium">
+                {statements.length
+                  ? statements.map((statement) => (
+                      <div key={statement.id}>
+                        {property === editionTranslatorProperty && translator ? (
+                          <EditionTranslatorCredit
+                            edition={body.subject}
+                            statement={statement}
                             related={body.related}
+                            scope={translator}
+                            locale={locale}
                             link={ExactEditionLink}
                           />
-                        ))
-                      )}
-                    </div>
-                  ))
-                : m.subject_value_unknown({}, o)}
-            </dd>
-          </div>
-        );
-      })}
-    </dl>
-  ) : null;
+                        ) : property === 'schema:datePublished' &&
+                          statement.property.data_type === 'time' &&
+                          statement.value.type === 'value' ? (
+                          <ReadingDate value={statement.value.content} locale={locale} />
+                        ) : (
+                          (workQuantity(statement, locale) ?? (
+                            <CandidateValue
+                              snak={statement}
+                              locale={locale}
+                              related={body.related}
+                              link={ExactEditionLink}
+                            />
+                          ))
+                        )}
+                      </div>
+                    ))
+                  : m.subject_value_unknown({}, o)}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    );
+  }
   const rateable = !!summary && row.type === 'bf:Instance';
   const reviewsHref =
     rateable && page && subjectTabs(page).some((tab) => tab.view === 'reviews')
       ? subjectViewHref({ id: row.id, label: title }, locale, 'reviews')
       : undefined;
   const citable = current && row.type === 'bf:Instance' && publicCitationReading(page, body);
-  return { id: row.id, heading, title, description, status, book, details, rateable, reviewsHref, citable };
+  return {
+    id: row.id,
+    heading,
+    title,
+    description,
+    status,
+    book,
+    facts: current ? facts : undefined,
+    rateable,
+    reviewsHref,
+    citable,
+  };
 }
 
 function useColumns(
@@ -345,6 +368,7 @@ function ComparisonReading({ edition, locale, row }: { edition: Candidate; local
 }
 
 function EditionComparison({
+  startReading,
   rows,
   cite,
   notes,
@@ -356,6 +380,7 @@ function EditionComparison({
   remember,
 }: {
   rows: Candidate[];
+  startReading: boolean;
   cite: (() => void) | undefined;
   notes: EditionChoiceProps['notes'];
   scope: EditionScope;
@@ -367,8 +392,9 @@ function EditionComparison({
 }) {
   const { locale, viewer, realm } = scope;
   const o = { locale: locale as never };
-  const [view, setView] = useState(visit ? 'chapters' : 'details');
+  const [view, setView] = useState(visit ? 'chapters' : startReading ? 'reading' : 'details');
   const visited = useVisitedTabs(view);
+  const tabStyle = 'min-h-9 flex-auto whitespace-normal';
   const [reading, setReading] = useState<string>();
   const columns = useColumns(rows, scope, instance, ordinal);
   const cues = (row: Candidate) => (row.source ? notes(row.source) : []);
@@ -376,14 +402,27 @@ function EditionComparison({
     <Tabs
       value={view}
       onValueChange={(value) => {
-        if (value === 'details' || value === 'chapters') setView(value);
+        if (value === 'details' || value === 'chapters' || value === 'reading') {
+          setReading(undefined);
+          setView(value);
+        }
       }}
       className="min-w-0 gap-3"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <TabsList aria-label={m.literary_reader_editions({}, o)}>
-          <TabsTrigger value="details">{m.subject_details({}, o)}</TabsTrigger>
-          <TabsTrigger value="chapters">{m.book_contents_chapters({}, o)}</TabsTrigger>
+        <TabsList
+          className="max-w-full group-data-horizontal/tabs:h-auto"
+          aria-label={m.literary_reader_editions({}, o)}
+        >
+          <TabsTrigger className={tabStyle} value="details">
+            {m.subject_details({}, o)}
+          </TabsTrigger>
+          <TabsTrigger className={tabStyle} value="reading">
+            {m.literary_edition_reading({}, o)}
+          </TabsTrigger>
+          <TabsTrigger className={tabStyle} value="chapters">
+            {m.book_contents_chapters({}, o)}
+          </TabsTrigger>
         </TabsList>
         {view === 'details' && cite && columns.every((column) => column.citable) && (
           <Button type="button" variant="outline" className="ui-control max-w-full whitespace-normal" onClick={cite}>
@@ -417,11 +456,11 @@ function EditionComparison({
           className="grid min-w-0 snap-x auto-cols-[minmax(min(12rem,46%),1fr)] grid-flow-col gap-x-4 gap-y-3 overflow-x-auto p-1 pb-4"
           style={{ gridTemplateRows: `repeat(${fields.length + 1}, auto)` }}
         >
-          {columns.map(({ id, heading, status, details }, index) => (
+          {columns.map(({ id, heading, status, facts }, index) => (
             <article key={id} className="row-span-full grid min-w-0 snap-start grid-rows-subgrid wrap-anywhere">
               <div className="min-w-0 space-y-2" onClickCapture={(event) => remember(event, rows[index]!.returnTo)}>
                 <div id={instance + id}>{heading}</div>
-                {details && (
+                {facts && (
                   <Button
                     variant="secondary"
                     type="button"
@@ -433,14 +472,45 @@ function EditionComparison({
                     {m.literary_edition_reading({}, o)}
                   </Button>
                 )}
-                {details && reading === id && view === 'details' && (
+                {facts && reading === id && view === 'details' && (
                   <ComparisonReading edition={rows[index]!} locale={locale as Locale} row={instance + id} />
                 )}
               </div>
-              {status ?? details}
+              {status ?? facts?.('details')}
             </article>
           ))}
         </div>
+      </TabsContent>
+      <TabsContent value="reading" className="min-w-0">
+        {view === 'reading' && (
+          <div className="divide-y border-y">
+            {columns.map(({ id, heading, status, facts }, index) => {
+              const label = instance + '-read-' + id;
+              const edition = rows[index]!;
+              return (
+                <article
+                  key={id}
+                  aria-labelledby={label}
+                  className="grid min-w-0 items-start gap-x-5 gap-y-2 py-4 wrap-anywhere md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)]"
+                >
+                  <div id={label} onClickCapture={(event) => remember(event, edition.returnTo)}>
+                    {heading}
+                  </div>
+                  {!facts ? (
+                    <div className="md:col-span-2">{status}</div>
+                  ) : (
+                    <>
+                      {facts('reading')}
+                      <div className="min-w-0" onClickCapture={(event) => remember(event, edition.returnTo)}>
+                        <ComparisonReading edition={edition} locale={locale as Locale} row={label} />
+                      </div>
+                    </>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
       </TabsContent>
       <TabsContent
         value="chapters"
@@ -477,6 +547,7 @@ export function EditionChoice({
   const o = { locale: locale as never };
   const id = useId();
   const [expanded, setExpanded] = useState(false);
+  const [startReading, setStartReading] = useState(false);
   const [compared, setCompared] = useState<readonly string[]>([]);
   const router = useRouter({ warn: false });
   const [visit, setVisit] = useState<EditionVisit>();
@@ -560,6 +631,12 @@ export function EditionChoice({
     compared.length >= 2 &&
     compared.length === chosen.length &&
     chosen.every((row, index) => row.id === compared[index]);
+  function openComparison(reading: boolean) {
+    focus.current = comparing ? 'picker' : 'results';
+    setVisit(undefined);
+    setStartReading(reading);
+    setCompared(comparing ? [] : chosen.map(({ id }) => id));
+  }
   const order = (row: Candidate) =>
     earlier.length || (row.source && ordinal(row.source))
       ? chosen.findIndex((item) => item.id === row.id) + 1
@@ -674,14 +751,20 @@ export function EditionChoice({
           variant={comparing ? 'outline' : 'default'}
           aria-controls={comparing ? id : undefined}
           disabled={chosen.length < 2}
-          onClick={() => {
-            focus.current = comparing ? 'picker' : 'results';
-            setVisit(undefined);
-            setCompared(comparing ? [] : chosen.map(({ id }) => id));
-          }}
+          onClick={() => openComparison(false)}
         >
           {comparing ? m.literary_edition_compare_change({}, o) : m.literary_reader_editions({}, o)}
         </Button>
+        {!comparing && chosen.length >= 2 && (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control max-w-full whitespace-normal"
+            onClick={() => openComparison(true)}
+          >
+            {m.literary_edition_check_selected({}, o)}
+          </Button>
+        )}
         <span role="status" className="text-sm text-muted-foreground tabular-nums">
           {m.library_collection_selection_count({ count: chosen.length }, o)}
         </span>
@@ -709,6 +792,7 @@ export function EditionChoice({
           role="region"
         >
           <EditionComparison
+            startReading={startReading}
             rows={chosen}
             cite={
               router && searchEditions && scope.viewer === null

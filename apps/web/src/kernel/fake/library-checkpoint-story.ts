@@ -114,7 +114,7 @@ async function numberedCheckpoint(subjectId: string, index: number, chapter = 2,
 }
 
 /** The same chapter title opens the bunko edition and closes the serial. */
-export function prepareEditionChapters() {
+export function prepareEditionChapters(serialSaved = true) {
   const release = prepareAtlasEditions();
   const [serial, bunko] = atlasEditions;
   const dispose = begin({
@@ -122,7 +122,7 @@ export function prepareEditionChapters() {
     revision: 1,
     chapters: new Map([
       [bunko.id, numberedCheckpoint(bunko.id, 0, 1, 3)],
-      [serial.id, numberedCheckpoint(serial.id, 1)],
+      [serial.id, serialSaved ? numberedCheckpoint(serial.id, 1) : Promise.resolve(null)],
     ]),
   });
   return () => {
