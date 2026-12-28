@@ -1,4 +1,4 @@
-import { checkDocument, documentTextOutsideSpoilers, type DocumentNode } from '@rezics/document';
+import { checkDocument, documentTextOutsideSpoilers, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { graphemePrefix, graphemes, readingBoundary } from '../threads/prose-prefix';
 
 export function searchable(text: string) {
@@ -18,14 +18,36 @@ function interrupted(node: DocumentNode | undefined, edge: 0 | -1): boolean {
   return true;
 }
 
+// A preceding paragraph is an omission, but the new paragraph can start with
+// a complete sentence (for example “Correction.”). Keep it in the wider excerpt.
+type Edge = 'paragraph' | 'interrupted' | undefined;
+
+function* visibleRuns(body: DocumentSnapshot) {
+  const blocks = body.doc.content ?? [];
+  for (const [index, block] of blocks.entries()) {
+    if (block.type === 'footnoteDefinition') continue;
+    const runs = documentTextOutsideSpoilers({ ...body, doc: { ...body.doc, content: [block] } });
+    for (const [i, source] of runs.entries()) {
+      const prior: Edge = i || interrupted(block, 0) ? 'interrupted' : index ? 'paragraph' : undefined;
+      const later: Edge =
+        i + 1 < runs.length || interrupted(block, -1)
+          ? 'interrupted'
+          : index + 1 < blocks.length
+            ? 'paragraph'
+            : undefined;
+      yield { source, prior, later };
+    }
+  }
+}
+
 function windowAround(
   text: string,
   start: number,
   end: number,
   before: number,
   after: number,
-  prior = false,
-  later = false,
+  prior?: Edge,
+  later?: Edge,
 ) {
   let left = Math.max(0, start - before);
   if (left && text[left - 1] !== ' ') {
@@ -41,8 +63,8 @@ function windowAround(
   const window = text.slice(left, end + right.length);
   // Drop a detached sentence fragment beside an omission when the hit survives intact.
   const parts = sentences.segment(window);
-  const first = cutLeft && parts.containing(0);
-  const last = cutRight && parts.containing(window.length - 1);
+  const first = (left > 0 || prior === 'interrupted') && parts.containing(0);
+  const last = (right.length < tail.length || later === 'interrupted') && parts.containing(window.length - 1);
   const from = first && first.segment.length <= start - left ? first.segment.length : 0;
   const to = last && last.index >= end - left ? last.index : window.length;
   return {
@@ -59,17 +81,13 @@ export const placeLimit = 16;
 // Keep the native text-run boundaries even when a query itself contains whitespace.
 export function issuePassage(body: unknown, pattern: RegExp | null, position = 1) {
   if (!checkDocument(body)) return { detail: '', excerpt: null };
-  const content = body.doc.content?.filter((block) => block.type !== 'footnoteDefinition') ?? [];
-  const runs = documentTextOutsideSpoilers({ ...body, doc: { ...body.doc, content } });
   let detail = '';
   let count = 0;
   let excerpt: ReturnType<typeof windowAround> | undefined;
   const literal = pattern && new RegExp(pattern.source, 'giu');
-  for (const [index, source] of runs.entries()) {
+  for (const { source, prior, later } of visibleRuns(body)) {
     const text = searchable(source).trim();
     if (!text) continue;
-    const prior = index > 0 || interrupted(body.doc, 0);
-    const later = index + 1 < runs.length || interrupted(body.doc, -1);
     if (!detail) {
       const preview = graphemePrefix(text, 160);
       detail = (prior ? '…' : '') + preview + (preview.length < text.length || later ? '…' : '');
