@@ -10359,6 +10359,13 @@ CREATE INDEX notice_recipient_status_change_idx ON content.notice USING btree (r
 
 
 --
+-- Name: notice_recipient_thread_watch_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_recipient_thread_watch_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC) WHERE (kind = 'thread_watch'::text);
+
+
+--
 -- Name: notice_recipient_unread_idx; Type: INDEX; Schema: content; Owner: -
 --
 

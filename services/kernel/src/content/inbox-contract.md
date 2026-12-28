@@ -13,8 +13,13 @@ owned item; it never advances the bulk marker. The inbox is private to its accou
 for list, count and either seen action. The GET list returns newest first, using an immutable notice ordering to break
 time ties. `limit` is 1–50, default 20. `selection` is `all` or `unread`, default `all`. Unread seeks the recipient home
 index for unacknowledged notices newer than the seen frontier and stops after the same candidate budget. Optional
-filters `reply`, `mention`, `moderation_decision`, `answer_change`, `status_change` and `discussion_view`
+filters `reply`, `mention`, `thread_watch`, `moderation_decision`, `answer_change`, `status_change` and `discussion_view`
 seek the matching ordered recipient index before the candidate cap.
+For watched replies, All uses the [ordered watch notice index](../../db/content/migrations/20261228082657_inbox_thread_watch_index.sql)
+and Unread uses the existing recipient unread kind index. Each watch notice adds one entry to the
+ordered index. This selection identifies the delivery reason. Stopping a watch prevents future
+deliveries without deleting earlier notices. It cannot substitute for current post admission.
+
 Moderation includes the recipient's report outcomes, author decisions and appeal outcomes. Access to a receipt
 is independent of access to its original target. Both selections still apply current disclosure to every result.
 The opaque list cursor ([`src/tokens/list-cursor.ts`](../tokens/list-cursor.ts)) binds the account,
@@ -53,7 +58,7 @@ exact target action, a one-item seen action and `unread`. Current actor names co
 request; admitted avatar summaries come independently from Content Media; deleted or unavailable actors have the explicit `Former or unavailable account` form. Moderation notices use
 the `Moderation team` actor. Reply, mention, watch and saved-view candidates prove the exact source id, target,
 full bounded post ancestry, thread, board and Realm using header/reference reads without reading post bodies.
-For replies, decisions on discussions and saved-view matches, `target.place` names Global or the currently admitted Realm (ID, title and nullable address). The
+For direct and watched replies, decisions on discussions and saved-view matches, `target.place` names Global or the currently admitted Realm (ID, title and nullable address). The
 existing Realm head join reads the label and address in the same rounds as the visibility decision. These fields
 add the size of the current Realm title and address to that row and each disclosed reply, with no per-item lookup.
 No notice stores a copy. The final
