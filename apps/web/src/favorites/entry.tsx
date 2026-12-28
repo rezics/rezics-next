@@ -2,7 +2,7 @@ import { useQueries } from '@tanstack/react-query';
 import { BookmarkIcon, useBookmark, type BookmarkBatch } from './toggle';
 import { useOperationAdmission } from '../kernel/exposure';
 import { Bookmark } from 'lucide-react';
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useRef, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import { m } from '../paraglide/messages.js';
@@ -172,7 +172,9 @@ export function ThreadSaveButton(props: ThreadSaveProps) {
   const { threadId, postId, current } = props;
   const target = postId ? { family: 'post' as const, id: postId } : { family: 'thread' as const, id: threadId };
   const card = props.placement === 'card';
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const { label, saved, available, disabled, toggle, confirmation } = useBookmark(target, current, {
+    triggerRef,
     source: props.source,
     batch: card ? undefined : props.batch,
   });
@@ -181,6 +183,7 @@ export function ThreadSaveButton(props: ThreadSaveProps) {
     <>
       {available && (
         <Button
+          ref={triggerRef}
           data-slot={card ? 'feed-save' : 'thread-save'}
           type="button"
           variant="ghost"

@@ -5749,6 +5749,7 @@
   "favorites_reload_note": "重新读取已保存的备注",
   "favorites_removal_conflict": "未删除任何内容。请先查看最新的私人备注，再决定是否取消收藏。",
   "favorites_remove_only": "要取消收藏吗？此项没有私人备注。",
+  "favorites_review_failed": "无法加载私人备注。未删除任何内容。",
   "favorites_review_unavailable": "无法在此查看已保存的备注。请先前往收藏查看，然后重试。",
   "favorites_removed": "已取消收藏",
   "favorites_remove": "移除",

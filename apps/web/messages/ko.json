@@ -5749,6 +5749,7 @@
   "favorites_reload_note": "저장된 메모 다시 불러오기",
   "favorites_removal_conflict": "삭제된 항목이 없습니다. 즐겨찾기에서 삭제하기 전에 최신 비공개 메모를 확인하세요.",
   "favorites_remove_only": "즐겨찾기에서 삭제할까요? 비공개 메모가 없습니다.",
+  "favorites_review_failed": "비공개 메모를 불러오지 못했습니다. 삭제된 항목이 없습니다.",
   "favorites_review_unavailable": "여기서는 저장된 메모를 볼 수 없습니다. 즐겨찾기에서 확인한 후 다시 시도하세요.",
   "favorites_removed": "즐겨찾기에서 삭제했습니다",
   "favorites_remove": "제거",

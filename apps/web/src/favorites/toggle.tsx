@@ -2,7 +2,7 @@ import { sameResource, type CollectionTarget } from '@rezics/operations/resource
 import { toast } from '@rezics/ui/toaster';
 import { Bookmark, RefreshCw } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { audienceLabel, type RecordAudience } from '../library/record-audience';
 import type { FavoriteEntry, FavoriteStates } from './contract';
 import {
@@ -66,7 +66,15 @@ export type BookmarkBatch = {
 export function useBookmark(
   target: CollectionTarget,
   current: () => boolean,
-  { source, batch }: { source?: string | undefined; batch?: BookmarkBatch | undefined } = {},
+  {
+    source,
+    batch,
+    triggerRef,
+  }: {
+    source?: string | undefined;
+    batch?: BookmarkBatch | undefined;
+    triggerRef: RefObject<HTMLButtonElement | null>;
+  },
 ) {
   const reader = useFavoritesReader();
   const read = useFavoriteAdmission('states') === 'available';
@@ -146,6 +154,7 @@ export function useBookmark(
     confirmation:
       confirmation === visit && id && remove && read && reader?.current() && current() ? (
         <RemovalReview
+          triggerRef={triggerRef}
           reader={reader}
           target={target}
           id={id}
@@ -154,7 +163,12 @@ export function useBookmark(
           canRead={list}
           disabled={disabled}
           current={current}
-          close={() => setConfirmation(null)}
+          close={(missing) => {
+            setConfirmation(null);
+            if (!missing || !reader.current() || !current() || active.current !== scope) return;
+            if (batch) batch.recheck();
+            else void query.refetch();
+          }}
           confirm={(expectedNote) => {
             setConfirmation(null);
             void mutation.run({ kind: 'remove', id, expectedNote }, announceChange);
@@ -177,6 +191,7 @@ export function useBookmark(
 
 // Keep the owner's private value out of menu labels, state probes, query keys and the shared cache.
 function RemovalReview({
+  triggerRef,
   reader,
   target,
   id,
@@ -188,6 +203,7 @@ function RemovalReview({
   close,
   confirm,
 }: {
+  triggerRef: RefObject<HTMLButtonElement | null>;
   reader: FavoritesReader;
   target: CollectionTarget;
   id: string;
@@ -196,17 +212,19 @@ function RemovalReview({
   canRead: boolean;
   disabled: boolean;
   current: () => boolean;
-  close: () => void;
+  close: (missing: boolean) => void;
   confirm: (note: string | null) => void;
 }) {
   const [review, setReview] = useState<Pick<FavoriteEntry, 'note' | 'audience'> | 'loading' | 'failed' | 'missing'>();
   const request = useRef<AbortController | null>(null);
   const note = useRef<HTMLDivElement>(null);
   const reload = useRef<HTMLButtonElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => () => request.current?.abort(), []);
   useEffect(() => {
     if (typeof review === 'object') note.current?.focus();
     if (review === 'failed') reload.current?.focus();
+    if (review === 'missing') cancel.current?.focus();
   }, [review]);
   async function load() {
     if (!canRead || disabled || request.current || !current() || !reader.current()) return;
@@ -242,10 +260,10 @@ function RemovalReview({
     <AlertDialog
       open
       onOpenChange={(open) => {
-        if (!open) close();
+        if (!open) close(review === 'missing');
       }}
     >
-      <AlertDialogContent className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto">
+      <AlertDialogContent finalFocus={triggerRef} className="max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto">
         <AlertDialogHeader className="min-w-0">
           <AlertDialogTitle>{observation ? m.rw_personal_confirm() : m.favorites_unsave_link()}</AlertDialogTitle>
           <AlertDialogDescription className="min-w-0 wrap-anywhere">
@@ -257,7 +275,7 @@ function RemovalReview({
               {missing
                 ? m.favorites_review_unavailable()
                 : review === 'failed'
-                  ? m.favorites_action_failed()
+                  ? m.favorites_review_failed()
                   : review === 'loading'
                     ? m.candidate_loading()
                     : observation
@@ -281,7 +299,9 @@ function RemovalReview({
           </div>
         )}
         <AlertDialogFooter>
-          <AlertDialogCancel className="ui-control">{m.action_cancel()}</AlertDialogCancel>
+          <AlertDialogCancel ref={cancel} className="ui-control">
+            {m.action_cancel()}
+          </AlertDialogCancel>
           {observation ? (
             <AlertDialogAction
               className="ui-control"

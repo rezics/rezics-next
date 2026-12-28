@@ -818,7 +818,7 @@ function FavoriteRow({
                 className={controlClass}
                 ref={edit}
                 render={<Button className="ui-control-sm" variant="ghost" size="sm" />}
-                disabled={busy}
+                disabled={busy || !!reloadRemoval}
               >
                 {entry.note === null ? m.favorites_add_note() : m.favorites_edit_note()}
                 <ChevronDown aria-hidden="true" />
