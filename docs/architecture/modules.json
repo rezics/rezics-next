@@ -1417,10 +1417,15 @@
       "postgresPaths": ["services/kernel/src/search/**", "services/kernel/src/presentation/**"],
       "compositionEntries": [
         "services/kernel/src/presentation/http/profiles.ts",
+        "services/kernel/src/presentation/setup.ts",
         "services/kernel/src/search/discovery-kind-directory.ts",
+        "services/kernel/src/search/geo-source.ts",
         "services/kernel/src/search/http/routes.ts",
+        "services/kernel/src/search/identity-search-writer-preparation.ts",
+        "services/kernel/src/search/installed-service.ts",
         "services/kernel/src/search/profile-activity-http.ts",
-        "services/kernel/src/search/recent-searches.ts"
+        "services/kernel/src/search/recent-searches.ts",
+        "services/kernel/src/search/subject-placement.ts"
       ]
     },
     {
@@ -1577,6 +1582,8 @@
         "services/kernel/src/semantic/http/subject-pages.ts",
         "services/kernel/src/semantic/http/subjects.ts",
         "services/kernel/src/semantic/http/withdrawn-proposals.ts",
+        "services/kernel/src/semantic/relation-relays.ts",
+        "services/kernel/src/semantic/setup.ts",
         "services/kernel/src/semantic/subject-page-feed.ts",
         "services/kernel/src/semantic/subject-page-publication.ts",
         "services/kernel/src/semantic/viewer-actions.ts"
