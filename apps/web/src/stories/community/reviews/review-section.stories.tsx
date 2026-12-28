@@ -1,14 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ReviewSection } from '../../../features/pages/review-section';
 import { reviewConcepts } from '../../../kernel/fake/book-review-fixtures';
+import { bookReviewTitles } from '../../../kernel/fake/book-showcase';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { game, gameSummary } from '../../../kernel/fixtures/game-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
-import { atView, BookStory } from '../../support/book-showcase-story';
+import { atView, BookStory, historyTo } from '../../support/book-showcase-story';
 import { GameOverviewStory } from '../../support/game-overview-story';
 
 const meta = {
@@ -63,6 +64,22 @@ export const Page: StoryObj<{ evidence: keyof typeof views }> = {
     if (views[context.args.evidence] === 'rich') {
       await context.canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
     }
+  },
+};
+
+export const PersonalReviewReturn: StoryObj = {
+  name: 'Interaction · open the only review and return to Your reviews',
+  tags: ['!dev', 'interaction'],
+  render: () => <BookStory view="reviews" />,
+  play: async (context) => {
+    await atView(context, 'reviews');
+    const canvas = within(context.canvasElement);
+    const action = { name: m.thread_review_mine() };
+    (await canvas.findByRole('button', action)).focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { level: 1, name: bookReviewTitles[1]! }, { timeout: 10_000 });
+    await historyTo(context, 'back', 'reviews');
+    await waitFor(() => expect(canvas.getByRole('button', action)).toHaveFocus());
   },
 };
 
