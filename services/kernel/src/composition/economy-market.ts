@@ -3,9 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import { lockNativeEconomyAdmission } from '../access/index.ts';
 import { ConfigError } from '../commerce/config.ts';
 import { withBoundedCommandConnection, withBoundedReadConnection } from '../database/pool.ts';
-import { nativeQueryValues } from '../database/native-source-query.ts';
-import displayTerms from '../economy/market/display-terms.sql';
-import paymentAssets from '../economy/market/payment-assets.sql';
+import { readMarketDisplayTerms, readMarketPaymentAssets } from '../economy/storage/market-reads.ts';
 import { isEconomyBookId } from '../economy/contract.ts';
 import { createEconomyLedger } from '../economy/ledger.ts';
 import type { EconomyMarketPort } from '../economy/market-routes.ts';
@@ -212,15 +210,7 @@ export function createNativeEconomyMarket(pool: Pool, config: MarketConfig & { b
   // Decorate the admitted page in one bounded read. Asset scales and copy sources are immutable.
   async function display<T extends { itemId: string; assetId: string }>(client: PoolClient, records: T[]) {
     if (!records.length) return [];
-    const { rows } = await client.query<{ itemName: string; scale: number }>(
-      displayTerms.sql,
-      nativeQueryValues(displayTerms, {
-        book: bookId,
-        home: itemHomeId,
-        items: records.map((record) => record.itemId),
-        assets: records.map((record) => record.assetId),
-      }),
-    );
+    const rows = await readMarketDisplayTerms(client, bookId, itemHomeId, records);
     if (rows.length !== records.length) throw new ProblemError('dependency_unavailable');
     return records.map((record, index) => ({ ...record, ...rows[index]! }));
   }
@@ -228,15 +218,7 @@ export function createNativeEconomyMarket(pool: Pool, config: MarketConfig & { b
   const port: EconomyMarketPort = {
     bookId,
     itemHomeId,
-    listPaymentAssets: (input) =>
-      request(input, async (client) => {
-        const { rows } = await client.query<{ assetId: string; scale: number }>(
-          paymentAssets.sql,
-          nativeQueryValues(paymentAssets, { book: bookId, after: input.after, take: input.limit + 1 }),
-        );
-        const assets = rows.slice(0, input.limit);
-        return { assets, next: rows.length > input.limit ? assets.at(-1)!.assetId : null };
-      }),
+    listPaymentAssets: (input) => request(input, (client) => readMarketPaymentAssets(client, bookId, input)),
     readOwnedItem: (input) =>
       request(input, async (client, { item, market }, accountId) => {
         const { itemId } = input;

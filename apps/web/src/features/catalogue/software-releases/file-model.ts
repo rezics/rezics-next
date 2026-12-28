@@ -3,7 +3,7 @@ import { catalogueFileSources } from '@rezics/distribution/catalogue-files';
 import type { Reader } from '../../../subject/reader';
 import type { SubjectPageData } from '../../pages/page-model';
 import { isRecord, spoilerLevel, type Snak, type Subject } from '../../pages/shared';
-import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata/model';
+import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata';
 import type { ConnectionVisit } from '../../pages/subject-connections';
 import { publicPublicationStatements } from '../../pages/subject-metadata';
 import { subjectPageRealm, subjectPageTitle } from '../../pages/subject-page-summary';

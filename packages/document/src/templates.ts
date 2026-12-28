@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { Check } from 'typebox/schema';
-import { checkDocument, identifiableNodeNames, normalizeDocument, withDocumentIds } from './snapshot.ts';
+import { withDocumentIds } from './input.ts';
 import {
+  checkDocument,
+  identifiableNodeNames,
+  normalizeDocument,
   boardDefinition,
   boardItemLimit,
   previewUploads,
@@ -9,7 +12,10 @@ import {
   subjectDefinition,
   subjectExtension,
   type SubjectBoard,
-} from './subject-boards.ts';
+  type DocumentMark,
+  type DocumentNode,
+  type DocumentSnapshot,
+} from './snapshot.ts';
 import {
   subject,
   subjectPattern,
@@ -22,7 +28,6 @@ import {
   type TemplateDefinition,
   type TemplateField,
 } from './template-schema.ts';
-import type { DocumentMark, DocumentNode, DocumentSnapshot } from './types.ts';
 
 export { templateSchema, type TemplateDefinition, type TemplateField } from './template-schema.ts';
 
