@@ -17,6 +17,11 @@ function destination({ subjectId, destination }: Entry): PresentedReadingDestina
   const fact = book?.statements['rezics:chapter']?.find((row) => row.id === destination.statement);
   if (!book || !fact || fact.value.type !== 'value' || fact.value.content !== subjectId)
     return { state: 'unavailable' };
+  if (destination.language) {
+    const language = book.statements['schema:inLanguage']?.find((row) => row.id === destination.languageStatement);
+    if (language?.value.type !== 'value' || language.value.content !== destination.language)
+      return { state: 'unavailable' };
+  }
   if (destination.series) {
     const placement = book.statements['wdt:P179']?.find((row) => row.id === destination.series?.statement);
     if (placement?.value.type !== 'value' || placement.value.content !== destination.series.id)
@@ -79,7 +84,14 @@ export function prepareChapterPlans(initial = false) {
       'After the Last Tram · First stops',
       [chapters[2]!, chapters[0]!, chapters[1]!].map((row) => ({
         subjectId: row.value.type === 'value' ? String(row.value.content) : '',
-        destination: { context: PAGE_GLOBAL_CONTEXT, holderId: home.id, statement: row.id },
+        destination: {
+          context: PAGE_GLOBAL_CONTEXT,
+          holderId: home.id,
+          statement: row.id,
+          ...(row === chapters[0]
+            ? { language: 'ja', languageStatement: home.statements['schema:inLanguage']![0]!.id }
+            : {}),
+        },
       })),
     );
   }

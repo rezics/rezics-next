@@ -20,6 +20,7 @@ test('a private plan, two appearances of a Chapter, and a shared guide keep inde
     const series = await f.createSubject('schema:BookSeries', 'At the river');
     const book = await f.createSubject('schema:Book', 'Collected crossings');
     const membership = await f.adopt(book, discoveryStatement('wdt:P179', series.id));
+    const language = await f.adopt(book, discoveryStatement('schema:inLanguage', 'ja'));
     const firstSlot = await f.createSubject('skos:Concept', 'Opening');
     const secondSlot = await f.createSubject('skos:Concept', 'Reprise');
     const episode = await f.createSubject('schema:Episode', 'The crossing on screen');
@@ -41,6 +42,8 @@ test('a private plan, two appearances of a Chapter, and a shared guide keep inde
         context: GLOBAL_CONTEXT,
         holderId: book.id,
         statement: first.candidate,
+        language: 'ja',
+        languageStatement: language.candidate,
         series: { id: series.id, statement: membership.candidate },
         origin: { id: episode.id, statement: source.candidate },
       },
@@ -53,12 +56,18 @@ test('a private plan, two appearances of a Chapter, and a shared guide keep inde
     const collections = '/v1/collections';
     const preview = body(
       await f.request('alice', 'POST', collections + '/plan-preview', {
-        plan: [firstStop, { ...secondStop, subjectId: episode.id }],
+        plan: [
+          firstStop,
+          { ...secondStop, subjectId: episode.id },
+          // The same statement and an English catalogue title cannot establish an English publication.
+          { ...firstStop, destination: { ...firstStop.destination, language: 'en' } },
+        ],
       }),
     );
     expect(preview.members).toMatchObject([
       { subjectId: chapter.id, destination: { ...firstStop.destination, state: 'available', position: '1' } },
       { subjectId: episode.id, destination: { state: 'unavailable' } },
+      { subjectId: chapter.id, destination: { state: 'unavailable' } },
     ]);
     expect(JSON.stringify(preview)).not.toContain(second.candidate);
 

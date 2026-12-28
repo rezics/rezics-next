@@ -20,6 +20,11 @@ return to public Collections.
 
 Start in **Products → Reading plan**. Search by title or paste the work’s REZICS link.
 For a manga series, **After the anime** can lead from an episode to its cited chapters.
+If you need a particular language, choose **Language for this entry**. Check the language
+tag beside its name. A Chinese title alone cannot confirm a Chinese edition. If the edition
+lacks that language record, choose another edition or select **Any**. A saved language
+choice also applies when you replace that entry’s edition later.
+
 Open **Contents** to choose chapters yourself. When the work offers several ways to read,
 open **Chapter records**. **Public collections** finds guides that include the selected work.
 

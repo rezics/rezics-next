@@ -6,13 +6,17 @@ import type { ChapterSeek } from '../../../books/reader/catalogue-chapters';
 import { ChapterJump } from '../../../books/reader/catalogue-contents';
 import { printedChapterPosition } from '../../../books/reader/chapter-number';
 import { readCatalogueChapterWindow } from '../../../books/reader/subject-contents-read';
+import { locales } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { languageName } from '../../../subject/language';
-import { readPublicationLanguages } from './adaptation-read';
+import { readPublicationLanguages } from '../publication-languages';
+import { planCopy } from '../../../library/reading-plan';
 import { chapterChoices, maxCatchUp, type Scope, type Picked, type Book } from './continuation-choices';
 
 export function ChapterPicker({
   anchor,
+  required,
+  requireLanguage,
   book,
   scope,
   viewer,
@@ -22,6 +26,8 @@ export function ChapterPicker({
   earlier,
   pick,
 }: {
+  required: string;
+  requireLanguage: (value: string) => void;
   anchor?: { seek: ChapterSeek; origin: NonNullable<Picked['origin']> };
   book: Book;
   scope: Scope;
@@ -45,9 +51,7 @@ export function ChapterPicker({
     queryFn: async ({ signal }) => {
       const codes = await readPublicationLanguages({ data: languageData, signal });
       if (!codes) throw new Error('Publication unavailable');
-      return (
-        codes.map((code) => languageName(code, locale) ?? code).join(' · ') || m.book_reader_language_unknown({}, o)
-      );
+      return codes;
     },
     retry: false,
     refetchOnWindowFocus: false,
@@ -86,15 +90,20 @@ export function ChapterPicker({
       first?.id !== anchor.seek.subject ||
       (printedChapterPosition(first?.position) ?? '~') !== anchor.seek.position);
   const rows = missing ? [] : (page?.items ?? []);
-  const languages = language.isError ? m.book_reader_language_unknown({}, o) : language.data;
-  const publication = languages ? { ...book, caption: book.caption + ' · ' + languages } : book;
+  const available = language.isError ? [] : language.data;
+  const evidence = available?.find(({ tag }) => tag === required);
+  const tags = available?.map(({ tag }) => tag) ?? [];
+  const name = (code: string) => languageName(code, locale) ?? code;
+  const languages = available ? tags.map(name).join(' · ') || m.book_reader_language_unknown({}, o) : undefined;
+  const publication = languages
+    ? { ...book, caption: book.caption + ' · ' + (evidence ? name(evidence.tag) : languages) }
+    : book;
+  const unconfirmed = !!required && !evidence;
   const choices = chapterChoices(rows, publication, scope, direct ? [...earlier, direct] : earlier);
   const selected = choices.find((pick): pick is Picked => !!pick.href && pick.row.statement === statement);
   const chosen =
-    selected && languages && (!anchor || !language.isError)
-      ? anchor
-        ? { ...selected, origin: anchor.origin }
-        : selected
+    selected && languages && !unconfirmed && (!anchor || !language.isError)
+      ? { ...selected, ...(anchor ? { origin: anchor.origin } : {}), ...(evidence ? { language: evidence } : {}) }
       : undefined;
   const limited = earlier.length >= maxCatchUp;
   const active = !!position || !!cursor;
@@ -112,7 +121,7 @@ export function ChapterPicker({
           </>
         ) : (
           <span className="text-muted-foreground">
-            {m.subject_book_language({}, o)} · {language.data ?? m.subject_relation_loading({}, o)}
+            {m.subject_book_language({}, o)} · {languages ?? m.subject_relation_loading({}, o)}
           </span>
         )}
         {anchor && page && !missing && (
@@ -129,6 +138,22 @@ export function ChapterPicker({
             {before || cursor ? m.manga_map_back({}, o) : m.book_catalogue_earlier({}, o)}
           </Button>
         )}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <ChoiceField
+          wrap
+          label={planCopy[locale].language}
+          value={required}
+          onValueChange={requireLanguage}
+          items={[
+            { value: '', label: m.library_copy_filter_any({}, o) },
+            ...[...new Set([...tags, ...locales, 'zh', ...(required ? [required] : [])])].map((tag) => ({
+              value: tag,
+              label: name(tag) + ' · ' + tag,
+            })),
+          ]}
+        />
+        {unconfirmed && !language.isPending && <p role="status">{planCopy[locale].unconfirmed}</p>}
       </div>
       {!missing && (active || page?.next) && (
         <div className="flex flex-wrap items-center gap-2">

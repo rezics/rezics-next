@@ -59,7 +59,15 @@ an anime-original installment, a skipped chapter or a chapter adapted in full.
 including holders beyond the shelf. Choose an occurrence, then read that publication's language
 statements and [seek its exact forward entry](chapter-picker.tsx) by position, target and
 statement. A missing entry cannot authorize its successor. Each publication retains its own
-language set or explicit unknown, independent of title language. Review earlier chapters in
+language set or explicit unknown, independent of title language.
+
+**Language for this entry** requires an exact published language tag. The selector offers the
+current publication's tags, interface languages and generic Chinese. It retains the request when
+switching holders. An unconfirmed tag disables both actions. **Any** leaves the tag open.
+[The language reader](../publication-languages.ts) supplies the statement for the chosen holder.
+Save that fact with each pick. Changing this field leaves earlier picks unchanged.
+
+Review earlier chapters in
 reverse contents order or return to the cited entry. The reader selects any gaps and the
 direct continuation. Group picks from one episode under that episode. For mixed plans keep the episode with each
 comparison. Both preserve the cited starting point after another lookup. Opening the sources reveals the screen link and citation URLs.

@@ -7,6 +7,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { readCatalogueChapterWindow } from '../../../books/reader/subject-contents-read';
+import { readPublicationLanguages } from '../../../features/catalogue/publication-languages';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { ChapterDestination, chapterDestination } from './destination';
@@ -105,19 +106,66 @@ function Alternatives({ subjectId, viewer, source, busy, replace }: Props) {
           </Button>
         )}
         {selected && (
-          <>
-            <ChapterDestination subjectId={subjectId} destination={selected.resolved} />
-            <Button
-              type="button"
-              className="ui-control"
-              disabled={busy || page.isFetching}
-              onClick={() => replace(selected.target)}
-            >
-              {m.exposure_confirm()}
-            </Button>
-          </>
+          <EditionConfirmation
+            subjectId={subjectId}
+            viewer={viewer}
+            source={source}
+            busy={busy || page.isFetching}
+            replace={replace}
+            target={selected.target}
+            resolved={selected.resolved}
+          />
         )}
       </div>
     </div>
+  );
+}
+
+// A replacement publication must supply its own statement for a language requested by the reader.
+function EditionConfirmation({
+  subjectId,
+  viewer,
+  source,
+  busy,
+  replace,
+  target,
+  resolved,
+}: Props & { target: ReadingDestination; resolved: Extract<PresentedReadingDestination, { state: 'available' }> }) {
+  const locale = getLocale();
+  const language = source.state === 'available' ? source.language : undefined;
+  const options = { id: target.holderId, context: target.context, viewer, locale, spoiler: 0 as const };
+  const facts = useQuery({
+    queryKey: ['reading-plan-languages', options],
+    enabled: !!language,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    queryFn: ({ signal }) => readPublicationLanguages({ data: options, signal }),
+  });
+  if (language && facts.isPending) return <p role="status">{m.discovery_loading()}</p>;
+  if (language && (facts.isError || !facts.data))
+    return (
+      <div role="status">
+        {m.subject_section_failed()}{' '}
+        <Button type="button" variant="outline" onClick={() => void facts.refetch()}>
+          {m.subject_section_retry()}
+        </Button>
+      </div>
+    );
+  const fact = facts.data?.find(({ tag }) => tag === language);
+  if (language && !fact) return <p role="status">{planCopy[locale].unconfirmed}</p>;
+  const proof = fact ? { language: fact.tag, languageStatement: fact.statement } : {};
+  return (
+    <>
+      <ChapterDestination subjectId={subjectId} destination={{ ...resolved, ...proof }} />
+      <Button
+        type="button"
+        className="ui-control"
+        disabled={busy || facts.isFetching}
+        onClick={() => replace({ ...target, ...proof })}
+      >
+        {m.exposure_confirm()}
+      </Button>
+    </>
   );
 }

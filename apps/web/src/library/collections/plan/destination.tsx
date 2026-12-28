@@ -3,6 +3,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowUpRight } from 'lucide-react';
 import { printedChapterPosition } from '../../../books/reader/chapter-number';
 import { valueLink } from '../../../features/catalogue/value-link';
+import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
@@ -19,6 +20,7 @@ export function chapterDestination(subjectId: string, destination: Available) {
     href: subjectViewHref({ id: holderId, label }, locale, 'contents', query.toString()) + '#literary-reader',
     label:
       label +
+      (destination.language ? ' · ' + (languageName(destination.language, locale) ?? destination.language) : '') +
       ' · ' +
       (chapter === undefined
         ? m.book_reader_chapter() + ' · ' + shortenIdentifier(statement)

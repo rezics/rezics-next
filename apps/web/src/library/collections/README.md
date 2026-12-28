@@ -21,7 +21,8 @@ checks a placement against the chapter, holder and Context for the present reade
   share the [save action](plan/save.tsx). Keep the edition, statement and chapter IDs together.
   Never use a displayed number, title language or appearance to fill in a missing claim.
 - [The file](plan/contract.ts) contains `format: "rezics.reading-plan/1"` and one to thirteen
-  ordered coordinates. The browser rejects extra fields, malformed references, invalid UTF-8
+  ordered coordinates. A selected language needs both its tag and the publication statement.
+  The browser rejects extra fields, malformed references, invalid UTF-8
   and files of 32 KiB or more. Labels, notes, URLs, cursors, viewer identity and progress stay
   out. Opening is local. **Review plan** performs one bounded native preview. Creation
   validates again and writes the private list in one command. A retry reuses its key.
@@ -33,7 +34,9 @@ checks a placement against the chapter, holder and Context for the present reade
 - [Change edition](plan/change-edition.tsx) reads one inverse window at a time after explicit
   opening. The subject stays fixed. Check the selected statement again on save. Keep the
   curator note and any admitted episode evidence. A new holder needs its own language
-  and series evidence. Normal note edits leave the existing coordinates alone.
+  and series evidence. For a language-specific stop, only the selected candidate incurs one
+  publication read. Require its own statement for the same exact tag before confirmation.
+  Normal note edits leave the existing coordinates alone.
 - Public guide adaptation compares the native preview with the same ordered occurrences.
   [Review](editor/collection-guide-choices.tsx) shows a changed placement independently
   of a changed note. Update by creating another private list. The original is still available.

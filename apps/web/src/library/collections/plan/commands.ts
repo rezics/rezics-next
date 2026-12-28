@@ -94,7 +94,9 @@ export const previewPlan = createServerFn({ method: 'POST', strict: false })
           (destination.state === 'available' &&
             (destination.context !== expected.destination.context ||
               destination.holderId !== expected.destination.holderId ||
-              destination.statement !== expected.destination.statement))
+              destination.statement !== expected.destination.statement ||
+              destination.language !== expected.destination.language ||
+              destination.languageStatement !== expected.destination.languageStatement))
         );
       })
     )

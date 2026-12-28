@@ -3,6 +3,8 @@ import type { Locale } from '../../../paraglide/runtime.js';
 export const planCopy = {
   en: {
     plan: 'Reading plan',
+    language: 'Language for this entry',
+    unconfirmed: 'This edition does not confirm that language. Choose another edition or language.',
     start:
       'Choose a work and find where to start in your edition. Download the chapter locations or sign in to save a private list.',
     pick: 'Choose chapters',
@@ -33,6 +35,8 @@ export const planCopy = {
   },
   'zh-Hant': {
     plan: '閱讀計畫',
+    language: '這一項的語言',
+    unconfirmed: '此版本無法確認這個語言，請改選其他版本或語言。',
     start: '選一部作品，看看手上的版本該從哪一章讀起。可以下載章節位置，也可以登入後存為私人清單。',
     pick: '選擇章節',
     scope: '從第一項開始。私人清單會單獨記住位置，不影響閱讀紀錄。',
@@ -61,6 +65,8 @@ export const planCopy = {
   },
   'zh-Hans': {
     plan: '阅读计划',
+    language: '这一项的语言',
+    unconfirmed: '此版本无法确认该语言，请改选其他版本或语言。',
     start: '选一部作品，看看手上的版本该从哪一章读起。可以下载章节位置，也可以登录后存为私人清单。',
     pick: '选择章节',
     scope: '从第一项开始。私人清单会单独记住位置，不影响阅读记录。',
@@ -89,6 +95,8 @@ export const planCopy = {
   },
   ja: {
     plan: '読書プラン',
+    language: 'この項目の言語',
+    unconfirmed: 'この版では指定した言語を確認できません。別の版か言語を選んでください。',
     start:
       '作品を選び、手元の版で読み始める章を探します。章の位置をダウンロードするか、ログインして非公開リストに保存できます。',
     pick: '章を選ぶ',
@@ -119,6 +127,8 @@ export const planCopy = {
   },
   ko: {
     plan: '독서 계획',
+    language: '이 항목의 언어',
+    unconfirmed: '이 판본에서는 해당 언어를 확인할 수 없습니다. 다른 판본이나 언어를 선택하세요.',
     start:
       '작품을 선택하고 갖고 있는 판본에서 읽기 시작할 챕터를 찾으세요. 챕터 위치를 내려받거나 로그인해서 비공개 목록에 저장할 수 있습니다.',
     pick: '챕터 선택',
@@ -149,6 +159,8 @@ export const planCopy = {
   },
   fr: {
     plan: 'Parcours de lecture',
+    language: 'Langue pour cette étape',
+    unconfirmed: 'Cette édition ne confirme pas cette langue. Choisissez une autre édition ou langue.',
     start:
       'Choisissez une œuvre et trouvez où commencer dans votre édition. Téléchargez les emplacements des chapitres ou connectez-vous pour les enregistrer dans une liste privée.',
     pick: 'Choisir les chapitres',
@@ -181,6 +193,8 @@ export const planCopy = {
   },
   de: {
     plan: 'Leseplan',
+    language: 'Sprache für diesen Eintrag',
+    unconfirmed: 'Diese Sprache ist für die Ausgabe nicht bestätigt. Wähle eine andere Ausgabe oder Sprache.',
     start:
       'Wähle ein Werk und finde den Einstieg in deiner Ausgabe. Lade die Kapitelpositionen herunter oder melde dich an, um sie in einer privaten Liste zu speichern.',
     pick: 'Kapitel wählen',
@@ -211,6 +225,8 @@ export const planCopy = {
   },
   es: {
     plan: 'Plan de lectura',
+    language: 'Idioma de este paso',
+    unconfirmed: 'Esta edición no confirma ese idioma. Elige otra edición u otro idioma.',
     start:
       'Elige una obra y busca dónde empezar en tu edición. Descarga las ubicaciones de los capítulos o inicia sesión para guardarlas en una lista privada.',
     pick: 'Elegir capítulos',

@@ -77,6 +77,7 @@ function Planner({
   const o = { locale };
   const holderControl = useRef<HTMLButtonElement>(null);
   const [screen, setScreen] = useState('');
+  const [required, requireLanguage] = useState('');
   const [watched, setWatched] = useState('');
   const [holder, setHolder] = useState(books[0]!.id);
   const [titles, setTitles] = useState(false);
@@ -180,6 +181,8 @@ function Planner({
     );
   }
   const picker = {
+    required,
+    requireLanguage,
     scope,
     viewer,
     generation,
@@ -306,6 +309,7 @@ function Planner({
               holderId: item.book.id,
               statementId: item.row.statement,
               label: name(item),
+              ...(item.language ? { language: item.language } : {}),
               ...(item.origin?.chapterId === item.row.id
                 ? { origin: { id: item.origin.id, statement: item.origin.statement } }
                 : {}),

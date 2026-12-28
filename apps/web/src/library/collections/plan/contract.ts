@@ -5,13 +5,20 @@ import * as v from 'valibot';
 export const planLimit = COLLECTION_PLAN_LIMIT;
 const id = v.pipe(v.string(), v.uuid());
 const reference = v.strictObject({ id, statement: id });
-const destination = v.strictObject({
-  context: id,
-  holderId: id,
-  statement: id,
-  series: v.exactOptional(reference),
-  origin: v.exactOptional(reference),
-});
+const destination = v.pipe(
+  v.strictObject({
+    context: id,
+    holderId: id,
+    statement: id,
+    series: v.exactOptional(reference),
+    language: v.exactOptional(
+      v.pipe(v.string(), v.regex(/^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$/)),
+    ),
+    languageStatement: v.exactOptional(id),
+    origin: v.exactOptional(reference),
+  }),
+  v.check((value) => !!value.language === !!value.languageStatement),
+);
 
 export const itinerary = v.pipe(
   v.array(v.strictObject({ subjectId: id, destination })),
@@ -28,19 +35,21 @@ export type ReadingStop = {
   position?: string | undefined;
   volumeStatementId?: string | undefined;
   seriesId?: string | undefined;
+  language?: { tag: string; statement: string };
   origin?: { id: string; statement: string } | undefined;
 };
 
 // The file carries only coordinates. Never trust imported labels, links, account data or claims of availability.
 export const planFile = v.strictObject({ format: v.literal('rezics.reading-plan/1'), plan: itinerary });
 export function entries(stops: readonly ReadingStop[], context: string): PlanEntry[] {
-  return stops.map(({ chapterId, holderId, statementId, seriesId, volumeStatementId, origin }) => ({
+  return stops.map(({ chapterId, holderId, statementId, seriesId, volumeStatementId, language, origin }) => ({
     subjectId: chapterId,
     destination: {
       context,
       holderId,
       statement: statementId,
       ...(seriesId && volumeStatementId ? { series: { id: seriesId, statement: volumeStatementId } } : {}),
+      ...(language ? { language: language.tag, languageStatement: language.statement } : {}),
       ...(origin ? { origin } : {}),
     },
   }));
