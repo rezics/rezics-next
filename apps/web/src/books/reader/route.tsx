@@ -411,7 +411,10 @@ export function HostedBookVisitView({
   const visit = useAdmittedVisit(prepared, session, reload, responseVersion);
   // A failed public chapter lookup can omit returnViewer. Only offer Back in that case.
   const failedReader =
-    visit.state === 'not-found' || visit.state === 'unavailable' || visit.state === 'denied'
+    visit.state === 'not-found' ||
+    visit.state === 'unavailable' ||
+    visit.state === 'denied' ||
+    (visit.state === 'changed' && visit !== retiredVisit)
       ? session.read()
       : undefined;
   const memo = reportPassage(

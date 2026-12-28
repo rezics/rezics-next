@@ -1,4 +1,4 @@
-import { isCanonicalPublicHandle } from '../../accounts/public-profile/handle';
+import { isMentionHandle } from '../../kernel/mention-handles';
 import { locales } from '../../paraglide/runtime.js';
 import { knowledgeExactHref, knowledgeIdPattern, type KnowledgeReadRequest } from '../public-address';
 import { sharedAddressLimit, sharedPublicationSources, sharedSourceLimit } from '../public-reference';
@@ -12,7 +12,13 @@ export function shelfName(value: unknown) {
   if (boundary < 2) return null;
   const handle = value.slice(1, boundary);
   const label = value.slice(boundary + 1);
-  if (!isCanonicalPublicHandle(handle) || !label.trim() || Array.from(label).length > 64 || /\p{Cc}/u.test(label))
+  if (
+    !isMentionHandle(handle) ||
+    handle !== handle.toLowerCase() ||
+    !label.trim() ||
+    Array.from(label).length > 64 ||
+    /\p{Cc}/u.test(label)
+  )
     return null;
   return { handle, label };
 }

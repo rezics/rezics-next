@@ -71,43 +71,60 @@ export function SeriesWorkspace({ search }: { search: SeriesSearch }) {
 
 type Mode = 'read' | 'edit' | 'review';
 
-type Recommendation = { handle: string; label: string; latest: string; edition: string };
+type Recommendation = { handle: string; label: string; latest: string | undefined; edition: string };
+type PublishedOrder = { handle: string; account: string; order: string };
 
 function ProfileSeries({ shelf }: { shelf: string }) {
   const locale = getLocale();
   const name = shelfName(shelf)!;
   const [attempt, retry] = useState(0);
-  const [path, setPath] = useState<string | null>();
+  const [opened, setOpened] = useState<PublishedOrder | null>();
+  const [live, setLive] = useState<PublishedOrder | null>();
   useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    void readNamedNotebook({ data: shelf, signal })
-      .catch(() => null)
-      .then((result) => {
-        if (!signal.aborted) setPath(result);
-      });
-    return () => controller.abort();
+    let controller: AbortController | undefined;
+    async function check() {
+      controller?.abort();
+      controller = new AbortController();
+      const { signal } = controller;
+      setLive(undefined);
+      const result = await readNamedNotebook({ data: shelf, signal }).catch(() => null);
+      if (signal.aborted) return;
+      setOpened((previous) => previous ?? result);
+      setLive(result);
+    }
+    const visibility = () => {
+      if (document.visibilityState === 'visible') void check();
+    };
+    void check();
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      controller?.abort();
+      document.removeEventListener('visibilitychange', visibility);
+    };
   }, [shelf, attempt]);
 
-  // Resolve once per visit. A profile change cannot replace a note as someone reads it.
-  const order = path && reviewedSeries(path);
+  // A changed recommendation can move the latest link, never the open reading.
+  const order = opened && reviewedSeries(opened.order);
   const edition = order && seriesHref(locale, order.requests);
-  if (edition) {
+  if (opened && edition) {
+    const current = live && live.account === opened.account ? live : undefined;
+    const handle = current?.handle ?? opened.handle;
+    const latest = current ? shelfHref(locale, '@' + handle + '/' + name.label) : undefined;
     const notes = new URLSearchParams(edition.split('?')[1]).get('notes')!;
-    return <SeriesVisit search={{ notes }} recommendation={{ ...name, edition, latest: shelfHref(locale, shelf) }} />;
+    return <SeriesVisit search={{ notes }} recommendation={{ handle, label: name.label, edition, latest }} />;
   }
   return (
     <section className="mx-auto w-full min-w-0 max-w-3xl space-y-4 [overflow-wrap:anywhere]">
       <PageHeading>{m.knowledge_series_title()}</PageHeading>
-      <p role="status">{path === undefined ? m.knowledge_reference_loading() : currentCopy[locale].missing}</p>
-      {path !== undefined && (
+      <p role="status">{opened === undefined ? m.knowledge_reference_loading() : currentCopy[locale].missing}</p>
+      {opened !== undefined && (
         <div className="flex flex-wrap items-center gap-4">
           <Button
             type="button"
             className={knowledgeControl}
             variant="outline"
             onClick={() => {
-              setPath(undefined);
+              setOpened(undefined);
               retry((n) => n + 1);
             }}
           >
@@ -366,9 +383,11 @@ function SeriesVisit({ search, recommendation }: { search: SeriesSearch; recomme
         </PageHeading>
         {named && complete && !busy && !lookup ? (
           <>
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{currentCopy[locale].guide}</p>
+            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+              {named.latest ? currentCopy[locale].guide : currentCopy[locale].missing}
+            </p>
             <div className="flex flex-wrap items-start gap-2">
-              <CopyLink key={named.latest} href={named.latest} label={currentCopy[locale].latest} />
+              {named.latest && <CopyLink key={named.latest} href={named.latest} label={currentCopy[locale].latest} />}
               <CopyLink key={named.edition} href={named.edition} label={currentCopy[locale].edition} />
             </div>
           </>

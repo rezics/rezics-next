@@ -36,3 +36,7 @@ added since the profile opened produced a retry and a path back to the curator.
 A withdrawn final note left its numbered gap. Neither case offered the two copy
 buttons. These were English synthetic browser visits at widths 390 and 1280.
 The curator can reuse a name. Cite the fixed order when identity matters.
+
+With a forwarded handle the latest copy used the new spelling. After the
+curator removed the recommendation, returning to the original tab left
+all three open readings and only the fixed copy action.

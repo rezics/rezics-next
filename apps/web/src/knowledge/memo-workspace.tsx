@@ -1540,10 +1540,17 @@ export function MemoWorkspace({
                           date={date}
                           locale={locale}
                           operations={operations}
-                          busy={blocked || dirty}
+                          busy={blocked || dirty || body.current !== base.current}
                           editor={() => focus.current?.querySelector<HTMLElement>('.ProseMirror') ?? false}
                           onDraft={(value) => {
-                            if (pending.current || dirty || locked.current || blocked || !operations.current())
+                            if (
+                              pending.current ||
+                              dirty ||
+                              locked.current ||
+                              blocked ||
+                              body.current !== base.current ||
+                              !operations.current()
+                            )
                               return false;
                             reset(value);
                             focusEditor();

@@ -191,6 +191,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
   async function review(forPlan: boolean, preview?: DocumentSnapshot) {
     if (
       !chosen.length ||
+      (forPlan && busy) ||
       checking ||
       needsRemoval ||
       !operations.current() ||
@@ -360,7 +361,7 @@ export function MemoWeekReview({ date, locale, operations, busy, editor, onTasks
                       type="button"
                       variant="outline"
                       className={knowledgeControl + ' max-sm:me-auto'}
-                      disabled={checking || needsRemoval || !chosen.length}
+                      disabled={busy || checking || needsRemoval || !chosen.length}
                       onClick={() => void review(true)}
                     >
                       {copy.start}

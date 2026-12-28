@@ -76,8 +76,10 @@ to check the exact publications and retain gaps for withdrawn ones. With a
 canonical handle and unique label, the visitor opens the
 [current recommendation](../../../../../docs/knowledge/public-notebooks.md#share-a-notebook-that-can-change).
 A fresh anonymous account read has four seconds to find one active matching
-handle and one matching label among up to five links. A moved account, a
-different kind of link or an ambiguous match cannot resolve a notebook.
+handle and one matching label among up to five links. A
+[forwarded handle](../../../../../docs/accounts/identity.md#handles) uses the
+current spelling only while the account lookup confirms the move. A different
+kind of link or an ambiguous match cannot resolve a notebook.
 
 **Cost.** The first recommendation outside an overview window previously had only its label.
 One batch checks at most five destinations, including one

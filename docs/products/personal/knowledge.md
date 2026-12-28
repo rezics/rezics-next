@@ -167,17 +167,13 @@ blank fields only.
 
 ## Write a weekly note
 
-Choose the last day in **Journal**, then **Review week**. This includes that
-day and the six days before it. Search or move to another page to find up to
-ten memos. Open **Selected memos and dates** to check them or remove one.
+In **Journal → Review week**, choose up to ten memos from the selected day
+and six preceding days. Check **Selected memos and dates**. Preview the text
+oldest first. **Edit selection** keeps choices. Closing clears them.
 
-**Preview draft** shows the plain text with the oldest entry first. If a
-memo changed, review its latest version or remove it. **Edit selection**
-takes you back to the same choices. Closing the review clears them.
-
-Finish any open draft before choosing **Open in editor**. Write your
-reflection and **Save** it as a new private memo. The originals stay in
-place. Their tags, pins and links stay with them.
+Finish your draft before [planning next week](../../research/product-visits/weekplan.md).
+Choose open tasks to copy as checkboxes. Review changed sources or omit them.
+**Open in editor** and **Save** create a separate private memo.
 
 ## Find a thought again
 
@@ -469,17 +465,10 @@ yourself. Saving a private revision leaves the published version alone.
 
 ### Keep edits from two tabs
 
-If one tab saved a notebook page while you were writing in another, choose
-**Read current version again** → **Choose edits to keep**. Review each
-difference. If you corrected a place and the other tab changed the time in
-the same sentence, **Keep both changes** shows the combined result. If you
-changed the same word, choose one version.
-
-**Use in draft** opens an unsaved preview. **Undo choices** restores the
-earlier draft before you edit or save. Choose **Back to editing** to refine
-the wording, then **Save revision**. If someone saved again, review the
-newer version. Keep the tab open if [selective review](../../../apps/web/src/knowledge/history-recovery.md#when-another-writer-saves-first)
-is unavailable.
+After another save, [choose edits](../../../apps/web/src/knowledge/history-recovery.md#when-another-writer-saves-first).
+For separate words in one sentence, try **Keep both changes**. For the same
+word, choose one version. **Use in draft** previews the result. Undo or
+edit before **Save revision**. A newer save requires review again.
 
 ### Bring a Markdown page into a notebook
 

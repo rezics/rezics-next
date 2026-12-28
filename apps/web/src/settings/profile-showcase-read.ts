@@ -132,7 +132,6 @@ export const readNamedNotebook = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data: { handle, label } }) => {
     setResponseHeader('cache-control', 'private, no-store');
-    const { accountOf } = await import('../features/pages/account-profile-reading');
     const result = await readWithin(
       (signal) =>
         kernelClient().accounts.get({
@@ -143,12 +142,24 @@ export const readNamedNotebook = createServerFn({ method: 'POST' })
       4000,
     );
     if (result.status !== 200 || result.error || result.data?.accounts.length !== 1) return null;
-    const profile = accountOf(result.data);
-    if (!profile || profile.handle !== handle || profile.movedTo !== undefined || profile.links.length > 5) return null;
+    const profile = result.data.accounts[0];
+    if (
+      !profile ||
+      profile.state !== 'active' ||
+      !('links' in profile) ||
+      !Array.isArray(profile.links) ||
+      profile.links.length > 5 ||
+      !profile.handle ||
+      !shelfName('@' + profile.handle + '/' + label)
+    )
+      return null;
+    if (profile.movedTo === undefined ? profile.handle !== handle : profile.movedTo !== profile.handle) return null;
     const matches = profile.links.filter((link) => link.label === label);
     if (matches.length !== 1) return null;
     const target = showcaseTarget(matches[0]!.url, pageHeadContext('/').origin);
-    return target && target !== 'invalid' && target.kind === 'series' ? target.id : null;
+    return target && target !== 'invalid' && target.kind === 'series'
+      ? { order: target.id, handle: profile.handle, account: profile.id }
+      : null;
   });
 
 /** Unchanged pairs are already public. Their withdrawal must not block edits to other rows. */

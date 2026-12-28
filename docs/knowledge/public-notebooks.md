@@ -44,6 +44,9 @@ public profile. With every publication available, choose which address to send.
 Either choice still requires access to each publication. A withdrawal leaves a gap.
 Renaming, removing or duplicating the recommendation can break the latest link.
 Reusing its exact name makes the replacement available at the same address.
+Returning to the tab checks the recommendation again without replacing the
+open order. After a handle change, [forwarding](../accounts/identity.md#handles)
+lasts thirty days. Copy the latest link again for the new spelling.
 Two recommendations with the same label open their own fixed versions from the
 profile. A curator has no authority over the underlying publications.
 [Why offer two links?](../research/product-visits/livenotebook.md)

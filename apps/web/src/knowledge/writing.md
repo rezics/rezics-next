@@ -238,7 +238,8 @@ brackets remain prose. Hidden or unsupported material blocks the whole
 source, including previews of changed versions. Keep checklist conversion
 local to this [weekly account](../../../../docs/research/product-visits/weekchecks.md).
 
-**Plan next week** appears when a chosen memo has open tasks. The
+**Plan next week** appears when a chosen memo has open tasks. Finish or
+pause any open draft before starting a plan. The
 [planner](memo-week-planner.tsx) shows twelve at a time. Use the source
 date, first line, task number and parent to distinguish repeated wording.
 Select each task yourself, including open children of completed parents.

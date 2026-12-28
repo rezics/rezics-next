@@ -72,6 +72,7 @@ function showcase(
     | 'notebook'
     | 'gap'
     | 'reorder'
+    | 'retired'
     | 'ambiguous'
     | PublicationVisit
     | GuideVisit,
@@ -98,7 +99,7 @@ function showcase(
     links = publicationLinks(mode);
   let reads = 0;
   let nextOrder: typeof links | undefined;
-  if (mode === 'notebook' || mode === 'gap' || mode === 'reorder' || mode === 'ambiguous') {
+  if (mode === 'notebook' || mode === 'gap' || mode === 'reorder' || mode === 'ambiguous' || mode === 'retired') {
     const locale = getLocale();
     const requests = [researchReports[0]!, paper, researchReports[1]!].map(
       ({ documentId, revisionId, publicationId, sha256 }) => ({
@@ -109,6 +110,7 @@ function showcase(
       }),
     );
     links = [home, { label: 'River readings', url: 'https://rezics.com' + seriesHref(locale, requests)! }];
+    if (mode === 'retired') nextOrder = [home];
     if (mode === 'reorder')
       nextOrder = [
         home,
@@ -129,7 +131,15 @@ function showcase(
       if (request.headers.has('authorization')) return new Response(null, { status: 403 });
       const published = mode === 'ambiguous' ? [...links, { ...home, label: 'River readings' }] : links;
       const response = Response.json({
-        accounts: [{ id: 'story-viewer', state: 'active', handle: 'reader', links: published }],
+        accounts: [
+          {
+            id: 'story-viewer',
+            state: 'active',
+            handle: 'reader',
+            links: published,
+            ...(mode === 'retired' ? { handle: 'newreader', movedTo: 'newreader' } : {}),
+          },
+        ],
       });
       if (nextOrder) links = nextOrder;
       return response;
@@ -212,6 +222,15 @@ export const NotebookRevised: Story = {
 };
 export const NotebookAmbiguous: Story = {
   render: () => <PageStory visitor="Signed Out" path="/@reader" prepareFixture={() => showcase('ambiguous')} />,
+};
+export const NotebookRetired: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path="/knowledge/series?shelf=%40reader%2FRiver+readings"
+      prepareFixture={() => showcase('retired')}
+    />
+  ),
 };
 
 function publicationVisit(mode: PublicationVisit): Story {
