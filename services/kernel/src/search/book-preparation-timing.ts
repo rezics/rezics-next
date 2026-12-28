@@ -2,8 +2,7 @@ import type {
   NativePublicFilterPublicationCompletion,
   PublicFilterBindingFailure,
 } from '../semantic/public-filter-source-binding.ts';
-import type { PublicFilterConsumerUnavailable } from '../semantic/source-binding-port.ts';
-import type { PublicFilterConsumerRepair } from './public-filter-consumer-contract.ts';
+import type { PublicFilterConsumerRepair, PublicFilterConsumerUnavailable } from './public-filter-consumer-contract.ts';
 
 export type BookPreparationSpan =
   | 'publication'

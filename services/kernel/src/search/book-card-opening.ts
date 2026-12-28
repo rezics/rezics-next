@@ -3,12 +3,12 @@ import { withBoundedCommandConnection, withBoundedReadConnection } from '../data
 import { ProblemError } from '../http/problem-error.ts';
 import { readPublicFigureViews } from '../rating/public-figure-http.ts';
 import type { AccessClient } from '../request/access.ts';
-import type { BookCardPublication } from '../semantic/book-card-publication.ts';
 import type {
+  BookCardPublication,
   CopyWorkListPresentationDependencies,
   CopyWorkListPresentationResult,
   CopyWorkListPresentationVisit,
-} from '../semantic/copy-work-reader-port.ts';
+} from '../semantic/index.ts';
 import { openingBookTermMembership } from '../semantic/search-candidate-page.ts';
 import type { BookPageSummaries, SubjectSummary } from '../semantic/summaries.ts';
 import { createSemanticCopyWorkEvidencePort } from './composition.ts';

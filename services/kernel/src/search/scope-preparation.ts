@@ -9,7 +9,7 @@ import {
 } from '../semantic/identity-source-consumer-maintenance.ts';
 import { createFacetPopulationSource } from '../semantic/copy-work-application.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import type { PublicFilterSourceFactory } from '../semantic/public-filter-source-contract.ts';
+import type { PublicFilterSourceFactory } from '../semantic/index.ts';
 import {
   createIdentityScopedObservations,
   createNativeLibrarySourceCustody,

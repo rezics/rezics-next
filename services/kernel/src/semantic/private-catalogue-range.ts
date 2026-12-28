@@ -11,8 +11,7 @@ import { instrumentNativeCollectionWork, type NativeCollectionWork } from '../li
 import { LIBRARY_SUBJECT_PAGE_LIMIT } from '../library/contract/presentation.ts';
 import type { AccountActor, Access } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { holdsCurrentStatements } from '../search/current-leaf.ts';
-import type { FactClause } from '../search/disclosure/admission.ts';
+import { holdsCurrentStatements, type FactClause } from '../search/current-filter-plan.ts';
 import { hasVerifiedReleaseDigest } from './definition-release-read.ts';
 import { freeze } from './core/freeze.ts';
 import { statementSlotId } from './item.ts';

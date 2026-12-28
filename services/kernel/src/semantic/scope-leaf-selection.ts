@@ -1,6 +1,6 @@
 import { statementBytes } from '../database/statement-bytes.ts';
 /** Private Source selection and bounded native IO; not a matcher or permission resolver. */
-import type { IndexedStatement } from '../search/source.ts';
+import type { IndexedStatement } from '../search/index.ts';
 import { readNativeCalendarDate, readNativeSpoilerLevel } from '@rezics/filter';
 import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';

@@ -17,7 +17,7 @@ import {
   projectCollectionDirectoryPage,
 } from './collection-directory.ts';
 import type { DiscoveryOwnerMetadataSummary } from './discovery.ts';
-import type { PublicFilterSource } from '../semantic/index.ts';
+import type { PublicFilterConsumer, PublicFilterSource } from '../semantic/index.ts';
 import type { RealmSubjectPopulation } from '../content/feed-subject-scope.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeDiscoveryCursor, decodeSearchCursor, encodeDiscoveryCursor, encodeSearchCursor } from './cursor.ts';
@@ -158,7 +158,7 @@ export type BookRankWindowCursor = Readonly<{
 export type RankedBookWindow = Readonly<{
   hits: readonly DiscoveryEngineHit[];
   bookTerms: NonNullable<DiscoveryEngineResult['bookTerms']>;
-  consumer: import('../semantic/public-filter-source-contract.ts').PublicFilterConsumer;
+  consumer: PublicFilterConsumer;
   physicalTarget: string;
   incarnation: string;
   retain(consumed: number): BookRankWindowCursor;

@@ -1,12 +1,12 @@
 import { classifyUnavailability } from '../../access/unavailable.ts';
 import { ordinaryGuestCatalogue } from '../../access/anonymous-subject-read.ts';
 import { BOOK_TOPIC_PROPERTIES, BOOK_TOPIC_SAMPLE_SIZE } from '../../semantic/book-topics.ts';
-import type { CopyWorkListOpening, CopyWorkListPresentationResult } from '../../semantic/copy-work-reader-port.ts';
+import type { CopyWorkListOpening, CopyWorkListPresentationResult } from '../../semantic/index.ts';
 import { hasQueryAccounting, withBoundedReadOnlyTransaction } from '../../database/pool.ts';
 import { composedBookSummaries } from '../composed-book-reads.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { SearchFreshnessSchema } from '../search-context.ts';
-import { chooseLabel } from '../../semantic/language.ts';
+import { chooseLabel } from '@rezics/definitions';
 import { openBookListPresentationOnSummary, readListPresentationFacts } from '../../semantic/copy-work-application.ts';
 import { hasVerifiedReleaseDigest } from '../../semantic/definition-release-read.ts';
 import { compileKinds } from '../query.ts';
@@ -17,7 +17,7 @@ import {
   summaryAuthorization,
   type SubjectSummary,
 } from '../../semantic/summaries.ts';
-import { CoverSummarySchema, SubjectSummarySchema } from '../../semantic/http/summaries.ts';
+import { CoverSummarySchema, SubjectSummarySchema } from '../../semantic/contract/summaries.ts';
 import { activeRelease, boundedActiveRelease } from '../../semantic/definitions.ts';
 import { deadlineFor, withRequestDeadline } from '../../request/deadline.ts';
 import { ProblemError } from '../../http/problem-error.ts';

@@ -1,5 +1,5 @@
 import type { DiscoveryFilterDocument } from '@rezics/filter';
-import type { PublicFilterProjectionRecord } from '../semantic/public-filter-source-contract.ts';
+import type { PublicFilterProjectionRecord } from '../semantic/index.ts';
 import type { PublicCanonicalCaptureInput } from './public-filter-consumer-contract.ts';
 import { bookFilterPredicate } from './book-filter-predicate.ts';
 

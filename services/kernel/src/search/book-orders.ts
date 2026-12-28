@@ -2,7 +2,7 @@ import { isCalendarDate } from '@rezics/filter';
 import { isDeepStrictEqual } from 'node:util';
 import type { HostedChapterRelease, HostedChapterReleasePage } from '../content/index.ts';
 import { HOSTED_PAGE_LIMIT } from '../content/hosted-chapters-limits.ts';
-import type { BookLifecycle, FirstBookListing } from '../semantic/book-lifecycle.ts';
+import type { BookLifecycle, FirstBookListing } from '../semantic/index.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
 import type { PublicFigureView } from '../rating/public-figure-http.ts';
 import { routeOf } from '../route/route.ts';

@@ -5,7 +5,7 @@ import {
   DISCOVERY_BOOK_RANK_CUT_KEYS,
   DISCOVERY_BOOK_RANK_SCOPED_KEYS,
   type BookRankCopyCuts,
-} from '../semantic/source-binding-port.ts';
+} from '../semantic/contract/book-rank.ts';
 import type { PublicFilterProjectionMeaning } from '../semantic/index.ts';
 import type { DiscoveryTarget } from './account-discovery.ts';
 import { assertCompleteSearch } from './complete-search.ts';

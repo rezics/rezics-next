@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from 'pg';
+import type { BookRankCopyCuts, BookRankStableSeal } from './contract/book-rank.ts';
 import type { Access, AccessCheck, Actor, Resource } from '../access/index.ts';
 import type { AccountDiscoveryRepairObservation } from '../access/account-discovery-source.ts';
 import type {
@@ -51,30 +52,12 @@ export type SourceBindingRepairSettlementRequest = Readonly<{
   commitReceiverManifest?: true;
   retainedSourceTerminal?: RetainedSourceRepairTerminal;
 }>;
-export type BookRankCopyCuts = Readonly<{
-  original: Readonly<Record<string, unknown>>;
-  current: Readonly<Record<string, unknown>>;
-}>;
-export type BookRankStableSeal = Readonly<{
-  page: string;
-  transaction: string;
-  cut: BookRankCopyCuts['original'];
-  retention?: Readonly<{
-    /** Search-owned retention for this exact seal. Extend only the named Source FINAL. */
-    statement(final: string, values: readonly unknown[]): { text: string; values: unknown[] };
-    confirm(): void;
-  }>;
-}>;
 export {
   DISCOVERY_BOOK_RANK_CUT_KEYS,
+  DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS,
   DISCOVERY_BOOK_RANK_SCOPED_KEYS,
-  DISCOVERY_BOOK_RANK_CLAIM_KEYS,
-} from './public-filter-book-rank-claim.ts';
-/** Bounded native opening history in four authority rows and one retained definition. */
-export const DISCOVERY_BOOK_RANK_OPEN_HISTORY_KEYS = 5;
-/** The exact first-page retain, including its publication lock and reference keys. */
-export const DISCOVERY_BOOK_RANK_RETENTION_KEYS = 19;
-export type RankedBookPitOwner = Readonly<{ consumer: string; cut: BookRankCopyCuts['original'] }>;
+  type RankedBookPitOwner,
+} from './contract/book-rank.ts';
 /** Exact Source and Search bindings for adopting the original during PIT retention. */
 export type BookPitAdoptionBinding = Readonly<{
   source_consumer: string;

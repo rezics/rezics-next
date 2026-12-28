@@ -50,7 +50,7 @@ import { closeFencedBookLease, createPublicFilterCustody } from './public-filter
 import { createRatedSubjectSource } from './rated-source.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
 import { subjectConsumer } from './runner.ts';
-import type { PublicFilterConsumer } from '../semantic/public-filter-source-contract.ts';
+import type { PublicFilterConsumer, PublicFilterProjectionMeaning } from '../semantic/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { createPublicSuggestionOperations, type PublicSuggestionOperations } from './public-suggestion.ts';
 import { createPublicFilterConsumerOperations, finishPublicFilterPit } from './public-filter-consumer.ts';
@@ -214,7 +214,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
     plan: DiscoveryConsumerCaptureInput,
     registry: DiscoveryRegistry,
     scope: DiscoveryTarget,
-    meaning: import('../semantic/public-filter-source-contract.ts').PublicFilterProjectionMeaning,
+    meaning: PublicFilterProjectionMeaning,
     context: PublicFilterConsumerContext,
     pinnedBootstrap?: string,
   ): Promise<
