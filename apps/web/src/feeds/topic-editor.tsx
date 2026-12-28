@@ -131,7 +131,7 @@ function InterestForm({ choices, close }: { choices: Interest[] | undefined; clo
       className="max-h-[90dvh] gap-4 overflow-y-auto sm:max-w-lg"
       showCloseButton={!busy}
     >
-      <div className="flex min-w-0 items-baseline justify-between gap-2 pe-8">
+      <div className="ui-overlay-heading flex min-w-0 items-baseline justify-between gap-2">
         <DialogTitle className="min-w-0 text-balance">{m.feeds_topic_add()}</DialogTitle>
         <output className="shrink-0 text-sm tabular-nums text-muted-foreground">{draft.length} / 16</output>
       </div>

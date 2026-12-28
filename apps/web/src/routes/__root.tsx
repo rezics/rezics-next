@@ -3,6 +3,7 @@ import { CurrentReadingHead, CurrentReadingOutlet } from '../shell/current-readi
 import { NavigationLoadingFeedback } from '../shell/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
+import { LocaleProvider } from '@rezics/ui/locale';
 import { createRootRouteWithContext, isNotFound, Scripts, useRouter, useRouterState } from '@tanstack/react-router';
 import type { BuyerHistoryVisit } from '../checkout/buyer-history-visit';
 import type { QueryClient } from '@tanstack/react-query';
@@ -247,7 +248,9 @@ export function Root({ children }: { children: ReactNode }) {
           </Button>
         </div>
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: clientLoadRecovery }} />
-        <ApplicationShell>{platformClosed ? <ClosedPage /> : children}</ApplicationShell>
+        <LocaleProvider locale={locale}>
+          <ApplicationShell>{platformClosed ? <ClosedPage /> : children}</ApplicationShell>
+        </LocaleProvider>
         <Scripts />
       </body>
     </html>

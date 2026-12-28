@@ -27,6 +27,7 @@ import {
   SheetTrigger,
 } from '@rezics/ui/shadcn/sheet';
 import { waitForFocus } from '../test/focus.ts';
+import { closeLabel } from './close-label';
 import { dismissed, settled, withSurface } from '../stories/support.tsx';
 
 const meta = {
@@ -107,12 +108,12 @@ export const Sides: Story = {
 
 export const Bottom: Story = {
   render: () => <Filters side="bottom" />,
-  async play({ canvasElement }) {
+  async play({ canvasElement, globals }) {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Filters' }));
     const sheet = await settled(await screen.findByRole('dialog'));
     await expect(sheet).toHaveAttribute('data-side', 'bottom');
     await expectWithinViewport(sheet);
-    await userEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: closeLabel(globals.locale) }));
     await dismissed('dialog');
   },
 };
@@ -149,7 +150,7 @@ export const LongCJKContent: Story = {
   async play({ canvasElement }) {
     await userEvent.click(within(canvasElement).getByRole('button', { name: '作品详情' }));
     const sheet = await settled(await screen.findByRole('dialog', { name: /死神永生/ }));
-    await expect(within(sheet).queryByRole('button', { name: 'Close' })).toBeNull();
+    await expect(sheet.querySelector(':scope > [data-slot="sheet-close"]')).toBeNull();
     await userEvent.click(within(sheet).getByRole('button', { name: '关闭' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   },
@@ -198,7 +199,7 @@ const LongSheetForm = () => (
 
 export const LongFormScroll: Story = {
   render: () => <LongSheetForm />,
-  async play({ canvasElement }) {
+  async play({ canvasElement, globals }) {
     await userEvent.click(within(canvasElement).getByRole('button', { name: 'Edit filters' }));
     const sheet = await settled(await screen.findByRole('dialog', { name: 'Edit collection filters' }));
     expect(sheet).toHaveAttribute('id', 'sheet-filter-dialog');
@@ -208,7 +209,7 @@ export const LongFormScroll: Story = {
     await expectWithinViewport(sheet);
 
     const lastField = within(sheet).getByLabelText('Summary');
-    const close = within(sheet).getByRole('button', { name: 'Close' });
+    const close = within(sheet).getByRole('button', { name: closeLabel(globals.locale) });
     const footer = within(sheet).getByTestId('sheet-filter-footer');
     expect(getComputedStyle(footer).flexShrink).toBe('0');
     expectReachableIn(sheet, lastField);

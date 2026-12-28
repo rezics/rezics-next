@@ -3,6 +3,7 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { cn } from "cn"
 
 import { Button } from "@rezics/ui/shadcn/button"
+import { CloseLabel } from "../components/close-label"
 import { XIcon } from "lucide-react"
 
 function Sheet({ ...props }: SheetPrimitive.Root.Props) {
@@ -63,14 +64,14 @@ function SheetContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-4 right-4"
+                className="ui-touch-target ui-overlay-dismiss"
                 size="icon-sm"
               />
             }
           >
             <XIcon
             />
-            <span className="sr-only">Close</span>
+            <span className="sr-only"><CloseLabel /></span>
           </SheetPrimitive.Close>
         )}
       </SheetPrimitive.Popup>
