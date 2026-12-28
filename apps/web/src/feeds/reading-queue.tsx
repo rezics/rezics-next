@@ -65,7 +65,8 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     // Native cursors keep a slot per subscription even if its author disappears.
     // Starred uses a single sequence across the currently available writers.
     const writers = filter === 'starred' ? scoped.filter((id) => available.has(id)) : scoped;
-    const title = applied?.titleWords ? matchTitle(applied.phrase) : undefined;
+    const title = applied?.titleWords && applied.phrase ? matchTitle(applied.phrase) : undefined;
+    const phrase = !title && applied?.phrase;
     const page = await issueQueue(
       options.data.subject,
       writers,
@@ -80,9 +81,9 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
             ...options.data,
             accountId,
             selection,
-            ...(applied && {
-              search: title ? { titleOnly: true as const } : { phrase: applied.phrase, places: places.current },
-            }),
+            ...(phrase
+              ? { search: { phrase, places: places.current } }
+              : (title || filter === 'changed') && { search: { titleOnly: true as const } }),
           },
         });
         if (!title || !result || result === 'expired') return result;
@@ -97,7 +98,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
   const result = page === 'expired' ? undefined : page;
   const unavailable = scoped.filter((id) => !handles.has(id) || result?.unavailable.includes(id));
   const authorName = (id: string) => handles.get(id) ?? shortenIdentifier(id, ids);
-  const noSources = !!search && unavailable.length === scoped.length;
+  const noSources = (!!search || filter === 'changed') && unavailable.length === scoped.length;
   const expired =
     page === 'expired' ||
     (!!result?.next && (result.next === position.cursor || position.trail.prior.includes(result.next)));
@@ -147,7 +148,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           className={choiceGroupClass}
           value={[filter]}
           onValueChange={([value]) => {
-            if (value === 'all' || value === 'read' || value === 'unread' || value === 'starred')
+            if (value === 'all' || value === 'read' || value === 'changed' || value === 'unread' || value === 'starred')
               move({ ...queue, filter: value, position: firstPosition() });
           }}
         >
@@ -159,6 +160,9 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           </ToggleGroupItem>
           <ToggleGroupItem value="read" className={choiceItemClass}>
             {m.feeds_queue_read()}
+          </ToggleGroupItem>
+          <ToggleGroupItem value="changed" className={choiceItemClass}>
+            {m.feeds_changedissue_filter()}
           </ToggleGroupItem>
           <ToggleGroupItem value="starred" className={choiceItemClass}>
             {m.feeds_queue_starred()}
@@ -179,6 +183,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
         ids={ids}
         authorName={authorName}
         applied={applied}
+        reviewing={filter === 'changed'}
         submit={(query) => {
           if (
             query.phrase !== applied?.phrase ||
@@ -198,7 +203,11 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
         }}
       />
       <p className="my-2 text-sm text-muted-foreground">
-        {filter === 'starred' ? m.feeds_queue_star_device() : m.feeds_queue_device()}
+        {filter === 'changed'
+          ? m.feeds_changedissue_scope()
+          : filter === 'starred'
+            ? m.feeds_queue_star_device()
+            : m.feeds_queue_device()}
       </p>
       {query.isPaused ? (
         <p role="status">{m.feeds_issuefind_offline()}</p>
@@ -238,15 +247,17 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
               <p role="status" className="py-3" tabIndex={-1} data-history-return-heading>
                 {result.next
                   ? m.feeds_queue_continue()
-                  : search
-                    ? m.feeds_queue_no_match()
-                    : filter === 'all' || position.cursor || unavailable.length
-                      ? m.feeds_queue_end()
-                      : filter === 'starred'
-                        ? m.feeds_queue_no_stars()
-                        : filter === 'read'
-                          ? m.feeds_queue_no_read()
-                          : m.feeds_queue_no_unread()}
+                  : filter === 'changed'
+                    ? m.feeds_changedissue_empty()
+                    : search
+                      ? m.feeds_queue_no_match()
+                      : filter === 'all' || position.cursor || unavailable.length
+                        ? m.feeds_queue_end()
+                        : filter === 'starred'
+                          ? m.feeds_queue_no_stars()
+                          : filter === 'read'
+                            ? m.feeds_queue_no_read()
+                            : m.feeds_queue_no_unread()}
               </p>
             )}
             {result.rows.length > 0 && (
@@ -255,7 +266,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
                 search={applied}
                 rememberPlace={rememberPlace}
                 retryPage={retryPage}
-                review={filter === 'unread'}
+                filter={filter}
                 rows={result.rows}
                 handles={handles}
                 open={open}
