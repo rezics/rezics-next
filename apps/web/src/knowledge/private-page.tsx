@@ -2222,6 +2222,7 @@ function PrivateKnowledgeEditor({
               subjectIds={subjectIds}
               retire={retire}
               lastMemoId={lastMemoId}
+              draft={documentDraft.body}
               disabled={editorPending}
               insert={appendMemo}
             />
