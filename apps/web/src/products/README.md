@@ -65,6 +65,8 @@ Match the file to the task. The [second download](../../../../docs/research/prod
 can have a number before the extension. Check which copy you chose in
 the receiving tool.
 
+- For `rezics-unfinished-page.json`, open **New private note** in the same account.
+  Choose **Open draft file** while the editor is blank and review it before continuing.
 - For a memo progress record, open the original file first.
 - Choose **Import a Bangumi collection** for works. For episode marks,
   select the season in **Progress** and open **Compare episode marks**.

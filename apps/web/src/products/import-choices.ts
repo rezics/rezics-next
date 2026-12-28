@@ -1,6 +1,7 @@
 import { storyTaskNames } from '../features/catalogue/subject-comparison/story-names';
 import { planCopy } from '../library/reading-plan';
 import { workingLabels } from '../knowledge/research/working-labels';
+import { pageFileCopy, pageFilename } from '../knowledge/first-page-file-copy';
 import { tableFileActions } from '../knowledge/table/file-actions';
 import { listImportFormats } from '../library/personal-list-import/formats';
 import { m } from '../paraglide/messages.js';
@@ -47,6 +48,16 @@ function sources(locale: Locale, guest: boolean): ImportChoice[] {
       name: notes + ' · ' + m.knowledge_memo_new({}, o),
       format: 'MD, TXT, JSON',
       terms: 'Markdown text Notes memos REZICS browser-notes.json browser-note.txt browser-notes.txt',
+    },
+    {
+      id: 'unfinished-page',
+      name: notes + ' · ' + pageFileCopy[locale].open,
+      path: '/knowledge/new',
+      search: { destination: 'notebook' },
+      next: m.knowledge_private_create_kind({}, o) + ' → ' + pageFileCopy[locale].open,
+      privateAction: true,
+      format: 'JSON',
+      terms: pageFilename + ' unfinished page private draft',
     },
     {
       id: 'template',

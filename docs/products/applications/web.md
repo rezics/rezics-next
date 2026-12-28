@@ -66,6 +66,11 @@ in TXT format before saving it as one private memo. For a folder of Markdown
 pages, choose a notebook under **Your notebooks** first. Open
 [Cite](../knowledge/cite.md) for CSL-JSON or RIS.
 
+For a draft you saved before choosing a notebook, enter the download name,
+such as `rezics-unfinished-page (2).json`. Choose **Open draft file** on a
+blank private note in the same account, then select that copy and check its
+title, date and links.
+
 The receiving tool asks for the file. A lock means you need to sign in.
 Some accounts can read a list or notebook without permission to import into it.
 Keep the original until you have opened the result and checked what came across.

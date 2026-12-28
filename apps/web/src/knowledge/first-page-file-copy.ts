@@ -1,5 +1,7 @@
 import type { Locale } from '../paraglide/runtime.js';
 
+export const pageFilename = 'rezics-unfinished-page.json';
+
 const en = {
   open: 'Open draft file',
   keep: 'Keep draft file',

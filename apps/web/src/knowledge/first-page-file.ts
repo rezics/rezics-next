@@ -15,7 +15,6 @@ import { admitReferenceManifest, componentReferenceId, type ReferenceDraft } fro
 
 export type PageWriting = Pick<KnowledgePrivateHead, 'title' | 'language' | 'licence' | 'subjectIds'> & ReferenceDraft;
 const format = 'rezics-unfinished-page-v1';
-export const pageFilename = 'rezics-unfinished-page.json';
 const fields = ['format', 'accountId', 'createdAt', 'title', 'language', 'licence', 'subjectIds', 'references', 'body'];
 const line = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.length <= max && !/[\u0000\r\n]/u.test(value);

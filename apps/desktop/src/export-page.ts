@@ -333,6 +333,9 @@ export function exportOnPage(webOrigin: string, page: string, filename: string, 
     );
   }
   if (path === '/knowledge' || path === '/knowledge/new') {
+    if (filename === 'rezics-unfinished-page.json') {
+      return path === '/knowledge/new' && url.search === '?destination=notebook' && fits(2048);
+    }
     if (
       url.search &&
       (path !== '/knowledge' || !['?view=journal', '?view=templates', '?view=tasks'].includes(url.search))

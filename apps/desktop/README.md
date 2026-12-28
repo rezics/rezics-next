@@ -180,6 +180,9 @@ their producer’s filename, media type and page. Web decides which records to i
 - Notes [import progress](../web/src/knowledge/memo-import-progress.tsx), text copies and
   [numbered parts](../web/src/knowledge/memo-export-panel.tsx), a [private writing draft](../web/src/knowledge/draft-recovery.tsx)
   on its notebook page and a [research comparison](../web/src/knowledge/research/working-file.ts).
+  The [unfinished first page](../web/src/knowledge/first-page-recovery.tsx) uses
+  `rezics-unfinished-page.json` up to 2 MiB only at `/knowledge/new?destination=notebook`.
+  Reopen the file through Notes under the same account.
 - [Chapter backups](../web/src/studio/chapter-checkpoint-view.tsx) and [text for review](../web/src/studio/manuscript-return-view.tsx)
   inside a Studio book. For a [manuscript](../web/src/studio/manuscript-contract.md#export-a-private-manuscript)
   allow up to 32 MiB of text at the opened Book or its drafts. Studio suggests

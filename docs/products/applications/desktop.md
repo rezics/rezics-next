@@ -135,6 +135,10 @@ leaving the page. If you cancel, request the file again.
   Keep each numbered memo part. An import progress file records choices and needs
   the original input. Save unfinished notebook writing and a Research comparison
   from their own editors. These files may include private words and references.
+  Before choosing a notebook, use **Keep draft file** on a new private note.
+  Review the text and links, then download the file to a private folder.
+  In **Products → Imports**, search for `rezics-unfinished-page.json`.
+  Open a blank page under the same account and choose **Open draft file**.
   For [selected notebook pages](../personal/knowledge.md#take-selected-notebook-pages-with-you),
   choose **View Markdown**. Desktop blocks **Download ZIP**. On each page, choose
   **Select all text**. Copy it into a private UTF-8 file at the path shown so links

@@ -162,6 +162,7 @@ test('limits reviewed files to their issuing page, format and known byte budget'
     ['reading-2028-02-29.ics', chapter + '#collection-member-' + blobId, 256, chapter + '?view=context'],
     ['reading-agenda.ics', '/realms/by-address/readers-realm?view=about', 256, '/realms/' + exportId + '/manage'],
     ['rezics-citations.md', '/knowledge/research', 128, '/cite'],
+    ['rezics-unfinished-page.json', '/knowledge/new?destination=notebook', 2048, '/knowledge/new'],
     [`collection-${exportId}.md`, guide + '?layout=grid', 2048, '/collections/' + blobId],
     ['Studio-manuscript-selection-00000072.txt', drafts, 32768, '/studio?books=1'],
     ['Studio-manuscript-2-4-00000072.txt', book, 32768, book + '&ownerEpoch=2'],
