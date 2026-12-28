@@ -740,8 +740,22 @@ export const routes: FakeRoute[] = [
     path: '/v1/subjects/previews',
     story: ({ request }) => {
       const query = new URL(request.url).searchParams;
-      if (!gameVisit || query.get('ids') !== game.id) return;
+      if (!gameVisit) return;
+      const ids = query.get('ids')?.split(',');
       const selected = query.get('artworkStatement');
+      if (!ids?.length || !ids.every(isGameShowcase)) return;
+      if (ids.length !== 1 || ids[0] !== game.id) {
+        if (selected) return;
+        return {
+          status: 200,
+          previews: ids.map((original) => ({
+            original,
+            summary: gameSummary(original, language(request)),
+            artwork: [],
+            typeLabel: '',
+          })),
+        };
+      }
       if (selected && scenario === 'gallery-correction' && !failures.has('preview')) {
         failures.add('preview');
         return { status: 503, code: 'dependency_unavailable' };

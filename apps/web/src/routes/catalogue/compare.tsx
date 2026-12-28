@@ -7,7 +7,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 
 export const Route = createFileRoute('/catalogue/compare')({
   // Keep the anonymous reader mounted as it commits an admitted pair. A scope change still retires it.
-  staticData: { publicCache: false, readingWindowSearch: /^(left|right|view|needs)$/ },
+  staticData: { publicCache: false, readingWindowSearch: /^(left|right|view|needs|story)$/ },
   staleTime: 0,
   gcTime: 0,
   validateSearch: (input: Record<string, unknown>) => comparisonSearch(input) ?? { left: '', right: '' },

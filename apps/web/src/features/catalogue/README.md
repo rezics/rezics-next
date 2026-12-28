@@ -141,6 +141,13 @@ view (`shared`, `different` or `single`). A Realm reading supplies no public sha
 it inline and reject scoped, duplicate or unexpected parameters on the Global route. Picker text,
 evidence, viewer details and results stay out of this address. **Copy link** includes the selected view.
 
+### Comparing stories
+
+[Find a story for me and Routes and endings](subject-comparison/endings/README.md) start with
+`story=find` or `story=routes`. Both accept the public Subject IDs above. Omit the ordinary fact view
+and requirements on these visits. Reader-supplied guides, preferences, checklists and disclosure
+choices stay out of the address and the public comparison export.
+
 ### Choosing editions and software
 
 An edition shopper needs the right binding **and** the right translator. The differences filter

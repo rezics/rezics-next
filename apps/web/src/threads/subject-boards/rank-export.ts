@@ -1,6 +1,15 @@
-import { isSubjectBoard, type SubjectBoard } from '@rezics/document';
+import { boardItemLimit, isSubjectBoard, type SubjectBoard } from '@rezics/document';
 import { boardFile, boardFileLimit } from './rank-file';
 import { readSavedBoard } from './rank-storage';
+import { emptyBoard } from './layout-model';
+
+/** A reader can choose a new pool without endorsing a placement or sharing the source of the selection. */
+export function unplacedRankFile(subjects: readonly string[]) {
+  if (!subjects.length || subjects.length > boardItemLimit || new Set(subjects).size !== subjects.length) return;
+  const board = emptyBoard('ranking');
+  board.items = subjects.map((subjectId) => ({ key: crypto.randomUUID(), subjectId, cell: -1 }));
+  if (isSubjectBoard(board)) return boardFile(board, false);
+}
 
 export type RankSelection = Readonly<{ id: string; version: string; format: 'editable' | 'template' }>;
 type RankSnapshot = Readonly<{ id: string; version: string; board: SubjectBoard }>;

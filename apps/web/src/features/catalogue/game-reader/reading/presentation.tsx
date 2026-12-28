@@ -12,6 +12,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../
 import { ChevronRight } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../../paraglide/messages.js';
+import type { Locale } from '../../../../paraglide/runtime.js';
 import { OverviewTitle } from '../../../pages/overview-section';
 import { FactRow, FactValue } from '../../../pages/fact-rows';
 import type { WorkReadingLink } from '../../work-reading-port';
@@ -19,6 +20,9 @@ import { WorkPublication } from '../../../pages/work-publication';
 import { spoilerLevel } from '../../../pages/shared';
 import type { GameReaderField, GameReaderReady } from '../model';
 import { GameFactValue } from './evidence';
+import { candidateContext } from '../../candidate-context';
+import { comparisonHref } from '../../subject-comparison/address';
+import { storyTaskNames } from '../../subject-comparison/story-names';
 
 export type GameDestinations = {
   contents?: string | undefined;
@@ -235,6 +239,11 @@ export function GameSidebar(props: PreviewProps) {
     'schema:datePublished',
   ]).filter((field) => field.label.text);
   const links = [
+    [
+      props.page.public.subject.context === candidateContext &&
+        comparisonHref(locale, { story: 'routes', left: props.page.public.subject.id }),
+      storyTaskNames[locale as Locale].routes,
+    ],
     [destinations?.requirements, m.subject_requirements({}, o)],
     [props.page.public.subject.type !== 'wd:Q689445' && destinations?.editions, m.subject_releases({}, o)],
     [destinations?.credits, m.subject_credits({}, o)],
