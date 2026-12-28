@@ -38,7 +38,6 @@ import { reviewedCitations } from './citations';
 import { EvidenceReport } from './report';
 import { researchDraft, researchTextLimits } from './draft';
 import { ReplacementReview, confirmReplacement, type Replacement } from './replacement';
-import { replacementLabels } from './replacement-labels';
 import { WorkingCopy } from './working-copy';
 import { workingLabels } from './working-labels';
 import type { WorkingComparison } from './working-file';
@@ -117,6 +116,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const [review, setReview] = useState<{ versions: VersionCheck[]; checkedAt: string } | null>(null);
 
   const [replacement, setReplacement] = useState<Replacement | null>(null);
+  const [failedSwitch, setFailedSwitch] = useState<number>();
   const [opening, setOpening] = useState(0);
   const [tracing, setTracing] = useState(false);
   const [selection, setSelection] = useState<string[] | null>(null);
@@ -184,6 +184,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   }, [initial]);
 
   function change(next: Source[]) {
+    setFailedSwitch(undefined);
     setSources(next);
     setReview(null);
     setNotice('');
@@ -383,15 +384,14 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       setSelection(
         paths.filter((path) => path !== sourceHref(sources[index]!.request) && path !== sourceHref(fresh.request)),
       );
-      target.current = '[data-source="' + (index + 1) + '"]';
     } else {
       // The refused publication may also be cited by an active source.
       setSources(sources.map(pendingSource));
       if (!(await refreshComparison())) return;
       setSelection([]);
-      setNotice(replacementLabels[locale].failed);
-      target.current = '[data-notice]';
+      setFailedSwitch(index);
     }
+    target.current = '[data-source="' + (index + 1) + '"]';
     setBusy(false);
   }
 
@@ -560,6 +560,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
                 onRemove={() => remove(i)}
                 onRetry={() => void check(sources, i)}
                 onAdd={!full ? add : undefined}
+                failedSwitch={failedSwitch === i}
                 onSwitch={(trigger, restore) => compareVersion(i, trigger, restore)}
                 onSelect={(block) => select(i, block)}
                 onComment={(comment) => update(i, { ...source, comment })}

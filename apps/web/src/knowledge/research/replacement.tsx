@@ -74,7 +74,7 @@ function Reading({
         .join(' … ');
   const finding = row.finding ?? row.previousFinding;
   return (
-    <section className="min-w-0 space-y-2 border-t border-border pt-3 text-sm [overflow-wrap:anywhere]">
+    <section className="min-w-0 space-y-1 border-t border-border pt-2 text-sm [overflow-wrap:anywhere] md:space-y-2 md:pt-3">
       <h3 className="font-semibold">{heading}</h3>
       {document ? (
         <a className={knowledgeActionLink} href={sourceHref(request)} rel="noreferrer" target="_blank">
@@ -158,6 +158,7 @@ export function ReplacementReview({
   const whole =
     choice && !choice.restore && original?.request.citation?.blockId && !choice.target.request.citation?.blockId;
   function cancel() {
+    if (preview?.failure) trigger.current = null;
     close(preview?.failure ? 'refused' : null);
   }
   return (
@@ -177,8 +178,8 @@ export function ReplacementReview({
       className="md:max-w-3xl"
     >
       {choice && original && (
-        <div className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2 md:gap-6">
+        <div className="space-y-2 md:space-y-4">
+          <div className="grid gap-2 md:grid-cols-2 md:gap-6">
             <Reading row={original} heading={labels.active} peers={peers} writable={writable} />
             {preview ? (
               <Reading
