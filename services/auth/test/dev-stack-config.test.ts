@@ -351,7 +351,9 @@ test('identity remaining reads only the local stack database', async () => {
   );
 });
 
-test('persona retries open mixed Search and POST facets alongside anonymous GET groups only', async () => {
+const fixtureRequiresGrant = (group: string) => group === 'community_poll_directory';
+
+test('persona retries open mixed Search and POST facets alongside openable anonymous GET groups only', async () => {
   const route = (method: string, group: string, security = [{}]) => ({
     method,
     hooks: { detail: { 'x-exposure': `gate:${group}`, security } },
@@ -359,6 +361,7 @@ test('persona retries open mixed Search and POST facets alongside anonymous GET 
   const routes = [
     route('GET', 'subjects'),
     route('GET', 'search'),
+    route('GET', 'community_poll_directory', [{ bearerAuth: [] }, {}]),
     route('POST', 'search_advanced'),
     route('POST', 'write_gate'),
     route('GET', 'private_gate', [{ bearerAuth: [] }]),
@@ -369,8 +372,8 @@ test('persona retries open mixed Search and POST facets alongside anonymous GET 
     attempts.push(key);
     receipts.set(key, group);
   };
-  await openLocalShowcase(routes, open);
-  await openLocalShowcase(routes, open);
+  await openLocalShowcase(routes, open, fixtureRequiresGrant);
+  await openLocalShowcase(routes, open, fixtureRequiresGrant);
   expect([...receipts.values()]).toEqual(['search', 'search_advanced', 'personal_library', 'subjects']);
   expect(attempts.slice(4)).toEqual(attempts.slice(0, 4));
 });
@@ -381,7 +384,7 @@ test('the Importer catalogue walk only opens the gate for source statistic write
     hooks: { detail: { 'x-exposure': `gate:${group}`, security: [{}] } },
   }));
   const openings: string[] = [];
-  await openLocalShowcase(routes, async ({ group }) => openings.push(group), true);
+  await openLocalShowcase(routes, async ({ group }) => openings.push(group), fixtureRequiresGrant, true);
   expect(openings).toEqual(['personal_library']);
 });
 
@@ -390,17 +393,21 @@ test('the first-public Web fixture opens only anonymous curated Collections', as
     (group) => ({ method: 'GET', hooks: { detail: { 'x-exposure': `gate:${group}`, security: [{}] } } }),
   );
   const openings: { group: string; key: string }[] = [];
-  await openLocalShowcase(routes, async (opening) => openings.push(opening), 'first-public-web');
+  await openLocalShowcase(routes, async (opening) => openings.push(opening), fixtureRequiresGrant, 'first-public-web');
   expect(openings).toEqual([{ group: 'collections', key: 'local-public-read:collections' }]);
 });
 
 test('a failed native opening stops persona setup and names the group, cause and retry', async () => {
   const attempted: string[] = [];
   await expect(
-    openLocalShowcase([], async ({ group }) => {
-      attempted.push(group);
-      throw new Error('Exposure command denied');
-    }),
+    openLocalShowcase(
+      [],
+      async ({ group }) => {
+        attempted.push(group);
+        throw new Error('Exposure command denied');
+      },
+      fixtureRequiresGrant,
+    ),
   ).rejects.toThrow(
     'Local showcase opening search failed: Exposure command denied. ' +
       'Resolve the native command failure, then rerun task dev:persona (or task seed:dev).',
