@@ -64,7 +64,7 @@ export function draft(value: Clipping): SavedClip {
 
 export function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('rezics-clips', 3);
+    const request = indexedDB.open('rezics-clips', 4);
     request.onupgradeneeded = ({ oldVersion }) => {
       const db = request.result;
       const clips = db.objectStoreNames.contains('clips')
@@ -76,7 +76,8 @@ export function database() {
         db.createObjectStore('sets', { keyPath: 'key' });
       }
       // Only queued clips contribute keys. Advancing through a copy preserves its place in the list.
-      clips.createIndex('later', ['reading.added', 'id']);
+      if (oldVersion < 3) clips.createIndex('later', ['reading.added', 'id']);
+      db.createObjectStore('selections', { keyPath: 'key' });
     };
     let blocked = false;
     request.onblocked = () => {
@@ -91,8 +92,8 @@ export function database() {
   });
 }
 
-async function transaction<T>(
-  name: 'clips' | 'sets' | ['clips', 'sets'],
+export async function transaction<T>(
+  name: 'clips' | 'sets' | 'selections' | ['clips', 'sets'] | ['selections', 'clips'],
   mode: IDBTransactionMode,
   work: (store: IDBObjectStore, done: (value: T) => void, fail: (message: string | Error) => void) => void,
 ) {

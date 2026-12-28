@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowDown, ArrowLeft, ArrowUp, Undo2, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Bookmark, Undo2, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Check } from '../controls';
 import { hasQueryOrFragment } from './clip-export';
 import { ExportPreview } from './export';
 import { currentMark, readingNote, sourceLink, type PickedHighlight, type SourceChoice } from './reading-note';
 import type { SavedClip } from './saved';
+import { SaveSelection } from './saved-selections';
 import { useCapture } from './services';
 
 function MoveButtons({
@@ -43,11 +44,13 @@ function MoveButtons({
 }
 
 export function HighlightReview({
+  origin,
   picks,
   change,
   back,
   webOrigin,
 }: {
+  origin: string;
   picks: PickedHighlight[];
   change: (picks: PickedHighlight[]) => void;
   back: () => void;
@@ -60,6 +63,9 @@ export function HighlightReview({
   const [undo, setUndo] = useState(new Map<string, PickedHighlight[]>());
   const [movement, announce] = useState('');
   const [error, fail] = useState(false);
+  const [saving, save] = useState(false);
+  const [notice, tell] = useState(origin ? 'Opened “' + origin + '” with sharing choices reset.' : '');
+  const saveButton = useRef<HTMLButtonElement>(null);
   const output = useRef<HTMLDivElement>(null);
   const problem = useRef<HTMLParagraphElement>(null);
   const rows = useRef<HTMLOListElement>(null);
@@ -167,6 +173,19 @@ export function HighlightReview({
     }
   }
 
+  if (saving)
+    return (
+      <SaveSelection
+        picks={[...groups.values()].flat()}
+        close={(name) => {
+          save(false);
+          if (name) tell('Saved “' + name + '” in Highlights → Saved selections.');
+          void verify(new AbortController().signal);
+          requestAnimationFrame(() => saveButton.current?.focus());
+        }}
+      />
+    );
+
   return (
     <section className="stack clip-review">
       <div className="clip-status row justify-between">
@@ -187,13 +206,31 @@ export function HighlightReview({
           </Button>
         )}
       </div>
-      <div>
-        <h1>Reading note</h1>
-        <p>
-          {picks.length} {picks.length === 1 ? 'highlight' : 'highlights'} · {ids.length}{' '}
-          {ids.length === 1 ? 'source' : 'sources'}
-        </p>
+      <div className="row justify-between">
+        <div>
+          <h1>Reading note</h1>
+          <p>
+            {picks.length} {picks.length === 1 ? 'highlight' : 'highlights'} · {ids.length}{' '}
+            {ids.length === 1 ? 'source' : 'sources'}
+          </p>
+        </div>
+        {sources && !error && (
+          <Button
+            ref={saveButton}
+            className="ui-control-sm"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              tell('');
+              save(true);
+              window.scrollTo(0, 0);
+            }}
+          >
+            <Bookmark aria-hidden /> Save selection
+          </Button>
+        )}
       </div>
+      {notice && <p role="status">{notice}</p>}
       <p>
         Each excerpt includes its position and access date. Check the words for private links. Returning to Highlights
         resets sharing choices.

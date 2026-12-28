@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react';
 import type { ClipTemplate } from '@rezics/web-clipper';
+import { listSelections, saveSelection, reopenSelection, forgetSelection } from './kept-highlights';
 import { transferLibrary } from './backup-store';
 import { locate, pickField, readPage } from './browser';
 import { choices, listDiscussions, search } from './lookup';
@@ -16,6 +17,10 @@ const browser = {
   listClips,
   scanClips,
   readSelection,
+  listSelections,
+  saveSelection,
+  reopenSelection,
+  forgetSelection,
   listSets,
   writeSet,
   updateClip,
