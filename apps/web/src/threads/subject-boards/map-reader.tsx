@@ -11,7 +11,7 @@ import { postExplorationId, useExploration } from '../../atlas/progress';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { CopyDiscussionLink } from '../copy-discussion-link';
-import { MapCanvas, MapSymbol, type MapViewport } from './map-canvas';
+import { MapCanvas, MapSymbol } from './map-canvas';
 import {
   initialMapView,
   linkedMapView,
@@ -22,6 +22,7 @@ import {
   visibleMarkers,
   type MapSource,
   type MapView,
+  type MapViewport,
 } from './map-reading';
 import { Preview } from './preview';
 import { usePreviews } from './preview-scope';
