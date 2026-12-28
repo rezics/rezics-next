@@ -40,6 +40,12 @@ export function parallelFixture(
     );
     const body = structuredClone(linked.body);
     const blocks = body.doc.content!;
+    if (scenario === 'OwnerTabs') {
+      blocks[2]!.content = [
+        { type: 'text', marks: [{ type: 'bold' }], text: 'South pier:' },
+        { type: 'text', text: ' open at seven by the stairs.' },
+      ];
+    }
     blocks.splice(4, 0, blocks.pop()!);
     first = { ...plain, body, references: linked.references };
   }
