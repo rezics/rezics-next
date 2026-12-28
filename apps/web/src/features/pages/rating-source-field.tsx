@@ -6,7 +6,7 @@ import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { findJoinedRealm } from '../../community/joined-realm-actions';
 import { JoinedRealmLookup } from '../../community/joined-realm-lookup';
 import { m } from '../../paraglide/messages.js';
-import { preparedReviewReader } from '../../subject/write-review-lifetime';
+import { preparedReviewReader } from '../../subject/review-reader';
 import { ReviewPageControls, useReviewPage } from '../../threads/review-page';
 import { readReviewRatingChoices } from '../../threads/review-vote-read';
 

@@ -131,7 +131,7 @@ const restoreDomGlobals = installReactGlobals(window, {
 
 const { createRoot } = await import('react-dom/client');
 const { sessionQuery } = await import('../src/session/query');
-const { fingerprintReviewCsrf } = await import('../src/subject/write-review-lifetime');
+const { fingerprintReviewCsrf } = await import('../src/subject/review-reader');
 const { ReviewPlaceChooser } = await import('../src/subject/write-review');
 const { GLOBAL } = await import('../src/features/pages/subject-ratings');
 const navigations: string[] = [];

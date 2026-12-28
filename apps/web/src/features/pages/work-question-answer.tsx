@@ -14,7 +14,7 @@ import { useSession } from '../../session/query';
 import { websiteSignInHref } from '../../session/return-target';
 import { RatingControlView } from './rating-control';
 import type { SubjectPersonalLease } from './subject-personal-reader';
-import type { RatingControlContext } from './subject-ratings-view';
+import type { RatingControlContext } from './rating-control-context';
 import type { WorkRatingSource } from './work-rating-sources';
 import { workQuestionVote, type WorkQuestionRequest, type WorkQuestionResult } from './work-question-vote';
 

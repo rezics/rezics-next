@@ -11,7 +11,7 @@ import { subjectVisitReturn, withSubjectVisitReturn } from './subject-visit-navi
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { useStreamHeadingLevel } from './view-heading';
 import { useFollowedReviews } from './followed-reviews';
-import { RatingControlContext } from './subject-ratings-view';
+import { RatingControlContext } from './rating-control-context';
 
 export const SubjectCommunityContext = createContext<SubjectCommunity | undefined>(undefined);
 export const SubjectCommunityVerificationContext = createContext<VerificationConfig | undefined>(undefined);

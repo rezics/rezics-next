@@ -225,12 +225,12 @@ export async function readVerificationMatch(
   authorization: string,
   signal: AbortSignal,
 ) {
-  const { readPickerMatches } = await import('../../search/picker-reads');
+  const { readPickerPoint } = await import('../../subject/picker-point');
   const release = await readVerificationEligibility(client, authorization, signal);
-  const page = await readPickerMatches(
+  const page = await readPickerPoint(
     client,
-    { q: subjectId, languages, limit: 1, filter: verificationFilter },
-    { locale: languages[0] ?? 'en', id: subjectId, cursor: undefined, signal },
+    { filter: verificationFilter },
+    { locale: languages[0] ?? 'en', id: subjectId, signal },
     async () => release,
   );
   return eligibleVerificationSubjects(admittedSuggestionHits(page), release, nativeVerificationCopy());

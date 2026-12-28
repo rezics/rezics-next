@@ -23,11 +23,8 @@ import { ScreenReadingBoundary } from '../src/features/pages/data';
 import { readingOverviewExample } from '../src/kernel/fake/reading-overview';
 import { ratingsFixtures } from '../src/kernel/fake/ratings';
 import { suppliedRatingSources } from '../src/features/pages/subject-ratings';
-import {
-  RatingControlContext,
-  RatingsPreviewContext,
-  RatingsRecoveryContext,
-} from '../src/features/pages/subject-ratings-view';
+import { RatingsPreviewContext, RatingsRecoveryContext } from '../src/features/pages/subject-ratings-view';
+import { RatingControlContext } from '../src/features/pages/rating-control-context';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 

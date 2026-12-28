@@ -1,4 +1,4 @@
-import type { WorkRatingVisit } from './work-rating-sources';
+import { RatingControlContext } from './rating-control-context';
 import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
@@ -13,8 +13,6 @@ import { voteDisplayNumber, voteDisplayScale } from '../../ratings/question-cont
 import { locales } from '../../paraglide/runtime.js';
 import { useRetryWait } from '../../kernel/use-retry-wait';
 import { SubjectRatingControl } from './rating-control';
-import type { SubjectOwnRating } from './subject-ratings';
-import type { OwnRatingRetry, SubjectPersonalLease } from './subject-personal-reader';
 import {
   GLOBAL,
   providerStatisticLabel,
@@ -34,7 +32,6 @@ import { useRatingSourceRetryFocus, type RatingRetryOwner } from './subject-rati
 import { ClassificationAssessmentSection, ClassificationReaderContext } from './subject-classification-assessment-view';
 import { subjectHref } from '../../subject/subject-href';
 import { sourceObservationHref } from '../catalogue/source-observation/contract';
-import type { SubjectRatingFormHint } from './rating-actions';
 import { OverviewSection } from './overview-section';
 
 const summaryClass =
@@ -144,19 +141,6 @@ export function RatingSourceStatus({
     </div>
   );
 }
-
-export const RatingControlContext = createContext<{
-  subjectId: string;
-  locale: string;
-  returnTo: string;
-  session: 'unknown' | 'unavailable' | 'signed-out' | 'signed-in';
-  own: SubjectOwnRating | undefined;
-  reviews?: { domain: WorkRatingVisit['domain']; readOverall: () => void };
-  ownRatingRetry?: OwnRatingRetry | undefined;
-  binding?: SubjectPersonalLease;
-  result?: SubjectRatingFormHint;
-  failure?: boolean;
-} | null>(null);
 
 /** Only the admitted page identity supplies navigation; source retries keep their own callbacks. */
 export function useRatingNavigation(subject: string) {

@@ -15,7 +15,7 @@ import {
   readHomeRealm,
   type HomeRealmRequest,
   type HomeRealmResult,
-} from './home-feed-realms';
+} from './realm-lookup';
 import { homeFeedKind, type HomeKindsState } from './home-feed-kinds';
 import { homeKindDescriptions } from './home-kind-descriptions';
 import {
