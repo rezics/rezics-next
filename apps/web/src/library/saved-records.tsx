@@ -130,7 +130,8 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
   });
-  const busy = saving || query.isFetching;
+  const refreshing = query.fetchStatus !== 'idle';
+  const busy = saving || refreshing;
 
   const focus = useRecordReturn(busy);
   async function change(id: string, next: RecordAudience, transactionId?: string, reference?: string) {
@@ -187,7 +188,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
         <RecordNavigation position={position} order={order} disabled={busy} retry={() => void query.refetch()} />
       </div>
     );
-  if (!query.data || query.isFetching || (!publicView && !reader?.current()))
+  if (!query.data || refreshing || (!publicView && !reader?.current()))
     return <p role="status">{m.candidate_loading()}</p>;
   const { entries, next } = query.data;
   const links = entries.map(({ target }) => (target ? savedLink(target) : null));
