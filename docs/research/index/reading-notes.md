@@ -43,6 +43,13 @@ Move the letter between the ferry readings. Download the plan and open it
 in Lists or save a private list and reopen it. Which entry numbered 3
 comes first? The order is yours. It cannot establish where the publisher split the text.
 
+Already partway through a private list? From **Reading plan**, choose
+[**Add to existing list**](../product-visits/planmore.md). Check the list ID. For the first ferry reading,
+choose **Repeat at end**, then **Add in this order**. If the second reply
+never arrives, keep Compare open. Choose **Retry original add**, then
+**Review remaining steps**. Add the rest and choose **Open saved list**.
+How many times does the letter appear? Where is your old marker?
+
 Try a plan that visits chapter 1 of one Japanese edition twice. With the
 interlude as **Current step**, choose [**Finish and continue**](../product-visits/nextplan.md).
 Use the entry numbers to pick the second visit and confirm. Which steps

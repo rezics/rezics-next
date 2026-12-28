@@ -19,6 +19,13 @@ with the private JSON and a revised CSV. Row 1 moved to 160. Two printings
 switched places. Which did you approve? Recording the status leaves
 your physical copies and reading history alone.
 
+After keeping or applying a status, choose [**Label a custom shelf**](../product-visits/shelfnames.md)
+where available. Match *book club* to your existing private label
+*Tuesday circle*. Check the authors of two identically titled editions
+on different pages. Add the label to just those two. If the first reply
+goes missing, retry that assignment before reviewing the second.
+The progress file omits shelf membership. Recheck the CSV on return.
+
 Now try a row with **Date Read** set to `2024/02/29`. Compare the IDs of two
 paperbacks with the same name. Choose **Read** for the second and apply
 the status. For a book already on your shelf, try **Keep existing status**.

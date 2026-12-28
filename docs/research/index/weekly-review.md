@@ -54,6 +54,15 @@ Both stations recorded Fish at 06:30. Keep the northern 2 and southern 12.
 Count a zero separately from a blank. If you correct South to 13, which
 file still says 12? Would you add hourly rates to the same column?
 
+Try a [full register](../product-visits/updategrid.md) with South still at 12. Save a JSON copy first.
+Open the corrected memo export.
+Use **Match by → Source or page** and **Also match by → Survey Day**.
+Map Station to Source or page. Check the save dates and select just the
+Fish corrections for May 1.
+In **Review changes**, North goes from 2 to 4 and South from 12 to 0.
+Apply both, then **Undo**. Which values return? If each station starts
+reporting twice a day, what would identify the right shift?
+
 When a [revised spreadsheet](../product-visits/tablereconcile.md) arrives, keep a full JSON copy first.
 Choose **Match by → Source or page**. Accept zero witnesses for `00017`
 without changing its title. Why is `00018` blocked twice? Apply, check
