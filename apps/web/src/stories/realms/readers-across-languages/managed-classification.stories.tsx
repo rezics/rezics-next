@@ -18,6 +18,8 @@ import {
   prepareRealmParticipationFixture,
 } from '../../../kernel/fake/realm-home-interface';
 import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
+import { subjectPublicationHref } from '../../../features/pages/subject-community-navigation';
+import myRealms from '../../../kernel/recorded/my-realms.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { notificationPreferenceTarget } from '../../../settings/notification-target';
@@ -29,13 +31,16 @@ import { readerId } from '../../account/account-access/fixtures';
 const first = interfaceRealmDiscussionThreads[0]!;
 const comparison = interfaceRealmDiscussionThreads[4]!;
 function render(
-  query: ManagedFilters | 'thread',
+  query: ManagedFilters | 'thread' | (() => string),
   scenario: Parameters<typeof prepareManagedDiscussions>[0] = 'current',
   accountId: string | null = realmSettingsOwnerId,
   views: Parameters<typeof prepareDiscussionViews>[1] = 'current',
   change?: Parameters<typeof prepareManagedDiscussions>[1] | 'read-only',
 ) {
-  const path = query === 'thread' ? threadHref(first) : managedHref('/realms/' + interfaceRealmId, query);
+  const path = () => {
+    if (typeof query === 'function') return query();
+    return query === 'thread' ? threadHref(first) : managedHref('/realms/' + interfaceRealmId, query);
+  };
   const prepareFixture = () => {
     const requests = prepareStoryServerRequests();
     const release = prepareManagedDiscussions(scenario, change === 'read-only' ? undefined : change);
@@ -56,7 +61,7 @@ function render(
       visitor={accountId ? 'Signed In' : 'Signed Out'}
       credentialMode={accountId ? 'session' : 'anonymous'}
       {...(accountId ? { accountId } : {})}
-      path={change === 'across-sections' ? questionTabPath() ?? path : path}
+      path={change === 'across-sections' ? questionTabPath() ?? path() : path()}
       prepareFixture={prepareFixture}
       previewNewTabs={change === 'across-sections' ? questionTab : scenario === 'bugs'}
     />
@@ -199,6 +204,25 @@ const publicQuestions = { admitted: [...meta.parameters.admitted, 'realm_discuss
 export const AcrossSections: Story = {
   parameters: publicQuestions,
   render: render(editionQuestions, 'edition', participationAccountId, 'empty', 'across-sections'),
+  play: pageReady,
+};
+// A stale list from a different Realm must not supply the search scope or initial filing.
+export const OtherRealmReturn: Story = {
+  parameters: publicQuestions,
+  render: render(
+    () =>
+      subjectPublicationHref({
+        locale: getLocale(),
+        placeId: interfaceRealmId,
+        subjectId: japaneseEdition.id,
+        kind: 'question',
+        returnTo: managedHref(`/${getLocale()}/realms/${myRealms.items[0]!.realmId}`, editionQuestions),
+      }),
+    'edition',
+    participationAccountId,
+    'empty',
+    'across-sections',
+  ),
   play: pageReady,
 };
 export const QuestionSearchDenied: Story = {
