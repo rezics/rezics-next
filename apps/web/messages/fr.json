@@ -11396,6 +11396,7 @@
   "library_passage_file_import": "Importer les notes · {count}",
   "library_passage_file_check_help": "Vérifiez jusqu’à {limit} notes à la fois. Un remplacement efface le texte local.",
   "library_passage_file_stale": "Les notes ont changé dans un autre onglet. Vérifiez les versions actuelles et refaites votre sélection.",
+  "library_passage_file_mismatch": "Le fichier et ce navigateur indiquent des positions ou des éditions différentes pour ce marque-page. Vous pouvez copier le texte ci-dessous. La note locale est conservée.",
   "library_passage_file_skipped": "Certaines positions n’ont pas pu être vérifiées. Aucune note importée. Vérifiez la sélection restante.",
   "library_passage_file_add": "Ajouter la note",
   "library_passage_file_limit": "Décochez {excess} nouvelles notes pour respecter la limite de {limit}.",

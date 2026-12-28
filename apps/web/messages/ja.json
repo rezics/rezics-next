@@ -11396,6 +11396,7 @@
   "library_passage_file_import": "メモを取り込む · {count}",
   "library_passage_file_check_help": "一度に{limit}件まで確認できます。置き換えると、このブラウザーのメモの内容は失われます。",
   "library_passage_file_stale": "別のタブでメモが変更されました。最新の内容を確認し、選び直してください。",
+  "library_passage_file_mismatch": "このブックマークの位置または版がファイルとブラウザーで異なります。下の文章はコピーできます。ブラウザーのメモは変わりません。",
   "library_passage_file_skipped": "一部の位置を確認できなかったため、まだ何も取り込んでいません。残りの選択内容を確認してください。",
   "library_passage_file_add": "メモを追加",
   "library_passage_file_limit": "上限の{limit}件を超えないように、新しいメモの選択を{excess}件解除してください。",

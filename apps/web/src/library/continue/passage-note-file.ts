@@ -46,15 +46,16 @@ export async function readPassageNoteFile(file: File, reader: string) {
 type Position = Awaited<ReturnType<typeof checkNote>>;
 export type NoteChoice = {
   key: string;
+  number: number;
   entry: PassageNoteRecord;
-  local?: PassageNote;
-  position?: Position;
+  local: PassageNote | undefined;
+  position?: Position | 'mismatch';
 };
 
 export function noteChoices(rows: PassageNote[], incoming?: PassageNoteRecord[]) {
   const byKey = new Map(rows.map((row) => [noteKey(row), row]));
   const choices: NoteChoice[] = [];
-  for (const entry of incoming ?? rows) {
+  for (const [index, entry] of (incoming ?? rows).entries()) {
     const key = noteKey(entry);
     const local = byKey.get(key);
     if (incoming && local) {
@@ -63,12 +64,12 @@ export function noteChoices(rows: PassageNote[], incoming?: PassageNoteRecord[])
         !samePassageChapter(local.address, entry.address) ||
         local.address.documentPosition.blockId !== entry.address.documentPosition.blockId
       ) {
-        choices.push({ key, entry, local, position: 'changed' });
+        choices.push({ key, entry, local, number: index + 1, position: 'mismatch' });
         continue;
       }
       if (local.text === entry.text) continue;
     }
-    choices.push({ key, entry, local });
+    choices.push({ key, entry, local, number: index + 1 });
   }
   return choices;
 }

@@ -2,6 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRightLeftIcon, DownloadIcon } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { m } from '../../paraglide/messages.js';
@@ -81,6 +82,7 @@ export function PassageNoteTransfer(props: Props) {
 
 function checkedLabel(position: NoteChoice['position']) {
   if (!position) return;
+  if (position === 'mismatch') return m.library_passage_file_mismatch();
   if (position === 'changed') return m.library_report_changed();
   if (position === 'missing') return m.library_passage_missing();
   if (position === 'withheld') return m.library_passage_notebook_target_unavailable();
@@ -89,6 +91,38 @@ function checkedLabel(position: NoteChoice['position']) {
     <>
       <bdi>{position.title}</bdi> · {m.library_pair_position()} {position.index} / {position.total}
     </>
+  );
+}
+
+// Two matching bookmark labels and block IDs can still refer to different bodies.
+function AddressDifference({ note, other }: { note: PassageNoteRecord; other: PassageNoteRecord }) {
+  const a = note.address;
+  const b = other.address;
+  const body = (address: typeof a) => ('targetDocumentId' in address ? address.targetDocumentId : address.targetPostId);
+  const isDocument = (address: typeof a) => 'targetDocumentId' in address;
+  const fields = [
+    [m.studio_book_history_occurrence(), a.occurrenceId, b.occurrenceId],
+    [m.library_copy_compare_revision(), a.targetRevisionId, b.targetRevisionId],
+    ['SHA-256', a.targetSha256, b.targetSha256],
+  ] as const;
+  return (
+    <div className="text-xs text-muted-foreground">
+      {a.bodyLanguage !== b.bodyLanguage && <p>{a.bodyLanguage ?? '—'}</p>}
+      {(body(a) !== body(b) || isDocument(a) !== isDocument(b)) && (
+        <p>
+          {isDocument(a) ? m.tpl_gallery_document() : m.exact_revision_post()} ·{' '}
+          {shortenIdentifier(body(a), [body(a), body(b)])}
+        </p>
+      )}
+      {fields.map(
+        ([label, value, peer]) =>
+          value !== peer && (
+            <p key={label}>
+              {label} · <bdi>{shortenIdentifier(value, [value, peer])}</bdi>
+            </p>
+          ),
+      )}
+    </div>
   );
 }
 
@@ -108,6 +142,7 @@ function Transfer({ reader, rows, disabled, request, denied, refresh, show }: Pr
   const replace = selected.filter((row) => row.local).length;
   const add = selected.length - replace;
   const excess = rows.length + add - noteLimit;
+  const selectable = choices.some((row) => row.position !== 'mismatch');
   const newNotes = choices.filter((row) => !row.local);
   const peers = useMemo(
     () => visible.flatMap(({ entry, local }) => (local ? [noteTarget(entry), noteTarget(local)] : [noteTarget(entry)])),
@@ -257,7 +292,7 @@ function Transfer({ reader, rows, disabled, request, denied, refresh, show }: Pr
                     identical: file.notes.length - choices.length,
                   })}
                 </p>
-                {!!choices.length && <p>{m.library_passage_file_check_help({ limit: checkLimit })}</p>}
+                {selectable && <p>{m.library_passage_file_check_help({ limit: checkLimit })}</p>}
               </>
             )}
           </>
@@ -303,7 +338,7 @@ function Transfer({ reader, rows, disabled, request, denied, refresh, show }: Pr
         )}
       </div>
       <div className="divide-y">
-        {visible.map(({ entry, key, position, local }, index) => {
+        {visible.map(({ entry, key, position, local, number }) => {
           const blocked = typeof position === 'string';
           const label =
             !file || saved
@@ -314,12 +349,13 @@ function Transfer({ reader, rows, disabled, request, denied, refresh, show }: Pr
           const locked = !!file && !review && selection.size >= checkLimit && !selection.has(key);
           return (
             <div key={key} className="scroll-mb-32 space-y-2 py-3">
-              <div className="flex items-start gap-2">
+              <div className="flex flex-wrap items-start gap-x-2">
                 {saved ? (
                   <Button
                     size="sm"
                     variant="outline"
                     className={control}
+                    aria-label={label + ' · ' + number}
                     onClick={(event) => show(entry, event.currentTarget)}
                   >
                     {label}
@@ -328,7 +364,7 @@ function Transfer({ reader, rows, disabled, request, denied, refresh, show }: Pr
                   !blocked && (
                     <label className="flex min-h-11 cursor-pointer items-center gap-2 font-medium">
                       <Checkbox
-                        className="ms-1"
+                        className="ms-1 scroll-mb-60"
                         disabled={busy || locked}
                         checked={selection.has(key)}
                         onCheckedChange={(value) => {
@@ -338,13 +374,15 @@ function Transfer({ reader, rows, disabled, request, denied, refresh, show }: Pr
                           setSelection(next);
                         }}
                       />
-                      {label} · {index + 1}
+                      {label} · {number}
                     </label>
                   )
                 )}
-                <span className="my-auto min-w-0 flex-1">
-                  <ComparisonReference target={noteTarget(entry)} peers={peers} />
-                </span>
+                {position !== 'mismatch' && (
+                  <span className="my-auto min-w-0 flex-[1_1_10rem]">
+                    <ComparisonReference target={noteTarget(entry)} peers={peers} />
+                  </span>
+                )}
               </div>
               {position && <p className="font-medium">{checkedLabel(position)}</p>}
               {local && file && !saved ? (
@@ -354,7 +392,12 @@ function Transfer({ reader, rows, disabled, request, denied, refresh, show }: Pr
                       <p className="text-xs text-muted-foreground">
                         {i ? m.study_transfer_incoming() : m.study_transfer_local()}
                       </p>
-                      {blocked && <ComparisonReference target={noteTarget(note)} peers={peers} />}
+                      {position === 'mismatch' && (
+                        <>
+                          <ComparisonReference target={noteTarget(note)} peers={peers} />
+                          <AddressDifference note={note} other={i ? local : entry} />
+                        </>
+                      )}
                       <p dir="auto" className="select-text whitespace-pre-wrap">
                         {note.text}
                       </p>
@@ -370,7 +413,7 @@ function Transfer({ reader, rows, disabled, request, denied, refresh, show }: Pr
           );
         })}
       </div>
-      {!saved && !!visible.length && (
+      {!saved && selectable && (
         <div className="sticky -bottom-4 space-y-1 border-t bg-popover pt-2 pb-4 sm:-bottom-6 sm:pb-6">
           {file && <p role="status">{m.study_transfer_plan({ add, replace, kept: rows.length - replace })}</p>}
           {file && excess > 0 && <p role="alert">{m.library_passage_file_limit({ excess, limit: noteLimit })}</p>}
@@ -386,7 +429,7 @@ function Transfer({ reader, rows, disabled, request, denied, refresh, show }: Pr
                   setNotice('');
                 }}
               >
-                {m.library_collection_edit()}
+                {m.library_consolidation_edit()}
               </Button>
             )}
             <Button
