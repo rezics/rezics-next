@@ -1,7 +1,6 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { addressLease, readLease } from '../../reader/lease';
-import { browserObservation } from '../../reader/lifetime/index';
+import { addressLease, readLease, browserObservation } from '../../reader/lifetime/index';
 import { defaultReader, type Reader } from '../../subject/reader';
 import type { AgentReaderResult } from './agent-reader-read';
 import type { AgentReaderQueryKey, AgentReaderQueryScope } from './agent-queries';

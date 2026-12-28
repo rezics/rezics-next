@@ -371,7 +371,6 @@ async function csrfFingerprint(token: string | null): Promise<string> {
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export type MembershipOutcome = 'accepted' | 'closed' | 'refused';
 export type MembershipResult =
   | { outcome: 'accepted'; workflowId: string }
   | { outcome: 'closed' | 'refused'; detail?: string; effect?: 'not-applied'; ownerReason?: 'last-owner' };
@@ -440,14 +439,4 @@ export async function requestRealmMemberAddition(
   } catch {
     return { kind: 'unknown' };
   }
-}
-
-/** Compatibility for consumers that need only the command's acceptance outcome. */
-export async function changeMembership(
-  client: KernelClient,
-  request: Request,
-  sessionEnv: Partial<SessionEnv>,
-  input: MembershipInput,
-): Promise<MembershipOutcome> {
-  return (await requestRealmMembership(client, request, sessionEnv, input)).outcome;
 }

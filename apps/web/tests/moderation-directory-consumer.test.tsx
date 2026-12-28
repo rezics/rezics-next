@@ -52,12 +52,6 @@ const directory = (): ModerationDirectoryPage => ({
 function source(page: ModerationDirectoryPage): WorkbenchNativeSource {
   return {
     directory: async () => page,
-    realms: async () => {
-      throw new Error('Membership is not queue discovery');
-    },
-    boards: async () => {
-      throw new Error('Realm inventory is not queue discovery');
-    },
     boardReports: async () => ({ reports: [], next: 'original-queue-cursor' }),
     boardAppeals: async () => ({ appeals: [], next: null }),
     catalogueReports: async () => {
