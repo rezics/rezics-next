@@ -7,7 +7,7 @@ import { useCapture } from './services';
 import { createSetBackup } from './backup';
 import { Backups } from './backups';
 import { SetReader } from './set-reader';
-import { researchSet, sameCapture, type ResearchSet, type SavedClip } from './saved';
+import { researchSet, sameCapture, SetChanged, type ResearchSet, type SavedClip } from './saved';
 import { defaultInclusion, type ClipExportSource, type Inclusion } from './clip-export';
 import { ClipOptions, ExportPreview } from './export';
 
@@ -230,7 +230,8 @@ export function SetReview({
 }) {
   const { readSelection, writeSet } = useCapture();
   const { ids, set } = selection;
-  const [snapshot, load] = useState<string[] | ResearchSet>(ids);
+  const [snapshot, load] = useState<string[] | ResearchSet>(set && unchanged(selection) ? set : ids);
+  const [changed, conflict] = useState(false);
   const [reading, read] = useState<{ index: number; part: number }>();
   const [clips, show] = useState<Map<string, SavedClip>>();
   const [options, update] = useState(new Map<string, Inclusion>());
@@ -250,14 +251,20 @@ export function SetReview({
   useEffect(() => {
     let active = true;
     fail('');
+    report('');
+    conflict(false);
     show(undefined);
     update(new Map());
     void readSelection(snapshot).then(
       (result) => {
         if (active) show(result);
       },
-      () => {
-        if (active) fail('Could not read the selected clips. Retry or choose the set again from the library.');
+      (error) => {
+        if (!active) return;
+        conflict(error instanceof SetChanged);
+        fail(
+          error instanceof SetChanged ? error.message : 'Could not read the selected clips. Your selection is intact.',
+        );
       },
     );
     return () => {
@@ -339,12 +346,13 @@ export function SetReview({
     requestAnimationFrame(() => create.current?.focus());
   }
 
-  const readable = set && unchanged(selection) && !editing && clips;
+  const readable = unchanged(selection) && !editing && !!clips;
   const resume = set?.place ? ids.indexOf(set.place.id) : -1;
   if (reading && set)
     return (
       <SetReader
         initial={reading}
+        leave={back}
         set={set}
         saved={(set) => change({ ids, set })}
         back={(index) => {
@@ -414,7 +422,7 @@ export function SetReview({
           </p>
         </div>
         <div className="row">
-          {readable && (
+          {set && readable && (
             <Button
               size="sm"
               className="ui-control-sm"
@@ -477,7 +485,7 @@ export function SetReview({
               onChange={(e) => rename(e.currentTarget.value)}
             />
           </label>
-          <small>Only the name and clip order are saved. Anyone using this profile can read them.</small>
+          <small>New sets start without a reading place. Anyone using this profile can read them.</small>
           <div className="row">
             <Button className="ui-control-sm" type="submit" size="sm" disabled={!name.trim() || busy}>
               Save on device
@@ -491,14 +499,14 @@ export function SetReview({
       {notice && <p role="status">{notice}</p>}
       {error && <p role="alert">{error}</p>}
       {!clips && !error && <p role="status">Reading selected clips…</p>}
-      {!complete && (clips || error) && (
+      {!complete && !changed && (clips || error) && (
         <div className="row">
           {clips && <p role="alert">Some clips are missing. Retry or remove them before exporting.</p>}
           <Button
             className="ui-control-sm"
             size="sm"
             variant="outline"
-            onClick={() => load(Array.isArray(snapshot) || !unchanged(selection) ? [...ids] : { ...snapshot })}
+            onClick={() => load(set && unchanged(selection) ? { ...set } : [...ids])}
           >
             Retry
           </Button>
