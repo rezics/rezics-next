@@ -208,6 +208,55 @@ operator explain which change still needs a source check. Keep the delivery
 manifest and preservation system. A 50,000-file index and sampled report
 cannot cover an entire institution or prove a complete handover.
 
+### A release note after a second test
+
+[One Japanese tester](https://coconala.com/services/3489553) lists two hours
+from ¥3,000. Give the producer reports from builds A and B.
+[Prepare the public fixes](../opportunities/media.md#decide-which-fixes-to-announce-after-a-retest) using only confirmed results, then repeat
+when a blank and a conflicting report arrive. Ask what a second round costs.
+Count a wrong announcement as a failure even if editing is faster.
+Keep TestRail when the editor can work directly from reruns. A test budget
+may cover the tester's time alone.
+
+### Store translations after a change of scope
+
+[A developer paid to translate a store page](https://www.reddit.com/r/gamedev/comments/t3bbs4/steam_store_page_translation_question/)
+for a game with very little text. Ask who orders the next correction.
+[Identify the two voice claims](../opportunities/media.md#decide-which-translated-store-claims-need-another-review) that need review after a cut to the
+recording budget. Check again after a change to playtime. Include the time
+to mark each passage. If the translator already follows those changes in
+Crowdin, end the trial. The first order does not establish a second one.
+
+### One correction across two printed books
+
+[DriveThruRPG](https://help.drivethrupartners.com/hc/en-us/articles/12780799946647-Publishing-Partner-Conduct-Guidelines)
+requires another proof after replacement of a live print file and pauses
+that format. Ask the editor what the last extra proof cost.
+[Check the same ruling in two books](../opportunities/publishing.md#check-a-shared-rule-in-both-books) twice. Start the second pass with
+one corrected page missing in one volume. Stop if an empty field is
+mistaken for an approval or PDF comments catch the mistake faster.
+Keep the printer's proof in either case.
+
+### Early reveals in comic descriptions
+
+[Auden Granger](https://audengranger.com/image-descriptions) describes
+a commission to write image descriptions. Ask the editor responsible for
+the second proof to [revise one occurrence of a repeated drawing](../opportunities/publishing.md#correct-one-description-when-a-drawing-appears-twice)
+before a reveal. Insert a page and try a fresh review. Did the author still
+need to send the full layout? Keep it in the art editor if seeing the panels
+is essential. Confirm the reading experience separately with willing readers.
+We have no price for a review tool.
+
+### An album contributor approving a second proof
+
+[One organizer paid an extra ¥7,000](https://note.com/fujigoko_7732/n/n79d40bf63f9e)
+for a printed jacket correction. Have the coordinator
+[separate the recording reply from the booklet reply](../opportunities/media.md#check-the-master-and-booklet-against-separate-replies) even when
+every contributor has answered. Replace one master, then one credit.
+Ask which approvals must be requested again before the next print order.
+Compare with checking two nonempty cells in a sheet. Keep the free example
+if that is equally reliable. One reprint charge cannot set a subscription price.
+
 ## Find an existing group
 
 Someone already runs a meeting, maintains a guide or covers a weekend shift.
@@ -335,6 +384,63 @@ At the next handoff ask who would make the decision and who would review
 it. Keep a live session or [free Wevox](https://note.wevox.io/n/n851372d77da2)
 if that answers both questions. Ask about a paid follow-up exercise only
 if it survives the change in facilitator.
+
+### Returning rented scores
+
+[One publisher](https://millennialmusicpublishing.com/orchestral-rental-agreement/)
+lists $75 for a missing part from a large symphonic work and $15 otherwise.
+Ask a band librarian to [reconcile two returns with equal totals](../opportunities/communities.md#find-a-part-missing-from-a-return-sheet).
+Then [recheck the printing](../opportunities/communities.md#find-the-last-part-that-needs-an-errata-check) of the replacement. Time the folder
+inspection too. No missing row proves a loss. Keep the existing sheet if
+it finds both swaps, or the rental desk when a full loan history is needed.
+
+### A model railway between shows
+
+[MobaVer](https://www.modellbahn-verwaltung.ch/download-lizenz/lizenzierung.html)
+lists a €42 licence. Ask the layout owner to [find the correct lead](../opportunities/everyday.md#match-a-model-railway-turnout-to-its-lead-under-the-board)
+on the next visit to the same board. Separately, give an exhibitor two
+events and ask [which addresses need checking at home](../opportunities/everyday.md#check-a-locomotive-after-a-model-railway-show). Who returns
+without the club's help? Keep labels or the club inventory when they work
+as quickly. A private check cannot dispatch trains for a group.
+
+### Reader swaps with uneven chapters
+
+[One exchange](https://www.reddit.com/r/EscritoresBrasil/comments/1tnfg48/)
+offers thirteen chapters totalling 50,000 words. Before anyone commits,
+[compare two offers of thirteen chapters](../opportunities/communities.md#compare-two-offers-to-read-thirteen-chapters). Ask the host to revisit
+the discussion after the omitted count arrives. Would the pair still
+choose this exchange? A willing reader may value a particular kind of
+response more than word count. Keep the club's form if the new total
+changes nothing. Do not turn reading into a debt.
+
+### A zine call after a withdrawal
+
+[Fox Tales](https://sunaosazine.carrd.co/#archived) distinguished a main
+role from a backup offer. Ask the organizer to [resolve the two main
+offers](../opportunities/communities.md#resolve-two-offers-without-losing-a-willing-substitute) before invitations. Withdraw another artist and repeat with
+a willing substitute who still has a page. Compare with the original
+roster. Keep the form if the change takes one edit. Stop if names reach
+judges, a substitution proceeds without agreement or anyone loses a role.
+
+### A date for the local history collection
+
+[A Hong Kong contributor](https://gwulo.com/media/19490) used two
+buildings to narrow the date of a street photograph. Ask a society to
+[check another street](../opportunities/operations.md#test-a-street-photographs-date-against-two-buildings) on an original diagram. Now use two dated maps.
+Can another editor [follow the station that lost its name](../opportunities/operations.md#follow-a-station-when-its-name-moves-to-another-stop) without a
+wrong jump to the stop that acquired it? Keep the society's index if people
+can answer either question there. Leave unknown dates open. No map proves
+a photograph's year.
+
+### A second visit to a filming location
+
+[A fan in Uji](https://tabi-log.blog.jp/archives/32243853.html) went
+back for missing shots. Try an episode walk with the existing fan guide.
+Open the same playthrough and [find the shot missing at a visited shrine](../opportunities/media.md#find-the-shot-still-missing-at-a-place-already-visited).
+Can the walker plan a second trip without checking off a whole place or
+studying the guide again? Use the guide alone if it works as well.
+Ask a guide maker about repeated questions before offering a service.
+Camera alignment is outside this trial.
 
 ## Start with a guide or a file
 
@@ -519,6 +625,96 @@ Can the tutor still find the card without claiming it was missed this week?
 Use [Anki search](https://docs.ankiweb.net/manual/searching#answered)
 if the student needs complete weekly history. A help example can cover
 a small deck.
+
+### A game demo before distribution
+
+[A studio removed an unintended chapter](https://itch.io/post/10283062).
+With an authorized loose folder, [find a renamed copy of the ending](../opportunities/media.md#keep-the-ending-artwork-out-of-a-game-demo)
+before packaging. Give the next build to someone who did not prepare the
+first. Can they run the check and interpret a skipped file? Leave the guide
+for teams already using Bun. Prefer the game's build exclusions if those
+cover the mistake. This check misses repacked or modified content.
+
+### The last check on a comic reprint
+
+[Toranoana](https://help.toranoana.jp/3338/) identifies repeated pages
+as a reason to suspend a sale. Ask a self-publisher to [check a reprint](../opportunities/publishing.md#catch-a-duplicate-comic-page-under-the-right-filename)
+that contains the same page twice, despite correct names. On the next set
+alter the printed folio. Can the artist explain why they must still proof
+the artwork? Prefer a content scan in dupeGuru when launching a local tool
+takes longer. Stop if a clean list is taken as permission to print.
+
+### A backer list before printing
+
+[A tabletop publishing team](https://www.backerkit.com/c/projects/manadawn-tabletop-games/rolling-coast-a-mausritter-adventure-collection/updates/34105)
+asked for corrections to exported credits. On an invented list,
+[omit one person and correct the other](../opportunities/publishing.md#omit-just-one-of-two-identical-names-from-a-thank-you-page) even when both originally
+gave the same name. Review an explicit withdrawal, an empty field and
+a missing row. Have the designer check the next actual proof against the
+approved list. Keep BackerKit if it works directly. A blank cannot grant
+permission to publish.
+
+### Previous poems in a new collection
+
+[Terrapin Books](https://www.terrapinbooks.com/guidelines-manuscript-submission.html)
+lists a $25 reading fee. Before paying, [count poems from earlier chapbooks](../opportunities/publishing.md#catch-a-seventh-chapbook-poem-in-a-collection). Bring back a retitled poem in a second version. Can the writer
+catch the seventh and name its source? Supply the press's specific rule with
+the file. Prefer an existing submission tracker if it handles changed titles.
+The fee buys consideration of a manuscript.
+
+### A corrected sewing pattern in several sizes
+
+[Closet Core](https://closetcorepatterns.com/pages/errata) reported a
+correction missing from one download. Have the publisher
+[check the approved PDFs](../opportunities/everyday.md#check-that-a-sewing-pattern-correction-reached-the-right-file) again after a second replacement,
+including one swapped pair. Can another person name which file to open
+before inspecting the piece? Keep the explicit file list and the drawing
+review. Use FreeFileSync when a content comparison settles the question.
+
+### Time left in a recital
+
+[A programme chair](https://mtachollywood.org/guidelines-for-program-chairs/)
+must assemble performances and allow for transitions. Try
+[one duet with no duration](../opportunities/communities.md#catch-an-untimed-duet-before-printing-the-programme). At the next festival compare with a
+recital calculator. Did both chairs catch an overrun before printing?
+Leave it as a worked example if a blank check in their sheet takes less time.
+
+### Where to divide a serial
+
+[SHIFT's creator programme](https://shift.xthree.io/creatorgrant/2/)
+uses a count excluding spaces. Ask a writer to [move the break](../opportunities/creation.md#move-a-cliffhanger-without-leaving-a-short-episode)
+and recheck both episodes. Repeat with a passage full of spaces. Leave
+the official check to the platform. Compare with the writer's current
+editor and stop if counting the season together matters more.
+For a different exercise, [count the title separately](../opportunities/creation.md#check-a-short-story-and-its-title-separately) using old
+contest rules.
+
+### A volunteer article with several captions
+
+[One German club magazine](https://www.alpenverein-schwaben.de/236%20-%20Sektion%20Schwaben/Dokumente/Medien/Redaktions-Manual.pdf#page=2)
+assigns different lengths to the lead, body and captions. Have a contributor
+[find the single caption over budget](../opportunities/creation.md#fit-each-part-of-a-club-magazine-feature). After a sidebar arrives,
+can the editor ask for the right cut without returning the whole piece?
+Keep the club template if both people already work in it. Confirm final
+fit in the layout.
+
+### One correction across three outlets
+
+[An author in Taiwan](https://slowlydream.com/writing-publishing-promotion-workflow/)
+publishes one serial using two different source drafts. Ask who notices
+when a downstream copy still looks current. [Follow the correction](../opportunities/creation.md#choose-which-draft-to-copy-after-a-serial-correction)
+from master to intermediate text to the last outlet. On the next release
+include a platform-specific footer. Keep Notion and document versions if
+they are as easy to follow. The author must check each published version.
+
+### A traveller checking a second export
+
+[A Google Maps user](https://support.google.com/maps/thread/141023885?hl=en&msgid=150060773)
+could see lists but no longer found notes in the export. On an invented
+trip list [find the missing entrance note](../opportunities/transfers.md#check-which-saved-place-lost-its-note) even when the import would
+change nothing. On a later copy omit the entire stop. Keep csv-diff if
+it distinguishes both cases reliably. Stop without stable URLs or an older
+copy. No subscription is needed to try the example.
 
 ## When to wait
 

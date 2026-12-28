@@ -330,3 +330,24 @@ start with six Yes answers. Investigate blanks separately. Replace a new
 poem with a retitled one from a second chapbook. Open the seven records
 and verify them against the books. Keep [Poetry Marketplace](https://poetrymarketplace.com/help/poets/your-desk/manuscript-and-acknowledgments)
 if it catches the seventh as quickly.
+
+## Edit an illustrated chapter
+
+### Correct one description when a drawing appears twice
+
+**Direct.** [Mio Sano](https://note.com/sanomio/n/n19283fa9ec30) and a manga artist
+used Miro to separate actions from dialogue while protecting surprises.
+[Auden Granger](https://audengranger.com/image-descriptions) describes a commission
+to write descriptions for comics. Try this invented proof with an editor.
+
+In a saved [Studio chapter](../../products/creation/studio.md#check-a-returned-chapter)
+with plain prose, repeat a drawing before and after the visitor reveals her name.
+Both descriptions give it away. In **Chapter review copy** choose only the first
+numbered description. Check the file before sharing. The editor can remove the
+name after ⟦ALT⟧. The second description stays hidden. On the same save, select
+the same line to compare. Apply that correction, save and check the outline.
+
+Next week add a page before both drawings. Use a fresh copy. Check the name
+is still present after the reveal. Reject a stale return or a moved image.
+Keep Miro if the editor needs to see the art or works as quickly there.
+The text file contains no drawings. This exercise cannot establish accessibility.
