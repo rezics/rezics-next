@@ -52,7 +52,8 @@ function useEditionIndex(
   publicCatalogue: boolean,
 ) {
   const [restart, setRestart] = useState(0);
-  const cursor = !restart && !visit?.selection && book?.id === visit?.holder ? visit?.cursor : undefined;
+  // From a picker source, reopen its exact window. Returning from review starts both lists at the beginning.
+  const cursor = !restart && !visit?.selection?.reviewing && book?.id === visit?.holder ? visit?.cursor : undefined;
   const page = useChapterMatches(
     book && {
       book,
@@ -67,6 +68,7 @@ function useEditionIndex(
   const entries = page.failed ? [] : editionEntries(book, page);
   return {
     entries,
+    startCursor: cursor ?? null,
     chapters: new Set(entries.map(({ row }) => row.id)).size,
     first: cursor || (page.failed && (page.more || page.rows.length > 0)) ? () => setRestart((n) => n + 1) : undefined,
     page,
@@ -141,6 +143,7 @@ function Placement({
           <Checkbox
             data-holder={entry.holder}
             data-pick={row.statement}
+            className="scroll-mt-[calc(var(--shell-header-height,0px)+25dvh)]"
             checked={!!checked}
             disabled={!checked && selectedEntries(picking.selection, entry.holder).length >= selectionLimit}
             onCheckedChange={() => picking.toggle(entry)}
@@ -432,10 +435,12 @@ export function EditionChapters({
       <div
         ref={toolbar}
         className={cn(
-          'flex flex-wrap items-center gap-x-3 gap-y-1',
+          'flex flex-wrap items-center',
+          canSelect ? 'gap-x-3 gap-y-1' : 'justify-between gap-x-4',
           selection && 'sticky top-[var(--shell-header-height,0px)] z-20 bg-background py-1',
         )}
       >
+        {!canSelect && <p className={literaryStyle.muted}>{m.literary_edition_chapters_scope({}, o)}</p>}
         {canSelect &&
           (selection ? (
             <>
@@ -480,13 +485,15 @@ export function EditionChapters({
           </label>
         )}
       </div>
-      <p className={literaryStyle.muted}>
-        {selection
-          ? m.subject_compare_chapter_choose({ limit: selectionLimit }, o)
-          : publicCatalogue && !ordered
-            ? m.subject_compare_chapter_scope({}, o)
-            : m.literary_edition_chapters_scope({}, o)}
-      </p>
+      {canSelect && (
+        <p className={literaryStyle.muted}>
+          {selection
+            ? m.subject_compare_chapter_choose({ limit: selectionLimit }, o)
+            : !ordered
+              ? m.subject_compare_chapter_scope({}, o)
+              : m.literary_edition_chapters_scope({}, o)}
+        </p>
+      )}
       {selection && (
         <EarlierChoices
           selection={selection}

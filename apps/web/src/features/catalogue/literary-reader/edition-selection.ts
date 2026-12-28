@@ -12,7 +12,7 @@ export type EditionSelection = {
   reviewing: boolean;
 };
 
-// Bound the return to at most eight distinct index windows across the two editions.
+// A return may need up to eight extra index windows across both editions.
 export const selectionLimit = 4;
 export const emptySelection: EditionSelection = { points: [], current: {}, reviewing: false };
 
@@ -28,6 +28,9 @@ export function changeEntry(selection: EditionSelection, point: EditionPoint): E
   const { holder, statement } = point;
   const side = selectedEntries(selection, holder);
   const removing = side.find((item) => item.statement === statement);
+  // A changed target is a new choice only when the reader explicitly checks its row.
+  if (removing && removing.chapter !== point.chapter)
+    return { ...selection, points: selection.points.map((item) => (item === removing ? point : item)) };
   if (!removing && side.length >= selectionLimit) return selection;
   const points = removing ? selection.points.filter((item) => item !== removing) : [...selection.points, point];
   const current = { ...selection.current };

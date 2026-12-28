@@ -25,7 +25,8 @@ type ChoiceProps = Pick<Choices, 'generation' | 'locale'> & { edition: Edition; 
 function useChoice({ edition, point, generation }: ChoiceProps) {
   const { book, entries, page } = edition;
   const visible = entries.find((entry) => sameEntry(point, entry));
-  const resume = book && !visible && point.cursor && !entries.some((entry) => entry.cursor === point.cursor);
+  const resume =
+    book && !visible && point.cursor !== edition.startCursor && !entries.some((entry) => entry.cursor === point.cursor);
   const window = useChapterMatches(
     resume && book
       ? {
@@ -56,10 +57,11 @@ function Caption({ entry, locale }: { entry: Entry; locale: Locale }) {
     <span className="min-w-0 wrap-anywhere">
       <bdi className="me-2 text-muted-foreground tabular-nums">
         {row.position || m.literary_edition_chapters_unknown({}, o)}
-      </bdi>
+      </bdi>{' '}
       <bdi lang={row.lang}>{row.label || m.subject_value_unlabelled({}, o)}</bdi>
       {kind && (
         <bdi lang={kind.language} className="ms-2 text-xs text-muted-foreground">
+          {' '}
           {kind.value}
         </bdi>
       )}
@@ -72,6 +74,7 @@ function Choice(props: ChoiceProps & { remove?: () => void }) {
   const { locale, point, remove } = props;
   const { entry, pending, controls } = useChoice(props);
   const o = { locale };
+  if (!remove && !entry && controls) return controls;
   const label = entry ? (
     <Caption entry={entry} locale={locale} />
   ) : (
@@ -88,18 +91,17 @@ function Choice(props: ChoiceProps & { remove?: () => void }) {
         onClick={remove}
       >
         <X aria-hidden />
-        <span className="sr-only">{m.subject_compare_chapter_remove({}, o)} · </span>
+        <span className="sr-only">
+          {m.subject_compare_chapter_remove({}, o)} · {props.edition.book?.label} ·{' '}
+        </span>
         {label}
       </Button>
     );
   return (
-    <div>
-      <label className="ui-touch-target flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-muted has-[[data-checked]]:bg-muted has-[[data-checked]]:font-medium">
-        <RadioGroupItem value={point.statement} disabled={!entry} />
-        {label}
-      </label>
-      {!entry && controls}
-    </div>
+    <label className="ui-touch-target flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 hover:bg-muted has-[[data-checked]]:bg-muted has-[[data-checked]]:font-medium">
+      <RadioGroupItem value={point.statement} disabled={!entry} />
+      {label}
+    </label>
   );
 }
 
@@ -203,7 +205,7 @@ export function EditionReference({
                   className="gap-0.5"
                   value={point.statement}
                   onValueChange={(value) => {
-                    if (typeof value === 'string')
+                    if (typeof value === 'string' && points.some((choice) => choice.statement === value))
                       update({ ...selection, current: { ...selection.current, [edition.id]: value } });
                   }}
                 >
@@ -218,14 +220,17 @@ export function EditionReference({
                     href={current.href}
                     data-holder={edition.id}
                     data-placement={current.row.statement}
-                    className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+                    className={buttonVariants({
+                      variant: 'outline',
+                      className: 'ui-control h-auto max-w-full py-2 whitespace-normal',
+                    })}
                     onClick={(event) => open(event, current)}
                   >
                     <BookOpen aria-hidden />
                     {m.subject_compare_chapter_open({}, o)}
                     <span className="sr-only">
                       {' '}
-                      · {edition.book?.label} · {current.row.label}
+                      · {edition.book?.label} · <Caption entry={current} locale={locale} />
                     </span>
                   </a>
                   {source && (
@@ -239,7 +244,7 @@ export function EditionReference({
                       {m.value_why({}, o)}
                       <span className="sr-only">
                         {' '}
-                        · {edition.book?.label} · {current.row.label}
+                        · {edition.book?.label} · <Caption entry={current} locale={locale} />
                       </span>
                     </a>
                   )}
@@ -261,7 +266,7 @@ export function EditionReference({
               data-compare-chapters
               href={comparisonHref(locale, { left: left.row.id, right: right.row.id })}
               onClick={(event) => open(event, left)}
-              className={buttonVariants({ className: 'ui-control' })}
+              className={buttonVariants({ className: 'ui-control h-auto max-w-full py-2 whitespace-normal' })}
             >
               {m.subject_compare_chapter_compare({}, o)}
               <ArrowUpRight aria-hidden />
