@@ -1,5 +1,3 @@
-import { readPublicationPreparation } from './realm-publication-preparation';
-import { notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { validateRealmClaimStatusRead, type RealmClaimStatusInput } from './realm-claim-status';
 import { readRealmClaimStatus, type RealmClaimStatusEnv } from './realm-claim-status-native';
@@ -7,17 +5,11 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
-import type { ReadCredentialMode } from '../reader/lifetime/contract';
 import type { RealmPublicationCategory } from './contract/visit';
 import * as v from 'valibot';
-import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
-import {
-  preparedReviewReader,
-  sameReviewReader,
-  validateReviewReaderExpectation,
-  type ReviewReaderExpectation,
-  type ReviewReaderProvenance,
-} from '../subject/review-reader';
+import { prepareSession, viewerCredential } from '../session/request';
+import { idempotencyKeyPattern, validateAddress, validateCursor, validateRealm } from './realm-action-input';
+import { setupCredential, setupReadPreparation } from './realm-setup-session.server';
 import {
   commandSetup,
   readSetup,
@@ -31,7 +23,6 @@ import {
 import {
   requestRealmMembership,
   requestRealmMemberAddition,
-  loadMyRealms,
   loadRealmPageWithOrigin,
   locateRealmWithOrigin,
   namePublishedTypes,
@@ -39,13 +30,11 @@ import {
   type Located,
   type MembershipResult,
   type RealmMemberAdditionInput,
-  type MyRealmsPage,
   type ReaderOrigin,
   type ShelfPage,
   type PublishedSubject,
   type RealmPageData,
 } from './realm-page-model';
-import { changePublication, type PublicationChange, type PublicationOutcome } from './publication-controls';
 import { loadRealmBans, loadRealmBanTarget, validateBanRead, validateBanWrite, writeRealmBan } from './realm-bans';
 import {
   realmAppearanceReadSchema,
@@ -66,68 +55,6 @@ import { requestLanguages } from '../kernel/languages';
 import { reportVerificationConfig } from '../report/verification-config';
 import { rulesOpeningSchema } from './realm-rules-authoring/contract';
 import { prepareRealmRules, publishRealmRulesOpening } from './realm-rules-authoring/native';
-
-const idempotencyKeyPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function credentialModeOf(input: Record<string, unknown>): ReadCredentialMode {
-  if (input.credentialMode === undefined || input.credentialMode === 'anonymous') return 'anonymous';
-  if (input.credentialMode === 'session') return 'session';
-  throw new Error('Invalid read credential mode');
-}
-
-function validateAddress(input: unknown): { address: string; credentialMode: ReadCredentialMode } {
-  if (
-    !input ||
-    typeof input !== 'object' ||
-    !('address' in input) ||
-    typeof input.address !== 'string' ||
-    input.address.length === 0 ||
-    input.address.length > 128
-  )
-    throw notFound();
-  return { address: input.address, credentialMode: credentialModeOf(input) };
-}
-
-function validateRealm(input: unknown): { realmId: string; credentialMode: ReadCredentialMode } {
-  if (
-    !input ||
-    typeof input !== 'object' ||
-    !('realmId' in input) ||
-    typeof input.realmId !== 'string' ||
-    input.realmId.length === 0 ||
-    input.realmId.length > 128
-  )
-    throw notFound();
-  return { realmId: input.realmId, credentialMode: credentialModeOf(input) };
-}
-
-function validateCursor(input: unknown): { cursor?: string } {
-  if (
-    !input ||
-    typeof input !== 'object' ||
-    ('cursor' in input &&
-      input.cursor !== undefined &&
-      (typeof input.cursor !== 'string' || input.cursor.length > 4096))
-  )
-    throw new Error('Invalid Realms cursor');
-  return 'cursor' in input && typeof input.cursor === 'string' && input.cursor ? { cursor: input.cursor } : {};
-}
-
-function validateReviewMyRealmsRead(input: unknown): { expected: ReviewReaderExpectation; cursor?: string } {
-  if (
-    !input ||
-    typeof input !== 'object' ||
-    !('expected' in input) ||
-    ('cursor' in input &&
-      input.cursor !== undefined &&
-      (typeof input.cursor !== 'string' || input.cursor.length > 4096))
-  )
-    throw new Error('Invalid review reader');
-  return {
-    expected: validateReviewReaderExpectation(input.expected),
-    ...('cursor' in input && typeof input.cursor === 'string' && input.cursor ? { cursor: input.cursor } : {}),
-  };
-}
 
 function validateChange(input: unknown): { realmId: string; action: 'join' | 'leave'; idempotencyKey: string } {
   if (
@@ -209,32 +136,6 @@ export const locateRealmPage = createServerFn({ method: 'GET' })
       : { ...located, readerOrigin: result.readerOrigin };
   });
 
-export const readMyRealmsPage = createServerFn({ method: 'GET' })
-  .validator(validateCursor)
-  .handler(async ({ data }): Promise<MyRealmsPage> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    return loadMyRealms(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
-  });
-
-export type ReviewMyRealmsRead =
-  | { kind: 'ready'; page: MyRealmsPage; provenance: ReviewReaderProvenance }
-  | { kind: 'mismatch' };
-
-/** Adds same-request reader provenance while retaining the original bounded My Realms read. */
-export const readMyRealmsPageForReview = createServerFn({ method: 'GET' })
-  .validator(validateReviewMyRealmsRead)
-  .handler(async ({ data }): Promise<ReviewMyRealmsRead> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    const request = getRequest();
-    const page = await loadMyRealms(kernelClient(), request, env as Partial<SessionEnv>, {
-      ...(data.cursor === undefined ? {} : { cursor: data.cursor }),
-      preserveCursorFailure: true,
-    });
-    const provenance = await preparedReviewReader(sessionSubject(request), requestCsrfToken(request));
-    if (!page.signedIn || !provenance || !sameReviewReader(data.expected, provenance)) return { kind: 'mismatch' };
-    return { kind: 'ready', page, provenance };
-  });
-
 export const changeRealmMembership = createServerFn({ method: 'POST' })
   .validator(validateChange)
   .handler(async ({ data }): Promise<MembershipResult> => {
@@ -273,26 +174,6 @@ export const submitRealmClaim = createServerFn({ method: 'POST' })
     setResponseHeader('cache-control', 'private, no-store');
     return writeRealmClaim(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
   });
-
-async function setupCredential() {
-  setResponseHeader('cache-control', 'private, no-store');
-  const request = getRequest();
-  await prepareSession(request, env as Partial<SessionEnv>);
-  const authorization = viewerCredential(request);
-  if (!authorization) throw new Error('Sign in to set up a community');
-  return authorization;
-}
-
-/** Prepare one read credential and report only the subject proven by that same request. */
-async function setupReadPreparation() {
-  setResponseHeader('cache-control', 'private, no-store');
-  const request = getRequest();
-  await prepareSession(request, env as Partial<SessionEnv>);
-  const authorization = viewerCredential(request);
-  const subject = sessionSubject(request);
-  const reader: SetupReaderProvenance = authorization && subject ? { kind: 'session', subject } : { kind: 'unbound' };
-  return { authorization, reader, request };
-}
 
 function withSetupReader<T extends object>(
   result: T,
@@ -396,100 +277,6 @@ export const readRealmPublications = createServerFn({ method: 'GET' })
         return { ...subject, ...(typeName ? { typeName } : {}) };
       }),
     };
-  });
-
-/** Resolve a local Realm address to one canonical publication destination, never to a URL to fetch. */
-export const resolveBookPublicationRealmAddress = createServerFn({ method: 'GET' })
-  .validator((input: unknown) => {
-    const { address } = validateAddress(input);
-    if (!/^[a-z0-9][a-z0-9_-]{0,63}$/i.test(address)) throw notFound();
-    return { address: address.toLowerCase() };
-  })
-  .handler(
-    async ({
-      data,
-    }): Promise<{ kind: 'ready'; realmId: string; reader: string } | { kind: 'denied' | 'unavailable' }> => {
-      const { authorization, reader, request } = await setupReadPreparation();
-      if (!authorization || reader.kind !== 'session') return { kind: 'denied' };
-      const denied = (status: number) => [401, 403, 404].includes(status);
-      const options = { headers: { authorization }, fetch: { signal: request.signal, cache: 'no-store' as const } };
-      try {
-        const client = kernelClient();
-        const address = await client.realmAddresses(data).get(options);
-        if (address.error || !address.data) return { kind: denied(address.status) ? 'denied' : 'unavailable' };
-        const { realmId } = address.data;
-        if (!idempotencyKeyPattern.test(realmId)) return { kind: 'denied' };
-        return { kind: 'ready', realmId, reader: reader.subject };
-      } catch {
-        return { kind: 'unavailable' };
-      }
-    },
-  );
-
-/** Selected work inspection uses the same private session transport as the existing commands. */
-export const readRealmPublicationPreparation = createServerFn({ method: 'GET' })
-  .validator((input: unknown) => {
-    const { realmId } = validateRealm(input);
-    if (
-      !input ||
-      typeof input !== 'object' ||
-      !('subjectId' in input) ||
-      typeof input.subjectId !== 'string' ||
-      !idempotencyKeyPattern.test(input.subjectId)
-    )
-      throw new Error('Invalid Realm publication selection');
-    return { realmId, subjectId: input.subjectId };
-  })
-  .handler(async ({ data }) => {
-    const prepared = await setupReadPreparation();
-    return readPublicationPreparation(
-      kernelClient(requestLocale(prepared.request)),
-      prepared.authorization,
-      data,
-      prepared.request.signal,
-    );
-  });
-
-export const changeRealmPublication = createServerFn({ method: 'POST' })
-  .validator((input: unknown): PublicationChange => {
-    const { realmId } = validateRealm(input);
-    if (
-      !input ||
-      typeof input !== 'object' ||
-      !('subjectId' in input) ||
-      typeof input.subjectId !== 'string' ||
-      !idempotencyKeyPattern.test(input.subjectId) ||
-      !('action' in input) ||
-      (input.action !== 'publish' && input.action !== 'withdraw' && input.action !== 'reject') ||
-      !('idempotencyKey' in input) ||
-      typeof input.idempotencyKey !== 'string' ||
-      !idempotencyKeyPattern.test(input.idempotencyKey) ||
-      ('href' in input && typeof input.href !== 'string') ||
-      ('ifMatch' in input && input.ifMatch !== null && typeof input.ifMatch !== 'string') ||
-      ('expectedHead' in input &&
-        input.expectedHead !== undefined &&
-        (typeof input.expectedHead !== 'string' || !idempotencyKeyPattern.test(input.expectedHead)))
-    )
-      throw new Error('Invalid Realm publication request');
-    return {
-      realmId,
-      subjectId: input.subjectId,
-      action: input.action,
-      idempotencyKey: input.idempotencyKey,
-      ...('href' in input && typeof input.href === 'string' ? { href: input.href } : {}),
-      ...('ifMatch' in input && (typeof input.ifMatch === 'string' || input.ifMatch === null)
-        ? { ifMatch: input.ifMatch }
-        : {}),
-      ...('expectedHead' in input && typeof input.expectedHead === 'string'
-        ? { expectedHead: input.expectedHead }
-        : {}),
-    };
-  })
-  .handler(async ({ data }): Promise<PublicationOutcome> => {
-    setResponseHeader('cache-control', 'private, no-store');
-    const request = getRequest();
-    await prepareSession(request, env as Partial<SessionEnv>);
-    return changePublication(kernelClient(), viewerCredential(request), data);
   });
 
 export const readRealmBans = createServerFn({ method: 'GET' })

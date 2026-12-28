@@ -51,15 +51,19 @@ mock.module('../src/community/realm-membership-actions', () => ({
   },
 }));
 const unusedAction = async () => null;
-mock.module('../src/community/realm-actions', () => ({
-  addRealmMember: unusedAction,
-  changeRealmPublication: unusedAction,
-  readRealmPage: unusedAction,
+mock.module('../src/community/my-realms-actions', () => ({
   readMyRealmsPage: unusedAction,
   readMyRealmsPageForReview: unusedAction,
+}));
+mock.module('../src/community/realm-publication-actions', () => ({
+  changeRealmPublication: unusedAction,
+  readRealmPublicationPreparation: unusedAction,
+}));
+mock.module('../src/community/realm-actions', () => ({
+  addRealmMember: unusedAction,
+  readRealmPage: unusedAction,
   readRealmBoards: unusedAction,
   readRealmPublications: unusedAction,
-  readRealmPublicationPreparation: unusedAction,
   changeRealmBan: unusedAction,
   readRealmBans: unusedAction,
   resolveRealmBanTarget: unusedAction,

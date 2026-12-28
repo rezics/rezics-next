@@ -114,11 +114,13 @@ mock.module('@tanstack/react-start/server', () => ({
   setResponseHeader: () => undefined,
 }));
 mock.module('cloudflare:workers', () => ({ env: {} }));
-mock.module('../src/community/realm-actions', () => ({
+mock.module('../src/community/my-realms-actions', () => ({
   readMyRealmsPage: ({ data }: { data: ReadInput }) => {
     readCalls.push(data);
     return readPage(data);
   },
+}));
+mock.module('../src/community/realm-actions', () => ({
   changeRealmMembership: (input: MembershipCommandInput) => {
     membershipCommands.push(input);
     return sendMembership(input);

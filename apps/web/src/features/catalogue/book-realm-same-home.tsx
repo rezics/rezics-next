@@ -2,9 +2,9 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { readBookRealmHomePlacements } from '../../community/book-realm-placement-actions';
-import type { BookRealmHomeRead } from '../../community/book-realm-placement-read';
 import { m } from '../../paraglide/messages.js';
 
+type BookRealmHomeRead = Awaited<ReturnType<typeof readBookRealmHomePlacements>>;
 export type BookRealmHomeTransport = (work: string, signal: AbortSignal, cursor?: string) => Promise<BookRealmHomeRead>;
 const nativeRead: BookRealmHomeTransport = (work, signal, cursor) =>
   readBookRealmHomePlacements({ data: { work, ...(cursor && { cursor }) }, signal });
