@@ -8,6 +8,11 @@ Keep it somewhere private. There is no account save, publication, team access or
 
 ## Ask a question about each source
 
+Choose **Board** even before the first record to see the empty To read,
+Reading and Cited groups. **Add record** starts in To read. Select a
+different status in the editor to place the first card elsewhere. Switch
+between **Table** and **Board** without losing checked records.
+
 Give each source a title. Add a page or other locator, the year and what you found.
 Use separate records for two passages from the same edition. The number beside a
 title stays with the record across edits and JSON backups. Select the title to read
@@ -171,26 +176,37 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    The view stays open on the nearest remaining page. Review again to find
    a missing card, or switch views. **Undo** restores the previous values,
    view, page and applied selection until the next edit. **Clear selection**
-   leaves the data alone. A CSV export still uses its own scope. Keep a
-   JSON copy to save changes. Opening a file starts a fresh selection and
-   undo history. See [the two logs](../research/product-visits/boardbatch.md).
+   leaves the data alone. Choose [Export selected](#send-selected-columns)
+   to make a handout. Keep a JSON copy to save changes. Opening a file
+   starts a fresh selection and undo history. See
+   [the two logs](../research/product-visits/boardbatch.md).
 
 ## Send selected columns
 
-1. In a populated table or board choose **Export CSV**. **Current results**
-   keeps the search, filters and sort across every page. Board groups do
-   not change that order. **All records** restores file order and includes
-   filtered records in the download. **Blank template** sends only the
-   selected headings. Add data before importing a template.
+1. Check records across pages or board groups and choose **Export selected**.
+   The header’s **Export CSV** also starts with **Checked records** when you
+   have a selection. Compare the checked count with the number of results.
+   Checked records follow file order, even after a sort or a search that
+   hides every check. To drop a check, close the export and uncheck the
+   record in the table or board.
+   - **Current results** takes every match in sort order across pages.
+     This is the starting choice with records and no checks.
+   - **All records** includes the whole table in file order.
+   - **Blank template** keeps only the selected headings. Add data before
+     importing a template.
 2. Start with Title and Year. Check the examples before adding other
    columns. Move the selected columns up or down. Include a title to
    [add records](#bring-in-a-spreadsheet) and a unique source or text
    property to [compare corrections](#compare-a-revised-spreadsheet).
    Check the header names if a property shares a name with a fixed field.
 3. Choose **Preview CSV**. Check the counts, skipped columns and every page
-   you need. Record numbers, notebook references, property definitions
-   and views stay out. Property names and anything typed into the selected
-   fields still travel. Choose **Back** to change the selection.
+   you need. For [checked records](../research/product-visits/checkedrows.md),
+   compare each CSV position with its local number, title, source and year.
+   Only the quoted fields below that list go into the file. Confirm inclusion
+   of any checked records outside the filters. **Back** lets you change
+   scope or columns and requires fresh confirmation. Record numbers,
+   notebook references, property definitions and views stay out. Property
+   names and anything typed into the selected fields still travel.
 4. **Download CSV** requests a new file. Import as UTF-8 text with comma
    separators, double quotes and formula evaluation off. Opening a file
    directly can evaluate formulas and discard leading zeros. A possible
@@ -199,7 +215,8 @@ or other files. See [the comparison with Joplin and Notion](../research/product-
    [handoff comparison](../research/product-visits/tableout.md).
 5. If the request fails, retry or select the complete text below the error
    and save as UTF-8 CSV. **Close** returns to the original page with edits
-   and undo intact. Keep a JSON backup separately.
+   and undo intact. Checks survive the export. Reopening the export uses
+   current values and excludes deleted records. Keep a JSON backup separately.
 
 ## Keep the whole table
 
@@ -291,6 +308,12 @@ one local change. [Key comparison](../../apps/web/src/knowledge/table/csv-match.
 indexes up to 200 incoming and 200 stored keys, including conflicts outside
 the preview page. Applying a selection walks the comparison and table once,
 then validates the full file. No upload, automatic save or notebook lookup occurs.
+
+The [checked export](../../apps/web/src/knowledge/table/csv-export.tsx) resolves
+the same local selection against at most 200 stored records and compares it
+with the full match list once per configuration change. A missing selected
+number blocks that scope. Edits, imports and replacements require leaving
+the export, which discards its preview and confirmations.
 
 The [CSV writer](../../apps/web/src/knowledge/table/csv-output.ts) projects up
 to 200 × 9 cells plus nine headers. It uses the fixed field names and status

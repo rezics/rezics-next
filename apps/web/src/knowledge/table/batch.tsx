@@ -7,6 +7,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { knowledgeControl } from '../workspace';
 import type { TableCopy } from './copy';
+import { exportCopy } from './csv-export-copy';
 import { describeView } from './controls';
 import { matchingRows, stages, type ResearchTable, type Stage, type Study, type View } from './records';
 
@@ -64,10 +65,12 @@ export function SelectionBar({
   copy,
   selected,
   clear,
+  exportChecked,
   review,
 }: SelectionProps & {
   here: number;
   clear: () => void;
+  exportChecked: () => void;
   review: () => void;
 }) {
   const outside = selected.size - matches.filter((row) => selected.has(row.id)).length;
@@ -82,9 +85,12 @@ export function SelectionBar({
           </span>
         )}
       </div>
-      <div className="flex w-full flex-wrap justify-between gap-1 @md:w-auto">
+      <div className="grid w-full grid-cols-3 gap-1 @max-md:[&_button]:px-1 @md:flex @md:w-auto @md:flex-wrap">
         <Button className={knowledgeControl} variant="ghost" onClick={clear}>
           {m.library_selection_clear()}
+        </Button>
+        <Button className={knowledgeControl} variant="outline" data-action="exportChecked" onClick={exportChecked}>
+          {exportCopy[getLocale()].exportChecked}
         </Button>
         <Button className={knowledgeControl} data-action="batch" onClick={review}>
           {m.library_selection_review()}

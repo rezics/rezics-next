@@ -3,6 +3,10 @@ import type { Locale } from '../../paraglide/runtime.js';
 export const exportCopy = {
   en: {
     action: 'Export CSV',
+    exportChecked: 'Export selected',
+    checked: 'Checked records',
+    includeHidden: 'Include checked records outside these filters',
+    stale: 'Selection changed. Close and check the records again.',
     matches: 'Current results · all pages in sort order',
     all: 'All records · file order',
     template: 'Blank template · headers only',
@@ -16,6 +20,10 @@ export const exportCopy = {
   },
   'zh-Hans': {
     action: '导出 CSV',
+    exportChecked: '导出所选项',
+    checked: '已勾选的记录',
+    includeHidden: '包含不符合当前筛选条件的已勾选记录',
+    stale: '所选记录已变更。请关闭并重新核对。',
     matches: '当前结果 · 按排序导出所有页',
     all: '所有记录 · 按文件顺序',
     template: '空白模板 · 仅表头',
@@ -28,6 +36,10 @@ export const exportCopy = {
   },
   'zh-Hant': {
     action: '匯出 CSV',
+    exportChecked: '匯出所選項目',
+    checked: '已勾選的紀錄',
+    includeHidden: '包含不符合目前篩選條件的已勾選紀錄',
+    stale: '所選紀錄已變更。請關閉並重新核對。',
     matches: '目前結果 · 依排序匯出所有頁面',
     all: '所有記錄 · 依檔案順序',
     template: '空白範本 · 僅欄名',
@@ -40,6 +52,10 @@ export const exportCopy = {
   },
   ja: {
     action: 'CSV を書き出す',
+    exportChecked: '選択分を書き出す',
+    checked: '選択した記録',
+    includeHidden: '絞り込み対象外の選択済み記録も含める',
+    stale: '選択が変更されました。閉じて記録を確認してください。',
     matches: '現在の結果 · 全ページを並べ替え順で',
     all: '全記録 · ファイル順',
     template: '空のテンプレート · 見出しのみ',
@@ -53,6 +69,10 @@ export const exportCopy = {
   },
   ko: {
     action: 'CSV 내보내기',
+    exportChecked: '선택 항목 내보내기',
+    checked: '선택한 기록',
+    includeHidden: '현재 필터에 맞지 않는 선택한 기록도 포함',
+    stale: '선택 항목이 변경되었습니다. 닫고 기록을 다시 확인하세요.',
     matches: '현재 결과 · 정렬 순서대로 모든 페이지',
     all: '모든 기록 · 파일 순서',
     template: '빈 서식 · 머리글만',
@@ -65,6 +85,10 @@ export const exportCopy = {
   },
   de: {
     action: 'CSV exportieren',
+    exportChecked: 'Auswahl exportieren',
+    checked: 'Markierte Einträge',
+    includeHidden: 'Markierte Einträge außerhalb des Filters einschließen',
+    stale: 'Die Auswahl hat sich geändert. Schließen und Einträge erneut prüfen.',
     matches: 'Aktuelle Treffer · alle Seiten in Sortierreihenfolge',
     all: 'Alle Einträge · Dateireihenfolge',
     template: 'Leere Vorlage · nur Kopfzeile',
@@ -78,6 +102,10 @@ export const exportCopy = {
   },
   fr: {
     action: 'Exporter en CSV',
+    exportChecked: 'Exporter la sélection',
+    checked: 'Fiches cochées',
+    includeHidden: 'Inclure les fiches cochées hors des filtres',
+    stale: 'La sélection a changé. Fermez et vérifiez les fiches.',
     matches: 'Résultats actuels · toutes les pages dans l’ordre du tri',
     all: 'Toutes les fiches · ordre du fichier',
     template: 'Modèle vierge · en-têtes seuls',
@@ -91,6 +119,10 @@ export const exportCopy = {
   },
   es: {
     action: 'Exportar CSV',
+    exportChecked: 'Exportar selección',
+    checked: 'Registros marcados',
+    includeHidden: 'Incluir los registros marcados fuera de estos filtros',
+    stale: 'La selección cambió. Cierra y vuelve a revisar los registros.',
     matches: 'Resultados actuales · todas las páginas según el orden elegido',
     all: 'Todos los registros · orden del archivo',
     template: 'Plantilla vacía · solo encabezados',
