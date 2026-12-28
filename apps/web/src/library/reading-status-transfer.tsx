@@ -9,7 +9,7 @@ import type { LibraryStateChoice } from './profiles';
 import { readingStatusFile } from './reading-status-file';
 import type { SlotLifetime } from './subject-library-current-origin';
 import type { SubjectReference } from './subject-ref';
-import type { SubjectSlotEntry } from './subject-slot';
+import type { SubjectSlotEntry } from './subject-slot-contract';
 
 const filename = 'rezics-reading-status.json';
 function shareable(json: string) {

@@ -80,7 +80,7 @@ import type { AuthenticationConfig } from './access/authenticate.ts';
 import {
   createDefaultPublicFilterRuntime,
   type DefaultPublicFilterRuntime,
-  createPublicPreparationStore,
+  retainPublicFilterRepair,
   createDefaultDiscoverySearch,
   type DefaultDiscoverySearch,
   type DiscoveryServingObservation,
@@ -409,14 +409,7 @@ export function startServer(config: ServerConfig, listener?: HttpListener): Prom
               return publicFilters;
             },
             async preparePublic(job) {
-              await createPublicPreparationStore(pool, await client, searchConfig.prefix).retain(
-                {
-                  kind: 'repair',
-                  key: JSON.stringify(job),
-                  job,
-                },
-                Date.now() + 24 * 60 * 60 * 1000,
-              );
+              return retainPublicFilterRepair(pool, await client, searchConfig.prefix, job);
             },
           });
     composeLibraryDomain({

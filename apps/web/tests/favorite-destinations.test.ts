@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { loadSaveDestinationPage } from '../src/favorites/destination-page';
+import { loadSaveDestinationPage } from '../src/library/save-destination-page';
 import { privateReaderFingerprint } from '../src/moderation/private-reader-origin';
 import type { SessionEnv } from '../src/session/client';
 

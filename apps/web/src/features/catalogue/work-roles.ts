@@ -1,5 +1,5 @@
 import { m } from '../../paraglide/messages.js';
-import { roleOptions } from './role-options';
+import { creditField, roleOptions } from './role-options';
 
 const labels = {
   opening: m.work_role_opening,
@@ -25,4 +25,15 @@ const labels = {
 
 export function workRoles(id: string, locale: string) {
   return roleOptions(id)?.map((value) => ({ value, label: labels[value]({}, { locale: locale as never }) }));
+}
+
+export function contributors(locale: string) {
+  return m.subject_credit_contributors({}, { locale: locale as never });
+}
+
+export function creditLabel(property: string, locale: string) {
+  const o = { locale: locale as never };
+  const label = creditField(property);
+  if (label === 'subject_credit_role') return m.subject_credit_role({}, o);
+  if (label === 'subject_credit_named') return m.subject_credit_named({}, o);
 }

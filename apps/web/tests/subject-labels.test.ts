@@ -3,7 +3,7 @@ import { createKernelClient } from '@rezics/client';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SubjectLabelNotice } from '../src/library/subject-labels.tsx';
-import { loadSubjectLibrarySlot } from '../src/library/subject-slot';
+import { loadSubjectLibrarySlot } from '../src/library/subject-slot-read';
 import {
   applySubjectLabelMutation,
   normalizeLibraryLabelName,

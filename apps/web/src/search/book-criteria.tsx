@@ -1,3 +1,4 @@
+import { bookCharacters, bookChapters, type BookCount } from '../subject/book-count-properties';
 import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { FilterDocument, FilterRange } from '@rezics/filter';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
@@ -12,18 +13,11 @@ import type { locales } from '../paraglide/runtime.js';
 import { ResourceDetails } from '../resource-details';
 import { IdentifierDetail } from '../resource-identifier';
 import { useSubjectLabels, type Labels } from '../subject/public-labels';
-import { bookCountNumber } from '../subject/book-length';
+import { bookCountNumber } from './book-length';
 import type { BookTagDraft } from './book-tag-draft';
 import { ConditionConceptPicker } from './condition-concept-picker';
 import type { ConditionConceptLookup } from './condition-concept-model';
-import {
-  bookCharacters,
-  bookChapters,
-  bookConditions,
-  bookKeywords,
-  type BookCount,
-  type BookTag,
-} from './book-criteria-model';
+import { bookConditions, bookKeywords, type BookTag } from './book-criteria-model';
 import {
   changeCharacterScale,
   characterBounds,

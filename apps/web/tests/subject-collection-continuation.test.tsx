@@ -1,12 +1,7 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, useState, type ComponentProps } from 'react';
-import type {
-  SubjectLibraryMutationResponse,
-  SubjectLibrarySlotData,
-  SubjectPublicCollectionsResult,
-  SubjectSlotCollectionsResult,
-} from '../src/library/subject-slot';
+import type { SubjectLibraryMutationResponse, SubjectLibrarySlotData } from '../src/library/subject-slot-contract';
 import * as start from '../.storybook/react-start';
 import de from '../messages/de.json';
 import en from '../messages/en.json';
@@ -31,7 +26,14 @@ import {
   previousCollectionVisit,
 } from '../src/library/subject-collection-journey/visit';
 import { collectionPageWork, collectionWorkWithinBound } from '../src/library/subject-collection-journey/cost';
-import { loadSubjectLibraryCollections, loadSubjectPublicCollections } from '../src/library/subject-slot';
+import {
+  loadSubjectLibraryCollections,
+  type SubjectSlotCollectionsResult,
+} from '../src/library/subject-collection-journey/chooser-read';
+import {
+  loadSubjectPublicCollections,
+  type SubjectPublicCollectionsResult,
+} from '../src/library/subject-collection-journey/public-read';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
 

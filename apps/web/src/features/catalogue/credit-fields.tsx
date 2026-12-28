@@ -3,8 +3,6 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { canSearchAll, mapPicker } from '../../search/picker-suggestions';
 import { ResourceIdentifier } from '../../resource-identifier';
-import { creditField } from './role-options';
-export { roleFirst } from './role-options';
 
 /** Use beside a linked Subject label in a review only when the choice was ambiguous. */
 export function TargetDistinction({ target, locale }: { target: EntityPickerSubject | undefined; locale: string }) {
@@ -66,11 +64,4 @@ export function targetChoices(search: ScopedTargetSearch, targets: readonly stri
   return mapPicker(scopedChoices(search, targets), (items) =>
     distinguishTargets(items.filter((item) => item.types.some((type) => targets.includes(type)))),
   );
-}
-
-export function creditLabel(property: string, locale: string) {
-  const o = { locale: locale as never };
-  const label = creditField(property);
-  if (label === 'subject_credit_role') return m.subject_credit_role({}, o);
-  if (label === 'subject_credit_named') return m.subject_credit_named({}, o);
 }

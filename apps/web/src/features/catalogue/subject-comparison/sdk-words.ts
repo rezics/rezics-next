@@ -1,6 +1,5 @@
 import settings from '../../../../project.inlang/settings.json' with { type: 'json' };
 import { describeTime, nativeTime } from '../../../subject/native-time';
-import { fieldLabel } from '../../pages/reading-values';
 import { creditField, roleOptions } from '../role-options';
 import type { ComparisonLabels } from './projection';
 import type { ComparisonWords } from './reading';
@@ -43,10 +42,7 @@ export async function comparisonLanguage(locale: string) {
     prepared: (time) => message('subject_compare_export_time', { time }),
   };
   const labels: ComparisonLabels = {
-    detailFieldLabel: (property, label) =>
-      property === 'schema:contributor'
-        ? { text: message('subject_credit_contributors'), lang: undefined }
-        : fieldLabel(label, locale),
+    contributors: () => message('subject_credit_contributors'),
     creditLabel(property) {
       const key = creditField(property);
       return key && message(key);

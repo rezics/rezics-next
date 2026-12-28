@@ -42,6 +42,19 @@ export function fieldLabel<T extends { text: string; lang?: string | undefined }
   return { ...label, text: `${first!.toLocaleUpperCase(label.lang ?? locale)}${rest.join('')}` };
 }
 
+// A contributor heading uses the reader's language. Other headings keep the
+// language and capitalization of the best available catalogue label.
+export function detailFieldLabel(
+  property: string,
+  label: ReturnType<typeof pageText>,
+  locale: string,
+  contributors: (locale: string) => string,
+) {
+  return property === 'schema:contributor'
+    ? { text: contributors(locale), lang: undefined }
+    : fieldLabel(label, locale);
+}
+
 /** The spoiler level a statement is qualified with: 0 when it has none, 2 for a level that cannot be read. */
 export function spoilerLevel(statement: Stmt): number {
   let level = 0;

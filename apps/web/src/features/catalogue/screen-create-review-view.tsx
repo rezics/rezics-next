@@ -5,7 +5,7 @@ import type { Release } from '@rezics/definitions';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResourceIdentifier } from '../../resource-identifier';
-import { creditLabel } from './credit-fields';
+import { creditLabel } from './work-roles';
 import { m } from '../../paraglide/messages.js';
 import { screenName, screenTarget, type ScreenItem } from './screen-profile';
 import { reviewedTargetReading } from './draft-target-reading';

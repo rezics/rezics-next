@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } fro
 import { useOperation, useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { readPersonalInventory } from '../../ratings/personal-questions/inventory';
-import { DefinitionTextField } from '../../ratings/question-management/definition';
+import { DefinitionTextField } from '../../ratings/question-definition-field';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { useSession } from '../../session/query';
 import { RatingControlView } from './rating-control-view';

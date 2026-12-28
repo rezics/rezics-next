@@ -1,6 +1,6 @@
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { BookLength, bookLengthLabels } from '../../subject/book-length';
+import { BookLength, bookLengthLabels } from '../../search/book-length';
 import type { Reader } from '../../subject/reader';
 import type { Subject } from './shared';
 import { publicPublicationStatements } from './subject-metadata';

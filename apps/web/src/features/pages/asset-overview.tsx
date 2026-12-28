@@ -9,9 +9,7 @@ import { discoverySearchHref } from '../../search/search-params';
 import type { Reader } from '../../subject/reader';
 import { dividedSheet } from '../catalogue/divided-sheet';
 import { assetCodeLabel } from '../catalogue/asset-codes';
-import { galleryCopy } from '../catalogue/subject-gallery/copy';
-import { projectSubjectGallery } from '../catalogue/subject-gallery/model';
-import { galleryItemHref, SubjectGallery } from '../catalogue/subject-gallery/view';
+import { assetGalleryPreview } from '../catalogue/subject-gallery/reading';
 import { suggestedTool } from '../asset-tools/catalogue';
 import { AssetToolEntry } from '../asset-tools/entry';
 import { CatalogueFileSources } from '../catalogue/catalogue-file-sources';
@@ -444,7 +442,15 @@ export function AssetOverview({
   const { subject, definitions, locale, reader, related, realm, fields, technical, components } = reading;
   const kind = fields.find((field) => field.property === 'rezics:assetKind')?.rows[0]?.content;
   const requirements = fields.find((field) => field.property === 'rezics:requires');
-  const preview = projectSubjectGallery({ subject, related, definitions, locale, reader });
+  const options = { locale: locale as never };
+  const preview = assetGalleryPreview(
+    { subject, related, definitions, locale, reader, realm, galleryHref },
+    (href, gallery) => (
+      <OverviewSection title={m.subject_gallery({}, options)} headingId="asset-gallery" href={href}>
+        {gallery}
+      </OverviewSection>
+    ),
+  );
   const files = fields.find((field) => field.property === 'rezics:hasFile');
   // The lead already shows the kind, version and formats. Keep linked Files separate from the version's terms.
   const compact = fields.filter(
@@ -456,7 +462,6 @@ export function AssetOverview({
     (field) => field.group === 'connection' && field !== requirements && !components.includes(field) && field !== files,
   );
   const identity = pageText(subject.labels, locale);
-  const options = { locale: locale as never };
   const packageSubject = ['rezics:Package', 'rezics:PackageRelease'].includes(subject.type);
   const facts = reading.reuse || compact.length > 0;
   const relatedDetails = technical.length > 0 || connections.length > 0 || packageSubject;
@@ -505,28 +510,7 @@ export function AssetOverview({
           </div>
         )}
       </div>
-      {preview.length > 0 && (
-        <SubjectGallery
-          subject={subject}
-          related={related}
-          realm={realm}
-          definitions={definitions}
-          locale={locale}
-          reader={reader}
-          messages={galleryCopy(locale)}
-          previewSelectedImage
-          carousel={preview.every((item) => item.kind === 'image')}
-          section={(id, gallery) => (
-            <OverviewSection
-              title={m.subject_gallery({}, options)}
-              headingId="asset-gallery"
-              href={galleryHref ? galleryItemHref(galleryHref, id) : undefined}
-            >
-              {gallery}
-            </OverviewSection>
-          )}
-        />
-      )}
+      {preview}
       {packageSubject && !reading.readerPreferencesPending && <PackagePlan {...reading} />}
       <AssetDiscovery {...reading} assetKind={kind} />
     </div>

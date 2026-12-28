@@ -27,7 +27,8 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { RecordAudienceField, audienceLabel, useRecordDefault, type RecordAudience } from '../record-audience';
 import { libraryEntryTitle } from '../entry-title';
 import type { LibraryStateChoice } from '../profiles';
-import type { SubjectSlotEntry, SubjectLibraryMutationResponse, LibraryEntryStateWrite } from '../subject-slot';
+import type { SubjectSlotEntry, SubjectLibraryMutationResponse } from '../subject-slot-contract';
+import type { LibraryEntryStateWrite } from '../shelf/entries-read';
 import type { SlotLifetime } from '../subject-library-current-origin';
 import type { SubjectReference } from '../subject-ref';
 

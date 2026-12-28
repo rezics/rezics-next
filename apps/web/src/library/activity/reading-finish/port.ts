@@ -4,7 +4,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import type { ExpectedReader } from '../../../session/expected-reader';
 import { readLibraryEntryVisit } from '../../entry-server';
 import type { SubjectReference } from '../../subject-ref';
-import type { SubjectLibraryMutation, SubjectLibrarySlotData, SubjectSlotEntry } from '../../subject-slot';
+import type { SubjectLibraryMutation, SubjectLibrarySlotData, SubjectSlotEntry } from '../../subject-slot-contract';
 import { mutateSubjectLibrarySlot } from '../../subject-slot-actions';
 import { readOccurrenceJournal } from '../private-diary/occurrence-server';
 import type { ProgressSessionCore } from '../progress/progress-reads';

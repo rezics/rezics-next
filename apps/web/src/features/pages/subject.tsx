@@ -6,7 +6,7 @@ import { literaryReaderType, relatedWorkDirectory, relatedWorkProperties } from 
 import { relationDefinitions } from '../../subject/relations';
 import { SubjectStreamDirectory, selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
-import { VideoOverview } from '../catalogue/subject-gallery/video';
+import { VideoOverview } from '../catalogue/subject-gallery/reading';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
 import { AssetDiscovery, AssetLead, AssetOverview, projectAsset } from './asset-overview';
 import { isAssetProfile } from './asset-publication';

@@ -1,5 +1,4 @@
 import { CollectionVisitLink } from './collection-visit-link';
-import { GalleryReturn, useGalleryOverviewHref } from '../catalogue/subject-gallery/return';
 import { subjectBody } from './subject-read';
 import { subjectPageRealm } from './subject-page-summary';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
@@ -64,6 +63,7 @@ import { DetailContext } from './subject-encyclopedia';
 import type { ViewNavigation } from './view-tabs';
 import { typeExtends } from '@rezics/definitions/contract';
 import { isSeriesReturn } from '../catalogue/literary-reader/navigation';
+import { GalleryReturn, useGalleryOverviewHref } from '../catalogue/subject-gallery/reading';
 import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';
 import { SubjectViewDirectory, viewNavigationHref, withZoneListReturn, type ViewTabLabels } from './view-tabs';
 import { profileRelationWindows } from './profile-relation-windows';

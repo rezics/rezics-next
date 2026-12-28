@@ -11,7 +11,7 @@ import { subjectViewHref } from '../../../subject/subject-href';
 import { FactRows, FactRow, FactValue } from '../../pages/fact-rows';
 import { OverviewSection } from '../../pages/overview-section';
 import { fieldLabel } from '../../pages/shared';
-import { roleFirst } from '../credit-fields';
+import { roleFirst } from '../role-options';
 import { visibleCreditQualifier } from '../../../subject/qualified-relations';
 import { MusicFact, MusicList, MusicQualifierLabel, MusicEvidenceValue } from '../music-overview';
 import { workQuantity } from '../../pages/work-quantity';

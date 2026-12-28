@@ -14,7 +14,8 @@ import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { DefinitionReview, DefinitionTextField, QuestionPublication, ScoreChoices } from './definition';
+import { DefinitionTextField } from '../question-definition-field';
+import { DefinitionReview, QuestionPublication, ScoreChoices } from './definition';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';

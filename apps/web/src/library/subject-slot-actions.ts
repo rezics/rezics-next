@@ -3,12 +3,9 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
-import {
-  loadSubjectLibraryCollections,
-  loadSubjectPublicCollections,
-  type SubjectLibraryMutation,
-  type SubjectLibraryMutationResponse,
-} from './subject-slot';
+import { loadSubjectLibraryCollections } from './subject-collection-journey/chooser-read';
+import { loadSubjectPublicCollections } from './subject-collection-journey/public-read';
+import type { SubjectLibraryMutation, SubjectLibraryMutationResponse } from './subject-slot-contract';
 import { collectionCursor } from './subject-collection-journey/cursor';
 import { admitMineCollectionsAddress } from './collections/directory/mine-collections-address';
 import { libraryEntryStateWrite } from './shelf/entries-read';

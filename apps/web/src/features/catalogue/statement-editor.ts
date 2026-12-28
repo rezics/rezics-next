@@ -15,7 +15,6 @@ export type {
 export {
   applyEditorReload,
   bookCountInput,
-  bookCountProperties,
   correctionInspectionAvailability,
   correctionProperty,
   correctionProposalAvailability,

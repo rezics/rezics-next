@@ -6,7 +6,7 @@ import { useOperationAdmission } from '../../kernel/exposure';
 import { audienceLabel } from '../../library/record-audience';
 import { m } from '../../paraglide/messages.js';
 import { RatingRecoveryView, type RatingAnswerRecovery } from '../../ratings/answer-recovery';
-import { RatingConflictView, ratingDraftKey, type RatingConflict } from '../../ratings/rating-conflict';
+import { RatingConflictView, ratingDraftKey, type RatingConflict } from './rating-conflict';
 import { voteDisplayNumber } from '../../ratings/question-contract';
 import { activeRealmQuestion, type ReleaseRatingType } from '../../ratings/work-sources-config';
 import { ResourceIdentifier } from '../../resource-identifier';

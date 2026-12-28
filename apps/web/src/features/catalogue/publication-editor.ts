@@ -1,3 +1,4 @@
+import { bookCountProperties } from '../../subject/book-count-properties';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
@@ -13,13 +14,7 @@ import {
   type TermDraft,
 } from './create-subject';
 import type { CreateAuthority } from './identity-intake';
-import {
-  bookCountProperties,
-  creationStatement,
-  editableScalar,
-  emptyCreationStatement,
-  type StatementInput,
-} from './statement-editor';
+import { creationStatement, editableScalar, emptyCreationStatement, type StatementInput } from './statement-editor';
 import { definitionText } from './definition-guide';
 import { publicationUuid } from './publication-editor-address';
 

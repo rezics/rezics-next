@@ -1,13 +1,8 @@
 import { mapPicker } from '../../search/picker-suggestions';
 import { CatalogueNameFields, CatalogueNameLookup } from './catalogue-name-fields';
-import {
-  creditLabel,
-  distinguishTargets,
-  scopedChoices,
-  TargetDistinction,
-  roleFirst,
-  type ScopedTargetSearch,
-} from './credit-fields';
+import { distinguishTargets, scopedChoices, TargetDistinction, type ScopedTargetSearch } from './credit-fields';
+import { creditLabel } from './work-roles';
+import { roleFirst } from './role-options';
 import { ReadingDate } from '../pages/reading-date';
 import { firstStatementControl } from './statement-focus';
 import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
