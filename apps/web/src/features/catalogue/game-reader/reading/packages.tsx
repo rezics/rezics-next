@@ -148,7 +148,9 @@ function PackageWindow({
         </div>
       ) : rows.length || choices.length ? (
         <>
-          <p className="text-muted-foreground">{m.game_reader_packages_scope({}, o)}</p>
+          <p className="text-muted-foreground">
+            {choices.length ? m.game_reader_package_evidence({}, o) : m.game_reader_packages_scope({}, o)}
+          </p>
           {choices.length > 0 && (
             <PackageChoices
               choices={choices}

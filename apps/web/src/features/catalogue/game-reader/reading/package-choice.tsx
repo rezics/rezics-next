@@ -56,9 +56,9 @@ type Props = {
   current: () => boolean;
 };
 
-type Row = { label: string; text: string; fact: Fact | null; language: string | undefined };
+type Row = { label: string; text: string; fact: Fact | null; language?: string | undefined; lang?: string | undefined };
 
-function rowsFor(choice: Choice, definitions: GameDefinitions, locale: string) {
+function rowsFor(choice: Choice, definitions: GameDefinitions, locale: string): Row[] {
   const o = { locale: locale as never };
   const fields = choice.fields.flatMap<Row>(({ property, values }) => {
     const field = definitions.properties[property];
@@ -69,17 +69,16 @@ function rowsFor(choice: Choice, definitions: GameDefinitions, locale: string) {
       : property === 'rezics:versionLabel'
         ? m.game_reader_package_version({}, o)
         : pickText(field.labels, locale).text;
-    if (!values.length) return [{ label, text: m.asset_versions_missing({}, o), fact: null, language: undefined }];
-    return values.map((fact) => ({
-      label,
-      fact,
-      language: language ? fact.value : undefined,
-      text: language
-        ? (languageName(fact.value, locale) ?? fact.value)
-        : property === 'rezics:packageKind'
-          ? assetCodeLabel(fact.value, locale)
-          : fact.value,
-    }));
+    if (!values.length) return [{ label, text: m.asset_versions_missing({}, o), fact: null }];
+    return values.map((fact) => {
+      const name = language ? languageName(fact.value, locale) : undefined;
+      return {
+        label,
+        fact,
+        language: name ? fact.value : undefined,
+        text: name ?? (property === 'rezics:packageKind' ? assetCodeLabel(fact.value, locale) : fact.value),
+      };
+    });
   });
   const others = choice.others.filter((item) => gameTarget(definitions, packageRequirement, item.type));
   return [
@@ -87,14 +86,13 @@ function rowsFor(choice: Choice, definitions: GameDefinitions, locale: string) {
       label: m.game_reader_required_version({}, o),
       text: choice.requirement.versions.join(' · ') || m.game_reader_version_unspecified({}, o),
       fact: choice.requirement.fact,
-      language: undefined,
     },
     ...fields,
     ...others.map((fact) => ({
       label: m.game_reader_package_also({}, o),
       text: fact.label.text + ' · ' + (fact.versions.join(' · ') || m.game_reader_version_unspecified({}, o)),
       fact,
-      language: undefined,
+      lang: fact.label.lang ?? undefined,
     })),
   ];
 }
@@ -102,7 +100,7 @@ function rowsFor(choice: Choice, definitions: GameDefinitions, locale: string) {
 function versionReading(choice: Choice, packageId: string, version: string | undefined, locale: string) {
   const o = { locale: locale as never };
   const { versions, fact } = choice.requirement;
-  if (choice.caughtUp && version && versions.length === 1 && fact?.sources.length) {
+  if (choice.caughtUp && version && versions.length === 1 && cited(fact)) {
     const result = solvePackages({
       roots: [{ packageId, external: true, constraint: versions[0] }],
       external: [{ packageId, version }],
@@ -300,7 +298,7 @@ function PackageChoice({
                       <Button
                         ref={expanded ? control : undefined}
                         variant="link"
-                        className="h-auto min-h-9 w-full justify-between px-0 text-start font-[inherit] whitespace-normal"
+                        className="h-auto min-h-9 w-full justify-between rounded-md px-0 text-start font-[inherit] whitespace-normal"
                         aria-label={title + ' · ' + m.release_fidelity_sources({}, o)}
                         aria-expanded={expanded}
                         onClick={() =>
@@ -311,16 +309,23 @@ function PackageChoice({
                           )
                         }
                       >
-                        <bdi>{text}</bdi>
+                        <bdi lang={row.lang}>{text}</bdi>
                         <ChevronDown aria-hidden className={expanded ? 'rotate-180' : ''} />
                       </Button>
                     ) : (
-                      <bdi>{text}</bdi>
+                      <bdi lang={row.lang}>{text}</bdi>
                     )}
                   </dd>
                   {expanded && fact && (
-                    <dd className="col-span-2 mb-2 border-l-2 border-border ps-3">
-                      <Sources urls={fact.sources} title={title} locale={locale} />
+                    <dd className="col-span-2 mb-2 border-s-2 border-border ps-3">
+                      <div className="flex flex-wrap items-center gap-x-2">
+                        {row.language && (
+                          <bdi dir="ltr" className="text-muted-foreground">
+                            {row.language}
+                          </bdi>
+                        )}
+                        <Sources urls={fact.sources} title={title} locale={locale} />
+                      </div>
                       {shared && (
                         <>
                           <p>

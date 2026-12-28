@@ -165,8 +165,35 @@ the statement, citation and available correction on its own edition.
 Use **Load more tracks** on either side. Results are provisional until both
 visible streams end with current indexes and no known gaps. A count or an
 empty list cannot establish what the physical release contains. Retry the
-interrupted page in place. Escape closes the comparison. Closing either check,
+interrupted page in place. Closing either edition check,
 changing the album page or leaving the album discards the comparison.
+
+### Find and check a track
+
+In **Compare track lists**, enter a title, a disc label or a position. A phrase
+can match the printed title, the target label or the supplied placement.
+**Disc 2** and **Track 2** ask different questions. The counts cover direct
+matches in the visible data before grouping or filtering differences. A matching
+group keeps the other occurrences beside it. Switch to **Edition order** to see
+only the matching entries in their own order.
+
+Search further on either edition. Stop at the next page with a match or after
+five pages. Repeat while there is more to read. A zero count on a partial
+list leaves the question open. A page or row number supplied for navigation
+never counts as a position.
+
+Choose **Check** beside one occurrence per edition. Compare the printed
+placement and citations with the recording duration. The recording can
+appear several times. Only the ID comparison tells you whether the links
+refer to the same recording. The duration belongs to that recording and
+cannot confirm the length of the track on this pressing.
+[Two decisions using the same lists](../research/product-visits/disctrack.md)
+
+The checks stay in place as you search. **Show in list** returns to the exact
+row and clears filters if they hide it. **Hide details** or Escape inside a check
+also removes that selection. Escape in a populated search field clears it.
+Elsewhere Escape closes the comparison. Opening a title takes you to the full
+edition statement. Its return link starts a fresh album visit.
 
 ### Track list cost
 
@@ -180,7 +207,16 @@ uncompared window. Never retain prior response bodies. Recheck the selected albu
 statement, Context, revision and definitions on every page. Retire a changed
 check, duplicate occurrence or cursor cycle. Grouping and title checks use
 maps over the loaded entries, linear in their number and text size per render.
-No pairwise search, per-track fetch or inventory read.
+Typing a phrase of up to 128 characters makes no request. Explicit further
+search reads at most five successive windows on one side, stopping on a hit,
+failure, changed query or limit. Retry reads only the interrupted window.
+
+Each [track check](../../apps/web/src/features/catalogue/music-release-reader/track-check.tsx)
+rereads one exact edition window and verifies the disclosed statement, target
+and listing. An exact recording adds one [Recording overview](#recording-cost)
+under the same reader, Context, Realm and definitions. At most two such checks
+stay mounted. No matching by duration, automatic lookups for every track,
+inventory reads or saved searches.
 
 ## Read a music edition
 

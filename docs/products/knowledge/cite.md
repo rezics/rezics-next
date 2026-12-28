@@ -225,6 +225,36 @@ numbering choice, locations, authors you added and observed revisions. Entries a
 marked. The file contains no catalogue text. Add or save your current edit before
 leaving or changing accounts.
 
+## Add passages from another project
+
+Start with the list whose order you want to keep. For two files, open the
+first on an empty Cite page. Finish or cancel any citation you are editing.
+From an export, choose **Back to editing**.
+
+1. Choose **Add from project** and **Choose a local file**. Select the second
+   saved Cite project. Cite checks public records by ID. The file, locations
+   and names you added stay on this device.
+2. Under **From file**, check the printing and ISBN. Follow each passage from
+   the file to the combined list. For example, `#1 [1, p. 10] → #2 [2, p. 10]`
+   means the first passage will be second in the list, citing source 2.
+   The same page of another printing counts separately.
+3. Uncheck passages to leave them out. Cite keeps an identical location on
+   the same record once. New locations go at the end in file order. Keep the
+   total at 12 or fewer. To correct an old page instead, cancel and edit it.
+4. If the file offers a different byline, **Review selection** takes you to
+   an outstanding choice once the list fits. Compare the names and choose
+   one list for **all** passages from that record. You can update the
+   authors even when the passage itself is already in your list.
+5. Review **Combined list**, including your existing order and numbering,
+   then choose **Apply changes**. **Cancel** leaves your edits intact.
+   **Undo** returns to the previous list until your next list change.
+
+Check any flagged records before exporting. Save the combined project under
+a new name. Replace affected citations in your document using the combined
+list. A number in the second draft can refer to a different edition in the
+first. The `@rz` keys belong to REZICS records. Keep external keys with the
+original bibliography if your document still uses them.
+
 ## Check pasted citations after revising a list
 
 Keep a project file and its matching bibliography with each draft. Give the
