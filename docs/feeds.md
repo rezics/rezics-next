@@ -142,7 +142,7 @@ the mark. Sync leaves stars, saved places, searches and **Up next** alone.
 Without consent or access to private application data, keep using the local copy.
 Clearing site data removes that copy. Earlier marks stored without an account
 index become eligible only as the same reader encounters those openings again.
-[How the Web queue attributes marks](../apps/web/src/feeds/README.md#syncing-author-update-marks)
+[How the Web queue attributes marks](../apps/web/src/feeds/README.md#syncing-author-updates-marks)
 
 **Changed** is the subset of **Read** with a different comparable opening revision.
 Apply the same access, oldest-first scan and search limits. Show current visible text
