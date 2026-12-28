@@ -1,11 +1,12 @@
 ---
 title: "REZICS Fic"
-description: "Keep a recommendation, wait for the right chapter and return to the friend who suggested it."
+description: "Track rereads, find an earlier note and return to a friend’s recommendation at the right chapter."
 ---
 
-Open **Products → Reading → Fic · Fanfiction with friends** or choose **Fic** in
+Open **Products → Reading → Fic · Fanfiction diary and recommendations** or choose **Fic** in
 [Lists](collections.md). The task address is `/collections?view=fic`. You can start with a name
-of your own, even if the work has no catalogue entry.
+of your own, even if the work has no catalogue entry. You can use **My shelf**
+without joining a group. Open **Find fic** to search your own reading notes.
 
 ## Keep a story
 

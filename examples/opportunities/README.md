@@ -310,15 +310,19 @@ No external accounts, group membership or real stories are needed.
    of *Lantern Ferry* and the chapter requirement on the fourth row. Leave its details closed.
 2. Choose **Select this page → Save in this browser**. Check all four saved, then
    **Close file**. Each new import adds new entries, even with the same names.
-3. In **My year**, choose 2026 and **Show year**. Expect three finishes in February,
+3. In **Find fic**, search for `pier after rain`. Open the only result,
+   then **Matching reading notes**. Reading #1 names the ferryman. In #3 the
+   reader saw the ticket clerk. The translation and the covered story stay out.
+   Choose **All readings** to see the second reading as well.
+4. In **My year**, choose 2026 and **Show year**. Expect three finishes in February,
    July and October across two entries. Both finishes of the original are rereads
    because the first finish was in 2025. The translation has its own history.
    *A Ticket for Sunday* has no finish date. It stays out of the monthly totals.
-4. Open the same file again. Choose **Compare with my shelf**. Three entries match.
+5. Open the same file again. Choose **Compare with my shelf**. Three entries match.
    Select the page, then **Uncheck matches across all pages**. The covered fourth
    entry is still selected and was never compared. **Close file** without saving.
    Check the year still has three finishes.
-5. On **Today** open the suggestion for chapter eight of the novel. Episode eight of
+6. On **Today** open the suggestion for chapter eight of the novel. Episode eight of
    the animation still needs review. Keep **Show this time** closed. Imagine finishing
    the right chapter. Choose **Update progress → Use this point as my progress**,
    check the version and save. The covered story should now open.

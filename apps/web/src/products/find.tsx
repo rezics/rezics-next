@@ -9,7 +9,7 @@ import { usePageFind } from '../search/header-search/page-find';
 import { productIds, productName, type ProductId } from '../shell/product-navigation';
 import { browserSessionOwner } from '../session/browser-state';
 import { directoryCopy } from './copy';
-import { storyTerms } from './story-terms';
+import { actionTerms, storyTerms } from './story-terms';
 
 const limit = 80;
 const empty = { query: '', source: '' };
@@ -61,8 +61,15 @@ export function directoryMatcher(query: string) {
     if (!query) return true;
     const parts = words(fields.join(' '));
     const text = parts.join(' ');
-    // JSON Lines is a different file format. Keep short searches such as “laun” useful.
-    return tokens.length > 0 && tokens.every((word) => (word === 'json' ? parts.includes(word) : text.includes(word)));
+    return (
+      tokens.length > 0 &&
+      tokens.every((word) => {
+        // JSON Lines has a different format. A Review log is unrelated to Dialogue.
+        if (word === 'json') return parts.includes(word);
+        if (word === 'log') return parts.some((part) => part.startsWith(word));
+        return text.includes(word);
+      })
+    );
   };
 }
 
@@ -86,13 +93,18 @@ function destinationNames(locale: Locale): Record<ProductId, Destination[]> {
     ],
     research: [m.research_compare({}, o), m.research_claim({}, o)],
     compare: [m.subject_compare_title({}, o)],
-    cite: [m.cite_bibliography({}, o), m.cite_add({}, o)],
+    cite: [{ label: m.cite_bibliography({}, o), terms: actionTerms(locale, 'bibliography') }, m.cite_add({}, o)],
     lists: [
       m.library_collections({}, o),
       m.collection_discovery_heading({}, o),
       { label: m.collection_lists_agenda_title({}, o), terms: storyTerms[locale].club },
     ],
-    rank: [m.rank_new({}, o), m.rank_saved_boards({}, o), m.board_layout_tiers({}, o), m.rank_circle_action({}, o)],
+    rank: [
+      m.rank_new({}, o),
+      m.rank_saved_boards({}, o),
+      { label: m.board_layout_tiers({}, o), terms: actionTerms(locale, 'tiers') },
+      m.rank_circle_action({}, o),
+    ],
     worlds: [m.atlas_entry_public({}, o), m.atlas_entry_mine({}, o)],
   };
 }

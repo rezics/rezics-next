@@ -75,6 +75,27 @@ must not combine words from two separate actions into one imaginary command.
 A matching action identifies a product. It cannot tell us that this visitor
 has a board, or give permission to open any particular board.
 
+## I know what I need to do
+
+A [collector moving over two thousand records](https://note.com/pesca_shiz/n/n43604e9b05c0)
+paid for one-to-one help and spent a weekend rebuilding relationships.
+**蔵書管理** should find **Copies** in Japanese. Open **Check ISBN** to
+check a specific printing. The task cannot reproduce the original series
+relations or import a Readee export. A [lending organizer](https://note.com/akemi_kayo/n/n51e425274a05)
+uses **貸出管理** for a different job. The same directory should open
+personal **Loans** and leave a shared circulation desk to its owner.
+
+A [learner](https://note.com/chidoritohato3/n/n7c8a572b2a8d) uses **暗記カード**
+for the questions they made in Anki. Try that phrase or **復習ログ**. The
+existing bookmark entry names the local study controls. In English,
+**Review log** should find that entry even though the letters of “log”
+also appear inside “Dialogue”. No private history is searched.
+
+Try **fanfiction tracker** before choosing a group. A reader can open
+[Fic](../../products/personal/fic.md) alone. Keep **fanfiction with friends**
+as another way to reach it. With an actual diary file, use
+**rezics-fic.json** for the transfer instead.
+
 ## One JSON file can start two jobs
 
 A teacher searches for **memo JSON**. Before there was a way to bring

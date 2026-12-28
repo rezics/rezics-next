@@ -12,6 +12,7 @@ import {
 import { prepareNotebookDirectory } from '../../../kernel/fake/knowledge-notebook-directory';
 import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
+import { prepareFicShelf } from '../../../kernel/fake/fic';
 import { resetLoansStoryMode, setLoansStoryMode } from '../../../kernel/fake/loans';
 import { holdZoneDirectoryStoryRead, prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
 import { editions } from '../../../kernel/fake/zone-static-editions';
@@ -178,7 +179,9 @@ function writingTools() {
   const requests = prepareStoryServerRequests();
   const notebooks = prepareNotebookDirectory({ shared: false });
   const writing = prepareKnowledgeCreateFixture(true);
+  const releaseFic = prepareFicShelf();
   return () => {
+    releaseFic();
     writing();
     notebooks();
     requests();
@@ -188,11 +191,16 @@ function writingTools() {
 
 export const WritingShortcuts: Story = {
   parameters: {
-    admitted: [...knowledgeCreateAdmission, 'knowledge_notebook.owned_list', 'knowledge_notebook.metadata'],
+    admitted: [
+      ...knowledgeCreateAdmission,
+      'knowledge_notebook.owned_list',
+      'knowledge_notebook.metadata',
+      'reading_progress',
+    ],
     docs: {
       description: {
         story:
-          'Choose Dialogue and New private note in Shortcuts. Open Dialogue, then use its Products menu to start a private page.',
+          'Choose Dialogue and New private note in Shortcuts. Open Dialogue, then use its Products menu to start a private page. Try fanfiction tracker, open My shelf, then go back to the same filtered choice.',
       },
     },
   },

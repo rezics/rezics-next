@@ -60,8 +60,8 @@ Start with [a personal shelf](research/product-visits/fic.md#try-a-private-shelf
 [One reader](https://apps.apple.com/us/app/trace-fanfiction-tracker/id6761776345?platform=iphone&see-all=reviews) reports buying a year of Trace for private
 notes, ratings and tags. A reader can get this benefit while both groups stay
 in chat. Count [group exchanges](research/product-visits/fic.md#decide-after-four-complete-weeks)
-separately. An app review, shop-wide sales and host registrations cannot establish
-what a group will pay.
+separately. [Registrations, reviews and trials](research/product-visits/fic.md#what-the-numbers-support)
+count different things. We have no observed price for a group.
 
 ## What to try first
 

@@ -21,7 +21,8 @@ Let the reader keep both conversations in chat. Before entering a title,
 ask where a record will live and who can read it. Anyone sharing the guest
 browser profile can open its records. Signing in opens another shelf.
 An [export](../../products/personal/fic.md#take-your-records-with-you) holds
-up to 200 versions per file. This is a file limit. Notes, ratings and
+up to 200 versions per file. A version can have 64 readings including
+its first. At capacity, try correcting an earlier note. Notes, ratings and
 covered titles can be read in the downloaded JSON. Group links stay behind.
 Use invented material only.
 
@@ -44,6 +45,24 @@ for this personal task. Include total setup and correction time. Record
 only whether the reader found the right version and reading, understood
 storage and chose to repeat the task unaided. Keep the old method if it
 does as well. Never count a personal success as a group exchange.
+
+## What the numbers support
+
+[OTW announced 12 million registered AO3 users](https://www.transformativeworks.org/ao3-celebrates-12-million-registered-users/)
+in November 2026. We do not know how many of them exchange recommendations
+privately. The [Etsy tracker](https://www.etsy.com/listing/1486637522/fanfiction-trackerao3-wrapped-notion?lang_mismatch=1)
+had 34 item reviews when checked. Its shop sells other products.
+
+[StoryGraph's founder](https://buttondown.com/nodunayo/archive/the-one-woman-dev-team-diaries-195/)
+reported four million registrations, over 18,000 Plus users and about
+21% conversion **among free trial participants** in April 2025.
+[Kaeda withdrew its annual revenue estimate](https://kaeda.co/changelog).
+
+At $25 per year, 5% of 12 million joining and 2% of those paying would give
+$300,000 gross. Both rates are assumptions. The result sets no upper bound.
+Thirty purchases among fifty invitees would require 60%, more people than
+the twenty returning readers in the trial below. Count people shown a
+specific offer separately, including refusals. No offer has run.
 
 ## Compare two ways to return
 

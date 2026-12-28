@@ -2,7 +2,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 
 export const ficEntryCopy = {
   en: {
-    task: 'Fanfiction with friends',
+    task: 'Fanfiction diary and recommendations',
     today: 'Today',
     shelf: 'My shelf',
     find: 'Find fic',
@@ -12,7 +12,7 @@ export const ficEntryCopy = {
     terms: 'fanfiction fanfic fic fandom ship pairing recs spoilers friends reading circle',
   },
   'zh-Hans': {
-    task: '同人共读',
+    task: '同人阅读记录与荐文',
     today: '今天',
     shelf: '我的书架',
     find: '找文',
@@ -22,7 +22,7 @@ export const ficEntryCopy = {
     terms: '同人 同人文 同人小说 推文 求文 共读 配对 剧透 原作',
   },
   'zh-Hant': {
-    task: '同人共讀',
+    task: '同人閱讀紀錄與推薦',
     today: '今天',
     shelf: '我的書架',
     find: '找文',
@@ -32,7 +32,7 @@ export const ficEntryCopy = {
     terms: '同人 同人文 同人小說 推文 求文 共讀 配對 劇透 原作',
   },
   ja: {
-    task: '仲間と読む二次創作',
+    task: '二次創作の読書記録とおすすめ',
     today: '今日',
     shelf: '本棚',
     find: '探す',
@@ -42,7 +42,7 @@ export const ficEntryCopy = {
     terms: '二次創作 同人 小説 カップリング 推薦 ネタバレ',
   },
   ko: {
-    task: '친구와 팬픽 읽기',
+    task: '팬픽 독서 기록과 추천',
     today: '오늘',
     shelf: '내 책장',
     find: '찾기',
@@ -52,7 +52,7 @@ export const ficEntryCopy = {
     terms: '팬픽 팬덤 추천 커플링 스포일러',
   },
   de: {
-    task: 'Fanfiction mit Freunden',
+    task: 'Fanfiction-Tagebuch und Empfehlungen',
     today: 'Heute',
     shelf: 'Mein Regal',
     find: 'Fics finden',
@@ -62,7 +62,7 @@ export const ficEntryCopy = {
     terms: 'Fanfiction Fanfic Fandom Pairing Empfehlungen Spoiler',
   },
   fr: {
-    task: 'Fanfiction entre amis',
+    task: 'Carnet de fanfictions et recommandations',
     today: 'Aujourd’hui',
     shelf: 'Ma bibliothèque',
     find: 'Chercher',
@@ -72,7 +72,7 @@ export const ficEntryCopy = {
     terms: 'fanfic fandom couple recommandations divulgâcher',
   },
   es: {
-    task: 'Fanfiction con amigos',
+    task: 'Diario y recomendaciones de fanfiction',
     today: 'Hoy',
     shelf: 'Mi estantería',
     find: 'Buscar',

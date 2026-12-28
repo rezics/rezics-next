@@ -2,8 +2,9 @@ import type { Locale } from '../../paraglide/runtime.js';
 
 export const readCopy = {
   en: {
-    start: 'Keep a recommendation for the right chapter',
-    intro: 'Give it a name, set how far you want to get in the original, then come back to read or reply.',
+    start: 'Start your fanfiction shelf',
+    intro:
+      'Give a story a name and record where you stopped. If a friend recommends a story, you can keep it covered until you reach a chapter in the original.',
     guest:
       'Anyone using this browser profile can read these records. Clearing site data deletes them. Signing in won’t move them.',
     saveHere: 'Save in this browser',
@@ -41,8 +42,8 @@ export const readCopy = {
     list: 'Add to a private list',
   },
   'zh-Hans': {
-    start: '先收下推荐，读到那一章再打开',
-    intro: '起个不剧透的名字，记下想先读到原作的哪一章。到时候，回来读文或回复朋友。',
+    start: '记下读过的同人文',
+    intro: '给一篇文起个名字，记下读到了哪里。朋友推荐的文也可以先藏起来，等原作读到指定章节再打开。',
     guest: '使用此浏览器配置的人都能看到这些记录。清除网站数据会删除记录，登录也不会自动同步。',
     saveHere: '保存到此浏览器',
     ask: '向小组求文',
@@ -78,8 +79,8 @@ export const readCopy = {
     list: '加入私人清单',
   },
   'zh-Hant': {
-    start: '先收下推薦，讀到那一章再打開',
-    intro: '取個不劇透的名字，記下想先讀到原作的哪一章。到時候，回來讀文或回覆朋友。',
+    start: '記下讀過的同人文',
+    intro: '替一篇文取個名字，記下讀到哪裡。朋友推薦的文也可以先藏起來，等原作讀到指定章節再打開。',
     guest: '使用此瀏覽器設定檔的人都能查看紀錄。清除網站資料會刪除紀錄，登入也不會自動同步。',
     saveHere: '儲存到此瀏覽器',
     ask: '向群組求文',
@@ -115,8 +116,9 @@ export const readCopy = {
     list: '加入私人清單',
   },
   ja: {
-    start: '読みたい作品を、ちょうどいい章まで取っておく',
-    intro: '名前と原作の目安を決めると、あとで読んだり友達に返信したりできます。',
+    start: '二次創作の読書記録を始める',
+    intro:
+      '作品に名前を付けて、どこまで読んだか記録しましょう。友達からのおすすめは、原作の指定した章まで伏せておけます。',
     guest: '同じブラウザープロフィールの利用者に見えます。サイトデータを消すと削除され、ログインしても移りません。',
     saveHere: 'このブラウザーに保存',
     ask: 'グループで作品を募る',
@@ -152,8 +154,9 @@ export const readCopy = {
     list: '非公開リストに追加',
   },
   ko: {
-    start: '알맞은 장에 도달할 때까지 추천작을 보관하세요',
-    intro: '이름과 원작의 목표 지점을 정하고, 나중에 읽거나 답장하세요.',
+    start: '읽은 팬픽을 기록하세요',
+    intro:
+      '작품에 이름을 붙이고 어디까지 읽었는지 적어 두세요. 친구가 추천한 작품은 원작의 원하는 장까지 읽을 때까지 가려 둘 수 있어요.',
     guest:
       '이 브라우저 프로필을 쓰는 사람은 누구나 볼 수 있어요. 사이트 데이터를 지우면 사라지고 로그인해도 옮겨지지 않아요.',
     saveHere: '이 브라우저에 저장',
@@ -190,9 +193,9 @@ export const readCopy = {
     list: '비공개 목록에 추가',
   },
   de: {
-    start: 'Eine Empfehlung für das richtige Kapitel aufheben',
+    start: 'Dein Regal für Fanfiction',
     intro:
-      'Gib ihr einen Namen und lege fest, bis wohin du zuerst lesen willst. Komm dann zum Lesen oder Antworten zurück.',
+      'Gib einer Geschichte einen Namen und merke dir, wie weit du gelesen hast. Du kannst eine Empfehlung ausblenden, bis du ein bestimmtes Kapitel im Original erreichst.',
     guest:
       'Alle mit diesem Browserprofil können die Einträge lesen. Beim Löschen der Websitedaten gehen sie verloren. Beim Anmelden werden sie nicht übertragen.',
     saveHere: 'Im Browser speichern',
@@ -231,8 +234,9 @@ export const readCopy = {
     list: 'Privater Liste hinzufügen',
   },
   fr: {
-    start: 'Une recommandation pour le bon chapitre',
-    intro: 'Donnez-lui un nom et fixez un repère dans l’original. Revenez ensuite pour lire ou répondre.',
+    start: 'Commencez votre carnet de fanfictions',
+    intro:
+      'Nommez une histoire et notez où vous en êtes. Vous pouvez masquer une recommandation jusqu’à ce que vous ayez lu le chapitre de votre choix dans l’original.',
     guest:
       'Ce profil de navigateur donne accès aux entrées. Effacer les données du site les supprime. La connexion ne les transfère pas.',
     saveHere: 'Garder dans ce navigateur',
@@ -271,8 +275,9 @@ export const readCopy = {
     list: 'Ajouter à une liste privée',
   },
   es: {
-    start: 'Una recomendación para el capítulo adecuado',
-    intro: 'Ponle un nombre y decide hasta dónde leer primero en el original. Vuelve para leer o responder.',
+    start: 'Tu diario de fanfiction',
+    intro:
+      'Ponle un nombre a una historia y anota dónde te quedaste. Puedes ocultar una recomendación hasta que llegues a un capítulo de la obra original.',
     guest:
       'Cualquiera con este perfil del navegador puede ver las fichas. Borrar los datos del sitio las elimina. Iniciar sesión no las transfiere.',
     saveHere: 'Guardar en este navegador',
