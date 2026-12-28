@@ -3,7 +3,7 @@ import { isZoneImagePurpose } from '@rezics/composition';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { authoritativeTimeValue, mintReadTime, type AuthoritativeTime } from '../command/command.ts';
 import { readRealm, realmReadEligibility, type RealmView } from '../community/realm.ts';
-import realmHead from '../community/realm-read.sql';
+import { readActiveRealmHead, type ActiveRealmHead } from '../community/active-realm-head.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from './access-port.ts';
 import type { AccessCheck, Actor, AccessClient } from '../request/access.ts';
@@ -30,7 +30,6 @@ import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-medi
 import { prepareKnowledgeMediaRead } from './knowledge-media-read.ts';
 
 type Row = NonNullable<Awaited<ReturnType<typeof read.run>>>;
-type RealmHeadRow = NonNullable<Awaited<ReturnType<typeof realmHead.run>>>;
 export type DownloadContext = Readonly<{
   deadline: number;
   knowledge?: KnowledgeMediaSelection;
@@ -101,7 +100,7 @@ async function disclosureChain(
   return chain;
 }
 
-function realmSignature(value: RealmView | RealmHeadRow): string {
+function realmSignature(value: RealmView | ActiveRealmHead): string {
   const realm =
     'realm_id' in value
       ? {
@@ -601,7 +600,7 @@ async function authorizeDownload(
           throw error;
         }
         const at = authoritativeTimeValue(time);
-        const rows = await realmHead.run(client, { route: realmRoute!, id: realmId!, at });
+        const rows = await readActiveRealmHead(client, { route: realmRoute!, id: realmId!, at });
         return rows !== null && realmSignature(rows) === realmSignature(realmInitial!);
       });
       if (!currentRealm) return null;

@@ -40,7 +40,7 @@ import { accessCheck } from './access-port.ts';
 import type { Access, AccessClient, Actor, Resource } from '../request/access.ts';
 import { prepareRealmParticipationResult, type RealmParticipationCheck } from '../community/participation.ts';
 import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
-import readRealmHead from '../community/realm-read.sql';
+import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import membershipHistory from '../community/membership-history.sql';
 import { readPartition } from '../partition/partition.ts';
 import { withConnection } from '../database/pool.ts';
@@ -1093,7 +1093,7 @@ export async function createThread(
       if (publishingAs) requireUnattachedDocument(validated.snapshot);
       if (rules) {
         const realmRoute = route(rules.realmId);
-        const current = await readRealmHead.run(await partitionReadClient(tx, partitionOf(realmRoute)), {
+        const current = await readActiveRealmHead(await partitionReadClient(tx, partitionOf(realmRoute)), {
           route: realmRoute,
           id: rules.realmId,
           at: authoritativeTimeValue(command.time),

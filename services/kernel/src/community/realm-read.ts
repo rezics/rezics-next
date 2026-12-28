@@ -21,24 +21,23 @@ import {
 } from './eligibility-access-work.ts';
 import { realmRecord as record } from './realm-record.ts';
 import type { RealmDependencies, RealmView } from './realm.ts';
+import { readActiveRealmHead, type ActiveRealmHead } from './active-realm-head.ts';
 import read from './realm-read.sql';
 import readIdentity from './realm-read-identity.sql';
 import discussionPolicy from './realm-discussion-policy.sql';
 import bindingRead from './container-lifecycle-binding.sql';
 import currentReadBan from './read-ban-current.sql';
 
-type RealmRow = NonNullable<Awaited<ReturnType<typeof read.run>>>;
-
 /** Exact current source for a composed management read. The caller owns disclosure,
  * management, partition and lifecycle checks on this same snapshot. */
 export async function readRealmSettingsHead(
-  client: Parameters<typeof read.run>[0],
+  client: Parameters<typeof readActiveRealmHead>[0],
   realmId: string,
   at: string,
 ): Promise<RealmView | null> {
   const route = routeOf(realmId);
   if (route === null) return null;
-  const row = await read.run(client, { route, id: realmId, at });
+  const row = await readActiveRealmHead(client, { route, id: realmId, at });
   return row ? record(row) : null;
 }
 
@@ -54,7 +53,7 @@ export async function readRealm(
   return readVisibleRealm(deps, actor, realmId, context, (point) => record(fullHead(point).row));
 }
 
-type ObservedRealm = { row: RealmRow; version: string };
+type ObservedRealm = { row: ActiveRealmHead; version: string };
 type Identity = NonNullable<Awaited<ReturnType<typeof readIdentity.run>>>;
 type Observation = ObservedRealm | Identity;
 type Projection = 'head' | 'identity';
@@ -274,7 +273,7 @@ function readEligibility(
           observe?.(row);
           return row.visibility === 'public';
         }
-        const row = await context.readPoint<RealmRow & { realm_version: string }>(
+        const row = await context.readPoint<ActiveRealmHead & { realm_version: string }>(
           memoizedValue(currentRecord, currentRecord),
           parameters,
         );
@@ -298,7 +297,7 @@ function readEligibility(
         const row =
           compact || identityOnly
             ? undefined
-            : await dispatch(native.realmPlan, parameters, () => read.run(client, parameters));
+            : await dispatch(native.realmPlan, parameters, () => readActiveRealmHead(client, parameters));
         const narrow = identityOnly
           ? await dispatch(native.realmPlan, parameters, () => nativeSourceQuery(client, readIdentity, parameters))
           : undefined;
@@ -360,7 +359,7 @@ export async function prepareRealmHeadRead(
   deadline: number,
 ) {
   const readPoint = await prepareObservedRealm(deps, actor, resource, deadline);
-  return async (client: AccessClient, at?: AuthoritativeTime): Promise<RealmRow | null> => {
+  return async (client: AccessClient, at?: AuthoritativeTime): Promise<ActiveRealmHead | null> => {
     const point = await readPoint(client, at);
     return point && fullHead(point).row;
   };

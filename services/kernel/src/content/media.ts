@@ -33,7 +33,7 @@ import { readPartition } from '../partition/partition.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import readThreadTarget from './read-new-thread-target.sql';
 import readAccount from '../access/account-read.sql';
-import readRealmHead from '../community/realm-read.sql';
+import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import readGlobalContext from '../semantic/setup-read-global.sql';
@@ -346,7 +346,8 @@ export async function reserveMedia(
           );
         if (realm)
           return (
-            (await readRealmHead.run(client, { route: r, id: containerId, at: authoritativeTimeValue(time) })) !== null
+            (await readActiveRealmHead(client, { route: r, id: containerId, at: authoritativeTimeValue(time) })) !==
+            null
           );
         if (avatar) {
           const current = await readAccount.run(client, { route: r, account_id: containerId });
@@ -733,7 +734,7 @@ export async function completeMedia(
           throw new GrantDeniedError();
       }
       if (row.purpose === 'realm-icon' || row.purpose === 'realm-banner') {
-        const current = await readRealmHead.run(tx, {
+        const current = await readActiveRealmHead(tx, {
           route: r,
           id: body.containerId,
           at: authoritativeTimeValue(attempt.time),

@@ -13,7 +13,7 @@ import { resourceAuthorization, deadlineClient, GrantDeniedError, withReadTransa
 
 import type { KernelClock } from '../clock.ts';
 
-import realmRead from '../community/realm-read.sql';
+import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access, Actor } from '../request/access.ts';
@@ -122,7 +122,7 @@ async function transition(
         const current = await questionRead.run(client, { question_id: body.questionId });
         if (!current || current.realmId !== realmId || immutableIdentity(current) !== questionIdentity)
           throw new ProblemError('not_found');
-        return !!(await realmRead.run(client, { route, id: realmId, at: authoritativeTimeValue(time) }));
+        return !!(await readActiveRealmHead(client, { route, id: realmId, at: authoritativeTimeValue(time) }));
       },
     },
     context: { pool: deps.pool, deadline: context.deadline, partition: partitionOf(route) },

@@ -1,7 +1,7 @@
 import { PlatformClosedError } from '../access/contract/index.ts';
 import { authoritativeTimeValue, type CommandAttempt } from '../command/command.ts';
 import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
-import realmHead from '../community/realm-read.sql';
+import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import type { AccessClient, Actor, Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
@@ -100,7 +100,7 @@ export async function prepareClassificationRead(
       (publicly && !(await allowRealmRead(publicly, client, attempt?.time)))
     )
       throw new ContentNotFoundError();
-    const row = await realmHead.run(client, {
+    const row = await readActiveRealmHead(client, {
       route: realm.route,
       id: realm.id,
       at: attempt ? authoritativeTimeValue(attempt.time) : deps.clock().toISOString(),

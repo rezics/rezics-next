@@ -9,7 +9,7 @@ import {
 import { requestDigest } from '../command/request.ts';
 import { realmGovernanceAuthorization } from '../community/realm-governance.ts';
 import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
-import realmHead from '../community/realm-read.sql';
+import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessClient, AccountActor, Actor } from '../request/access.ts';
@@ -103,7 +103,8 @@ export async function readAnswerSettings(deps: Dependencies, actor: Actor, targe
       !!manage &&
       (await manage(client)) &&
       (global ||
-        (await realmHead.run(client, { ...resource, at: deps.clock().toISOString() }))?.ownership_state === 'owned');
+        (await readActiveRealmHead(client, { ...resource, at: deps.clock().toISOString() }))?.ownership_state ===
+          'owned');
     return { placeId: target.placeId, ...settings, canManage };
   });
 }

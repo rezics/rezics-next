@@ -3,7 +3,7 @@ import { createResourcePublicEligibility } from './access-port.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { authoritativeTimeValue, mintReadTime } from '../command/command.ts';
 import { readRealm, realmReadEligibility } from '../community/realm.ts';
-import realmHead from '../community/realm-read.sql';
+import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from './access-port.ts';
 import type { Access, AccessClient } from '../request/access.ts';
@@ -128,7 +128,7 @@ export async function authorizedRealmMedia(
     }
     return await snapshot(route, async (client) => {
       const time = await mintReadTime(client);
-      const current = await realmHead.run(client, { route, id: realmId, at: authoritativeTimeValue(time) });
+      const current = await readActiveRealmHead(client, { route, id: realmId, at: authoritativeTimeValue(time) });
       if (
         !current ||
         current.head_revision_id !== initialRealm.headRevisionId ||

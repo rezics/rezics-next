@@ -1,6 +1,6 @@
 import { previewUploads, type DocumentSnapshot } from '@rezics/document';
 import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
-import readRealm from '../community/realm-read.sql';
+import { readActiveRealmHead } from '../community/active-realm-head.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -71,7 +71,7 @@ export async function requirePublicDiscussionPlace(
     if (!(await readGlobal.run(home, { route: 0, context_id: placeId }))) throw new ContentNotFoundError();
     return;
   }
-  const realm = await readRealm.run(home, { route: policy.route, id: placeId, at: authoritativeTimeValue(time) });
+  const realm = await readActiveRealmHead(home, { route: policy.route, id: placeId, at: authoritativeTimeValue(time) });
   if (realm?.visibility !== 'public') throw new ContentNotFoundError();
 }
 
