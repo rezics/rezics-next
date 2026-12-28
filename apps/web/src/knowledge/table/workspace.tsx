@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ArrowLeft, Settings2, Columns3, Plus, Table2, Undo2 } from 'lucide-react';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -38,6 +38,11 @@ import { SelectionBar, BatchReview, pick, type Selection } from './batch';
 import { answerLabel, propertyLabel } from './labels';
 import { TotalsPanel } from './totals-panel';
 import { StudyViews } from './views';
+import { deviceTables } from './device-tables';
+import { projectCopy } from './project-copy';
+import { ProjectPanel, type Enter, type Libraries } from './project-panel';
+import { useProjectSave } from './project-save';
+import type { Project, Location } from './project-library';
 
 const pageSize = 12;
 
@@ -60,11 +65,38 @@ export function ResearchTablePage() {
   }, []);
   if (hidden) return null;
   if (session.state === 'unavailable') return <p role="alert">{m.knowledge_private_unavailable()}</p>;
-  if (session.state === 'unknown' || !source.read()) return <p role="status">{m.knowledge_private_preparing()}</p>;
+  const current = source.read();
+  if (session.state === 'unknown' || !current || current.state !== session.state || current.subject !== session.subject)
+    return <p role="status">{m.knowledge_private_preparing()}</p>;
   return (
     <AuthoringDepartureBoundary key={`${locale}-${revision}`} sessionBound={session.state === 'signed-in'}>
-      <TableVisit copy={tableCopy[locale]} />
+      <TableWorkspace
+        copy={tableCopy[locale]}
+        owner={session.state === 'signed-in' ? 'account:' + session.subject : 'visitor'}
+      />
     </AuthoringDepartureBoundary>
+  );
+}
+
+function TableWorkspace({ copy, owner }: { copy: TableCopy; owner: string }) {
+  const device = useMemo(() => deviceTables(owner), [owner]);
+  const libraries: Libraries = { device, account: null };
+  const [visit, setVisit] = useState<{ location: Location; initial: Project | undefined; key: number }>({
+    location: 'device',
+    initial: undefined,
+    key: 0,
+  });
+  const enter: Enter = (location, initial) => setVisit({ location, initial, key: visit.key + 1 });
+  return (
+    <TableVisit
+      key={visit.key}
+      copy={copy}
+      visitor={owner === 'visitor'}
+      libraries={libraries}
+      location={visit.location}
+      initial={visit.initial}
+      enter={enter}
+    />
   );
 }
 
@@ -79,17 +111,32 @@ type Panel =
   | { kind: 'totals' }
   | { kind: 'export' | 'exportChecked' };
 
-function TableVisit({ copy }: { copy: TableCopy }) {
-  const [table, setTable] = useState(emptyTable);
+function TableVisit({
+  copy,
+  visitor,
+  location,
+  libraries,
+  initial,
+  enter,
+}: {
+  copy: TableCopy;
+  visitor: boolean;
+  location: Location;
+  libraries: Libraries;
+  initial: Project | undefined;
+  enter: Enter;
+}) {
+  const words = projectCopy[getLocale()];
+  const [table, setTable] = useState(initial?.table ?? emptyTable);
   const [kept, setKept] = useState(table);
-  const [view, setView] = useState(defaultView);
+  const [view, setView] = useState(initial?.view ?? defaultView);
   const [panel, setPanel] = useState<Panel>();
   const [managing, setManaging] = useState(false);
   const board = view.board;
   const started = !!(table.rows.length || table.properties?.length || table.views?.length);
   const properties = table.properties ?? [];
   const workspace = useRef<HTMLDivElement>(null);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(initial?.page ?? 1);
   const [selected, setSelected] = useState<Selection>(() => new Set());
 
   const [editing, setEditing] = useState<Study>();
@@ -97,7 +144,11 @@ function TableVisit({ copy }: { copy: TableCopy }) {
   const results = useRef<HTMLDivElement>(null);
   const add = useRef<HTMLButtonElement>(null);
   const focus = useRef<number | 'add' | 'results' | Panel['kind'] | null>(null);
-  const dirty = table !== kept;
+  const current = { table, view, page };
+  const save = useProjectSave(libraries[location]!, initial, current, location === 'device');
+  const dirty = initial ? save.changed || save.saving : table !== kept;
+  const home = !initial && !started && !dirty && !board && !editing && !panel;
+  const controls = !editing && !panel;
   useTableDeparture(dirty, copy);
 
   const matches = matchingRows(table, view);
@@ -211,27 +262,57 @@ function TableVisit({ copy }: { copy: TableCopy }) {
           {productName('notes', getLocale())}
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <PageHeading>{copy.name}</PageHeading>
-          {!editing && !panel && (
+          <PageHeading>{initial?.entry.name ?? copy.name}</PageHeading>
+          {controls && !home && (
+            <ProjectPanel {...{ copy, visitor, home, location, libraries, enter, initial, current, save, dirty }} />
+          )}
+        </div>
+        {home && (
+          <ProjectPanel {...{ copy, visitor, home, location, libraries, enter, initial, current, save, dirty }} />
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
+          {initial ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span>{words[location]}</span>
+              <span role="status" className="text-muted-foreground">
+                {save.error ? copy.unsaved : save.saving ? words.saving : !save.writable ? words.readonly : words.saved}
+              </span>
+            </div>
+          ) : (
+            <h2 className="font-semibold">{words.temporary}</h2>
+          )}
+          {controls && (
             <div
-              className={`flex min-w-0 flex-wrap gap-2 @max-md:[&_button]:px-2 @max-md:[&_svg]:hidden ${started ? '@max-md:grid @max-md:basis-full @max-md:grid-cols-2' : ''}`}
+              className={`flex min-w-0 flex-wrap gap-2 @max-md:[&_button]:px-2 @max-md:[&_svg]:hidden ${started && !initial ? '@max-md:grid @max-md:basis-full @max-md:grid-cols-2' : ''}`}
             >
               <TableFiles
                 exportCsv={() => setPanel({ kind: 'export' })}
                 csv={() => setPanel({ kind: 'csv' })}
                 copy={copy}
                 table={table}
-                dirty={dirty}
+                dirty={!initial && dirty}
                 confirm={() => setKept(table)}
-                replace={replace}
+                replace={initial ? undefined : replace}
               />
             </div>
           )}
         </div>
-        <p className="text-sm text-muted-foreground">
-          {dirty && <strong className="text-foreground">{copy.unsaved} · </strong>}
-          {copy.notice}
-        </p>
+        {!initial && (
+          <p className="text-sm text-muted-foreground">
+            {dirty && <strong className="text-foreground">{copy.unsaved} · </strong>}
+            {copy.notice}
+          </p>
+        )}
+        {save.error && (
+          <div role="alert" className="text-sm text-destructive">
+            {words[save.error]}{' '}
+            {save.error === 'unavailable' && (
+              <Button variant="outline" className={knowledgeControl} onClick={save.retry}>
+                {m.knowledge_retry()}
+              </Button>
+            )}
+          </div>
+        )}
       </header>
 
       {panel?.kind === 'totals' ? (
