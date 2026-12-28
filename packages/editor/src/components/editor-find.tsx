@@ -233,6 +233,35 @@ export type EditorFindHandle = {
   activate: (intent: EditorFindIntent) => boolean;
 };
 
+function selectedMatch(matches: readonly EditorFindMatch[], { from, to }: { from: number; to: number }) {
+  return from === to ? 0 : Math.max(0, matches.findIndex((match) => match.from === from && match.to === to));
+}
+
+function selectMatch(editor: Editor, matches: readonly EditorFindMatch[], current: number) {
+  const { from, to } = matches[current]!;
+  const { doc, tr } = editor.state;
+  editor.view.dispatch(
+    tr.setSelection(TextSelection.create(doc, from, to)).setMeta(searchKey, { matches, current }),
+  );
+
+  // ProseMirror ignores scrollToSelection while the Find field owns DOM focus.
+  // Target the inline decoration, even in a paragraph taller than the viewport.
+  if (editor.isDestroyed || editor.state.doc !== doc) return;
+  const target = editor.view.dom.querySelector('.editor-find-current');
+  if (!target) return;
+  const { left, right, top, bottom, height } = target.getBoundingClientRect();
+  const page = target.ownerDocument;
+  const context = Math.min(height * 2, page.documentElement.clientHeight / 5);
+  const visible = (x: number, y: number) => target.contains(page.elementFromPoint(x, y));
+  if (
+    top < context ||
+    bottom > page.documentElement.clientHeight - context ||
+    !visible(left + 1, top + 1) ||
+    !visible(right - 1, bottom - 1)
+  )
+    target.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+}
+
 const findActionClassName = 'h-auto min-h-7 min-w-0 max-w-full shrink whitespace-normal wrap-break-word text-start';
 
 export function EditorFind({
@@ -274,8 +303,15 @@ export function EditorFind({
   const locale = editor.view.dom.getAttribute('lang') ?? undefined;
   const [matchCase, setMatchCase] = useState(false);
   const [wholeWord, setWholeWord] = useState(false);
-  const [current, setCurrent] = useState(0);
-  const doc = useEditorState({ editor, selector: ({ editor: currentEditor }) => currentEditor.state.doc });
+  const afterReplace = useRef<EditorState['selection'] | null>(null);
+  const { doc, from, to } = useEditorState({
+    editor,
+    selector: ({ editor: current }) => {
+      const { doc, selection } = current.state;
+      return { doc, from: selection.from, to: selection.to };
+    },
+    equalityFn: (a, b) => a.doc === b?.doc && a.from === b.from && a.to === b.to,
+  });
   const deferredDoc = useDeferredValue(doc);
   const deferredQuery = useDeferredValue(query);
   const result = useMemo(
@@ -283,15 +319,23 @@ export function EditorFind({
     [deferredDoc, deferredQuery, matchCase, wholeWord, locale],
   );
   const pending = deferredQuery !== query || deferredDoc !== doc;
-  const index = result.matches.length ? Math.min(current, result.matches.length - 1) : 0;
+  const index = useMemo(() => selectedMatch(result.matches, { from, to }), [result, from, to]);
   useEffect(() => {
     if (!showReplacement || !requestReplacementFocus.current || !isCurrent()) return;
     requestReplacementFocus.current = false;
     replacementInput.current?.focus({ preventScroll: true });
   }, [showReplacement, isCurrent]);
   useEffect(() => {
-    if (!editor.isDestroyed && isCurrent() && editor.state.doc === deferredDoc && query === deferredQuery)
-      editor.view.dispatch(editor.state.tr.setMeta(searchKey, { matches: result.matches, current: index }));
+    if (editor.isDestroyed || !isCurrent() || editor.state.doc !== deferredDoc || query !== deferredQuery) return;
+    const resume = afterReplace.current;
+    afterReplace.current = null;
+    if (resume && resume === editor.state.selection && result.matches.length && !editor.view.composing) {
+      // Continue beyond the inserted text, including when it contains the query itself.
+      const following = result.matches.findIndex((match) => match.from >= resume.to);
+      selectMatch(editor, result.matches, Math.max(0, following));
+      return;
+    }
+    editor.view.dispatch(editor.state.tr.setMeta(searchKey, { matches: result.matches, current: index }));
   }, [editor, deferredDoc, deferredQuery, query, result, index, isCurrent]);
   useEffect(
     () => () => {
@@ -313,23 +357,15 @@ export function EditorFind({
       ? live.matches.findLastIndex((match) => match.from < selection.from)
       : live.matches.findIndex((match) => match.from > selection.from);
     if (at < 0) at = backwards ? live.matches.length - 1 : 0;
-    const match = live.matches[at]!;
-    setCurrent(at);
-    editor.view.dispatch(
-      editor.state.tr
-        .setSelection(TextSelection.create(editor.state.doc, match.from, match.to))
-        .setMeta(searchKey, { matches: live.matches, current: at })
-        .scrollIntoView(),
-    );
+    selectMatch(editor, live.matches, at);
     return true;
   };
   const replace = (all = false): boolean => {
     if (!isCurrent() || !editor.isEditable || editor.view.composing) return false;
+    // An Enter repeat can arrive before the deferred result for the previous edit.
+    if (afterReplace.current === editor.state.selection) return false;
     const live = liveResult();
-    const selected =
-      live.matches.find(
-        (match) => match.from === editor.state.selection.from && match.to === editor.state.selection.to,
-      ) ?? live.matches[Math.min(index, live.matches.length - 1)];
+    const selected = live.matches[selectedMatch(live.matches, editor.state.selection)];
     const transaction = replaceDocumentMatches(
       editor.state,
       all ? live.matches : selected ? [selected] : [],
@@ -343,9 +379,16 @@ export function EditorFind({
     const previous = editor.state.doc;
     clearEditorFindHighlights(editor);
     if (!isCurrent() || editor.state.doc !== previous) return false;
+    if (!all && selected)
+      transaction
+        .setSelection(TextSelection.create(transaction.doc, selected.from + replacement.length))
+        .setStoredMarks(editor.state.storedMarks);
     editor.view.dispatch(transaction);
     const changed = editor.state.doc !== previous;
-    if (changed) editor.view.dispatch(closeHistory(editor.state.tr));
+    if (changed) {
+      if (!all) afterReplace.current = editor.state.selection;
+      editor.view.dispatch(closeHistory(editor.state.tr));
+    }
     return changed;
   };
   const activate = (intent: EditorFindIntent): boolean => {
@@ -407,7 +450,7 @@ export function EditorFind({
           onChange={(event) => {
             setQuery(event.target.value);
             onQueryChange?.(event.target.value);
-            setCurrent(0);
+            afterReplace.current = null;
           }}
           onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
@@ -422,6 +465,7 @@ export function EditorFind({
           variant="ghost"
           aria-label={labels.previousMatch}
           disabled={pending || !result.total}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => next(true)}
         >
           <ChevronUp aria-hidden="true" />
@@ -432,6 +476,7 @@ export function EditorFind({
           variant="ghost"
           aria-label={labels.nextMatch}
           disabled={pending || !result.total}
+          onMouseDown={(event) => event.preventDefault()}
           onClick={() => next()}
         >
           <ChevronDown aria-hidden="true" />
@@ -480,7 +525,7 @@ export function EditorFind({
               checked={matchCase}
               onCheckedChange={(checked) => {
                 setMatchCase(!!checked);
-                setCurrent(0);
+                afterReplace.current = null;
               }}
             />
             <FieldLabel htmlFor={`${id}-case`}>{labels.caseSensitive}</FieldLabel>
@@ -491,7 +536,7 @@ export function EditorFind({
               checked={wholeWord}
               onCheckedChange={(checked) => {
                 setWholeWord(!!checked);
-                setCurrent(0);
+                afterReplace.current = null;
               }}
             />
             <FieldLabel htmlFor={`${id}-word`}>{labels.wholeWord}</FieldLabel>
