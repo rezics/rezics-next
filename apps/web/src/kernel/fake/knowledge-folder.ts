@@ -16,14 +16,17 @@ const title = 'Harbour field notes';
 const subjectId = knowledgeCreateSubject.id;
 const headers = { 'cache-control': 'private, no-store' };
 const read = '/v1/accounts/' + knowledgeCreateAccount + '/knowledge/notebooks/' + folderNotebook;
-type Saved = {
+type Version = {
   receipt: KnowledgeDocumentReceipt;
-  parentPlacementId: string | null;
-  key: string;
-  input: string;
   canonical: string;
   title: string;
   references: readonly KnowledgeReference[];
+};
+type Saved = Version & {
+  earlier?: Version;
+  parentPlacementId: string | null;
+  key: string;
+  input: string;
 };
 type Fixture = {
   saved: Saved[];
@@ -34,6 +37,8 @@ type Fixture = {
     | 'normal'
     | 'namesakes'
     | 'changes'
+    | 'edited-again'
+    | 'shared-after-check'
     | 'export'
     | 'formatted-export'
     | 'removed'
@@ -45,6 +50,7 @@ type Fixture = {
   reviewed?: Map<string, number>;
   exports: number;
   changed?: boolean;
+  shared?: boolean;
 };
 // The private editor and its media selections require routed document and revision IDs.
 const exampleId = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(300 + n).padStart(12, '0');
@@ -228,6 +234,7 @@ export const routes: FakeRoute[] = [
             metadataRevisionId: folderNotebook,
             unshared:
               active.scenario !== 'shared' &&
+              !active.shared &&
               !(active.scenario === 'shared-return' && active.reviewed?.size) &&
               !(active.scenario === 'granted' && active.exports > 0),
           }
@@ -244,10 +251,17 @@ export const routes: FakeRoute[] = [
       const parentPlacementId = query.get('parentPlacementId');
       const offset = Number(query.get('cursor'));
       // A second visit after a flat import encounters an edit, a move and a trashed page.
-      if (active.scenario === 'changes' && !active.changed && active.saved.length >= 4) {
+      if (
+        ['changes', 'edited-again', 'shared-after-check'].includes(active.scenario) &&
+        !active.changed &&
+        active.saved.length >= 4
+      ) {
         active.changed = true;
         const [first, edited, moved] = active.saved;
+        edited!.earlier = { ...edited! };
         edited!.title += ' (revised)';
+        edited!.canonical = serializeDocument(fromPlainText('My correction: the north pier is closed.', 'blocks'));
+        edited!.references = [];
         edited!.receipt = { ...edited!.receipt, revisionId: exampleId(1001) };
         moved!.parentPlacementId = first!.receipt.placementId;
         active.structureRevisionId = exampleId(1002);
@@ -341,17 +355,28 @@ export const routes: FakeRoute[] = [
       if (!allowed(request)) return denied;
       const row = active.saved.find((item) => item.receipt.documentId === match?.[1]);
       if (!row) return { status: 404, code: 'not_found' };
-      if (!match?.[2] && (active.scenario === 'second-edit' || active.scenario === 'shared-return')) {
+      const requested = new URL(request.url).searchParams.get('revisionId');
+      if (
+        !match?.[2] &&
+        !requested &&
+        (row.earlier || active.scenario === 'second-edit' || active.scenario === 'shared-return')
+      ) {
         active.reviewed ??= new Map();
         const reads = active.reviewed.get(row.receipt.documentId) ?? 0;
-        if (active.scenario === 'second-edit' && reads === 2 && row.title === 'Index') {
+        if (active.scenario === 'shared-after-check' && reads === 2) active.shared = true;
+        if (
+          reads === 2 &&
+          (active.scenario === 'edited-again' || (active.scenario === 'second-edit' && row.title === 'Index'))
+        ) {
           row.receipt = { ...row.receipt, revisionId: exampleId(2010 + active.saved.indexOf(row)) };
           row.canonical = serializeDocument(fromPlainText('Another writer changed this page.', 'blocks'));
           row.references = [];
         }
         active.reviewed.set(row.receipt.documentId, reads + 1);
       }
-      const { notebookId, documentId, revisionId, placementId } = row.receipt;
+      const version = requested && row.earlier?.receipt.revisionId === requested ? row.earlier : row;
+      const { notebookId, documentId, revisionId, placementId } = version.receipt;
+      if (requested && requested !== revisionId) return { status: 404, code: 'not_found' };
       const { structureRevisionId } = active;
       const trashed = active.changed && row === active.saved[3];
       if (trashed && !match?.[2]) return { status: 404, code: 'not_found' };
@@ -367,7 +392,7 @@ export const routes: FakeRoute[] = [
           restoreUntil: trashed ? '2030-01-01T00:00:00.000Z' : null,
           restoreProgress: null,
         };
-      const bytes = new TextEncoder().encode(row.canonical);
+      const bytes = new TextEncoder().encode(version.canonical);
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
       let binary = '';
       for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -378,11 +403,11 @@ export const routes: FakeRoute[] = [
           documentId,
           notebookId,
           revisionId,
-          title: row.title,
+          title: version.title,
           publicationId: null,
           language: null,
           licence: 'LicenseRef-rezics-terms',
-          references: row.references,
+          references: version.references,
           provenance: null,
           subjectIds: [subjectId],
           canonicalBytes: btoa(binary),
