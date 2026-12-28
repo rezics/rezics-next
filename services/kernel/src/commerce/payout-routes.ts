@@ -13,7 +13,7 @@ import type { Access, Actor } from '../request/access.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
-import readContext from '../semantic/read-context.sql';
+import { readActiveContext } from '../semantic/active-context-read.ts';
 import { createPayouts, listPayoutLines, listPayoutStatements, readPayoutStatement } from './payouts.ts';
 
 const amount = t.Integer({ minimum: Number.MIN_SAFE_INTEGER, maximum: Number.MAX_SAFE_INTEGER });
@@ -237,7 +237,7 @@ export function payoutRoutes(
             resource: { route: 0, id: GLOBAL_CONTEXT },
             async validate(client) {
               if (!(await readPartition(client, 0))) return false;
-              const root = await readContext.run(client, { route: 0, context_id: GLOBAL_CONTEXT });
+              const root = await readActiveContext(client, { route: 0, context_id: GLOBAL_CONTEXT });
               return root?.kind === 'global';
             },
           },

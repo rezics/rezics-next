@@ -32,7 +32,7 @@ import { customMethod, defineRateLimit, type createApp } from '../http/route-met
 
 import { routeOf } from '../route/route.ts';
 
-import subjectExists from '../semantic/subject-exists.sql';
+import { readSubjectMarker } from '../semantic/subject-marker.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 
@@ -248,7 +248,7 @@ async function readableSubject(dependencies: ReadDependencies, actor: Actor, sub
   });
   return withConnection(dependencies.pool, async (client) => {
     const bounded = deadlineClient(client, deadline);
-    if (!(await subjectExists.run(bounded, { route, subject_id: subjectId }))) return false;
+    if (!(await readSubjectMarker(bounded, { route, subject_id: subjectId }))) return false;
     return check(bounded);
   });
 }
