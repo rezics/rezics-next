@@ -80,7 +80,8 @@ function parseWebGeoRequest(input: WebGeoRequest): WebGeoRequest {
         window?.kind !== 'viewport')
     )
       throw new Error('Invalid exact Search visit');
-    const cursorLimit = searchVisit ? geographySearchCursorLimit : 4096;
+    const radiusSearch = window?.kind === 'radius' && (search.q || (search.layer && search.layer !== 'all'));
+    const cursorLimit = searchVisit || radiusSearch ? geographySearchCursorLimit : 4096;
     if (cursor !== undefined && (typeof cursor !== 'string' || cursor.length === 0 || cursor.length > cursorLimit))
       throw new Error('Invalid geography cursor');
     if (

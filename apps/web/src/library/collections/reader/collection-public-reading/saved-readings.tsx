@@ -9,11 +9,13 @@ import { LibraryDisclosureSummary } from '../../../disclosure-summary';
 import { readingDate } from '../../reading-schedule';
 import { readGuideDeadline } from './guide-start-query';
 import type { Deadline } from './reading-plan';
+import { PreparationIntake, PreparationDownload } from './session-file-review';
 import { ForgetSession } from './session-preparation';
 import { savedSessions, sessionKey, type SessionNote } from './session-notes';
 
 export function SavedReadings({ collectionId }: { collectionId?: string }) {
   const [rows, setRows] = useState<SessionNote[]>([]);
+  const [revision, refresh] = useState(0);
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string>();
   const heading = useRef<HTMLElement>(null);
@@ -32,14 +34,16 @@ export function SavedReadings({ collectionId }: { collectionId?: string }) {
       window.removeEventListener('storage', read);
       window.removeEventListener('pageshow', read);
     };
-  }, [collectionId, open]);
-  if (!rows.length) return null;
+  }, [collectionId, open, revision]);
+  const intake = (
+    <PreparationIntake key={collectionId} collectionId={collectionId} saved={() => refresh((v) => v + 1)} />
+  );
   const peers = identityPeers(
     rows,
     (row) => row.id,
     (row) => [row.guide, row.title, row.chapter, row.day],
   );
-  return (
+  const readings = (
     <details
       className="min-w-0 max-w-prose text-sm"
       data-saved-readings
@@ -61,6 +65,7 @@ export function SavedReadings({ collectionId }: { collectionId?: string }) {
                 <details
                   name="saved-reading"
                   onToggle={(event) => {
+                    if (event.currentTarget !== event.target) return;
                     const key = sessionKey(row);
                     if (event.currentTarget.open) setSelected(key);
                     else setSelected((current) => (current === key ? undefined : current));
@@ -96,6 +101,12 @@ export function SavedReadings({ collectionId }: { collectionId?: string }) {
         </>
       )}
     </details>
+  );
+  return (
+    <>
+      {rows.length > 0 && readings}
+      {intake}
+    </>
   );
 }
 
@@ -161,6 +172,7 @@ function ReadingCheck({ row, forgotten }: { row: SessionNote; forgotten: () => v
         )}
         <ForgetSession row={row} forgotten={forgotten} />
       </div>
+      <PreparationDownload row={row} />
     </div>
   );
 }

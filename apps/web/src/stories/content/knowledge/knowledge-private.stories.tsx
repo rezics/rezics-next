@@ -1,5 +1,5 @@
 import { useParams } from '@tanstack/react-router';
-import { extractionVisit } from './extract-page-visit';
+import { extractionVisit, weeklyBriefing } from './extract-page-visit';
 import { normalizeDocument, withDocumentIds } from '@rezics/document';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { targetSize } from './knowledge-target';
@@ -127,8 +127,12 @@ function riverJournal(withHidden = false): KnowledgePrivateHead {
 }
 
 function scenarioOperations(scenario: string): KnowledgePrivateOperations {
-  if (scenario.startsWith('extract')) return extractionVisit(scenarioOperations('sections'), riverJournal(true), scenario,
-    {viewer,csrfToken:session.csrfToken,credential});
+  if (scenario.startsWith('extract')) {
+    const source = scenario.startsWith('extract-briefing') ? weeklyBriefing(head) : riverJournal(true);
+    return extractionVisit(scenarioOperations('sections'), source, scenario, {
+      viewer, csrfToken: session.csrfToken, credential,
+    });
+  }
   let currentHead = scenario === 'sections' ? riverJournal() : head;
   let failNextRead = scenario === 'create';
   let wrongDocument = false;
@@ -209,8 +213,13 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
         : { kind: 'create' as const, subjectId: knowledgeSubjectId },
     [scenario],
   );
-  const access: KnowledgePrivatePageAccess = useMemo(
-    () => (scenario === 'signed-out' ? { state: 'signed-out' } : session),
+  const access = useMemo<KnowledgePrivatePageAccess>(
+    () =>
+      scenario === 'signed-out'
+        ? { state: 'signed-out' }
+        : scenario === 'extract'
+          ? { ...session, history: 'available', backlinks: 'available', compare: 'available' }
+          : session,
     [scenario],
   );
   const router = useMemo(() => {
@@ -236,7 +245,7 @@ function KnowledgePrivateExample({ scenario }: { scenario: string }) {
             params={{ notebookId, documentId: knowledgeDocumentId }}
             className="inline-flex min-h-11 items-center underline"
           >
-            River survey
+            {scenario.startsWith('extract-briefing') ? 'Week four' : 'River survey'}
           </Link>
         ),
       });
@@ -377,6 +386,8 @@ export const JournalSections: Story = {
   args: { scenario: 'sections' },
 };
 
+export const ExtractBriefing: Story = { args: { scenario: 'extract-briefing' } };
+export const ExtractBriefingChanged: Story = { args: { scenario: 'extract-briefing-changed' } };
 export const ExtractPage: Story = {args:{scenario:'extract'}};
 export const ExtractRetry: Story = {args:{scenario:'extract-retry'}};
 export const ExtractChanged: Story = {args:{scenario:'extract-changed'}};

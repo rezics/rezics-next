@@ -132,6 +132,9 @@ function review(choose: () => File[], total: number): Story {
     render,
     play: async ({ canvas, canvasElement }) => {
       const screen = within(canvasElement.ownerDocument.body);
+      await canvas.findByText(m.notes_transfer_title());
+      const more = canvas.queryByRole('button', { name: m.knowledge_navigation_more() });
+      if (more) await userEvent.click(more);
       await userEvent.click(await canvas.findByRole('button', { name: m.notes_transfer_title() }));
       await userEvent.click(await screen.findByText(m.notes_transfer_import()));
       await userEvent.upload(await screen.findByLabelText(m.notes_import_choose(), { selector: 'input' }), choose());
@@ -232,3 +235,36 @@ function flomo() {
 }
 
 export const ReviewFlomo = review(flomo, 12);
+
+function fieldTasks() {
+  const route = [
+    'Bird survey',
+    '',
+    '- [ ] Walk the **ridge**',
+    '  - [X] Charge recorder',
+    '  - [ ] Ask about >!owl roost!<',
+    '- Parking is free',
+    '- [x] Label samples',
+  ].join('\n');
+  const metadata = {
+    uid: 'Ridge17',
+    creator: 'walker',
+    contentPath: 'memos/Ridge17.md',
+    visibility: 'PRIVATE',
+    state: 'NORMAL',
+    createTime: '2024-04-11T09:30:00Z',
+    updateTime: '2024-04-16T12:15:00Z',
+    pinned: true,
+    tags: ['Birds', 'North/Ridge'],
+  };
+  return [
+    new File([route], 'Ridge17.md'),
+    new File([JSON.stringify(metadata)], 'Ridge17.json'),
+    new File([route.replace('[X]', '[ ]')], 'Before charging.md'),
+    new File(['4. [x] Rinse bottles\n5. [ ] Label bottles\n   - [ ] Save notes'], 'Protocol.markdown'),
+    new File(['- \\[x] Example\n- [x] Actual task\n\n~~~md\n- [ ] Sample\n~~~'], 'Legend.md'),
+    new File(['- [ ] Copy this line'], 'Instructions.txt'),
+  ];
+}
+
+export const ReviewChecklists = review(fieldTasks, 5);

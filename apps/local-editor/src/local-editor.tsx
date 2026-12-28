@@ -21,12 +21,13 @@ import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { LocalSession, type FileComparison, type LocalFailure, type EditorFilePort } from './local-session.ts';
+import { LocalSession, type LocalFailure, type EditorFilePort } from './local-session.ts';
 import type { FileLink } from './file-links.ts';
 import type { MoveRequest } from './scene-move.ts';
 import { ProofDialog } from './proof-dialog.tsx';
 import { SourceEditor, type ManuscriptControls } from './source-editor.tsx';
 import { DiscardDialog } from './editor-dialog.tsx';
+import { ComparisonReturn, type PausedComparison, type Review } from './comparison-return.tsx';
 import { ComparisonDialog } from './comparison-dialog.tsx';
 import { ManuscriptNavigation } from './manuscript-navigation.ts';
 
@@ -67,13 +68,17 @@ type Dialog =
   | 'find'
   | 'proof'
   | { move: MoveRequest }
-  | FileComparison;
+  | { returning: PausedComparison }
+  | Review;
 const isMac = navigator.platform.startsWith('Mac');
 
 export function LocalEditor({ files }: { files: EditorFilePort }) {
   const [session] = useState(() => new LocalSession(files));
   const [, render] = useReducer((version: number) => version + 1, 0);
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [paused, setPaused] = useState<PausedComparison>();
+  // A successful file change or a new conflict ends the detour.
+  if (paused && (paused.visit !== session.visit || paused.conflict !== session.conflict)) setPaused(undefined);
   const [windowError, setWindowError] = useState(false);
   const manuscript = useRef<ManuscriptControls>(null);
   const navigation = useMemo(() => new ManuscriptNavigation(), [session.visit]);
@@ -406,7 +411,15 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                         ? 'The file is missing or unreadable.'
                         : 'The file changed on disk.'}
                   </strong>{' '}
-                  {session.reviewed ? 'Save a Copy to keep your current draft.' : 'Your changes are still open.'}
+                  {paused ? (
+                    <span className="tabular-nums">
+                      Paused · {paused.progress.choices.size} of {paused.progress.changes.length} chosen
+                    </span>
+                  ) : session.reviewed ? (
+                    'Save a Copy to keep your current draft.'
+                  ) : (
+                    'Your changes are still open.'
+                  )}
                 </p>
                 {session.conflict.recoveryName && (
                   <p>
@@ -417,30 +430,41 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
                 )}
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-1">
+            <div className="flex flex-wrap items-center gap-1 max-[27rem]:[&>button]:px-2">
               <Button
                 className="ui-control-sm"
                 size="sm"
-                variant="outline"
+                variant={paused ? 'default' : 'outline'}
                 disabled={busy}
-                onClick={() => setDialog(session.comparison())}
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setDialog(paused ? { returning: paused } : session.comparison());
+                  setPaused(undefined);
+                }}
               >
-                Compare…
+                {paused ? 'Resume comparison' : 'Compare…'}
               </Button>
               <Button
                 className="ui-control-sm"
                 size="sm"
                 variant="ghost"
                 disabled={busy}
+                title={paused ? 'Discard comparison choices and keep editing' : undefined}
                 onClick={() => {
                   session.keepBuffer();
                   render();
                   manuscript.current?.focusView();
                 }}
               >
-                Keep Editing
+                {paused ? 'End review' : 'Keep Editing'}
               </Button>
-              <Button className="ui-control-sm" size="sm" disabled={busy} onClick={() => run(() => session.saveAs())}>
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                variant={paused ? 'outline' : 'default'}
+                disabled={busy}
+                onClick={() => run(() => session.saveAs())}
+              >
                 Save a Copy…
               </Button>
             </div>
@@ -477,6 +501,14 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
           onConfirm={() => (dialog === 'close' ? close() : replaceManuscript(dialog, true))}
         />
       )}
+      {dialog && typeof dialog === 'object' && 'returning' in dialog && (
+        <ComparisonReturn
+          session={session}
+          paused={dialog.returning}
+          onReady={setDialog}
+          onCancel={() => setDialog(null)}
+        />
+      )}
       {dialog && typeof dialog === 'object' && 'conflict' in dialog ? (
         <ComparisonDialog
           name={session.name}
@@ -491,8 +523,9 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
             return manuscript.current?.apply(draft) ? 'applied' : 'invalid';
           }}
           onCancel={() => setDialog(null)}
-          onSource={(line) => {
+          onSource={(line, progress) => {
             if (!session.isCurrent(dialog)) return setDialog(null);
+            if (progress) setPaused({ ...dialog, progress });
             manuscript.current?.revealLine(line);
           }}
           onSave={() => {

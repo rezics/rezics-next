@@ -218,12 +218,15 @@ export async function listFavoriteRecords(
 export async function listFavorites(
   deps: FavoriteDependencies,
   actor: Actor,
-  input: { sort?: FavoriteSort; limit?: number; cursor?: string },
+  input: { favoriteId?: string; sort?: FavoriteSort; limit?: number; cursor?: string },
   deadline: number,
 ) {
   const owner = favoriteOwner(actor);
   await authorizeFavoriteList(deps, owner, deadline);
   const collectionId = deps.favoriteCollectionId(owner.id);
+  const { favoriteId } = input;
+  if (favoriteId !== undefined && (input.cursor !== undefined || input.sort !== undefined || input.limit !== undefined))
+    throw new ProblemError('invalid_request');
   const limit = input.limit ?? FAVORITE_PAGE_LIMIT;
   const sort = input.sort ?? 'manual';
   if (!Number.isInteger(limit) || limit < 1 || limit > FAVORITE_PAGE_LIMIT) throw new ProblemError('invalid_request');
@@ -259,7 +262,12 @@ export async function listFavorites(
           throw new ProblemError('invalid_cursor');
         after = { at: cursor.after[0], id: cursor.after[1] };
       }
-      const rows = await nativeSourceQuery(client, favoritePageQuery(sort, after, limit), {
+      // Reviewing a saved link never walks the owner's pages or widens the bookmark state probe.
+      const selection =
+        favoriteId === undefined
+          ? favoritePageQuery(sort, after, limit)
+          : favorites.extend(where`${favorites.$id} = ${favoriteId}::uuid`, pageLimit(1));
+      const rows = await nativeSourceQuery(client, selection, {
         route: owner.route,
         account_id: owner.id,
       });
@@ -383,7 +391,7 @@ type FavoriteWriteContext = { idempotencyKey: string; deadline: number };
 type FavoriteChange =
   | { kind: 'save'; target: CollectionTarget }
   | { kind: 'update'; id: string; changes: FavoriteUpdate }
-  | { kind: 'remove'; id: string; removeNote?: true };
+  | { kind: 'remove'; id: string; expectedNote: string | null };
 
 async function declareFavoriteHistory(tx: CommandTransaction, owner: FavoriteOwner, changed: boolean) {
   const accounts = [{ accountId: owner.id, accountRoute: owner.route, roles: ACCOUNT_ROLE_BITS.owner }];
@@ -432,14 +440,15 @@ async function applyFavoriteUpdate(tx: CommandTransaction, owner: FavoriteOwner,
   return favoriteChanged(owner, { id });
 }
 
-async function applyFavoriteRemove(tx: CommandTransaction, owner: FavoriteOwner, id: string, removeNote = false) {
-  // Read under the mutation fence. A note added on another device also requires confirmation.
-  const { rows } = await tx.query<{ annotated: boolean }>(
-    `SELECT note IS NOT NULL AS annotated FROM content.favorite WHERE route=$1 AND account_id=$2 AND favorite_id=$3`,
-    [owner.route, owner.id, id],
-  );
-  if (rows[0]?.annotated && !removeNote) throw new ProblemError('conflict');
-  const changed = rows.length > 0;
+async function applyFavoriteRemove(
+  tx: CommandTransaction,
+  owner: FavoriteOwner,
+  id: string,
+  expectedNote: string | null,
+) {
+  const current = await pointFavorite.run(tx, { route: owner.route, account_id: owner.id, favorite_id: id });
+  if (current && current.note !== expectedNote) throw new ProblemError('conflict');
+  const changed = !!current;
   await declareFavoriteHistory(tx, owner, changed);
   if (!changed) return noEffect({});
   await tx.query(`DELETE FROM content.favorite WHERE route=$1 AND account_id=$2 AND favorite_id=$3`, [
@@ -473,7 +482,10 @@ export function changeFavorite(
     const { note, expectedNote, moveToFirst } = input.changes;
     if ((note === undefined) !== (expectedNote === undefined) || (note === undefined && !moveToFirst))
       throw new ProblemError('invalid_request');
-    for (const value of [note, expectedNote]) {
+  }
+  if (input.kind === 'remove' || input.kind === 'update') {
+    const values = input.kind === 'remove' ? [input.expectedNote] : [input.changes.note, input.changes.expectedNote];
+    for (const value of values) {
       if (typeof value === 'string' && (value.includes('\0') || !value.isWellFormed()))
         throw new ProblemError('invalid_request');
     }
@@ -521,7 +533,7 @@ export function changeFavorite(
       if (await lockErasureFence(tx, owner.id)) throw new ProblemError('not_found');
       if (input.kind === 'save') return applyFavoriteSave(tx, owner, input.target);
       if (input.kind === 'update') return applyFavoriteUpdate(tx, owner, input.id, input.changes);
-      return applyFavoriteRemove(tx, owner, input.id, input.removeNote);
+      return applyFavoriteRemove(tx, owner, input.id, input.expectedNote);
     },
   );
 }

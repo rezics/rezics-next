@@ -7,6 +7,7 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ActivityNavigation, StatisticsHeading } from '../navigation';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
 import { reportPresentation } from '../private-diary/presentation';
+import { UndatedLink } from '../private-diary/undated';
 import { diaryReturnContext } from '../private-diary/address';
 import { ReportedMonths, monthLink } from '../../reported-months';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -714,6 +715,7 @@ function SummaryView({ year, returnTo, summary }: { year: number; returnTo: stri
           <dd className="break-all text-xl font-semibold tabular-nums">{summary.repeatOccurrences}</dd>
         </div>
       </dl>
+      <UndatedLink count={summary.coverage.completedOccurrencesWithMissingFinish} returnTo={returnTo} />
       <ReportedMonths
         summary={summary}
         unallocated={m.library_diary_year_unallocated()}

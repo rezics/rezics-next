@@ -35,6 +35,7 @@ import {
 } from './api';
 import { AtlasFailure, AtlasPending, usePageWindow } from './gallery-parts';
 import { SubjectChronology } from './studio-timeline';
+import type { AtlasRecheck } from './studio-compare-model';
 import { StudioPreview } from './studio-preview';
 import type { StudioSelection } from './studio-events';
 import { actionSize, CalendarFields, fieldStyle } from './studio-fields';
@@ -105,6 +106,7 @@ export function StudioEditor({
   const [leaving, setLeaving] = useState(false);
   const busy = write.busy || leaving;
   const current = !copy && !write.error && draft === seed && atlas && atlas.latest === atlas.revision ? atlas : null;
+  const [kept, keep] = useState<AtlasRecheck>();
   const [preview, show] = useState<AtlasDetail | null>(null);
   const [timeline, inspect] = useState<AtlasDefinition | null>(null);
   const [problem, report] = useState<StudioIssue | null>(null);
@@ -449,6 +451,8 @@ export function StudioEditor({
       {preview ? (
         <StudioPreview
           atlas={preview}
+          kept={kept}
+          keep={keep}
           active={active}
           entry={view}
           close={(next) => {

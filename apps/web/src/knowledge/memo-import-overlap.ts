@@ -1,11 +1,12 @@
 import { documentText, documentTextWithoutSpoilers } from '@rezics/document';
+import { taskLayout } from './memo-import-tasks';
 import type { MemoPage, MemoResult, MemoSummary } from './memo';
 import { copyTexts, type ImportRow } from './memo-import-preview';
 
 export type Candidate = {
   memo: MemoSummary;
   difference?: { file: string; saved: string };
-  check?: 'titled' | 'same' | 'appended' | 'different' | 'unavailable' | 'changed';
+  check?: 'tasks' | 'markers' | 'titled' | 'same' | 'appended' | 'different' | 'unavailable' | 'changed';
 };
 export type Matches = {
   current: Candidate;
@@ -109,8 +110,12 @@ export function compareText(row: ImportRow, memo: MemoSummary, result: MemoResul
   const text = documentText(original);
   const file = text.trim();
   const saved = documentText(body).trim();
-  if (saved === file) return { memo, check: 'same' };
-  if (saved === copyTexts(row, text)[1]?.trim()) return { memo, check: row.browser ? 'titled' : 'appended' };
+  const match = copyTexts(row, text).findIndex((variant) => saved === variant.trim());
+  if (match >= 2) return { memo, check: 'markers' };
+  if (match >= 0) {
+    if (taskLayout(original) !== taskLayout(body)) return { memo, check: 'tasks' };
+    return { memo, check: match === 0 ? 'same' : row.browser ? 'titled' : 'appended' };
+  }
   // Never locate or quote a difference inside concealed content.
   if (documentTextWithoutSpoilers(original).trim() !== file || documentTextWithoutSpoilers(body).trim() !== saved)
     return { memo, check: 'different' };

@@ -54,8 +54,8 @@ Cite this source checks the public selection again. Only Apply reference adds th
 writer’s optional label. A failed check never substitutes the live version. Titles shown during verification
 stay out of the note. Add reference starts with exact link entry, offers Subject search and keeps manual entry
 in a disclosure. Before applying, the author can review visible text from a verified public paragraph,
-heading or code block. This excerpt belongs only to the check. The passage chosen under Attach to belongs
-to the author's draft. Both the attachment picker and public passage links show the chosen text so the
+heading or code block. This excerpt belongs only to the check. The attachment belongs to the author's
+draft. Both the attachment picker and public passage links show the chosen text so the
 reader can distinguish repeated beginnings. Editing, opening and inspection
 share one row per reference and retain separate controls for each action.
 
@@ -94,14 +94,30 @@ It stays out of the address. Focus returns to the same row unless the reader alr
 **Back to passage** returns to the numbered marker in the argument. See
 [Conflicting sources and recovery](../stories/content/knowledge/knowledge-public-document-route.stories.tsx).
 
-An owner can choose a live document or saved revision from the same notebook. The picker reads one
-outline window at a time and excludes the current document. Confirmation checks the reviewed revision
-and digest again. Live references recheck the current document and store only the document address.
-A pasted live link must be canonical. An exact citation or a private link cannot become a live public link.
-A short excerpt outside spoilers helps distinguish same-title notes during
-review and stays out of the draft. Confirmation fills the target and clears any previous target block. The author
-keeps the existing label and source block and decides when to apply the reference. No notebook title or
-private document title is inserted into the writing. A change of reader retires the selection.
+## Cite a passage in this notebook
+
+From **References → Add reference**, leave **Exact revision** selected and choose a note in this
+notebook. Compare same-title notes by their openings.
+**Use the whole revision** clears any previous destination block.
+**Choose a passage** lists visible paragraphs, headings and code blocks in saved order. Each page holds up to six.
+Longer lists offer a filter across all choices. For repeated labels, the picker shows the preceding
+visible passage when it falls outside the results on screen. Review that cue and the selected text
+before **Apply reference**. The separate **Attach to this draft** field marks the writer's own paragraph.
+An optional link label is the writer's text.
+
+The [picker](reference-local.tsx) excludes the current document and reads one outline window at a time.
+It checks the reviewed document, revision and digest again on selection. A passage must also retain its
+block ID and visible text. If the second read fails, return to the outline or close the picker. The old
+fields stay intact. Choosing a target keeps the source attachment and any authored label.
+Preview text, private titles and passage numbers stay out of the draft. **Apply reference**
+updates the draft. Save it separately. Reopen via **Read in this notebook → Go to cited block**.
+When editing, **Same block** identifies an existing selection in the same exact revision.
+A change of reader retires the selection.
+
+**Link a note** rechecks the current document and stores only its address. A pasted live link must be
+canonical. An exact citation or a private link cannot become a live public link. Manual ID entry remains
+available. See [two identical shift entries](../../../../docs/research/product-visits/chooseblock.md)
+and [reference identity](../../../../docs/knowledge/references.md#reference-identity-and-disclosure).
 
 ## Research a claim
 

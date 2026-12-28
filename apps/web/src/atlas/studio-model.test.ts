@@ -1,3 +1,4 @@
+import { canRecheck, readerSettings } from './studio-compare-model';
 import { subjectChronology } from './studio-chronology';
 import { publicationChanges } from './publication-model';
 import { expect, test } from 'bun:test';
@@ -222,6 +223,19 @@ test('replacing an exact map rekeys inbound references without binding old marke
   });
   expect(progressTarget(replaced.sheets[1]!, 'exit')).not.toBe(oldTarget);
   expect(isAtlasDefinition(replaced)).toBe(true);
+
+  const before = readerSettings({ at: 3, through: 3, branch: 'snow', chapter: undefined, rehearsal: false });
+  const kept = {
+    before,
+    after: { ...before, chapter: 5 },
+    tab: 'markers',
+    sheet: original.key,
+    query: 'exit',
+    changes: false,
+  };
+  expect(canRecheck(definition, kept)).toBe(true);
+  expect(canRecheck(replaced, kept)).toBe(false);
+  expect(canRecheck(replaced, { ...kept, tab: 'events', sheet: undefined, target: 'b' })).toBe(true);
 });
 
 test('repeated locations can share one target and clearing a marker restores independent progress', () => {

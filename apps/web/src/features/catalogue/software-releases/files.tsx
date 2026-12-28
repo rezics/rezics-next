@@ -38,7 +38,11 @@ type Item = Reading & {
   peers?: readonly string[] | undefined;
 };
 type OpenedFile = { id: string; peers: Item['peers']; refreshed?: boolean };
-export type FileDecision = (target: ReleaseDestination, ambiguous: boolean, peers: Item['peers']) => ReactNode;
+export type FileDecision = (
+  target: ReleaseDestination,
+  details: NonNullable<ReturnType<typeof technicalFacts>>,
+  peers: Item['peers'],
+) => ReactNode;
 type Editing = { opened?: OpenedFile | undefined; onEdit?: ((file: OpenedFile) => void) | undefined };
 
 export function Evidence({
@@ -265,7 +269,7 @@ export function FileRow({
         {busy && <p role="status">{m.candidate_loading({}, o)}</p>}
         {retry && <p role="status">{m.release_fidelity_related_unreadable({}, o)}</p>}
         {details && <Facts details={details} locale={locale} />}
-        {details && decision?.(target, details.ambiguous, peers)}
+        {details && decision?.(target, details, peers)}
       </div>
     </>
   );

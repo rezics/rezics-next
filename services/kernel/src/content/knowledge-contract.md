@@ -199,6 +199,27 @@ placement. Exhausting the scan with more candidates resumes after the last exami
 empty page. These bounds describe returned rows and ancestry queries. Physical join work depends on the plan.
 The [lifecycle case](../../test/content/knowledge-lifecycle.test.ts) covers the parent query count across a cursor.
 
+### Private document backlinks
+
+[Backlinks](knowledge-backlinks.ts) uses the existing account read on
+`GET /v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/documents/{documentId}/backlinks`.
+Require exactly one selector. With `revisionId`, match saved revision references by document, revision,
+digest and valid optional target block. Include verified copy provenance. With `scope=live`, match only
+`document` references by document ID. The [target lookup](knowledge-backlink-target.sql) returns the
+current saved revision and digest for comparison in this mode. Only this response carries
+`target.scope=live`. A later save moves the observed head without changing the link.
+
+Require the current owner of both notebooks and an eligible target. Scan only the chosen
+`sourceNotebookId` (defaults to the target notebook). Materialize at most 128 document keys and one
+lookahead in ID order. Read eligible current source heads and return at most 50 matching documents,
+each with its own revision, digest and up to 64 reference occurrences. No bodies or excerpts travel
+in the list. Resume after the last returned match on result overflow or the last examined key on scan
+overflow, even with no matches. Bind the cursor to the selector, address, source notebook and limit.
+Reject a changed source structure, anchor epoch or live target head as stale. Each request takes its
+own snapshot. Source edits can change matches between reads, including behind the cursor.
+[Live links in Notes](../../../../docs/knowledge/references.md#live-links-to-this-page) describes the
+separate source and target checks before a writer relies on an occurrence.
+
 ### Trash and restore lifecycle
 
 [Access and lifecycle](../../../../docs/knowledge/access.md#access-and-lifecycle) owns the product contract.

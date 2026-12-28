@@ -18,8 +18,8 @@ import { fields, markTarget, saveRun, selectRun } from './progress-model';
 
 export const pageSize = 8;
 
-export function usePage(count: number) {
-  const [page, setPage] = useState(0);
+export function usePage(count: number, initialRow = 0) {
+  const [page, setPage] = useState(() => Math.floor(Math.max(0, initialRow) / pageSize));
   const last = Math.max(0, Math.ceil(count / pageSize) - 1);
   const current = Math.min(page, last);
   return {

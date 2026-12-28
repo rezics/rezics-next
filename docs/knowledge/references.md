@@ -123,6 +123,25 @@ read. There is no fallback between private and public authority. Public renderin
 manifest64/selected1: at most 64 source entries and one retained inspected target body, no background target reads
 or recursive expansion. Three Reference stories illustrate this behavior; native save/reopen/publish/exact-read and browser/visual proof remain required.
 
+### Live links to this page
+
+To see which surveys follow the latest *Ferry timetable*, open the timetable in Notes. Choose
+**Saved revisions** → **Live links to this page**. Select one of your notebooks and choose
+**Find live links**. If you just used **Copy to new page**, first add the reference to the parent
+draft and **Save revision** there. Creating a child alone adds no link. Live references saved through
+**Link a note** or resolved during folder import work the same way.
+
+Look for the source ID beside a shared title. **View context** opens one saved occurrence.
+Step between references, including repeats from one source. **Check current page** reads the current
+private save and shows its opening, which may differ from your draft or have changed since the search.
+**Return to draft** resumes writing. A live link follows the document across saves. To find a citation or
+copy tied to a particular version, use that version’s **Backlinks** even when it is the latest save.
+See [which survey follows the timetable](../research/product-visits/liveuses.md).
+
+Both searches read one window at a time. Filters apply to the displayed page. Use **More** even after
+an empty window if offered. If the source changed, select its reference again after refresh. Restart
+a stale search to read the new saved page. A fresh search also catches links added behind the cursor.
+
 ### Backlinks to a saved revision
 
 From private document history, the author can choose an exact saved revision and find its current backlinks in

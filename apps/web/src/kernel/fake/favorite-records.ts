@@ -139,6 +139,12 @@ export function prepareSavedLinks(locale?: string, archive = false) {
   return installSavedLinks(rows, locale);
 }
 
+export function changeSavedNoteElsewhere(id: string, note: string) {
+  const entry = visit?.find((item) => item.id === id);
+  if (!entry) throw new Error('Missing saved link');
+  entry.note = note;
+}
+
 export function prepareUnavailableSaves(locale: string) {
   const rows: Link[] = readingList(locale);
   const unavailable = (id: string, savedAt: string): Link => ({
@@ -330,7 +336,9 @@ export const routes: FakeRoute[] = [
         if (storyAccountId() !== collectionSave.owner) return { status: 401 };
         collectionSave.reads++;
       }
-      const entries = visit.map(({ id, target, savedAt, audience, note }) => ({
+      const favoriteId = query.get('favoriteId');
+      const rows = favoriteId ? visit.filter((item) => item.id === favoriteId) : visit;
+      const entries = rows.map(({ id, target, savedAt, audience, note }) => ({
         id,
         audience,
         target: target ? { family: target.family, id: target.id } : null,
@@ -392,14 +400,15 @@ export const routes: FakeRoute[] = [
     },
   },
   {
-    method: 'DELETE',
-    path: /^\/v1\/contentFavorites\/([^/]+)$/,
-    story: ({ request, match }) => {
+    method: 'POST',
+    path: /^\/v1\/contentFavorites\/([^/]+)\/remove$/,
+    story: async ({ request, match }) => {
       if (!visit) return;
       if (!request.headers.has('authorization')) return { status: 401 };
       const index = visit.findIndex(({ id }) => id === match?.[1]);
-      if (index < 0) return { status: 404 };
-      if (visit[index]?.note && new URL(request.url).searchParams.get('removeNote') !== 'true') return { status: 409 };
+      if (index < 0) return { status: 200 };
+      const { expectedNote } = (await request.json()) as { expectedNote: string | null };
+      if (visit[index]?.note !== expectedNote) return { status: 409 };
       visit.splice(index, 1);
       return { status: 200 };
     },

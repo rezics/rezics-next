@@ -7,7 +7,8 @@ import type { ReactNode } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import type { PanelValue, ReadingInsightsOverview } from './native';
-import { insightsDiaryHref } from './address';
+import { UndatedLink } from '../../private-diary/undated';
+import { insightsDiaryHref, insightsHref } from './address';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 
 export const insightLink = buttonVariants({
@@ -149,15 +150,22 @@ export function YearPanel({
       <div className="py-1 [&_dd]:text-2xl [&_dd]:tracking-tight [&_dl]:items-end @min-[36rem]/insights:[&_dl]:grid-cols-4">
         <Facts values={completionFacts(value)} />
       </div>
-      <a
-        href={insightsDiaryHref(actions.diary, locale)}
-        className={insightLink}
-        onClick={(event) => {
-          if (!current()) event.preventDefault();
-        }}
-      >
-        {m.library_insights_diary()}
-      </a>
+      <div className="flex flex-wrap items-center gap-x-5">
+        <a
+          href={insightsDiaryHref(actions.diary, locale)}
+          className={insightLink}
+          onClick={(event) => {
+            if (!current()) event.preventDefault();
+          }}
+        >
+          {m.library_insights_diary()}
+        </a>
+        <UndatedLink
+          count={value.coverage.completedOccurrencesWithMissingFinish}
+          returnTo={insightsHref(value.year, locale)}
+          current={current}
+        />
+      </div>
       <ReportedMonths
         summary={value}
         unallocated={m.library_insights_unallocated()}

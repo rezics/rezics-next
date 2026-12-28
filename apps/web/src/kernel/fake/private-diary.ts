@@ -1,3 +1,4 @@
+import { readingInsightsExample } from '../../library/activity/statistics/reading-insights/story-values';
 import { watchlist, newViewing } from './film-watchlist';
 import { recordedProgressPresentation } from './library-progress-labels';
 import type { DiaryOccurrence, DiaryPage } from '@rezics/client';
@@ -11,6 +12,8 @@ import type { FakeRoute } from '../fake-modules';
 export type PrivateDiaryScenario =
   | 'film'
   | 'reading'
+  | 'undated'
+  | 'dates-unavailable'
   | 'busy'
   | 'deep'
   | 'backdated'
@@ -259,8 +262,41 @@ function filmRows(rows: DiaryOccurrence[]): DiaryOccurrence[] {
   ];
 }
 
+// A complete page without a match precedes four separate completions of one work.
+function undatedRows(rows: DiaryOccurrence[]): DiaryOccurrence[] {
+  const paperback = rows[0]!;
+  const morning = rows[1]!;
+  const missing = { availability: 'available', revision: 1, startDate: null, finishDate: null } as const;
+  return [
+    { ...morning, id: '0192f3a0-6c1e-7b2a-9d4e-000000002005', recordedStartedAt: '2026-12-18T13:00:00.000Z' },
+    { ...rows[2]!, recordedStartedAt: '2026-12-15T09:00:00.000Z', reportedDates: missing },
+    { ...rows[3]!, recordedStartedAt: '2026-12-04T20:10:00.000Z', recordedCompletedAt: '2026-12-11T21:00:00.000Z' },
+    {
+      ...morning,
+      id: '0192f3a0-6c1e-7b2a-9d4e-000000002006',
+      state: 'completed',
+      recordedStartedAt: '2026-12-01T10:15:00.000Z',
+      recordedCompletedAt: '2026-12-02T22:00:00.000Z',
+      reportedDates: { ...missing, finishDate: { year: 2025, month: 6 } },
+    },
+    { ...paperback, reportedDates: { ...missing, revision: 3, startDate: { year: 2026, month: 11 } } },
+    { ...morning, state: 'completed', recordedCompletedAt: '2026-11-13T16:00:00.000Z' },
+    ...[9, 8].map((month): DiaryOccurrence => ({
+      ...morning,
+      id: '0192f3a0-6c1e-7b2a-9d4e-00000000200' + month,
+      state: 'completed',
+      recordedStartedAt: `2026-0${month}-13T10:00:00.000Z`,
+      recordedCompletedAt: `2026-0${month}-14T11:00:00.000Z`,
+      reportedDates: missing,
+    })),
+  ];
+}
+
 function scenarioRows(scenario?: PrivateDiaryScenario) {
   const rows = originalRows();
+  if (scenario === 'undated') return undatedRows(rows);
+  if (scenario === 'dates-unavailable')
+    return rows.map((row): DiaryOccurrence => ({ ...row, reportedDates: { availability: 'unavailable' } }));
   if (scenario === 'film') return filmRows(rows);
   if (scenario === 'deep' || scenario === 'backdated') return pastReadings(rows, scenario === 'deep' ? 2026 : 2025);
   if (scenario !== 'busy') return rows;
@@ -520,6 +556,8 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const cursor = query.get('cursor');
       let rows = occurrences(state);
+      if (query.has('year') && state.scenario === 'dates-unavailable')
+        return { status: 503, code: 'dependency_unavailable', headers };
       if (query.has('year'))
         rows = rows.filter(
           (row) =>
@@ -539,9 +577,11 @@ export const routes: FakeRoute[] = [
       const limit =
         state.scenario === 'deep' || state.scenario === 'backdated' || state.scenario === 'film'
           ? Number(query.get('limit') ?? 20)
-          : state.scenario === 'busy'
-            ? 10
-            : 3;
+          : state.scenario === 'undated'
+            ? 4
+            : state.scenario === 'busy'
+              ? 10
+              : 3;
       const startAt = query.get('startAt');
       let start = 0;
       if (cursor === diaryOlderCursor) start = limit;
@@ -583,15 +623,64 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: '/v1/libraryReadingInsights',
+    story: ({ request }) => {
+      if (state?.scenario !== 'undated') return;
+      const year = Number(new URL(request.url).searchParams.get('year'));
+      const failed = { status: 'failed', reason: 'dependency_unavailable' };
+      return {
+        status: 200,
+        scope: 'private_reading_insights',
+        year,
+        actions: readingInsightsExample(year).actions,
+        panels: {
+          reportedYear: { status: 'received', value: yearSummary(state, year) },
+          allTime: failed,
+          profiles: failed,
+          currentProgress: failed,
+          assessments: failed,
+        },
+        headers,
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: '/v1/libraryYearlyCompletionGoal',
+    story: ({ request }) => {
+      if (state?.scenario !== 'undated') return;
+      const year = Number(new URL(request.url).searchParams.get('year'));
+      return {
+        status: 200,
+        year,
+        metric: 'completed_consumption_occurrences',
+        viewer: {
+          state: 'owner',
+          actions: {
+            editTarget: { allowed: true },
+            clearTarget: { allowed: true },
+            navigateYear: { allowed: true },
+          },
+        },
+        target: { state: 'set', target: 8, revision: '3' },
+        progress: { state: 'available', summary: yearSummary(state, year) },
+        headers,
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: '/v1/libraryReportedYearSummary',
     story: ({ request }) =>
-      state
-        ? {
-            status: 200,
-            ...yearSummary(state, Number(new URL(request.url).searchParams.get('year'))),
-            headers,
-          }
-        : undefined,
+      state?.scenario === 'dates-unavailable'
+        ? { status: 503, code: 'dependency_unavailable', headers }
+        : state
+          ? {
+              status: 200,
+              ...yearSummary(state, Number(new URL(request.url).searchParams.get('year'))),
+              headers,
+            }
+          : undefined,
   },
   {
     method: 'POST',

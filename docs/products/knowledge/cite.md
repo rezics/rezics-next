@@ -155,15 +155,39 @@ about a print book. Your editor supplies the footnote or endnote number.
    the book title is italic. Plain text loses formatting. If copying fails,
    select the preview and copy it manually.
 
-Check the title and names again for each passage. Changes inside a preview
-last only for that choice of passage and note form. Save a project to keep
-locations and added authors. After reordering or editing, check every pasted
-note against the new order, especially which passage now needs the full note.
-
 Use this for a single-volume book with one or two authors, one publisher,
 a year and at most one editor or translator. For a numbered or revised edition,
 electronic book, chapter, complex credits or a formatted bibliography, use a
 citation manager with your complete record.
+
+### Reuse a title and name across book notes
+
+When the same edition appears several times, choose **Reuse for this edition**
+beside **Copy citation**. Check the full title on the first passage. Choose the
+next passage and review the short form separately.
+
+For example, if the byline reads Evelyn van der Meer, check whether to use
+*van der Meer* as the family name. Keep any particles that belong with the
+surname. For two authors, keep the printed order and join the names with
+`and`. Cite checks the wording against the byline. It cannot tell which words
+make up a family name. For a missing or incorrect credit, correct the source
+selection or the authors you added.
+
+Choose **Reuse for this edition** on the short note too. A citation such as
+van der Meer, *Borrowed Days*, 45–46 becomes van der Meer, *Borrowed Days*, 50
+when you choose page 50. Switch to **Use full note** to check the title
+and publication details. Another printing has its own wording, even if its
+ISBN matches. If a short title could identify another book, use a clearer
+title or the full note.
+
+- Edit a field and copy for a single exception. Choose **Update wording**
+  to use the correction on other notes of that form.
+- **Clear wording** resets the current form for that edition. Check the
+  other form separately. Neither command changes anything already pasted.
+- Keep the preview open while you copy. Closing, rechecking, editing the
+  list or reaching the two-minute preview limit clears all wording. Save
+  a project to keep locations and added authors. After reordering, check
+  which passage now needs a full note and replace affected notes.
 
 ### Take sources to a citation manager
 

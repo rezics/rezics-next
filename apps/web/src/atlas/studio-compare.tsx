@@ -2,11 +2,11 @@ import type { AtlasDefinition, AtlasDetail, AtlasSheet } from '@rezics/document/
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
+import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
-import { ArrowLeftRight, Eye, EyeOff, Pencil } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { ArrowLeftRight, Eye, EyeOff, Pencil, Pin, PinOff, RefreshCw, Check } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { pageSize, usePage } from './exploration-row';
 import { previewDialog, previewTitle } from './gallery-parts';
@@ -16,6 +16,11 @@ import { useAtlasSource } from './sources';
 import {
   compareAtlasViews,
   comparisonStart,
+  canRecheck,
+  readerSettings,
+  sameRecheck,
+  type AtlasRecheck,
+  type RecheckProps,
   type Comparison as Compared,
   type ComparisonView,
 } from './studio-compare-model';
@@ -23,7 +28,7 @@ import type { StudioSelection } from './studio-events';
 import { AtlasKeyField, eventLabel, NumberField, sheetOptions } from './studio-fields';
 import { reasonText } from './studio-reasons';
 
-type Props = {
+type Props = RecheckProps & {
   atlas: AtlasDetail;
   scene: PreviewScene;
   withoutPosts: ReadonlySet<string>;
@@ -38,7 +43,18 @@ type Row = {
   before: Block;
   after: Block;
 };
-type Results = Pick<Props, 'repair'> & { changes: boolean; query: string; reset: string; names: Map<string, string> };
+function identity({ event, marker, sheet }: StudioSelection) {
+  return event ?? marker ?? sheet;
+}
+
+type Results = Pick<Props, 'repair'> & {
+  target: string | undefined;
+  clear: () => void;
+  changes: boolean;
+  query: string;
+  reset: string;
+  names: Map<string, string>;
+};
 
 function Settings({
   name,
@@ -147,7 +163,7 @@ function Verdict({
           {name}
           {block ? ' · ' + m.editor_preferences_hidden() : ''}
         </span>
-        <p>
+        <p className="text-pretty">
           {text}
           {sheet && (
             <>
@@ -161,14 +177,16 @@ function Verdict({
   );
 }
 
-function Rows({ rows, changes, query, repair, names }: Results & { rows: Row[] }) {
+function Rows({ rows, changes, query, repair, names, target, clear }: Results & { rows: Row[] }) {
   const term = query.trim().normalize('NFKC').toLowerCase();
   const matching = rows.filter(
     (row) => !term || [row.label, row.detail, row.note].join(' ').normalize('NFKC').toLowerCase().includes(term),
   );
   const changed = matching.filter((row) => !!row.before !== !!row.after);
   const shown = changes ? changed : matching;
-  const { start, controls } = usePage(shown.length);
+  const selected = target ? rows.find((row) => identity(row.selection) === target) : undefined;
+  const position = selected ? shown.indexOf(selected) : -1;
+  const { start, controls } = usePage(shown.length, position);
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -177,6 +195,16 @@ function Rows({ rows, changes, query, repair, names }: Results & { rows: Row[] }
         </p>
         {controls}
       </div>
+      {target && !selected ? (
+        <p role="status">{m.atlas_rehearse_removed()}</p>
+      ) : selected && position < 0 ? (
+        <div className="flex flex-wrap items-center gap-2" role="status">
+          {m.atlas_rehearse_filtered()}
+          <Button type="button" variant="outline" size="sm" className="ui-control-sm" onClick={clear}>
+            {m.collection_filter_clear()}
+          </Button>
+        </div>
+      ) : null}
       {!shown.length ? (
         <p className="py-3">{matching.length ? m.atlas_worldcompare_same() : m.atlas_reader_no_results()}</p>
       ) : (
@@ -184,9 +212,13 @@ function Rows({ rows, changes, query, repair, names }: Results & { rows: Row[] }
           {shown.slice(start, start + pageSize).map(({ label, detail, note, selection, before, after }) => (
             <li
               key={JSON.stringify(selection)}
+              aria-current={selected?.selection === selection ? 'true' : undefined}
               className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2 py-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,2fr)_auto] sm:gap-4"
             >
               <div className="min-w-0">
+                {selected?.selection === selection && (
+                  <p className="text-xs font-medium">{m.atlas_rehearse_target()}</p>
+                )}
                 <p className="font-semibold">
                   <bdi>{label}</bdi>
                 </p>
@@ -264,10 +296,19 @@ function Places({
   return <Rows key={results.reset} rows={rows} {...results} />;
 }
 
-function Comparison({ atlas, scene, withoutPosts, repair }: Props) {
+function Comparison({
+  atlas,
+  scene,
+  withoutPosts,
+  repair,
+  kept,
+  keep,
+  initial,
+}: Props & { initial: AtlasRecheck | undefined }) {
   const { definition } = atlas;
-  const custom = scene.context.revealed.size > 0 || scene.visit.layers !== null;
+  const custom = !initial && (scene.context.revealed.size > 0 || scene.visit.layers !== null);
   const [a, setA] = useState(() => {
+    if (initial) return { ...initial.before, rehearsal: false };
     const fresh = comparisonStart(scene, false);
     if (!custom && scene.index.through === fresh.at && fresh.at > definition.start) {
       fresh.at -= 1;
@@ -275,18 +316,58 @@ function Comparison({ atlas, scene, withoutPosts, repair }: Props) {
     }
     return fresh;
   });
-  const [b, setB] = useState(() => comparisonStart(scene, true));
-  const [tab, setTab] = useState('events');
-  const [sheet, select] = useState(scene.visit.sheet);
-  const [query, search] = useState('');
-  const [changes, filter] = useState(true);
+  const [b, setB] = useState(() => (initial ? { ...initial.after, rehearsal: false } : comparisonStart(scene, true)));
+  const [tab, setTab] = useState(initial?.tab ?? 'events');
+  const [sheet, select] = useState(initial?.sheet ?? scene.visit.sheet);
+  const [query, search] = useState(initial?.query ?? '');
+  const [changes, filter] = useState(initial?.changes ?? true);
+  const resultsArea = useRef<HTMLDivElement>(null);
+  const finding = useRef(false);
+  useLayoutEffect(() => {
+    if (!finding.current) return;
+    finding.current = false;
+    const item = resultsArea.current?.querySelector<HTMLElement>('li[aria-current="true"]');
+    item?.querySelector('button')?.focus({ preventScroll: true });
+    item?.scrollIntoView({ block: 'nearest' });
+  }, [query, changes]);
   const options = sheetOptions(definition.sheets);
   const names = new Map(options.map((item) => [item.value, item.label]));
   const selected = definition.sheets.find((item) => item.key === sheet) ?? definition.sheets[0]!;
 
-  const compared = compareAtlasViews(definition, scene, a, b);
+  // An unrelated preview can have its own selected layers. A recheck always uses ordinary layers.
+  const compared = compareAtlasViews(definition, initial ? { ...scene, address: {} } : scene, a, b);
+  const settings: AtlasRecheck = {
+    before: readerSettings(a),
+    after: readerSettings(b),
+    tab,
+    sheet: tab === 'markers' ? selected.key : undefined,
+    query,
+    changes,
+  };
+  const temporary =
+    withoutPosts.size > 0 ||
+    (custom && (a.rehearsal || b.rehearsal)) ||
+    (!initial &&
+      settings.sheet === scene.visit.sheet &&
+      (scene.address.layers !== undefined || scene.visit.requestedLayers !== undefined));
+  const matches = !temporary && kept && sameRecheck(settings, kept);
   function content(comparison: Compared) {
-    const results = { query, changes, names, repair, reset: JSON.stringify([tab, query, changes, a, b]) };
+    const results: Results = {
+      query,
+      changes,
+      names,
+      target: initial && initial.tab === tab && initial.sheet === settings.sheet ? initial.target : undefined,
+      clear: () => {
+        finding.current = true;
+        search('');
+        filter(false);
+      },
+      repair: (selection) => {
+        if (matches) keep({ ...settings, target: identity(selection) });
+        repair(selection);
+      },
+      reset: JSON.stringify([tab, query, changes, a, b]),
+    };
     if (tab === 'markers' && withoutPosts.has(selected.source.postId))
       return (
         <p role="status">
@@ -319,7 +400,7 @@ function Comparison({ atlas, scene, withoutPosts, repair }: Props) {
   }
   return (
     <div className="grid min-w-0 gap-3 text-sm wrap-anywhere">
-      <p>{m.atlas_worldcompare_help()}</p>
+      <p>{initial ? m.atlas_rehearse_help() : m.atlas_worldcompare_help()}</p>
       <div className="grid min-w-0 items-start gap-2 sm:grid-cols-2">
         <Settings name={m.collection_review_before()} definition={definition} value={a} change={setA} custom={custom} />
         <Settings name={m.collection_review_after()} definition={definition} value={b} change={setB} custom={custom} />
@@ -364,9 +445,28 @@ function Comparison({ atlas, scene, withoutPosts, repair }: Props) {
               <Checkbox checked={changes} onCheckedChange={filter} />
               {m.atlas_worldcompare_changes()}
             </label>
+            <Button
+              type="button"
+              className="ui-control-sm h-auto whitespace-normal"
+              size="sm"
+              variant="outline"
+              focusableWhenDisabled
+              disabled={!compared || temporary || !!matches}
+              onClick={() => keep(settings)}
+            >
+              {matches ? <Check aria-hidden /> : <Pin aria-hidden />}
+              {matches ? m.atlas_rehearse_kept() : kept ? m.atlas_rehearse_replace() : m.atlas_rehearse_keep()}
+            </Button>
           </div>
+          {temporary && (
+            <p role="status" className="text-muted-foreground">
+              {m.atlas_rehearse_temporary()}
+            </p>
+          )}
           {compared ? (
-            <div className="grid min-w-0 gap-2">{content(compared)}</div>
+            <div ref={resultsArea} className="grid min-w-0 gap-2">
+              {content(compared)}
+            </div>
           ) : (
             <p role="alert">{m.atlas_worldcompare_invalid({ start: definition.start, end: definition.end })}</p>
           )}
@@ -378,27 +478,85 @@ function Comparison({ atlas, scene, withoutPosts, repair }: Props) {
 }
 
 export function CompareViews(props: Props) {
+  const { kept, keep, atlas, withoutPosts } = props;
   const title = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const fresh = useRef<HTMLButtonElement>(null);
+  const [opening, open] = useState<AtlasRecheck | 'fresh' | null>(null);
+  const stale = kept && !canRecheck(atlas.definition, kept);
+  const blocked = withoutPosts.size > 0;
   return (
-    <Dialog>
-      <DialogTrigger
-        ref={trigger}
-        render={<Button type="button" variant="outline" className="ui-control-sm" size="sm" />}
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        className="ui-control-sm h-auto whitespace-normal"
+        size="sm"
+        ref={fresh}
+        aria-haspopup="dialog"
+        onClick={(e) => {
+          trigger.current = e.currentTarget;
+          open('fresh');
+        }}
       >
         <ArrowLeftRight aria-hidden />
         {m.atlas_worldcompare_title()}
-      </DialogTrigger>
-      <DialogContent
-        initialFocus={title}
-        finalFocus={() => (trigger.current?.isConnected ? trigger.current : false)}
-        className={previewDialog}
+      </Button>
+      {kept && (
+        <div className="flex min-w-0 flex-wrap items-center gap-1 text-sm">
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control-sm h-auto whitespace-normal"
+            size="sm"
+            disabled={stale || blocked}
+            aria-haspopup="dialog"
+            onClick={(e) => {
+              trigger.current = e.currentTarget;
+              open(kept);
+            }}
+          >
+            <RefreshCw aria-hidden />
+            {m.atlas_rehearse_again()}
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ui-control-sm h-auto whitespace-normal"
+            onClick={() => {
+              keep(undefined);
+              fresh.current?.focus();
+            }}
+          >
+            <PinOff aria-hidden />
+            {m.atlas_rehearse_forget()}
+          </Button>
+          {(stale || blocked) && (
+            <p className="basis-full text-muted-foreground" role="status">
+              {stale ? m.atlas_rehearse_stale() : m.atlas_rehearse_blocked()}
+            </p>
+          )}
+        </div>
+      )}
+      <Dialog
+        open={opening !== null}
+        onOpenChange={(shown) => {
+          if (!shown) open(null);
+        }}
       >
-        <DialogTitle ref={title} tabIndex={-1} className={previewTitle + ' outline-none'}>
-          {m.atlas_worldcompare_title()} · <bdi>{props.atlas.title}</bdi>
-        </DialogTitle>
-        <Comparison {...props} />
-      </DialogContent>
-    </Dialog>
+        <DialogContent
+          initialFocus={title}
+          finalFocus={() => (trigger.current?.isConnected ? trigger.current : false)}
+          className={previewDialog}
+        >
+          <DialogTitle ref={title} tabIndex={-1} className={previewTitle + ' outline-none'}>
+            {opening && opening !== 'fresh' ? m.atlas_rehearse_again() : m.atlas_worldcompare_title()} ·{' '}
+            <bdi>{atlas.title}</bdi>
+          </DialogTitle>
+          {opening && <Comparison {...props} initial={opening === 'fresh' ? undefined : opening} />}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

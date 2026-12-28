@@ -76,10 +76,13 @@ export function ReviewedRow({
   const matches = !saved && !prior ? state.comparison?.matches.get(row.number) : undefined;
   const candidate = matches?.current;
   const check = candidate?.check;
+  const different = check === 'different' || check === 'tasks' || check === 'markers';
   const verdict =
     check &&
     {
       same: m.notes_import_same(),
+      tasks: m.notes_import_task_difference(),
+      markers: m.notes_import_markers(),
       titled: m.notes_import_titled(),
       appended: m.notes_import_appended(),
       different: m.notes_import_different(),
@@ -95,11 +98,17 @@ export function ReviewedRow({
       (!open || !verified) &&
       (verified === 'changed'
         ? m.notes_import_saved_changed()
-        : verified === 'same'
-          ? m.notes_import_verified()
-          : m.notes_import_record_copy()),
+        : verified === 'markers'
+          ? m.notes_import_markers()
+          : verified === 'same'
+            ? m.notes_import_verified()
+            : m.notes_import_record_copy()),
     result === 'review' && !skipped && m.notes_import_record_pending(),
-    match && m.notes_import_duplicate({ number: match }),
+    match &&
+      (row.tasks || state.review?.rows[match - 1]?.tasks
+        ? m.notes_import_task_repeat({ number: match })
+        : m.notes_import_duplicate({ number: match })),
+    row.preview && row.orderedMarkers && m.notes_import_numbered_tasks(),
     matches &&
       !open &&
       (verdict || m.notes_import_possible()) +
@@ -135,6 +144,11 @@ export function ReviewedRow({
           </>
         )}
       </span>
+      {row.preview && row.tasks && verified !== 'markers' && (
+        <span className="block text-xs font-medium">
+          {m.notes_import_tasks({ checked: row.tasks.checked, total: row.tasks.total })}
+        </span>
+      )}
       {!open && labels && (labels.pinned || labels.tags.length > 0) && (
         <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           {labels.pinned && (
@@ -253,6 +267,7 @@ export function ReviewedRow({
                 {verified &&
                   {
                     same: m.notes_import_verified(),
+                    markers: m.notes_import_markers(),
                     changed: m.notes_import_saved_changed(),
                     unavailable: m.notes_import_compare_failed(),
                   }[verified]}
@@ -280,11 +295,11 @@ export function ReviewedRow({
                   className={knowledgeControl}
                   variant="outline"
                   disabled={locked}
-                  onClick={() => void visit.check(row, check === 'different' && matches.position < matches.total)}
+                  onClick={() => void visit.check(row, different && matches.position < matches.total)}
                 >
                   {state.current === row.number && state.working === 'checking'
                     ? m.knowledge_navigation_preparing()
-                    : check === 'different' && matches.position < matches.total
+                    : different && matches.position < matches.total
                       ? m.notes_import_next_match()
                       : m.notes_import_check_text()}
                 </Button>
@@ -292,7 +307,7 @@ export function ReviewedRow({
               <p role="status" className="w-full text-sm font-medium empty:hidden">
                 {verdict}
                 {matches.interrupted && <span className="block">{m.notes_import_compare_failed()}</span>}
-                {check === 'different' && matches.position === matches.total && state.comparison?.next && (
+                {different && matches.position === matches.total && state.comparison?.next && (
                   <span className="block">{m.notes_import_older()}</span>
                 )}
               </p>
@@ -368,7 +383,11 @@ export function ReviewedRow({
                 {row.browser?.title}
               </p>
             )}
-            <DocumentBody document={row.preview.body} locale={locale} />
+            <DocumentBody
+              document={row.preview.body}
+              locale={locale}
+              className="[&_ul[data-type=taskList]>li]:relative [&_ul[data-type=taskList]>li]:ps-6 [&_li>input]:absolute [&_li>input]:start-0 [&_li>input]:top-[0.4em] [&_li>input:not(:checked)]:border-foreground/60"
+            />
             {copy.source && (
               <p className="mt-3">
                 <bdi>{sourceLine(row)}</bdi>

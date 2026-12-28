@@ -57,6 +57,11 @@ function failed(status: unknown): GeoFailure {
   return status === 401 || status === 403 ? denied : unavailable;
 }
 
+function pageFailure(status: number, cursor: string | undefined): GeoFailure {
+  if (cursor && (status === 400 || status === 409)) return { state: 'unavailable', restart: true };
+  return failed(status);
+}
+
 function displayLayer(type: string): GeoRow['kind'] {
   return concreteLayers.find((layer) => layerTypes[layer].includes(type)) ?? 'other';
 }
@@ -111,7 +116,7 @@ async function readFeatures(read: Read, query: GeoQuery): Promise<GeoReply<GeoPa
     { window: query.window, mode: 'features', limit: pageSize, ...(query.cursor ? { cursor: query.cursor } : {}) },
     { fetch: read.fetch },
   );
-  if (response.status !== 200 || !response.data) return failed(response.status);
+  if (response.status !== 200 || !response.data) return pageFailure(response.status, query.cursor);
   const items: GeoRow[] = [];
   for (const item of response.data.items) {
     if (item.kind !== 'feature') return unavailable;
@@ -234,7 +239,8 @@ async function readScopedZoneClusters(
 
 async function readSearchFeatures(read: Read, body: SearchBody): Promise<GeoReply<GeoPage>> {
   const response = await read.client.subjects.$search.post(body, { fetch: read.fetch });
-  if (response.status !== 200 || !response.data || !('subjects' in response.data)) return failed(response.status);
+  if (response.status !== 200 || !response.data || !('subjects' in response.data))
+    return pageFailure(response.status, body.cursor);
   const { subjects, next } = response.data;
   const subjectIds = subjects.map(({ id }) => id);
   if (!subjectIds.length) return ready({ items: [], next });

@@ -28,7 +28,11 @@ import { ReferenceRepairVisit } from './reference-repair';
 import type { Locale } from '../paraglide/runtime.js';
 import { referenceCopy } from './reference-copy';
 import { referenceRoles, type KnowledgeReference } from './reference-model';
-import { rememberReferenceRepair, type ReferenceRepairSelection } from './reference-repair-selection';
+import {
+  rememberReferenceRepair,
+  type BacklinkSelection,
+  type ReferenceRepairSelection,
+} from './reference-repair-selection';
 import { KnowledgeDetails, KnowledgeIdentity, knowledgeActionLink, knowledgeControl } from './workspace';
 
 export type KnowledgeHistoryBacklinks = Readonly<{
@@ -121,6 +125,7 @@ function ReferenceRepairLink({
 export function KnowledgeBacklinksPanel({
   address,
   target,
+  workingRevisionId,
   binding,
   operations,
   locale,
@@ -129,7 +134,8 @@ export function KnowledgeBacklinksPanel({
   region,
 }: {
   address: KnowledgePrivateAddress;
-  target: Pick<KnowledgeHistoryRow, 'revisionId' | 'sha256' | 'title'>;
+  target: Pick<KnowledgeHistoryRow, 'revisionId' | 'sha256' | 'title'> | null;
+  workingRevisionId?: string | undefined;
   binding: KnowledgeHistoryBinding;
   operations: KnowledgeHistoryBacklinks;
   locale: string;
@@ -211,8 +217,7 @@ export function KnowledgeBacklinksPanel({
     const ticket = begin(event);
     if (ticket === null) return;
     const request: KnowledgeBacklinksRequest = {
-      revisionId: target.revisionId,
-      sha256: target.sha256,
+      ...(target ? { revisionId: target.revisionId, sha256: target.sha256 } : { scope: 'live' as const }),
       sourceNotebookId,
       cursor: navigation.cursor,
     };
@@ -224,6 +229,8 @@ export function KnowledgeBacklinksPanel({
     if (result.state === 'denied') setSelection(null);
     arrive.current = 'results';
     if (result.state === 'ready') {
+      if (!!result.page.liveHead !== (target === null))
+        return setView({ state: 'unavailable', navigation, filter: keep });
       setView({
         ...result,
         navigation: retainKnowledgeHistoryNavigation(navigation, result.page.next),
@@ -312,11 +319,14 @@ export function KnowledgeBacklinksPanel({
     const { item, reference } = entry;
     const opener = controls.current.get(reference);
     if (!opener?.isConnected) return;
-    const selection: ReferenceRepairSelection = {
+    const source = {
       address: { notebookId: sourceNotebookId, documentId: item.documentId },
       sourceRevisionId: item.revisionId,
       sourceSha256: item.sha256,
       ...reference,
+    };
+    const exact: ReferenceRepairSelection | null = target && {
+      ...source,
       target: {
         kind: 'revision',
         documentId: address.documentId,
@@ -324,6 +334,12 @@ export function KnowledgeBacklinksPanel({
         sha256: target.sha256,
       },
     };
+    const selection: BacklinkSelection | null =
+      exact ??
+      (page?.liveHead
+        ? { ...source, target: { kind: 'document', documentId: address.documentId, observed: page.liveHead } }
+        : null);
+    if (!selection) return;
     focus.cancel();
     const canRevise = operations.repairAdmission === 'available';
     // Freeze the clicked occurrence. A parent render must not restart the visit or lose an exact retry.
@@ -358,13 +374,13 @@ export function KnowledgeBacklinksPanel({
           ? shortenIdentifier(item.documentId, duplicates.get(item.documentId))
           : null,
         canInspect: !!operations.source.inspectReference,
-        targetTitle: target.title,
+        targetTitle: target?.title,
         onRetire,
         notebookId: address.notebookId,
         // Never move the save basis of the editor underneath this visit.
-        canRepair: canRevise && selection.address.documentId !== address.documentId,
-        separate: canRevise && (
-          <ReferenceRepairLink selection={selection} expected={expected} locale={locale} current={current} />
+        canRepair: !!exact && canRevise && selection.address.documentId !== address.documentId,
+        separate: exact && canRevise && (
+          <ReferenceRepairLink selection={exact} expected={expected} locale={locale} current={current} />
         ),
         close(refresh) {
           if (!current()) return;
@@ -393,8 +409,9 @@ export function KnowledgeBacklinksPanel({
   return (
     <section id={region} aria-labelledby={heading} className="min-w-0 space-y-4 border-t border-border pt-4">
       <h4 id={heading} className="font-semibold">
-        {m.knowledge_backlinks_heading({}, options)}
+        {target ? m.knowledge_backlinks_heading({}, options) : m.knowledge_backlinks_live({}, options)}
       </h4>
+      {!target && <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_live_hint({}, options)}</p>}
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
         <span className="font-medium">{m.knowledge_backlinks_scope({}, options)}</span>
         <bdi>{selection?.title ?? m.knowledge_backlinks_current_notebook({}, options)}</bdi>
@@ -411,7 +428,9 @@ export function KnowledgeBacklinksPanel({
         >
           {view.state === 'stale'
             ? m.knowledge_backlinks_restart({}, options)
-            : m.knowledge_backlinks_search({}, options)}
+            : target
+              ? m.knowledge_backlinks_search({}, options)
+              : m.knowledge_backlinks_live_find({}, options)}
         </Button>
         {operations.ownedAdmission === 'available' && (
           <Button
@@ -515,6 +534,9 @@ export function KnowledgeBacklinksPanel({
             {view.state === 'loading' && <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>}
             {page && navigation && (
               <>
+                {page.liveHead && workingRevisionId && page.liveHead.revisionId !== workingRevisionId && (
+                  <p role="status">{m.knowledge_backlinks_live_updated({}, options)}</p>
+                )}
                 {page.items.length ? (
                   <>
                     <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_source_current({}, options)}</p>
@@ -736,9 +758,13 @@ export function KnowledgeBacklinksPanel({
                   <p role="status">
                     {next !== null
                       ? m.knowledge_backlinks_sparse({}, options)
-                      : navigation.cursor === null
-                        ? m.knowledge_backlinks_empty({}, options)
-                        : m.knowledge_backlinks_end({}, options)}
+                      : !target
+                        ? navigation.cursor === null
+                          ? m.knowledge_backlinks_live_empty({}, options)
+                          : m.knowledge_backlinks_live_end({}, options)
+                        : navigation.cursor === null
+                          ? m.knowledge_backlinks_empty({}, options)
+                          : m.knowledge_backlinks_end({}, options)}
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2">

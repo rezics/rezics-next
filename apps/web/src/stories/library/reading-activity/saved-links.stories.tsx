@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { posts } from '../../../kernel/recorded/thread-posts.json';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import {
+  changeSavedNoteElsewhere,
   interruptRecordRead,
   prepareSavedLinks,
   prepareUnavailableSaves,
@@ -91,6 +92,30 @@ export const UnavailableSaves: StoryObj = {
       nativeFavorites
     />
   ),
+};
+
+export const ChangedNote: StoryObj = {
+  ...UnavailableSaves,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await page.findAllByText(m.favorites_content_unavailable());
+    const row = canvasElement.querySelectorAll<HTMLElement>('[data-favorite-id]')[2]!;
+    const item = within(row);
+    await userEvent.click(item.getByRole('button', { name: new RegExp(m.library_copy_more_actions()) }));
+    for (const note of ['Compare the translations.', 'Check the revised chapter.']) {
+      await userEvent.click(item.getByRole('button', { name: m.favorites_remove() }));
+      changeSavedNoteElsewhere(row.dataset.favoriteId!, note);
+      await userEvent.click(item.getByRole('button', { name: m.rw_personal_confirm() }));
+      const reload = await item.findByRole('button', { name: m.favorites_reload_note() });
+      expect(item.queryByRole('button', { name: m.rw_personal_confirm() })).toBeNull();
+      await userEvent.click(reload);
+      await expect(await item.findByText(note)).toBeVisible();
+    }
+    await userEvent.click(item.getByRole('button', { name: m.favorites_remove() }));
+    await userEvent.click(item.getByRole('button', { name: m.rw_personal_confirm() }));
+    await waitFor(() => expect(row).not.toBeInTheDocument());
+  },
 };
 
 export const ManageFavorites: StoryObj = {

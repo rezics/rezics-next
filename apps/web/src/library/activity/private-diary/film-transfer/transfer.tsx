@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
@@ -9,8 +9,7 @@ import { useLibraryWorkspaceAdmission } from '../../../application';
 import { ResourceIdentifier } from '../../../../resource-identifier';
 import { readDiaryFile, type Ticket } from './diary-file';
 import { adoptViewing, type Outcome, type Reader, type Selection } from './adoption';
-import { PrivateJournalDraftNavigation } from '../draft-navigation';
-import { usePublicationNoteDraftNavigation } from '../../../publication-note-draft-navigation';
+import { useFilmDeparture, type FilmDeparture } from './departure';
 import { Match, Reference } from './match';
 import { nextReview, queueWindow, initialView, Queue, Source } from './queue';
 import { restoreProgress, targetOf, type Decisions, type Decision } from './progress-file';
@@ -25,9 +24,9 @@ const operations = [
   'progress_session_journal.read',
   'progress_session_journal.update',
 ] as const;
-type Props = { viewer: string; csrfToken: string; leave: (href: string) => void };
+type Props = { departure: Ref<FilmDeparture>; viewer: string; csrfToken: string; leave: (href: string) => void };
 
-export function FilmTransfer({ viewer, csrfToken, leave }: Props) {
+export function FilmTransfer({ viewer, csrfToken, leave, departure }: Props) {
   const { store, value } = useLibraryWorkspaceAdmission(operations);
   const reader = useMemo(
     () => ({
@@ -38,14 +37,10 @@ export function FilmTransfer({ viewer, csrfToken, leave }: Props) {
     [store, value, viewer, csrfToken],
   );
   if (value.subject !== viewer || !value.allowed.every(Boolean) || !reader.current()) return null;
-  return (
-    <PrivateJournalDraftNavigation>
-      <Transfer key={value.dispatch.join('-')} owner={reader} leave={leave} />
-    </PrivateJournalDraftNavigation>
-  );
+  return <Transfer key={value.dispatch.join('-')} owner={reader} leave={leave} departure={departure} />;
 }
 
-function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
+function Transfer({ owner, leave, departure }: Pick<Props, 'leave' | 'departure'> & { owner: Reader }) {
   const router = useRouter();
   const live = useRef(false);
   useLayoutEffect(() => {
@@ -97,16 +92,53 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
     focus?.scrollIntoView({ block: 'nearest' });
   }, [row, review, result, open, view.page]);
   const unresolved = !!command && (!result || result === 'uncertain');
-  usePublicationNoteDraftNavigation({
-    identity: reader,
-    state: {
-      active: unresolved,
-      dirty: unresolved,
-      locked: unresolved && busy,
-      journal: unresolved ? (busy ? 'pending' : 'uncertain') : undefined,
-    },
-    discard: back,
+  const progress =
+    result === 'uncertain' && command && row && review
+      ? new Map(decisions).set(row.number, {
+          kind: 'inspect',
+          sessionId: command.sessionId() || null,
+          target: targetOf(review),
+        })
+      : decisions;
+  function discard() {
+    back();
+    setRows(undefined);
+    move(initialView);
+    setName('');
+    setDecisions(new Map());
+    setLast(undefined);
+    setComparison(undefined);
+    setResumeError(false);
+    opener.current = null;
+  }
+  const { ask, prompt } = useFilmDeparture({
+    handle: departure,
+    reader,
+    name,
+    rows,
+    decisions,
+    current: row,
+    command: unresolved ? (busy ? 'pending' : 'uncertain') : null,
+    progress,
+    discard,
   });
+  function clear() {
+    function finish() {
+      refreshHistory();
+      heading.current?.focus();
+    }
+    if (ask('clear', finish)) return;
+    discard();
+    finish();
+  }
+  function skip(ticket: Ticket) {
+    const replace = () => {
+      record(ticket, { kind: 'skip' });
+      advance();
+    };
+    if ((decision?.kind === 'draft' || decision?.kind === 'suggestion') && ask('skip', replace)) return;
+    replace();
+  }
 
   async function preview(file: File) {
     if (lock.current) return;
@@ -208,7 +240,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
       refreshHistory();
     }
   }
-  return (
+  const dialog = (
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogTrigger render={<Button className="ui-control" variant="ghost" />}>{title}</DialogTrigger>
       <DialogContent
@@ -232,22 +264,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
             {rows?.length ? (
               <div className="flex flex-wrap items-center justify-between gap-x-2">
                 <bdi className="font-medium">{name}</bdi>
-                <Button
-                  variant="outline"
-                  className="ui-control"
-                  disabled={busy}
-                  onClick={() => {
-                    setRows(undefined);
-                    move(initialView);
-                    setName('');
-                    setDecisions(new Map());
-                    setLast(undefined);
-                    setComparison(undefined);
-                    setResumeError(false);
-                    refreshHistory();
-                    heading.current?.focus();
-                  }}
-                >
+                <Button variant="outline" className="ui-control" disabled={busy} onClick={clear}>
                   {m.library_progress_address_clear()}
                 </Button>
               </div>
@@ -348,14 +365,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                   reuse={reuse}
                 />
                 <div className="flex flex-wrap gap-2">
-                  <Button
-                    className="ui-control"
-                    variant="outline"
-                    onClick={() => {
-                      record(row, { kind: 'skip' });
-                      advance();
-                    }}
-                  >
+                  <Button className="ui-control" variant="outline" onClick={() => skip(row)}>
                     {m.library_goodreads_skip()}
                   </Button>
                   <Button className="ui-control justify-self-start" variant="outline" onClick={back}>
@@ -387,15 +397,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                             : m.library_diary_transfer_consent()}
                 </p>
                 {uncertain && !busy && command && rows && (
-                  <ProgressDownload
-                    reader={reader}
-                    rows={rows}
-                    decisions={new Map(decisions).set(row.number, {
-                      kind: 'inspect',
-                      sessionId: command.sessionId() || null,
-                      target: targetOf(review),
-                    })}
-                  />
+                  <ProgressDownload reader={reader} rows={rows} decisions={progress} />
                 )}
                 {command?.sessionId() && (
                   <ResourceIdentifier label={m.library_progress_address_session()} value={command.sessionId()} />
@@ -457,5 +459,11 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
         )}
       </DialogContent>
     </Dialog>
+  );
+  return (
+    <>
+      {dialog}
+      {prompt}
+    </>
   );
 }

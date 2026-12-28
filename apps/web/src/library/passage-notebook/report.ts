@@ -15,6 +15,7 @@ export type ReportEntry = {
   places: Place[];
   comment: string;
   include: boolean;
+  removed?: boolean;
 };
 export type ReportRead = (action: PassageRead['action'], signal: AbortSignal) => Promise<PassageResult | undefined>;
 
@@ -98,7 +99,14 @@ export async function reviewReport(
   const entries: ReportEntry[] = [];
   const sections = [m.library_report_title()];
   const sources: string[] = [];
+  let ordinal = 0;
   for (const row of rows) {
+    // Keep recovery slots in the draft, outside both the reads and the approved text.
+    if (row.removed) {
+      entries.push(row);
+      continue;
+    }
+    ordinal++;
     const places: Place[] = [];
     const lines: string[] = [];
     for (const place of row.places) {
@@ -109,7 +117,7 @@ export async function reviewReport(
       checked.set(key, result);
       places.push(result.place);
       const side = row.places.length > 1 ? (places.length === 1 ? 'A' : 'B') : '';
-      const label = String(entries.length + 1) + side + '. ';
+      const label = String(ordinal) + side + '. ';
       lines.push(label + result.description);
       sources.push(label + result.reference);
     }

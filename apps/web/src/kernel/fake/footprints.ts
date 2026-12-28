@@ -1,3 +1,4 @@
+import { gameSummary, isGameShowcase } from '../fixtures/game-showcase';
 import { playTimes, playTitles } from '../fixtures/game-time';
 import { subjectRoles } from '../../footprint/model';
 import type { EntryInput, FootprintLoad } from '../../footprint/server';
@@ -9,7 +10,7 @@ type ReadyPage = Extract<FootprintLoad, { kind: 'ready' }>;
 type Entry = ReadyPage['page']['entries'][number];
 type Totals = NonNullable<ReadyPage['totals']>;
 type ProviderPage = NonNullable<ReadyPage['providers']>;
-type Scenario = 'play' | 'usage' | 'partial' | 'timeline' | 'empty' | 'read-retry' | 'correction-retry';
+type Scenario = 'launcher' | 'play' | 'usage' | 'partial' | 'timeline' | 'empty' | 'read-retry' | 'correction-retry';
 
 const book = storySubjects[2];
 const game = storySubjects[7];
@@ -115,6 +116,7 @@ type Fixture = {
   scenario: Scenario;
   entries: Entry[];
   failedRead: boolean;
+  imports: Map<string, { body: string; id: string }>;
   receipt?: { key: string; body: string; response: { status: number; id: string; revision: number } };
 };
 let active: Fixture | undefined;
@@ -126,12 +128,13 @@ export function prepareFootprints(scenario: Scenario) {
       entries:
         scenario === 'play'
           ? playTimes()
-          : scenario === 'empty'
+          : scenario === 'empty' || scenario === 'launcher'
             ? []
             : scenario === 'usage'
               ? [...usageEntries]
               : [...initialEntries],
       failedRead: false,
+      imports: new Map(),
     };
     active = fixture;
     return () => {
@@ -183,6 +186,55 @@ function summarize(entries: Entry[]): Totals {
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: '/v1/subjects/previews',
+    story: ({ request }) => {
+      if (storyFixture(request)?.scenario !== 'launcher') return;
+      const original = new URL(request.url).searchParams.get('ids') ?? '';
+      if (!isGameShowcase(original) || !Object.hasOwn(playTitles, original)) return;
+      return { status: 200, previews: [{ original, summary: gameSummary(original), artwork: [], typeLabel: '' }] };
+    },
+  },
+  {
+    method: 'POST',
+    path: '/v1/footprints',
+    story: async ({ request }) => {
+      const fixture = storyFixture(request);
+      if (fixture?.scenario !== 'launcher') return;
+      const text = await request.text();
+      const { originId, ...body } = JSON.parse(text) as EntryInput;
+      if (!originId || request.headers.get('idempotency-key') !== JSON.stringify(originId)) return conflict;
+      const known = fixture.imports.get(originId);
+      if (known) return known.body === text ? { status: 201, id: known.id, revision: 1, headers } : conflict;
+      const id = '019b37c0-182e-7000-8000-' + String(93000 + fixture.imports.size).padStart(12, '0');
+      fixture.imports.set(originId, { body: text, id });
+      // Simulate an existing owner correction and an interrupted acknowledgement on a separate origin.
+      const corrected = originId === 'b1359000-3333-4052-8384-000000000003';
+      fixture.entries.push({
+        ...body,
+        id,
+        revision: corrected ? 2 : 1,
+        measurement: 'process_elapsed',
+        recordedAt: '2026-11-10T10:00:00Z',
+        ...(corrected && { durationSeconds: 30 }),
+      });
+      return fixture.imports.size === 1 ? unavailable : { status: 201, id, revision: 1, headers };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/footprints\/([^/]+)$/,
+    story: ({ request, match }) => {
+      const fixture = storyFixture(request);
+      if (fixture?.scenario !== 'launcher') return;
+      const record = fixture.entries.find((row) => row.id === match?.[1]);
+      return record
+        ? { status: 200, record, titles: playTitles, headers }
+        : { status: 404, code: 'not_found', headers };
+    },
+  },
+
+  {
+    method: 'GET',
     path: '/v1/footprints',
     story: ({ request }) => {
       const fixture = storyFixture(request);
@@ -199,7 +251,9 @@ export const routes: FakeRoute[] = [
       const offset = query.get('cursor') === 'earlier' ? 20 : 0;
       const entries = all.slice(offset, offset + 20);
       const visibleTitles = Object.fromEntries(
-        Object.entries(fixture.scenario === 'play' ? { ...titles, ...playTitles } : titles).filter(([id]) =>
+        Object.entries(
+          fixture.scenario === 'play' || fixture.scenario === 'launcher' ? { ...titles, ...playTitles } : titles,
+        ).filter(([id]) =>
           subjectRoles.some((role) => id === query.get(role) || entries.some((entry) => entry[role] === id)),
         ),
       );

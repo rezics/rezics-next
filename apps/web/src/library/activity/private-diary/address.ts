@@ -2,6 +2,7 @@ import type { KernelClient } from '@rezics/client';
 
 type DiaryQuery = NonNullable<Parameters<KernelClient['libraryDiary']['get']>[0]>['query'];
 export type DiaryAddress = {
+  review?: 'undated' | undefined;
   cursor?: string | undefined;
   /** Initial native seek. Focus may later name another row of this same window. */
   startAt?: string | undefined;
@@ -39,6 +40,7 @@ export function diarySearch(search: Record<string, unknown>): DiaryAddress {
   return {
     ...(cursor ? { cursor } : {}),
     ...(startAt ? { startAt } : {}),
+    ...(!validYear && search.review === 'undated' ? { review: 'undated' as const } : {}),
     ...(validYear ? { year } : {}),
     ...(validYear && validMonth ? { month } : {}),
     ...(validYear && snapshot ? { snapshot } : {}),
@@ -59,6 +61,7 @@ export function diaryRouteSearch(search: Record<string, unknown>) {
 
 export function sameDiaryAddress(a: DiaryAddress, b: DiaryAddress) {
   return (
+    a.review === b.review &&
     a.cursor === b.cursor &&
     a.startAt === b.startAt &&
     a.year === b.year &&
@@ -81,6 +84,7 @@ export function safeReturnTo(value: string | undefined): string {
 
 export function diaryReturnContext(address: DiaryAddress): string {
   const query = new URLSearchParams();
+  if (address.review) query.set('review', address.review);
   if (address.cursor) query.set('cursor', address.cursor);
   else if (address.startAt) query.set('startAt', address.startAt);
   if (address.year !== undefined) query.set('year', String(address.year));

@@ -407,7 +407,7 @@ export const AlternativeSearchRetry: Story = {
     docs: {
       description: {
         story:
-          'Find alternatives for offline notes on Linux with an MIT license. Retry the interrupted second page, compare Birch and inspect its license. Keep Sky Ledger, Birch and Tern. Edit the shortlist requirements to include arm64. Inspect both Birch files on the second page, choose one and reopen the shortlist.',
+          'Find alternatives for offline notes on Linux with an MIT license. Retry the interrupted second page, compare Birch and inspect its license. Keep Sky Ledger, Birch and Tern. Edit the shortlist requirements to include arm64. Inspect both Birch files on the second page, choose the arm64 ZIP and change CPU to x64. Review the previous file after reopening the shortlist. Confirm it explicitly or replace it with the same-name x64 ZIP. Check that an unsourced license cannot be confirmed.',
       },
     },
   },

@@ -47,6 +47,7 @@ import {
   type JournalPatch,
 } from './occurrence-server';
 
+import { reviewReport } from './undated';
 import { diaryRouteSearch, historyReturn } from './address';
 import {
   journalEditorFields,
@@ -214,6 +215,7 @@ function OccurrenceControls({
   const router = useRouter();
   const location = useLocation();
   const address = historyReturn(location.search.history);
+  const report = address && reviewReport(address);
   const returnSearch = address && diaryRouteSearch(address);
   const live = useRef(true);
   useEffect(() => {
@@ -826,7 +828,7 @@ function OccurrenceControls({
           to="/library/history"
           search={returnSearch}
         >
-          {m.library_diary_heading()}
+          {address?.review ? m.library_diary_undated() : m.library_diary_heading()}
         </Link>
       ) : null}
       {!editing && filmReturn}
@@ -1068,6 +1070,16 @@ function OccurrenceControls({
                 >
                   {m.library_diary_show_entry()} · {diaryPeriodTitle(savedPeriod)}
                 </Link>
+              ) : null}
+              {listAllowed && !firstUnsaved && report ? (
+                <div>
+                  <a
+                    className="ui-touch-target inline-flex items-center font-medium text-primary underline underline-offset-4"
+                    href={report.href}
+                  >
+                    {report.label}
+                  </a>
+                </div>
               ) : null}
               {!firstUnsaved && filmReturn}
             </div>
