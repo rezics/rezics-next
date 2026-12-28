@@ -35,6 +35,43 @@ may see your entries. A view hides rows on screen only. A full backup keeps all 
 For one recipient, review [selected CSV columns and records](../../docs/knowledge/research-table.md#send-selected-columns).
 Skip private names, work links, unapproved quotations and notes. Deleting a row cannot recall a copy.
 
+## Check two matching corrections
+
+You can try the table alone. Open [Beta notes](beta-notes.research-table.json).
+Choose **Import rows → Choose CSV file**, preview [the three decisions](beta-notes.csv)
+and add them once. **Compare readers** puts the two West gate entries together.
+**After editing** leaves only A's concern about the deck. The decision on B's line
+does not settle A's question. A file saved here does not include the manuscript.
+
+To try the corrections too, use a new private chapter in
+[Studio](../../docs/products/creation/studio.md#check-a-returned-chapter).
+Keep each line as one plain paragraph.
+
+> Mina waited beside the east gate.
+>
+> Two lamps were still on.
+>
+> At midnight the ferry entered the fog.
+>
+> Two lamps were still on.
+>
+> She locked the west gate.
+
+1. Save and download a **Chapter review copy** for A. Keep this original. In a
+   duplicate, replace only the text after [4] with “Two lamps still lit the deck.”
+2. In Studio, swap the last two paragraphs. Save and download another copy for B.
+   In a duplicate, replace the words after both [2] and [5] with
+   “Two lamps still lit the west gate.” Keep all headers, numbers and line breaks.
+3. Compare B's return first. Check **Context in the original review copy**. Leave
+   [2] alone. Choose [5], apply and check that the east gate still has the original
+   sentence. Save once. Compare A's return. Expect a different chapter or version warning.
+4. Check the first save in **Version history**. The passage preceded the lock there.
+   In your own table put the exact revision from each download screen in **Manuscript
+   version** instead of the sample labels Copy 1 and Copy 2. Select the short revision
+   to copy its full ID. Keep that record private. The visible title and time can match.
+5. Keep the deck question open for [the author's next visit](../../docs/research/product-visits/opportunitytrials.md#check-a-late-correction).
+   If you have no evidence for the location, ask the author. The table cannot decide it.
+
 ## Recover two answers to the same prompt
 
 Use [three invented conversations](assignment.json) in

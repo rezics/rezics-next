@@ -435,6 +435,11 @@ those blocks. Patch only the selected plain runs, preserving marks, attributes, 
 working title, metadata and unrelated content.
 
 [Review](manuscript-return-view.tsx) shows one changed paragraph per page. The comparison and
+the optional [surrounding text](../../../../docs/research/product-visits/reviewmarks.md#which-of-two-identical-corrections)
+use the same saved source. Read the current numbered line and at most one on either side
+from the existing review projection on demand. Leave withheld lines in place. Changing
+page keeps the disclosure open and resets the scroll position around the new line.
+Showing the context needs no request or additional walk of the chapter. Comparison and
 replacement scan the bounded file and chapter linearly. The resulting snapshot must fit in
 2 MiB. Download and application each recheck the current author’s exact head with one read.
 Changing the editor snapshot, dismissal or loss of the visit retires the comparison.

@@ -81,10 +81,12 @@ Compare the author's sheet, [BetaBooks Free](https://betabooks.co/pricing) and
 [StoryOrigin](https://storyoriginapp.com/blog/how-to-find-beta-readers-and-collect-feedback)
 already flags revised chapters. Keep recruitment outside this comparison.
 
-1. Give reader A a [review copy](../../../apps/web/src/studio/manuscript-contract.md#review-a-returned-chapter)
+1. Use the [two gates exercise](../../../examples/opportunities/README.md#check-two-matching-corrections).
+   Give reader A a [review copy](../../products/creation/studio.md#check-a-returned-chapter)
    of a saved chapter. Put the same sentence in two plain paragraphs. Move the second one,
    save version two and send the new copy to B. Both edit the moved occurrence differently.
-2. B returns first. Review the matching change and save it. A's late file must fail the
+2. B returns first with the same correction twice. Use the surrounding text to identify
+   the right occurrence, then save that change alone. A's late file must fail the
    version check. Look up the [earlier draft](../../products/creation/studio.md#return-to-a-chapter)
    and decide whether its concern still applies. Recreate any relevant change by hand.
 3. In [Beta notes](../../../examples/opportunities/beta-notes.research-table.json) keep each
