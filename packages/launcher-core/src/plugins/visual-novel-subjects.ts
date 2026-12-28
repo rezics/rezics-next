@@ -4,7 +4,9 @@ import {
   maxVisualNovelSubjectQueryLength,
   rezicsSubjectIdPattern,
   type VisualNovelSubjectMatch,
+  type VisualNovelSubjectPage,
 } from '@rezics/launcher-contract';
+import { searchCatalogueSubjects } from '../catalogue-subjects.ts';
 import { humanText } from '../storage.ts';
 
 const visualNovelType = 'wd:Q689445';
@@ -14,7 +16,14 @@ const subjectPath = /^(?:\/[a-z0-9-]+)?\/subjects\/([^/]+)(?:\/|$)/i;
 function requestOptions(signal?: AbortSignal) {
   signal?.throwIfAborted();
   const deadline = AbortSignal.timeout(15_000);
-  return { fetch: { signal: signal ? AbortSignal.any([signal, deadline]) : deadline, redirect: 'error' as const } };
+  return {
+    fetch: {
+      signal: signal ? AbortSignal.any([signal, deadline]) : deadline,
+      redirect: 'error' as const,
+      credentials: 'omit' as const,
+      cache: 'no-store' as const,
+    },
+  };
 }
 
 export function createVisualNovelSubjects(endpoint: string, website: URL, locale = 'en', fetcher?: typeof fetch) {
@@ -28,35 +37,36 @@ export function createVisualNovelSubjects(endpoint: string, website: URL, locale
     return type === visualNovelType && title ? { id, type, title } : null;
   }
 
-  async function search(input: string, signal?: AbortSignal): Promise<VisualNovelSubjectMatch[]> {
+  async function search(input: string, signal?: AbortSignal, cursor?: string): Promise<VisualNovelSubjectPage> {
     const query = humanText(input, maxVisualNovelSubjectQueryLength, 'search title or link');
     signal?.throwIfAborted();
     let id = query;
-    if (linkPrefix.test(query)) {
-      const link = URL.parse(query);
-      if (!link || link.origin !== website.origin || link.username || link.password) return [];
+    if (linkPrefix.test(query) || query.startsWith('/')) {
+      const link = URL.parse(query, website);
+      if (!link || link.origin !== website.origin || link.username || link.password) return { matches: [], next: null };
       id = subjectPath.exec(link.pathname)?.[1] ?? '';
-      if (!rezicsSubjectIdPattern.test(id)) return [];
+      if (!rezicsSubjectIdPattern.test(id)) return { matches: [], next: null };
     }
     if (rezicsSubjectIdPattern.test(id)) {
+      if (cursor !== undefined) throw new Error('An exact Subject lookup has no next page.');
       const subject = await read(id.toLowerCase(), signal);
-      return subject ? [subject] : [];
+      return { matches: subject ? [subject] : [], next: null };
     }
-    const result = await client.subjects.$search.post(
-      {
-        text: humanText(query, 120, 'search title'),
-        filter: { type: { in: [visualNovelType] } },
+    const title = humanText(query, 120, 'search title');
+    try {
+      return await searchCatalogueSubjects(
+        client,
+        title,
+        [visualNovelType],
+        locale,
         languages,
-        limit: 8,
-      },
-      requestOptions(signal),
-    );
-    signal?.throwIfAborted();
-    const data = result.data;
-    if (!data || !('subjects' in data)) {
+        requestOptions(signal).fetch.signal,
+        cursor,
+      );
+    } catch {
+      signal?.throwIfAborted();
       throw new Error('REZICS visual novel search is unavailable.');
     }
-    return data.subjects.flatMap((subject) => match(subject) ?? []);
   }
 
   async function read(id: string, signal?: AbortSignal): Promise<VisualNovelSubjectMatch | null> {

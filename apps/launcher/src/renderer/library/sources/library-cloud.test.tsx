@@ -128,7 +128,7 @@ test('owned games include uninstalled titles, narrow locally and disappear on ac
     const api = {
       openLibrarySources: async () => ({ ...review, selected: [], saved: null }),
       closeLibrarySources: mock(async () => {}),
-      searchLibraryPlatforms: mock(async () => [{ id, title: 'Steam' }]),
+      searchLibraryPlatforms: mock(async () => ({ matches: [{ id, title: 'Steam' }], next: null })),
       readOwnedGames: mock(async () => ({ status: 'ready', page })),
     } as unknown as CloudProps['api'];
     const render = (accountId: string) =>

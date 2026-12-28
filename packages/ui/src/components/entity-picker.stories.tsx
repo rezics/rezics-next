@@ -191,6 +191,76 @@ const choose = async (name: RegExp | string) => {
   await waitFor(() => expect(screen.getByRole('combobox')).toHaveAttribute('aria-expanded', 'false'));
 };
 
+const sameTitle = Array.from({ length: 9 }, (_, i) =>
+  subject('018943aa-abc' + (i + 1) + '-4abc-9abc-0123456789ab', 'Night Train', 'Novel', 2019, false),
+);
+
+export const AllMatches: Story = {
+  name: 'Find a namesake beyond the suggestions',
+  args: {
+    search: fakeSearch({ pool: sameTitle.slice(0, 8) }),
+    searchPage: async (_text, _signal, cursor) =>
+      cursor === 'later' ? { items: sameTitle.slice(8), next: null } : { items: sameTitle.slice(0, 8), next: 'later' },
+    onValueChange: fn(),
+  },
+  async play({ canvas, args }) {
+    const input = canvas.getByRole('combobox');
+    await userEvent.type(input, 'Lake');
+    await expect(await screen.findByText('No suggestions.')).toBeVisible();
+    await expect(screen.getByRole('button', { name: 'Search all matches' })).toBeEnabled();
+    await userEvent.clear(input);
+    await userEvent.type(input, 'Night');
+    const more = await screen.findByRole('button', { name: 'Search all matches' });
+    await expect(screen.getAllByRole('option')).toHaveLength(8);
+    await userEvent.tab();
+    await expect(more).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await screen.findByRole('button', { name: 'Next page' });
+    await expect(input).toHaveFocus();
+    await userEvent.keyboard('{PageDown}');
+    const ninth = /018943aa-abc9-/;
+    await enabled(ninth);
+    await userEvent.keyboard('{PageUp}');
+    await userEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+    await choose(ninth);
+    await expect(args.onValueChange).toHaveBeenLastCalledWith([expect.objectContaining({ id: sameTitle[8]!.id })]);
+    await expect(canvas.getByText(sameTitle[8]!.id)).toBeVisible();
+  },
+};
+
+export const SparsePages: Story = {
+  name: 'Continue after an empty page and a failed request',
+  args: { inlineResults: true },
+  render: function SparseSearch(args) {
+    const failed = useRef(false);
+    return (
+      <EntityPicker
+        {...args}
+        search={{
+          page: async (_text, _signal, cursor) => {
+            if (!cursor) return { items: [], next: 'later' };
+            if (!failed.current) {
+              failed.current = true;
+              throw new Error('Offline');
+            }
+            return { items: sameTitle.slice(8), next: null };
+          },
+        }}
+      />
+    );
+  },
+  async play({ canvas }) {
+    const input = canvas.getByRole('combobox');
+    await userEvent.type(input, 'Night');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Next page' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Try again' }));
+    await enabled(/018943aa-abc9-/);
+    await expect(input).toHaveValue('Night');
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.queryByRole('button', { name: 'Previous page' })).toBeNull();
+  },
+};
+
 export const SearchAsYouType: Story = {
   name: 'Subject search as you type',
   args: { search: fakeSearch({ spy: typed }), debounce: 600 },

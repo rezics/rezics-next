@@ -1,5 +1,5 @@
 import { readNativeSpoilerLevel } from '@rezics/filter';
-import { catalogueFileSources, type CatalogueFileStatement } from './catalogue-files.ts';
+import { catalogueFileLimits, catalogueFileSources, type CatalogueFileStatement } from './catalogue-files.ts';
 import {
   solvePackages,
   type ExternalRequirement,
@@ -23,7 +23,8 @@ export type CatalogueRecord = {
 };
 export type IncomingProperty = 'releaseOfPackage' | 'provides' | 'replacesPackage' | 'versionOfAsset';
 export type CatalogueSource = {
-  get: (id: string) => Promise<CatalogueRecord | undefined>;
+  /** A solve needs constraints. A manifest reopens selected records for their contents and listings. */
+  get: (id: string, purpose?: 'solve' | 'manifest') => Promise<CatalogueRecord | undefined>;
   incoming: (id: string, property: IncomingProperty) => Promise<{ ids: string[]; partial: boolean }>;
 };
 export type CatalogueRequest = {
@@ -47,8 +48,7 @@ export const catalogueLimits = {
   inversePages: 32,
   pool: 24,
   assets: 24,
-  files: 12,
-  locations: 32,
+  ...catalogueFileLimits,
 } as const;
 const packageType = 'rezics:Package',
   releaseType = 'rezics:PackageRelease',
@@ -169,7 +169,7 @@ export async function readPackagePlan(source: CatalogueSource, request: Catalogu
       unopened.add(id);
       return;
     }
-    const record = await source.get(id);
+    const record = await source.get(id, 'solve');
     if (record?.id !== id || (context !== undefined && (context !== record.context || release !== record.release))) {
       records.set(id, undefined);
       unopened.add(id);

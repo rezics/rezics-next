@@ -54,7 +54,7 @@ export function kernelCatalogue(client: KernelClient, options: CatalogueReadOpti
     return remaining-- > 0;
   };
   return {
-    async get(id) {
+    async get(id, purpose) {
       if (!subjectIdPattern.test(id) || !spend()) return;
       const node = client.subjects({ id });
       const { status, data } = await node.get({ ...request, query });
@@ -76,10 +76,10 @@ export function kernelCatalogue(client: KernelClient, options: CatalogueReadOpti
           return true;
         });
       }
-      // A Subject detail has only a preview of each relation. Read the complete current constraint
-      // rows even when the preview is empty. Unfinished pages cannot certify a candidate.
+      // An empty or short Subject preview can have undisclosed positions. Keep the visit budget for
+      // constraints while solving, then read the contents of the actual selection on manifest review.
       const properties =
-        subject.type === 'rezics:PackageRelease'
+        purpose !== 'manifest' && subject.type === 'rezics:PackageRelease'
           ? [
               'rezics:releaseOfPackage',
               ...packageTerms
@@ -93,51 +93,81 @@ export function kernelCatalogue(client: KernelClient, options: CatalogueReadOpti
                 ),
             ]
           : [];
-      for (const key of ['rezics:includesPackage', 'rezics:includesAsset', 'rezics:hasFile']) {
-        if (
-          (statements[key]?.length ?? 0) >= 12 ||
-          (subject.relationCounts?.[key] ?? 0) > (statements[key]?.length ?? 0)
-        )
-          properties.push(key);
+      const bundle = subject.type === 'rezics:Package' || subject.type === 'rezics:PackageRelease';
+      const asset = subject.type === 'rezics:CreativeAsset' || subject.type === 'rezics:AssetVersion';
+      const contents = [
+        ...(bundle ? ['rezics:includesPackage', 'rezics:includesAsset'] : []),
+        ...(bundle || asset ? ['rezics:distributedOn'] : []),
+        // Direct file inspection also accepts other holders such as Software releases.
+        ...(subject.type === 'schema:MediaObject' ? [] : ['rezics:hasFile']),
+      ];
+      for (const property of contents) {
+        if (purpose === 'solve') incomplete.add(property);
+        else properties.push(property);
       }
       for (let offset = 0; offset < properties.length; offset += 4) {
         await Promise.all(
           properties.slice(offset, offset + 4).map(async (property) => {
-            if (!spend()) {
-              incomplete.add(property);
-              return;
-            }
-            const page = await node.relations.get({ ...request, query: { ...query, property, limit: 100 } });
-            const body = page.data;
-            if (
-              page.status !== 200 ||
-              !body ||
-              !('relations' in body) ||
-              body.next ||
-              ('partial' in body && body.partial)
-            ) {
-              incomplete.add(property);
-              return;
-            }
             const current: CatalogueStatement[] = [];
-            for (const { target, summary: related, statement } of body.relations) {
-              if (statement.rank === 'deprecated') continue;
+            let cursor: string | undefined;
+            let limit = 100;
+            const visited = new Set<string>();
+            do {
+              if (!spend()) {
+                incomplete.add(property);
+                break;
+              }
+              const page = await node.relations.get({
+                ...request,
+                query: { ...query, property, limit, ...(cursor && { cursor }) },
+              });
+              const body = page.data;
               if (
-                !target ||
-                related?.id !== target ||
-                statement.property.id !== property ||
-                statement.value.type !== 'value' ||
-                statement.value.content !== target ||
-                statement.rezics?.release !== subject.release ||
-                !visibleStatement(statement)
+                page.status !== 200 ||
+                !body ||
+                !('relations' in body) ||
+                !Array.isArray(body.relations) ||
+                body.relations.length > limit ||
+                ('partial' in body && body.partial)
               ) {
                 incomplete.add(property);
-                continue;
+                break;
               }
-              current.push(statement);
-            }
+              if (body.freshness?.caught_up === false) incomplete.add(property);
+              limit -= body.relations.length;
+              for (const { target, summary: related, statement } of body.relations) {
+                if (statement.rank === 'deprecated') continue;
+                if (
+                  !target ||
+                  related?.id !== target ||
+                  statement.property.id !== property ||
+                  statement.value.type !== 'value' ||
+                  statement.value.content !== target ||
+                  statement.rezics?.release !== subject.release ||
+                  !visibleStatement(statement)
+                ) {
+                  incomplete.add(property);
+                  continue;
+                }
+                current.push(statement);
+              }
+              if (body.next === null) break;
+              if (
+                typeof body.next !== 'string' ||
+                !body.next ||
+                body.next.length > 4096 ||
+                visited.has(body.next) ||
+                !limit
+              ) {
+                incomplete.add(property);
+                break;
+              }
+              cursor = body.next;
+              visited.add(cursor);
+            } while (cursor);
             const actual = new Set(current.map((s) => s.id));
-            if (statements[property]?.some((row) => !actual.has(row.id))) incomplete.add(property);
+            if (actual.size !== current.length || statements[property]?.some((row) => !actual.has(row.id)))
+              incomplete.add(property);
             statements[property] = current;
           }),
         );
@@ -168,7 +198,7 @@ export function kernelCatalogue(client: KernelClient, options: CatalogueReadOpti
         .links.get({ ...request, query: { ...query, property, limit: catalogueLimits.pool } });
       if (status !== 200 || !data || !('links' in data)) return { ids: [], partial: true };
       const ids: string[] = [];
-      let partial = !!data.next || !!data.partial;
+      let partial = !!data.next || !!data.partial || data.freshness?.caught_up === false;
       for (const { subject, summary, statement, assertion } of data.links) {
         if (
           !assertion ||

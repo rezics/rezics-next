@@ -138,12 +138,12 @@ export function createCloud(ctx: CloudContext, fetcher: typeof fetch = globalThi
       if (current && current.request === request) abandonRendererRequests();
     },
 
-    async searchLibraryPlatforms(handle, text) {
+    async searchLibraryPlatforms(handle, text, cursor) {
       return useReview(handle, async (review) => {
-        review.platforms = [];
+        const page = await review.reader.platforms(text, cursor);
+        review.platforms = page.matches;
         review.ownedNext = undefined;
-        review.platforms = await review.reader.platforms(text);
-        return review.platforms;
+        return page;
       });
     },
 

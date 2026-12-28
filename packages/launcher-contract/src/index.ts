@@ -151,7 +151,9 @@ export type VisualNovelDiscovery = {
 };
 export { rezicsSubjectIdPattern } from './subject-id.ts';
 export const maxVisualNovelSubjectQueryLength = 2048;
-export type VisualNovelSubjectMatch = { id: string; title: string; type: string };
+export const maxSubjectSearchCursorLength = 4864;
+export type VisualNovelSubjectMatch = { id: string; title: string; type: string; description?: string };
+export type VisualNovelSubjectPage = { matches: VisualNovelSubjectMatch[]; next: string | null };
 export type VisualNovelAssociationChange = {
   expectedSubjectId: string | null;
   subjectId: string | null;
@@ -463,6 +465,7 @@ export type CatalogInstallPreview = ReleaseRef & {
 };
 
 export type ModrinthProject = { id: string; title: string; summary: string };
+export type ModrinthProjectPage = Page<ModrinthProject> & { truncated?: true };
 export type ModrinthVersion = {
   id: string;
   projectId: string;
@@ -621,7 +624,7 @@ export interface LauncherApi
   importInstance(input: LocalInstanceInput): Promise<Instance>;
   inspectVisualNovel(input: VisualNovelInspectionInput): Promise<VisualNovelInspection>;
   discoverVisualNovels(directory: string, signal?: AbortSignal): Promise<VisualNovelDiscovery>;
-  searchVisualNovelSubjects(query: string, signal?: AbortSignal): Promise<VisualNovelSubjectMatch[]>;
+  searchVisualNovelSubjects(query: string, signal?: AbortSignal, cursor?: string): Promise<VisualNovelSubjectPage>;
   readLinkedVisualNovelSubject(instanceId: string): Promise<VisualNovelSubjectMatch | null>;
   setVisualNovelAssociation(
     instanceId: string,
@@ -808,7 +811,7 @@ export interface LauncherApi
   installPackage(ref: ReleaseRef, instanceId?: string): Promise<void>;
   uninstallPackage(packageId: string, instanceId?: string): Promise<void>;
   setPackageEnabled(packageId: string, enabled: boolean, instanceId?: string): Promise<void>;
-  searchMods(instanceId: string, q: string): Promise<ModrinthProject[]>;
+  searchMods(instanceId: string, q: string, cursor?: string): Promise<ModrinthProjectPage>;
   modVersions(instanceId: string, projectId: string): Promise<ModrinthVersion[]>;
   previewModInstall(instanceId: string, versionId: string, signal?: AbortSignal): Promise<ModrinthInstallPreview>;
   installMod(instanceId: string, versionId: string, revision?: string, control?: PackageInstallControl): Promise<void>;

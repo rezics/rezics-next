@@ -22,11 +22,12 @@ The host never adds an installation source to a Library or ownership query.
 
 This view requires a named device with **List private Library copies and their details** and **Read game
 Subjects**. Approve those permissions when connecting or changing device access. Searching uses the public
-catalogue restricted to platform Subjects. Only a selection from the current search can request a private
+catalogue restricted to platform Subjects. Use **Next page** for later platforms or paste a platform link.
+Changing the platform results clears the previous inventory. Only a selection from the current platform page can request a private
 page. The host requests `GET /v1/copies` with the selected `platformId`, `status=owned` and up to 24 rows.
 It checks the returned platform and status on each copy and displays each game Subject once per page.
 If it cannot classify a copy, a warning marks the page incomplete. A sparse page can still have a next
-page. Copy notes, platform accounts, external IDs and native cursors stay out of the renderer. The platform
+page. Copy notes, platform accounts, external IDs and private cursors stay out of the renderer. The platform
 selection and results expire with the review and never enter the saved source profile.
 
 ## Choose and read sources

@@ -91,8 +91,8 @@ and loader. Close the game before changing its mods.
 | Command                         | Argument and result                                                                                                  |
 | ------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `minecraft-mods`                | Instance ID. Lists managed mods, exact online release IDs, enablement and any file issues.                           |
-| `search-minecraft-mods`         | JSON file with `instanceId` and `query`. Finds compatible Modrinth projects.                                         |
-| `minecraft-mod-versions`        | JSON file with `instanceId` and `projectId`. Lists compatible Modrinth releases.                                     |
+| `search-minecraft-mods`         | JSON file with `instanceId`, `query` and optional `cursor`. Returns up to 25 compatible projects in `items`.         |
+| `minecraft-mod-versions`        | JSON file with `instanceId` and `projectId`. Lists all compatible release summaries in the Modrinth response.        |
 | `preview-minecraft-mod-install` | JSON file with `instanceId` and `versionId`. Returns the exact release and dependency changes with their `revision`. |
 | `install-minecraft-mod`         | Same fields plus the reviewed `revision`. Installs that plan and returns `status: "installed"`.                      |
 | `preview-minecraft-mod-state`   | JSON file with `instanceId`, `packageId` and boolean `enabled`. Returns the affected managed mods and a `revision`.  |
@@ -100,6 +100,11 @@ and loader. Close the game before changing its mods.
 | `import-minecraft-mod`          | JSON file with `instanceId` and an absolute JAR `file` path. Adds a managed local mod.                               |
 | `repair-minecraft-mod`          | JSON file with `instanceId` and `packageId`. Supply an absolute JAR `file` for local or offline repair.              |
 | `remove-minecraft-mod`          | JSON file with `instanceId` and `packageId`. The host checks whether another enabled mod requires it.                |
+
+For another page of Modrinth projects, pass `nextCursor` as `cursor` with the same query and instance.
+A null cursor ends the search. If `truncated` is true, narrow the search to reach a project outside the
+available window. A known project ID also works directly with `minecraft-mod-versions`. The version
+list keeps older builds and includes each release's exact ID and channel.
 
 Review the new plan if the provider release or installed state changes. Use the distinct managed
 `packageId` from `minecraft-mods` for state changes, repair and removal.
