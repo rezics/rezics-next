@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { signInPageBounds } from '@rezics/auth-contract';
 import { signInPage } from '../src/signin-page.ts';
 
 const origin = 'https://auth.example.test';
@@ -22,7 +23,11 @@ test('sign-in page bounds its query and drops unsafe local returns', () => {
   expect(signInPage('return_to=https%3A%2F%2Fevil.example', origin, signedOut)?.continuation.href).toBe('/security');
   expect(signInPage('return_to=%2Fdata', origin, signedOut)?.continuation.href).toBe('/data');
   expect(signInPage('return_to=%2Fdata%3Fcategory%3Dapps', origin, signedOut)?.continuation.href).toBe('/security');
-  expect(signInPage('x'.repeat(4097), origin, signedOut)).toBeNull();
+  const query = '?scope='.padEnd(signInPageBounds.queryBytes, 'x');
+  expect(signInPage(query, origin, signedOut)?.continuation.href).toBe('/authorize' + query);
+  expect(signInPage(query.slice(0, -1) + 'é', origin, signedOut)).toBeNull();
+  // Each tilde expands to three bytes when the continuation is serialized.
+  expect(signInPage('?scope=' + '~'.repeat(signInPageBounds.continuationBytes / 3), origin, signedOut)).toBeNull();
 });
 
 test('a developer login returns only to the console or an issuer-local app review', () => {

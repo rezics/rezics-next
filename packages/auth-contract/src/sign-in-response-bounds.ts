@@ -1,5 +1,16 @@
 import { securityResponseLimits as limits, securityResponseByteBudgets } from './security-response-bounds';
 
+/** The Website's complete scope list and issuer metadata travel together on the login route.
+ * URL normalization can expand the continuation independently of the input and response budgets. */
+export const signInPageBounds = Object.freeze({ queryBytes: 8192, continuationBytes: 12288, responseBytes: 16384 });
+
+export function signInPageQueryFits(query: string): boolean {
+  return (
+    query.length <= signInPageBounds.queryBytes &&
+    new TextEncoder().encode(query).byteLength <= signInPageBounds.queryBytes
+  );
+}
+
 export type SignInProfile = Readonly<{ client_id: string; scope: readonly string[] }>;
 export type InteractiveAuthenticationMethod = 'pwd' | 'pop' | 'otp' | 'mfa';
 type SignInMethod = InteractiveAuthenticationMethod | 'federated';

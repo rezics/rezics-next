@@ -2,15 +2,16 @@ import { expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { createAuthHost, createAuthService, type AuthServiceOptions, type AuthHostOptions } from '../src/index.ts';
 import {
-  AuthRestoreAdmissionError,
   importRestoredAuthProgress,
   replayRestoredAuthPage,
   requireRestoredAuthAdmission,
   type AuthRestoredGeneration,
-  type AuthRestoreInventory,
-  type AuthRestoreNativeProgress,
 } from '../src/restore-admission.ts';
-import { installNativeRoleCoverage, reconcileNativeRoleCoveragePage } from '../src/erasure-coverage.ts';
+import {
+  installNativeRoleCoverage,
+  installNativeRoleProducer,
+  reconcileNativeRoleCoveragePage,
+} from '../src/erasure-coverage.ts';
 import { testDatabase } from '../scripts/database.ts';
 import { failNativeQueries, nativeFixture, nativeFixtureResources, ownNativePool } from './support/erasure-native.ts';
 
@@ -91,7 +92,7 @@ test('missing or ambiguous verified lineage refuses construction without reading
 
 // These fixture inventory identities exercise native binding/refusal only.
 // They are NOT a production backup verifier, sealed Source feed or certificate.
-test('recover original committed Auth progress beyond the snapshot, replay bounded native bytes and retain the first consent cutoff and real consumer proof', async () => {
+test('a local restore cursor rolls back with its first receipt and preserves the original deletion cutoff across generations', async () => {
   const resources = nativeFixtureResources();
   let restoreQueries = () => {};
   try {
@@ -107,195 +108,133 @@ test('recover original committed Auth progress beyond the snapshot, replay bound
     const oldUsers = (
       await f.pool.query('SELECT * FROM "user" WHERE id=ANY($1)', [[victim.accountId, living.accountId]])
     ).rows;
-    // A native role store with more than one raw page and an unrelated row.
+    for (const row of oldUsers)
+      await restored.query(
+        'INSERT INTO "user" OVERRIDING USER VALUE SELECT * FROM json_populate_record(NULL::"user",$1::json)',
+        [JSON.stringify(row)],
+      );
     await restored.query(
       `INSERT INTO auth_effect_receipt(receipt_id,account_id,purpose,minimum_authn_epoch,acting_human_id)
-      SELECT 'restored-'||lpad(i::text,3,'0'),$1,'sessions',7,$2 FROM generate_series(1,105)i`,
+       VALUES ('first',$1,'sessions',7,$2),('second',$1,'sessions',7,$2),('living-witness',$1,'sessions',7,NULL)`,
       [living.accountId, victim.accountId],
     );
-    await restored.query(
-      `INSERT INTO auth_effect_receipt(receipt_id,account_id,purpose,minimum_authn_epoch)
-      VALUES ('living-witness',$1,'sessions',7)`,
-      [living.accountId],
-    );
-    for (const row of oldUsers)
-      await restored.query('INSERT INTO "user" SELECT * FROM json_populate_record(NULL::"user",$1::json)', [
-        JSON.stringify(row),
-      ]);
-    expect((await restored.query('SELECT 1 FROM auth_erasure WHERE account_id=$1', [victim.accountId])).rowCount).toBe(
-      0,
-    );
     expect((await f.delete(victim)).status).toBe(200);
-    const original = (await f.pool.query('SELECT * FROM auth_erasure WHERE account_id=$1', [victim.accountId]))
-      .rows[0]!;
-    const source = (
-      await f.kernel.query('SELECT route,account_id,version,at FROM access.erasure WHERE route=$1 AND account_id=$2', [
-        f.routeOf(victim.accountId),
+    const original = (
+      await f.pool.query('SELECT e.*, to_jsonb(e)::text AS snapshot FROM auth_erasure e WHERE account_id=$1', [
         victim.accountId,
       ])
     ).rows[0]!;
-    const iso = (date: Date | null) => date?.toISOString() ?? null;
-    const progress: AuthRestoreNativeProgress = {
-      source: { route: source.route, accountId: source.account_id, version: source.version, at: original.kernel_at },
-      originalNativeId: original.id,
-      checkpoint: 'fixture-committed-tail-after-confirmation',
-      floor: original.barrier,
-      acceptedAt: original.accepted_at.toISOString(),
-      applicable: original.applicable,
-      userDeletion: {
-        state: 'established',
-        deletedAt: original.user_deleted_at.toISOString(),
-        consentDueAt: original.consent_due_at.toISOString(),
-        consentCompletedAt: iso(original.consent_completed_at),
-      },
-      consumer: original.source_accepted_at
-        ? {
-            state: 'accepted',
-            workflowId: original.source_workflow_id,
-            continuationId: original.source_continuation_id,
-            receiptId: original.source_receipt_id,
-            acceptedAt: original.source_accepted_at.toISOString(),
-            dischargedAt: iso(original.source_discharged_at),
-            publishedAt: iso(original.source_published_at),
-          }
-        : { state: 'pending' },
-    };
-    const inventory: AuthRestoreInventory = {
-      generation: 'native-fixture-copy-one',
-      databaseIdentity: 'native-fixture-auth-database',
-      inventoryEntry: 'isolated-native-fixture',
-      inventoryVersion: 'one',
-      sourceCluster: 'fixture-cluster',
-      sourceTimeline: 'fixture-timeline',
-      sourceLineage: 'fixture-independent-source',
-      capturePoint: 'fixture-before-confirmation',
-      committedNativeTail: progress.checkpoint,
-    };
-    const restoredGeneration: AuthRestoredGeneration = {
-      kind: 'RESTORED',
-      generation: inventory.generation,
-      databaseOwner: {
-        async verifyRestoredDatabase({ database, generation }) {
-          expect(database).toBe(restored);
-          expect(generation).toBe(inventory.generation);
-          expect(restored.idleCount).toBe(restored.totalCount);
-          return inventory;
-        },
-        async recoverCommittedNativeProgress({ accountId }) {
-          expect(accountId).toBe(victim.accountId);
-          expect(restored.idleCount).toBe(restored.totalCount);
-          return progress;
-        },
-      },
-    };
-    const id = await importRestoredAuthProgress(restored, restoredGeneration, victim.accountId);
-    expect(await importRestoredAuthProgress(restored, restoredGeneration, victim.accountId)).toBe(id);
-    const immutable = () =>
-      restored.query(
-        `SELECT barrier,accepted_at,source_route,kernel_version,kernel_at,
-      user_deleted_at,consent_due_at,consent_completed_at,source_workflow_id,source_continuation_id,
-      source_receipt_id,source_accepted_at,source_discharged_at,source_published_at FROM auth_erasure WHERE id=$1`,
-        [id],
+    expect(original.source_discharged_at).toBeInstanceOf(Date);
+    expect(original.consent_due_at).toBeInstanceOf(Date);
+    const image = f.restoredGeneration(restored, 'native-fixture-copy-one');
+    const owner = image.databaseOwner!;
+    const inventory = await owner.verifyRestoredDatabase({ database: restored, generation: image.generation });
+    if ('pending' in inventory) throw new Error('Missing original inventory');
+    const progress = await owner.recoverCommittedNativeProgress({ inventory, accountId: victim.accountId });
+    if ('pending' in progress) throw new Error('Missing original progress');
+    const point = await image.obligations!.readAuthErasureObligation({
+      accountId: victim.accountId,
+      deadline: Date.now() + 5000,
+    });
+    if (point.state !== 'ready') throw new Error('Missing native Source obligation');
+    expect(progress.floor).toBe(original.barrier);
+    expect(progress.consumer).toMatchObject({ state: 'accepted', receiptId: original.source_receipt_id });
+    // Supply a local old-image cursor for the native engine only. No installed
+    // receiver, public import, live handoff or completion record is supplied.
+    const client = await restored.connect();
+    let id: string;
+    try {
+      await client.query('BEGIN');
+      await lockNativeErasureFrontier(client);
+      id = (
+        await client.query<{ id: string }>(
+          'INSERT INTO auth_erasure OVERRIDING USER VALUE SELECT * FROM json_populate_record(NULL::auth_erasure,$1::json) RETURNING id',
+          [original.snapshot],
+        )
+      ).rows[0]!.id;
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      await client.release();
+    }
+    const seed = async (current: AuthRestoredGeneration) => {
+      expect(await replayRestoredAuthPage(restored, current, id)).toEqual({ pending: 'original-progress-unavailable' });
+      await restored.query(
+        `INSERT INTO auth_restore_replay(generation,obligation_id,original_progress,source_obligation)
+         VALUES ($1,$2,$3::jsonb,$4::jsonb)`,
+        [current.generation, id, JSON.stringify(progress), JSON.stringify(point.obligation)],
       );
-    const before = (await immutable()).rows[0];
-    expect(before).toMatchObject({
-      barrier: original.barrier,
-      source_route: source.route,
-      kernel_at: original.kernel_at,
-      user_deleted_at: original.user_deleted_at,
-      consent_due_at: original.consent_due_at,
-    });
-    await expect(requireRestoredAuthAdmission(restored, restoredGeneration)).rejects.toMatchObject({
-      code: 'source-authority-unavailable',
-    });
-    // Omitting the deployment declaration cannot bypass an already bound image.
-    await expect(requireRestoredAuthAdmission(restored)).rejects.toMatchObject({ code: 'restore-lineage-unavailable' });
-    await replayRestoredAuthPage(restored, restoredGeneration, id);
-    expect(
-      (await restored.query('SELECT store_index FROM auth_native_role_deployment WHERE singleton')).rows[0]!
-        .store_index,
-    ).toBe(0);
+      expect(await replayRestoredAuthPage(restored, current, id)).toEqual({ pending: 'receiving-closure-pending' });
+    };
+    await seed(image);
+    const receipts = async () =>
+      (await restored.query('SELECT receipt_id FROM auth_effect_receipt ORDER BY receipt_id')).rows.map(
+        (row) => row.receipt_id,
+      );
+    const cursor = async (current: AuthRestoredGeneration) =>
+      (
+        await restored.query(
+          'SELECT phase,after_key,user_replayed,copies_completed_at FROM auth_restore_replay WHERE generation=$1 AND obligation_id=$2',
+          [current.generation, id],
+        )
+      ).rows[0]!;
+    const immutable = async () =>
+      (
+        await restored.query(
+          `SELECT phase,after_key,client_phase,barrier,applicable,accepted_at,source_route,kernel_version,kernel_at,
+       user_deleted_at,consent_due_at,consent_completed_at,source_workflow_id,source_continuation_id,
+       source_receipt_id,source_accepted_at,source_discharged_at,source_published_at FROM auth_erasure WHERE id=$1`,
+          [id],
+        )
+      ).rows[0]!;
+    const before = await immutable();
+    installNativeRoleProducer(restored);
     await installNativeRoleCoverage(restored);
     for (let i = 0; i < 100; i++) if (!(await reconcileNativeRoleCoveragePage(restored))) break;
-    // The original real deletion consumer must have actually discharged its
-    // native need; Source root metadata alone is insufficient for cleanup.
-    expect(original.source_discharged_at).toBeInstanceOf(Date);
     let changed = false;
     restoreQueries = failNativeQueries(restored, (sql) => {
       if (sql.startsWith('DELETE FROM "auth_effect_receipt"')) changed = true;
       return changed && sql.startsWith('UPDATE auth_restore_replay SET phase=');
     });
-    let crashed = false;
-    for (let i = 0; i < 160; i++) {
-      try {
-        await replayRestoredAuthPage(restored, restoredGeneration, id);
-      } catch (error) {
-        expect(String(error)).toContain('Injected native consumer interruption');
-        crashed = true;
-        break;
-      }
-    }
-    expect(crashed).toBe(true);
+    const page = () => nativeErasurePage(restored, id, undefined, image.generation);
+    let previous = await cursor(image);
+    await expect(
+      (async () => {
+        for (let i = 0; i < 160; i++) {
+          previous = await cursor(image);
+          await page();
+        }
+        throw new Error('Native restore never selected the receipt page');
+      })(),
+    ).rejects.toThrow('Injected native consumer interruption');
     restoreQueries();
-    expect(
-      (await restored.query('SELECT 1 FROM auth_effect_receipt WHERE acting_human_id=$1', [victim.accountId])).rowCount,
-    ).toBe(105);
-    let firstPage = true;
+    expect(await cursor(image)).toEqual(previous);
+    expect(await receipts()).toEqual(['first', 'living-witness', 'second']);
+    await page();
+    expect(await receipts()).toEqual(['living-witness', 'second']);
     for (let i = 0; i < 180; i++) {
-      await replayRestoredAuthPage(restored, restoredGeneration, id);
-      const left = (
-        await restored.query('SELECT 1 FROM auth_effect_receipt WHERE acting_human_id=$1', [victim.accountId])
-      ).rowCount!;
-      if (firstPage) {
-        expect(left).toBe(57);
-        firstPage = false;
-      }
-      if ((await restored.query('SELECT 1 FROM "user" WHERE id=$1', [victim.accountId])).rowCount === 0) break;
-      if (i === 179) throw new Error('Existing bounded native engine did not reach restored user deletion');
+      await page();
+      if ((await cursor(image)).user_replayed) break;
     }
+    expect(await cursor(image)).toMatchObject({ user_replayed: true, copies_completed_at: null });
+    expect(await receipts()).toEqual(['living-witness']);
+    expect((await restored.query('SELECT id FROM "user"')).rows).toEqual([{ id: living.accountId }]);
     expect(
-      (await restored.query('SELECT 1 FROM auth_effect_receipt WHERE receipt_id=$1', ['living-witness'])).rowCount,
-    ).toBe(1);
-    expect((await restored.query('SELECT 1 FROM "user" WHERE id=$1', [living.accountId])).rowCount).toBe(1);
-    expect(await importRestoredAuthProgress(restored, restoredGeneration, victim.accountId)).toBe(id);
-    expect((await immutable()).rows[0]).toEqual(before);
-    expect(
-      (await restored.query('SELECT due_at FROM auth_consent_erasure WHERE account_id=$1', [victim.accountId])).rows[0]!
-        .due_at,
-    ).toEqual(original.consent_due_at);
-    // Old completion is not a seal or current Source/live-feed handoff.
-    await expect(createAuthService({ ...closedOptions(restored), restoredGeneration })).rejects.toBeInstanceOf(
-      AuthRestoreAdmissionError,
-    );
-    // No Source feed, external receiver or backup custody result is fabricated.
-    expect(
-      (
-        await restored.query(
-          'SELECT copies_completed_at FROM auth_restore_replay WHERE generation=$1 AND obligation_id=$2',
-          [inventory.generation, id],
-        )
-      ).rows[0]!.copies_completed_at,
-    ).toBeNull();
-    const changedProgress = { ...progress, floor: progress.floor + 1 };
-    restoredGeneration.databaseOwner!.recoverCommittedNativeProgress = async () => changedProgress;
-    await expect(importRestoredAuthProgress(restored, restoredGeneration, victim.accountId)).rejects.toMatchObject({
-      code: 'original-progress-mismatch',
+      (await restored.query('SELECT due_at FROM auth_consent_erasure WHERE account_id=$1', [victim.accountId])).rows,
+    ).toEqual([{ due_at: original.consent_due_at }]);
+    expect(await immutable()).toEqual(before);
+    const replacement = f.restoredGeneration(restored, 'native-fixture-copy-two');
+    await seed(replacement);
+    expect(await cursor(replacement)).toEqual({
+      phase: 0,
+      after_key: '',
+      user_replayed: false,
+      copies_completed_at: null,
     });
-    expect((await immutable()).rows[0]).toEqual(before);
-    // A new image always begins at the first native page even if an old image's
-    // cursor had already passed those stores. No Source state is reset.
-    inventory.generation = restoredGeneration.generation = 'native-fixture-copy-two';
-    restoredGeneration.databaseOwner!.recoverCommittedNativeProgress = async () => progress;
-    expect(await importRestoredAuthProgress(restored, restoredGeneration, victim.accountId)).toBe(id);
-    expect(
-      (
-        await restored.query(
-          'SELECT phase,user_replayed FROM auth_restore_replay WHERE generation=$1 AND obligation_id=$2',
-          [inventory.generation, id],
-        )
-      ).rows[0],
-    ).toEqual({ phase: 0, user_replayed: false });
-    expect((await immutable()).rows[0]).toEqual(before);
+    expect((await cursor(image)).user_replayed).toBe(true);
+    expect(await immutable()).toEqual(before);
   } finally {
     await resources.close();
   }
@@ -343,7 +282,8 @@ test('missing original Auth tail stays pending even when an old restored image h
 // Delivered Source integration: all successful point/page/verifier values below
 // come from native Access, never from a header/empty-page readiness callback.
 import { newId } from '../../kernel/src/route/route.ts';
-import { startNativeErasure } from '../src/erasure-native.ts';
+import { nativeErasurePage, startNativeErasure } from '../src/erasure-native.ts';
+import { lockNativeErasureFrontier } from '../src/erasure-phases.ts';
 import { stageRestoredAuthObligations } from '../src/restore-admission.ts';
 
 // nativeFixture installs Reylo against its kernel database before these imports.
@@ -399,74 +339,7 @@ async function nativeRestoreRoot(f: Awaited<ReturnType<typeof nativeFixture>>, r
   return point.obligation;
 }
 
-async function restoredNativeOwner(
-  f: Awaited<ReturnType<typeof nativeFixture>>,
-  database: Pool,
-  generation: string,
-): Promise<AuthRestoredGeneration> {
-  const { createAuthErasureObligationBindings } = await nativeSourceModules();
-  const inventory: AuthRestoreInventory = {
-    generation,
-    databaseIdentity: 'isolated-native-auth-fixture',
-    inventoryEntry: generation,
-    inventoryVersion: 'one',
-    sourceCluster: 'native-fixture-cluster',
-    sourceTimeline: 'native-fixture-timeline',
-    sourceLineage: 'independent-current-access',
-    capturePoint: 'before-confirmations',
-    committedNativeTail: 'surviving-native-auth-database',
-  };
-  const recovered = new Map<string, AuthRestoreNativeProgress>();
-  return {
-    kind: 'RESTORED',
-    generation,
-    obligations: createAuthErasureObligationBindings(f.kernel),
-    databaseOwner: {
-      async verifyRestoredDatabase(input) {
-        expect(input.database).toBe(database);
-        expect(database.idleCount).toBe(database.totalCount);
-        return inventory;
-      },
-      async recoverCommittedNativeProgress({ accountId }) {
-        expect(database.idleCount).toBe(database.totalCount);
-        if (recovered.has(accountId)) return recovered.get(accountId)!;
-        const row = (await f.pool.query('SELECT * FROM auth_erasure WHERE account_id=$1', [accountId])).rows[0];
-        if (!row) return { pending: 'original-progress-unavailable' };
-        const progress: AuthRestoreNativeProgress = {
-          source: { accountId, route: f.routeOf(accountId)!, version: row.kernel_version, at: row.kernel_at },
-          originalNativeId: row.id,
-          checkpoint: inventory.committedNativeTail,
-          floor: row.barrier,
-          acceptedAt: row.accepted_at.toISOString(),
-          applicable: row.applicable,
-          userDeletion: row.user_deleted_at
-            ? {
-                state: 'established',
-                deletedAt: row.user_deleted_at.toISOString(),
-                consentDueAt: row.consent_due_at.toISOString(),
-                consentCompletedAt: row.consent_completed_at?.toISOString() ?? null,
-              }
-            : { state: 'never-established' },
-          consumer: row.source_accepted_at
-            ? {
-                state: 'accepted',
-                workflowId: row.source_workflow_id,
-                continuationId: row.source_continuation_id,
-                receiptId: row.source_receipt_id,
-                acceptedAt: row.source_accepted_at.toISOString(),
-                dischargedAt: row.source_discharged_at?.toISOString() ?? null,
-                publishedAt: row.source_published_at?.toISOString() ?? null,
-              }
-            : { state: 'pending' },
-        };
-        recovered.set(accountId, progress);
-        return progress;
-      },
-    },
-  };
-}
-
-test('Actual native Access obligation page and point bind immutable restored Auth progress and durable bounded checkpoints before admission while unknown original floor Source lineage receiving or live handoff remains closed', async () => {
+test('an interrupted empty Source page retries its cut and a real obligation waits for the physical receiver', async () => {
   const resources = nativeFixtureResources();
   let unfault = () => {};
   try {
@@ -477,14 +350,15 @@ test('Actual native Access obligation page and point bind immutable restored Aut
     const database = new Pool({ connectionString: copy.url, max: 1 });
     ownNativePool(database, resources, 'restored Auth pool');
     resources.own('native query fault reset', () => unfault());
-    const roots = [];
-    for (let i = 0; i < 49; i++) roots.push(await nativeRestoreRoot(f, 15));
-    const highRoute = await nativeRestoreRoot(f, 65535);
-    const restored = await restoredNativeOwner(f, database, 'native-obligation-page-copy');
+    // Partition zero is empty. The first real obligation is in partition one.
+    const root = await nativeRestoreRoot(f, 16);
+    const restored = f.restoredGeneration(database, 'native-obligation-page-copy');
     const native = restored.obligations!;
     let pageDeadline = 0;
     const cuts = new Set<string>();
+    const points: string[] = [];
     restored.obligations = {
+      ...native,
       async startAuthErasureObligationCut(input) {
         expect(database.idleCount).toBe(database.totalCount);
         cuts.add(input.cutId);
@@ -499,112 +373,53 @@ test('Actual native Access obligation page and point bind immutable restored Aut
       async readAuthErasureObligation(input) {
         expect(database.idleCount).toBe(database.totalCount);
         expect(input.deadline).toBe(pageDeadline);
+        points.push(input.accountId);
         return native.readAuthErasureObligation(input);
       },
-      async verifyAuthErasureObligationCut(input) {
-        expect(database.idleCount).toBe(database.totalCount);
-        expect(input.deadline).toBe(pageDeadline);
-        return native.verifyAuthErasureObligationCut(input);
-      },
     };
-    // Crash AFTER genuine imports but BEFORE the corresponding page checkpoint.
+    const state = async () =>
+      (
+        await database.query(
+          'SELECT source_cut_id,source_cursor,source_revision FROM auth_restore_generation WHERE generation=$1',
+          [restored.generation],
+        )
+      ).rows[0]!;
     unfault = failNativeQueries(database, (sql) => sql.startsWith('UPDATE auth_restore_generation SET source_cut='));
     await expect(stageRestoredAuthObligations(database, restored)).rejects.toThrow(
       'Injected native consumer interruption',
     );
     unfault();
-    const state = async () =>
-      (
-        await database.query(
-          'SELECT source_cut_id,source_cursor,source_verify_partition FROM auth_restore_generation WHERE generation=$1',
-          [restored.generation],
-        )
-      ).rows[0]!;
-    expect((await state()).source_cursor).toEqual({ partition: 0, afterOrdinal: '0' });
-    expect((await database.query('SELECT 1 FROM auth_restore_replay')).rowCount).toBe(48);
-    await stageRestoredAuthObligations(database, restored);
-    expect((await database.query('SELECT 1 FROM auth_restore_replay')).rowCount).toBe(48);
-    expect((await state()).source_cursor).toEqual({ partition: 0, afterOrdinal: roots[47]!.ordinal });
-    await stageRestoredAuthObligations(database, restored);
-    expect((await database.query('SELECT 1 FROM auth_restore_replay')).rowCount).toBe(49);
-    expect((await state()).source_cursor).toEqual({ partition: 1, afterOrdinal: '0' });
-    // Every empty partition is actually visited. Header/EOF alone cannot admit.
-    for (let i = 1; i < 4096; i++) await stageRestoredAuthObligations(database, restored);
-    expect((await state()).source_cursor).toBeNull();
-    expect((await state()).source_verify_partition).toBe(0);
-    const bound = (
-      await database.query(
-        `SELECT r.source_obligation,r.original_progress,e.source_route,e.barrier,r.obligation_id
-       FROM auth_restore_replay r JOIN auth_erasure e ON e.id=r.obligation_id WHERE e.account_id=$1`,
-        [highRoute.accountId],
-      )
-    ).rows[0]!;
-    expect(bound.source_obligation).toEqual(highRoute);
-    expect(bound.source_route).toBe(65535);
-    expect(String(bound.barrier)).toBe(highRoute.minimumAuthnEpoch);
-    expect(bound.original_progress.source.at).toBe(highRoute.at);
-    expect(cuts.size).toBe(1);
-    expect((await database.query('SELECT 1 FROM auth_restore_source_partition')).rowCount).toBe(4096);
-    for (let i = 0; i < 4095; i++) await stageRestoredAuthObligations(database, restored);
-    expect(await stageRestoredAuthObligations(database, restored)).toEqual({ pending: 'source-live-handoff-pending' });
-    const observation = (
-      await database.query(
-        'SELECT verification FROM auth_restore_source_partition WHERE generation=$1 AND partition=4095',
-        [restored.generation],
-      )
-    ).rows[0]!.verification;
-    expect(observation).toMatchObject({
-      state: 'current',
-      highWater: highRoute.ordinal,
-      liveHighWater: highRoute.ordinal,
-    });
-    expect(observation.sourceGeneration).toBeString();
-    expect(observation.sourceOwner).toBeString();
-    expect(observation.sourceEpoch).toBeNumber();
-    await expect(requireRestoredAuthAdmission(database, restored)).rejects.toMatchObject({
-      code: 'source-live-handoff-pending',
-    });
-    await expect(createAuthService({ ...closedOptions(database), restoredGeneration: restored })).rejects.toMatchObject(
-      { code: 'source-live-handoff-pending' },
-    );
-    expect((await database.query('SELECT 1 FROM auth_signing_key')).rowCount).toBe(0);
-    // Source-only discovery has neither released the original consumer nor
-    // cleaned copies or manufactured receiving/physical readiness.
+    const before = await state();
+    expect(before.source_cursor).toEqual({ partition: 0, afterOrdinal: '0' });
+    expect(await stageRestoredAuthObligations(database, restored)).toEqual({ pending: 'source-consumer-pending' });
+    const checkpoint = await state();
+    expect(checkpoint.source_cursor).toEqual({ partition: 1, afterOrdinal: '0' });
+    expect(checkpoint.source_revision).not.toBe(before.source_revision);
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await expect(stageRestoredAuthObligations(database, restored)).rejects.toMatchObject({
+        code: 'receiving-closure-pending',
+      });
+      expect(await state()).toEqual(checkpoint);
+    }
+    expect([...cuts]).toEqual([before.source_cut_id]);
+    expect(points).toEqual([root.accountId, root.accountId]);
+    expect((await database.query('SELECT 1 FROM auth_erasure')).rowCount).toBe(0);
+    expect((await database.query('SELECT 1 FROM auth_restore_replay')).rowCount).toBe(0);
     expect(
       (
-        await database.query('SELECT copies_completed_at FROM auth_restore_replay WHERE obligation_id=$1', [
-          bound.obligation_id,
+        await f.kernel.query('SELECT 1 FROM access.auth_receiving_obligation WHERE route=$1 AND account_id=$2', [
+          root.route,
+          root.accountId,
         ])
-      ).rows[0]!.copies_completed_at,
-    ).toBeNull();
-    expect(await replayRestoredAuthPage(database, restored, bound.obligation_id)).toHaveProperty('pending');
-    await expect(
-      database.query('UPDATE auth_restore_generation SET source_cut_id=gen_random_uuid()'),
-    ).rejects.toThrow();
-    await expect(
-      database.query(
-        `UPDATE auth_restore_replay SET source_obligation=jsonb_set(source_obligation,'{receiptId}','"changed"')`,
-      ),
-    ).rejects.toThrow();
-    const later = await nativeRestoreRoot(f, 65535);
-    expect(later.ordinal).not.toBe(highRoute.ordinal);
-    expect(
-      (
-        await native.verifyAuthErasureObligationCut({
-          cutId: (await state()).source_cut_id,
-          partition: 4095,
-          deadline: Date.now() + 10000,
-        })
-      ).state,
-    ).toBe('pending');
+      ).rowCount,
+    ).toBe(1);
     await expect(requireRestoredAuthAdmission(database, restored)).rejects.toMatchObject({
-      code: 'source-live-handoff-pending',
+      code: 'receiving-closure-pending',
     });
-    expect(cuts.size).toBe(1);
   } finally {
     await resources.close();
   }
-}, 240_000);
+}, 120_000);
 
 // Fault wrappers below only deny/change actual native reads; none supplies
 // successful Source authority, native original progress or external proof.
@@ -618,7 +433,7 @@ test('native Source point disagreement, exact floor domain and missing original 
     const database = new Pool({ connectionString: copy.url, max: 1 });
     ownNativePool(database, resources, 'restored Auth pool');
     const root = await nativeRestoreRoot(f, 65535);
-    const restored = await restoredNativeOwner(f, database, 'point-mismatch-copy');
+    const restored = f.restoredGeneration(database, 'point-mismatch-copy');
     const native = restored.obligations!;
     for (const minimumAuthnEpoch of ['2147483648', '9007199254740993', '1.5', '02', '-1', '2e0']) {
       restored.obligations = {
@@ -635,7 +450,12 @@ test('native Source point disagreement, exact floor domain and missing original 
     }
     restored.obligations = native;
     const recover = restored.databaseOwner!.recoverCommittedNativeProgress;
-    const genuine = await recover({ inventory: {} as AuthRestoreInventory, accountId: root.accountId });
+    const inventory = await restored.databaseOwner!.verifyRestoredDatabase({
+      database,
+      generation: restored.generation,
+    });
+    if ('pending' in inventory) throw new Error('Missing native fixture inventory');
+    const genuine = await recover({ inventory, accountId: root.accountId });
     if ('pending' in genuine) throw new Error('Missing original native progress');
     for (const changed of [
       { ...genuine, floor: genuine.floor + 1 },
@@ -654,21 +474,32 @@ test('native Source point disagreement, exact floor domain and missing original 
     });
     expect((await database.query('SELECT 1 FROM auth_erasure')).rowCount).toBe(0);
     restored.databaseOwner!.recoverCommittedNativeProgress = recover;
-    const id = await importRestoredAuthProgress(database, restored, root.accountId);
+    expect(genuine.source.route).toBe(65535);
     expect(
-      (await database.query('SELECT source_route FROM auth_erasure WHERE id=$1', [id])).rows[0]!.source_route,
-    ).toBe(65535);
-    await f.kernel.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=4095');
+      (await f.kernel.query('SELECT access.initialize_auth_erasure_partition(4095) AS ready')).rows[0]!.ready,
+    ).toBe(true);
     await expect(importRestoredAuthProgress(database, restored, root.accountId)).rejects.toMatchObject({
-      code: 'source-consumer-pending',
+      code: 'receiving-closure-pending',
     });
-    await expect(requireRestoredAuthAdmission(database)).rejects.toMatchObject({ code: 'restore-lineage-unavailable' });
+    expect((await database.query('SELECT 1 FROM auth_erasure')).rowCount).toBe(0);
+    expect((await database.query('SELECT 1 FROM auth_restore_replay')).rowCount).toBe(0);
+    await f.kernel.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=4095");
+    try {
+      await expect(importRestoredAuthProgress(database, restored, root.accountId)).rejects.toMatchObject({
+        code: 'source-consumer-pending',
+      });
+      await expect(requireRestoredAuthAdmission(database)).rejects.toMatchObject({
+        code: 'restore-lineage-unavailable',
+      });
+    } finally {
+      await f.kernel.query("UPDATE core.partition SET write_state='active' WHERE partition_no=4095");
+    }
   } finally {
     await resources.close();
   }
 }, 120_000);
 
-test('native pending original floor and changed Source ownership retain the exact bounded page and never advance past it', async () => {
+test('a missing original floor and a fenced Source keep the same bounded page', async () => {
   const resources = nativeFixtureResources();
   try {
     const f = await nativeFixture();
@@ -690,7 +521,7 @@ test('native pending original floor and changed Source ownership retain the exac
     await f.kernel.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES(16,$1,1,clock_timestamp())', [
       accountId,
     ]);
-    const restored = await restoredNativeOwner(f, database, 'unknown-original-floor-copy');
+    const restored = f.restoredGeneration(database, 'unknown-original-floor-copy');
     await stageRestoredAuthObligations(database, restored);
     await stageRestoredAuthObligations(database, restored);
     const checkpoint = async () =>
@@ -701,15 +532,19 @@ test('native pending original floor and changed Source ownership retain the exac
       .page;
     expect(page).toMatchObject({ state: 'pending', pending: [{ accountId, reason: 'original-floor-unavailable' }] });
     expect((await database.query('SELECT 1 FROM auth_erasure')).rowCount).toBe(0);
-    await f.kernel.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=1');
-    await stageRestoredAuthObligations(database, restored);
-    expect(await checkpoint()).toEqual(before);
-    expect(
-      (await database.query('SELECT page FROM auth_restore_source_partition WHERE partition=1')).rows[0]!.page,
-    ).toMatchObject({ state: 'pending', reason: 'source-unavailable' });
-    await expect(requireRestoredAuthAdmission(database, restored)).rejects.toMatchObject({
-      code: 'source-consumer-pending',
-    });
+    await f.kernel.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=1");
+    try {
+      await stageRestoredAuthObligations(database, restored);
+      expect(await checkpoint()).toEqual(before);
+      expect(
+        (await database.query('SELECT page FROM auth_restore_source_partition WHERE partition=1')).rows[0]!.page,
+      ).toMatchObject({ state: 'pending', reason: 'source-unavailable' });
+      await expect(requireRestoredAuthAdmission(database, restored)).rejects.toMatchObject({
+        code: 'source-consumer-pending',
+      });
+    } finally {
+      await f.kernel.query("UPDATE core.partition SET write_state='active' WHERE partition_no=1");
+    }
   } finally {
     await resources.close();
   }

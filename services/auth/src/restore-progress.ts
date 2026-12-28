@@ -7,6 +7,7 @@ import type {
   KindConsentInvalidationReceiver,
 } from '@rezics/auth-contract';
 import type { Pool, PoolClient } from 'pg';
+import { lockNativeErasureFrontier } from './erasure-phases.ts';
 
 export type AuthRestorePendingCode =
   | 'database-owner-unavailable'
@@ -283,6 +284,7 @@ export async function importProgress(
         String(Math.max(1, deadline - Date.now())),
       ]);
     }
+    await lockNativeErasureFrontier(connection);
     await connection.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`auth-erasure:${accountId}`]);
     const source = progress.source;
     const deletion = progress.userDeletion.state === 'established' ? progress.userDeletion : null;
@@ -415,7 +417,7 @@ export async function importProgress(
     await connection.query('ROLLBACK');
     throw error;
   } finally {
-    connection.release();
+    await connection.release();
   }
 }
 
