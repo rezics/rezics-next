@@ -15821,6 +15821,7 @@
   "realm_reading_schedule_save": "Save schedule",
   "realm_reading_schedule_saved": "Reading club schedule saved.",
   "realm_reading_schedule_selected": "Selected meeting",
+  "realm_reading_schedule_shorten": "Shorten this assignment to {limit} characters or fewer before saving.",
   "realm_reading_schedule_unavailable": "The reading club schedule is temporarily unavailable.",
   "realm_reading_schedule_unknown": "Save status is unknown. Retry the same save.",
   "realm_resource_label": "Realm",

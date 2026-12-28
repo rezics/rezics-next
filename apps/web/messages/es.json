@@ -15821,6 +15821,7 @@
   "realm_reading_schedule_save": "Guardar calendario",
   "realm_reading_schedule_saved": "Se ha guardado el calendario del club de lectura.",
   "realm_reading_schedule_selected": "Reunión seleccionada",
+  "realm_reading_schedule_shorten": "Acorta esta tarea de lectura a un máximo de {limit} caracteres antes de guardar.",
   "realm_reading_schedule_unavailable": "El calendario del club de lectura no está disponible temporalmente.",
   "realm_reading_schedule_unknown": "No se pudo confirmar el guardado. Vuelve a intentarlo con los mismos cambios.",
   "realm_resource_label": "Realm",

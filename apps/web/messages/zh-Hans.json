@@ -15821,6 +15821,7 @@
   "realm_reading_schedule_save": "保存日程",
   "realm_reading_schedule_saved": "读书会日程已保存。",
   "realm_reading_schedule_selected": "已选场次",
+  "realm_reading_schedule_shorten": "请把这次共读安排缩短到 {limit} 个字符以内再保存。",
   "realm_reading_schedule_unavailable": "暂时无法查看读书会日程。",
   "realm_reading_schedule_unknown": "尚未确认是否保存成功。请重试原来的保存操作。",
   "realm_resource_label": "社区",

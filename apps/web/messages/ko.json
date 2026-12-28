@@ -15821,6 +15821,7 @@
   "realm_reading_schedule_save": "일정 저장",
   "realm_reading_schedule_saved": "독서 모임 일정을 저장했습니다.",
   "realm_reading_schedule_selected": "선택한 모임",
+  "realm_reading_schedule_shorten": "저장하기 전에 읽을 범위에 대한 설명을 {limit}자 이내로 줄여 주세요.",
   "realm_reading_schedule_unavailable": "지금은 독서 모임 일정을 이용할 수 없습니다.",
   "realm_reading_schedule_unknown": "저장 여부를 확인하지 못했습니다. 같은 내용으로 저장을 다시 시도하세요.",
   "realm_resource_label": "커뮤니티",

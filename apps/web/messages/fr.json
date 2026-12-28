@@ -15821,6 +15821,7 @@
   "realm_reading_schedule_save": "Enregistrer le calendrier",
   "realm_reading_schedule_saved": "Calendrier du club de lecture enregistré.",
   "realm_reading_schedule_selected": "Rencontre sélectionnée",
+  "realm_reading_schedule_shorten": "Limitez cette consigne à {limit} caractères avant d’enregistrer.",
   "realm_reading_schedule_unavailable": "Le calendrier du club de lecture est temporairement indisponible.",
   "realm_reading_schedule_unknown": "Enregistrement non confirmé. Renvoyez la même demande.",
   "realm_resource_label": "Realm",

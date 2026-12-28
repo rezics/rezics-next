@@ -38,7 +38,12 @@ link. A public group with the same name may be a different Realm.
 If you manage the group, open **Manage Realm → Reading club schedule**.
 Choose **Add meeting**, a date and the edition. In **Reading assignment**,
 give a stopping point that readers can recognize in their own copies.
-Choose **Save schedule**. You can plan up to 12 meetings. If someone changed
+For two translations, name both stops in the assignment. If it exceeds 300 characters,
+shorten it before saving. The draft keeps the entire pasted text.
+
+Choose **Repeat this Edition** for weekly or fortnightly meetings. Review the
+dates, including skipped dates for that edition. Choose **Add to draft** and
+fill in each new assignment. **Save schedule** saves up to 12 meetings. If someone changed
 the Realm first, reload and check their dates before editing again.
 
 On the Realm page, open the date for one meeting. Check the edition and assignment.
