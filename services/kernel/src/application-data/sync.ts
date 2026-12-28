@@ -1,4 +1,4 @@
-import { syncAreas, syncLimits } from '@rezics/operations/account-sync';
+import { syncAreas, syncLimits, type SyncArea } from '@rezics/operations/account-sync';
 import { t } from 'elysia';
 import type { Pool } from 'pg';
 import { runCommand, principalCommandIdentity } from '../command/command.ts';
@@ -17,7 +17,10 @@ type Config = { pool: Pool; access(): Access; clock(): Date; tokens: KeyRing };
 const path = '/v1/accounts/:accountId/application-data/sync/:area';
 const closed = { additionalProperties: false } as const;
 const params = t.Object(
-  { accountId: t.String({ format: 'uuid' }), area: t.Union(syncAreas.map((area) => t.Literal(area))) },
+  {
+    accountId: t.String({ format: 'uuid' }),
+    area: t.Unsafe<SyncArea>(t.Union(syncAreas.map((area) => t.Literal(area)))),
+  },
   closed,
 );
 const revision = t.Integer({ minimum: 0, maximum: syncLimits.revision });
