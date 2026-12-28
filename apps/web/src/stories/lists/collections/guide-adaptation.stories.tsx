@@ -79,6 +79,7 @@ function savedPlan(scenario?: Parameters<typeof prepareSavedPlan>[0]): Story {
 export const MyChapterPlan = savedPlan();
 export const RepeatedChapter = savedPlan('repeat');
 export const RemovedDuringFinish = savedPlan('removed');
+export const InterruptedFinish = savedPlan('interrupted');
 
 const prepareOpenPlan = () => preparePlanFixture();
 export const OpenChapterPlan: Story = {

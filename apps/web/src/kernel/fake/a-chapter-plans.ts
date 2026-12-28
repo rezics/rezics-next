@@ -73,7 +73,9 @@ function create(title: string, plan: Entry[]) {
     members,
   };
 }
-let active: { value?: ReturnType<typeof create>; removeOnSave?: boolean } | undefined;
+let active:
+  | { value?: ReturnType<typeof create>; removeOnSave?: boolean; interrupt?: boolean; receipt?: string }
+  | undefined;
 
 export function prepareChapterPlans(initial = false) {
   const visit = (active = {} as NonNullable<typeof active>);
@@ -100,7 +102,7 @@ export function prepareChapterPlans(initial = false) {
   };
 }
 
-export function prepareSavedPlan(scenario?: 'repeat' | 'removed') {
+export function prepareSavedPlan(scenario?: 'repeat' | 'removed' | 'interrupted') {
   const release = prepareNarrativeShowcase();
   const finish = prepareChapterPlans(true);
   if (scenario && active?.value) {
@@ -115,6 +117,7 @@ export function prepareSavedPlan(scenario?: 'repeat' | 'removed') {
     );
     collection.memberCount = members.length;
     active.removeOnSave = scenario === 'removed';
+    active.interrupt = scenario === 'interrupted';
   }
   return () => {
     finish();
@@ -202,6 +205,15 @@ export const routes: FakeRoute[] = [
         destination?: ReadingDestination;
       };
       const target = members.find((row) => row.id === continueAtMemberId);
+      const receipt = JSON.stringify([
+        request.headers.get('idempotency-key'),
+        request.headers.get('if-match'),
+        member?.id,
+        choice,
+        readingRevision,
+        continueAtMemberId,
+      ]);
+      if (target && active.receipt === receipt) return { status: 200, member, reading };
       if (target && active.removeOnSave) {
         active.removeOnSave = false;
         members.splice(members.indexOf(target), 1);
@@ -235,6 +247,11 @@ export const routes: FakeRoute[] = [
       else if (choice === 'current') reading.currentMemberId = member.id;
       else if (reading.currentMemberId === member.id) reading.currentMemberId = null;
       member.readingChoice = choice === 'done' || choice === 'skip' ? choice : undefined;
+      if (target && active.interrupt) {
+        active.interrupt = false;
+        active.receipt = receipt;
+        return { status: 503, code: 'unavailable' };
+      }
       return { status: 200, member, reading };
     },
   },
