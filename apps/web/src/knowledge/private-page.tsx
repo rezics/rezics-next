@@ -103,8 +103,7 @@ import {
 } from '../threads/authoring-departure';
 import { browserObservation, readerSessionSource } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
-import { websiteSignInHref } from '../session/return-target';
-import { sessionRecoverySignInHref } from '../session/unavailable';
+import { sessionRecoveryLinks, websiteSignInHref } from '../session/return-target';
 import {
   knowledgeAuthoringDestination,
   sameKnowledgeAuthoringDestination,
@@ -627,7 +626,7 @@ function AccessNotice({
         ? entry.subjectId !== undefined || 'destination' in entry
           ? websiteSignInHref(knowledgeNewNotePath(returnPath, entry))
           : websiteSignInHref(`/${locale}/knowledge?view=notebooks`)
-        : sessionRecoverySignInHref(returnPath);
+        : sessionRecoveryLinks(returnPath).signInHref;
     return (
       <a className={buttonVariants({ className: controlClass })} href={signInHref}>
         {entry?.kind === 'create'

@@ -41,7 +41,7 @@ import {
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
 import { m } from '../paraglide/messages.js';
-import { sessionRecoverySignInHref } from '../session/unavailable';
+import { sessionRecoveryLinks } from '../session/return-target';
 import { getLocale } from '../paraglide/runtime.js';
 import { ProfileSection } from './profile';
 import { ReadingCard } from './reading-card';
@@ -955,7 +955,7 @@ export function SettingsSessionRecovery({
           {failed && !pending && (
             <a
               className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
-              href={sessionRecoverySignInHref(`/${getLocale()}/settings`)}
+              href={sessionRecoveryLinks(`/${getLocale()}/settings`).signInHref}
             >
               {m.account_sign_in()}
             </a>

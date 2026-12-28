@@ -1,5 +1,5 @@
 import { cookie, LOGIN_COOKIE, loginReturnCookieName, RECOVERY_RETURN_COOKIE, validId } from './cookies';
-import { decodeRecoveryReturn, safeRecoveryReturn } from './unavailable';
+import { decodeRecoveryReturn, safeRecoveryReturn } from './recovery-return';
 
 // A password reset deliberately starts a new request. An expired callback can reuse this same
 // pathname only when it belongs to that request, even after the shorter login selector expires.

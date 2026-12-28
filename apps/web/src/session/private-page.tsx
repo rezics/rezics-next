@@ -2,7 +2,7 @@ import { useLocation } from '@tanstack/react-router';
 import type { ComponentProps } from 'react';
 import { getLocale } from '../paraglide/runtime.js';
 import { SessionRecoveryPage } from './recovery';
-import { sessionRecoverySignInHref } from './unavailable';
+import { sessionRecoveryLinks } from './return-target';
 import { DependencyUnavailablePage } from '../shell/dependency-recovery/page';
 import { isSessionUnavailableError, SessionUnavailableError } from './unavailable';
 import type { SessionAccess } from './guard';
@@ -29,5 +29,5 @@ export function SessionUnavailablePrompt({
   const pathname = useLocation({ select: (location) => location.pathname });
   // Route failures own their retry policy, including withheld and delayed retries.
   if (!retryPolicy) return <SessionRecoveryPage locale={getLocale()} pathname={pathname} />;
-  return <DependencyUnavailablePage {...retryPolicy} signInHref={sessionRecoverySignInHref(pathname)} />;
+  return <DependencyUnavailablePage {...retryPolicy} signInHref={sessionRecoveryLinks(pathname).signInHref} />;
 }

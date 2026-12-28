@@ -1,5 +1,5 @@
 import { returnTarget } from '../reader/lifetime/contract';
-import { safeRecoveryReturn } from './unavailable';
+import { safeRecoveryReturn } from './recovery-return';
 
 export const settingsReturnSections: readonly string[] = [
   '#account',
@@ -17,6 +17,14 @@ export const settingsReturnSections: readonly string[] = [
 ];
 
 export const websiteRecoverySignInPath = '/auth/sign-in?resume_recovery=1';
+
+/** Retry and sign-in may recover only the same bounded pathname, without private URL operands. */
+export function sessionRecoveryLinks(pathname: string): { retryHref?: string; signInHref: string } {
+  const path = safeRecoveryReturn(pathname, 'https://rezics.invalid');
+  return path
+    ? { retryHref: path, signInHref: `/auth/sign-in?return_to=${encodeURIComponent(path)}` }
+    : { signInHref: '/auth/sign-in' };
+}
 
 // A sign-in or account switch can land in another Library. Keep the private lookup in this visit.
 export function sessionDestination(target: string) {
