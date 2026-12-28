@@ -90,6 +90,12 @@ the two selected words. An ordinary Save then used the parent’s handle.
 After a separate edit on disk, another lookup left both versions available
 in Compare.
 
+To compare two links, use **Back to file links**. In a list of 78,
+returning from the last row once showed the top of the last page while
+Enter still chose the hidden row. Back now keeps the filter and focuses
+the reviewed link in view. Check the folder, then use **Up** or **Down**
+to inspect its neighbour. **Esc** returns to the draft.
+
 A longer reference placed the heading on page three and a second search
 result on page five. Paging the raw text alone would have required guessing
 where to look. Search the entire chosen copy, then show the matching page.

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowLeft, ChevronRight, FolderOpen } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 import { fileLinks, type FileLink } from './file-links.ts';
 import { useManuscriptList } from './manuscript-list.ts';
 import type { PreviewPosition } from './manuscript-navigation.ts';
@@ -168,9 +169,12 @@ export default function FileLinksDialog({
     pageSize,
     onEnter: () => setCurrent(matches[active]),
   });
-  useLayoutEffect(() => {
-    if (!current) search.current?.focus();
-  }, [current]);
+
+  function backToLinks() {
+    // The same page and filter survive review, but the list itself remounts.
+    flushSync(() => setCurrent(undefined));
+    move(active);
+  }
 
   return (
     <Dialog
@@ -196,7 +200,7 @@ export default function FileLinksDialog({
               size="icon-sm"
               className="ui-touch-target"
               aria-label="Back to file links"
-              onClick={() => setCurrent(undefined)}
+              onClick={backToLinks}
             >
               <ArrowLeft aria-hidden />
             </Button>
@@ -238,11 +242,14 @@ export default function FileLinksDialog({
                     <li key={index}>
                       <Button
                         variant="ghost"
-                        className="ui-control grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2 rounded-lg px-3 py-2 text-start font-normal whitespace-normal aria-current:bg-muted"
+                        className="ui-control grid w-full grid-cols-[minmax(0,1fr)_auto] gap-x-2 rounded-lg px-3 py-2 text-start font-normal whitespace-normal ring-inset focus:border-ring aria-current:bg-muted"
                         aria-current={active === index || undefined}
                         tabIndex={active === index ? 0 : -1}
                         onFocus={() => setActive(index)}
-                        onClick={() => setCurrent(link)}
+                        onClick={() => {
+                          setActive(index);
+                          setCurrent(link);
+                        }}
                       >
                         <span className="min-w-0 wrap-anywhere">
                           <bdi className="block font-semibold">{link.label}</bdi>
