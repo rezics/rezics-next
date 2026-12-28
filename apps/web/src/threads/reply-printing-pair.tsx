@@ -3,6 +3,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { Fragment, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import { normalizeBookIsbn } from '../books/catalogue/isbn-intake';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { subjectHref } from '../subject/subject-href';
@@ -26,6 +27,7 @@ function sameReading(a: ReplyEdition, b: ReplyEdition) {
 
 export function ReplyPrintingPair({
   first,
+  originSubject,
   second,
   reply,
   excerpt,
@@ -36,11 +38,12 @@ export function ReplyPrintingPair({
 }: {
   first: { id: string; revision: number };
   second: string;
+  originSubject: string | undefined;
   reply: ReplyEvidence;
   excerpt: string | null | undefined;
   reader: string | null;
   current: () => boolean;
-  onCheck: (subjects: string[] | null) => boolean;
+  onCheck: (subjects: string[] | null | 'retired') => boolean;
   back: () => void;
 }) {
   const locale = getLocale();
@@ -70,7 +73,10 @@ export function ReplyPrintingPair({
       }
       if (result.state !== 'ready') return show(null);
       if (!checked(result.subjects)) return;
-      if (result.edition?.id !== id || result.compared?.id !== second) return show(null);
+      if (result.edition?.id !== id || result.compared?.id !== second) {
+        checked('retired');
+        return;
+      }
       const pair: Pair = [result.edition, result.compared];
       const edit = inspection.edit;
       const changed = edit
@@ -101,9 +107,13 @@ export function ReplyPrintingPair({
     ['pages', m.reply_pair_pages()],
     ['format', m.literary_edition_compare_format()],
     ['date', m.book_overview_published()],
+    ['publisher', m.release_search_publisher()],
     ['language', m.subject_credit_language()],
   ];
   const peers = [id, second];
+  const isbn = normalizeBookIsbn(review?.pair[0].fields.isbn ?? '');
+  const sharedIsbn = !!isbn && isbn === normalizeBookIsbn(review?.pair[1].fields.isbn ?? '');
+  const sharedTitle = review && review.pair[0].title === review.pair[1].title;
   return (
     <div
       className="min-w-0 space-y-2 text-sm wrap-anywhere"
@@ -153,6 +163,11 @@ export function ReplyPrintingPair({
           </div>
           <p className="text-muted-foreground">{m.reply_pair_guidance()}</p>
           <table className="w-full table-fixed text-start">
+            {sharedTitle && (
+              <caption className="pt-2 font-medium">
+                <bdi>{review.pair[0].title}</bdi>
+              </caption>
+            )}
             <thead>
               <tr>
                 {review.pair.map((item) => (
@@ -162,7 +177,8 @@ export function ReplyPrintingPair({
                     key={item.id}
                     className="border-b px-1 py-2 text-center align-bottom font-medium sm:px-3"
                   >
-                    <bdi>{item.title}</bdi>
+                    {!sharedTitle && <bdi>{item.title}</bdi>}
+                    {item.id === originSubject && <span className="block text-xs">{m.reply_pair_origin()}</span>}
                     <span className="mt-1 flex flex-wrap justify-center gap-x-2 text-xs font-normal text-muted-foreground">
                       <bdi className="font-mono">{shortenIdentifier(item.id, peers)}</bdi>
                       {m.changes_revision({ revision: item.revision })}
@@ -173,7 +189,10 @@ export function ReplyPrintingPair({
             </thead>
             <tbody>
               {rows.map(([field, label]) => {
-                const different = review.pair[0].fields[field] !== review.pair[1].fields[field];
+                const left = review.pair[0].fields[field];
+                const right = review.pair[1].fields[field];
+                const equalIsbn = field === 'isbn' && sharedIsbn;
+                const different = left && right && left !== right && !equalIsbn;
                 return (
                   <Fragment key={field}>
                     <tr>
@@ -182,7 +201,7 @@ export function ReplyPrintingPair({
                         colSpan={2}
                         className="pt-1 text-center text-xs font-normal text-muted-foreground"
                       >
-                        {label}
+                        {equalIsbn ? m.reply_pair_shared_isbn() : label}
                       </th>
                     </tr>
                     <tr>
@@ -195,7 +214,9 @@ export function ReplyPrintingPair({
                           {item.fields[field] ? (
                             <bdi className={different ? 'font-semibold' : ''}>{item.fields[field]}</bdi>
                           ) : (
-                            <span className="text-muted-foreground">{m.subject_compare_need_unknown()}</span>
+                            <span className="text-muted-foreground">
+                              {item.fields[field] === null ? m.reply_pair_multiple() : m.subject_compare_need_unknown()}
+                            </span>
                           )}
                         </td>
                       ))}

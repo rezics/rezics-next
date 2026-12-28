@@ -9,36 +9,44 @@ import { readingDateText, timePresentation } from './time-presentation';
 /** The picker and editor use the same unambiguous, public Global facts. */
 export function editionCorrectionReading({ subject, related }: SubjectRead, locale: string) {
   if (subject.type !== 'bf:Instance' || subject.context !== PAGE_GLOBAL_CONTEXT) return null;
-  function value(property: string, datatype: string) {
+  // null means several public statements. Never reveal the presence of a withheld alternative.
+  function field(property: string, datatype: string, present: (content: unknown) => string) {
     const selected = bestRank(subject.statements[property] ?? []);
-    const fact = selected[0];
-    if (
-      selected.length !== 1 ||
-      !fact ||
-      fact.property.id !== property ||
-      fact.property.data_type !== datatype ||
-      fact.qualifiers.length ||
-      spoilerLevel(fact) > defaultReader.spoilerLevel ||
-      fact.value.type !== 'value'
-    )
-      return;
-    return fact.value.content;
+    if (!selected.length) return '';
+    for (const fact of selected) {
+      if (
+        fact.property.id !== property ||
+        fact.property.data_type !== datatype ||
+        fact.qualifiers.length ||
+        spoilerLevel(fact) > defaultReader.spoilerLevel ||
+        fact.value.type !== 'value'
+      )
+        return '';
+    }
+    if (selected.length > 1) return null;
+    const value = selected[0]!.value;
+    return value.type === 'value' ? present(value.content) : '';
   }
-
-  const format = value('wdt:P437', 'wikibase-item');
-  const date = timePresentation(value('schema:datePublished', 'time'), locale);
-  const language = value('schema:inLanguage', 'string');
-  const isbn = value('schema:isbn', 'external-id');
-  const count = quantityPresentation(value('schema:numberOfPages', 'quantity'), related, locale);
+  function label(value: unknown) {
+    return typeof value === 'string' && Object.hasOwn(related, value)
+      ? pageText(related[value]?.labels, locale).text
+      : '';
+  }
   return {
-    format:
-      typeof format === 'string' && Object.hasOwn(related, format)
-        ? pageText(related[format]?.labels, locale).text
-        : '',
-    date: date.state === 'supported' ? readingDateText(date, locale) : '',
-    language: typeof language === 'string' ? (languageName(language, locale) ?? '') : '',
-    isbn: typeof isbn === 'string' ? isbn.trim() : '',
-    pages: count?.unitLabel === '' && /^\+[1-9]\d*$/.test(count.numbers) ? count.numbers.slice(1) : '',
+    format: field('wdt:P437', 'wikibase-item', label),
+    publisher: field('schema:publisher', 'wikibase-item', label),
+    date: field('schema:datePublished', 'time', (value) => {
+      const date = timePresentation(value, locale);
+      return date.state === 'supported' ? readingDateText(date, locale) : '';
+    }),
+    language: field('schema:inLanguage', 'string', (value) =>
+      typeof value === 'string' ? (languageName(value, locale) ?? '') : '',
+    ),
+    isbn: field('schema:isbn', 'external-id', (value) => (typeof value === 'string' ? value.trim() : '')),
+    pages: field('schema:numberOfPages', 'quantity', (value) => {
+      const count = quantityPresentation(value, related, locale);
+      return count?.unitLabel === '' && /^\+[1-9]\d*$/.test(count.numbers) ? count.numbers.slice(1) : '';
+    }),
   };
 }
 
