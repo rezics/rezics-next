@@ -49,6 +49,7 @@ import {
   CATALOGUE_ACTIVATED,
   CATALOGUE_ARTIFACT,
   CATALOGUE_ACTIVATION_REQUESTED,
+  CATALOGUE_ACTIVATION_CHECKPOINTED,
 } from './events.ts';
 
 export type CatalogueArtifactKind = 'root' | 'node' | 'release' | 'declaration';
@@ -457,25 +458,20 @@ export async function runCatalogueBuildStep(pool: Pool, pin: KindCataloguePin, c
       const job = await cataloguePublisherQuery<{ recorded_transaction_id: string }>(tx, 'buildIdentity', [
         parsed.rootDigest,
       ]);
-      let advanced = false;
-      const value = await catalogueCheckpoint(
+      const { value, replayed } = await catalogueCheckpoint(
         tx,
         { root: parsed.rootDigest, phase: 'step', jobId: job.rows[0]!.recorded_transaction_id, position },
         async () => {
           if (BigInt(position) !== BigInt(build.steps))
             catalogueFail('conflict', 'Catalogue position has no retained original result');
-          advanced = true;
           return advanceCatalogueBuild(tx, parsed);
         },
       );
-      return advanced
-        ? {
-            value,
-            events: [
-              event(CATALOGUE_PROGRESS, { rootDigest: parsed.rootDigest, state: value.state, steps: value.steps }),
-            ],
-          }
-        : noEffect(value);
+      if (replayed) return noEffect(value);
+      return {
+        value,
+        events: [event(CATALOGUE_PROGRESS, { rootDigest: parsed.rootDigest, state: value.state, steps: value.steps })],
+      };
     })
   ).value;
 }
@@ -495,7 +491,7 @@ export async function runCatalogueActivationStep(
     await invocation.run(parsed.rootDigest, { maintenance: true, partition: 0, clock }, async (tx, _context, work) => {
       // Head/root order is shared with enrollment and all activation callers.
       await lockCatalogueEnrollment(tx, parsed.rootDigest, work);
-      const value = await catalogueCheckpoint(
+      const { value, replayed } = await catalogueCheckpoint(
         tx,
         { root: parsed.rootDigest, phase: 'activation-step', jobId: activationId, position },
         async () => {
@@ -505,7 +501,12 @@ export async function runCatalogueActivationStep(
             : progress;
         },
       );
-      return { value, events: [] };
+      if (replayed) return noEffect(value);
+      // Only the authenticated activation command may announce a new head or request a wakeup.
+      return {
+        value,
+        events: [event(CATALOGUE_ACTIVATION_CHECKPOINTED, { rootDigest: parsed.rootDigest, activationId, position })],
+      };
     })
   ).value;
 }
