@@ -1,6 +1,6 @@
 import type { loadAuthorUpdates } from './actions';
 import type { readAuthorUpdates } from './social';
-import { issueKey, readMarks, withMarks } from './issue-marks';
+import { compareVersion, issueKey, readMarks, withMarks, type ReadMark } from './issue-marks';
 import { readStars, savedReferences } from './issue-stars';
 import type { Issue } from './next-issue';
 import { positionKey } from './position-key';
@@ -10,14 +10,14 @@ type Read = (
   selection: Parameters<typeof readAuthorUpdates>[3],
 ) => ReturnType<typeof loadAuthorUpdates>;
 type Row = Issue & { accountId: string; key: string };
-export type QueueRow = Row & { read: boolean; starred: boolean };
-export type QueueFilter = 'all' | 'unread' | 'read' | 'starred';
+export type QueueRow = Row & { mark: ReadMark; starred: boolean };
+export type QueueFilter = 'all' | 'unread' | 'read' | 'changed' | 'starred';
 type Point = { cursor: string | null; after?: string; recent: string[] };
 type Start = Point | 'unavailable' | null;
 type Source = {
   accountId: string;
   start: Start;
-  items: (Row & { read: boolean })[];
+  items: (Row & { mark: ReadMark })[];
   next: Point | null;
   budget: number;
   through: number;
@@ -69,13 +69,14 @@ export function issueQueue(
             accountId,
             key: issueKey(reader, accountId, item.threadId),
           }));
-        const flags = await readMarks(
+        const marks = await readMarks(
           db,
           rows.map((row) => row.key),
         );
         writer.items = rows.flatMap((row, index) => {
-          const read = flags[index]!;
-          return filter === 'all' || read === (filter === 'read') ? [{ ...row, read }] : [];
+          const item = { ...row, mark: marks[index] };
+          if (filter === 'changed') return compareVersion(item) === 'changed' ? [item] : [];
+          return filter === 'all' || (item.mark !== undefined) === (filter === 'read') ? [item] : [];
         });
         if (writer.items.length) break;
         writer.start = writer.next;
@@ -163,12 +164,12 @@ async function starredIssues(reader: string, authors: string[], cursor: string |
     }
     for (let i = 0; i < sources.length; i += 2) await Promise.all(sources.slice(i, i + 2).map(resolve));
     const rows = items.flatMap((ref) => found.get(ref.key) ?? []).filter((row) => row.matches);
-    const flags = await readMarks(
+    const marks = await readMarks(
       db,
       rows.map((row) => row.key),
     );
     return {
-      rows: rows.map((row, i) => ({ ...row, read: flags[i]!, starred: true })),
+      rows: rows.map((row, i) => ({ ...row, mark: marks[i], starred: true })),
       unavailable: [...unavailable],
       next,
     };

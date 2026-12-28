@@ -20,6 +20,7 @@ export function matchTitle(phrase: string) {
 type Props = {
   ids: string[];
   authorName: (id: string) => string;
+  reviewing: boolean;
   applied: IssueQuery | undefined;
   submit: (query: IssueQuery) => void;
   leave: () => void;
@@ -27,9 +28,10 @@ type Props = {
 
 const empty: IssueQuery = { phrase: '', author: '', titleWords: false };
 
-export function IssueFind({ ids, authorName, applied, submit, leave }: Props) {
+export function IssueFind({ ids, authorName, applied, reviewing, submit, leave }: Props) {
   const [draft, edit] = useState(applied ?? empty);
-  const [options, expand] = useState(false);
+  const [expanded, expand] = useState<boolean>();
+  const options = expanded ?? (reviewing && !applied);
   const label = draft.titleWords ? m.feeds_issuefind_words() : m.feeds_queue_find();
   return (
     <>
@@ -40,8 +42,8 @@ export function IssueFind({ ids, authorName, applied, submit, leave }: Props) {
         onSubmit={(event) => {
           event.preventDefault();
           const phrase = draft.phrase.trim().replace(/\s+/gu, ' ');
-          if (!phrase) return;
-          const next = { ...draft, phrase };
+          if (!phrase && !draft.author) return;
+          const next = { ...draft, phrase, titleWords: !!phrase && draft.titleWords };
           edit(next);
           expand(false);
           submit(next);
@@ -73,7 +75,12 @@ export function IssueFind({ ids, authorName, applied, submit, leave }: Props) {
           >
             <SlidersHorizontal aria-hidden />
           </Button>
-          <Button type="submit" variant="outline" className="ui-control" disabled={!draft.phrase.trim()}>
+          <Button
+            type="submit"
+            variant="outline"
+            className="ui-control"
+            disabled={!draft.phrase.trim() && !draft.author}
+          >
             <Search aria-hidden />
             {m.search_submit()}
           </Button>
@@ -109,7 +116,7 @@ export function IssueFind({ ids, authorName, applied, submit, leave }: Props) {
             variant="ghost"
             onClick={() => {
               edit(empty);
-              expand(false);
+              expand(undefined);
               leave();
             }}
           >
@@ -117,9 +124,11 @@ export function IssueFind({ ids, authorName, applied, submit, leave }: Props) {
             {m.feeds_queue_return()}
           </Button>
           <span className="min-w-0 flex-1 basis-40 wrap-anywhere">
-            {applied.author
-              ? m.feeds_issuefind_scope({ phrase: applied.phrase, author: authorName(applied.author) })
-              : m.feeds_queue_scope({ phrase: applied.phrase })}
+            {!applied.phrase
+              ? authorName(applied.author)
+              : applied.author
+                ? m.feeds_issuefind_scope({ phrase: applied.phrase, author: authorName(applied.author) })
+                : m.feeds_queue_scope({ phrase: applied.phrase })}
             {applied.titleWords && <> · {m.feeds_issuefind_words()}</>}
           </span>
         </div>

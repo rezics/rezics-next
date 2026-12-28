@@ -1,3 +1,4 @@
+import { isPublicationScopeId } from '../threads/publication-scope';
 import { positionKey } from './position-key';
 
 const store = 'read';
@@ -34,11 +35,26 @@ export async function withMarks<T>(use: (db: IDBDatabase) => Promise<T>) {
   }
 }
 
+// true means read without a known version. Never infer one from a later visit.
+export type ReadMark = string | true | undefined;
+type Opening = { key: string; revisionId: string };
+
+export function versionMark({ key, revisionId }: Opening) {
+  return isPublicationScopeId(revisionId) ? positionKey(JSON.stringify([key, revisionId])) : true;
+}
+
+export function compareVersion(item: Opening & { mark: ReadMark }) {
+  if (item.mark === undefined) return;
+  const version = versionMark(item);
+  if (version === true || item.mark === true) return 'unknown';
+  return version === item.mark ? 'same' : 'changed';
+}
+
 export async function readMarks(db: IDBDatabase, keys: string[]) {
   const flags = await lookupMarks(db, keys, (rows, key) => rows.get(key));
-  return flags.map((flag) => {
-    if (flag !== undefined && flag !== true) throw new MarksUnavailable();
-    return flag === true;
+  return flags.map((flag: unknown): ReadMark => {
+    if (flag === undefined || flag === true || (typeof flag === 'string' && /^[a-f0-9]{64}$/u.test(flag))) return flag;
+    throw new MarksUnavailable();
   });
 }
 
@@ -58,13 +74,25 @@ export function writeMarks(current: () => boolean, edit: (rows: IDBObjectStore) 
   }).catch(() => false);
 }
 
-export function setIssuesRead(keys: string[], read: boolean, current: () => boolean) {
-  return writeMarks(current, (rows) => {
-    for (const key of keys) {
-      if (read) rows.put(true, key);
-      else rows.delete(key);
+// Compare and replace inside one transaction. A conflicting tab cancels the
+// whole selection, including writes already queued for earlier rows.
+export async function setIssuesRead(items: (Opening & { mark: ReadMark })[], read: boolean, current: () => boolean) {
+  let conflict = false;
+  const ok = await writeMarks(current, (rows) => {
+    for (const item of items) {
+      const prior = rows.get(item.key);
+      prior.onsuccess = () => {
+        if (!current()) return rows.transaction.abort();
+        if (prior.result !== item.mark) {
+          conflict = true;
+          return rows.transaction.abort();
+        }
+        if (read) rows.put(versionMark(item), item.key);
+        else rows.delete(item.key);
+      };
     }
   });
+  return conflict ? ('conflict' as const) : ok;
 }
 
 export function lookupMarks<T>(

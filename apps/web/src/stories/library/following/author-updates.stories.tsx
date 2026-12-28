@@ -182,7 +182,7 @@ function prepare(
   inbox = false,
   queue = false,
   long = false,
-  search: boolean | 'headlines' | 'passages' | 'correction' = false,
+  search: boolean | 'headlines' | 'passages' | 'correction' | 'morning' | 'moved' = false,
 ) {
   const harbour = search ? logs.map((row, i) => (i === 1 ? { ...row, title: rows[3]!.title } : row)) : logs;
   const reports = Array.from({ length: search === 'passages' ? 4 : search ? 18 : long ? 200 : 0 }, (_, i) => {
@@ -209,6 +209,19 @@ function prepare(
       },
     };
   });
+  // Visit the two stories in the same browser. Only the opening revision changes.
+  if (search === 'morning' || search === 'moved') {
+    const ferry = reports[0]!;
+    ferry.title = 'River notes · Morning ferry';
+    ferry.firstPost.body = fromPlainText('The morning ferry leaves from the west dock at eight.', 'blocks');
+    if (search === 'moved') {
+      ferry.firstPost.revisionId = id(900);
+      ferry.firstPost.body = fromPlainText(
+        'Correction. The morning ferry now leaves from the east pier at eight.',
+        'blocks',
+      );
+    }
+  }
   // A writer used the same subject line twice on one day. Only one letter was saved for class.
   const riverLetters =
     search === 'headlines'
@@ -415,6 +428,28 @@ export const LandingCorrection: StoryObj<typeof meta> = {
       accountId={owner}
       path="/feeds"
       prepareFixture={() => prepare(false, false, true, false, 'correction')}
+    />
+  ),
+};
+
+export const MorningFerry: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={owner}
+      path="/feeds"
+      prepareFixture={() => prepare(false, false, true, false, 'morning')}
+    />
+  ),
+};
+
+export const MovedFerry: StoryObj<typeof meta> = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={owner}
+      path="/feeds"
+      prepareFixture={() => prepare(false, false, true, false, 'moved')}
     />
   ),
 };

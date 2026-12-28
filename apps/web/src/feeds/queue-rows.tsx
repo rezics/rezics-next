@@ -8,15 +8,15 @@ import { getLocale } from '../paraglide/runtime.js';
 import { useReaderCurrentOrigin } from '../session/reader';
 import { IssueContext, usePassageStep } from './issue-context';
 import type { IssueQuery } from './issue-find';
-import { setIssuesRead } from './issue-marks';
+import { compareVersion, setIssuesRead, versionMark } from './issue-marks';
 import type { PassagePlace } from './issue-passage';
-import type { QueueRow } from './issue-queue';
+import type { QueueFilter, QueueRow } from './issue-queue';
 import { IssueStar } from './issue-star';
 import { setIssueStar } from './issue-stars';
 import { operations, Retry } from './update-read';
 
 type Props = {
-  review: boolean;
+  filter: QueueFilter;
   search: IssueQuery | undefined;
   rememberPlace: (place: PassagePlace) => void;
   retryPage: () => void;
@@ -25,13 +25,13 @@ type Props = {
   open: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 };
 
-export function QueueRows({ rows, handles, open, review, search, rememberPlace, retryPage }: Props) {
+export function QueueRows({ rows, handles, open, filter, search, rememberPlace, retryPage }: Props) {
   const origin = useReaderCurrentOrigin('queue-page', operations);
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
   const [items, setItems] = useState(rows);
   const [selected, select] = useState<string[]>();
   const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState<string>();
+  const [failed, setFailed] = useState<{ key: string; conflict: boolean }>();
   const list = useRef<HTMLOListElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const focus = useRef<'start' | 'cancel' | 'done'>(null);
@@ -46,7 +46,7 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
     (item) => item.threadId,
     (item) => [item.title, handles.get(item.accountId), date.format(new Date(item.at))],
   );
-  const unread = items.filter((item) => !item.read);
+  const unread = items.filter((item) => item.mark === undefined);
 
   useLayoutEffect(() => {
     const intent = focus.current;
@@ -58,23 +58,33 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
   }, [selected]);
 
   const current = () => origin.current(0);
-  async function apply(keys: string[], change: { read: boolean } | { starred: boolean; item: QueueRow }) {
+  async function apply(
+    keys: string[],
+    change: { read: boolean; acknowledge?: HTMLButtonElement } | { starred: boolean; item: QueueRow },
+  ) {
     if (!keys.length || pending || !current() || !origin.subject) return;
     setSaving(true);
     const ok =
       'read' in change
-        ? await setIssuesRead(keys, change.read, current)
+        ? await setIssuesRead(
+            items.filter((item) => keys.includes(item.key)),
+            change.read,
+            current,
+          )
         : await setIssueStar(origin.subject, change.item.accountId, change.item.threadId, change.starred, current);
     if (!current()) return;
     setSaving(false);
-    setFailed(ok ? undefined : keys[0]);
-    if (!ok) return;
+    setFailed(ok === true ? undefined : { key: keys[0]!, conflict: ok === 'conflict' });
+    if (ok !== true) return;
+    if ('read' in change && change.acknowledge === document.activeElement) {
+      change.acknowledge.closest('li')?.querySelector('a')?.focus({ preventScroll: true });
+    }
     setItems(
       items.map((item) =>
         !keys.includes(item.key)
           ? item
           : 'read' in change
-            ? { ...item, read: change.read }
+            ? { ...item, mark: change.read ? versionMark(item) : undefined }
             : { ...item, starred: change.starred },
       ),
     );
@@ -84,6 +94,14 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
     }
   }
 
+  const failure = failed?.conflict ? (
+    <Retry retry={retryPage} message={m.feeds_changedissue_conflict()} />
+  ) : (
+    <p role="alert" className="text-sm">
+      {m.feeds_queue_save_error()}
+    </p>
+  );
+
   return (
     <>
       {step.failed && (
@@ -91,7 +109,7 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
           <Retry retry={retryPage} message={m.feeds_passage_unavailable()} />
         </div>
       )}
-      {review && unread.length > 1 && (
+      {filter === 'unread' && unread.length > 1 && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <Button
             ref={trigger}
@@ -113,7 +131,11 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
       )}
       <ol className="divide-y border-y" ref={list}>
         {items.map((item) => {
-          const action = item.read ? m.feeds_queue_mark_unread() : m.feeds_queue_mark_read();
+          const read = item.mark !== undefined;
+          const version = compareVersion(item);
+          const changed = version === 'changed';
+          const unknown = version === 'unknown';
+          const action = read ? m.feeds_queue_mark_unread() : m.feeds_queue_mark_read();
           const ties = peers.get(item.threadId);
           const reference = ties && shortenIdentifier(item.threadId, ties);
           const label = [item.title, handles.get(item.accountId), date.format(new Date(item.at)), reference]
@@ -140,14 +162,14 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
                 <label className="flex min-h-11 items-center gap-3">
                   <Checkbox
                     checked={selected.includes(item.key)}
-                    disabled={pending || item.read}
+                    disabled={pending || read}
                     onCheckedChange={(checked) =>
                       select(checked ? [...selected, item.key] : selected.filter((key) => key !== item.key))
                     }
                   />
                   <span className="grid min-w-0 flex-1 gap-1">{title}</span>
                   {item.starred && <Star className="size-4" fill="currentColor" aria-label={m.feeds_queue_starred()} />}
-                  {item.read && <span className="text-sm">{m.feeds_queue_read()}</span>}
+                  {read && <span className="text-sm">{m.feeds_queue_read()}</span>}
                 </label>
               ) : (
                 <div className="flex min-w-0 items-center gap-1">
@@ -175,9 +197,9 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
                     focusableWhenDisabled
                     aria-label={action + ' · ' + label}
                     title={action}
-                    onClick={() => void apply([item.key], { read: !item.read })}
+                    onClick={() => void apply([item.key], { read: !read })}
                   >
-                    {item.read ? (
+                    {read ? (
                       <Undo2 className="hidden sm:block" aria-hidden />
                     ) : (
                       <Check className="hidden sm:block" aria-hidden />
@@ -186,7 +208,7 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
                   </Button>
                 </div>
               )}
-              {search && (
+              {(search?.phrase || filter === 'changed') && (
                 <IssueContext
                   item={item}
                   label={label}
@@ -196,22 +218,39 @@ export function QueueRows({ rows, handles, open, review, search, rememberPlace, 
                   move={(position) => step.move(item, position)}
                 />
               )}
-              {!selected && failed === item.key && (
-                <p role="alert" className="text-sm">
-                  {m.feeds_queue_save_error()}
-                </p>
+              {!selected && (changed || unknown || (read && filter === 'changed')) && (
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span role="status">
+                    {changed
+                      ? m.feeds_changedissue_badge()
+                      : unknown
+                        ? m.feeds_changedissue_unknown()
+                        : m.feeds_changedissue_done()}
+                  </span>
+                  {(changed || (unknown && versionMark(item) !== true)) && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      className="ui-control max-w-full whitespace-normal"
+                      disabled={pending}
+                      focusableWhenDisabled
+                      aria-label={m.feeds_changedissue_ack() + ' · ' + label}
+                      onClick={(event) => void apply([item.key], { read: true, acknowledge: event.currentTarget })}
+                    >
+                      <Check aria-hidden />
+                      {m.feeds_changedissue_ack()}
+                    </Button>
+                  )}
+                </div>
               )}
+              {!selected && failed?.key === item.key && failure}
             </li>
           );
         })}
       </ol>
       {selected && (
         <div className="my-3 flex flex-wrap items-center justify-end gap-2">
-          {failed && (
-            <p role="alert" className="text-sm">
-              {m.feeds_queue_save_error()}
-            </p>
-          )}
+          {failed && failure}
           <Button variant="outline" className="ui-control" disabled={pending} onClick={() => trigger.current?.click()}>
             {m.action_cancel()}
           </Button>
