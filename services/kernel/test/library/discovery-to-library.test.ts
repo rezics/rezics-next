@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
 import { discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
-import { observeComposedWarmup } from '../search/support/composed-page-cost.ts';
 import { createReleasedLibraryPopulation } from './support/released-library-population.ts';
 
 function status(response: HttpResponse, expected: number, step: string) {
@@ -29,9 +28,27 @@ test('a Book chosen from a search continuation keeps its exact identity through 
     ].sort((a, b) => a.id.localeCompare(b.id));
     const namesake = twins[0]!;
     const book = twins[1]!;
+    await world.base.catchUp([otherAuthor, author, namesake, book]);
+
+    // Start the edit clock only on an active, unfenced generation with no pending Subject homes.
+    const native = world.base.search!;
+    for (;;) {
+      const {
+        rows: [job],
+      } = await world.base.inspect<{ phase: string; home: number; fenced: boolean }>(
+        `SELECT phase,home,fence IS NOT NULL AS fenced FROM search.generation_publication
+         WHERE partition_no=0 AND prefix=$1 AND family='subjects' ORDER BY generation DESC LIMIT 1`,
+        [native.indexPrefix],
+      );
+      const behind = job?.phase === 'active' && !job.fenced ? (await native.freshness()).behind : null;
+      if (Date.now() >= coldPublicationDeadline)
+        throw new Error(`Initial Subject publication did not settle: ${JSON.stringify({ job, behind })}`);
+      if (behind === 0) break;
+      await Bun.sleep(250);
+    }
+    const editStarted = performance.now();
     const otherCredit = await world.base.adopt(namesake, discoveryStatement('schema:author', otherAuthor.id));
     const credit = await world.base.adopt(book, discoveryStatement('schema:author', author.id));
-    await world.base.catchUp([otherAuthor, author, namesake, book]);
     const query = {
       text: marker,
       filter: { type: { in: ['schema:Book'] } },
@@ -65,85 +82,26 @@ test('a Book chosen from a search continuation keeps its exact identity through 
     });
 
     // Title visibility can precede relation readiness. Keep both results in range if the predicate is ignored.
-    const filter = { and: [query.filter, { statement: { property: 'schema:author', in: [author.id] } }] };
     const findByAuthor = () =>
-      observeComposedWarmup(() =>
-        world.request('anonymous', 'POST', '/v1/subjects:search', { ...query, filter, limit: 2 }),
-      );
-    type Observed = Awaited<ReturnType<typeof findByAuthor>>;
-    const stages = ({ stages }: Observed) =>
-      stages.map(({ stage, status, reason, sourceReason, coverage, refusal, repair }) => ({
-        stage, status, reason, sourceReason, coverage, refusal, repair: !!repair,
-      }));
-    const history = new Map<string, { count: number; first: number; last: number }>();
-    const sample = (attempt: Observed, retry: number) => {
-      const key = JSON.stringify(stages(attempt));
-      const seen = history.get(key) ?? { count: 0, first: retry, last: retry };
-      history.set(key, { ...seen, count: seen.count + 1, last: retry });
-    };
-    const repairProgress = async (attempt: Observed) => {
-      const job = attempt.stages.find(({ job }) => job !== undefined)?.job;
-      try {
-        const { rows } = await world.base.inspect(
-          `SELECT p.revision::text AS revision, p.lease_until>0 AS leased, w.status AS workflow
-           FROM search.public_preparation p
-           LEFT JOIN dbos.workflow_status w
-             ON w.workflow_uuid=format('search.publicPreparation:%s:%s:repair',p.id,p.revision)
-           WHERE p.partition_no=0 AND p.prefix=$1 AND p.kind='repair'
-             AND ($2::text IS NULL OR p.locator#>>'{job,job}'=$2)
-           ORDER BY p.due_at,p.id LIMIT 4`,
-          [world.base.search!.indexPrefix, job ?? null],
-        );
-        return { scoped: job !== undefined, rows };
-      } catch {
-        return { inspection: 'unavailable' };
-      }
-    };
-    let attempt = await findByAuthor();
-    let response = attempt.value;
+      world.request('anonymous', 'POST', '/v1/subjects:search', {
+        ...query,
+        filter: { and: [query.filter, { statement: { property: 'schema:author', in: [author.id] } }] },
+        limit: 2,
+      });
+    let response = await findByAuthor();
     let retries = 0;
-    sample(attempt, retries);
-    const initial = response.status === 503 ? await repairProgress(attempt) : undefined;
     while (response.status === 503 && response.body.code === 'index_not_ready' && response.body.retryable === true) {
       expect(response.headers.get('retry-after')).toBe('1');
-      if (Date.now() + 1_000 >= coldPublicationDeadline) break;
+      if (performance.now() + 1_000 >= editStarted + 60_000) break;
       await Bun.sleep(1_000);
-      if (Date.now() >= coldPublicationDeadline) break;
+      if (performance.now() >= editStarted + 60_000) break;
       retries++;
-      attempt = await findByAuthor();
-      response = attempt.value;
-      sample(attempt, retries);
+      response = await findByAuthor();
     }
-    console.info('Book author filter readiness retries', retries);
-    console.info('Book author stages', JSON.stringify(
-      [...history].map(([key, counts]) => ({ stages: JSON.parse(key), ...counts })),
-    ));
-    if (response.status === 503 && response.body.code === 'index_not_ready') {
-      try {
-        const final = await repairProgress(attempt);
-        const worker = await world.base.search!.workerStats();
-        console.info('Book author progress', JSON.stringify({
-          initial, final, adopt: [otherCredit.adoptionHead > 0, credit.adoptionHead > 0],
-          started: [worker.startedServices.semantic, worker.startedServices.search],
-          registrations: [worker.registrationCounts.semantic, worker.registrationCounts.search],
-          defaultModules: worker.defaultModules.join() === worker.registeredModules.join(),
-          starters: worker.searchStarterInvocations, stopped: worker.stopped,
-        }));
-        const comparison = await observeComposedWarmup(() =>
-          world.request('anonymous', 'POST', '/v1/subjects:search', {
-            text: marker, filter, descriptions: true, limit: 20,
-          }),
-        );
-        const rows = comparison.value.body.subjects;
-        console.info('Book author default comparison', JSON.stringify({
-          status: comparison.value.status, stages: stages(comparison),
-          exact: Array.isArray(rows) && rows.length === 1 && rows[0]?.id === book.id,
-        }));
-      } catch {
-        console.info('Book author diagnostic unavailable');
-      }
-    }
+    const editElapsed = performance.now() - editStarted;
+    console.info('Book author filter readiness', { retries, editElapsed });
     const byAuthor = status(response, 200, 'Find the same Book by title and author');
+    expect(editElapsed).toBeLessThanOrEqual(60_000);
     expect(byAuthor.subjects).toHaveLength(1);
     expect(byAuthor.subjects).toMatchObject([
       { id: selected.base.url.id, base: { url: { id: book.id }, title: { value: title, language: 'en' } } },
