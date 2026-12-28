@@ -355,6 +355,17 @@ export function useStudyCards({
   const date = (time: number) => new Date(time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const conflict = storage === 'conflict';
   const label = m.study_title({}, options);
+  const selection = practice?.selection;
+  const selectedSet = selection?.setName && deck?.sets?.find((set) => set.name === selection.setName);
+  const members = selectedSet && new Set(selectedSet.keys);
+  const roundName =
+    selectedSet &&
+    members &&
+    selection &&
+    members.size === selection.keys.length &&
+    selection.keys.every((key) => members.has(key))
+      ? selectedSet.name
+      : undefined;
   const logButton = !practice && mode === 'review' && (
     <Button
       variant="ghost"
@@ -428,7 +439,14 @@ export function useStudyCards({
             }}
           >
             {managing ? null : practice && !draft && mode === 'review' ? (
-              <PracticeHeading choose={choose} practice={practice} busy={busy} move={move} />
+              <>
+                {roundName && (
+                  <h3 className="text-base font-semibold" dir="auto">
+                    {roundName}
+                  </h3>
+                )}
+                <PracticeHeading choose={choose} practice={practice} busy={busy} move={move} />
+              </>
             ) : held.size && !draft && mode === 'review' ? (
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span role="status" className="font-medium tabular-nums">
@@ -479,7 +497,7 @@ export function useStudyCards({
                 held={held}
                 sets={deck.sets ?? []}
                 save={saveSet}
-                initial={practice?.selection?.keys}
+                initial={practice?.selection}
                 locale={locale}
                 now={now}
                 busy={busy || conflict}
