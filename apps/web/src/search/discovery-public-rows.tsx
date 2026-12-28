@@ -4,7 +4,7 @@ import { detailHref } from '../templates/address';
 import { languageName } from '../subject/language';
 import { ReviewContextDetails } from './review-context-details';
 import { RecordedRating, ReviewedSubjectLink } from '../threads/review-attribution';
-import { STANDARD_QUESTION_ID } from '../threads/review-vote';
+import { QUESTION as STANDARD_QUESTION_ID } from '../ratings/question-ids';
 import { localizedLabel } from './results';
 import { RealmEntryAvatar } from './realm-entry/presentation';
 import { ContentItem } from '@rezics/ui/content-item';
