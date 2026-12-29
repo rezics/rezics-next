@@ -1,7 +1,6 @@
-import { VIDEO_MAX_DURATION_MS, type VideoReference } from '@rezics/definitions/video';
-
+import type { VideoReference } from '@rezics/definitions/video';
 import { isVideoReference } from '@rezics/document/snapshot';
-export { videoTime } from '@rezics/document/snapshot';
+export { isVideoReference as validReference, videoTime } from '@rezics/document/snapshot';
 
 const id = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 
@@ -34,14 +33,6 @@ export function videoHref(baseHref: string, reference: VideoReference, sourceId?
   return baseHref.split('#', 1)[0] + (parameters.size ? '#video?' + parameters : '');
 }
 
-export function validReference(reference: VideoReference) {
-  return (
-    isVideoReference(reference) &&
-    (reference.startMs ?? 0) < VIDEO_MAX_DURATION_MS &&
-    (reference.endMs ?? 0) <= VIDEO_MAX_DURATION_MS
-  );
-}
-
 /** A broken time link is not permission to follow a newer edit. Keep source selection out of the wire reference. */
 export function readVideoLink(
   subjectId: string,
@@ -58,9 +49,9 @@ export function readVideoLink(
     if (query.getAll(key).length !== 1) return null;
     if (key === 'sourceId' && id.test(value)) continue;
     if (key === 'timelineId' || key === 'packageRevisionId') reference[key] = value;
-    else if ((key === 'startMs' || key === 'endMs') && /^(0|[1-9]\d{0,7})$/u.test(value))
+    else if ((key === 'startMs' || key === 'endMs') && /^(0|[1-9]\d{0,15})$/u.test(value))
       reference[key] = Number(value);
     else return null;
   }
-  return validReference(reference) ? { reference, ...(sourceId && { sourceId }) } : null;
+  return isVideoReference(reference) ? { reference, ...(sourceId && { sourceId }) } : null;
 }
