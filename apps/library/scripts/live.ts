@@ -4,10 +4,14 @@ import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import react from '@vitejs/plugin-react';
-import { createServer, type Plugin } from 'vite';
+import { createServer, normalizePath, type Plugin } from 'vite';
 
 /** Serve source modules only to the matching local debug host. The window keeps its ordinary app origin. */
 export async function serveLibrary(probes: Plugin[] = []) {
+  // Linked checkouts can live below .temp/worktrees. Deny scratch inside this checkout.
+  const workspace = resolve(import.meta.dirname, '../../..');
+  const rootPattern = normalizePath(workspace).replace(/[*?{}[\]()!+@]/g, '\\$&');
+  const scratch = rootPattern + '/**/.temp/**';
   const port = randomInt(32000, 49000);
   const host = '127.0.0.1';
   const challenge = randomBytes(24).toString('hex');
@@ -25,8 +29,12 @@ export async function serveLibrary(probes: Plugin[] = []) {
       cors: false,
       open: false,
       ws: { protocol: 'ws', host, clientPort: port },
-      fs: { strict: true, deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.temp/**', '**/.vault/**'] },
-      watch: { ignored: ['**/.temp/**'] },
+      fs: {
+        strict: true,
+        allow: [workspace],
+        deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', scratch, '**/.vault/**'],
+      },
+      watch: { ignored: [scratch] },
     },
     plugins: [
       ...probes,
