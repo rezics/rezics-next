@@ -3,7 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useRef, useState, type MouseEvent } from 'react';
 import { browserObservation, type BrowserObservationSnapshot } from '../reader/lifetime/index';
 
-type Row = { id: string; index: number };
+type Row = { id: string; index: number; filter?: string };
 type Visit = { key: string; href: string; offset?: number; pages: string[]; row: Row };
 
 // Never serialize a private list cursor or selected record into the source address.
