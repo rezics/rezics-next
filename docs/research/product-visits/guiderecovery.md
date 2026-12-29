@@ -17,7 +17,7 @@ result. It does not establish what Steam shows when a page fails.
 The REZICS [panel](../../../apps/overlay/ui/main.tsx) sends a destination ID.
 The [Windows host](../../../apps/overlay/src/windows.rs) checks the opening,
 window and session, sends the permitted choice and hides the panel. The
-[Launcher bridge](../../../apps/launcher/src/main/overlay-bridge.ts) requires
+[Launcher bridge](../../../apps/library/src/main/overlay-bridge.ts) requires
 the current attachment and a listed destination. [Launcher core](../../../packages/launcher-core/src/index.ts)
 resolves the link and checks the session again. Either resolution or the
 [Electron handoff](https://www.electronjs.org/docs/latest/api/shell#shellopenexternalurl-options)
@@ -36,7 +36,7 @@ system error. These observations come from public documentation and source.
 
 ## Try two requests for the same game
 
-In Launcher's [Overlay Link Recovery example](../../../apps/launcher/src/renderer/library/shelf/installed-games.stories.tsx),
+In Launcher's [Overlay Link Recovery example](../../../apps/library/src/renderer/library/shelf/installed-games.stories.tsx),
 Harbor Pilot is running and Atlas failed to open. In a compact preview choose
 **Show active game**. Choose **Open Atlas · r8**. The example withdraws that
 link. Pressing Enter again should leave the remaining choices alone. Tab to
@@ -45,7 +45,7 @@ stays available.
 
 In a separate synthetic visit, a second guide request succeeded before the
 first was rejected. Matching the game and destination alone would have
-shown a false warning. [Launcher](../../../apps/launcher/src/main/session-links.ts)
+shown a false warning. [Launcher](../../../apps/library/src/main/session-links.ts)
 keeps one attempt in memory shared by both entry points. A new choice clears
 the warning. Losing the tracked process also retires the attempt, even when
 the same session awaits manual confirmation. A renderer can read the current

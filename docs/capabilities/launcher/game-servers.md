@@ -52,5 +52,5 @@ launches. Addresses accept a hostname, IPv4 or bracketed IPv6 with an optional p
 move the same address and installation to the top of Recent. A failed start leaves history unchanged.
 A history write error after startup is reported separately so the player can keep playing.
 
-Refresh local servers after editing from a different client. [Host commands](../../../apps/launcher/games.md#multiplayer-servers)
+Refresh local servers after editing from a different client. [Host commands](../../../apps/library/games.md#multiplayer-servers)
 use the same profile and revision checks. [Capability evidence](../../areas/launcher.capabilities.md#desktop-jobs)

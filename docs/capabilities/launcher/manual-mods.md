@@ -43,7 +43,7 @@ profile. Starting the same collection after removal requires collecting the file
 
 ## Headless host
 
-With the desktop closed, the [headless host](../../../apps/launcher/host.md)
+With the desktop closed, the [headless host](../../../apps/library/host.md)
 can use the same collections. It never opens a link. Start from a [Thunderstore share](thunderstore.md#receive-a-shared-profile) or
 [portable game profile](game-profiles.md#reconstruct-mods). Keep the returned `job` and use
 the same Launcher data directory for the remaining commands. The examples below use
@@ -55,7 +55,7 @@ a returned ID to see each requested source ID, digest, optional size, filename a
 
 ```sh
 echo '{"action":"status","job":"JOB"}' |
-  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/manual-mods.ts
+  bun apps/library/scripts/host.ts --data-dir .temp/player run examples/launcher/manual-mods.ts
 ```
 
 - `missing` means the host still needs a file. Check the source ID and version. Open the
@@ -71,7 +71,7 @@ Repeat the status command to verify the retained copies.
 
 ```sh
 echo '{"action":"provide","job":"JOB","id":"Example-Team-Compass-1.2.0","file":"/home/player/Downloads/Compass.zip"}' |
-  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/manual-mods.ts
+  bun apps/library/scripts/host.ts --data-dir .temp/player run examples/launcher/manual-mods.ts
 ```
 
 ### Export from the command line
@@ -91,7 +91,7 @@ save a request like this, replacing the placeholders.
 ```
 
 ```sh
-bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/manual-mods.ts \
+bun apps/library/scripts/host.ts --data-dir .temp/player run examples/launcher/manual-mods.ts \
   < .temp/export-mod.json
 ```
 
@@ -100,7 +100,7 @@ Review the ID, digest, size and destination. Set `REZICS_MOD_EXPORT_REVISION` to
 
 ```sh
 REZICS_MOD_EXPORT_REVISION='<reviewed revision>' \
-  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/manual-mods.ts \
+  bun apps/library/scripts/host.ts --data-dir .temp/player run examples/launcher/manual-mods.ts \
   < .temp/export-mod.json
 ```
 

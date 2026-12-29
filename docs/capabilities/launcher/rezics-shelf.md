@@ -56,7 +56,7 @@ Subject has its own button. **Request next page** keeps the account and uses its
 
 **Use browser only** opens the Web Library without authorizing a desktop session. In that mode or
 with a development mock, **Request access** starts a separate, short-lived shelf approval for one page.
-Each additional page needs its own code. The [headless host](../../../apps/launcher/host.md)
+Each additional page needs its own code. The [headless host](../../../apps/library/host.md)
 also keeps its own one-command credential.
 
 **Cancel request** stops a pending read. **Clear shelf**, leaving the view, disconnecting or changing
@@ -66,8 +66,8 @@ keeps the online results and explains that it could not check installations.
 
 ## Credential boundary
 
-[Electron main](../../../apps/launcher/src/main/rezics-device.ts) owns polling, token rotation, renewal
-and revocation. The [device client](../../../apps/launcher/scripts/rezics-device-authorization.ts) requires
+[Electron main](../../../apps/library/src/main/rezics-device.ts) owns polling, token rotation, renewal
+and revocation. The [device client](../../../apps/library/scripts/rezics-device-authorization.ts) requires
 the production pair `https://auth.rezics.com` and `https://api.rezics.com`. For development configure
 both `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` as loopback HTTP endpoints. Main opens only the exact
 issuer `/device` address. Neither code travels in that URL.
@@ -82,7 +82,7 @@ share a renewal. Main consumes the saved refresh credential before exchange and 
 through a private temporary file. An uncertain response requires new approval to avoid reuse.
 
 Preload exposes the display code and URL, device name, account ID, approved permissions, storage
-status and sanitized failures. The [shelf reader](../../../apps/launcher/src/main/rezics-shelf.ts)
+status and sanitized failures. The [shelf reader](../../../apps/library/src/main/rezics-shelf.ts)
 retains the cursor in main and sends display rows and local installation IDs. Credentials stay out of
 renderer, CLI, automation, extension and Overlay messages. Only the selected account's active operations
 receive main-process access. Losing the renderer or switching accounts invalidates their cancellation
@@ -93,7 +93,7 @@ signals. [Cloud actions](cloud-sync.md) must still check those signals before ap
 Use the synthetic issuer and Library fixtures from the repository root.
 
 ```sh
-bun test ./apps/launcher/src/main/rezics-device.test.ts ./apps/launcher/src/renderer/launcher-mode.test.tsx ./apps/launcher/src/main/rezics-shelf.test.ts ./apps/launcher/src/renderer/rezics-shelf.test.tsx ./apps/launcher/scripts/rezics-device-authorization.test.ts ./packages/launcher-core/test/rezics-library.test.ts
+bun test ./apps/library/src/main/rezics-device.test.ts ./apps/library/src/renderer/launcher-mode.test.tsx ./apps/library/src/main/rezics-shelf.test.ts ./apps/library/src/renderer/rezics-shelf.test.tsx ./apps/library/scripts/rezics-device-authorization.test.ts ./packages/launcher-core/test/rezics-library.test.ts
 ```
 
 For release qualification use two admitted test accounts and a protected Windows profile. Check temporary

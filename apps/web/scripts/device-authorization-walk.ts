@@ -1,5 +1,5 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createRezicsDeviceClient } from '../../launcher/scripts/rezics-device-authorization.ts';
+import { createRezicsDeviceClient } from '../../library/scripts/rezics-device-authorization.ts';
 import { createRezicsLibraryReader, type DeviceAccess } from '../../../packages/launcher-core/src/rezics-library.ts';
 import { resolve } from 'node:path';
 import { decodeJwt } from 'jose';
@@ -101,7 +101,7 @@ async function readWithCommand(stack: Stack, page: Page, person: Person, signal:
     const child = Bun.spawn(
       [
         process.execPath,
-        'apps/launcher/scripts/host.ts',
+        'apps/library/scripts/host.ts',
         '--data-dir',
         directory,
         'read-library-device',

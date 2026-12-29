@@ -6,7 +6,7 @@ mode at the unpacked executable. For an installer release, install the same cand
 and repeat with the installed executable and its adjacent resources.
 
 ```powershell
-powershell.exe -NoProfile -File apps/overlay/tools/qualify-windows.ps1 -Mode Launcher -Launcher 'apps/launcher/.temp/installers/win-unpacked/REZICS Launcher.exe'
+powershell.exe -NoProfile -File apps/overlay/tools/qualify-windows.ps1 -Mode Launcher -Launcher 'apps/library/.temp/installers/win-unpacked/REZICS Launcher.exe'
 ```
 
 In **Library**, choose **Import game** and **Other local game**, and select the printed fixture executable in the
@@ -42,7 +42,7 @@ reads `qualification.json` from the report directory and its immediate subdirect
 hashes with the supplied Launcher, its headless executable and its packaged resources, including the Minecraft client ID file.
 
 ```powershell
-powershell.exe -NoProfile -File apps/overlay/tools/qualify-windows.ps1 -Mode Evidence -Launcher 'apps/launcher/.temp/installers/win-unpacked/REZICS Launcher.exe' -EvidenceDirectory '.temp/windows-qualification'
+powershell.exe -NoProfile -File apps/overlay/tools/qualify-windows.ps1 -Mode Evidence -Launcher 'apps/library/.temp/installers/win-unpacked/REZICS Launcher.exe' -EvidenceDirectory '.temp/windows-qualification'
 ```
 
 Create the licensed record from the actual tester's results. Set `schemaVersion` to `1`, `platform` to

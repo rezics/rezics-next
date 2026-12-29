@@ -57,7 +57,7 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
       port: await unusedPort(),
     },
     {
-      workspace: 'apps/launcher',
+      workspace: 'apps/library',
       title: 'Library/Installed Games',
       overviewHeading: 'Explore Launcher',
       prop: 'development',

@@ -5,7 +5,7 @@ The Electron window and the [terminal host](host.md) use the same local profile.
 
 ## Start locally
 
-From the repository root run `bun install --frozen-lockfile`, then `bun run --cwd apps/launcher dev`.
+From the repository root run `bun install --frozen-lockfile`, then `bun run --cwd apps/library dev`.
 Electron fetches its pinned runtime on first use. **Offline mode** and the development **Sign in to REZICS**
 mock both use the local Library. Choose **Device access** in the mock session for real authorization.
 Closing the window leaves the host in the tray.
@@ -33,9 +33,9 @@ and [Task Hub](../../docs/capabilities/launcher/tasks.md). Extension authors can
 
 Use [native debugging and hot reload](../../docs/capabilities/launcher/debugging.md) for the full process.
 
-Run `bun run --cwd apps/launcher check` for formatting, types and tests. The
+Run `bun run --cwd apps/library check` for formatting, types and tests. The
 [native checks](../../docs/capabilities/launcher/native-checks.md) use separate profiles.
-`bun run --cwd apps/launcher build` bundles Electron main, sandboxed preload and the production renderer.
+`bun run --cwd apps/library build` bundles Electron main, sandboxed preload and the production renderer.
 It uses Node.js to render the [Launcher mark](../../packages/ui/brand/launcher.svg) for the window, tray,
 Windows programs and installer. The macOS menu bar uses the [monochrome artwork](../../packages/ui/brand/launcher-mono.svg).
 Main validates sender frames and arguments, owns file pickers and exchanges bounded JSON lines with
@@ -43,7 +43,7 @@ the Overlay. Microsoft accounts use OS-backed encryption when available.
 
 ## Storybook
 
-Run `bun run --cwd apps/launcher storybook` from the workspace root. Open
+Run `bun run --cwd apps/library storybook` from the workspace root. Open
 [Returning player](http://127.0.0.1:6008/?path=/story/library-installed-games--returning-player)
 for the production renderer, or see the [scenario guide](src/renderer/launcher.mdx).
 Library, Reading and Packages live in this catalogue. [Installed Games](src/renderer/library/shelf/installed-games.stories.tsx)
@@ -56,8 +56,8 @@ The Electron entry point, preload and host stay outside the browser. Each story 
 fresh synthetic records. Native execution, file access and sign-in require separate
 [native checks](../../docs/capabilities/launcher/native-checks.md).
 
-`bun run --cwd apps/launcher build-storybook` writes `apps/launcher/storybook-static/`.
-`bun run --cwd apps/launcher test:stories` runs the browser stories in Chromium at
+`bun run --cwd apps/library build-storybook` writes `apps/library/storybook-static/`.
+`bun run --cwd apps/library test:stories` runs the browser stories in Chromium at
 `desktop1280`. Set `STORYBOOK_TEST_VIEWPORT=phone390` for narrow review. The native window
 has a 680 px minimum width.
 
@@ -65,9 +65,9 @@ has a 680 px minimum width.
 
 For Windows x64, build the Overlay with `bun run --cwd apps/overlay build`. Keep a dynamically
 linked `WebView2Loader.dll` beside any override. The Overlay needs the Edge WebView2 Runtime.
-Its default shortcut is **Ctrl+Shift+Space**. Run `bun run --cwd apps/launcher package:windows`
-for the NSIS installer in `apps/launcher/.temp/installers`. Append `--unpacked` to skip NSIS.
-Run `bun run --cwd apps/launcher verify:package` before installation.
+Its default shortcut is **Ctrl+Shift+Space**. Run `bun run --cwd apps/library package:windows`
+for the NSIS installer in `apps/library/.temp/installers`. Append `--unpacked` to skip NSIS.
+Run `bun run --cwd apps/library verify:package` before installation.
 
 Follow the [Windows qualification procedure](windows-qualification.md) for installed builds, Overlay and real accounts.
 

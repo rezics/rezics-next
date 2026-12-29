@@ -17,7 +17,7 @@ selected to include standalone and unknown installations. Choose **Steam** to ke
 installations. For example, a game owned on Steam with only a GOG installation appears under **Any source**
 and **GOG**. The join uses the game Subject ID. The title and Steam AppID alone cannot create a match.
 
-With that ID, [`check-installations`](../../../apps/launcher/backups.md#review-an-installation) can list
+With that ID, [`check-installations`](../../../apps/library/backups.md#review-an-installation) can list
 the linked installation sources and flag those matching the requested platform in one call.
 It runs locally after you identify the game.
 
@@ -57,7 +57,7 @@ Reload saved sources on the next device to resolve their current names there.
 
 ## Access and recovery
 
-The [reader](../../../apps/launcher/src/main/library-source-reader.ts) requests owner metadata with
+The [reader](../../../apps/library/src/main/library-source-reader.ts) requests owner metadata with
 `collection:read` on `GET /v1/collections` and `GET /v1/collections/:collectionId`, using
 `ownerManagement=true` and `view=BASIC`. Opening a saved profile resolves only the selected Collection
 headers, in groups of four. Opening a Collection rechecks its header and requests its native
@@ -74,11 +74,11 @@ headers, in groups of four. Opening a Collection rechecks its header and request
 - Titles use the Launcher's language preferences. A full read reporting `semantic_not_ready` retries in
   basic view. When labels are unavailable, Subject IDs still identify local matches.
 
-The [main process](../../../apps/launcher/src/main/library-cloud.ts) holds the account review, active
+The [main process](../../../apps/library/src/main/library-cloud.ts) holds the account review, active
 directory page and one continuation per directory and result page. The renderer receives single-use
 handles in place of native cursors. Edits invalidate previous selection handles. A read requires a
 selected ID. A Collection can enter the selection only through the current picker page or a saved
-profile. The [panel](../../../apps/launcher/src/renderer/library/sources/library-cloud.tsx) indexes active installations
+profile. The [panel](../../../apps/library/src/renderer/library/sources/library-cloud.tsx) indexes active installations
 by Subject ID on this device. Matching costs one pass over installations plus the displayed results and
 their matches. Names, launch paths, local associations and member lists stay out of the profile.
 
@@ -102,8 +102,8 @@ record. A lost response leaves the original command available for retry under it
 Review conflicts under **Data and sync**. Reload after saving to see the latest order before editing
 again. A replay receipt may precede another device's changes.
 
-[Main process fixtures](../../../apps/launcher/src/main/library-cloud.test.ts) cover selection boundaries,
-continuations, rename, failed sources, teardown and replay. [Panel fixtures](../../../apps/launcher/src/renderer/library/sources/library-cloud.test.tsx)
+[Main process fixtures](../../../apps/library/src/main/library-cloud.test.ts) cover selection boundaries,
+continuations, rename, failed sources, teardown and replay. [Panel fixtures](../../../apps/library/src/renderer/library/sources/library-cloud.test.tsx)
 exercise the ordered review and local matching across relinks. For packaged qualification, save a mixed
 selection on one device, rename a Collection and reopen on another device with two editions. Change
 the order concurrently, interrupt an upload and withdraw read permission during paging. Confirm the

@@ -234,7 +234,7 @@
       ]
     },
     {
-      "path": "apps/launcher/src",
+      "path": "apps/library/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
       "exclude": [
         "**/*.test.*",
@@ -252,7 +252,7 @@
       "exclude": ["**/fixture.json", "**/fixtures/**", "**/test/**", "**/tests/**"]
     },
     {
-      "path": "apps/launcher/scripts/rezics-device-authorization.ts",
+      "path": "apps/library/scripts/rezics-device-authorization.ts",
       "extensions": [".ts"]
     },
     {
@@ -4823,11 +4823,11 @@
       "kind": "adapter",
       "owner": "launcher",
       "paths": [
-        "apps/launcher/scripts/rezics-device-authorization.ts",
-        "apps/launcher/src/**",
+        "apps/library/scripts/rezics-device-authorization.ts",
+        "apps/library/src/**",
         "examples/launcher/extensions/*/manifest.json"
       ],
-      "publicEntries": ["@rezics/launcher/host"],
+      "publicEntries": ["@rezics/library/host"],
       "allowedDependencies": [
         "auth-contract",
         "auth-request-proofs",

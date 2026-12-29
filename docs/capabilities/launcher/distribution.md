@@ -100,7 +100,7 @@ identifies that exact package and release. For a missing requirement, review a r
 versions are published. A catalogue outage is reported separately from an unavailable release.
 The CLI also lists installed
 Overlay panels in order and uses the listed revision to enable, disable or remove the selected release.
-[REZICS package commands](../../../apps/launcher/packages.md#rezics-packages-and-overlay-extensions)
+[REZICS package commands](../../../apps/library/packages.md#rezics-packages-and-overlay-extensions)
 
 The Modrinth version picker previews the requested release and required managed changes before it downloads
 any JARs. It shows new installs, version replacements, re-enables and reinstalls. Confirming checks the same
@@ -131,7 +131,7 @@ free space, the review shows that state and the usual filesystem checks apply at
 
 The Host CLI can browse those releases, review and apply the same install and state plans, or import,
 repair and remove managed mods. A command that changes mods refreshes the open desktop Mods panel
-for the affected instance. [Minecraft mod commands](../../../apps/launcher/minecraft.md#review-and-install-mods)
+for the affected instance. [Minecraft mod commands](../../../apps/library/minecraft.md#review-and-install-mods)
 
 The Mods panel shows missing, damaged and unavailable files managed by Launcher. Before starting a modded
 instance, Launcher checks enabled managed JARs and links a detected problem to Mods in the launch report.

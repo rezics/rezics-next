@@ -65,11 +65,11 @@ Use the profile only from a trusted local host. In a Unix shell run `umask 077` 
 `set -C` before redirecting output. The commands below neither restore saves nor update a journal.
 
 ```sh
-bun apps/launcher/scripts/host.ts --data-dir "$PROFILE" backup-setups "$GAME"
-bun apps/launcher/scripts/host.ts --data-dir "$PROFILE" read-game-atlas "$GAME"
-bun apps/launcher/scripts/host.ts --data-dir "$PROFILE" check-installations source.json
-bun apps/launcher/scripts/host.ts --data-dir "$PROFILE" draft-route-note route.json > journal.json
-bun apps/launcher/scripts/host.ts --data-dir "$PROFILE" preview-replaced-backup receipt.json
+bun apps/library/scripts/host.ts --data-dir "$PROFILE" backup-setups "$GAME"
+bun apps/library/scripts/host.ts --data-dir "$PROFILE" read-game-atlas "$GAME"
+bun apps/library/scripts/host.ts --data-dir "$PROFILE" check-installations source.json
+bun apps/library/scripts/host.ts --data-dir "$PROFILE" draft-route-note route.json > journal.json
+bun apps/library/scripts/host.ts --data-dir "$PROFILE" preview-replaced-backup receipt.json
 ```
 
 - **backup-setups** compares every readable visual novel snapshot with the current setup.

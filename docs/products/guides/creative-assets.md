@@ -17,8 +17,8 @@ in a project. A colleague needs to reproduce the selection after an update.
 ## Where the path stops
 
 The [online Launcher shelf](../../capabilities/launcher/rezics-shelf.md#read-a-library-shelf) offers
-video games and visual novels. Neither the [typed sources](../../../apps/launcher/src/shared/library-cloud.ts)
-nor the [shelf picker](../../../apps/launcher/src/renderer/rezics-shelf.tsx) offers a creative asset shelf.
+video games and visual novels. Neither the [typed sources](../../../apps/library/src/shared/library-cloud.ts)
+nor the [shelf picker](../../../apps/library/src/renderer/rezics-shelf.tsx) offers a creative asset shelf.
 The file tools above do not establish a continuous path from a Zone to a Launcher project.
 
 ## Proposed Assets Zone and Library template

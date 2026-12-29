@@ -6,15 +6,15 @@ redacted example and the expected result. Keep access to the real profile and ga
 
 ## Create and run a project
 
-For a standalone Windows kit, run `bun run --cwd apps/launcher package:windows --unpacked` with
-the [Windows prerequisites](../../../apps/launcher/README.md), then
-`pwsh -NoProfile -File apps/launcher/scripts/package-author.ps1` at the repository root.
-The ZIP in `apps/launcher/.temp/installers` includes the same host, schema, examples and guides.
+For a standalone Windows kit, run `bun run --cwd apps/library package:windows --unpacked` with
+the [Windows prerequisites](../../../apps/library/README.md), then
+`pwsh -NoProfile -File apps/library/scripts/package-author.ps1` at the repository root.
+The ZIP in `apps/library/.temp/installers` includes the same host, schema, examples and guides.
 Unpack it into a writable folder and follow `README.txt`. The kit excludes account settings,
 desktop binaries and game data. An author shares only the resulting `.rezext`.
 
 These PowerShell examples assume the executable is on your PATH. In this repository replace
-`rezics-launcher-host.exe` with `bun apps/launcher/scripts/host.ts`. Run `--commands` to discover
+`rezics-launcher-host.exe` with `bun apps/library/scripts/host.ts`. Run `--commands` to discover
 the installed host's capabilities.
 
 ```powershell

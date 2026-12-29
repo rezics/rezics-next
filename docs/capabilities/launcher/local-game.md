@@ -155,7 +155,7 @@ process, running an automatic backup or recording a Footprint.
 Run the focused game, desktop and interaction checks from the repository root.
 
 ```sh
-bun test ./packages/launcher-core/test/local-game.test.ts ./apps/launcher/src/main/plugins/local-game.test.ts ./apps/launcher/src/plugins/local-game.test.tsx
+bun test ./packages/launcher-core/test/local-game.test.ts ./apps/library/src/main/plugins/local-game.test.ts ./apps/library/src/plugins/local-game.test.tsx
 ```
 
 ## Shared installations across Launcher profiles

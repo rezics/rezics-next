@@ -173,8 +173,8 @@
         "astro": "7.5.3",
       },
     },
-    "apps/launcher": {
-      "name": "@rezics/launcher",
+    "apps/library": {
+      "name": "@rezics/library",
       "version": "0.1.0",
       "devDependencies": {
         "@base-ui/react": "1.10.0",
@@ -1933,7 +1933,7 @@
 
     "@rezics/kernel": ["@rezics/kernel@workspace:services/kernel"],
 
-    "@rezics/launcher": ["@rezics/launcher@workspace:apps/launcher"],
+    "@rezics/library": ["@rezics/library@workspace:apps/library"],
 
     "@rezics/launcher-contract": ["@rezics/launcher-contract@workspace:packages/launcher-contract"],
 

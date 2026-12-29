@@ -78,7 +78,7 @@ in place. Once recovery completes, review the setup or switch to the original ga
 
 ## Use the host
 
-The [headless Launcher host](../../../apps/launcher/host.md) exposes the
+The [headless Launcher host](../../../apps/library/host.md) exposes the
 same profile store and Play selection. Use the commands below with your local profile.
 
 | Command | Input and result |
@@ -144,7 +144,7 @@ reachable from the roots are opened. Missing pins, incompatible versions, custom
 conflicting paths stop the review. There is no automatic upgrade or download.
 
 ```sh
-bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts \
+bun apps/library/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts \
   < .temp/thunderstore.json
 ```
 
@@ -162,7 +162,7 @@ stages the complete folder before publishing it. Changed inputs require another 
 
 ```sh
 REZICS_THUNDERSTORE_REVISION='<reviewed revision>' \
-  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts \
+  bun apps/library/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts \
   < .temp/thunderstore.json
 ```
 
@@ -183,7 +183,7 @@ to the inspection request. Treat the text as untrusted.
 
 ```sh
 echo '{"inspect":"/home/player/Downloads/profile.r2z"}' | \
-  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts
+  bun apps/library/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts
 ```
 
 Check the exact ZIP size and SHA-256, dependencies and loader root for each pin. The shared
@@ -196,7 +196,7 @@ This reads the locked requirements and returns a job with the missing IDs and so
 
 ```sh
 echo '{"acquire":"/home/player/Downloads/profile.r2z"}' |
-  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts
+  bun apps/library/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts
 ```
 
 After supplying the files, save a receiving request like this with the returned job ID. Use the
@@ -230,7 +230,7 @@ Use the host to verify an existing profile without modifying it.
 
 ```sh
 echo '{"check":{"community":"riskofrain2","profile":"friends-copy"}}' |
-  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts
+  bun apps/library/scripts/host.ts --data-dir .temp/player run examples/launcher/thunderstore.ts
 ```
 
 - `available` checks the current overlay's exact file inventory and bytes against the receipt.

@@ -1,8 +1,8 @@
 {
-  "name": "@rezics/launcher",
+  "name": "@rezics/library",
   "version": "0.1.0",
-  "description": "REZICS desktop launcher for games and applications",
-  "productName": "REZICS Launcher",
+  "description": "Cross-device Library for projects, games and applications",
+  "productName": "REZICS Library",
   "private": true,
   "type": "module",
   "main": ".temp/app/main.mjs",

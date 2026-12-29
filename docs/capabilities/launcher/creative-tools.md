@@ -59,9 +59,9 @@ it prefers uncompressed workflow metadata and falls back to the prompt when the 
 It opens no models, runs no nodes and follows no download links. **Clear** or closing the dialog discards
 the selection. Closing returns to the library.
 
-**Cost.** [Read one file at a time](../../../apps/launcher/src/renderer/creative-workflow/file.ts), up to
-8 MiB of workflow data or 32 MiB per PNG. The [path comparison](../../../apps/launcher/src/renderer/creative-workflow/references.ts)
+**Cost.** [Read one file at a time](../../../apps/library/src/renderer/creative-workflow/file.ts), up to
+8 MiB of workflow data or 32 MiB per PNG. The [path comparison](../../../apps/library/src/renderer/creative-workflow/references.ts)
 groups at most 512 distinct paths per file by normalized relative path, up to 6,144 references in all.
 It scans the selected folder once, keeping one match per requested path and up to three examples per
-requested filename. The [report](../../../apps/launcher/src/renderer/creative-workflow/index.tsx)
+requested filename. The [report](../../../apps/library/src/renderer/creative-workflow/index.tsx)
 puts unresolved paths first and preserves the first occurrence within each group.

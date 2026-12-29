@@ -22,7 +22,7 @@ The editor allows 100 routes, 120 characters per route name and 16,000 character
 Hidden notes are excluded from the page until revealed. The files are plain text. Anyone with access
 to the local profile or a complete copy can read them.
 
-For a guide that uses numbered saves, [draft a route note](../../../apps/launcher/backups.md#review-an-installation)
+For a guide that uses numbered saves, [draft a route note](../../../apps/library/backups.md#review-an-installation)
 from a known guide reference, actual slot and snapshot ID. Review the private copy before importing it.
 Only the player can confirm the slot.
 
@@ -119,5 +119,5 @@ routes they care about. It never interprets save files or infers progress from p
 Run the offline store, desktop boundary and editor tests from the repository root.
 
 ```sh
-bun test ./packages/launcher-core/test/visual-novel-journal.test.ts ./apps/launcher/src/main/plugins/visual-novel-journal.test.ts ./apps/launcher/src/plugins/visual-novel/journal.test.tsx
+bun test ./packages/launcher-core/test/visual-novel-journal.test.ts ./apps/library/src/main/plugins/visual-novel-journal.test.ts ./apps/library/src/plugins/visual-novel/journal.test.tsx
 ```

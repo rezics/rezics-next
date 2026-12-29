@@ -3,7 +3,7 @@
 In the installed Windows Launcher, add a game to one Steam account as a non-Steam shortcut.
 The installed host can start local games and visual novels with Launcher closed. For Minecraft,
 install the instance first and keep Launcher open with a signed-in Minecraft account, or sign in
-on a running [terminal host](../../../apps/launcher/games.md#start-and-stop-a-game).
+on a running [terminal host](../../../apps/library/games.md#start-and-stop-a-game).
 
 For a [BepInEx game](thunderstore.md#choose-what-play-loads), the shortcut follows the setup
 currently approved for the installation. It uses direct process tracking. If the executable hands
@@ -47,7 +47,7 @@ The [local host module](../../../examples/launcher/steam-shortcuts.mjs) also sup
    ```
 
 2. Exit Steam completely. Quit Launcher from the tray and close any terminal host using this profile.
-   The [run command](../../../apps/launcher/host.md) needs exclusive access.
+   The [run command](../../../apps/library/host.md) needs exclusive access.
    Set the instance ID from step 1 and choose the existing config folder for the Steam account you want.
    Run the following from the repository root, replacing both example values.
 

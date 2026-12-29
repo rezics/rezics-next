@@ -11,7 +11,7 @@ import { scripts } from '../package.json';
 const roots = {
   web: '/work/apps/web',
   ui: '/work/packages/ui',
-  launcher: '/work/apps/launcher',
+  launcher: '/work/apps/library',
   vault: '/work/apps/vault',
   account: '/work/apps/auth',
   browser: '/work/apps/browser-extension',

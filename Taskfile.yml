@@ -95,7 +95,7 @@ tasks:
 
   storybook:launcher:
     desc: Start the standalone Launcher catalogue on port 6008
-    cmds: ['bun run --cwd apps/launcher storybook --operator {{.CLI_ARGS}}']
+    cmds: ['bun run --cwd apps/library storybook --operator {{.CLI_ARGS}}']
 
   storybook:vault:
     desc: Start the standalone Vault catalogue on port 6009

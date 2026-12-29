@@ -169,7 +169,7 @@ ranges, blocker chains and the impact of changes on other extensions.
 1. Use a disposable local game instance with an executable named `Starlight.exe`. The example uses a
    fictional title. Import a trusted local fixture as **Other local game** and keep the game closed.
 2. Validate and install the [game manifest](../../../examples/launcher/extensions/starlight/manifest.json)
-   through the [host](../../../apps/launcher/host.md). Check for the game view on
+   through the [host](../../../apps/library/host.md). Check for the game view on
    that instance. Its `example.starlight/game` registration is available to other authors.
 3. Install the [loader manifest](../../../examples/launcher/extensions/starlight-loader/manifest.json).
    Add two test files named `alpha.pak` and `beta.pak` to a `Mods` directory beside the executable.
@@ -257,11 +257,11 @@ and loader. Built-in Minecraft mod management and managed game releases retain t
 
 ## Work on a local extension
 
-Point the [host](../../../apps/launcher/host.md) at one trusted manifest.
+Point the [host](../../../apps/library/host.md) at one trusted manifest.
 Use a separate local profile if you want to keep a released installation intact.
 
 ```sh
-bun run --cwd apps/launcher host --data-dir /absolute/author-profile dev-extension /absolute/manifest.json
+bun run --cwd apps/library host --data-dir /absolute/author-profile dev-extension /absolute/manifest.json
 ```
 
 This command **installs the file immediately** and watches that file for changes. It can replace a local

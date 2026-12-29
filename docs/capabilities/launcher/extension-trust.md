@@ -126,7 +126,7 @@ a prompt. Use a disposable profile for development.
 
 ## Offline recovery observation
 
-On Linux, separate [headless host](../../../apps/launcher/host.md) processes
+On Linux, separate [headless host](../../../apps/library/host.md) processes
 opened the same new profile for every command. A local text-only extension added a note to a Minecraft
 1.21.1 instance's Version page. The host reported the contribution in `extension-context` until
 `disable`. Changing the file from 2.0.0 to 2.1.0 after preview invalidated approval and left 1.0.0

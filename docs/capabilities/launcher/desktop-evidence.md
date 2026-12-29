@@ -46,7 +46,7 @@ resumed the save in the same instance. After a cold start with the catalogue and
 the verified local copy recovered the executable without a provider request. The next process resumed the same
 save and reported exit code 0. The windowless Host fixture also checked recovery from an interrupted repair
 staging folder.
-[Host CLI fixture](../../../apps/launcher/src/main/automation-open-source-release.test.ts)
+[Host CLI fixture](../../../apps/library/src/main/automation-open-source-release.test.ts)
 
 The packaged Launcher also used the real Kernel HTTP routes against a migrated, isolated PostgreSQL database.
 The Kernel denied anonymous and unauthorized publication and replayed an authorized publish idempotently.
@@ -275,7 +275,7 @@ initialization. Native layout, hotkey, focus and input
 qualification requires the packaged app on Windows x64 with WebView2. Minecraft Windows qualification also
 requires the approved Microsoft public client and a licensed Java account.
 [Windows qualification runner](../../../apps/overlay/README.md#standalone-window-fixture) ·
-[Packaged Launcher and account lanes](../../../apps/launcher/README.md#windows-release-qualification)
+[Packaged Launcher and account lanes](../../../apps/library/README.md#windows-release-qualification)
 
 The packager from `807efeb0727` refused a fresh GNU x64 Overlay with its loader missing and with the upstream
 x86 DLL in its place. With the x64 DLL, the NSIS archive contained the matching desktop executable, app

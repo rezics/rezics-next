@@ -56,7 +56,7 @@ async function writeSite(site: string, mode: StorybookBuildMode = 'screenshot-te
 test.each([
   'scripts/paraglide-filesystem.ts',
   'fixtures/literature/classics.json',
-  'apps/launcher/src/renderer/library/shelf/installed-games.stories.tsx',
+  'apps/library/src/renderer/library/shelf/installed-games.stories.tsx',
   'apps/vault/src/stories/sync.stories.tsx',
   'apps/vault/.storybook/main.ts',
   'apps/auth/.storybook/main.ts',
@@ -98,7 +98,7 @@ test.each([
     const changed = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
     expect(changed[0]).not.toBe(initial[0]);
     if (
-      input.startsWith('apps/launcher/') ||
+      input.startsWith('apps/library/') ||
       input.startsWith('apps/vault/') ||
       input.startsWith('apps/auth/') ||
       input.startsWith('apps/browser-') ||

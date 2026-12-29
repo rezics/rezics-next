@@ -48,8 +48,8 @@ list, create and update. Rating uses the native [vote observation](../../../serv
 with the reviewed personal revision. Every send checks the active account. Platform exposure and native
 service authorization still apply.
 
-[Desktop behavior cases](../../../apps/launcher/src/main/activity-cloud.test.ts) cover restart, ambiguous
+[Desktop behavior cases](../../../apps/library/src/main/activity-cloud.test.ts) cover restart, ambiguous
 delivery, corrected runs, revocation, isolation, reviewed versions and link changes. The
-[panel case](../../../apps/launcher/src/renderer/activity-cloud.test.tsx) follows a vote from review to
+[panel case](../../../apps/library/src/renderer/activity-cloud.test.tsx) follows a vote from review to
 conflict and account switch. For packaged qualification, repeat with two devices and verify account
 erasure in the native services independently of local files.

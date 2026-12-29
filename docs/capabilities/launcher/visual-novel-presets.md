@@ -132,7 +132,7 @@ offers to discard all presets for that installation. A linked file must be remov
 
 ## Offline observation
 
-A Linux [headless host](../../../apps/launcher/host.md) opened one isolated
+A Linux [headless host](../../../apps/library/host.md) opened one isolated
 profile in five separate processes. With two local fixture executables, a named translation preset,
 a selected save folder and an existing snapshot, an old setup revision was refused. The second process read the saved language and patch
 and launched the alternate program in its own folder. Removing that program blocked launch. Switching

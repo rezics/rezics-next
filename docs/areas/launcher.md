@@ -100,7 +100,7 @@ owns portable data classes. [Public scope](../products/scope.md) still governs a
 
 ## Ownership and verification
 
-`apps/launcher`, `apps/overlay`, `packages/launcher-core` and `packages/launcher-contract` own desktop entry
+`apps/library`, `apps/overlay`, `packages/launcher-core` and `packages/launcher-contract` own desktop entry
 points, lifecycle and bundled features. Reuse `packages/ui` and `packages/client` within their existing ownership.
 Auth owns device grants and renewal. Kernel Access owns account preferences, admission and account erasure.
 [Application Data](../../services/kernel/src/application-data/README.md) owns portable records.

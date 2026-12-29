@@ -392,7 +392,7 @@ For a routed or connected example, start from its product feature in
 its attached MDX and the data only this feature uses together. Web's catalogue entry and shared page shell
 stay at `src/stories/`. Put cross-feature helpers in `src/stories/support/`. The Launcher keeps stories
 beside the renderer or plugin that owns the view and shares temporary desktop responses in
-`apps/launcher/src/renderer/stories/`. Shared package workflows live in the owning package under
+`apps/library/src/renderer/stories/`. Shared package workflows live in the owning package under
 `src/stories/<feature>/`. Keep shared API recordings at their existing [Web fixture seams](../docs/storybook.md#fixture-and-recording-workflow).
 
 Use `kebab-case` for source paths and a recognizable subject for each `.stories.tsx` basename.
@@ -407,7 +407,7 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | Personal shelf | `apps/web/src/stories/library/shelf/library-entries.stories.tsx` |
 | Studio home and My books | `apps/web/src/stories/content/studio/studio-entry.stories.tsx` |
 | Write chapters | `apps/web/src/stories/content/studio/studio-manuscript.stories.tsx` |
-| Installed games | `apps/launcher/src/renderer/library/shelf/installed-games.stories.tsx` |
+| Installed games | `apps/library/src/renderer/library/shelf/installed-games.stories.tsx` |
 | Vault device sync | `apps/vault/src/stories/sync.stories.tsx` |
 | Browser new tab | `apps/browser-extension/src/stories/workspace.stories.tsx` |
 | Connect side panel | `apps/browser-extension/src/stories/side-panel.stories.tsx` |

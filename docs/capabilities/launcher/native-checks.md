@@ -2,19 +2,19 @@
 
 Run the desktop check from the repository root after `bun install --frozen-lockfile`. Use the workspace Bun,
 Node with built-in TypeScript support (verified with Node 26.5), and the Electron runtime pinned in the
-[Launcher package](../../../apps/launcher/package.json).
+[Launcher package](../../../apps/library/package.json).
 
 ```sh
-bun run --cwd apps/launcher verify:desktop
+bun run --cwd apps/library verify:desktop
 ```
 
-The command builds the complete debug app and runs [the Playwright script](../../../apps/launcher/scripts/verify-desktop.ts).
+The command builds the complete debug app and runs [the Playwright script](../../../apps/library/scripts/verify-desktop.ts).
 The script uses the installed Electron package's binary. If a linked checkout shares an existing runtime,
 point `REZICS_TEST_ELECTRON` at the matching Electron executable before running the command.
 
 ```powershell
 $env:REZICS_TEST_ELECTRON = 'C:\path\to\electron.exe'
-bun run --cwd apps/launcher verify:desktop
+bun run --cwd apps/library verify:desktop
 ```
 
 If Electron stops with **Socket path too long** in a Unix worktree, set
@@ -22,7 +22,7 @@ If Electron stops with **Socket path too long** in a Unix worktree, set
 checkout’s `.temp/`. Remove it after Electron exits. The profile and home stay inside the
 fixture sandbox.
 
-To rerun the same build, use `node scripts/verify-desktop.ts` in `apps/launcher`. It checks for the debug marker
+To rerun the same build, use `node scripts/verify-desktop.ts` in `apps/library`. It checks for the debug marker
 and built renderer before launch. Run builds and [live development checks](debugging.md) sequentially.
 Each replaces the same `.temp/app` directory.
 
@@ -36,24 +36,24 @@ local fixtures. Their IPC handlers, permissions, stores and file operations are 
 Run the following from the repository root, one build at a time.
 
 ```sh
-bun run --cwd apps/launcher verify:library
-bun run --cwd apps/launcher verify:library-scale
-bun run --cwd apps/launcher verify:novels
-bun run --cwd apps/launcher verify:minecraft
-bun run --cwd apps/launcher verify:live
+bun run --cwd apps/library verify:library
+bun run --cwd apps/library verify:library-scale
+bun run --cwd apps/library verify:novels
+bun run --cwd apps/library verify:minecraft
+bun run --cwd apps/library verify:live
 ```
 
-- [Library](../../../apps/launcher/scripts/verify-library.ts) imports synthetic Steam and Prism folders, edits
+- [Library](../../../apps/library/scripts/verify-library.ts) imports synthetic Steam and Prism folders, edits
   games, detaches and reattaches a Minecraft instance, creates manual and dynamic groups, changes covers
   and appearance, and checks two window sizes. Game support shows the installed Starlight collection
   and keeps the built-in games available when the extension is disabled. It tests a missing dependency, reviewed installation,
   disable impact, recovery, a game command and replacement views. Simulated connectivity exercises the
   mock account's online surface. All outbound requests remain blocked.
-- [Visual novels](../../../apps/launcher/scripts/verify-novels.ts) imports Ren'Py and TyranoScript fixtures,
+- [Visual novels](../../../apps/library/scripts/verify-novels.ts) imports Ren'Py and TyranoScript fixtures,
   keeps two journals separate, checks language and patch labels through review and reload, tests
   catalog and restore, and checks a saved reading query
   across reload and archive recovery.
-- [Minecraft](../../../apps/launcher/scripts/verify-minecraft.ts) creates two Fabric instances, selects local
+- [Minecraft](../../../apps/library/scripts/verify-minecraft.ts) creates two Fabric instances, selects local
   players and changes a single instance's content. It disables a manual JAR, switches instances and
   returns to review the current Fabric requirement before undo. It checks the filename and original
   bytes on both sides of confirmation, a missing Fabric ID in JAR review and after reload, toggling, model
@@ -63,7 +63,7 @@ bun run --cwd apps/launcher verify:live
   preservation through CSS and React edits.
 
 To reuse one complete debug build, run `node scripts/verify-library.ts`, `node scripts/verify-novels.ts`
-and `node scripts/verify-minecraft.ts` from `apps/launcher`. Capture files are scoped to the individual run.
+and `node scripts/verify-minecraft.ts` from `apps/library`. Capture files are scoped to the individual run.
 
 [Playwright launches Electron](https://playwright.dev/docs/api/class-electron) with
 `REZICS_LAUNCHER_TEST_HEADLESS=1` and a fresh `--user-data-dir`. The debug app suppresses its window and tray.
@@ -89,20 +89,20 @@ The check compiles a small windowless game fixture using the workspace Bun execu
 game with the renderer offline and Overlay disabled, checks its actual load order and successful exit,
 then restarts Electron with the same profile and plays again in safe mode. The other game is an inert
 file used only for sorting. For packaged builds, native Overlay behavior and licensed Minecraft
-launches, follow the [Launcher acceptance checks](../../../apps/launcher/README.md). This run needs no REZICS
+launches, follow the [Launcher acceptance checks](../../../apps/library/README.md). This run needs no REZICS
 account, game installation or GitHub publication.
 
 ## Restore a real Ren'Py checkpoint
 
 On Linux x64 with X11 or a private Xvfb display, put the
 [8.6.2 SDK tarball](https://www.renpy.org/dl/8.6.2/renpy-8.6.2-sdk.tar.bz2) under `.temp/`.
-The [desktop driver](../../../apps/launcher/scripts/verify-renpy.ts) checks the
+The [desktop driver](../../../apps/library/scripts/verify-renpy.ts) checks the
 [published SHA-256](https://www.renpy.org/dl/8.6.2/checksums.txt) before extracting the Linux runtime
 with GNU tar and bzip2. It uses the [original short scene](../../../examples/launcher/renpy/) in a disposable
 home. Keep the SDK and generated game out of Git.
 
 ```sh
-REZICS_TEST_RENPY="$PWD/.temp/renpy-8.6.2-sdk.tar.bz2" bun run --cwd apps/launcher verify:renpy
+REZICS_TEST_RENPY="$PWD/.temp/renpy-8.6.2-sdk.tar.bz2" bun run --cwd apps/library verify:renpy
 ```
 
 The first offline session imports two editions sharing one Ren'Py profile, plays the first and waits
@@ -115,7 +115,7 @@ with a local save profile. Check patched releases and installed Windows builds s
 
 ## Large libraries
 
-The [scale check](../../../apps/launcher/scripts/verify-library-scale.ts) seeds 937 local games in an
+The [scale check](../../../apps/library/scripts/verify-library-scale.ts) seeds 937 local games in an
 isolated profile, including 93 linked to Subjects. It checks the initial 60 cards, all names after
 expansion, the last game, filters, keyboard navigation, view persistence and focus when returning
 to the last batch. The receipt includes measured times for that machine. No timing threshold is
@@ -129,10 +129,10 @@ a test host, the local script engine and recovery after the host closes. The sec
 fixture and two profiles for settings sync. Neither needs an installer, public service or desktop input.
 
 ```powershell
-bun run --cwd apps/launcher package:windows --unpacked
+bun run --cwd apps/library package:windows --unpacked
 $env:REZICS_TEST_PACKAGED_HOST = '1'
 try {
-  bun test ./apps/launcher/src/main/automation-workbench.test.ts ./apps/launcher/scripts/extension-author.test.ts ./apps/launcher/scripts/mcp.test.ts
+  bun test ./apps/library/src/main/automation-workbench.test.ts ./apps/library/scripts/extension-author.test.ts ./apps/library/scripts/mcp.test.ts
 } finally {
   Remove-Item Env:REZICS_TEST_PACKAGED_HOST
 }
@@ -145,8 +145,8 @@ The installer step runs electron-builder on Node so that its Windows icon conver
 
 ## Packaged Windows desktop
 
-Run `bun run --cwd apps/launcher verify:package` after either Windows packaging command. The
-[release check](../../../apps/launcher/scripts/verify-package.ts) starts the actual unpacked executable
+Run `bun run --cwd apps/library verify:package` after either Windows packaging command. The
+[release check](../../../apps/library/scripts/verify-package.ts) starts the actual unpacked executable
 in a disposable profile. Two short-lived windows appear. Playwright verifies `app.isPackaged`, the
 application archive, production sign-in behavior across connectivity changes, both default collections and
 the remembered offline choice on restart. It opens the Minecraft menu and checks both actions.
@@ -158,12 +158,12 @@ protocol registration and licensed gameplay require separate checks.
 
 ## Optional public provider checks
 
-The [provider probe](../../../apps/launcher/scripts/verify-providers.ts) requires explicit network opt-in.
+The [provider probe](../../../apps/library/scripts/verify-providers.ts) requires explicit network opt-in.
 Run it from the repository root. It accepts a list of groups. Without a list it checks every group.
 
 ```sh
-bun --no-env-file --no-install apps/launcher/scripts/verify-providers.ts --live minecraft modrinth github-search
-bun --no-env-file --no-install apps/launcher/scripts/verify-providers.ts --live github-release
+bun --no-env-file --no-install apps/library/scripts/verify-providers.ts --live minecraft modrinth github-search
+bun --no-env-file --no-install apps/library/scripts/verify-providers.ts --live github-release
 ```
 
 The probe makes bounded anonymous metadata requests. A Forge recommendation is optional. An empty public
@@ -173,7 +173,7 @@ remote artifact, obtains credentials or verifies gameplay.
 
 ## Evidence
 
-Each run prints its own `apps/launcher/.temp/desktop-checks/run-*` directory. Inspect `result.json` for
+Each run prints its own `apps/library/.temp/desktop-checks/run-*` directory. Inspect `result.json` for
 viewport measurements, switch dimensions and errors. Full-page PNGs capture only the app renderer.
 A failure after tracing starts also saves a [Playwright trace](https://playwright.dev/docs/api/class-tracing)
 as `trace.zip` and, when the renderer is available, `failure.png`. The script closes Electron and removes

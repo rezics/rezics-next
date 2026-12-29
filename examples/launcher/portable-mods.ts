@@ -1,5 +1,5 @@
-import type { LauncherHost } from '../../apps/launcher/src/main/host.ts';
-import { collectProfileMods, reviewMods } from '../../apps/launcher/src/main/profile-mods.ts';
+import type { LauncherHost } from '../../apps/library/src/main/host.ts';
+import { collectProfileMods, reviewMods } from '../../apps/library/src/main/profile-mods.ts';
 
 export default async function run({ core }: LauncherHost) {
   const request = await Bun.stdin.json();

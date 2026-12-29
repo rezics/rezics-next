@@ -18,7 +18,7 @@ computer. The external browser can be using a different account.
 4. A conflict keeps both copies. Compare again and decide whether to discard the pending change or submit
    a new reviewed edit. Clearing a namespace invalidates old reviews, even for a record whose ID is reused.
 
-Use [sync-preferences](../../../apps/launcher/host.md#native-preference-sync) with `--device` to approve
+Use [sync-preferences](../../../apps/library/host.md#native-preference-sync) with `--device` to approve
 one settings command. A short Library grant cannot write preferences. A disconnected desktop with a
 known device account can still review its pending settings in **Settings**. Signing out closes that view.
 
@@ -30,8 +30,8 @@ its registered record shapes. The selected account needs the application data ga
 `app_data:read` or `app_data:write` scope. Record IDs are stable within their account, namespace and kind.
 A settings write changes the `settings/default` record independently of account preferences.
 
-The [main process](../../../apps/launcher/src/main/cloud-rpc.ts) binds each operation to the account displayed
-by the [desktop](../../../apps/launcher/src/renderer/cloud-workspace.tsx). It validates the command and
+The [main process](../../../apps/library/src/main/cloud-rpc.ts) binds each operation to the account displayed
+by the [desktop](../../../apps/library/src/renderer/cloud-workspace.tsx). It validates the command and
 rechecks the session before delivering a result. Replacing or disconnecting the session aborts its work
 and expires its reviews. Credentials stay in the host. Local protection follows the operating system user:
 people who must keep their local data separate should use separate OS profiles.

@@ -113,7 +113,7 @@ cannot authorize a request. Remembering a device protects its private signing ke
 
 - The Library CLI requests only `library_entry:list` and `progress_session:list`. It holds its credential in memory for the
   command and cannot renew. Its session lasts at most five minutes.
-- [Settings sync](../../../apps/launcher/host.md#native-preference-sync) with `--device` uses a named approval
+- [Settings sync](../../../apps/library/host.md#native-preference-sync) with `--device` uses a named approval
   for that command and requests revocation on exit. Remove the session in Security if the process is interrupted.
 - A named approval creates a separate renewable session, even for the same account, installation or label. The
   application can renew for up to 90 days. After 30 days without renewal the person approves again. The session

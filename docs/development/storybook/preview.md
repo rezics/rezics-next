@@ -131,7 +131,7 @@ CACHE_DIR="$PWD/.temp/storybook-cache/web" bun run --cwd apps/web storybook --ho
 # Or inspect the shared UI catalogue, using its own unused port:
 CACHE_DIR="$PWD/.temp/storybook-cache/ui" bun run --cwd packages/ui storybook --host 127.0.0.1 --port 16498 --exact-port --ci
 # Or open the standalone Launcher renderer:
-CACHE_DIR="$PWD/.temp/storybook-cache/launcher" bun run --cwd apps/launcher storybook --host 127.0.0.1 --port 16499 --exact-port --ci
+CACHE_DIR="$PWD/.temp/storybook-cache/launcher" bun run --cwd apps/library storybook --host 127.0.0.1 --port 16499 --exact-port --ci
 # Or use the Vault manager with fictional device data.
 CACHE_DIR="$PWD/.temp/storybook-cache/vault" bun run --cwd apps/vault storybook --port 16500 --exact-port --ci
 # Or inspect the standalone Account Web pages.

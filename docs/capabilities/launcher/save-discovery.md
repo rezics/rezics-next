@@ -58,5 +58,5 @@ reviewed revision. The normal picker remains available if a check fails.
 
 [Host fixtures](../../../packages/launcher-core/test/local-game.test.ts) cover discovery, stale evidence,
 links, oversized and mixed folders, manual overrides and restore targets.
-[Settings fixtures](../../../apps/launcher/src/plugins/local-game.test.tsx) cover ignore, retry, drafts,
+[Settings fixtures](../../../apps/library/src/plugins/local-game.test.tsx) cover ignore, retry, drafts,
 approval and failure recovery.

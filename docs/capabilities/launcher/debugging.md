@@ -9,14 +9,14 @@ scripts use the installed Node runtime with native TypeScript support.
 
 | Command | Behavior |
 | --- | --- |
-| `bun run --cwd apps/launcher dev` | Debug build with source maps, local assets and a mock account. Press F12 or Ctrl+Shift+I to toggle DevTools. |
-| `bun run --cwd apps/launcher dev:live` | Local Vite server, React Fast Refresh and CSS updates inside the real Electron window. |
-| `bun run --cwd apps/launcher debug:live` | Same live editing, opens docked DevTools and enables the main process inspector on `127.0.0.1:9229`. |
-| `bun run --cwd apps/launcher debug` | Inspect the bundled renderer, preload and main process without the Vite server. |
-| `bun run --cwd apps/launcher verify:desktop` | Build and [exercise a hidden desktop](native-checks.md) with Playwright and capture evidence under `apps/launcher/.temp/desktop-checks`. |
-| `bun run --cwd apps/launcher verify:live` | Apply test CSS and React edits through Vite while preserving a draft URL, app origin, HTTP isolation and preload. |
+| `bun run --cwd apps/library dev` | Debug build with source maps, local assets and a mock account. Press F12 or Ctrl+Shift+I to toggle DevTools. |
+| `bun run --cwd apps/library dev:live` | Local Vite server, React Fast Refresh and CSS updates inside the real Electron window. |
+| `bun run --cwd apps/library debug:live` | Same live editing, opens docked DevTools and enables the main process inspector on `127.0.0.1:9229`. |
+| `bun run --cwd apps/library debug` | Inspect the bundled renderer, preload and main process without the Vite server. |
+| `bun run --cwd apps/library verify:desktop` | Build and [exercise a hidden desktop](native-checks.md) with Playwright and capture evidence under `apps/library/.temp/desktop-checks`. |
+| `bun run --cwd apps/library verify:live` | Apply test CSS and React edits through Vite while preserving a draft URL, app origin, HTTP isolation and preload. |
 
-The live commands use `apps/launcher/.temp/live-profile`. Use this profile for CLI edits that should
+The live commands use `apps/library/.temp/live-profile`. Use this profile for CLI edits that should
 appear in the live window. Use the tray's **Quit Launcher** action before switching builds. Build and
 verification commands share an output directory. A renderer edit can preserve React state where Fast
 Refresh supports it. For main or preload edits, quit and rerun the command.
@@ -27,11 +27,11 @@ Refresh supports it. For main or preload edits, quit and rerun the command.
    reproduce the action. Select the isolated preload execution context to inspect the bridge. Requests
    made by main or the host CLI run outside the renderer's Network panel.
 2. Start `debug:live` and attach VS Code's Node debugger to the loopback inspector. Set a breakpoint
-   in [desktop RPC](../../../apps/launcher/src/main/rpc.ts) or the [extension host](../../../packages/launcher-core/src/extensions/workbench.ts).
+   in [desktop RPC](../../../apps/library/src/main/rpc.ts) or the [extension host](../../../packages/launcher-core/src/extensions/workbench.ts).
    Use the main process to inspect file plans and provider requests. Keep authorization headers, private
    paths and save contents out of shared traces.
-3. For an early startup breakpoint, run `bun run --cwd apps/launcher build --debug`. From
-   `apps/launcher` run `bunx --no-install electron --inspect-brk=127.0.0.1:9229 .` and attach before resuming.
+3. For an early startup breakpoint, run `bun run --cwd apps/library build --debug`. From
+   `apps/library` run `bunx --no-install electron --inspect-brk=127.0.0.1:9229 .` and attach before resuming.
 
 The following VS Code configuration assumes the monorepo root is open.
 
@@ -43,7 +43,7 @@ The following VS Code configuration assumes the monorepo root is open.
   "address": "127.0.0.1",
   "port": 9229,
   "sourceMaps": true,
-  "outFiles": ["${workspaceFolder}/apps/launcher/.temp/app/**/*.mjs"]
+  "outFiles": ["${workspaceFolder}/apps/library/.temp/app/**/*.mjs"]
 }
 ```
 

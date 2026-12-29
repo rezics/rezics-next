@@ -1,6 +1,6 @@
 /**
  * Manual metadata check only. From the repository root:
- * bun --no-env-file --no-install apps/launcher/scripts/verify-providers.ts --live
+ * bun --no-env-file --no-install apps/library/scripts/verify-providers.ts --live
  * Append any of minecraft, modrinth, github-search or github-release to narrow the run.
  */
 import { defaultFabricVersion, defaultMinecraftVersion } from '@rezics/launcher-contract';

@@ -82,8 +82,8 @@ retry. Cleanup errors leave the guard in place. Protected sessions produce no Fo
 ## Acceptance
 
 Use the [host fixtures](../../../packages/launcher-core/test/protected-play.test.ts),
-[desktop approval cases](../../../apps/launcher/src/main/protected-game.test.ts),
-[renderer cases](../../../apps/launcher/src/renderer/protected-play.test.tsx) and **Library / Installed
+[desktop approval cases](../../../apps/library/src/main/protected-game.test.ts),
+[renderer cases](../../../apps/library/src/renderer/protected-play.test.tsx) and **Library / Installed
 Games / Protected Play** story. Exercise ordinary play separately. Check cancellation, superseded reviews,
 replaced files, unsupported systems, lost clients, shutdown, restart, save conflicts, cleanup and
 retries. The platform pages describe the separate native checks for each network choice, graphics,

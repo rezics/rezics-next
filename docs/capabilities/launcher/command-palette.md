@@ -45,7 +45,7 @@ It does not cancel the host operation.
 
 ## Verification
 
-Run `bun test ./apps/launcher/src/renderer/command-palette.test.tsx` for offline keyboard navigation,
+Run `bun test ./apps/library/src/renderer/command-palette.test.tsx` for offline keyboard navigation,
 focus, result limits, scope selection, command confirmation, provider changes and late responses.
 For desktop verification, exercise the top-bar button and shortcut with a large library, then repeat
 from a game page with an active command provider and after disabling that provider.

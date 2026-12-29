@@ -1,4 +1,4 @@
-import type { LauncherHost } from '../../apps/launcher/src/main/host.ts';
+import type { LauncherHost } from '../../apps/library/src/main/host.ts';
 import type { ThunderstoreRequest } from '../../packages/launcher-core/src/thunderstore.ts';
 
 type Input =

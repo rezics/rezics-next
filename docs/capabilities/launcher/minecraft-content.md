@@ -72,7 +72,7 @@ are valid, trustworthy or compatible with the selected game. Compatibility still
 - The manager examines only the top level of the game directory and the selected pack folder, up to 2,048
   entries in each and 512 ZIPs including disabled files. Refresh reads file information without decoding
   every archive. Loose folders are outside the ZIP controls.
-- The [native picker](../../../apps/launcher/src/main/plugins/minecraft-content.ts) keeps the source path in the
+- The [native picker](../../../apps/library/src/main/plugins/minecraft-content.ts) keeps the source path in the
   main process. Import consumes a single review token. Selecting another file or leaving the tab releases
   the earlier review. Changes to the instance, reviewed source or relevant modpack reservations can require
   a new review.
@@ -83,7 +83,7 @@ are valid, trustworthy or compatible with the selected game. Compatibility still
   If another application changes a file during an operation, stop that application and refresh before retrying.
 
 The [filesystem checks](../../../packages/launcher-core/test/minecraft-content.test.ts) use real archives and
-a temporary Launcher profile. The [desktop checks](../../../apps/launcher/src/plugins/minecraft/content.test.tsx)
+a temporary Launcher profile. The [desktop checks](../../../apps/library/src/plugins/minecraft/content.test.tsx)
 exercise the panel, review lifecycle and picker boundary with fixture calls. Catalog tests use
 synthetic Modrinth responses and generated ZIPs. They cover both pack types, publisher and digest
 changes, unexpected redirects, cancellation and destination conflicts. They do not certify a live

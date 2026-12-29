@@ -194,7 +194,7 @@ returns a report ID. Changing accounts discards an open draft. No report is queu
 For deterministic checks from the repository root, run
 
 ```sh
-bun test ./apps/launcher/src/main/extension-catalogue.test.ts ./packages/launcher-core/test/marketplace.test.ts ./apps/launcher/src/main/marketplace.test.ts ./apps/launcher/src/renderer/marketplace.test.tsx ./apps/launcher/src/renderer/marketplace-dependencies.test.tsx ./apps/launcher/src/renderer/workbench.test.tsx
+bun test ./apps/library/src/main/extension-catalogue.test.ts ./packages/launcher-core/test/marketplace.test.ts ./apps/library/src/main/marketplace.test.ts ./apps/library/src/renderer/marketplace.test.tsx ./apps/library/src/renderer/marketplace-dependencies.test.tsx ./apps/library/src/renderer/workbench.test.tsx
 ```
 
 The tests use synthetic registry and GitHub responses and a disposable profile. They do not require a live listing.

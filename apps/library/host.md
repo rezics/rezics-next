@@ -2,7 +2,7 @@
 
 [Launcher](README.md)
 
-For the command catalogue run `bun run --cwd apps/launcher host --commands` from the repository root.
+For the command catalogue run `bun run --cwd apps/library host --commands` from the repository root.
 Pick your task before opening a profile.
 
 - [Organize local games](games.md), link Subjects, start sessions and record Footprints.
@@ -21,9 +21,9 @@ Local script execution with `run` uses an exclusive host. `read-library` and `re
 a desktop or terminal host already open for the same profile.
 
 ```sh
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data list-installed
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data serve
-bun run --cwd apps/launcher host --data-dir /absolute/launcher-data read-library /absolute/library-query.json
+bun run --cwd apps/library host --data-dir /absolute/launcher-data list-installed
+bun run --cwd apps/library host --data-dir /absolute/launcher-data serve
+bun run --cwd apps/library host --data-dir /absolute/launcher-data read-library /absolute/library-query.json
 ```
 
 The Windows installer includes a standalone `rezics-launcher-host.exe` beside `REZICS Launcher.exe`.
@@ -46,13 +46,13 @@ from the directory containing the JSON file. Both Library commands use a query f
 
 ```sh
 printf '[{"executable":"/absolute/galgames/Story/story.exe"}]\n' |
-  bun run --cwd apps/launcher host --data-dir /absolute/launcher-data inspect-vn -
+  bun run --cwd apps/library host --data-dir /absolute/launcher-data inspect-vn -
 ```
 
 ## Run trusted local code
 
 Use `host ... run /absolute/operation.ts` to call the typed Launcher Core and Overlay operations from a local
-module. Export a default function that receives a `LauncherHost`, available from `@rezics/launcher/host`. This
+module. Export a default function that receives a `LauncherHost`, available from `@rezics/library/host`. This
 entry uses in-memory Minecraft credentials. Another host embedding the API can supply an encrypted storage
 port. Running games and showing Overlay require their normal operating-system facilities. The command writes URLs
 to stderr for the caller to open where needed.

@@ -45,7 +45,7 @@ Use `REZICS_DEV_LAUNCHER=1 task dev` to register the public Launcher client with
 In a second terminal, start the desktop against that same stack.
 
 ```sh
-REZICS_AUTH_URL=http://127.0.0.1:4200 REZICS_CATALOG_URL=http://127.0.0.1:4100 bun run --cwd apps/launcher dev
+REZICS_AUTH_URL=http://127.0.0.1:4200 REZICS_CATALOG_URL=http://127.0.0.1:4100 bun run --cwd apps/library dev
 ```
 
 Choose **Device access** from the development mock. A human account needs its own direct Global
