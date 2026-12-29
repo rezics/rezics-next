@@ -53,7 +53,7 @@ An existing Realm keeps its saved choice even if it cannot currently be read.
 
 ### Directory requests and cancellation
 
-[The native adapter](../src/community/setup-context-native.ts) uses `kernelClient().contexts.get` with the
+[The shared directory reader](../src/kernel/context-directory.ts) uses `kernelClient().contexts.get` with the
 current session credential. `GET /v1/contexts` accepts an optional prefix query, `limit` (1–100, default 20),
 `cursor` and `deleted` (default false). Web requests 20 with `deleted=false`, omits a blank query and
 preserves the exact opaque cursor including an empty string. Validate `{ contexts, next }` and each entry's

@@ -46,7 +46,8 @@ import { lifecycleReadSchema, lifecycleCommandSchema, lifecycleDestinationSchema
 import { nativeContainerLifecycleAdapter } from './container-lifecycle-native';
 import { readRealmClaim, writeRealmClaim } from './realm-claim-native';
 import { validateRealmClaimInput, type RealmClaimInput } from './realm-claim';
-import { readSetupContextDirectory, setupContextDirectorySchema } from './setup-context-native';
+import { setupContextDirectorySchema } from './setup-context-native';
+import { readNativeContextDirectory } from '../kernel/context-directory';
 import { requestLanguages } from '../kernel/languages';
 import { reportVerificationConfig } from '../report/verification-config';
 import { rulesOpeningSchema } from './realm-rules-authoring/contract';
@@ -224,7 +225,7 @@ export const searchRealmSetupContexts = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => {
     const prepared = await setupReadPreparation();
     const result = prepared.authorization
-      ? await readSetupContextDirectory(kernelClient().contexts, prepared.authorization, {
+      ? await readNativeContextDirectory(kernelClient().contexts, prepared.authorization, {
           query: data.query,
           ...(data.cursor !== undefined ? { cursor: data.cursor } : {}),
           signal: prepared.request.signal,

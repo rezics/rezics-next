@@ -1,5 +1,5 @@
 import { bookEditors } from './provider-review-context';
-import { readContextChoices, readContextChoice } from '../../features/contexts/choice-native';
+import { readContextChoices, readContextChoice } from '../../features/import-review/provider-context-native';
 import type { ProviderContextSource } from '../../features/import-review/provider-context-choice';
 import { createKernelClient } from '@rezics/client';
 import type { Release } from '@rezics/definitions';

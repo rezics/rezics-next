@@ -14,8 +14,9 @@ parallel Semantic UI implementation and this surface introduces no catalogue, gr
 
 ## Choice and scope
 
-`contexts/choice-native.ts` reuses `community/setup-context-native.ts`'s installed strict 20-row directory reader.
-It adds query256/cursor4096 admission and independent generated `GET /v1/contexts/:id/lifecycle` resolution.
+The [choice contract](provider-context-contract.ts) limits queries to 256 UTF-16 code units and cursors to 4,096.
+[Provider review](provider-context-native.ts) uses the [strict 20-row reader](../../kernel/context-directory.ts)
+and resolves the exact selection independently with `GET /v1/contexts/:id/lifecycle`.
 Directory reads always request `deleted:false`, one page per explicit search, page step or resume. Retain the
 opaque next cursor even on sparse pages. A directory label never grants read or accept authority. Choosing Global is explicit and uses
 the same independent lifecycle resolution. Missing labels get localized unnamed wording rather than requiring UUIDs.

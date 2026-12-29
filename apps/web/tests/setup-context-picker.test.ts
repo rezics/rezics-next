@@ -17,14 +17,13 @@ import {
   type ContextChoiceSource,
 } from '../src/community/setup-context-picker';
 import realmRecording from '../src/kernel/recorded/realm.json';
+import { nativeContextChoiceSource, unavailableNativeContextDirectory } from '../src/community/setup-context-native';
 import {
-  nativeContextChoiceSource,
-  readSetupContextDirectory,
-  unavailableNativeContextDirectory,
+  readNativeContextDirectory,
   type ContextDirectoryEntry,
   type ContextDirectoryResult,
   type NativeContextDirectory,
-} from '../src/community/setup-context-native';
+} from '../src/kernel/context-directory';
 
 const contextId = realmRecording.realm.contextId;
 const otherId = '01a1a000-0000-7000-8000-000000000007';
@@ -483,7 +482,7 @@ test('Bind delivered Context picker to exact declared native active directory', 
     },
   });
   const source = nativeContextChoiceSource(
-    (input) => readSetupContextDirectory(directory, 'Bearer current-viewer', input),
+    (input) => readNativeContextDirectory(directory, 'Bearer current-viewer', input),
     (id) => readSetupChoice(client, 'Bearer current-viewer', { kind: 'context', id }, 'ja'),
     'ja',
   );
@@ -531,7 +530,7 @@ test('Bind delivered Context picker to exact declared native active directory', 
 test('native directory unavailable, preparing and unknown responses never become an empty final page', async () => {
   const resolve = async (id: string) => ({ id, label });
   const unavailable = nativeContextChoiceSource(
-    (input) => readSetupContextDirectory(unavailableNativeContextDirectory, 'Bearer viewer', input),
+    (input) => readNativeContextDirectory(unavailableNativeContextDirectory, 'Bearer viewer', input),
     resolve,
     'en',
   );
@@ -539,7 +538,7 @@ test('native directory unavailable, preparing and unknown responses never become
   for (const status of [200, 202, 500, 503, 401, 403, 404]) {
     const source = nativeContextChoiceSource(
       (input) =>
-        readSetupContextDirectory({ get: async () => ({ data: null, error: null, status }) }, 'Bearer viewer', input),
+        readNativeContextDirectory({ get: async () => ({ data: null, error: null, status }) }, 'Bearer viewer', input),
       resolve,
       'en',
     );
@@ -549,7 +548,7 @@ test('native directory unavailable, preparing and unknown responses never become
   }
   const unknown = nativeContextChoiceSource(
     (input) =>
-      readSetupContextDirectory(
+      readNativeContextDirectory(
         {
           get: async () => ({ data: { contexts: [], next: null, preparing: true } as never, error: null, status: 200 }),
         },
