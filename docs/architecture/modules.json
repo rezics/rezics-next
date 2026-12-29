@@ -4551,7 +4551,8 @@
         "apps/web/src/features/achievement-live/profile-badges.tsx",
         "apps/web/src/features/engagement/progression-settings.tsx",
         "apps/web/src/features/feed/browsing-choice.ts",
-        "apps/web/src/kernel/direct-fetch.ts"
+        "apps/web/src/kernel/direct-fetch.ts",
+        "apps/web/src/books/book-id-label.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
