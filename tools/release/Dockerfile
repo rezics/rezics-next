@@ -43,6 +43,8 @@ bun --no-install -e '
   await import("./src/server.ts");
   await import("./src/http/kernel.ts");
   await import("./src/worker.ts");
+  // Main loads these bindings after filling its pools, even without OpenSearch.
+  (await import("./src/composition/search-native.ts")).composeSearchNativePorts();
 '
 SH
 
