@@ -27,7 +27,7 @@ export type GalleryOptions = {
   expandVideo?: string;
 };
 export { YouTubePlayer };
-export { galleryVideoAddresses, galleryVideoKey, parseGalleryVideo } from './gallery-video';
+export { galleryVideoAddresses } from './gallery-video';
 
 type MediaEntry = {
   id: string;

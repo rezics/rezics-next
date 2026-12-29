@@ -74,6 +74,16 @@ test('manual selection, fixed sources and explicit language requirements take pr
   expect(resolveVideo({ ...input, manual: preferred.selected!.key }).selected?.mode).toBe('link');
   const exact = resolveVideo({ ...input, requirements: { sourceId: youtube.statementId } });
   expect(exact.options.map(({ mode }) => mode)).toEqual(['youtube']);
+  const pinned = { ...input, reference: { ...reference, sourceId: youtube.statementId } };
+  expect(resolveVideo(pinned).options.map(({ mode }) => mode)).toEqual(['youtube']);
+  expect(resolveVideo({ ...pinned, requirements: { sourceId: publicationId } })).toMatchObject({
+    options: [],
+    local: false,
+  });
+  expect(resolveVideo({ ...pinned, delivery: { ...delivery, watch: [] } })).toMatchObject({
+    options: [],
+    local: false,
+  });
   const inaccessible = resolveVideo({ ...input, requirements: { audio: 'ja', captions: true } });
   expect(inaccessible.selected).toBeUndefined();
   expect(inaccessible.local).toBe(false);

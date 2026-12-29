@@ -4106,7 +4106,8 @@
         "apps/web/src/zones/zone-identity.ts",
         "apps/web/src/features/catalogue/character-profile-entry.tsx",
         "apps/web/src/features/catalogue/work-roles.ts",
-        "apps/web/src/features/catalogue/subject-gallery/model.ts"
+        "apps/web/src/features/catalogue/subject-gallery/model.ts",
+        "apps/web/src/features/catalogue/watch-evidence.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",

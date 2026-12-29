@@ -1,5 +1,8 @@
 import {
   videoLanguageKey,
+  videoDestinations,
+  videoProviderKey,
+  type VideoProvider,
   type VideoPlayback,
   type VideoReference,
   type VideoResolution,
@@ -7,37 +10,23 @@ import {
   type VideoTrack,
   type VideoWatchSource,
 } from '@rezics/definitions/video';
-import { catalogueWatchUrl } from '@rezics/definitions/contract';
 import { validReference } from './links';
-import { galleryVideoAddresses, galleryVideoKey, parseGalleryVideo } from '@rezics/ui/gallery';
-
-type Destination = NonNullable<ReturnType<typeof parseGalleryVideo>>;
+import { galleryVideoAddresses } from '@rezics/ui/gallery';
 
 /** Projected from a disclosed statement. No URL implies language, status or a timeline. */
 export type WatchChoice = Omit<VideoWatchSource, 'statementId' | 'url'> & {
   statement: string;
-  source: Destination;
+  source: VideoProvider;
 };
 
 /** Retain each statement's own evidence, including language variants. Distinct edit claims
  * on one provider identity invalidate timing on every variant before any user filters run. */
 export function watchDestinations(watch: readonly VideoWatchSource[]): WatchChoice[] {
-  const choices: WatchChoice[] = [];
-  const edits = new Map<string, string | null>();
-  for (const { statementId, url, ...evidence } of watch) {
-    const address = catalogueWatchUrl(url);
-    const source = address && parseGalleryVideo(address);
-    if (!source || !statementId) continue;
-    choices.push({ ...evidence, statement: statementId, source });
-    if (!evidence.timelineId) continue;
-    const key = galleryVideoKey(source);
-    if (!edits.has(key)) edits.set(key, evidence.timelineId);
-    else if (edits.get(key) !== evidence.timelineId) edits.set(key, null);
-  }
-  for (const choice of choices) {
-    if (edits.get(galleryVideoKey(choice.source)) === null) delete choice.timelineId;
-  }
-  return choices;
+  return videoDestinations(watch).map(({ source, statement: { statementId, url: _url, ...evidence } }) => ({
+    ...evidence,
+    statement: statementId,
+    source,
+  }));
 }
 
 export type VideoRequirements = {
@@ -60,7 +49,7 @@ type Hosted = Details & { mode: 'stream'; source: VideoSource };
 type External = Details & { choice: WatchChoice; href: string; host: string };
 export type VideoOption =
   | Hosted
-  | (External & { mode: 'youtube'; provider: Extract<Destination, { provider: 'youtube' }> })
+  | (External & { mode: 'youtube'; provider: Extract<VideoProvider, { provider: 'youtube' }> })
   | (External & { mode: 'link' });
 
 export type VideoChoices = {
@@ -110,7 +99,7 @@ function destinationOption(choice: WatchChoice): VideoOption | undefined {
   const { source } = choice;
   const audio = languages(choice.audio);
   const subtitles = languages(choice.subtitles);
-  const key = JSON.stringify([galleryVideoKey(source), audio, subtitles, choice.edition, choice.timelineId]);
+  const key = JSON.stringify([videoProviderKey(source), audio, subtitles, choice.edition, choice.timelineId]);
   const details = {
     choice,
     key,
@@ -161,6 +150,7 @@ export function resolveVideo({
   const byKey = new Map<string, VideoOption>();
   function admit(option: VideoOption) {
     const id = option.mode === 'stream' ? option.source.publicationId : option.choice.statement;
+    if (reference.sourceId && reference.sourceId !== id) return;
     if (requirements.sourceId && requirements.sourceId !== id) return;
     // Keep the actual statement supporting the chosen action. Never combine claims across URLs.
     const existing = byKey.get(option.key);
@@ -188,6 +178,7 @@ export function resolveVideo({
   const local = !(
     reference.timelineId ||
     reference.packageRevisionId ||
+    reference.sourceId ||
     requirements.sourceId ||
     requirements.audio ||
     requirements.subtitles ||

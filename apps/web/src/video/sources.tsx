@@ -39,9 +39,20 @@ export type ViewProps = {
 export type VideoReader = Pick<VideoClient, 'resolve' | 'begin'>;
 export const VideoReaderContext = createContext<VideoReader>(videoClient);
 
-export function playbackTarget({ reference, context, realm, occurrence, post, embed }: ViewProps): VideoTarget {
+export function playbackTarget({
+  reference,
+  context,
+  realm,
+  occurrence,
+  post,
+  embed,
+  requirements,
+}: ViewProps): VideoTarget {
   return {
-    reference,
+    reference:
+      requirements?.sourceId && !post && !reference.sourceId
+        ? { ...reference, sourceId: requirements.sourceId }
+        : reference,
     context,
     ...(realm && { realmId: realm }),
     ...(occurrence && { occurrence }),

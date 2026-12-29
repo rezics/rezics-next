@@ -66,7 +66,7 @@ function Moments({
         '-' +
         Math.min(sheet.count, Math.floor(moment / sheet.intervalMs) + 1) +
         '.jpg';
-  const reference = momentReference(playback, moment, standalone?.packageRevisionId);
+  const reference = momentReference(playback, moment, standalone?.packageRevisionId, standalone?.sourceId);
   const query = videoParameters(reference);
   query.set('source', subjectId);
   return (
@@ -140,7 +140,7 @@ function Moments({
                   <>
                     <CopyLink
                       key={moment}
-                      href={videoHref(standalone.href, reference, standalone.sourceId)}
+                      href={videoHref(standalone.href, reference)}
                       label={m.video_player_copy({ time: videoTime(moment) }, o)}
                     />
                     {cite && (

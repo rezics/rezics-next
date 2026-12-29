@@ -218,7 +218,8 @@ function Viewer(props: ViewProps) {
       {m.subject_section_retry({}, o)}
     </Button>
   );
-  const pinned = !!(reference.timelineId || preferences.sourceId);
+  const sourceId = reference.sourceId ?? preferences.sourceId;
+  const pinned = !!(reference.timelineId || sourceId);
   if (!revealed)
     return (
       <Button type="button" variant="outline" className="ui-control" onClick={() => setRevealed(true)}>
@@ -366,7 +367,7 @@ function Viewer(props: ViewProps) {
     <div data-slot="video-playback" className="grid min-w-0 gap-3">
       {pinned && (
         <p className="text-sm font-medium">
-          {preferences.sourceId
+          {sourceId
             ? m.video_player_fixed({}, o)
             : reference.packageRevisionId
               ? m.video_player_package({}, o)
@@ -410,7 +411,7 @@ function Viewer(props: ViewProps) {
                         realm,
                         context: props.context,
                         packageRevisionId: reference.packageRevisionId,
-                        sourceId: preferences.sourceId,
+                        sourceId,
                       }
                     : undefined
                 }
@@ -491,7 +492,7 @@ function Viewer(props: ViewProps) {
                 correction={props.correction}
                 authorize={authorizeDestination}
                 pin={
-                  standaloneHref && !preferences.sourceId
+                  standaloneHref && !sourceId
                     ? videoHref(
                         standaloneHref,
                         reference,
@@ -503,7 +504,7 @@ function Viewer(props: ViewProps) {
                   if (option.key === starting) return;
                   setOffset(0);
                   attempted.current.clear();
-                  fallback.current = !manual && option === choices.selected && !preferences.sourceId;
+                  fallback.current = !manual && option === choices.selected && !sourceId;
                   setManual(option.key);
                   void start(option);
                 }}

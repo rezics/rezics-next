@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from 'react';
 import { mountYouTube } from './gallery-youtube';
-import { galleryVideoAddresses, type GalleryVideoSource } from './gallery-video';
+import { galleryVideoAddresses, type YouTubeGalleryVideo } from './gallery-video';
 
 /** The owner mounts this adapter only after a specific Play on YouTube action. */
 export function YouTubePlayer({
@@ -14,7 +14,7 @@ export function YouTubePlayer({
   onFailure,
   onPosition,
 }: {
-  source: Extract<GalleryVideoSource, { provider: 'youtube' }>;
+  source: YouTubeGalleryVideo;
   title: string;
   loading: string;
   seconds: number;

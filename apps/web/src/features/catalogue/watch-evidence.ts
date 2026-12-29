@@ -1,5 +1,5 @@
 import { catalogueWebUrl } from '@rezics/definitions/contract';
-import { galleryVideoKey, parseGalleryVideo } from '@rezics/ui/gallery';
+import { videoProviderKey, videoProvider } from '@rezics/definitions/video';
 
 type Part = WatchEvidence & {
   property: { id: string; data_type?: string };
@@ -13,8 +13,8 @@ function destinationKey(value: unknown) {
   const url = catalogueWebUrl(value);
   if (!url) return;
   url.hash = '';
-  const source = parseGalleryVideo(url);
-  if (source?.provider === 'youtube') return galleryVideoKey(source);
+  const source = videoProvider(url);
+  if (source?.provider === 'youtube') return videoProviderKey(source);
   // A citation can name the equivalent embed or a non-HTTPS provider address. Use the
   // player's own host and video ID checks even for these non-playable spellings.
   if (!url.port && (url.protocol === 'http:' || url.pathname.startsWith('/embed/') || url.pathname.endsWith('/'))) {
@@ -26,10 +26,10 @@ function destinationKey(value: unknown) {
         candidate.hostname = 'www.youtube.com';
       candidate.pathname = candidate.pathname.replace(/^\/embed\//, '/shorts/');
     }
-    const provider = parseGalleryVideo(candidate);
-    if (provider?.provider === 'youtube') return galleryVideoKey(provider);
+    const provider = videoProvider(candidate);
+    if (provider?.provider === 'youtube') return videoProviderKey(provider);
   }
-  return source ? galleryVideoKey(source) : url.href;
+  return source ? videoProviderKey(source) : url.href;
 }
 
 /** Build once per reading, before selecting fields. A citation can be shared by several assertions. */
