@@ -182,8 +182,9 @@ function cursor(value: unknown) {
 }
 export function isLibraryQuery(value: unknown): value is LibraryQuery {
   return (
-    record(value, ['scope', 'query', 'kind', 'limit', 'cursor']) &&
+    record(value, ['scope', 'query', 'kind', 'repositoryId', 'limit', 'cursor']) &&
     isLibraryScope(value.scope) &&
+    (!('repositoryId' in value) || isLibraryId(value.repositoryId)) &&
     (!('kind' in value) || contains(resourceKinds, value.kind)) &&
     (!('limit' in value) || (revision(value.limit) && value.limit <= 50)) &&
     (!('cursor' in value) || cursor(value.cursor)) &&
@@ -214,6 +215,8 @@ export function isLibraryReceipt(value: unknown): value is LibraryReceipt {
 }
 export function matchesLibraryQuery(resource: LibraryResource, query: LibraryQuery): boolean {
   if (query.kind && query.kind !== resource.kind) return false;
+  if (query.repositoryId && !resource.targets.some((target) => target.repositoryId === query.repositoryId))
+    return false;
   const term = query.query?.toLowerCase();
   return (
     !term ||

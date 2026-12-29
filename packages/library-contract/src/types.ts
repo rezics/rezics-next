@@ -38,6 +38,8 @@ export type LibraryQuery = {
   scope: LibraryScope;
   query?: string;
   kind?: LibraryResourceKind;
+  /** Resources with at least one component supplied by this same-scope repository. */
+  repositoryId?: string;
   cursor?: string;
   limit?: number;
 };

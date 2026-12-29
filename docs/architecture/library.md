@@ -82,6 +82,21 @@ scan cannot prove absence or uniqueness. Keep sources independently pageable. Fi
 after a full rejected page without loading the entire public index or every local journal.
 Version continuations against mutable inputs. Recheck selected items after any stale result.
 
+## Find projects using a repository
+
+Index active component references by owner, repository ID and referring resource ID.
+The optional `repositoryId` on a resource search returns each referring resource once,
+even when several components share the checkout. Combine it with type or text filters.
+Bind continuations to the same query and authority. Removing the last reference removes
+the resource from this index while its retired target IDs remain reserved.
+
+When a person or an assistant starts inside a checkout, try direct device bindings first.
+Walk only the possible ancestor roots and query the repository index for each bound root.
+Compare each component's relative path on the device and verify the selected objects.
+Keep the ancestor position, repository and component offset across pages. A team with
+16,000 unrelated projects must not require 1,000 remote reads of 16 definitions just to
+identify a folder. Neither that folder nor its relative suffix belongs in an online query.
+
 ## Implementation boundaries
 
 The shared Library contract owns portable definitions, target references and validation.
