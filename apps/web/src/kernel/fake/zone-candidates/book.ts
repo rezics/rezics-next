@@ -1,4 +1,5 @@
 import starter from '@rezics/definitions/presentation/book/zone.json';
+import { bookCharacterRange } from '@rezics/filter';
 import type { SubjectRead } from '@rezics/client';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -202,6 +203,26 @@ function listRow({ id, labels, type, format }: BookCandidateSubject) {
   };
 }
 
+// Only Any includes the Work without a recorded count.
+const lengths = new Map(
+  works
+    .filter(({ id }) => id !== prince.subject)
+    .map(({ id }, index) => [id, [78000, 120000, 350000, 650000, 1100000][index % 5]!] as const),
+);
+
+function matchesLength(id: string, selection?: ListSelection) {
+  const bands = selection?.characterBands?.works;
+  if (!bands) return true;
+  const count = lengths.get(id);
+  return (
+    count !== undefined &&
+    bands.some((band) => {
+      const { gte, lte } = bookCharacterRange(band);
+      return (gte === undefined || count >= Number(gte)) && (lte === undefined || count <= Number(lte));
+    })
+  );
+}
+
 // A curator can place an independent Work filter beside a shelf of Works and Editions.
 function printingsHome(id: string, selection?: ListSelection): CandidateRead {
   const maps = {
@@ -213,7 +234,8 @@ function printingsHome(id: string, selection?: ListSelection): CandidateRead {
   };
   if (
     selection?.filters?.some((filter) => !matchesBookFilter(filter, maps)) ||
-    Object.keys(selection?.tabs ?? {}).length
+    Object.keys(selection?.tabs ?? {}).length ||
+    Object.keys(selection?.characterBands ?? {}).some((key) => key !== 'works')
   )
     return notFound();
   const document = selectListPage(
@@ -240,7 +262,7 @@ function printingsHome(id: string, selection?: ListSelection): CandidateRead {
   );
   const { nodes } = planReads(platformRegistry, document, { subject: null });
   const { archive, orchard, winter, illustrated, paperback } = BOOK_CANDIDATE_SUBJECT_IDS;
-  const selected = selection?.filters?.length;
+  const selected = selection?.filters?.length ? [orchard, winter] : [archive, orchard, winter];
   const list = (ids: string[]) => ({
     status: 200,
     body: { subjects: [...works, ...editions].filter((row) => ids.includes(row.id)).map(listRow), next: null },
@@ -254,7 +276,7 @@ function printingsHome(id: string, selection?: ListSelection): CandidateRead {
       document,
       classifications: [maps],
       reads: {
-        [nodes.works!]: list(selected ? [orchard, winter] : [archive, orchard, winter]),
+        [nodes.works!]: list(selected.filter((work) => matchesLength(work, selection))),
         [nodes.winter!]: list([winter, illustrated, paperback]),
       },
     },
@@ -323,21 +345,28 @@ export function readBookCandidatePage(
     };
   }
   const route = target.route;
-  const document: CompositionDocument | undefined = starter.pages.find((page) => page.route === route)?.document;
-  if (!document) return notFound();
+  const configured = starter.pages.find((page) => page.route === route)?.document;
+  if (!configured || selection?.filters?.length) return notFound();
+  let document: CompositionDocument;
+  try {
+    document = selectListPage(configured, selection);
+  } catch {
+    return notFound();
+  }
   const isEdition = route === 'editions';
-  const rows = isEdition ? published : shown;
+  const rows = isEdition ? published : shown.filter((work) => matchesLength(work.id, selection));
   const plan = planReads(platformRegistry, document, { subject: null });
   const key = plan.nodes[isEdition ? 'editions' : 'works']!;
   const descriptor = plan.reads[key];
   if (descriptor?.kind !== 'search') return notFound();
   const limit = descriptor.body.limit;
   if (typeof limit !== 'number') return notFound();
-  const continuation = 'night-train-' + route + '-second';
+  const bands = selection?.characterBands?.works;
+  const continuation = 'night-train-' + route + '-second' + (bands ? '-' + bands.join('-') : '');
   if (cursor && (!route || cursor !== continuation || rows.length <= limit)) return notFound();
   const start = cursor ? limit : 0;
   const body = {
-    zoneStatistic: { count: rows.length, relation: 'exact' },
+    ...(!bands ? { zoneStatistic: { count: rows.length, relation: 'exact' } } : {}),
     ...(!route ? { bookContinuation: { section: 'browse-works', node: 'works', route: 'works' } } : {}),
     subjects: rows.slice(start, start + limit).map(listRow),
     next: route && rows.length > start + limit ? continuation : null,

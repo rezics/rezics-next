@@ -3,6 +3,7 @@ import { parseSearch, stringifySearch } from '../src/router-search';
 import { advanceZoneCallback } from '../src/zones/callback';
 import {
   bookCollectionRow,
+  bookCharacterHref,
   bookFilterHref,
   listTabHref,
   parseZoneVisit,
@@ -44,6 +45,37 @@ test('Book terms round-trip through the Web router, with focus outside the nativ
   expect(zoneVisitSearch(reload).cursor).toBe('opaque-3');
   expect(parseZoneVisit(bookFilterHref(combined, tag.node, tag))?.selection?.filters).toEqual([genre]);
   expect(parseZoneVisit(bookFilterHref(combined, tag.node))?.selection).toBeUndefined();
+});
+
+test('character edits keep a sibling, reset the active cursor and clear only the chosen Work list', () => {
+  const visit: ZoneVisit = {
+    ...first,
+    selection: { ...selected.selection, characterBands: { classic: ['1m-plus'] } },
+  };
+  const current = parseZoneVisit(
+    bookCharacterHref(
+      visit,
+      'works',
+      {
+        and: [
+          { type: { in: ['schema:Book'] } },
+          { statement: { property: tag.property, in: [tag.concept], concept: { scheme: tag.scheme } } },
+        ],
+      },
+      ['500k-1m', '100k-200k'],
+    )!,
+  )!;
+  const characterBands = { classic: ['1m-plus'], works: ['100k-200k', '500k-1m'] };
+  expect(current.cursor).toBeUndefined();
+  expect(current.selection).toEqual({ filters: [tag], characterBands });
+  expect(parseZoneVisit(bookFilterHref(current, 'works', tag))?.selection).toEqual({ characterBands });
+  expect(parseZoneVisit(bookFilterHref(current, 'works'))?.selection).toEqual({
+    characterBands: { classic: ['1m-plus'] },
+  });
+  expect(parseZoneVisit(listTabHref(current, 'browse', 'works', 'editions'))?.selection).toEqual({
+    tabs: { browse: 'editions' },
+    characterBands: { classic: ['1m-plus'] },
+  });
 });
 
 test('changing one tab retires its list and request while keeping sibling intent', () => {

@@ -2,7 +2,7 @@ import { platformRegistry, walkStructuralContent, zoneStatisticSource, type Page
 import { isRecord, pageText } from '../features/pages/shared';
 import { nativeTypeListPage } from '../features/pages/type-list-page-admission';
 import { receiveSlotContinuation, type ReceivedZonePage } from './receive';
-import { zoneRouteHref, type ZoneVisit } from './visit';
+import { listBookSelection, zoneRouteHref, type ZoneVisit } from './visit';
 import type { ZoneStatisticData } from './zone-statistic';
 
 /** The configured list supplies the unit and the current native result supplies the count. */
@@ -59,8 +59,7 @@ export function catalogueStatistic(
     hint.route === section.props.moreRoute &&
     page.zone.navigation.some(({ route }) => route === hint.route)
   ) {
-    const filters = selection?.filters?.filter((filter) => filter.node === props.id);
-    href = zoneRouteHref(locale, zoneId, hint.route, undefined, filters?.length ? { filters } : undefined, props.id);
+    href = zoneRouteHref(locale, zoneId, hint.route, undefined, listBookSelection(selection, props.id), props.id);
   } else {
     // The current list may itself be the destination. Keep its tab and filters and restart on page one.
     href =

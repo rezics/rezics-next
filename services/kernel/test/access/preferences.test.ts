@@ -165,6 +165,12 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   const topic = { id: Bun.randomUUIDv7(), title: 'History books', terms: [keyword, genre], pinned: false };
   const zone = { id: Bun.randomUUIDv7(), route: '', node: 'recent', group: 'books' };
   const local = { ...topic, id: Bun.randomUUIDv7(), zone };
+  const lengths = {
+    ...local,
+    id: Bun.randomUUIDv7(),
+    terms: [],
+    characterBands: ['100k-200k', '500k-1m'],
+  } satisfies NonNullable<SidebarSettings['topicFeeds']>[number];
   const list = { id: Bun.randomUUIDv7(), title: 'Latest in this Zone', zone, pinned: true };
   const catalogue = {
     id: Bun.randomUUIDv7(),
@@ -175,7 +181,7 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
   const text = { ...catalogue, id: Bun.randomUUIDv7(), query: 'language=en&q=history&type=schema%3ABook' };
   const sidebar: SidebarSettings = {
     interests: [keyword, genre],
-    topicFeeds: [topic, local],
+    topicFeeds: [topic, local, lengths],
     zoneFeeds: [list],
     searchFeeds: [catalogue, text],
     bookShelfPins: [topic.id, catalogue.id],
@@ -229,6 +235,10 @@ test('sidebar replacement preserves saved feeds and rejects ambiguous or incompa
     { interests: [{ ...keyword, label: '<b>History</b>' }] },
     { interests: Array.from({ length: 17 }, () => ({ ...keyword, concept: Bun.randomUUIDv7() })) },
     { topicFeeds: [topic, { ...local, id: mix.id }] },
+    { topicFeeds: [{ ...local, terms: [] }] },
+    { topicFeeds: [{ ...topic, characterBands: lengths.characterBands }] },
+    { topicFeeds: [{ ...lengths, characterBands: ['1m-plus', '1m-plus'] }] },
+    { topicFeeds: [lengths, { ...lengths, id: topic.id, characterBands: lengths.characterBands.toReversed() }] },
     { topicFeeds: [topic, { ...topic, id: local.id, terms: [genre, renamed] }] },
     { topicFeeds: [{ ...topic, terms: [keyword, renamed] }] },
     { topicFeeds: [{ ...topic, terms: [keyword, genre, { ...keyword, concept: Bun.randomUUIDv7() }] }] },

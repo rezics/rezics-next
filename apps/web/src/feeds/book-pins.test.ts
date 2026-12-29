@@ -23,9 +23,16 @@ function pin(settings: SidebarSettings, plan: BookPlan) {
 
 test('a pinned pair on a Zone tab never degrades to one term, another tab or the public catalogue', () => {
   const host = { zone, available: [tag, genre], revision: '1' };
-  const feed = { id, title: 'Two kinds of travel', terms: [genre, tag], zone, pinned: true };
+  const feed = {
+    id,
+    title: 'Two kinds of travel',
+    terms: [genre, tag],
+    zone,
+    pinned: true,
+    characterBands: ['100k-200k', '500k-1m'],
+  } satisfies NonNullable<SidebarSettings['topicFeeds']>[number];
   const settings = { ...base, topicFeeds: [feed], feedTabs: ['home', id] };
-  const topic = { zone, terms: [tag, genre] };
+  const topic = { zone, terms: [tag, genre], characterBands: feed.characterBands.toReversed() };
   const saved = pin(settings, { key: topicKey(topic), kind: 'interest', topic });
   expect(saved).toEqual({ ...settings, bookShelfPins: [id] });
   expect(pinnedBookPlans(saved)).toEqual([]);
@@ -33,6 +40,7 @@ test('a pinned pair on a Zone tab never degrades to one term, another tab or the
   expect(pinnedBookPlans(saved, { ...host, zone: { ...zone, group: 'other' } })).toEqual([]);
   expect(pinnedBookPlans({ ...saved, hiddenBookInterests: [tag] }, host)).toEqual([]);
   const [fixed] = pinnedBookPlans(saved, { ...host, revision: '2' });
+  expect(fixed).toMatchObject({ topic: { characterBands: feed.characterBands } });
   expect(pin(saved, fixed!)).toEqual(settings);
 });
 

@@ -106,14 +106,18 @@ test('a list switch needs no Work catalogue and never grants a Work filter to an
   expect(() => selectListPage(document, { tabs: { media: 'artists' } })).toThrow(ListSelectionError);
 });
 
-test('a tag and a genre refine only the active work list, retaining its type, fixed predicate and native order', () => {
+test('tags, genres and character ranges refine only the active work list, retaining its type, fixed predicate and native order', () => {
   const fixed = { statement: { property: 'schema:wordCount', range: { gte: 100, unit: '1' } } };
   const works = list('works', 20, JSON.stringify({ and: [fixed] }));
   works.props.sort = 'collections';
   works.props.paged = true;
   const document = page(tabs('group', native('other', 'schema:VideoGame'), works), list('sibling'));
   const input = structuredClone(document);
-  const selection = { tabs: { group: 'works' }, filters: [tag, genre] };
+  const selection = {
+    tabs: { group: 'works' },
+    filters: [tag, genre],
+    characterBands: { works: ['500k-1m', '100k-200k'] },
+  };
   const selected = selectListPage(document, selection);
   expect(validateComposition(platformRegistry, selected)).toEqual([]);
   expect(validateDocumentFilters(platformRegistry, selected, bundledRelease)).toEqual([]);
@@ -129,6 +133,22 @@ test('a tag and a genre refine only the active work list, retaining its type, fi
             fixed,
             { statement: { property: genre.property, in: [genre.concept], concept: { scheme: genre.scheme } } },
             { statement: { property: tag.property, in: [tag.concept], concept: { scheme: tag.scheme } } },
+            {
+              or: [
+                {
+                  statement: {
+                    property: 'rezics:characterCount',
+                    range: { type: 'quantity', unit: '1', gte: '100000', lte: '199999' },
+                  },
+                },
+                {
+                  statement: {
+                    property: 'rezics:characterCount',
+                    range: { type: 'quantity', unit: '1', gte: '500000', lte: '999999' },
+                  },
+                },
+              ],
+            },
           ],
         },
       },
@@ -161,6 +181,8 @@ test('reject foreign groups, inactive lists, mixed types, incompatible nodes and
     { filters: [tag] },
     { filters: [null] },
     { filters: [tag, tag] },
+    ...['works', 'mixed', 'editions', 'g', 'absent'].map((node) => ({ characterBands: { [node]: ['under-100k'] } })),
+    ...[[], ['unknown'], ['1m-plus', '1m-plus']].map((other) => ({ characterBands: { other } })),
     { filters: Array.from({ length: MAX_BOOK_FILTERS + 1 }, (_, i) => ({ ...tag, node: 'id' + i })) },
     ...['mixed', 'editions', 'g', 'absent'].map((node) => ({ filters: [{ ...tag, node }] })),
     ...[
@@ -189,6 +211,7 @@ test('fixed filters still require release admission on inactive tabs and refinem
   );
   expect(validateComposition(platformRegistry, full)).toEqual([]);
   expect(() => selectListPage(full, { filters: [tag] })).toThrow(ListSelectionError);
+  expect(() => selectListPage(full, { characterBands: { works: ['1m-plus'] } })).toThrow(ListSelectionError);
 });
 
 test('tab declarations are bounded, closed and point to a direct list', () => {

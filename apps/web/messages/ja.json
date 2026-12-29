@@ -22259,6 +22259,7 @@
   "zone_asset_show": "素材を見る",
   "zone_asset_versions": "アセットのバージョン",
   "zone_assets": "制作素材",
+  "zone_book_choice_limit": "このリストに条件を追加するには、先に別の条件を1つ外してください。",
   "zone_breadcrumbs": "現在のゾーンページ",
   "zone_directory_all_languages": "すべての言語",
   "zone_directory_empty": "閲覧できる公開 Zone はありません。",

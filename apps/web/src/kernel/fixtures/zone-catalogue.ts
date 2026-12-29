@@ -28,6 +28,7 @@ export type CatalogueEntry = {
   descriptions: Record<string, string>;
   artwork?: string;
   year?: number;
+  characters?: number;
   collections?: number;
   // Item relationships are shared by the entry, its backlinks, search and the store menu.
   items?: Record<string, string[]>;
@@ -144,6 +145,7 @@ export const pilot: CatalogueEntry = {
 const books = seriesBooks.map((volume, i): CatalogueEntry => ({
   ...volume,
   collections: [156, 98, 172][i]!,
+  ...(i ? { characters: i === 1 ? 100_000 : 168_000 } : {}),
   shopItem: 'rainfall-' + (i + 1),
   artwork: '0193c100-0001-7000-8000-00000000000' + [5, 7, 6][i],
   items: {
@@ -160,6 +162,7 @@ export const dreamLine: CatalogueEntry = {
   type: 'schema:Book',
   year: 2026,
   collections: 227,
+  characters: 650_000,
   artwork: '0193c100-0001-7000-8000-000000000002',
   shopItem: 'dream-line',
   labels: copy('The Dream Line Lost and Found', '夢路線の忘れ物', '夢境線上的失物'),
@@ -180,6 +183,7 @@ export const summer: CatalogueEntry = {
   type: 'schema:Book',
   year: 2026,
   collections: 72,
+  characters: 350_000,
   artwork: '0193c100-0001-7000-8000-000000000009',
   shopItem: 'summer-radio',
   labels: copy('Summer on the School Radio', '夏の放送部', '夏日廣播社'),
@@ -196,6 +200,7 @@ export const fieldGuide: CatalogueEntry = {
   type: 'schema:Book',
   year: 2026,
   collections: 284,
+  characters: 650_000,
   shopItem: 'illustration',
   labels: copy('Illustrating Light Novels', 'ライトノベルの挿絵技法', '輕小說插畫技法'),
   descriptions: copy('An illustrator’s handbook.', '挿絵画家のための実用書。', '插畫家的實用手冊。'),
