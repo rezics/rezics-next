@@ -1,0 +1,122 @@
+# Video operations
+
+Start with a Subject and a Context. A work can have only an external watch statement. The
+[Subject reader](../../semantic/README.md) supplies those choices. [Video routes](routes.ts) decide
+which hosted actions are available. The same operations serve Studio, viewers and trusted integrations.
+
+## Find the current operation
+
+Ask `rezics_operations({"query":"video.","method":"POST"})` and follow `nextOffset` as `offset`.
+Inspect one result with `rezics_operation({"operationId":"video.resolve"})`.
+These [discovery tools](../../../../../apps/web/public/agents/skills/rezics-api/SKILL.md) read the installed
+catalogue. An integration can ask the same Kernel for `GET /v1/openapi.json?view=index` and then
+`GET /v1/openapi.json?operationId=video.resolve` with the same credentials. Empty paths mean the
+operation is unknown or unavailable to this caller.
+
+Use the [typed client](../../../../../packages/client/README.md) or send a JSON object to
+`POST /v1/videos/<verb>`. For example, `client.videos.resolve.post(target)` calls `video.resolve`.
+Keep the host, account, access token and any delegation in trusted configuration.
+[Requests and responses](schemas.ts) use the [shared video types](../../../../../packages/definitions/src/video.ts).
+Each body is limited to 128 KiB. Responses, including errors, are private and uncached.
+
+Only `resolve` accepts a guest. For signed-in Studio work, send `{}` to `capabilities` and check the
+account, actions and queues. Choose an available queue for `list` and pass a submission ID to `read`
+for current actions. These operations require `account:read`. The [authority checks](authority.ts)
+also depend on the selected queue, record and current video grants. A visible schema grants no access.
+
+| Purpose | Verbs under `video.` | Authority and readback |
+| --- | --- | --- |
+| Choose a source | `resolve`, `begin` | Check current Subject disclosure. Hosted playback requires `video:view` and an eligible publication. |
+| Prepare or stop a submission | `create`, `edit`, `start`, `reserve`, `inventory`, `seal`, `cancel`, `erase` | `video:upload` and authority over the submission. Reopen by ID to check progress or terminal state. |
+| Inspect the frozen package | `preview`, `review` | `video:review` on the exact digest. Verify the decision, reviewer, time and reason. |
+| Appeal a rejection | `appeal` | Submit the reason with `video:upload`. A reviewer can decide the appealed revision. |
+| Change availability | `publish`, `withdraw` | `video:publish`. Inspect each affected publication ID, revision, audience, dates and state. |
+| Apply or lift a restriction | `moderate` | `video:moderate`. Read both package and work restrictions and their independent revisions. |
+| Retrieve a retained original | `master` | `video:master`, ownership and the package digest. The owner receives a short-lived chunk location and count. |
+
+Each `video:*` action above also needs its corresponding individual Global grant, such as
+`gate:video_review` for `video:review`. Check the exact operation and applicable authority again
+after a role change, including on replay. Retaining a master requires the separate master grant.
+
+## Play a cited interval
+
+Send the same target to `resolve` and `begin`. For example, a gallery cites seven seconds of one cut.
+
+```json
+{
+  "context": "00000000-0000-8000-8000-000000000000",
+  "reference": {
+    "subjectId": "01960000-0000-7000-8000-000000000001",
+    "timelineId": "01960000-0000-7000-8000-000000000002",
+    "startMs": 42000,
+    "endMs": 49000
+  },
+  "occurrence": {
+    "subjectId": "01960000-0000-7000-8000-000000000003",
+    "statementId": "01960000-0000-7000-8000-000000000004"
+  },
+  "use": "embed"
+}
+```
+
+Use real IDs from the selected work and host. The end is exclusive. For an untimed editorial choice
+send just the work ID inside `reference`. A package pin additionally names `packageRevisionId`.
+Use `watch` for a standalone work. A document embed omits the gallery occurrence. Include the
+current `realmId` when applicable.
+
+Stop on `blocked: true`. After a failed read, retry the same selection. An authorized empty hosted
+result can coexist with independently disclosed external choices. Ask before switching providers.
+Choose a returned source and add its `publicationId` and `revision` to the original target for
+`begin`, omitting any cursor. Use only the returned same-origin manifest and sidecars in the
+authorized host. Keep handles, watch positions and private evidence out of citations and logs.
+Resolve again on expiry or a changed selection.
+
+## Produce and release
+
+1. Obtain consent for the file, rights evidence, retention and target. Keep the submission ID returned
+   by `create`. It also identifies the package revision. Link the admitted Subject with `edit` if needed.
+   Use the current `revision` for competing changes. A recut needs a fresh timeline.
+2. Send the track plan to `start`. Observe `expiresAt`. Reserve 1–32 parts at a time with exact track,
+   index, byte count and SHA-256. Index 0 is a media init object. Segments, captions, images and
+   retained chunks start at 1. Match each returned slot to its part and skip confirmed parts.
+3. The [Web client](../../../../../apps/web/src/video/client.ts) handles reservation, PUT and reconciliation
+   through `videoClient.upload`. A host with the appropriate Website session sends the exact bytes to
+   the returned upload URL with the slot media type and CSRF token. Keep credentials at that origin.
+   After an uncertain PUT, consult the slot again or page through `inventory` before resending.
+4. Send `seal` with each track's count excluding init. Follow `read` through verification, including
+   confirmed and verified part counts and any failure. Cancellation cannot recall in-flight bytes.
+   Check state after `cancel`. Start a new submission when production continuity is uncertain.
+   Only request `erase` with explicit approval after all releases have expired or been withdrawn.
+   Keep its ID, revision and `erased` acknowledgement. Remove the draft from private views.
+   Physical storage cleanup completes separately.
+5. The uploader cannot review or publish their own submission. Review the exact digest, rights
+   and tracks before deciding. Confirm the chosen publication scope,
+   schedule and featured status before release. A replacement includes the prior publication's
+   `id` and `revision` in `replace`. Withdrawal needs its own publication revision and reason.
+   Restoring an eligible release requires a fresh publish. For a work-wide moderation decision,
+   include `workRevision` even when it is zero.
+
+Follow `nextCursor` as `cursor` with the same viewer and selection until null, even after an empty
+page. The first omitted submission or source can be the thirteenth. The first omitted reserved part
+can be number 129. Never infer completion from one page or from a local upload count.
+
+## Reconcile a write
+
+Send a fresh quoted `Idempotency-Key` for each change, including `reserve`. Keep the exact input
+and key together until the outcome is known. The Web client's option takes the unquoted value.
+`start` spends one upload unit. Reservations and transport confirmations each spend one
+`video_part` unit. Other changes spend one write unit. Honor `Retry-After` on rate or availability errors.
+
+Use the [Kernel problem contract](../../../docs/http.md#http-contract). On a lost response or
+unknown effect, reconcile by ID or repeat the same input and key. On an applied effect with failed
+readback, reread current state. A conflict or failed precondition needs another read and review.
+Stop on denied authority. Restart a stale cursor from the first page.
+
+## Media transport
+
+Only the media host needs `video.upload_admission`, `video.confirm` and `video.playback_admission`
+at `upload-admission`, `confirm` and `playback-admission`. The first two use upload authority.
+Confirmation requires its own quoted key and checks storage. Playback admission requires a signed-in
+`account:read` caller and rechecks the exact viewing, review or master authority for every resource.
+The host enforces any territory restrictions before delivery. Never expose private storage keys to
+a player or substitute these endpoints for a user action.
