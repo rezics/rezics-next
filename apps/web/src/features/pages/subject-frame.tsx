@@ -41,7 +41,6 @@ import {
 import { KnowledgeDiscoverySlot } from '../../knowledge/subject-discovery';
 import { AlbumProfileEntry } from '../catalogue/album-profile-entry';
 import { ReleaseFidelityEntry } from '../catalogue/release-fidelity/entry';
-import { CatalogueFileProfileEntry } from '../catalogue/catalogue-file-profile/entry';
 import { candidateContext } from '../../subject/candidates';
 import { conceptPublicReturnHref, mangaObservedOrigin } from './subject-page-composition';
 import type { AuthoredPublicOrigin } from './semantic-render-port';
@@ -385,7 +384,6 @@ export function SubjectFrame({
                 context={observedContext}
                 returnHref={releaseOrigin}
               />
-              <CatalogueFileProfileEntry id={frame.id} type={frame.type} label={title} locale={locale} />
               {view === 'contents' && (
                 <WorkPartsEntry id={frame.id} label={title} locale={locale} context={observedContext} realm={realm} />
               )}
