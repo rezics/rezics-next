@@ -10,19 +10,21 @@ import {
 import { deadlineFor } from '../../request/deadline.ts';
 import { partitionOf } from '../../route/route.ts';
 import { markAccountErasureFound } from '../account-erasure-progress.ts';
-import { getSubmission, query } from './database.ts';
+import { getCustody, query } from './database.ts';
 import lock from './erasure-lock.sql';
 import owned from './erasure-owned.sql';
 import proof from './erasure-proof.sql';
 import quota from './erasure-quota.sql';
 import roles from './erasure-roles.sql';
 import scrub from './erasure-scrub.sql';
+import scrubWork from './erasure-scrub-work.sql';
 import current from './erasure-step.sql';
 import wait from './erasure-wait.sql';
 import { retireVideo } from './lifecycle.ts';
 import { route } from './model.ts';
 
-type Role = { package_id: string; revision: number | null };
+type Role = { id: string; revision: number | null; work: boolean };
+type Batch = { packages: Map<string, Set<number>>; work: Set<string> };
 type Page = { more: boolean; pending: boolean };
 const pending: Page = { more: true, pending: true };
 const more: Page = { more: true, pending: false };
@@ -37,14 +39,17 @@ export async function videoErasureComplete(db: CommandTransaction, account: stri
 }
 
 function batches(rows: readonly Role[]) {
-  const homes = new Map<number, Map<string, Set<number>>>();
-  for (const { package_id: id, revision } of rows) {
+  const homes = new Map<number, Batch>();
+  for (const { id, revision, work } of rows) {
     const partition = partitionOf(route(id));
-    const packages = homes.get(partition) ?? new Map<string, Set<number>>();
-    const revisions = packages.get(id) ?? new Set<number>();
-    if (revision !== null) revisions.add(revision);
-    packages.set(id, revisions);
-    homes.set(partition, packages);
+    const batch = homes.get(partition) ?? { packages: new Map<string, Set<number>>(), work: new Set<string>() };
+    if (work) batch.work.add(id);
+    else {
+      const revisions = batch.packages.get(id) ?? new Set<number>();
+      if (revision !== null) revisions.add(revision);
+      batch.packages.set(id, revisions);
+    }
+    homes.set(partition, batch);
   }
   return homes;
 }
@@ -68,7 +73,7 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
         const at = new Date(authoritativeTimeValue(time)).toISOString();
         let reserved = false;
         for (const { id } of targets) {
-          const item = await getSubmission(tx, id, true);
+          const item = await getCustody(tx, id, true);
           if (item.owner_id !== account || item.route !== owner.route) throw new Error('Video owner changed');
           reserved ||= item.reserved_parts > 0;
           await retireVideo(tx, item, 'erased', at, true);
@@ -88,7 +93,7 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
     });
     if (!Array.isArray(value)) return value;
 
-    for (const [partition, packages] of batches(value)) {
+    for (const [partition, { packages, work }] of batches(value)) {
       const result = await runCommand(pool, { ...home, partition }, async (tx) => {
         if (!(await check(tx))) return noEffect(false);
         const events: CommandEvent[] = [];
@@ -99,6 +104,15 @@ export async function eraseVideoAccountPage(pool: Pool, account: string, step: n
           const revisions = [...packages.get(id)!];
           const cleared = await query<{ changed: boolean }>(tx)(scrub, { ...target, account, revisions });
           if (cleared.rows[0]?.changed) events.push(changed(id));
+        }
+        if (work.size) {
+          const cleared = await query<{ id: string; subject_id: string }>(tx)(scrubWork, { ids: [...work], account });
+          const subjects = new Set<string>();
+          for (const row of cleared.rows) {
+            if (route(row.id) !== route(row.subject_id)) throw new Error('Misdirected work decision');
+            subjects.add(row.subject_id);
+          }
+          for (const id of subjects) events.push(changed(id));
         }
         return events.length ? { value: true, events } : noEffect(true);
       });

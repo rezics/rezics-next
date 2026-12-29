@@ -79,8 +79,8 @@ The retention inventory follows.
 | [`content.discussion_link`](discussion-links.md#permanent-erasure) | Retire both directions of every incident pair in Realm pages of at most 100 when the opening or author is permanently erased. | Retain manager decision history. Reversible hiding preserves the existing pair. | Authored items including late delivery, or Post purge. |
 | `content.thread` | Clear the title and review-live state when its opening post is erased. | A thread whose opening post remains published and available is retained with that post. | Authored-items page under the closed fence. |
 | `content.media` and stored objects | Erase uploader media not attached to retained public content and delete every stored object before removing its upload locator. | Media on an available, published post stays with that post; a permanent native Realm claim stays with its Realm revisions. | Uploads page; object deletion is the delivery proof. |
-| Hosted video submissions, releases and private masters | [Withdraw all releases, detach the uploader and erase draft data](video/erasure.ts). The job removes object and evidence pages and holds an account locator until it finishes. | A retired package ID and independently admitted cut may remain. Catalogue evidence, appearances and other owners' packages have their own lifecycles. | [Video phase](#video-phase), before upload delivery proof. |
-| Video quota, reviewer and decision roles | Delete the quota. Clear the current reviewer, their reason, decision details and each matching actor or delegating principal. | An unrelated owner's approval outcome survives. The most recent review revision determines whose delegated reason to remove. | Indexed owner and role pages, followed by [empty-store proof](video/erasure-proof.sql). |
+| Hosted video submissions, releases and private masters | [Stop delivery, detach the uploader and erase draft data](video/erasure.ts). The job removes release, object and evidence pages and holds an account locator until it finishes. | A retired package ID and independently admitted cut may remain. Catalogue evidence, appearances and other owners' packages have their own lifecycles. | [Video phase](#video-phase), before upload delivery proof. |
+| Video quota, reviewer and decision roles | Delete the quota. Clear the current reviewer, private decision text and each matching actor or delegating principal on package and work records. | An unrelated owner's approval outcome survives. The most recent review revision determines whose delegated reason to remove. | Indexed owner and role pages, followed by [empty-store proof](video/erasure-proof.sql). |
 | Authored fields | Clear body and mark erased unless the anonymous reader is served the field. | Fields served to anonymous readers remain as public contributions. | Uploads page. |
 | `content.report` | Clear reporter identity, evidence text and the rule reference. Keep the report and its decision. | No account attribution, evidence text or rule reference is retained. | Reporter-locator page. |
 | `content.moderation_decision` | Clear the decider. Clear statements outside the exception window. | Statements of reasons from the previous 183 days remain for the affected person's complaint and are purged at each decision's expiry. | Moderation-locator page and expiry purge. |
@@ -121,25 +121,29 @@ Resume only the current phase and cursor. A pending result cannot authorize a la
 ### Video phase
 
 Use the [current account step](video/erasure-step.sql) under the closed fence. The worker retires up to four
-packages on the uploader's partition. A package has at most 64 releases. Under the same submission lock it
-withdraws those releases, invalidates the previous job lease, clears private metadata and transfers the owner
-link to the [purge job](video/erasure-wait.sql). Recording the delivery obligation and that link in the
-retirement transaction protects a retry that lost the response before advancing participant progress.
+packages on the uploader's partition. Marking a submission erased immediately stops delivery across all
+its releases. The same transaction fences the previous job lease, clears private metadata and transfers
+the owner link to the [purge job](video/erasure-wait.sql). This protects a retry that lost the response
+before advancing participant progress. Before removing objects, the job separately [removes the package
+directory and up to 64 releases](video/forget-releases.sql) on the work's partition.
 
-The role walk selects at most 12 keys per [reviewer, actor and principal index](video/erasure-roles.sql).
-After releasing the account connection, group those keys by package partition. Each command checks the
-same terminal step and current partition coverage, then locks packages in ID order before removing personal
-data. A later decision can share a timestamp with an earlier review. The [current review seek](video/erasure-scrub.sql)
+The [role walk](video/erasure-roles.sql) first selects at most 12 keys per package reviewer, actor and
+principal index. Once those ranges are empty, it selects up to 12 actor and 12 principal keys for work
+decisions. Release the account connection before grouping the keys by destination partition. Each command
+checks the same terminal step and current partition coverage, then locks its rows in ID order.
+
+A later review can share a timestamp with an earlier one. The [current review seek](video/erasure-scrub.sql)
 uses the revision to preserve the later reason. Erasing a delegated appeal clears its mirrored text
-while the submission still records that the appeal was used. Decisions on another person's package retain
-their operation and result. The private details and each reference to the deleted account disappear.
+while the submission still records that the appeal was used. [Work decisions](video/erasure-scrub-work.sql)
+use their own IDs, so the platform can remove the affected party and private details even for restrictions
+without a hosted package. Other parties' identities and the effective publication or restriction survive.
 
 Removal consumes each selected key, so a retry resumes at the first remaining key. With incomplete
 partition coverage or a [cleanup job](video/worker.ts) still linked, the next step waits a minute.
-Every page has one 120-second database deadline. [Video proof](video/erasure-proof.sql) checks all six
+Every page has one 120-second database deadline. [Video proof](video/erasure-proof.sql) checks all eight
 account-leading indexes before advancing, before delivery acknowledgement and during final Content proof.
-The [custody case](../../test/content/video-erasure.test.ts) crosses an owner page, a decision page and
-a storage page and adds a delayed master chunk between sweeps.
+The [custody case](../../test/content/video-erasure.test.ts) crosses owner, package, work-decision and
+storage pages and adds a delayed master chunk between sweeps.
 
 ### Memo purge
 

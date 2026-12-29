@@ -32,7 +32,7 @@ function custody(objects: Set<string>): VideoStorage {
   };
 }
 
-test('video account erasure waits for the last writer and preserves an unrelated replacement review', async () => {
+test('video erasure removes work parties across partitions, preserves a newer review and waits for a late writer', async () => {
   const system = await createNativeContentSystem({ databaseUrl: process.env.DATABASE_URL! });
   try {
     const { pool } = system.database;
@@ -43,10 +43,17 @@ test('video account erasure waits for the last writer and preserves an unrelated
     const other = system.actors.author.actor.accountId;
     const staff = system.actors.moderator.actor.accountId;
     const foreign = routeOf(other)!;
-    const subject = newId(foreign);
+    const workRoute = (route + 16) % 65536;
+    const subject = newId(workRoute);
+    const restrictionRoute = (workRoute + 16) % 65536;
+    const unhosted = newId(restrictionRoute);
     const released = newId(route);
     const writing = newId(route);
-    const reviewed = newId(foreign);
+    const reviews = Array.from({ length: 13 }, () => newId(foreign));
+    const reviewed = reviews[0]!;
+    const authored = Array.from({ length: 13 }, () => newId(workRoute));
+    const operated = Array.from({ length: 13 }, () => newId(restrictionRoute));
+    const unrelated = newId(workRoute);
     const delegated = newId(foreign);
     const replaced = newId(foreign);
     const at = new Date().toISOString();
@@ -63,10 +70,10 @@ test('video account erasure waits for the last writer and preserves an unrelated
       [
         subject,
         at,
-        [released, reviewed, delegated, replaced],
-        [route, foreign, foreign, foreign],
-        [account, other, other, other],
-        [staff, account, staff, staff],
+        [released, ...reviews, delegated, replaced],
+        [route, ...reviews.map(() => foreign), foreign, foreign],
+        [account, ...reviews.map(() => other), other, other],
+        [staff, ...reviews.map(() => account), staff, staff],
       ],
     );
     await pool.query(
@@ -81,7 +88,25 @@ test('video account erasure waits for the last writer and preserves an unrelated
     await pool.query(
       `INSERT INTO content.video_publication(id,package_id,subject_id,timeline_id,context_id,audience,featured,starts_at)
        VALUES ($1,$2,$3,$2,$4,'public',true,now())`,
-      [newId(route), released, subject, '00000000-0000-0000-0000-000000000000'],
+      [newId(workRoute), released, subject, '00000000-0000-0000-0000-000000000000'],
+    );
+    await pool.query(
+      `INSERT INTO content.video_directory(subject_id,package_id,changes,suspended,updated_at)
+       VALUES ($1,$2,1,false,now()),($1,$3,1,true,now())`,
+      [subject, released, reviewed],
+    );
+    // The work lives outside the uploader partition. A restriction may have
+    // no hosted package at all. Each of its party indexes crosses a full page.
+    await pool.query(
+      `INSERT INTO content.video_work_decision(id,subject_id,actor_id,principal_id,operation,details,decided_at)
+       SELECT id,$1::uuid,$2::uuid,$3::uuid,'moderate','{"reason":"Private"}'::jsonb,now()
+         FROM unnest($4::uuid[]) AS a(id)
+       UNION ALL
+       SELECT id,$7::uuid,$3,$2,'restrict','{"reason":"Delegated"}'::jsonb,now()
+         FROM unnest($5::uuid[]) AS d(id)
+       UNION ALL
+       SELECT $6::uuid,$1,$3,NULL::uuid,'publish','{"credit":"Studio"}'::jsonb,now()`,
+      [subject, account, staff, authored, operated, unrelated, unhosted],
     );
     await pool.query(
       `INSERT INTO content.video_part(package_id,part_index,track_id,name,byte_count,sha256,etag)
@@ -92,14 +117,14 @@ test('video account erasure waits for the last writer and preserves an unrelated
     // the submission. Two decisions can have the same timestamp.
     await pool.query(
       `INSERT INTO content.video_decision(package_id,revision,actor_id,principal_id,operation,details,decided_at)
-       SELECT $1::uuid,i,$2::uuid,NULL::uuid,CASE WHEN i=13 THEN 'review' ELSE 'withdraw' END,
-              '{"reason":"Private"}'::jsonb,$3::timestamptz FROM generate_series(1,13) AS i
+       SELECT id,13,$2::uuid,NULL::uuid,'review',
+              '{"reason":"Private"}'::jsonb,$3::timestamptz FROM unnest($1::uuid[]) AS v(id)
        UNION ALL VALUES
          ($4::uuid,10,$5::uuid,$2,'review','{"reason":"Delegated"}'::jsonb,$3),
          ($6::uuid,7,$7::uuid,$2,'appeal','{"reason":"Delegated appeal"}'::jsonb,$3),
          ($6::uuid,10,$5,$2,'review','{"reason":"Earlier"}'::jsonb,$3),
          ($6::uuid,11,$5,NULL,'review','{"reason":"Review text"}'::jsonb,$3)`,
-      [reviewed, account, at, delegated, staff, replaced, other],
+      [reviews, account, at, delegated, staff, replaced, other],
     );
     await pool.query("UPDATE content.video_submission SET appealed=true,appeal='Delegated appeal' WHERE id=$1", [
       replaced,
@@ -138,9 +163,8 @@ test('video account erasure waits for the last writer and preserves an unrelated
       (await pool.query('SELECT package_id FROM content.video_job WHERE erasure_account_id=$1', [account])).rows,
     ).toHaveLength(5);
     expect(
-      (await pool.query('SELECT withdrawn_at FROM content.video_publication WHERE package_id=$1', [released])).rows[0]
-        .withdrawn_at,
-    ).toBeTruthy();
+      (await pool.query('SELECT state,owner_id FROM content.video_submission WHERE id=$1', [released])).rows,
+    ).toEqual([{ state: 'erased', owner_id: null }]);
     for (let i = 0; i < 4; i++) if ((await advance()).pending) break;
     expect(await advance()).toEqual({ more: true, pending: true });
     const progress = await pool.query(
@@ -173,11 +197,28 @@ test('video account erasure waits for the last writer and preserves an unrelated
       (
         await pool.query(
           `SELECT 1 FROM content.video_decision WHERE actor_id=$1 OR principal_id=$1
-       OR (package_id=$2 AND details<>'{}'::jsonb)`,
-          [account, reviewed],
+       OR (package_id=ANY($2::uuid[]) AND details<>'{}'::jsonb)`,
+          [account, reviews],
         )
       ).rows,
     ).toHaveLength(0);
+
+    const workParties = async (ids: string[]) =>
+      (
+        await pool.query(
+          'SELECT actor_id,principal_id,details FROM content.video_work_decision WHERE id=ANY($1::uuid[])',
+          [ids],
+        )
+      ).rows;
+    expect(await workParties(authored)).toEqual(
+      authored.map(() => ({ actor_id: null, principal_id: staff, details: {} })),
+    );
+    expect(await workParties(operated)).toEqual(
+      operated.map(() => ({ actor_id: staff, principal_id: null, details: {} })),
+    );
+    expect(await workParties([unrelated])).toEqual([
+      { actor_id: staff, principal_id: null, details: { credit: 'Studio' } },
+    ]);
 
     const survivor = videoKey(reviewed, 't1-1.m4s');
     const objects = new Set([videoKey(released, 't1-1.m4s'), videoKey(released, 'master.m3u8'), survivor]);
@@ -188,6 +229,17 @@ test('video account erasure waits for the last writer and preserves an unrelated
     }
     const now = Date.now() + 60_000;
     await drain(now);
+    expect(
+      (
+        await pool.query('SELECT id FROM content.video_publication WHERE subject_id=$1 AND package_id=$2', [
+          subject,
+          released,
+        ])
+      ).rows,
+    ).toHaveLength(0);
+    expect(
+      (await pool.query('SELECT package_id FROM content.video_directory WHERE subject_id=$1', [subject])).rows,
+    ).toEqual([{ package_id: reviewed }]);
     expect([...objects]).toEqual([survivor]);
     objects.add(videoKey(writing, 't1-1.bin'));
     expect(await advance()).toEqual({ more: true, pending: true });
