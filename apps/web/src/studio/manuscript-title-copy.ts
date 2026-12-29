@@ -12,7 +12,6 @@ const en = {
   denied: 'This title is unavailable. Sign in with the invited account or ask the author to check your access.',
   scope:
     'The editor can read and change only the draft title. This gives no access to draft text or chapters. Only the author can publish or choose another editor.',
-  bookId: 'Book ID',
   none: 'Only the author can edit this title.',
   role: 'Everyone who holds this role now or joins it later can edit the title while they hold it.',
   replace: 'Confirming replaces the current editor. The previous editor loses access through this assignment.',
@@ -39,7 +38,6 @@ export const titleCopy: Record<Locale, typeof en> = {
     saved: '書名已存入草稿，作者可在工作室查看。',
     denied: '目前無法編輯此書名。請用受邀帳號登入，或請作者確認權限。',
     scope: '受託人只能查看及修改草稿書名，無法藉此讀取未公開的內文和章節。只有作者能發表作品或指定其他編輯者。',
-    bookId: '書籍 ID',
     none: '目前只有作者可以編輯書名。',
     role: '現在或日後擔任此角色的所有人，在任期間都可以編輯書名。',
     replace: '確認後將替換現任編輯者，原編輯者會失去這次委託的權限。',
@@ -62,7 +60,6 @@ export const titleCopy: Record<Locale, typeof en> = {
     saved: '书名已存入草稿，作者可在工作室查看。',
     denied: '当前无法编辑此书名。请用受邀账号登录，或请作者确认权限。',
     scope: '受托人只能查看和修改草稿书名，无法借此读取未公开的正文和章节。只有作者能发布作品或委托其他人。',
-    bookId: '书籍 ID',
     none: '目前只有作者可以编辑书名。',
     role: '现在或今后担任此角色的所有人，在任期间都可以编辑书名。',
     replace: '确认后会替换当前受托人，原受托人将失去此次委托的权限。',
@@ -86,7 +83,6 @@ export const titleCopy: Record<Locale, typeof en> = {
     denied: '書名を編集できません。招待されたアカウントでログインするか、著者に権限の確認を依頼してください。',
     scope:
       '編集者が閲覧・変更できるのは下書きの書名だけです。未公開の本文や章は閲覧できません。公開と編集者の指定は著者だけが行えます。',
-    bookId: '書籍 ID',
     none: '現在、書名を編集できるのは著者だけです。',
     role: '現在または今後この役割に就く全員が、在任中に書名を編集できます。',
     replace: '確定すると編集者が交代し、現在の編集者はこの委任による権限を失います。',
@@ -110,7 +106,6 @@ export const titleCopy: Record<Locale, typeof en> = {
     denied: '제목을 편집할 수 없습니다. 초대받은 계정으로 로그인하거나 저자에게 권한 확인을 요청하세요.',
     scope:
       '편집자는 초안의 제목만 읽고 바꿀 수 있습니다. 미공개 본문과 장은 볼 수 없습니다. 출판과 편집자 지정은 저자만 할 수 있습니다.',
-    bookId: '도서 ID',
     none: '현재 저자만 제목을 편집할 수 있습니다.',
     role: '현재 또는 앞으로 이 역할을 맡는 모든 사람이 역할을 유지하는 동안 제목을 편집할 수 있습니다.',
     replace: '확인하면 편집자가 바뀌고 기존 편집자는 이 위임을 통해 받은 권한을 잃습니다.',
@@ -135,7 +130,6 @@ export const titleCopy: Record<Locale, typeof en> = {
       'Dieser Titel ist nicht verfügbar. Melde dich mit dem eingeladenen Konto an oder bitte den Autor, den Zugriff zu prüfen.',
     scope:
       'Die Freigabe erlaubt nur das Lesen und Ändern des Entwurfstitels. Sie gewährt keinen Zugriff auf unveröffentlichte Texte oder Kapitel. Nur der Autor darf veröffentlichen oder die Freigabe ändern.',
-    bookId: 'Buch-ID',
     none: 'Nur der Autor kann den Titel bearbeiten.',
     role: 'Alle, die diese Rolle jetzt oder später innehaben, können den Titel für die Dauer ihrer Rolle bearbeiten.',
     replace: 'Die neue Freigabe ersetzt die bisherige. Der bisherige Zugriff über diese Freigabe endet.',
@@ -161,7 +155,6 @@ export const titleCopy: Record<Locale, typeof en> = {
     denied: 'Titre indisponible. Connectez-vous avec le compte invité ou demandez à l’auteur de vérifier vos droits.',
     scope:
       'La personne désignée peut consulter et modifier uniquement le titre du brouillon. Cette autorisation ne donne aucun accès au texte ou aux chapitres inédits. Seul l’auteur peut publier ou modifier cette autorisation.',
-    bookId: 'Identifiant du livre',
     none: 'Seul l’auteur peut modifier le titre.',
     role: 'Toute personne qui détient ce rôle maintenant ou à l’avenir peut modifier le titre tant qu’elle le conserve.',
     replace: 'La confirmation remplace l’autorisation actuelle. Son ancien bénéficiaire perd cet accès.',
@@ -189,7 +182,6 @@ export const titleCopy: Record<Locale, typeof en> = {
       'Este título no está disponible. Inicia sesión con la cuenta invitada o pide al autor que revise tu acceso.',
     scope:
       'El editor solo puede leer y modificar el título del borrador. Este permiso no da acceso al texto ni a los capítulos inéditos. Solo el autor puede publicar o elegir a otro editor.',
-    bookId: 'ID del libro',
     none: 'Solo el autor puede editar el título.',
     role: 'Todas las personas que tengan este rol ahora o en el futuro podrán editar el título mientras lo mantengan.',
     replace: 'Al confirmar, se sustituirá al editor actual y perderá el acceso que le daba esta autorización.',
