@@ -1,5 +1,9 @@
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { createAccess } from '../../src/access/index.ts';
+import { sealHistoryAccount } from '../../src/history/adapters/gates.ts';
+import { ACCOUNT_ROLE_BITS as R, encodeLocator, HistorySealedError } from '../../src/history/contract/index.ts';
+import { createSessionCommands } from '../../src/library/sessions.ts';
+import type { Access } from '../../src/request/access.ts';
 import { afterAll, beforeAll, beforeEach, expect, test } from 'bun:test';
 import { Buffer } from 'node:buffer';
 import { randomUUID } from 'node:crypto';
@@ -46,6 +50,8 @@ const scopes = [
 ];
 const credentials = new Map<string, string>();
 let db: GrowthDatabase;
+let nativeAccess: Access;
+let issueToken: (accountId: string, requestedBy?: string) => Promise<string>;
 let app: ReturnType<typeof createKernel>;
 let progressTestReleaseDigest: string;
 let serial = 0;
@@ -234,6 +240,51 @@ async function nativeSessionBinding(id: string) {
   return result.rows[0]!;
 }
 
+async function expectRecordHistory(sessionId: string, roles: { account_id: string; roles: number }[]) {
+  const source = await db.admin.query<{ partition_no: number; position: string; idempotency_key: string }>(
+    `SELECT r.partition_no,r.position::text,r.idempotency_key
+     FROM library.progress_session s
+     JOIN core.receipt r ON r.partition_no=(s.route >> 4) AND r.transaction_id=s.transaction_id
+     JOIN core.outbox e ON e.partition_no=r.partition_no AND e.position=r.position
+     WHERE s.route=$1 AND s.session_id=$2 AND s.account_id=$3 AND r.command_kind='progress_session.record'
+       AND r.principal_kind='account' AND r.principal_id=s.account_id AND e.subject=s.account_id::text
+       AND e.type='com.rezics.library.progress_session.updated.v1' AND e.event_seq=0 AND e.event_count=1
+       AND e.data->>'sessionId'=s.session_id::text`,
+    [accountRoute, sessionId, owner],
+  );
+  expect(source.rows).toHaveLength(1);
+  const { partition_no: partition, idempotency_key, position } = source.rows[0]!;
+  const [namespace, version, token] = idempotency_key.split('.');
+  expect(namespace).toBe('rk1');
+  const receipt = encodeLocator({
+    artifactType: 'command-receipt/v1',
+    partitionNo: partition,
+    principalKind: 'account',
+    principalId: owner,
+    commandKindId: 4005,
+    keyVersion: Number(version),
+    keyToken: Buffer.from(token!, 'base64url').toString('hex'),
+  });
+  const event = encodeLocator({
+    artifactType: 'outbox-event/v1',
+    partitionNo: partition,
+    position: BigInt(position),
+    eventSeq: 0,
+  });
+  for (const [type, locator] of [
+    ['command-receipt/v1', receipt],
+    ['outbox-event/v1', event],
+  ] as const) {
+    const result = await db.admin.query(
+      `SELECT account_id,roles FROM core.history_locator
+       WHERE partition_no=$1 AND artifact_type=$2 AND locator=$3 AND minimizer_version=1 AND state='pending'
+       ORDER BY account_id`,
+      [partition, type, Buffer.from(locator)],
+    );
+    expect(result.rows).toEqual(roles.toSorted((a, b) => a.account_id.localeCompare(b.account_id)));
+  }
+}
+
 async function authoritativeProgressRows() {
   const result = await db.admin.query<{ kind: string; row: Record<string, unknown> }>(
     `SELECT kind, row FROM (
@@ -283,6 +334,7 @@ beforeAll(async () => {
     receiptKeys: testReceiptKeys(),
     access: (config) => createAccess({ ...config, auth }),
     onAccessReady(access) {
+      nativeAccess = access;
       composeLibraryDomain({ pool: db.pool, access, routeKey });
     },
     writeRate: {
@@ -305,25 +357,23 @@ beforeAll(async () => {
   }
   await installIdentityGrants(db.admin, GLOBAL_CONTEXT, owner, ['subject:create']);
   await installIdentityGrants(db.admin, GLOBAL_CONTEXT, other, ['subject:create']);
-  for (const accountId of [owner, other, suspended]) {
-    credentials.set(
-      accountId,
-      await new SignJWT({
-        client_id: 'web',
-        scope: scopes.join(' '),
-        authn_epoch: 1,
-        auth_time: Math.floor(Date.now() / 1000),
-        amr: ['pwd'],
-      })
-        .setProtectedHeader({ alg: 'ES256', kid: 'progress-http', typ: 'at+jwt' })
-        .setIssuer(issuer)
-        .setAudience(audience)
-        .setSubject(accountId)
-        .setIssuedAt()
-        .setExpirationTime('5m')
-        .sign(signing.privateKey),
-    );
-  }
+  issueToken = (accountId, requestedBy) =>
+    new SignJWT({
+      client_id: 'web',
+      ...(requestedBy ? { requested_by: requestedBy } : {}),
+      scope: scopes.join(' '),
+      authn_epoch: 1,
+      auth_time: Math.floor(Date.now() / 1000),
+      amr: ['pwd'],
+    })
+      .setProtectedHeader({ alg: 'ES256', kid: 'progress-http', typ: 'at+jwt' })
+      .setIssuer(issuer)
+      .setAudience(audience)
+      .setSubject(accountId)
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .sign(signing.privateKey);
+  for (const accountId of [owner, other, suspended]) credentials.set(accountId, await issueToken(accountId));
   await suspendAccount(db.admin, suspended);
   await db.admin.query(
     `INSERT INTO access.exposure_opening ("group", valid, transaction_id)
@@ -648,6 +698,9 @@ test('owners keep chapter and volume measures independent in one session with re
     JSON.stringify('chapter-correction'),
   );
   expect(replay.body).toEqual(corrected.body);
+  await expectRecordHistory(created.id, [
+    { account_id: owner, roles: R.owner | R.actor | R.principal | R['acting-human'] },
+  ]);
   const clearedVolume = await request('owner', 'POST', `/v1/progressSessions/${created.id}:record`, {
     revision: 4,
     measureId: 'volume',
@@ -749,6 +802,64 @@ test('hidden private session ids are concealed and suspended writes leave data u
   expect(deleted.response.headers.has('Library-Published-Log-Revision')).toBe(false);
   expect(absent.response.status).toBe(404);
   expect(absent.body).toMatchObject({ code: 'not_found' });
+});
+
+test('a delegated scalar save guards the verified principal on replay and fresh writes', async () => {
+  const created = await start(await createSubject(), 'scalar_amount', 'minute');
+  const commands = createSessionCommands({ pool: db.pool, access: nativeAccess, tokens });
+  const principalRoute = accountRoute + 16;
+  const principal = newId(principalRoute);
+  const requestId = newId(principalRoute);
+  await db.admin.query(
+    `INSERT INTO access.account(route,account_id,kind,state,transaction_id,membership_inverse_complete)
+     VALUES ($1,$2,'actor','active',$2,true)`,
+    [principalRoute, principal],
+  );
+  await db.admin.query(
+    `INSERT INTO access.principal_assignment
+       (route,principal_id,request_id,assigned_actor_id,creator_principal_id,valid,transaction_id)
+     VALUES ($1,$2,$3,$4,$2,'(,)',$3)`,
+    [principalRoute, principal, requestId, owner],
+  );
+  await installIdentityGrants(db.admin, owner, principal, ['progress_session:update']);
+  const bearer = await issueToken(owner, `urn:rezics:request:${principal}:${requestId}`);
+  const delegate = await nativeAccess.authenticate(bearer, { pool: db.pool, deadline: Date.now() + 30_000 });
+  const recordKey = randomUUID();
+  const save = () => commands.recordProgress(delegate, created.id, { revision: 1, amount: '7' }, recordKey);
+  const saved = await save();
+  await expectRecordHistory(created.id, [
+    { account_id: owner, roles: R.owner | R.actor | R.delegate | R['acting-human'] },
+    { account_id: principal, roles: R.principal },
+  ]);
+  const before = await authoritativeProgressRows();
+  const copies = async () =>
+    (
+      await db.admin.query(
+        'SELECT count(*)::int AS count FROM core.history_locator WHERE partition_no=$1 AND account_route=$2 AND account_id=$3',
+        [saved.partition, principalRoute, principal],
+      )
+    ).rows[0]!.count;
+  expect(await copies()).toBe(2);
+  expect(await save()).toMatchObject({ value: saved.value, replayed: true });
+
+  // Isolate the receiving seal. Revoking the assignment would stop at Access before reaching History.
+  await db.admin.query('INSERT INTO access.erasure(route,account_id,version,at) VALUES ($1,$2,1,now())', [
+    principalRoute,
+    principal,
+  ]);
+  await sealHistoryAccount(db.admin, saved.partition, principalRoute, principal);
+  await expect(save()).rejects.toBeInstanceOf(HistorySealedError);
+  await expect(
+    commands.recordProgress(delegate, created.id, { revision: 2, amount: '8' }, randomUUID()),
+  ).rejects.toBeInstanceOf(HistorySealedError);
+  expect(await authoritativeProgressRows()).toEqual(before);
+  expect(await copies()).toBe(2);
+  const direct = await request('owner', 'POST', `/v1/progressSessions/${created.id}:record`, {
+    revision: 2,
+    amount: '8',
+  });
+  expectStatus(direct, 200);
+  expect(direct.body.progressSession).toMatchObject({ revision: 3, amount: '8' });
 });
 
 test('record requests and changes pages use equal statements at three data scales', async () => {

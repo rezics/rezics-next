@@ -86,6 +86,7 @@ export const COMMAND_HISTORY_COVERAGE = Object.freeze({
     'library.collection.publish-selected',
     'library.collection.publication.activate',
     'library.resource.put',
+    'progress_session.record',
   ]),
   missing: Object.freeze([
     'other command producer and consumer conversion',

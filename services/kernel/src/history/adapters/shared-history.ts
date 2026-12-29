@@ -3,7 +3,10 @@ import type { CommandTransaction } from '../../command/command.ts';
 import { isPostgresTransactionAbort, withConnection } from '../../database/pool.ts';
 import { PARTITIONS, routeOf } from '../../route/route.ts';
 import { LINKS_CHANGED } from '../../semantic/events.ts';
-import { LINK_HISTORY_WORK_PENDING, stageSemanticLinkHistory } from './semantic-link-history-work.ts';
+import { stageSemanticLinkHistory } from './semantic-link-history-work.ts';
+import { LOCAL_HISTORY_WORK_PENDING } from './local-history-work.ts';
+import { RESOURCE_COMMAND, RESOURCE_EVENT } from './library-resource-consumers.ts';
+import { stageLibraryResourceHistory } from './library-resource-history-work.ts';
 import { sealHistoryAccount } from './gates.ts';
 import { minimizeHistoryReceipt } from './receipt.ts';
 import { minimizeHistoryOutbox } from './outbox.ts';
@@ -135,7 +138,8 @@ export async function advanceSharedHistory(
 ): Promise<SharedHistoryResult> {
   const original = currentIdentityOriginalTransfer(deps, jobId);
   if (original) await consumeSelectedHistoryOriginal(deps, original, jobId);
-  const originalDeadline = original ? identityOriginalRemainder(deps, original, jobId).deadline : null;
+  const selection = original && identityOriginalRemainder(deps, original, jobId);
+  const originalDeadline = selection?.deadline ?? null;
   const select = async (connection: PoolClient, attempt: number) => {
     const tx = original ? guardSelectedHistoryOriginalTransaction(deps, original, jobId, connection) : connection;
     if (original) identityOriginalRemainder(deps, original, jobId);
@@ -203,6 +207,13 @@ export async function advanceSharedHistory(
             await tx.query('UPDATE core.preference_history_job SET scan_type=NULL,scan_locator=NULL WHERE job_id=$1', [
               jobId,
             ]);
+            // End a nonempty cursor at the reset itself. Reselecting the same first
+            // key here would spend an original with an identical successor.
+            if (original && job.scan_type !== null) {
+              await recordSelectedHistoryOriginalProgress(deps, original, jobId, tx);
+              await tx.query('COMMIT');
+              return result('more');
+            }
             job.scan_type = null;
             job.scan_locator = null;
           }
@@ -228,9 +239,10 @@ export async function advanceSharedHistory(
             artifact_type: HistoryArtifactType;
             locator: Buffer;
             minimizer_version: number;
+            roles: number;
             state: string;
           }>(
-            `SELECT artifact_type,locator,minimizer_version,state FROM core.history_locator
+            `SELECT artifact_type,locator,minimizer_version,roles,state FROM core.history_locator
              WHERE (partition_no,account_route,account_id,artifact_type,locator)
                  >=($1,$2,$3,$4::text COLLATE "C",$5::bytea)
                AND (partition_no,account_route,account_id)<=($1,$2,$3)
@@ -271,10 +283,16 @@ export async function advanceSharedHistory(
             }
             let recoveryCandidate = false;
             let localLink = false;
+            let resource = false;
             const selectedLocator = decodeLocator(first.artifact_type, first.locator);
-            if (selectedLocator.artifactType === 'command-receipt/v1')
-              recoveryCandidate = commandHistoryKind(selectedLocator.commandKindId) === 'access.agent-identity.recover';
-            else if (selectedLocator.artifactType === 'outbox-event/v1') {
+            if (selectedLocator.artifactType === 'command-receipt/v1') {
+              const kind = commandHistoryKind(selectedLocator.commandKindId);
+              recoveryCandidate = kind === 'access.agent-identity.recover';
+              resource =
+                kind === RESOURCE_COMMAND &&
+                selectedLocator.principalKind === 'account' &&
+                selectedLocator.principalId === job.account_id;
+            } else if (selectedLocator.artifactType === 'outbox-event/v1') {
               const event = (
                 await tx.query<{ type: string }>(
                   'SELECT type FROM core.outbox WHERE partition_no=$1 AND position=$2 AND event_seq=$3 FOR SHARE',
@@ -282,12 +300,36 @@ export async function advanceSharedHistory(
                 )
               ).rows[0];
               recoveryCandidate = event?.type === 'com.rezics.access.account-updated.v1';
+              resource = event?.type === RESOURCE_EVENT;
               localLink =
                 event?.type === LINKS_CHANGED &&
                 selectedLocator.partitionNo === partition &&
                 partition === job.partition_no;
             }
-            if (original && localLink) {
+            if (
+              selection &&
+              resource &&
+              selectedLocator.artifactType !== 'durable-work/v1' &&
+              selectedLocator.partitionNo === partition &&
+              partition === job.partition_no &&
+              (await stageLibraryResourceHistory(
+                tx,
+                proof,
+                {
+                  partition,
+                  locator: selectedLocator,
+                  accounts: [{ accountRoute: job.account_route, accountId: job.account_id, roles: first.roles }],
+                },
+                deps.registry,
+                job.job_id,
+                first.locator,
+                native.epoch,
+                selection.originalId,
+              ))
+            ) {
+              await scannedArtifact(tx, job, first.artifact_type, first.locator, null);
+              answer = result('more');
+            } else if (original && localLink) {
               await stageSemanticLinkHistory(tx, job, first.locator, native.epoch);
               await scannedArtifact(tx, job, first.artifact_type, first.locator, null);
               answer = result('more');
@@ -340,10 +382,10 @@ export async function advanceSharedHistory(
           } else {
             await tx.query(
               `WITH outstanding AS (
-                SELECT $3::integer=$6::integer AND EXISTS(SELECT 1 FROM core.semantic_link_history_work WHERE job_id=$5) AS link
+                SELECT $3::integer=$6::integer AND EXISTS(SELECT 1 FROM core.local_history_work WHERE job_id=$5) AS local_pending
               )
-              UPDATE core.history_progress SET state=CASE WHEN coverage_gap IS NULL AND NOT link THEN 'complete' ELSE 'pending' END,
-              proof=CASE WHEN coverage_gap IS NOT NULL OR link THEN NULL WHEN applicable THEN 'erased' ELSE 'none' END,
+              UPDATE core.history_progress SET state=CASE WHEN coverage_gap IS NULL AND NOT local_pending THEN 'complete' ELSE 'pending' END,
+              proof=CASE WHEN coverage_gap IS NOT NULL OR local_pending THEN NULL WHEN applicable THEN 'erased' ELSE 'none' END,
               partition_epoch=$4 FROM outstanding
               WHERE account_route=$1 AND account_id=$2 AND barrier_id=$2 AND store_kind='kernel' AND partition_no=$3`,
               [job.account_route, job.account_id, partition, native.epoch, jobId, job.partition_no],
@@ -634,7 +676,7 @@ async function verifyHome(tx: CommandTransaction, job: Job, registry: HistoryReg
     const home = (
       await tx.query(
         `SELECT p.epoch,p.write_state,h.partition_epoch,h.state,h.coverage_gap,
-         p.partition_no=$5 AND EXISTS(SELECT 1 FROM core.semantic_link_history_work WHERE job_id=$4) AS link_pending
+         p.partition_no=$5 AND EXISTS(SELECT 1 FROM core.local_history_work WHERE job_id=$4) AS local_pending
          FROM core.partition p
        LEFT JOIN core.history_progress h ON h.partition_no=p.partition_no AND h.account_route=$2
          AND h.account_id=$3 AND h.barrier_id=$3 AND h.store_kind='kernel'
@@ -643,7 +685,7 @@ async function verifyHome(tx: CommandTransaction, job: Job, registry: HistoryReg
       )
     ).rows[0];
     if (home?.coverage_gap) return pending(tx, job, home.coverage_gap);
-    if (home?.link_pending) return pending(tx, job, LINK_HISTORY_WORK_PENDING);
+    if (home?.local_pending) return pending(tx, job, LOCAL_HISTORY_WORK_PENDING);
     if (!home || home.write_state !== 'active' || home.state !== 'complete' || home.epoch !== home.partition_epoch) {
       await tx.query(
         "UPDATE core.preference_history_job SET phase='scan',scan_partition=$2,scan_type=NULL,scan_locator=NULL WHERE job_id=$1",

@@ -231,7 +231,7 @@ async function deferSelectedJob(tx: CommandTransaction, jobId: string) {
 
 /** Each dispatch has a separate reservation. Callers can only settle the full charge. */
 export function dispatchIndependentHistoryWork(
-  reservationId: 'selected-history-admission' | 'semantic-link-history',
+  reservationId: 'selected-history-admission' | 'semantic-link-history' | 'library-resource-history',
   remaining: WorkDimensions,
   deadline: number,
 ): () => void {
@@ -328,18 +328,17 @@ export async function withSelectedHistoryOriginal<T>(
     if (previous && canonicalize(previous.binding) === canonicalize(binding)) {
       // A spent position cannot dispatch again. Yield its place in the due index
       // while holding the same validated job, without changing the original.
-      if (previous.dispatched && !previous.advanced) {
+      if (previous.dispatched) {
         await deferSelectedJob(tx, job.job_id);
         return 'already-dispatched' as const;
       }
-      throw new IdentityOriginalUnavailable(
-        previous.dispatched
-          ? 'identity-history-original-already-dispatched'
-          : 'identity-history-original-admission-replay',
-      );
+      throw new IdentityOriginalUnavailable('identity-history-original-admission-replay');
     }
-    if (previous && !previous.advanced)
-      throw new IdentityOriginalUnavailable('identity-history-original-unfinished-position-changed');
+    if (previous && !previous.advanced) {
+      // A registry redrive cannot reset an unfinished original or monopolize the due index.
+      await deferSelectedJob(tx, job.job_id);
+      return 'unfinished-position-changed' as const;
+    }
     await tx.query(
       `INSERT INTO core.identity_history_original(original_id,job_id,binding,deadline,allowance,spent,dispatched)
        VALUES($1,$2,$3,$4,$5,$6,true)`,
@@ -365,6 +364,8 @@ export async function withSelectedHistoryOriginal<T>(
     return { originalId: command.transactionId, binding, deadline };
   });
   // Commit the scheduling change before reporting the same admission refusal.
+  if (admitted === 'unfinished-position-changed')
+    throw new IdentityOriginalUnavailable('identity-history-original-unfinished-position-changed');
   if (admitted === 'already-dispatched')
     throw new IdentityOriginalUnavailable('identity-history-original-already-dispatched');
   if (!admitted) return null;
