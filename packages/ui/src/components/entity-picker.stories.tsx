@@ -229,7 +229,7 @@ export const AllMatches: Story = {
 };
 
 export const SparsePages: Story = {
-  name: 'Continue after an empty page and a failed request',
+  name: 'Continue after an empty page while the next results are pending',
   args: { inlineResults: true },
   render: function SparseSearch(args) {
     const failed = useRef(false);
@@ -241,7 +241,7 @@ export const SparsePages: Story = {
             if (!cursor) return { items: [], next: 'later' };
             if (!failed.current) {
               failed.current = true;
-              throw new Error('Offline');
+              throw Object.assign(new Error('Results pending'), { resultsPending: true });
             }
             return { items: sameTitle.slice(8), next: null };
           },
@@ -253,7 +253,9 @@ export const SparsePages: Story = {
     const input = canvas.getByRole('combobox');
     await userEvent.type(input, 'Night');
     await userEvent.click(await canvas.findByRole('button', { name: 'Next page' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Try again' }));
+    const retry = await canvas.findByRole('button', { name: 'Try again' });
+    await expect(canvas.getByRole('status')).toHaveTextContent('Results are not ready yet. Your search is unchanged.');
+    await userEvent.click(retry);
     await enabled(/018943aa-abc9-/);
     await expect(input).toHaveValue('Night');
     await userEvent.keyboard('{Escape}');

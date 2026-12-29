@@ -41,6 +41,10 @@ export function pickerSuggestionRequest(
 }
 
 export class PickerReadError extends Error {
+  get resultsPending() {
+    return this.status === 503 && (this.code === 'index_not_ready' || this.code === 'semantic_not_ready');
+  }
+
   constructor(
     readonly status: number,
     readonly code: unknown,
