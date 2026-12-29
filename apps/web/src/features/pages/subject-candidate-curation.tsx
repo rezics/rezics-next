@@ -1,4 +1,3 @@
-import { subjectVisitReturn } from './subject-visit-navigation';
 import { m } from '../../paraglide/messages.js';
 import { candidateSession, useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { useQueryClient } from '@tanstack/react-query';
@@ -12,9 +11,9 @@ import { sessionQuery, useSession } from '../../session/query';
 import { useSubjectReviewArrival } from './subject-review-arrival';
 
 type SubjectAddress = { id: string; locale: string };
-type Arrival = ReturnType<typeof useSubjectReviewArrival>;
+type Arrival = NonNullable<ReturnType<typeof useSubjectReviewArrival>>;
 
-function ReviewSessionRetry({ locale, arrival }: { locale: string; arrival: NonNullable<Arrival> }) {
+function ReviewSessionRetry({ locale, arrival }: { locale: string; arrival: Arrival }) {
   const client = useQueryClient();
   const lifetime = useCatalogueLifetime('subject-review-session');
   const o = { locale: locale as never };
@@ -39,20 +38,8 @@ function ReviewSessionRetry({ locale, arrival }: { locale: string; arrival: NonN
 /** The subject's private curation region shares the existing prepared BFF transport. */
 function SubjectCandidateCurationLive({ id, locale, arrival }: SubjectAddress & { arrival: Arrival }) {
   const { state } = useSession();
-  if (!arrival || state === 'unknown') return null;
-  const location = new URL(arrival.href, 'https://rezics.invalid');
-  const params = location.searchParams;
-  const field = params.get('candidateField') ?? undefined;
-  const statement = params.get('sourceStatement');
-  const sourceReturn = subjectVisitReturn(params.get('via'), locale);
-  const correction =
-    sourceReturn?.endsWith('/sources#subject-sources-heading') &&
-    statement &&
-    /^[0-9a-f-]{36}$/i.test(statement) &&
-    field
-      ? `${location.pathname.replace(/\/details$/, '/edit')}?${new URLSearchParams({ property: field, statement, returnTo: 'sources' })}`
-      : undefined;
-  const initialProperty = field && field.length <= 256 ? field : undefined;
+  if (state === 'unknown') return null;
+  const { initialProperty, sourceReturn, correction } = arrival;
   const source = sourceReturn
     ? { returnHref: sourceReturn, returnLabel: m.subject_sources({}, { locale: locale as never }) }
     : {};
@@ -108,5 +95,5 @@ const SessionCuration = candidateSession(SubjectCandidateCurationLive);
 
 export function SubjectCandidateCuration({ id, locale }: SubjectAddress) {
   const arrival = useSubjectReviewArrival(id, locale);
-  return <SessionCuration id={id} locale={locale} arrival={arrival} />;
+  return arrival ? <SessionCuration id={id} locale={locale} arrival={arrival} /> : null;
 }
