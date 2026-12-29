@@ -637,7 +637,9 @@ nativeTest(
     // The reading page supplies both authors together.
     const publicThread = fixture.publicThreads[0]!;
     const publicThreadStart = (await requestsNow()).length;
-    await anonymousPage.getByRole('link', { name: publicThread.title, exact: true }).click();
+    // The primary link covers the whole row. Its midpoint can belong to a separate feed action.
+    const threadLink = anonymousPage.getByRole('link', { name: publicThread.title, exact: true });
+    await threadLink.click({ position: { x: 8, y: 8 } });
     const threadPath = threadLocation('en', publicThread);
     await anonymousPage.waitForURL(
       (url) => url.pathname === threadPath && url.searchParams.get('placeReturn') === placeReturn,
