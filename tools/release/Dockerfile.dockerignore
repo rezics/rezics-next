@@ -51,10 +51,13 @@
 !services/kernel/src/**
 !services/kernel/scripts/migrations.ts
 !services/kernel/scripts/migration-versions.ts
+!services/kernel/scripts/installation-inputs.ts
 !services/kernel/db/**/migrations/*.sql
 !services/platform/db/shared.txt
 !services/platform/db/migrations/*.sql
 !tools/release/analysis/.reylo.yaml
+!tools/release/analysis/native-installation.json
+!tools/release/native-installation.ts
 !tools/release/analysis/reylo/.cache/queries/*.json
 
 # One-off administration, repair and search recovery use the installed image.

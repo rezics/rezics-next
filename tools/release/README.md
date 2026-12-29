@@ -54,14 +54,18 @@ The CLI handles hosted services. Installed apps, extensions and store signing ke
 procedures. Retain their supported protocols until old clients have a safe upgrade path.
 
 Native builds run [`bun tools/release/prepare-sql.ts`](prepare-sql.ts) against a temporary PostgreSQL
-container. The [image](Dockerfile) loads the offline project and query entries from `tools/release/analysis`.
+container. The [image](Dockerfile) loads the offline project, query entries and installation record from
+`tools/release/analysis`. Before startup, the offline step compares Main, Platform and Auth SQL paths
+and bytes, installers, selected SDK patches, Auth trigger sources and the frozen lockfile with the build
+checkout. Print those inputs with [`bun tools/release/native-installation.ts --print`](native-installation.ts).
+Record live installation, schema dumps and workflow startup separately.
 Keep the [build context](Dockerfile.dockerignore) aligned with the native imports, data files,
 migrations and operator commands. The frozen install needs every workspace manifest and the
 development dependencies for Reylo and dbmate. Account reads `contracts/actions.json` directly.
 Main generates its OpenAPI response from mounted routes.
 
 The [native build](Dockerfile) loads the entry modules and offline queries as the runtime user with
-networking disabled. It also reads Account bindings and checks migration tools and shared Platform files.
+networking disabled. It also reads Account bindings and checks migration tools.
 Keep service startup behind `import.meta.main` and exercise deferred entry modules in the same offline step.
 
 ## Production operator
