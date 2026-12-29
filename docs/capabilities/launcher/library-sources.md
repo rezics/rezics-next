@@ -5,6 +5,41 @@ the selection for this account. **Browse without saving** starts with an empty t
 works without application data permission. Leaving the panel discards unsaved changes and page results.
 The [local game library](library.md) remains available offline.
 
+## My assets
+
+In **REZICS online → Assets**, check the Launcher account above the list. A browser can use another account.
+Allow **Read online collections** and **Read Subjects for collections and activity** on this device.
+The [same four Types as Web](../../../packages/client/src/distribution.ts) come from your private
+[Everything Collection](../library/copies.md#personal-asset-library). A wish or Copy alone can put a
+version here. Neither a game installation nor a progress entry is required.
+
+1. **View versions** or **View releases** opens the exact Subject on the Web. Check the files, terms
+   and source there. Save the desired version or release in Library, then **Refresh** in Launcher.
+   Get the file separately from a source you can use.
+2. On that version or release, **Choose file** opens the system picker. Review the filename, format,
+   size, SHA-256 and the selected Subject. A catalogue digest match identifies bytes. If there is no
+   checksum, review the association yourself. A conflicting digest or size blocks that copy.
+3. **Add to project** opens a folder picker. Choose a private project outside the source folder.
+   Launcher verifies the selection again and creates a fresh directory. Open the copy under
+   `files/` in your tool. Keep the [local snapshot](../../../packages/distribution/PROJECT.md)
+   `project.json` with `source.json`, which records the version or release ID and revision,
+   file format, matching catalogue file if known and snapshot digest. Both remain usable offline.
+   Existing project files stay intact. The copy includes one file. Obtain any sidecars separately.
+
+The [account reader](../../../apps/launcher/src/main/library-source-reader.ts) checks `collection:read`
+and `subject:read`, then reads one owner header and up to 24 filtered members. It repeats the owner
+check on every continuation. An empty page can have **Next page**. A different Everything ID invalidates
+the private continuation. A page change clears the previous file selection. No application-data write,
+purchase, grant, publisher download or installation occurs.
+
+[File review](../../../apps/launcher/src/main/asset-project.ts) reads the selected Subject and up to
+12 linked files through the [bounded catalogue reader](../../../packages/client/src/distribution.ts).
+The [local picker](../../../packages/distribution/src/local.ts) hashes one supported regular file up to
+2 GiB in 1 MiB chunks without listing its directory. Format inspection reads at most 16 MiB. Larger
+files use the extension as a hint. Copying requires hard links on the destination filesystem and one more
+pass over the file. The source path and file bytes stay on the device. Leaving the panel or changing
+accounts invalidates the review. [Host coverage](../../../apps/launcher/src/main/library-cloud.test.ts)
+
 ## Games I own
 
 Choose **Browse without saving** or load your saved sources. In **Games I own**, search for Steam,
@@ -25,8 +60,8 @@ The same installation filters apply to shelves and Collections. Named [custom in
 sources](library.md#installation-and-ownership) are also selectable by their local display names.
 The host never adds an installation source to a Library or ownership query.
 
-This view requires a named device with **List private Library copies and their details** and **Read game
-Subjects**. Approve those permissions when connecting or changing device access. Searching uses the public
+This view requires a named device with **List private Library copies and their details** and **Read
+Subjects for collections and activity**. Approve those permissions when connecting or changing device access. Searching uses the public
 catalogue restricted to platform Subjects. Use **Next page** for later platforms or paste a platform link.
 Changing the platform results clears the previous inventory. Only a selection from the current platform page can request a private
 page. The host requests `GET /v1/copies` with the selected `platformId`, `status=owned` and up to 24 rows.
