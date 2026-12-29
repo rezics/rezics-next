@@ -10,8 +10,9 @@ Choose **Device access** from the mock session to request real access separately
 1. Choose **Sign in to REZICS**. Give this computer a recognizable name without personal details or
    file paths. The name appears in REZICS Security.
 2. Select the permissions needed on this computer. Only Library shelf and progress reads start selected.
-   Collections, Launcher data, private files, Footprints, Library edits, progress updates, ratings and
-   extension reports each have separate choices. Enabling a write permission never starts an upload.
+   To browse projects, choose **Read personal and team resources**. To make changes, also select
+   **Create, edit or delete personal and team resources**. Open **Collections, saves and more** for
+   other permissions. Enabling a write permission never starts an upload.
 3. Leave **Remember this device in protected storage** off for a session that ends when Launcher quits.
    Closing the window keeps Launcher running in the tray. Enable it to keep access across restarts.
 4. Choose **Request sign-in code** and **Open verification page**. You can also open the displayed
@@ -19,6 +20,11 @@ Choose **Device access** from the mock session to request real access separately
    permissions and duration before approving in your browser.
 5. Return to **REZICS online**. Check the device account before working with private data. The Web
    Library can be signed in to a different account.
+
+The [resource choices](../../products/applications/library.md) cover portable definitions in your
+account and the teams you can access. Team membership permits reading. Only a current team owner
+can change a team resource. Local folders, installations and device bindings stay on this computer.
+You can use local resources without either permission.
 
 **Cancel sign-in** stops polling and discards the offer. Launcher cannot close the browser tab or undo
 approval in the browser. Discard cancelled codes. If a code expires or the account lacks permission,

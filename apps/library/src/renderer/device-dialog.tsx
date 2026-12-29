@@ -7,7 +7,13 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from '@rezics/ui/shadcn/input';
 import { ExternalLink } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { devicePermissions, type DeviceState, type RezicsDeviceApi } from '../shared/rezics-device';
+import {
+  additionalPermissions,
+  devicePermissions,
+  libraryPermissions,
+  type DeviceState,
+  type RezicsDeviceApi,
+} from '../shared/rezics-device';
 import { Failure, useAction } from './actions';
 
 export function DeviceDialog({
@@ -45,6 +51,7 @@ export function DeviceDialog({
         'progress_session:update',
       ],
     ],
+    ['library_resource:read', 'Read personal and team resources', ['library_resource:write']],
     ['footprint:read', 'Read Footprints', ['footprint:write']],
     ['app_data:read', 'Read Launcher data', ['app_data:write']],
     ['private_file:read', 'Read private saves', ['private_file:write']],
@@ -64,6 +71,26 @@ export function DeviceDialog({
   const action = useAction();
   const browser = useAction();
   const { account, offer } = state ?? {};
+
+  const additionalCount = additionalPermissions.filter(({ scopes: group }) =>
+    group.every((scope) => scopes.includes(scope)),
+  ).length;
+
+  function permission({ label, scopes: group }: (typeof devicePermissions)[number]) {
+    return (
+      <label className="flex items-center gap-2" key={label}>
+        <Checkbox
+          checked={group.every((scope) => scopes.includes(scope))}
+          onCheckedChange={(checked) =>
+            setScopes((current) =>
+              checked ? [...current, ...group] : current.filter((scope) => !group.some((item) => item === scope)),
+            )
+          }
+        />
+        {label}
+      </label>
+    );
+  }
 
   function cancel() {
     const id = request.current;
@@ -220,21 +247,16 @@ export function DeviceDialog({
             </label>
             <fieldset className="grid gap-2">
               <legend className="mb-2 font-semibold">Permissions</legend>
-              {devicePermissions.map(({ label, scopes: group }) => (
-                <label className="flex items-center gap-2" key={label}>
-                  <Checkbox
-                    checked={group.every((scope) => scopes.includes(scope))}
-                    onCheckedChange={(checked) =>
-                      setScopes((current) =>
-                        checked
-                          ? [...current, ...group]
-                          : current.filter((scope) => !group.some((item) => item === scope)),
-                      )
-                    }
-                  />
-                  {label}
-                </label>
-              ))}
+              {libraryPermissions.map(permission)}
+              <NativeDisclosure
+                label={
+                  additionalCount
+                    ? `Collections, saves and more · ${additionalCount} selected`
+                    : 'Collections, saves and more'
+                }
+              >
+                <div className="grid gap-2">{additionalPermissions.map(permission)}</div>
+              </NativeDisclosure>
             </fieldset>
             {missing.length > 0 && (
               <p role="status">

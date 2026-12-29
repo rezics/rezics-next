@@ -250,6 +250,8 @@
   "auth_device_library_entry_list": "Lister les entrées de votre bibliothèque",
   "auth_device_library_entry_read": "Lire une entrée de la bibliothèque",
   "auth_device_library_entry_update": "Mettre à jour vos entrées de bibliothèque",
+  "auth_device_library_resource_read": "Consulter vos ressources personnelles et celles de vos équipes",
+  "auth_device_library_resource_write": "Créer, modifier ou supprimer vos ressources personnelles et celles de vos équipes",
   "auth_device_mail": "Saisissez le code envoyé par e-mail",
   "auth_device_new": "Se connecter sur un nouvel appareil",
   "auth_device_no_vault": "L’accès au coffre nécessite un transfert distinct. Cette approbation ne déverrouille pas le coffre.",

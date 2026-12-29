@@ -248,6 +248,35 @@ native Content authorization types retain their required author. A null attribut
 Home and Following use the same `feedItems.get` response. Content's declaration includes Library's
 Collection discovery card and optional viewer actions.
 
+## Personal and team resources
+
+Use [`createLibraryReader`](src/library-resources.ts) with the authenticated Kernel client and
+the signed-in person's account ID. Select a team through `scope`. Keep the same viewer for the
+whole visit and abort the signal when that session ends.
+
+```ts
+import { createLibraryReader } from '@rezics/client';
+
+const resources = createLibraryReader(client, accountId, signal);
+const selection = { scope: 'personal', kind: 'project', query: 'Web' } as const;
+const page = await resources.find(selection);
+if (page.next !== null) {
+  const next = await resources.find({ ...selection, cursor: page.next });
+}
+```
+
+One call reads one page of up to 50 resources, with 24 by default. Continue even after an empty
+page while `next` is present. A 409 during paging requires restarting the search.
+`get(scope, id)` returns `null` for an authorized missing resource. Denial and service failure
+reject the request. Check `LibraryRequestError.status` for the HTTP result.
+
+Pass a reviewed [portable definition](../../docs/architecture/library.md) to `save(change)`.
+Use revision zero for creation and the current revision for edits or removal. Set `draft` to
+`null` for removal. Retry an uncertain delivery with the same change and command ID. Read
+again to check current state after a replay or revision conflict. Keep local resources and
+device bindings in the host. The [desktop adapter](../../apps/library/src/main/resource-cloud.ts)
+checks the device permission for every call.
+
 ## Collection search visits
 
 Use [`subject_search`](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#search-inside-one-collection)

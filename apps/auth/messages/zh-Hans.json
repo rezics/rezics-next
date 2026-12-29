@@ -250,6 +250,8 @@
   "auth_device_library_entry_list": "列出你的书库条目",
   "auth_device_library_entry_read": "读取单个书库条目",
   "auth_device_library_entry_update": "更新你的书库条目",
+  "auth_device_library_resource_read": "读取个人和团队资源",
+  "auth_device_library_resource_write": "创建、编辑或删除个人和团队资源",
   "auth_device_mail": "输入发送到你邮箱的验证码",
   "auth_device_new": "在新设备上登录",
   "auth_device_no_vault": "访问保险库需要单独传输。批准登录无法解锁保险库。",

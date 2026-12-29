@@ -250,6 +250,8 @@
   "auth_device_library_entry_list": "Listar las entradas de tu Biblioteca",
   "auth_device_library_entry_read": "Leer entradas individuales de la Biblioteca",
   "auth_device_library_entry_update": "Actualizar las entradas de tu Biblioteca",
+  "auth_device_library_resource_read": "Ver tus recursos personales y los de tus equipos",
+  "auth_device_library_resource_write": "Crear, editar o eliminar tus recursos personales y los de tus equipos",
   "auth_device_mail": "Introduce el código enviado a tu correo",
   "auth_device_new": "Iniciar sesión en un dispositivo nuevo",
   "auth_device_no_vault": "El acceso a la Bóveda requiere una transferencia aparte. Esta aprobación no desbloquea la Bóveda.",

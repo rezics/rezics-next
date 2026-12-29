@@ -113,6 +113,8 @@ cannot authorize a request. Remembering a device protects its private signing ke
 
 - The Library CLI requests only `library_entry:list` and `progress_session:list`. It holds its credential in memory for the
   command and cannot renew. Its session lasts at most five minutes.
+- [Personal and team resources](../launcher/rezics-shelf.md#connect-a-device) have separate read and
+  edit permissions on a named device. A shelf approval alone cannot open private projects.
 - [Settings sync](../../../apps/library/host.md#native-preference-sync) with `--device` uses a named approval
   for that command and requests revocation on exit. Remove the session in Security if the process is interrupted.
 - A named approval creates a separate renewable session, even for the same account, installation or label. The

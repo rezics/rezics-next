@@ -17,6 +17,10 @@ export function permissionDescription(scope: string): { label: string; detail: s
       };
     case 'library_entry:list':
       return { label: m.auth_device_library_entry_list(), detail: m.auth_device_scope_limit() };
+    case 'library_resource:read':
+      return { label: m.auth_device_library_resource_read(), detail: m.auth_device_scope_limit() };
+    case 'library_resource:write':
+      return { label: m.auth_device_library_resource_write(), detail: m.auth_device_scope_limit() };
     case 'progress_session:list':
       return { label: m.auth_device_progress_session_list(), detail: m.auth_device_scope_limit() };
     case 'app_data:read':

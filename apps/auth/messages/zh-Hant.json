@@ -250,6 +250,8 @@
   "auth_device_library_entry_list": "列出你的書庫項目",
   "auth_device_library_entry_read": "讀取個別書庫項目",
   "auth_device_library_entry_update": "更新你的書庫項目",
+  "auth_device_library_resource_read": "讀取個人與團隊資源",
+  "auth_device_library_resource_write": "建立、編輯或刪除個人與團隊資源",
   "auth_device_mail": "輸入傳送到你信箱的驗證碼",
   "auth_device_new": "在新裝置上登入",
   "auth_device_no_vault": "存取保險庫需要另外傳輸。核准登入無法解鎖保險庫。",

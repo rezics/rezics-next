@@ -250,6 +250,8 @@
   "auth_device_library_entry_list": "ライブラリの項目を一覧表示",
   "auth_device_library_entry_read": "ライブラリの個別の項目を読む",
   "auth_device_library_entry_update": "ライブラリの項目を更新",
+  "auth_device_library_resource_read": "個人とチームのリソースを閲覧",
+  "auth_device_library_resource_write": "個人とチームのリソースを作成、編集、削除",
   "auth_device_mail": "メールに届いたコードを入力",
   "auth_device_new": "新しい端末でログイン",
   "auth_device_no_vault": "保管庫へのアクセスには別途転送が必要です。この承認では保管庫のロックは解除されません。",

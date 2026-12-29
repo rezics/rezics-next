@@ -250,6 +250,8 @@
   "auth_device_library_entry_list": "Deine Bibliothekseinträge auflisten",
   "auth_device_library_entry_read": "Einzelne Bibliothekseinträge lesen",
   "auth_device_library_entry_update": "Deine Bibliothekseinträge aktualisieren",
+  "auth_device_library_resource_read": "Persönliche Ressourcen und Teamressourcen lesen",
+  "auth_device_library_resource_write": "Persönliche Ressourcen und Teamressourcen erstellen, bearbeiten oder löschen",
   "auth_device_mail": "Gib den Code aus der E-Mail ein",
   "auth_device_new": "Auf einem neuen Gerät anmelden",
   "auth_device_no_vault": "Für den Zugriff auf den Vault ist eine separate Übertragung nötig. Diese Bestätigung entsperrt den Vault nicht.",

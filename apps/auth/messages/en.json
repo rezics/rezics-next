@@ -250,6 +250,8 @@
   "auth_device_library_entry_list": "List your Library entries",
   "auth_device_library_entry_read": "Read individual Library entries",
   "auth_device_library_entry_update": "Update your Library entries",
+  "auth_device_library_resource_read": "Read personal and team resources",
+  "auth_device_library_resource_write": "Create, edit or delete personal and team resources",
   "auth_device_mail": "Enter the code sent to your email address",
   "auth_device_new": "Sign in on a new device",
   "auth_device_no_vault": "Vault access requires a separate transfer. This approval cannot unlock Vault.",

@@ -1,7 +1,14 @@
 import type { LAUNCHER_DEVICE_SCOPES } from '@rezics/auth-contract';
 
-export const devicePermissions = [
+type DevicePermission = { label: string; scopes: readonly (typeof LAUNCHER_DEVICE_SCOPES)[number][] };
+
+export const libraryPermissions = [
   { label: 'Read Library shelves and progress', scopes: ['library_entry:list', 'progress_session:list'] },
+  { label: 'Read personal and team resources', scopes: ['library_resource:read'] },
+  { label: 'Create, edit or delete personal and team resources', scopes: ['library_resource:write'] },
+] as const satisfies readonly DevicePermission[];
+
+export const additionalPermissions = [
   { label: 'Read game Subjects for collections and activity', scopes: ['subject:read'] },
   { label: 'List private Library copies and their details', scopes: ['copy:list'] },
   { label: 'Read online collections', scopes: ['collection:read'] },
@@ -19,7 +26,9 @@ export const devicePermissions = [
   { label: 'Record and update progress', scopes: ['progress_session:create', 'progress_session:update'] },
   { label: 'Rate games', scopes: ['rating:vote'] },
   { label: 'Report extension releases', scopes: ['launcher:report'] },
-] as const satisfies readonly { label: string; scopes: readonly (typeof LAUNCHER_DEVICE_SCOPES)[number][] }[];
+] as const satisfies readonly DevicePermission[];
+
+export const devicePermissions = [...libraryPermissions, ...additionalPermissions] as const;
 
 export type DeviceRequest = { name: string; remember: boolean; scopes: string[] };
 
