@@ -6,7 +6,8 @@ import {
   type VideoPlan,
   type VideoTrack,
 } from '@rezics/definitions/video';
-import type { VideoChoices, VideoInspection } from './types';
+import type { VideoSource } from './source';
+import type { VideoChoices } from './types';
 
 export const segmentSeconds = 4;
 export const initLimit = 256 * 1024;
@@ -77,7 +78,7 @@ export async function readCaptions(file: Blob, durationMs: number) {
 
 export function videoPlan(
   file: Blob,
-  source: VideoInspection,
+  { inspection: source, muxableAudio }: VideoSource,
   choices: VideoChoices,
   suppliedPoster?: Dimensions,
 ): VideoPlan {
@@ -101,7 +102,9 @@ export function videoPlan(
   function add(track: Omit<VideoTrack, 'id'>) {
     tracks.push({ ...track, id: tracks.length + 1 });
   }
-  const muxed = heights.length === 1 && audio.length === 1;
+  // Only packet copy can prove both final packet times before the session is reserved.
+  const muxed =
+    heights.length === 1 && heights[0] === source.heights[0] && audio.length === 1 && muxableAudio.has(audio[0]!.id);
   for (const size of [...heights].sort((a, b) => b - a)) {
     const pixels = dimensions(source, size);
     if (muxed) add({ kind: 'muxed', ...pixels, language: audio[0]!.language, label: audio[0]!.name });

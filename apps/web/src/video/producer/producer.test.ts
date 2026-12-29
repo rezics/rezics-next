@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { VIDEO_MAX_PART_BYTES } from '@rezics/definitions/video';
+import { VIDEO_MAX_PART_BYTES, type VideoPlan } from '@rezics/definitions/video';
 import {
   BufferTarget,
   EncodedAudioPacketSource,
@@ -9,6 +9,7 @@ import {
   Output,
 } from 'mediabunny';
 import { convert } from './media';
+import { submitVideoBatch } from './native';
 import { inventory } from './objects';
 import { ladder, readCaptions, videoPlan } from './profile';
 import { inspectSource, openSource } from './source';
@@ -18,6 +19,76 @@ import type { ProducedPart } from './types';
 function object(index: number, byteCount = 1): ProducedPart {
   return { part: { trackId: 1, index, byteCount, sha256: '0'.repeat(64) }, bytes: new ArrayBuffer(byteCount) };
 }
+
+const pair: VideoPlan = {
+  durationMs: 4000,
+  tracks: [
+    { id: 1, kind: 'video', width: 1280, height: 720 },
+    { id: 2, kind: 'video', width: 640, height: 360 },
+  ],
+};
+
+test('overlapping playlist finalizers keep each acknowledgement and wait for both admissions before finish', async () => {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const order: string[] = [];
+  const objects = inventory(pair, async ({ part }) => {
+    const key = part.trackId + '-' + part.index;
+    order.push('start ' + key);
+    if (key === '1-0') {
+      started.resolve();
+      await release.promise;
+    }
+    order.push('end ' + key);
+  });
+  const first = objects.emit(1, 0, new ArrayBuffer(1));
+  await started.promise;
+  const second = objects.emit(2, 0, new ArrayBuffer(1));
+  release.resolve();
+  await Promise.all([first, second]);
+  const a = objects.emit(1, 1, new ArrayBuffer(1));
+  const b = objects.emit(2, 1, new ArrayBuffer(1));
+  const result = await objects.finish();
+  expect(order).toEqual([
+    'start 1-0',
+    'end 1-0',
+    'start 2-0',
+    'end 2-0',
+    'start 1-1',
+    'end 1-1',
+    'start 2-1',
+    'end 2-1',
+  ]);
+  await Promise.all([a, b]);
+  expect(result.counts).toEqual([
+    { trackId: 1, count: 1 },
+    { trackId: 2, count: 1 },
+  ]);
+});
+
+test('a rejected handoff stops the waiting playlist and finish with the original error', async () => {
+  const started = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const attempted: number[] = [];
+  const objects = inventory(pair, async ({ part }) => {
+    attempted.push(part.trackId);
+    if (part.trackId === 1) {
+      started.resolve();
+      await release.promise;
+    }
+  });
+  const first = objects.emit(1, 0, new ArrayBuffer(1));
+  await started.promise;
+  const second = objects.emit(2, 0, new ArrayBuffer(1));
+  const outcomes = Promise.allSettled([first, second, objects.finish()]);
+  const reason = new Error('Admission denied');
+  release.reject(reason);
+  for (const result of await outcomes) {
+    expect(result.status).toBe('rejected');
+    if (result.status === 'rejected') expect(result.reason).toBe(reason);
+  }
+  expect(attempted).toEqual([1]);
+});
 
 test('a full byte window blocks the second object, then two writes block a third until confirmation', async () => {
   const writes: number[] = [];
@@ -50,19 +121,28 @@ test('a full byte window blocks the second object, then two writes block a third
   await expect(drain).rejects.toThrow('Lost final response');
 });
 
-test('aborting an active transfer stops the writer and never reports its result as a confirmation', async () => {
+test('abort releases blocked admission and drain even while the transport is still closing', async () => {
   const controller = new AbortController();
+  const closing = Promise.withResolvers<void>();
+  const writes: AbortSignal[] = [];
   const queue = transferQueue({
     signal: controller.signal,
-    upload: (_, __, signal) =>
-      new Promise((_, reject) => {
-        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-      }),
+    async upload(_, __, signal) {
+      writes.push(signal);
+      await closing.promise;
+    },
   });
-  await queue.admit(object(1));
-  const drain = queue.drain();
-  controller.abort(new Error('Cancelled'));
-  await expect(drain).rejects.toThrow('Cancelled');
+  await queue.admit(object(1, VIDEO_MAX_PART_BYTES));
+  const outcomes = Promise.allSettled([queue.admit(object(2)), queue.drain()]);
+  const reason = new Error('Cancelled');
+  controller.abort(reason);
+  for (const result of await outcomes) {
+    expect(result.status).toBe('rejected');
+    if (result.status === 'rejected') expect(result.reason).toBe(reason);
+  }
+  closing.resolve();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]?.aborted).toBe(true);
   expect(queue.snapshot({ counts: [] }).confirmedParts).toBe(0);
 });
 
@@ -75,7 +155,7 @@ test('portrait ladders never upscale and captions cannot run beyond the cut', as
 
 // One synthetic 64 × 48 teal IDR (x264 baseline, Annex B, no SEI) and a mono AAC-LC silence frame.
 // An audio-first source catches accidental use of input IDs or output ordinals as package IDs.
-async function preparedFile(lastDuration = 1) {
+async function preparedFile(durations = [1, 1, 1, 1, 1], frames?: number) {
   const target = new BufferTarget();
   const output = new Output({ format: new Mp4OutputFormat(), target });
   const audio = new EncodedAudioPacketSource('aac');
@@ -89,11 +169,14 @@ async function preparedFile(lastDuration = 1) {
   );
   const frame = 1024 / 48000;
   let n = 0;
-  for (let i = 0; i < 5; i++) {
-    await video.add(new EncodedPacket(idr, 'key', i, i === 4 ? lastDuration : 1), {
+  let time = 0;
+  for (const [i, duration] of durations.entries()) {
+    await video.add(new EncodedPacket(idr, 'key', time, duration), {
       decoderConfig: { codec: 'avc1.42c00a', codedWidth: 64, codedHeight: 48 },
     });
-    while (n * frame < i + 1) {
+    time += duration;
+    const until = frames !== undefined && i === durations.length - 1 ? frames : Math.ceil(time / frame);
+    while (n < until) {
       await audio.add(new EncodedPacket(new Uint8Array([1, 24, 32, 7]), 'key', n++ * frame, frame), {
         decoderConfig: {
           codec: 'mp4a.40.2',
@@ -114,7 +197,7 @@ test('headless remux keeps a selected AAC track and emits init and both media ob
   try {
     const source = await inspectSource(input, file, true);
     const choices = { heights: [48], audioIds: [1] };
-    const plan = videoPlan(file, source.inspection, choices);
+    const plan = videoPlan(file, source, choices);
     expect(plan.tracks[0]).toMatchObject({ kind: 'muxed', language: 'eng' });
     const parts: ProducedPart[] = [];
     const objects = inventory(plan, async (item) => {
@@ -135,12 +218,90 @@ test('headless remux keeps a selected AAC track and emits init and both media ob
   }
 });
 
-test('a long final GOP disqualifies packet copy even when all previous keyframes are close', async () => {
-  const file = await preparedFile(12);
-  const input = openSource(file);
-  try {
-    await expect(inspectSource(input, file, true)).rejects.toThrow('requires video transcoding');
-  } finally {
-    input.dispose();
+test('padding across a cut never creates an incomplete muxed fragment', async () => {
+  for (const [durations, frames, videoParts, audioParts] of [
+    [[1, 1, 1, 1], 189, 1, 2], // 4.032 seconds of AAC against 4 seconds of picture
+    [[4, 4], 376, 2, 3], // final AAC packet starts exactly at the second cut
+    [[4, 0.005], 188, 2, 1], // a short video tail starts after the last AAC packet
+  ] as const) {
+    const file = await preparedFile([...durations], frames);
+    const input = openSource(file);
+    try {
+      const source = await inspectSource(input, file, true);
+      const choices = { heights: [48], audioIds: [1] };
+      const plan = videoPlan(file, source, choices);
+      expect(plan.tracks.map((t) => t.kind)).toEqual(['video', 'audio', 'poster']);
+      const parts = new Map<number, number[]>();
+      await convert(source, choices, plan, {
+        copyOnly: true,
+        async emit(id, index) {
+          const list = parts.get(id) ?? [];
+          list.push(index);
+          parts.set(id, list);
+        },
+      });
+      expect(parts.get(1)).toEqual(Array.from({ length: videoParts + 1 }, (_, i) => i));
+      expect(parts.get(2)).toEqual(Array.from({ length: audioParts + 1 }, (_, i) => i));
+    } finally {
+      input.dispose();
+    }
   }
+});
+
+test('a long tail or a half-second non-final segment disqualifies copy before upload', async () => {
+  for (const durations of [
+    [1, 1, 1, 1, 12],
+    [0.5, 4, 4, 1],
+  ]) {
+    const file = await preparedFile(durations);
+    const input = openSource(file);
+    try {
+      await expect(inspectSource(input, file, true)).rejects.toThrow('requires video transcoding');
+    } finally {
+      input.dispose();
+    }
+  }
+});
+
+test('automatic batch sealing requires a work before opening an otherwise writable draft', async () => {
+  const draft = { id: 'submission', revision: 2 };
+  const job = { draft, file: new Blob(), poster: new Blob(), audioIds: [] };
+  const unexpected = async () => {
+    throw new Error('Unexpected write');
+  };
+  function run(subjectId?: string) {
+    return submitVideoBatch(
+      {
+        read: async () => ({
+          ...draft,
+          ...(subjectId ? { subjectId } : {}),
+          state: 'draft',
+          actions: ['start'],
+          title: 'Cut',
+          context: 'main',
+          rights: { evidence: 'Original', languages: [], territories: [], allowEmbed: false, retainMaster: false },
+          packageRevisionId: 'package',
+          timelineId: 'timeline',
+          review: 'pending',
+          createdAt: '',
+          updatedAt: '',
+          reservedParts: 0,
+          confirmedParts: 0,
+          confirmedBytes: 0,
+          verifiedParts: 0,
+          suspended: false,
+          workSuspended: false,
+          workRevision: 1,
+          publications: [],
+        }),
+        start: unexpected,
+        upload: unexpected,
+        seal: unexpected,
+      },
+      [job],
+      new AbortController().signal,
+    ).next();
+  }
+  await expect(run()).rejects.toThrow('Link the draft to a work');
+  await expect(run('work')).rejects.toThrow('source is empty');
 });

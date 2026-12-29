@@ -44,7 +44,7 @@ async function run(task: Exclude<WorkerCommand, { type: 'admitted' }>) {
     const source = await inspectSource(input, task.file);
     if (task.type === 'inspect') return send({ type: 'inspect', result: source.inspection });
     const { file, choices } = task;
-    const plan = videoPlan(file, source.inspection, choices);
+    const plan = videoPlan(file, source, choices);
     function enableAac() {
       const url = new URL(task.aacUrl, globalThis.location.href);
       if (url.origin !== globalThis.location.origin) throw new Error('Invalid AAC encoder origin.');
@@ -79,7 +79,7 @@ async function run(task: Exclude<WorkerCommand, { type: 'admitted' }>) {
         send({ type: 'progress', conversion });
       },
     });
-    send({ type: 'produce', result: objects.finish() });
+    send({ type: 'produce', result: await objects.finish() });
   } finally {
     input.dispose();
   }

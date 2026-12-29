@@ -5,6 +5,7 @@ import {
   HlsOutputFormat,
   NullTarget,
   Output,
+  OutputTrackGroup,
   PathedTarget,
   Quality,
   canEncodeAudio,
@@ -115,7 +116,13 @@ export async function convert(
     audio: async (track): Promise<ConversionAudioOptions> => {
       const details = selected.find((item) => item.id === track.id);
       if (!details) return { discard: true };
-      if (details.copy) return { codec: 'aac' };
+      // Without an explicit group Mediabunny automatically pairs one video
+      // with one audio, even when the plan requires independent tails.
+      const pairing =
+        videos.length === 1 && selected.length === 1 && videos[0]!.kind === 'video'
+          ? { group: new OutputTrackGroup() }
+          : {};
+      if (details.copy) return { codec: 'aac', ...pairing };
       const numberOfChannels = await track.getNumberOfChannels();
       const config = {
         sampleRate: 48000,
@@ -123,7 +130,7 @@ export async function convert(
         quality: new Quality({ bitrate: numberOfChannels === 1 ? 96_000 : 160_000 }),
       };
       if (!(await canEncodeAudio('aac', config))) options.enableAac?.();
-      return { codec: 'aac', ...config, forceTranscode: true };
+      return { codec: 'aac', ...pairing, ...config, forceTranscode: true };
     },
   });
   const lost = conversion.discardedTracks.find((item) => item.reason !== 'discarded_by_user');
