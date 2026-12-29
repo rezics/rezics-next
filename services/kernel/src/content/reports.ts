@@ -635,6 +635,21 @@ export async function createReport(
   });
 }
 
+/** Prepare before checkout for a Realm target or publication place. Verify its witness before
+ * readership on the caller's snapshot. The caller owns moderation authority and concealment. */
+export async function prepareReportRealmRead(
+  dependencies: Pick<ReportDependencies, 'pool' | 'access'>,
+  target: Extract<ReportTarget, { kind: 'realm' }>,
+  context: ReadContext,
+  expected?: string,
+) {
+  const check = await communityReportReadCheck(dependencies, target, context);
+  return async (client: AccessClient) => {
+    const facts = await communityReportTargetFacts(client, target);
+    return !!facts && (expected === undefined || facts.fingerprint === expected) && (await check(client));
+  };
+}
+
 /** Native eligibility can conceal missing/removed heads by throwing not_found. Infrastructure failures propagate. */
 async function readableCommunityTarget(
   dependencies: ReportDependencies,
@@ -643,13 +658,8 @@ async function readableCommunityTarget(
   expected?: string,
 ): Promise<boolean> {
   try {
-    const check = await communityReportReadCheck(dependencies, target, context);
-    return (
-      await snapshot(dependencies, target.id, context.deadline, async (client) => {
-        const facts = await communityReportTargetFacts(client, target);
-        return !!facts && (expected === undefined || facts.fingerprint === expected) && (await check(client));
-      })
-    ).value;
+    const check = await prepareReportRealmRead(dependencies, target, context, expected);
+    return (await snapshot(dependencies, target.id, context.deadline, check)).value;
   } catch (error) {
     if (error instanceof ProblemError && error.code === 'not_found') return false;
     throw error;
