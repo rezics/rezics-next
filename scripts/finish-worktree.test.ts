@@ -350,13 +350,13 @@ test('a manifest-only restriction reaches unchanged callers without revoking com
   expect(result.message).not.toContain(root + ':1 —');
 });
 
-test('published Kernel initializers and removed native bindings stay visible with a dirty local dependency', () => {
-  const f = fixture();
+function kernelSources(f: ReturnType<typeof fixture>) {
+  const { work } = f;
   const dir = 'services/kernel/src';
-  mkdirSync(join(f.work, dir), { recursive: true });
-  mkdirSync(join(f.work, 'docs/architecture'), { recursive: true });
+  mkdirSync(join(work, dir), { recursive: true });
+  mkdirSync(join(work, 'docs/architecture'), { recursive: true });
   f.commit(
-    f.work,
+    work,
     'docs/architecture/modules.json',
     JSON.stringify({
       version: 1,
@@ -364,6 +364,39 @@ test('published Kernel initializers and removed native bindings stay visible wit
       modules: [{ id: 'kernel', kind: 'adapter', paths: [dir + '/**'], publicEntries: [], allowedDependencies: [] }],
     }),
   );
+  return dir;
+}
+
+test('a published Kernel provider loses its literal exemption for unchanged direct callers', () => {
+  const f = fixture();
+  const dir = kernelSources(f);
+  const leaf = dir + '/defaults.ts';
+  f.commit(f.work, leaf, 'export const cap = 4;');
+  f.commit(f.work, dir + '/prior.ts', 'export const count = Number("1");');
+  const base = f.commit(
+    f.work,
+    dir + '/unchanged.ts',
+    [
+      "import { cap } from './defaults';",
+      "import { count } from './prior';",
+      'export const existing = count;',
+      'export const ceiling = cap;',
+      'export function deferred() { return cap; }',
+    ].join('\n'),
+  );
+  git(f.work, 'push', 'origin', 'HEAD:dev');
+  git(f.root, 'merge', '--ff-only', base);
+  f.commit(f.work, leaf, 'export const cap = Number("4");');
+  const result = f.finish(branch, f.work);
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain('ceiling reads cap from ./defaults at load time');
+  expect(result.message).not.toContain('existing reads count');
+  expect(result.message).not.toContain('deferred reads cap');
+});
+
+test('published Kernel initializers and removed native bindings stay visible with a dirty local dependency', () => {
+  const f = fixture();
+  const dir = kernelSources(f);
   const provider = dir + '/provider.ts';
   const caller = dir + '/consumer.ts';
   const native = 'apps/web/tests/native/stack.tsx';

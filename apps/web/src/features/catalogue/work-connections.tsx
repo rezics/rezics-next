@@ -5,7 +5,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Plus } from 'lucide-react';
-import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
@@ -14,8 +14,8 @@ import { OverviewHeading } from '../pages/overview-section';
 import type { WorkConnectionsProps } from '../pages/semantic-render-port';
 import { fieldLabel, isRecord, pageText, spoilerLevel, type Snak } from '../pages/reading-values';
 import { SpoilerBlur } from '../pages/values';
-import { loadSubjectConnections } from '../pages/subject-connections-query';
-import { connectionReturn, createConnectionWindow, type ConnectionRead } from '../pages/subject-connections-window';
+import { useSubjectRelationWindow, type RelationReview } from '../pages/subject-relation-window';
+import { connectionReturn, type ConnectionRead } from '../pages/subject-connections-window';
 import {
   connectionReturnWindow,
   connectionWindowFragment,
@@ -35,7 +35,6 @@ import { MusicCue } from './music-cue';
 import { workRoles } from './work-roles';
 
 type Props = WorkConnectionsProps & { read?: ConnectionRead };
-const production: ConnectionRead = (data, signal) => loadSubjectConnections({ data, signal });
 const link =
   'ui-touch-target inline-flex items-center gap-1.5 text-destination hover:underline focus-visible:underline';
 
@@ -62,7 +61,7 @@ function Occurrence({
   profile: Props;
   selected?: boolean;
   inSheet?: boolean;
-  keep?: { sheet: ReturnType<typeof useCueSheet>; point: CuePoint; read: ConnectionRead } | undefined;
+  keep?: { sheet: ReturnType<typeof useCueSheet>; point: CuePoint; read: RelationReview } | undefined;
 }) {
   const { locale, release, spoiler = 0 } = profile;
   const o = { locale: locale as never };
@@ -223,31 +222,29 @@ function Reading(props: Scope) {
       choices.find((c) => !c.inbound && props.populated?.includes(c.property)) ??
       choices[0]!,
   );
-  const [visit] = useState(() =>
-    createConnectionWindow(
-      {
-        id,
-        locale,
-        context,
-        realm,
-        viewer,
-        release: digest,
-        only: 'relations',
-        selection: {
-          relations: {
-            stream: selected.key,
-            ...(resume?.cursor ? { cursor: resume.cursor } : {}),
-            ...(resume?.reading ? { reading: resume.reading } : {}),
-          },
+  const { visit, snapshot, current: here, page, failure: failed, recheck } = useSubjectRelationWindow(() => ({
+    address: {
+      id,
+      locale,
+      context,
+      realm,
+      viewer,
+      release: digest,
+      only: 'relations',
+      selection: {
+        relations: {
+          stream: selected.key,
+          ...(resume?.cursor ? { cursor: resume.cursor } : {}),
+          ...(resume?.reading ? { reading: resume.reading } : {}),
         },
       },
-      props.read ?? production,
+    },
+    read: props.read,
+    resume:
       resume?.history && resume.index !== undefined
         ? { group: 'relations', stream: resume.stream, history: resume.history, index: resume.index }
         : undefined,
-    ),
-  );
-  const snapshot = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
+  }));
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -259,8 +256,6 @@ function Reading(props: Scope) {
       });
     };
   }, [visit]);
-  const here = snapshot.visit?.sections.relations;
-  const page = snapshot.pages?.relations;
   const busy = snapshot.pending.size > 0 || (!snapshot.failure && !snapshot.visit);
   const [retiredReading, retireReading] = useState<string>();
   const retired = !!here?.reading && here.reading === retiredReading;
@@ -270,7 +265,6 @@ function Reading(props: Scope) {
   const retry = useRef<HTMLButtonElement>(null);
   const cue = selected.property === 'rezics:usesMusic' && (!selected.inbound || props.scenes);
   const sheet = useCueSheet(props, !!cue);
-  const failed = snapshot.failure ?? (here && !here.section.ok ? here.section.status : undefined);
   const changed = retired || failed === 409 || failed === 400;
   const retryable = cue && !changed && !!page?.failed;
   const failedMove = retired && sheet.notice === 'failed';
@@ -307,9 +301,9 @@ function Reading(props: Scope) {
   const catchingUp = isRecord(body?.freshness) && body.freshness.caught_up === false;
   const cursor = page?.history[page.index]?.cursor;
   // A new disclosure decision also applies to the same visible window behind the sheet.
-  const review: ConnectionRead = async (address, signal) => {
+  const review: RelationReview = async (address, signal) => {
     const request = address.selection?.relations;
-    const read = props.read ?? production;
+    const read = props.read ?? recheck;
     if (!here?.reading || address.id !== id || request?.stream !== here.stream.key || request.cursor !== cursor)
       return read(address, signal);
     let current: string | undefined;

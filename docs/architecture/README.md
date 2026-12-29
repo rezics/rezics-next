@@ -37,9 +37,10 @@ Review computed imports and untracked callers separately.
 
 For Kernel source, the guide and publication review also report imported values read during
 initialization, even when only the use changed. They read direct dependencies to identify literal
-constants. Publication loads these sources in one Git request capped at 8 MiB. If that request or
-the native parser is unavailable, direct import advice still runs. An edit to a provider can
-affect unchanged callers. Use the captured-base comparison for that case.
+constants. When a Kernel module stops exporting only literal data, publication also follows its
+relative imports back to unchanged Kernel callers. Only reads from the affected modules are
+rechecked in those callers. Git reads are capped at 8 MiB per request. If a request or the native
+parser is unavailable, use the captured-base comparison for a complete review.
 
 After publication, [worktree closeout](../../CONTRIBUTING.md#worktree-lifecycle) compares added and
 edited production sources with the previous Origin tip. It reports newly written imports of private
@@ -63,10 +64,12 @@ caller, target or import occurrence disappears, or an exact entry becomes availa
 The notice never edits the baseline. Confirm the retired entries with the full
 [`--update-baseline` scan](#commands-and-exit-codes) and review the deletions.
 
-Closeout inspects up to 1,024 changed JS/TS sources in batches of 128 with an 8 MiB limit per Git
-request. It prints the first eight issues and a command to inspect the full list. An unavailable
-lookup leaves publication intact. Use the comparison with a [captured base](#commands-and-exit-codes)
-to investigate wider changes such as cycles, changed package exports or rules affecting unchanged callers.
+Closeout inspects up to 1,024 changed JS/TS sources in groups of at most 128. When a group exceeds
+8 MiB, it uses Git object sizes to retry smaller groups, keeping both revisions of a file together.
+A single pair over 8 MiB still needs manual review. Closeout prints the first eight issues and a
+command to inspect the full list. An unavailable lookup leaves publication intact. Use the comparison
+with a [captured base](#commands-and-exit-codes) for wider changes such as cycles, changed package
+exports or rules affecting unchanged callers.
 
 For example, the Benchmark worker needs network execution. A page showing provider choices
 needs only an approved projection of the registry. Its report reader needs neither. See the

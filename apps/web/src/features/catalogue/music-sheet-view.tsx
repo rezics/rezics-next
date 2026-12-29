@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Check, ListPlus } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import type { ConnectionRead } from '../pages/subject-connections-window';
+import type { RelationReview } from '../pages/subject-relation-window';
 import { downloadLocalBlob } from '../../shell/local-download';
 import { cueRows, cueText } from './music-sheet-text';
 import {
@@ -21,7 +21,7 @@ type Sheet = ReturnType<typeof useCueSheet>;
 type Props = {
   scope: CueScope;
   sheet: Sheet;
-  read: ConnectionRead;
+  read: RelationReview;
   render: (credit: Credit, point: CuePoint) => ReactNode;
 };
 
@@ -30,7 +30,7 @@ type Mark = {
   point: CuePoint;
   locale: string;
   description: string;
-  read: ConnectionRead;
+  read: RelationReview;
 };
 
 export function KeepCue({ sheet, point, locale, description, read }: Mark) {
