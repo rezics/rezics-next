@@ -1,4 +1,5 @@
 import type { AnyRouter } from '@tanstack/react-router';
+import { browserSessionOwner, cachedBrowserSession } from '../../session/browser-state';
 import { normalizeBookIsbn } from './isbn-intake';
 
 const stateKey = 'bookIsbnReturn';
@@ -68,18 +69,27 @@ export async function openBookEdition(router: AnyRouter, href: string, signal: A
   if (arrival === router.history.location && !signal.aborted) return bookIsbnReturn(window.history.state);
 }
 
+// The ISBN answer is public. A signed-in reader's navigation and focus belong
+// to that session, even when the same account returns before the read settles.
+export function captureBookIsbnReader() {
+  const { client, revision } = browserSessionOwner.getSnapshot();
+  const signedIn = client !== null && cachedBrowserSession(client).state === 'signed-in';
+  return () => !signedIn || browserSessionOwner.getSnapshot().revision === revision;
+}
+
 // A same-page change may remount the route. Only the next pushed entry can consume
 // the submit or clear gesture. Its URL and browser state never authorize a redirect.
-const gestures = new WeakMap<AnyRouter, { key: string; stop(): void }>();
+const gestures = new WeakMap<AnyRouter, { key: string; current(): boolean; stop(): void }>();
 
 export function changeBookIsbn(router: AnyRouter, locale: string, isbn?: string) {
   const href = `/${locale}/books${isbn ? '?isbn=' + isbn : ''}`;
+  const current = captureBookIsbnReader();
   let pushed = false;
   const stop = router.history.subscribe(({ action, location }) => {
     const key = location.state.__TSR_key;
     if (!pushed && action.type === 'PUSH' && location.href === href && key) {
       pushed = true;
-      gestures.set(router, { key, stop });
+      gestures.set(router, { key, current, stop });
       return;
     }
     // A reader may leave before the loader settles. Returning to that key is now a link visit.
@@ -93,8 +103,8 @@ export function changeBookIsbn(router: AnyRouter, locale: string, isbn?: string)
 
 export function consumeBookGesture(router: AnyRouter) {
   const gesture = gestures.get(router);
-  if (!gesture) return false;
+  if (!gesture) return;
   gesture.stop();
   gestures.delete(router);
-  return gesture.key === router.history.location.state.__TSR_key;
+  if (gesture.key === router.history.location.state.__TSR_key) return gesture.current;
 }

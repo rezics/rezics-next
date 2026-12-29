@@ -12,6 +12,7 @@ import { subjectHref } from '../../subject/subject-href';
 import { catalogueIsbn, lookUpBookIsbn, type IsbnEdition, type ReadBookIsbn } from './isbn-intake';
 import {
   bookIsbnReturn,
+  captureBookIsbnReader,
   changeBookIsbn,
   consumeBookGesture,
   openBookEdition,
@@ -23,7 +24,7 @@ function restingFocus() {
   return document.activeElement === document.body || document.activeElement === document.getElementById('main-content');
 }
 
-type IntakeResult = { bookmark?: BookIsbnBookmark } & (
+type IntakeResult = { restore?: { bookmark: BookIsbnBookmark; current(): boolean } } & (
   | { state: 'idle' | 'pending' | 'invalid' | 'unavailable' }
   | { state: 'unknown'; isbn: string }
   | { state: 'candidates'; isbn: string; editions: readonly IsbnEdition[]; complete: boolean }
@@ -57,7 +58,11 @@ export function useBookLookup({
   const options = { locale };
 
   const lookup = useCallback(
-    async function lookup(isbn: string, source: 'submit' | 'link' | BookIsbnBookmark): Promise<void> {
+    async function lookup(
+      isbn: string,
+      source: 'submit' | 'link' | BookIsbnBookmark,
+      current = source === 'link' ? undefined : captureBookIsbnReader(),
+    ): Promise<void> {
       if (!readIsbn) return;
       active.current?.abort();
       const key = router?.history.location.state.__TSR_key;
@@ -74,21 +79,21 @@ export function useBookLookup({
         key !== router?.history.location.state.__TSR_key
       )
         return;
-      if (next.state === 'unique' && source === 'submit') {
+      if (next.state === 'unique' && source === 'submit' && current?.()) {
         writeBookIsbnReturn(window.history, { isbn, action: 'edition', editionId: next.edition.id });
         const href = subjectHref(next.edition, locale).href;
         if (router) {
           const bookmark = await openBookEdition(router, href, operation.signal);
           if (operation.signal.aborted || active.current !== operation) return;
           if (bookmark?.isbn === isbn && bookmark.action === 'edition' && bookmark.editionId === next.edition.id)
-            return lookup(isbn, bookmark);
+            return lookup(isbn, bookmark, current);
           setResult({ state: 'idle' });
         } else window.location.assign(href);
         active.current = null;
         return;
       }
       active.current = null;
-      const returned = typeof source === 'object' ? { bookmark: source } : {};
+      const returned = typeof source === 'object' && current ? { restore: { bookmark: source, current } } : {};
       if (next.state === 'ambiguous' || next.state === 'unique') {
         setResult({
           state: 'candidates',
@@ -113,15 +118,15 @@ export function useBookLookup({
       const bookmark = bookIsbnReturn(window.history.state);
       const returned = bookmark && ((!router && !isbn) || bookmark.isbn === isbn) ? bookmark : undefined;
       const value = returned?.isbn ?? isbn;
-      const explicit = router && consumeBookGesture(router);
-      if (value) void lookup(value, returned ?? (explicit ? 'submit' : 'link'));
+      const gesture = router && consumeBookGesture(router);
+      if (value) void lookup(value, returned ?? (gesture ? 'submit' : 'link'), gesture);
       else {
         applied.current = undefined;
         setQuery('');
         setResult({ state: 'idle' });
-        if (explicit && composer) {
+        if (gesture && composer) {
           focusFrame = requestAnimationFrame(() => {
-            if (restingFocus()) composer.current?.editQuery();
+            if (gesture() && restingFocus()) composer.current?.editQuery();
           });
         }
       }
@@ -188,8 +193,8 @@ export function useBookLookup({
   );
 
   useEffect(() => {
-    const { bookmark } = result;
-    if (!bookmark || !restingFocus()) return;
+    if (!result.restore?.current() || !restingFocus()) return;
+    const { bookmark } = result.restore;
     const link =
       bookmark.action === 'contribute'
         ? contribute.current
