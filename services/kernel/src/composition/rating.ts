@@ -16,6 +16,7 @@ import {
   LibraryNotFoundError,
   createLibraryCommandRunner,
   libraryCommandReceiptDigestForActor,
+  readShelfWriteAvailability,
   requireRoute,
 } from '../library/command-support.ts';
 import { ShelfReadUnavailableError } from '../library/shelf-reader-unavailable.ts';
@@ -81,6 +82,7 @@ export function composeRatingDependencies(): void {
     readRealmIdentity,
     readRealmIdentityAt,
     readRelease,
+    readShelfWriteAvailability,
     readSubjectSummaryObservation,
     readableSubjects,
     requireRoute,

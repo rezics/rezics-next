@@ -117,6 +117,7 @@ export function receiveZonePublic(value: unknown): ZonePublic | undefined {
     !appearance ||
     !items ||
     primaryLanguage === undefined ||
+    (value.sidebar !== undefined && typeof value.sidebar !== 'boolean') ||
     (headerMode !== undefined && !isZoneHeaderMode(headerMode))
   )
     return;
@@ -128,6 +129,7 @@ export function receiveZonePublic(value: unknown): ZonePublic | undefined {
     visibility: value.visibility as ZonePublic['visibility'],
     appearance,
     ...(headerMode ? { headerMode } : {}),
+    ...(value.sidebar ? { sidebar: true } : {}),
     ...(avatar ? { avatar } : {}),
     ...(headerArtwork ? { headerArtwork } : {}),
     navigation: items,
@@ -185,6 +187,8 @@ function classifications(value: unknown): BookClassification[] | undefined {
 }
 
 export type ReceivedZonePage = {
+  /** Set by the session-bound BFF only for viewer-specific Members. Never taken from a Zone document. */
+  personalReader?: string;
   profile: string;
   template: PageTemplate;
   alias?: string;

@@ -132,6 +132,7 @@ export type LauncherOptions = {
 type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFailure: string | null };
 
 export type Launcher = LauncherApi & {
+  openCatalogueSubject(id: string): Promise<void>;
   library: GameLibraryStore;
   gameServers: ReturnType<typeof createBuiltinPlugins>['game-servers'];
   creativeTools: CreativeTools;
@@ -2053,6 +2054,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       if (session?.sessionId !== sessionId) throw new Error('This game session has ended.');
       await options.openExternal(openUrl(web, instance, destination));
     },
+    openCatalogueSubject: (id) => options.openExternal(new URL('/subjects/' + parseSubjectId(id), web).href),
     openRezicsLibrary: () => options.openExternal(new URL('/library', web).href),
     readRezicsLibraryPage: createRezicsLibraryReader(
       options.catalogUrl,

@@ -100,6 +100,12 @@ binds SQL and Access, Search, Semantic and Content adapters in `composeLibraryDo
   `adapters/library-view.tsx` to avoid an emit collision with `adapters/library.ts`. Loans exposes
   `loans-current.tsx`, `loans-query.ts` and `loans-actions.ts`. Its route uses the Web session,
   personal query and shell entries and Search's shared page text.
+- The Web [asset shelf](../../apps/web/src/library/asset-shelf.ts) supplies the same four Subject
+  types to Search and Library that [Launcher](../../apps/launcher/src/main/library-source-reader.ts)
+  reads through the client. The [desktop host](../../apps/launcher/src/main/asset-project.ts)
+  compares catalogue file evidence with a user-selected file. Distribution owns the
+  [local file operations](../../packages/distribution/src/local.ts) and
+  [project snapshot](../../packages/distribution/src/project.ts). File paths and bytes stay in the host.
 - [Zone composition](../../services/kernel/src/composition/zones.ts) binds Collection reads and
   `CollectionSourceLedger` evaluation to a Zone port. [Resource access](../../services/kernel/src/zones/resource-access-port.ts)
   uses [the Access adapter](../../services/kernel/src/access/zone-resource-adapter.ts) for grants,

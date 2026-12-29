@@ -43,3 +43,24 @@ account state, delegation and lifecycle fences. A replicated profile is insuffic
 authorization. Hand off changes idempotently by partition and checkpoint, verify erasure propagation,
 and preserve the final authority check through a resource mutation. Test a Main outage and Main-only
 schema maintenance while signing in and entering Vault. Keep the issuer independent of Main availability.
+
+### Ordering a progress save and suspension
+
+For a direct reader's scalar progress update across the two stores, the irrevocable Platform decision
+is the commit point. This is the required behavior for split admission. The current local command
+alone cannot provide it.
+
+1. Main must durably lock the exact result before requesting a decision. Bind the actor, client,
+   operation, idempotency key, source revision, result and effects to one attempt. Keep it invisible.
+   An intent to rerun the command later is insufficient.
+2. Platform must order that attempt's final authority check and single durable decision against
+   [suspension](../kernel/src/access/accounts-contract.md#suspend-or-reinstate-access).
+   Suspension never waits for Main. If suspension wins, reject the save and discard its preparation.
+   If commit wins, Main may finish only that locked result, once, even after a restart.
+3. Resolve a lost reply against the same decision. A timeout grants neither commit nor rollback.
+   Withhold affected reads and conflicting work while unresolved. After suspension deny access,
+   including the original response and receipt replay. Check disclosure again after local completion.
+
+Exercise both orders, loss of the decision reply and duplicate recovery. Reconcile decided effects
+before completing erasure or reopening a restored store. This rule does not authorize a new effect
+after deletion, a delegated save or a positive decision based on a replica.

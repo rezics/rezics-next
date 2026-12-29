@@ -3,7 +3,7 @@ import { libraryOffers, priceDrops, wishRows, type ShopPage } from '@rezics/clie
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LibraryOfferList } from '../src/economy/library-offer-list';
-import { assetShelfHref, visibleAssetSubjects } from '../src/library/asset-shelf-links';
+import { assetShelfHref, visibleAssetSubjects } from '../src/library/asset-shelf';
 
 const startsAt = '2026-01-01T00:00:00.000Z';
 const endsAt = '2026-01-02T00:00:00.000Z';

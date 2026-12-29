@@ -416,6 +416,12 @@ A catalogue preset hands its actual conditions and languages to the localized re
 stays with its originating page. Browser Back restores that page and its preset.
 Breadcrumb rendering is off by default.
 
+When an owner enables the [Zone sidebar](../../../../docs/capabilities/zones/configuration.md#give-a-catalogue-its-own-sidebar),
+[ZoneSidebar](../zones/zone-sidebar.tsx) supplies the same disclosed tree to the workspace rail
+and phone menu, including branch landing links and a way back to the Zone directory.
+The header keeps the links until the workspace mounts. A catalogue's list owns its Next page
+control. Reading guides keep their page turns. Leaving the site restores platform navigation.
+
 The platform header appears on entry. The Zone hero groups the artwork or avatar, linked title and local
 menu. Its upper end holds the Zone toolbar, where a linked count and admitted actions such as Follow and
 More can wrap beneath the name. The toolbar stays mounted in the hero when the menu moves. The active Zone's avatar supplies the browser tab icon.

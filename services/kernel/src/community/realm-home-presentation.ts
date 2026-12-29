@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import { classifyUnavailability } from '../access/unavailable.ts';
-import type { CommunityPresentation } from '../content/community-presentation-model.ts';
+import type { CommunityPresentation, CommunityPresentationSchema } from '../content/community-presentation.ts';
 import { readCommunityPresentations } from './domain-ports.ts';
 import type { ReadContext } from '../content/reads.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -37,4 +37,18 @@ export async function readRealmHomePresentation(
               : 'dependency_unavailable',
     );
   }
+}
+
+/** Materialize readonly derivative collections for the HTTP schema's JSON DTO. */
+export function communityPresentationResponse(
+  value: CommunityPresentation,
+): import('typebox').Static<ReturnType<typeof CommunityPresentationSchema>> {
+  const imageResponse = (image: CommunityPresentation['avatar' | 'banner']) =>
+    image.state === 'available'
+      ? {
+          state: image.state,
+          value: { ...image.value, variants: image.value.variants.map((variant) => ({ ...variant })) },
+        }
+      : image;
+  return { ...value, avatar: imageResponse(value.avatar), banner: imageResponse(value.banner) };
 }

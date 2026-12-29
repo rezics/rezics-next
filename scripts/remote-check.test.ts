@@ -801,6 +801,19 @@ if (script.includes('/proc/loadavg')) {
   console.log('LANDING_WAITING_MEMORY_BYTES ' + landingWaitingMemory);
 
   console.log('LANDING_OPPORTUNITY_ACTIVE ' + (landingOpportunityActive ? 1 : 0));
+  if (config.heldProbePipe) {
+    // A multiplexed peer outlives the client and owns one output writer outside its group.
+    const peer = spawn('sh', ['-c',
+      'i=0; while [ ! -e "$1/release" ] && [ "$i" -lt 200 ]; do sleep 0.05; i=$((i+1)); done; touch "$1/$2.closed"',
+      'peer', dir, hostKey,
+    ], {
+      detached: true,
+      stdio: ['ignore', config.heldProbePipe === 'stdout' ? 'inherit' : 'ignore',
+        config.heldProbePipe === 'stderr' ? 'inherit' : 'ignore'],
+    });
+    peer.unref();
+    process.exit(0);
+  }
 } else if (script.includes('REMOTE_CHECK_GATE_MARKER')) {
   const lock = dir + '/' + hostKey + '.gate-marker';
   if (existsSync(lock)) process.exit(75);
@@ -1397,6 +1410,7 @@ type HostConfig = {
   probeError?: string;
   stalledProbes?: number;
   probeProxyDescendant?: boolean;
+  heldProbePipe?: 'stdout' | 'stderr';
   controlCheckFail?: boolean;
   controlCheckDead?: boolean;
   exit?: number;
@@ -4670,6 +4684,36 @@ test('placement probe close and timeout reap only their proxy groups and keep th
       peer.kill('SIGTERM');
       await exited;
     }
+  }
+});
+
+test('placement rejects a complete-looking reply while a multiplexed peer holds either pipe open', async () => {
+  const { env, events } = scenario({
+    a: { heldProbePipe: 'stdout' },
+    b: { heldProbePipe: 'stderr' },
+    c: {},
+  });
+  env.REMOTE_CHECK_PLACEMENT_PROBE_TIMEOUT_MS = '500';
+  const closed = (name: string) => existsSync(join(env.FAKE_DIR!, hostKey(name) + '.closed'));
+  try {
+    const result = spawnSync(
+      process.execPath,
+      [
+        '-e',
+        `import { answeringHosts, readHosts } from ${JSON.stringify(remoteCheck)};
+         const live = await answeringHosts(readHosts(process.env.KERNEL_CHECK_REMOTE));
+         console.log(JSON.stringify(live.map(h => h.name)));`,
+      ],
+      { cwd: repository, env, encoding: 'utf8', timeout: 5_000 },
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual(['c']);
+    expect(events().filter((event) => event.kind === 'probe')).toHaveLength(3);
+    expect(events().some((event) => event.kind === 'control-close')).toBe(false);
+    expect(['a', 'b'].some(closed)).toBe(false);
+  } finally {
+    writeFileSync(join(env.FAKE_DIR!, 'release'), '');
+    await waitFor(() => ['a', 'b'].every(closed));
   }
 });
 

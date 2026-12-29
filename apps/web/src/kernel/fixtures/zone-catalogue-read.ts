@@ -20,13 +20,19 @@ const { properties } = release.release as Release;
 function summary(entry: CatalogueEntry, locale: string): NonNullable<SubjectRead['summary']> {
   const label = pickText(entry.labels, locale);
   const bases = types[entry.type]!.bases;
+  const description = pickText(entry.descriptions, locale);
+  const image = entry.artwork && discoveryArtwork(entry.artwork, '#1b3a59');
+  const landscape = entry.artwork?.startsWith('0193d000-');
   return {
     id: entry.id,
     type: entry.type,
     types: [entry.type, ...bases],
     label: { language: label.lang ?? 'en', value: label.text },
     creativeWork: bases.includes('schema:CreativeWork'),
-    cover: entry.artwork ? discoveryArtwork(entry.artwork, '#1b3a59') : null,
+    ...(entry.values && description.text
+      ? { description: { language: description.lang ?? 'en', value: description.text } }
+      : {}),
+    cover: image ? (landscape ? { ...image, height: 180 } : image) : null,
   };
 }
 
@@ -66,6 +72,7 @@ export function exampleSubjectRead(entry: CatalogueEntry, locale: string, charac
       add(property, target, qualifiers);
     }
   }
+  for (const [property, value] of Object.entries(entry.values ?? {})) add(property, value);
   if (entry.year)
     add('schema:datePublished', {
       time: '+' + entry.year + '-00-00T00:00:00Z',
@@ -94,14 +101,23 @@ export function exampleSubjectRead(entry: CatalogueEntry, locale: string, charac
   };
 }
 
+function relatedLabels(entry: CatalogueEntry) {
+  const revision = entry.values?.['rezics:versionLabel'];
+  if (!revision) return entry.labels;
+  const format = entry.values?.['schema:encodingFormat'];
+  return Object.fromEntries(
+    Object.entries(entry.labels).map(([lang, title]) => [lang, [title, revision, format].filter(Boolean).join(' · ')]),
+  );
+}
+
 // Derive all reading paths from the same assertions as the lists. The original subjects remain directly reachable.
 function seeAlso(entry: CatalogueEntry): CompositionNode[] {
   const links = new Map<string, Record<string, string>>();
   for (const targets of Object.values(entry.items ?? {}))
-    for (const id of targets) links.set(id, entryById.get(id)!.labels);
+    for (const id of targets) links.set(id, relatedLabels(entryById.get(id)!));
   for (const source of catalogue)
     if (Object.values(source.items ?? {}).some((targets) => targets.includes(entry.id)))
-      links.set(source.id, source.labels);
+      links.set(source.id, relatedLabels(source));
   if (!links.size) return [];
   const title = copy('Related entries', '関連項目', '相關條目');
   return [
@@ -167,6 +183,8 @@ export function matches(entry: CatalogueEntry, filter: PageFilter): boolean {
   if (term.qualifiers?.length) return false;
   if ('in' in term) {
     if (term.inverse || term.concept?.includeChildren) return false;
+    const value = entry.values?.[term.property];
+    if (value !== undefined) return !term.concept && term.in.includes(value);
     return !!entry.items?.[term.property]?.some(
       (id) =>
         term.in.includes(id) &&

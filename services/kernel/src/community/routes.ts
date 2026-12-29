@@ -17,7 +17,7 @@ import {
   AuthenticationError,
   MediaUnavailableError,
 } from './domain-ports.ts';
-import { SitemapQuerySchema } from '../content/schemas.ts';
+import { CommunityPresentationSchema, SitemapQuerySchema } from '../content/schemas.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '../http/request.ts';
 import { banReviewPageSchema as banPage, banReviewPageQuerySchema } from './ban-review-page-schemas.ts';
@@ -103,8 +103,7 @@ import type { CommunityAmbient } from './ambient.ts';
 import { RealmPresentationSchema } from './presentation.ts';
 import { RealmAppIdsSchema } from './realm-apps.ts';
 import { RealmReadingScheduleSchema } from './reading-schedule.ts';
-import { CommunityPresentationSchema, communityPresentationResponse } from '../content/community-presentation-model.ts';
-import { readRealmHomePresentation } from './realm-home-presentation.ts';
+import { communityPresentationResponse, readRealmHomePresentation } from './realm-home-presentation.ts';
 import { readRealmSettingsPage, RealmSettingsPageSchema } from './settings-page.ts';
 import { readRealmRulesAuthoringPage, RulesAuthoringPageSchema, RulesAuthoringQuerySchema } from './rules-authoring.ts';
 import {

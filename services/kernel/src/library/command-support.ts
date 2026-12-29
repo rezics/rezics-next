@@ -10,7 +10,7 @@ export {
 } from './library-command-execution.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 
 import { GrantDeniedError, LifecycleDeniedError } from '../access/contract/errors.ts';
 import { readAccount, readAccountCommandState, shareAccount } from './access-port.ts';
@@ -26,6 +26,7 @@ import {
   type PrincipalCommandIdentity,
 } from '../command/command.ts';
 import type { KernelClock } from '../clock.ts';
+import type { Partition } from '../partition/partition.ts';
 import { accessCommandAuthorization, type Access, type AccountActor, type Actor } from '../request/access.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -40,6 +41,7 @@ import {
 } from './session-operation-bounds.ts';
 import { libraryActorOf } from './contract/index.ts';
 import { peekLibraryDomain } from './domain-binding.ts';
+import commandGate from './shelf-maintenance-gate-read.sql';
 import { enterShelfWrite } from './shelf-maintenance-owner.ts';
 import {
   consumeFollowWork,
@@ -196,6 +198,13 @@ function activeAccountAuthorization(accountId: string, route: number, follow = f
         : authorize();
     },
   };
+}
+
+/** Action advice in the admitted owner's snapshot. Command entry initializes an absent gate
+ * and checks the locked gate independently. An open gate permits writes during backfill. */
+export async function readShelfWriteAvailability(client: PoolClient, state: Partition, accountId: string) {
+  const gate = await commandGate.run(client, { route: routeOf(accountId)!, account_id: accountId });
+  return state.writeState === 'active' && (!gate || gate.mode === 'open');
 }
 
 /** Shared command boundary for account-owned library data and durable workflow steps. */

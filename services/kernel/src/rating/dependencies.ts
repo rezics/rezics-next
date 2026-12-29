@@ -59,6 +59,7 @@ export interface RatingDependencies {
   readonly readRealmIdentity: typeof Realms.readRealmIdentity;
   readonly readRealmIdentityAt: typeof Realms.readRealmIdentityAt;
   readonly readRelease: typeof Definitions.readRelease;
+  readonly readShelfWriteAvailability: typeof LibraryCommands.readShelfWriteAvailability;
   readonly readSubjectSummaryObservation: typeof Summaries.readSubjectSummaryObservation;
   readonly readableSubjects: typeof SubjectAnchors.readableSubjects;
   readonly requireRoute: typeof LibraryCommands.requireRoute;
@@ -115,6 +116,7 @@ export let readRealm: RatingDependencies['readRealm'];
 export let readRealmIdentity: RatingDependencies['readRealmIdentity'];
 export let readRealmIdentityAt: RatingDependencies['readRealmIdentityAt'];
 export let readRelease: RatingDependencies['readRelease'];
+export let readShelfWriteAvailability: RatingDependencies['readShelfWriteAvailability'];
 export let readSubjectSummaryObservation: RatingDependencies['readSubjectSummaryObservation'];
 export let readableSubjects: RatingDependencies['readableSubjects'];
 export let requireRoute: RatingDependencies['requireRoute'];
@@ -163,6 +165,7 @@ export function bindRatingDependencies(dependencies: RatingDependencies): void {
     readRealmIdentity,
     readRealmIdentityAt,
     readRelease,
+    readShelfWriteAvailability,
     readSubjectSummaryObservation,
     readableSubjects,
     requireRoute,

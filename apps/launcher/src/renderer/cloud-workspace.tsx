@@ -9,6 +9,7 @@ import { useMemo, useState } from 'react';
 import { forCloudAccount } from '../shared/cloud';
 import type { DesktopApi } from '../shared/desktop';
 import { CloudPanel as Activity } from './activity-cloud';
+import { AssetLibrary } from './library/sources/asset-library';
 import { CloudPanel as Sources } from './library/sources/library-cloud';
 import { CloudPanel as Profiles } from './profiles-cloud';
 import { CloudPanel as Saves } from './saves-cloud';
@@ -18,6 +19,7 @@ import type { CloudProps } from './cloud-props';
 
 const destinations = [
   { id: 'sources', label: 'Library sources', Panel: Sources },
+  { id: 'assets', label: 'Assets', Panel: AssetLibrary },
   { id: 'profiles', label: 'Game profiles', Panel: Profiles },
   { id: 'saves', label: 'Cloud saves', Panel: Saves },
   { id: 'activity', label: 'Activity', Panel: Activity },
@@ -70,7 +72,7 @@ export function CloudWorkspace({
   };
   if (localOnly) return <Sync {...props} localOnly />;
   const { Panel } = destinations.find((destination) => destination.id === page)!;
-  const perGame = page !== 'sources' && page !== 'sync';
+  const perGame = page !== 'sources' && page !== 'assets' && page !== 'sync';
   return (
     <section aria-label="Connected Library" className="stack">
       <div role="group" aria-label="Choose account tools" className="actions">

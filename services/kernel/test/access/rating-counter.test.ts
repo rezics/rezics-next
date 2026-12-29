@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createHmac, randomBytes } from 'node:crypto';
-import { createRatingCounter } from '../../src/access/index.ts';
+import { createRatingCounter } from '../../src/access/rating-counter.ts';
 import { readAccount, readPublicIdentities } from '../../src/access/account-data.ts';
 import { readPublicAccount } from '../../src/access/public-identity.ts';
 import { createLifecycleCommands, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';

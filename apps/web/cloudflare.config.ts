@@ -13,6 +13,7 @@ const fixtureBinding = (value: string) =>
 const entryBindings = [
   'PRODUCT_ENTRIES',
   'BOOKS_ZONE_ID',
+  'ASSETS_ZONE_ID',
   'CATALOGUE_ZONE_ID',
   'ZONES_DIRECTORY_ZONE_ID',
   'REALMS_DIRECTORY_ZONE_ID',

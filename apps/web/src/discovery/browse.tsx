@@ -188,7 +188,12 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
         <Group
           heading={m.rw_catalogue_assets()}
           items={[
-            { title: m.asset_search_scope(), icon: Shapes, href: browseAssets() },
+            {
+              title: m.zone_assets(),
+              icon: Shapes,
+              href: root + '/assets',
+              all: { label: m.asset_search_scope(), href: browseAssets() },
+            },
             ...browseAssetKinds.map((kind) => ({
               title: kind === 'sprite' ? m.asset_search_sheets() : assetCodeLabel(kind, locale),
               icon: assetIcons[kind],

@@ -4,6 +4,12 @@ import { csrfHeaders } from '../../../session/browser-state';
 import { readSubjectMusicLocation } from './actions';
 import type { MusicLocationTransport } from './model';
 import { MusicLocationReader, type MusicLocationReaderProps } from './view';
+import { musicContextRequested } from '../music-context-profile';
+
+/** The page can discover a reader from summary ancestry. The reader still checks the current Release. */
+export function musicLocationEntry(type: string, types?: readonly string[] | undefined): boolean {
+  return Object.values(musicContextRequested).some((ids) => ids.some((id) => type === id || types?.includes(id)));
+}
 
 const transport =
   (locale: string, expectedReader: string | null): MusicLocationTransport =>

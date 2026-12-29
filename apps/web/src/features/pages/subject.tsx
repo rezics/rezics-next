@@ -58,8 +58,7 @@ import { SoftwareApplicationFacts, SoftwareReleaseFacts } from '../catalogue/sof
 import { MusicAlbumOverview, MusicRelatedOverview } from '../catalogue/music-reader-view';
 import { MusicReleaseOverview } from '../catalogue/music-release-reader/entry';
 import { eventPlaces } from '../catalogue/music-location-reader/event-places';
-import { MusicLocationOverview } from '../catalogue/music-location-reader/entry';
-import { musicLocationEntry } from '../catalogue/music-location-reader/model';
+import { musicLocationEntry, MusicLocationOverview } from '../catalogue/music-location-reader/entry';
 import { AlbumTrackOverview } from '../catalogue/album-track-reader/entry';
 import { StoryArcOverview } from '../catalogue/story-arc-reader/entry';
 import { RecordingOverview } from '../catalogue/recording-reader/overview';

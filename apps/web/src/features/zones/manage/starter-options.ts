@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Boxes,
   ChefHat,
   Clapperboard,
   FilePenLine,
@@ -12,10 +13,12 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { m } from '../../../paraglide/messages.js';
+import { assetPageLabels } from '../../../zones/route-heading';
 import { starterChoices } from './starters';
 
 // Only describe the paths in the bundled starters. These labels never enter the saved configuration.
 export const starterPageLabels = new Map<string, typeof m.zone_home>([
+  ...assetPageLabels,
   ['guide', m.zones_guide_path],
   ['editions', m.subject_editions],
   ['works', m.subject_works],
@@ -32,6 +35,7 @@ const starterIcons: Record<string, LucideIcon> = {
   simple: FilePenLine,
   guide: Files,
   anime: Clapperboard,
+  asset: Boxes,
   book: BookOpen,
   character: UsersRound,
   game: Gamepad2,
@@ -42,6 +46,7 @@ const starterIcons: Record<string, LucideIcon> = {
 };
 
 const outlineHints: Record<string, Record<string, typeof m.zone_home>> = {
+  asset: { 'my-assets': m.rw_catalogue_assets },
   guide: { '': m.zones_guide_start, guide: m.zones_guide_steps },
   book: { '': m.zones_create_book_home, editions: m.zones_create_book_editions, works: m.zones_create_book_works },
 };
