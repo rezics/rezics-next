@@ -10,8 +10,11 @@ import { useMemo } from 'react';
 import { localizedEditorEmojiPicker } from './emoji-picker-labels';
 
 /** Every Web authoring host uses one account/device/session preference binding. */
-export function PreferredRichTextEditor(props: RichTextEditorProps) {
-  const preferences = useEditorPreferences();
+export function PreferredRichTextEditor({
+  accountPreferencesActive = true,
+  ...props
+}: RichTextEditorProps & { accountPreferencesActive?: boolean }) {
+  const preferences = useEditorPreferences({ accountPreferencesActive });
   const media = useEditorImagePresentation(props.value, !props.renderImage);
   const mediaVisitKey = useMemo(
     () => ({ viewer: media.visitKey, host: props.mediaVisitKey }),

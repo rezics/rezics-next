@@ -88,12 +88,13 @@ function accountPreferences(
   const selected = entry;
   return {
     ...entry,
+    activate: () => {
+      if (selected.loaded || selected.controller.snapshot().known) return;
+      selected.loaded = true;
+      void selected.controller.load();
+    },
     mount: () => {
       selected.users++;
-      if (!selected.loaded) {
-        selected.loaded = true;
-        void selected.controller.load();
-      }
       return () => {
         selected.users--;
         queueMicrotask(() => {
@@ -109,6 +110,7 @@ function accountPreferences(
 
 export function useEditorPreferences(
   options: {
+    accountPreferencesActive?: boolean;
     initial?: ReadingPreferences | undefined;
     io?: ReadingIO | undefined;
     version?: number | undefined;
@@ -142,10 +144,12 @@ export function useEditorPreferences(
     entry?.controller.snapshot ?? accountSnapshot,
     accountSnapshot,
   );
+  // A collapsed reply keeps its live quote receiver and preference state without starting a read.
   useLayoutEffect(() => entry?.mount(), [entry]);
   useLayoutEffect(() => {
     if (options.initial) entry?.controller.adopt(options.initial);
-  }, [entry, options.initial]);
+    else if (options.accountPreferencesActive !== false) entry?.activate();
+  }, [entry, options.initial, options.accountPreferencesActive]);
   useLayoutEffect(() => {
     if (ready && options.version !== undefined) confirmAccountPreferenceVersion(client, subject, options.version);
   }, [client, subject, ready, options.version]);
