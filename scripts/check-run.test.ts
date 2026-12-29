@@ -44,6 +44,7 @@ import {
 } from './check-run-settlement.ts';
 import {
   repositoryBun,
+  RemoteTransportError,
   runScript,
   type RemoteCheck,
   type RemotePhysicalRunReceipt,
@@ -300,6 +301,20 @@ function finish(options: RemoteCheck, host = 'a', exitCode = 0): void {
   options.completed?.(receipt(host, exitCode));
 }
 
+function verifiedCleanup(host: string, run: string): RemoteCheckSettlement['cleanup'] {
+  return {
+    schema: 1,
+    host,
+    run,
+    status: 'verified',
+    supervisorStopped: true,
+    commandGroupTerminal: true,
+    containersRemoved: true,
+    runDirectoryRemoved: true,
+    failures: [],
+  };
+}
+
 function remoteSettlement(
   options: RemoteCheck,
   native: RemotePhysicalRunReceipt,
@@ -318,17 +333,7 @@ function remoteSettlement(
       totalBytes: 12,
     },
     returns: { schema: 1, status: 'empty', entries: [], failures: [] },
-    cleanup: {
-      schema: 1,
-      host: native.host,
-      run: native.run,
-      status: 'verified',
-      supervisorStopped: true,
-      commandGroupTerminal: true,
-      containersRemoved: true,
-      runDirectoryRemoved: true,
-      failures: [],
-    },
+    cleanup: verifiedCleanup(native.host, native.run),
     transportChildReaped: true,
     ...overrides,
   };
@@ -359,17 +364,7 @@ test('cleanup-only receiving settles the exact original remote run without inven
     stateDirectory,
   });
 
-  const cleanup = {
-    schema: 1 as const,
-    host: 'b',
-    run: 'startup75-original-run',
-    status: 'verified' as const,
-    supervisorStopped: true,
-    commandGroupTerminal: true,
-    containersRemoved: true,
-    runDirectoryRemoved: true,
-    failures: [],
-  };
+  const cleanup = verifiedCleanup('b', 'startup75-original-run');
   const reconciliations: Array<Parameters<typeof reconcileRemoteRun>[0]> = [];
   const reconcileRemote = async (request: Parameters<typeof reconcileRemoteRun>[0]) => {
     reconciliations.push(request);
@@ -417,13 +412,25 @@ test('cleanup-only receiving settles the exact original remote run without inven
   expect(reconciliations).toHaveLength(1);
 });
 
-test('the original check controller records cancellation before the allocated command', async () => {
+const reservationFailures = ['cancelled', 'upload', 'slot', 'foreign', 'unreported'] as const;
+test.each(reservationFailures)(
+  'the original controller records only the admitted pre-command observation (%s)',
+  checkReservationFailure,
+);
+
+async function checkReservationFailure(stage: (typeof reservationFailures)[number]) {
   const fixture = candidate();
   let retained: CandidateSnapshot | undefined;
   let cancel: ((signal: 1 | 2 | 15) => Promise<void>) | undefined;
   const finals: string[] = [];
   const stateDirectory = fixture.parent;
-  const physical = { host: 'a', run: 'interrupted-upload' };
+  const physical = { host: 'a', run: 'original-reservation' };
+  const cancelled = stage === 'cancelled';
+  const slot = stage === 'slot' || stage === 'foreign';
+  const cleanup = slot ? verifiedCleanup(physical.host, stage === 'foreign' ? 'another-run' : physical.run) : null;
+  const failure = cancelled
+    ? new Error('original transfer interrupted')
+    : new RemoteTransportError(physical.host, slot ? 'slot take' : 'workspace upload', 255);
   const descriptorFile = join(stateDirectory, 'prepared.json');
   const descriptor = await prepareCheckRunInvocation(argsFor(fixture, ['bun', 'test']), descriptorFile, {
     stateDirectory,
@@ -438,9 +445,11 @@ test('the original check controller records cancellation before the allocated co
         onRetainSnapshot: (snapshot) => (retained = snapshot),
         transport: async (options) => {
           await options.allocated?.(physical);
-          await cancel!(2);
-          await options.notStarted?.(physical, null);
-          throw new Error('original transfer interrupted');
+          if (cancelled) await cancel!(2);
+          if (stage !== 'unreported') await options.notStarted?.(physical, cleanup, failure.message);
+          // A later correction cannot turn a foreign acknowledgement into original evidence.
+          if (stage === 'foreign') cleanup!.run = physical.run;
+          throw failure;
         },
       },
       new AbortController().signal,
@@ -451,12 +460,16 @@ test('the original check controller records cancellation before the allocated co
         REMOTE_CHECK_RECEIPT_NONCE: descriptor.nonce,
       },
     );
-    expect(await getCheckRunStatus(descriptor.invocationId, { stateDirectory })).toMatchObject({
-      cancelledBeforeCommand: true,
+    const record = await getCheckRunStatus(descriptor.invocationId, { stateDirectory });
+    expect(record.notStarted).toEqual(stage === 'upload' || stage === 'slot' ? { physical, cleanup } : undefined);
+    expect(record.physicalCleanup).toBeUndefined();
+    expect(record.cancelledBeforeCommand).toBe(cancelled ? true : undefined);
+    expect(record).toMatchObject({
+      phase: 'unknown',
       physical,
       transportChild: null,
-      cancellation: { requested: true, signal: 2 },
-      failure: 'original transfer interrupted',
+      cancellation: cancelled ? { requested: true, signal: 2 } : { requested: false, signal: null },
+      failure: failure.message,
       native: null,
       final: null,
       snapshotCustody: 'owned',
@@ -466,7 +479,7 @@ test('the original check controller records cancellation before the allocated co
   } finally {
     if (retained) removeRetainedSnapshot(fixture, retained);
   }
-});
+}
 
 function removeRetainedSnapshot(fixture: ReturnType<typeof candidate>, snapshot: CandidateSnapshot): void {
   spawnSync(

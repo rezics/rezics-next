@@ -177,6 +177,8 @@ export type CheckRunInvocationRecord = {
   finalCustody: CheckRunFinalCustody | null;
   failure: string | null;
   physicalCleanup?: CheckRunPhysicalCleanup;
+  /** Original reservation observation only. It carries no reconciliation or local child evidence. */
+  notStarted?: { physical: CheckRunPhysicalIdentity; cleanup: RemoteCleanupReceipt | null };
   /** The original controller returned from transport before entering the command runner. */
   cancelledBeforeCommand?: true;
   historicalSnapshotRetirement?: CheckRunHistoricalSnapshotRetirement;
@@ -1937,6 +1939,56 @@ function validateFreshReconciliationCandidate(
   return 'reconciliation cannot accept the final with unresolved cleanup or returns';
 }
 
+function verifiedRemoteCleanup(value: unknown, physical: CheckRunPhysicalIdentity): RemoteCleanupReceipt {
+  const remote = closedObject(
+    value,
+    [
+      'schema',
+      'host',
+      'run',
+      'status',
+      'supervisorStopped',
+      'commandGroupTerminal',
+      'containersRemoved',
+      'runDirectoryRemoved',
+      'failures',
+    ],
+    'remote physical cleanup',
+  );
+  if (
+    remote.schema !== 1 ||
+    remote.host !== physical.host ||
+    remote.run !== physical.run ||
+    remote.status !== 'verified' ||
+    remote.supervisorStopped !== true ||
+    remote.commandGroupTerminal !== true ||
+    remote.containersRemoved !== true ||
+    remote.runDirectoryRemoved !== true ||
+    !Array.isArray(remote.failures) ||
+    remote.failures.length !== 0
+  )
+    throw new Error('check-run-settlement: invalid verified physical cleanup');
+  return {
+    schema: 1,
+    host: physical.host,
+    run: physical.run,
+    status: 'verified',
+    supervisorStopped: true,
+    commandGroupTerminal: true,
+    containersRemoved: true,
+    runDirectoryRemoved: true,
+    failures: [],
+  };
+}
+
+function validateNotStarted(value: unknown, expected: CheckRunPhysicalIdentity | null) {
+  const item = closedObject(value, ['physical', 'cleanup'], 'pre-command observation');
+  const physical = validatePhysical(item.physical);
+  if (!expected || physical.host !== expected.host || physical.run !== expected.run)
+    throw new Error('check-run-settlement: pre-command observation differs from the original physical run');
+  return { physical, cleanup: item.cleanup === null ? null : verifiedRemoteCleanup(item.cleanup, physical) };
+}
+
 function validatePhysicalCleanup(value: unknown): CheckRunPhysicalCleanup {
   const item = closedObject(
     value,
@@ -1954,37 +2006,12 @@ function validatePhysicalCleanup(value: unknown): CheckRunPhysicalCleanup {
     'physical cleanup',
   );
   const physical = validatePhysical(item.physical);
-  const remote = closedObject(
-    item.remote,
-    [
-      'schema',
-      'host',
-      'run',
-      'status',
-      'supervisorStopped',
-      'commandGroupTerminal',
-      'containersRemoved',
-      'runDirectoryRemoved',
-      'failures',
-    ],
-    'remote physical cleanup',
-  );
   if (
     item.schema !== 1 ||
     typeof item.invocationId !== 'string' ||
     !UUID.test(item.invocationId) ||
     typeof item.nonce !== 'string' ||
     !HASH.test(item.nonce) ||
-    remote.schema !== 1 ||
-    remote.host !== physical.host ||
-    remote.run !== physical.run ||
-    remote.status !== 'verified' ||
-    remote.supervisorStopped !== true ||
-    remote.commandGroupTerminal !== true ||
-    remote.containersRemoved !== true ||
-    remote.runDirectoryRemoved !== true ||
-    !Array.isArray(remote.failures) ||
-    remote.failures.length !== 0 ||
     typeof item.reconciliationTransportChildReaped !== 'boolean' ||
     !['live-same', 'gone-or-replaced', 'unknown'].includes(String(item.transportIdentity)) ||
     item.transportChildReaped !==
@@ -1997,17 +2024,7 @@ function validatePhysicalCleanup(value: unknown): CheckRunPhysicalCleanup {
     nonce: item.nonce,
     binding: validateCheckRunInvocationBinding(item.binding),
     physical,
-    remote: {
-      schema: 1,
-      host: physical.host,
-      run: physical.run,
-      status: 'verified',
-      supervisorStopped: true,
-      commandGroupTerminal: true,
-      containersRemoved: true,
-      runDirectoryRemoved: true,
-      failures: [],
-    },
+    remote: verifiedRemoteCleanup(item.remote, physical),
     reconciliationTransportChildReaped: item.reconciliationTransportChildReaped,
     transportIdentity: item.transportIdentity as CheckRunTransportIdentityState,
     transportChildReaped: item.transportChildReaped as boolean,
@@ -2074,6 +2091,7 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
       'snapshotCustody',
       'finalCustody',
       'physicalCleanup',
+      'notStarted',
       'cancelledBeforeCommand',
       'historicalSnapshotRetirement',
       'localRetirementSha256',
@@ -2176,13 +2194,15 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
     throw new Error('check-run-settlement: invalid local retirement custody');
   if (item.cancelledBeforeCommand !== undefined && item.cancelledBeforeCommand !== true)
     throw new Error('check-run-settlement: invalid pre-command cancellation observation');
+  const physical = item.physical === null ? null : validatePhysical(item.physical);
+  const notStarted = item.notStarted === undefined ? undefined : validateNotStarted(item.notStarted, physical);
   if (physicalCleanup)
     assertPhysicalCleanupBinding(
       {
         invocationId: item.invocationId,
         nonce,
         binding: validateCheckRunInvocationBinding(item.binding),
-        physical: item.physical === null ? null : validatePhysical(item.physical),
+        physical,
       },
       physicalCleanup,
     );
@@ -2198,7 +2218,7 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
     updatedAt: boundedText(item.updatedAt, 'update time', 64),
     phase,
     binding: validateCheckRunInvocationBinding(item.binding),
-    physical: item.physical === null ? null : validatePhysical(item.physical),
+    physical,
     transportChild: item.transportChild === null ? null : validateTransportChild(item.transportChild),
     native: validateNative(item.native),
     snapshot,
@@ -2216,6 +2236,7 @@ function validateRecord(value: unknown): CheckRunInvocationRecord {
     finalCustody,
     failure,
     ...(physicalCleanup ? { physicalCleanup } : {}),
+    ...(notStarted ? { notStarted } : {}),
     ...(item.cancelledBeforeCommand ? { cancelledBeforeCommand: true } : {}),
     ...(historicalSnapshotRetirement ? { historicalSnapshotRetirement } : {}),
     ...(localRetirementSha256 ? { localRetirementSha256 } : {}),
@@ -3923,24 +3944,42 @@ export async function setCheckRunUnknown(
   options: CheckRunStateOptions & {
     /** Supply only after the original controller has returned from its pre-command transport. */
     preCommandPhysical?: CheckRunPhysicalIdentity;
+    /** Explicit null means the controller reported no cleanup for this reservation. */
+    preCommandCleanup?: RemoteCleanupReceipt | null;
   } = {},
 ): Promise<CheckRunInvocationRecord> {
   return mutateRecord(invocationId, options, async (directory, record) => {
     if (record.nonce !== nonce) throw new Error('check-run-settlement: wrong invocation nonce');
     if (record.final && record.final.cleanup.disposition === 'settled') return record;
     const beforeCommand = options.preCommandPhysical;
-    const observedCancellation =
+    const matched =
       beforeCommand &&
-      record.phase === 'cancel-requested' &&
-      record.cancellation.requested &&
       record.physical?.host === beforeCommand.host &&
       record.physical.run === beforeCommand.run &&
       !record.transportChild &&
       !record.native &&
       !record.final;
+    const observedCancellation = matched && record.phase === 'cancel-requested' && record.cancellation.requested;
+    let notStarted: CheckRunInvocationRecord['notStarted'];
+    if (
+      matched &&
+      record.phase === 'uploading' &&
+      !record.cancellation.requested &&
+      options.preCommandCleanup !== undefined
+    ) {
+      try {
+        notStarted = validateNotStarted(
+          { physical: beforeCommand, cleanup: options.preCommandCleanup },
+          record.physical,
+        );
+      } catch {
+        // A foreign or incomplete callback must not displace the original transport failure.
+      }
+    }
     return updateRecord(directory, record, {
       phase: 'unknown',
       failure: boundedText(reason, 'failure detail'),
+      ...(notStarted ? { notStarted } : {}),
       ...(observedCancellation ? { cancelledBeforeCommand: true } : {}),
     });
   });

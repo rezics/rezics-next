@@ -3183,7 +3183,7 @@ async function runCheckWithFinalSettlement(
   let snapshotBound = false;
   let receivedReceipt: RemotePhysicalRunReceipt | undefined;
   let allocatedPhysical: { host: string; run: string } | undefined;
-  let preCommandPhysical: { host: string; run: string } | undefined;
+  let notStarted: CheckRunInvocationRecord['notStarted'];
   let commandTransportSpawned = false;
   let receivedPhysical: { host: string; run: string } | undefined;
   let remoteSettlement: RemoteCheckSettlement | undefined;
@@ -3358,9 +3358,11 @@ async function runCheckWithFinalSettlement(
           stateOptions,
         );
         allocatedPhysical = admitted;
+        notStarted = undefined;
       },
-      notStarted: (physical) => {
-        preCommandPhysical = physical;
+      notStarted: (physical, cleanup) => {
+        // The transport can continue placement before the controller records its failure.
+        notStarted = structuredClone({ physical, cleanup });
       },
       spawnWithCustody: async (physical, spawn) => {
         let child: ReturnType<typeof Bun.spawn> | undefined;
@@ -3499,7 +3501,9 @@ async function runCheckWithFinalSettlement(
     try {
       await setCheckRunUnknown(registration.invocationId, registration.nonce, reason, {
         ...stateOptions,
-        ...(!commandTransportSpawned && preCommandPhysical ? { preCommandPhysical } : {}),
+        ...(!commandTransportSpawned && notStarted
+          ? { preCommandPhysical: notStarted.physical, preCommandCleanup: notStarted.cleanup }
+          : {}),
       });
     } catch (error) {
       runFailure ??= error;
