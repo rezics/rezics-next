@@ -27,6 +27,7 @@ let creator: Person;
 let operatorId: string;
 let livingOperator: string;
 const interrupted: { key: string; stage: typeof expiredStage }[] = [];
+let lostActivation: { key: string; accountId: string };
 let originalBarrier: number;
 let restoreExpiryObservation: (() => void) | undefined;
 const originalExpiryOutputs: { source?: unknown; handle?: unknown; retired?: unknown; released?: unknown } = {};
@@ -46,6 +47,45 @@ afterAll(async () => {
   // A setup that outlived its hook still owns a started host; close it once it settles, never leave it running.
   await (f ?? (await setup?.catch(() => undefined)))?.close();
 }, 120_000);
+
+async function loseActivationReply(owner: Person) {
+  const key = randomUUID();
+  const handle = `activated_${key.replaceAll('-', '')}`;
+  const operatorAccountId = owner.accountId;
+  const operation = {
+    kind: 'automated' as const,
+    registrationId: '',
+    operatorAccountId,
+    handle,
+    operationKey: key,
+    authorization: 'approval-request',
+  };
+  const approval = await f.approvals.approve(owner.bearer, { operationKey: key, operation }, f.context());
+  const ports = f.bindings.workflowPorts;
+  const original = Object.getOwnPropertyDescriptor(ports, 'activate');
+  if (!original) throw new Error('Native activation missing');
+  const activate = ports.activate;
+  let accountId: string | undefined;
+  ports.activate = async (input) => {
+    accountId = (await activate(input)).value.accountId;
+    throw new Error('Lost automated activation reply');
+  };
+  try {
+    await expect(
+      f.host.workflows.createAutomated({
+        key,
+        handle,
+        operatorAccountId,
+        authorization: approval.reference,
+        credential: { email: `${key}@consumer.test`, password },
+      }),
+    ).rejects.toThrow();
+  } finally {
+    Object.defineProperty(ports, 'activate', original);
+  }
+  if (!accountId) throw new Error('Missing committed automated activation');
+  return { key, accountId };
+}
 
 test('a legitimate deleted creator keeps a pending registration secret-free until the real source expiry; a distinct living organization holds responsibility', async () => {
   creator = await f.person('native-consumer-creator');
@@ -117,9 +157,10 @@ test('a legitimate deleted creator keeps a pending registration secret-free unti
     expect(stage.operator_reservation_id).toBeString();
     return { input, stage };
   };
-  // Both living-owner deadlines precede the deleted creator's real reservation,
+  // All three living-owner deadlines precede the deleted creator's real reservation,
   // so one wait exercises the native erasure and the ordinary due sweep.
   const living = await f.person('pending-owner');
+  lostActivation = await loseActivationReply(living);
   livingOperator = living.accountId;
   for (let i = 0; i < 2; i++) {
     const { input, stage } = await interrupt(living, livingOperator);
@@ -1396,7 +1437,18 @@ test('default native expiry releases the exact registration, handle and operator
       expect((await f.bindings.workflowPorts.readAccount(stage.account_id))?.state).toBe('pending');
       await expect(f.host.workflows.resumeOperation(key)).rejects.toMatchObject({ status: 403 });
     }
-    await f.host.workflows.expireDueRegistrations();
+    // An active account cannot replace the original activation receipt.
+    const ports = f.bindings.workflowPorts;
+    const read = ports.readOriginalLifecycleResult;
+    const original = Object.getOwnPropertyDescriptor(ports, 'readOriginalLifecycleResult');
+    if (!read || !original) throw new Error('Native activation reader missing');
+    ports.readOriginalLifecycleResult = async (request) =>
+      request.kind === 'activation' && request.accountId === lostActivation.accountId ? null : read(request);
+    try {
+      await f.host.workflows.expireDueRegistrations();
+    } finally {
+      Object.defineProperty(ports, 'readOriginalLifecycleResult', original);
+    }
     for (const { key, stage } of interrupted) {
       expect(await f.bindings.workflowPorts.readAccount(stage.account_id)).toMatchObject({
         state: 'deleted',
@@ -1419,6 +1471,42 @@ test('default native expiry releases the exact registration, handle and operator
       state: 'active',
       fenced: false,
     });
+
+    // Redrive with the genuine source. Only the already-activated stage can
+    // close. The caller still has no result and the live owner keeps its hold.
+    const held = await f.pool.query(
+      `SELECT 1 FROM auth_registration_stage s WHERE s.account_id=$1 AND s.ciphertext IS NOT NULL
+       AND s.completed_at IS NULL AND s.expired_at IS NULL
+       AND NOT EXISTS (SELECT 1 FROM auth_native_consumer_proof WHERE store='registration' AND key=s.registration_id)`,
+      [lostActivation.accountId],
+    );
+    expect(held.rowCount).toBe(1);
+    await f.host.workflows.expireDueRegistrations();
+    const closed = await f.pool.query<{ operator_reservation_id: string }>(
+      `SELECT s.operator_reservation_id FROM auth_registration_stage s
+       JOIN auth_native_consumer_proof p ON p.store='registration' AND p.key=s.registration_id
+       JOIN auth_workflow_request w ON w.workflow_id=s.consumer_workflow_id AND w.terminal_at IS NULL
+       WHERE s.account_id=$1 AND s.ciphertext IS NULL AND s.credential_digest IS NOT NULL AND s.completed_at IS NOT NULL
+         AND s.expired_at IS NULL AND s.erasure_release_at IS NULL
+         AND p.binding=jsonb_build_array(s.registration_id,s.consumer_workflow_id,s.activation_key,s.account_id,
+           s.handle,s.reservation_id,s.erasure_operator_id,s.operator_reservation_id)
+         AND p.result=jsonb_build_object('outcome','activated','sourceResult',jsonb_build_object('accountId',s.account_id))
+         AND NOT EXISTS (SELECT 1 FROM auth_erasure WHERE account_id=s.account_id)`,
+      [lostActivation.accountId],
+    );
+    expect(closed.rowCount).toBe(1);
+    const responsibilityHeld = await f.kernel.query(
+      `SELECT 1 FROM access.lifecycle_coordination WHERE route=$1 AND account_id=$2
+       AND reservation_id=$3 AND related_account_id=$4 AND purpose='operator'`,
+      [f.routeOf(livingOperator), livingOperator, closed.rows[0]!.operator_reservation_id, lostActivation.accountId],
+    );
+    expect(responsibilityHeld.rowCount).toBe(1);
+    expect(await ports.readAccount(lostActivation.accountId)).toMatchObject({
+      state: 'active',
+      fenced: false,
+      operatorAccountId: livingOperator,
+    });
+    await expect(f.host.workflows.resumeOperation(lostActivation.key)).rejects.toMatchObject({ status: 403 });
   } finally {
     restoreExpiryObservation?.();
   }
