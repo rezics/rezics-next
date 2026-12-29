@@ -511,8 +511,19 @@ test('a focused check compiles on the host analysis: a statement is analysed onc
   };
 
   try {
-    expect(await check(5432)).toEqual({ analyzed: 2, total: 2, written: 3, diagnostics: ['select 2 error'] });
-    expect(await check(5433)).toEqual({ analyzed: 0, total: 2, written: 0, diagnostics: ['select 2 error'] });
+    const cold = await check(5432);
+    const warm = await check(5433);
+    expect(cold).toEqual({ analyzed: 2, total: 2, written: 3, diagnostics: ['select 2 error'] });
+    expect(warm).toEqual({ analyzed: 0, total: 2, written: 0, diagnostics: ['select 2 error'] });
+
+    // Damage the payload while leaving its manifest and digest address intact.
+    const pointer = join(cacheRoot, [...new Bun.Glob('reylo-kernel/*/*/current').scanSync({ cwd: cacheRoot })][0]!);
+    const digest = readFileSync(pointer, 'utf8').trim();
+    const queries = join(dirname(pointer), 'snapshots', digest, 'reylo/.cache/queries');
+    writeFileSync(join(queries, readdirSync(queries)[0]!), JSON.stringify({ statement: 'select damaged error' }));
+    expect(await check(5440)).toEqual(cold);
+    expect(readFileSync(pointer, 'utf8').trim()).toBe(digest);
+    expect(await check(5441)).toEqual(warm);
 
     writeFileSync(join(workspace, 'src/first.sql'), 'select 1;\nselect 12;\n');
     // The new database keeps the entry of the unchanged `select 1` and writes only the changed statement.

@@ -873,9 +873,13 @@ function RealmHome({
             renderName={
               navigation && navigation.view !== 'home'
                 ? (name) => (
-                    <RealmPageLink navigation={navigation} to="home" className="inline-flex items-center gap-2">
+                    <RealmPageLink
+                      navigation={navigation}
+                      to="home"
+                      className="inline-flex max-w-full items-center gap-2"
+                    >
                       <ArrowLeftIcon aria-hidden className="size-5 shrink-0 rtl:rotate-180" />
-                      <span>{name}</span>
+                      <span className="line-clamp-2 min-w-0 wrap-anywhere">{name}</span>
                     </RealmPageLink>
                   )
                 : undefined
