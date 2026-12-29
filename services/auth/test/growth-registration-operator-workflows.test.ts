@@ -1,4 +1,5 @@
 import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
+import { publicRegistrationStage } from './support/public-registration-stage.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomBytes } from 'node:crypto';
@@ -241,11 +242,8 @@ function history(name: string): Population {
 
         'public.auth_registration_stage': [
           {
-            registration_id: id,
-            request_key: id,
-            handle: id,
-            account_id: id,
-            request_digest: Buffer.alloc(32),
+            // The generic receipt above has no registration source.
+            ...publicRegistrationStage(id, { accountId: `stage-${id}` }),
             expires_at: ordinal % 2 ? at : future,
             completed_at: ordinal % 2 ? at : null,
           },

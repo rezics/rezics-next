@@ -1,16 +1,24 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { testDatabase } from '../scripts/database.ts';
+import { installNativeRoleProducer } from '../src/erasure-coverage.ts';
 import { createNativeWorkflowProofPorts } from '../src/index.ts';
+import { insertPublicRegistrationStage, publicRegistrationStage } from './support/public-registration-stage.ts';
 
 let db: ReturnType<typeof testDatabase>;
 let pool: Pool;
+function openPool() {
+  const database = new Pool({ connectionString: db.url });
+  installNativeRoleProducer(database);
+  return database;
+}
+
 // Fixture inventory, container start, port lookup and migration each have a
 // 120-second command budget under concurrent workspace gates.
 const fixtureSetupTimeout = 4 * 120_000;
 beforeAll(async () => {
   db = testDatabase();
-  pool = new Pool({ connectionString: db.url });
+  pool = openPool();
 }, fixtureSetupTimeout);
 afterAll(async () => {
   await pool?.end();
@@ -18,9 +26,13 @@ afterAll(async () => {
 });
 
 test('pending transport is immutable, indexed by native staging owner and survives pool restart', async () => {
-  await pool.query(
-    `INSERT INTO auth_registration_stage (registration_id,request_key,handle,account_id,request_digest) VALUES ('transport-registration','transport-key','transport','transport-account',$1)`,
-    [Buffer.from('digest')],
+  await insertPublicRegistrationStage(
+    pool,
+    publicRegistrationStage('transport-registration', {
+      requestKey: 'transport-key',
+      handle: 'transport',
+      accountId: 'transport-account',
+    }),
   );
   const input = {
     accountId: 'transport-account',
@@ -35,7 +47,7 @@ test('pending transport is immutable, indexed by native staging owner and surviv
   await expect(proofs.recordPending({ ...input, reservationId: 'replacement-reservation' })).rejects.toThrow();
   expect(await proofs.pendingReference({ ...input, accountId: 'another-account' })).toBeNull();
   await pool.end();
-  pool = new Pool({ connectionString: db.url });
+  pool = openPool();
   const restarted = createNativeWorkflowProofPorts({ database: pool });
   expect(await restarted.pendingReference(input)).toBe(input.reference);
   expect(await restarted.provisioningEvidence(input)).toBeNull();
