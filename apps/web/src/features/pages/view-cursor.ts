@@ -1,5 +1,6 @@
 import { notFound } from '@tanstack/react-router';
 import { parseSubjectReviewQuery, type SubjectReviewQuery, type View } from '@rezics/composition';
+import { relationEvidenceSlot } from './relation-evidence-address';
 
 export const SUBJECT_VIEW_CURSOR_LIMIT = 4096;
 
@@ -25,6 +26,12 @@ export function validatePageNode(value: unknown): string | undefined {
   if (value === undefined) return;
   if (typeof value !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(value)) throw notFound();
   return value;
+}
+
+export function validateRelationEvidence(property: unknown, target: unknown, key: unknown) {
+  const evidence = relationEvidenceSlot(property, target, key);
+  if (evidence === null) throw notFound();
+  return evidence;
 }
 
 /** A filter belongs to one configured Subject Reviews read. */

@@ -1,12 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { candidateAuthorization, expectedCandidateReader } from '../../subject/candidate-admission';
-import {
-  readRelationEvidence,
-  relationEvidenceSlot,
-  relationEvidenceUuid,
-  type RelationEvidenceRead,
-} from './relation-evidence';
+import { readRelationEvidence, type RelationEvidenceRead } from './relation-evidence';
+import { relationEvidenceSlot, relationEvidenceUuid } from './relation-evidence-address';
 
 /** Explicitly opened evidence stays private to this visit, including anonymous reads. */
 export const loadRelationEvidence = createServerFn({ method: 'GET', strict: false })

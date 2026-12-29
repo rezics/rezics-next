@@ -1861,31 +1861,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug_.relations.tsx",
-          "edge": "value import \"../../features/pages/context-reader\" #1 => apps/web/src/features/pages/context-reader.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug_.relations.tsx",
-          "edge": "value import \"../../features/pages/relations-view\" #1 => apps/web/src/features/pages/relations-view.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug_.relations.tsx",
-          "edge": "value import \"../../features/pages/subject-frame\" #1 => apps/web/src/features/pages/subject-frame.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug_.relations.tsx",
-          "edge": "value import \"../../features/pages/subject-library-leaf\" #1 => apps/web/src/features/pages/subject-library-leaf.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug_.relations.tsx",
-          "edge": "value import \"../../features/pages/subject-personal-reader\" #1 => apps/web/src/features/pages/subject-personal-reader.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/subjects/$id_.$slug_.screen.tsx",
           "edge": "value import \"../../features/catalogue/classification-create-return\" #1 => apps/web/src/features/catalogue/classification-create-return.ts"
         },

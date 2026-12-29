@@ -1,30 +1,13 @@
-import { contextSubjectAddress } from '../../features/pages/context-subject';
-import { PendingPage } from '../../shell/pending';
-import { subjectReaderPartition, useSubjectReaderRefresh } from '../../features/pages/context-reader';
-import { useSubjectPersonalReader } from '../../features/pages/subject-personal-reader';
-import { createFileRoute, notFound, redirect, useLocation } from '@tanstack/react-router';
-import type { PageContinuation } from '@rezics/composition';
+import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { RelationsView } from '../../features/pages/relations-view';
-import { RelationEvidencePane } from '../../features/pages/relation-evidence-pane';
-import {
-  RelationEvidenceLink,
-  relationEvidenceHref,
-  relationEvidenceSlot,
-} from '../../features/pages/relation-evidence';
-import type { RelationHistorySelection } from '../../features/pages/subject-history';
-import { RelationHistorySlot } from '../../features/pages/subject-history-view';
+import { contextSubjectAddress } from '../../features/pages/context-subject';
+import { SubjectRelationsReader } from '../../features/pages/subject-relations';
 import { SubjectChangesSession } from '../../features/catalogue/subject-changes-session';
-import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/pages/route-support';
-import { SubjectFrame, SubjectViewPage } from '../../features/pages/subject-frame';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
-import { WorkFranchiseReading } from '../../features/pages/showcase-work';
-import { SubjectLibraryLeaf } from '../../features/pages/subject-library-leaf';
 import { pageRelationProperties, subjectPageType } from '../../features/pages/subject-page-summary';
 import { subjectDetailIdentity } from '../../features/pages/subject-read';
 import { subjectTabs } from '../../features/pages/views';
-import { useSession } from '../../session/query';
 import { getLocale } from '../../paraglide/runtime.js';
 import {
   subjectCanonicalQuery,
@@ -42,7 +25,12 @@ import {
   subjectViewPagesQuery,
 } from '../../features/pages/subject-queries';
 import { m } from '../../paraglide/messages.js';
-import { validateViewCursor, validatePageRealm, validatePageNode } from '../../features/pages/view-cursor';
+import {
+  validateViewCursor,
+  validatePageRealm,
+  validatePageNode,
+  validateRelationEvidence,
+} from '../../features/pages/view-cursor';
 import { subjectHead } from '../../features/pages/subject-head';
 import { pageHeadContext } from '../../shell/head-context';
 import { subjectRouteSearchLimit, subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
@@ -131,8 +119,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relations')({
         (node === undefined || streamProperty === undefined || streamDirection === undefined))
     )
       throw notFound();
-    const evidence = relationEvidenceSlot(search.evidenceProperty, search.evidence, search.evidenceKey);
-    if (evidence === null) throw notFound();
+    const evidence = validateRelationEvidence(search.evidenceProperty, search.evidence, search.evidenceKey);
     return {
       ...(typeof search.property === 'string' && search.property.length <= 128 ? { property: search.property } : {}),
       cursor: search.cursor,
@@ -317,138 +304,5 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relations')({
 });
 
 function RelationsRoute() {
-  const coverLabels = {
-    withheld: m.subject_cover_withheld(),
-    reveal: m.subject_cover_reveal(),
-    credit: m.subject_cover_credit(),
-    via: m.subject_cover_via(),
-  };
-  const data = Route.useLoaderData();
-  const { frame, tabs, type, relations, realm } = data;
-  const currentHref = useLocation().publicHref;
-  const navigate = Route.useNavigate();
-  const browserSession = useSession();
-  const readerKey = subjectReaderPartition(realm, data.reader, browserSession);
-  const currentReader = useSubjectReaderRefresh(data.reader, readerKey);
-  const personal = useSubjectPersonalReader({
-    subjectId: frame.id,
-    locale: getLocale(),
-    view: 'relations',
-    session: browserSession,
-    enabled: currentReader,
-  });
-  const reader = personal.reader;
-  const { property, evidence, evidenceProperty, evidenceKey } = Route.useSearch();
-  const onWorkContinue = (continuation: PageContinuation) => {
-    void navigate({
-      search: (previous) => ({ ...previous, node: continuation.node, cursor: continuation.cursor }),
-      hash: '#work-franchise',
-      resetScroll: false,
-    });
-  };
-  const relationHistory = (selection: RelationHistorySelection) =>
-    data.configured &&
-    !realm &&
-    frame.id === selection.subject &&
-    data.node === selection.node &&
-    data.streamDirection !== 'inverse' &&
-    (data.streamProperty === undefined || data.streamProperty === selection.property) ? (
-      <SubjectChangesSession
-        id={frame.id}
-        locale={getLocale()}
-        currentHref={new URL(currentHref, 'https://rezics.invalid').pathname}
-        relationSelection={selection}
-      />
-    ) : null;
-  if (!currentReader) return <PendingPage />;
-  const frameElement = (
-    <SubjectFrame
-      frame={frame}
-      realm={realm}
-      locale={getLocale()}
-      link={SubjectLink}
-      reader={reader}
-      coverLabels={coverLabels}
-      unlabelled={m.subject_value_unlabelled()}
-      {...(type.label ? { typeLabel: type.label } : {})}
-      {...(type.ratio ? { ratio: type.ratio } : {})}
-      tabs={tabs}
-      tabLabels={viewTabLabels()}
-      view="relations"
-      {...(data.via ? { returnTo: data.via } : {})}
-      library={<SubjectLibraryLeaf frame={frame} locale={getLocale()} session={browserSession} />}
-    />
-  );
-  if (data.configured)
-    return (
-      <div className="mx-auto w-full min-w-0 max-w-5xl wrap-anywhere [&_[data-slot=subject-streams]]:gap-2 [&_[data-slot=subject-streams]_a]:min-h-11 [&_[data-slot=subject-streams]_a[aria-current=page]]:font-semibold">
-        <RelationEvidenceLink.Provider value={realm ? undefined : relationEvidenceHref}>
-          <RelationHistorySlot.Provider value={relationHistory}>
-            <SubjectViewPage
-              page={data.page}
-              detailIdentity={data.detailIdentity}
-              {...(data.via ? { returnTo: data.via } : {})}
-              currentHref={currentHref}
-              selectedNode={data.configured ? data.node : undefined}
-              selectedStreamProperty={data.configured ? data.streamProperty : undefined}
-              selectedStreamDirection={data.configured ? data.streamDirection : undefined}
-              selectedCursor={data.cursor}
-              onWorkContinue={onWorkContinue}
-              finiteWorkRegionReader={WorkFranchiseReading}
-              subjectLabel={frame.title.text}
-              locale={getLocale()}
-              messages={subjectPageMessages()}
-              reader={reader}
-              link={SubjectLink}
-              view="relations"
-              label={m.subject_relations()}
-              relations={relations}
-              frame={
-                <>
-                  {frameElement}
-                  {!realm && evidence && evidenceProperty && (
-                    <RelationEvidencePane
-                      address={{
-                        subject: frame.id,
-                        property: evidenceProperty,
-                        target: evidence,
-                        ...(evidenceKey ? { key: evidenceKey } : {}),
-                      }}
-                      locale={getLocale()}
-                      relationLabel={relations[evidenceProperty]?.forwardLabel}
-                      visit={currentHref}
-                      close={relationEvidenceHref(currentHref) ?? currentHref}
-                    />
-                  )}
-                </>
-              }
-              renderJsonLd={false}
-            />
-          </RelationHistorySlot.Provider>
-        </RelationEvidenceLink.Provider>
-      </div>
-    );
-  return (
-    <RelationsView
-      locale={getLocale()}
-      subject={{ id: frame.id, label: frame.title.text }}
-      frame={frameElement}
-      currentHref={currentHref}
-      via={data.via}
-      data={{ body: data.body, property: property ?? null }}
-      relations={relations}
-      value={{
-        locale: getLocale(),
-        link: SubjectLink,
-        reader,
-        unlabelled: m.subject_value_unlabelled(),
-        spoilerShow: m.subject_spoiler_show(),
-        labels: {
-          spoilerShow: m.subject_spoiler_show(),
-          documentSpoiler: m.thread_reveal_spoiler(),
-          cover: coverLabels,
-        },
-      }}
-    />
-  );
+  return <SubjectRelationsReader history={SubjectChangesSession} />;
 }

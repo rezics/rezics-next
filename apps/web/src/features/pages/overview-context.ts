@@ -13,7 +13,7 @@ import type { MemberPageTarget } from './member-list-query';
 import type { AccountProfile } from './account-profile-reading';
 import type { ValueLabels } from './values';
 import type { pageText, PageLink, Snak, OverviewSources as Sources } from './shared';
-import type { RelationEvidenceSlot } from './relation-evidence';
+import type { RelationEvidenceSlot } from './relation-evidence-address';
 import { subjectViewHref } from '../../subject/load-subject';
 
 /** What one node's read returned: its planned descriptor and body, or the fact that it did not succeed. */
