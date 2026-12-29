@@ -7,8 +7,6 @@ import { taggedDataBytes } from '../database/statement-bytes.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { BOOK_ORDER_CAPACITY, readBookOrder, readBookOrderRatings, type BookOrderSource } from '../search/index.ts';
 import { zeroScopeWork } from '../search/contract/index.ts';
-import { resolveBookPublicationScheme, type BookPublicationScheme } from '../semantic/book-lifecycle.ts';
-import { readBookLifecycle, readFirstBookListing } from '../semantic/book-lifecycle-reader.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import {
   createZoneMembership,
@@ -18,6 +16,12 @@ import {
   type ZoneSourceDependencies,
   type ZoneWork,
 } from './membership.ts';
+import {
+  readBookLifecycle,
+  readFirstBookListing,
+  resolveBookPublicationScheme,
+  type BookPublicationScheme,
+} from '../semantic/index.ts';
 import type { ZoneBookContentPort } from './book-content-port.ts';
 import type { ZonePagePosition } from './page-work.ts';
 import { advanceZoneUnion, initialUnionPosition, revalidateZoneUnion } from './union.ts';

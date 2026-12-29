@@ -1,7 +1,8 @@
-/** Zone-owned Collection work and mounted-read vocabulary. Library implements this at composition. */
+/** Zone-owned Collection work, surface admission and reads. Library implements this port at composition. */
 
 import t, { type TSchema } from 'typebox';
 import type { Pool } from 'pg';
+import type { AuthoritativeTime } from '../command/command.ts';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -73,6 +74,11 @@ export type ZoneCollectionReads = {
 
 export type ZoneCollectionPort = {
   createWork(initial: WorkAllowance, deadline: number): ZoneCollectionWorkHost;
+  /** Collections surface admission only. Each linked Collection still needs its own current read. */
+  readGate(
+    pool: Pool,
+    context: { actor: Actor; at: AuthoritativeTime; access: Access; deadline: number; allowance: WorkAllowance },
+  ): Promise<{ admitted: boolean; work: WorkReceipt }>;
   reads(dependencies: ZoneCollectionReadDependencies): ZoneCollectionReads;
   resourceSchema(): TSchema;
 };
