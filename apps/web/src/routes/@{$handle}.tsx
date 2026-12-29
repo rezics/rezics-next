@@ -1,12 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
 import { PublicAccountState } from '../accounts/public-profile/state';
-import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { env } from 'cloudflare:workers';
 import { agentPageHead, agentPagePaths } from '../features/pages/agent-page';
 import { accountHref, canonicalRedirect, keepSearch } from '../subject/subject-href';
-import { agentPageQuery } from '../features/pages/agent-queries';
+import { loadPublicProfile } from '../accounts/public-profile/route-load';
 import { usePublicProfileVisit } from '../accounts/public-profile/collection-windows/return';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
 import { PublicProfilePage } from '../accounts/public-profile/page';
@@ -23,16 +22,15 @@ const publicOrigin = createIsomorphicFn()
   );
 
 // An agent's page is its own address: never inside a Realm or a Zone, whatever venue the agent speaks in.
-// readAgentPage(...) is called by the shared public query factory so SSR and hydration use the same cache entry.
 export const Route = createFileRoute('/@{$handle}')({
   staticData: { publicCache: true, readingWindowSearch: /^bookCursor$/ },
   shouldReload: ({ location }) => (new URLSearchParams(location.searchStr).has('booksBy') ? true : undefined),
   loader: async ({ params, location, context }) => {
     const locale = getLocale();
-    const query = agentPageQuery(params.handle, locale, location.searchStr);
-    const page = await context.queryClient.fetchQuery({ ...query, staleTime: 0 }).catch((error: unknown) => {
-      context.queryClient.removeQueries({ queryKey: query.queryKey });
-      throw error;
+    const page = await loadPublicProfile(context.queryClient, {
+      handle: params.handle,
+      locale,
+      search: location.searchStr,
     });
     if (page.kind === 'redirect') {
       throw redirect({
@@ -75,9 +73,7 @@ function AgentRoute() {
   const locale = getLocale();
   const router = useRouter();
   const { searchStr, publicHref } = useLocation();
-  const query = agentPageQuery(handle, locale, searchStr);
-  const { data, dataUpdatedAt } = useSuspenseQuery(query);
-  const { withdrawal, reading } = usePublicProfileVisit({ queryKey: query.queryKey, data, handle, locale });
+  const { data, dataUpdatedAt, withdrawal, reading } = usePublicProfileVisit({ handle, locale, search: searchStr });
   const retryAddress = useRef<string | null>(null);
   useLayoutEffect(() => {
     const requested = retryAddress.current;

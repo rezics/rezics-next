@@ -1,13 +1,11 @@
-import { readAgentPage } from '../features/pages/agent-actions';
 import { PublicRealmsRoute } from '../accounts/public-profile/realm-windows/route';
 import { PublicAccountState } from '../accounts/public-profile/state';
-import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { env } from 'cloudflare:workers';
 import { agentPageHead, agentPagePaths, agentPathView, agentViewAvailable } from '../features/pages/agent-page';
 import { accountHref, canonicalRedirect, keepSearch } from '../subject/subject-href';
-import { agentViewQuery } from '../features/pages/agent-queries';
+import { loadPublicProfile } from '../accounts/public-profile/route-load';
 import { usePublicProfileVisit } from '../accounts/public-profile/collection-windows/return';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
 import { AccountCollectionWindowsScope, useAccountCollectionWindows } from '../accounts/public-profile/page-binding';
@@ -48,7 +46,6 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
     ...(search.activity === undefined ? {} : { activity: search.activity }),
     ...(search.searchCursor === undefined ? {} : { searchCursor: search.searchCursor }),
   }),
-  // Realms replaces its native loader page; other named views keep their existing query cache.
   loader: async ({ params, deps: suppliedDeps, location, context }) => {
     const deps = suppliedDeps as AccountViewSearch;
     const view = agentPathView(params.view);
@@ -58,14 +55,7 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
     const search = view === 'realms' ? address.search : location.searchStr;
     const hash = view === 'realms' ? address.hash : location.hash;
     const cursor = accountViewCursor(view, search, deps.cursor);
-    const query = agentViewQuery(params.handle, locale, view, cursor, search);
-    const page =
-      view === 'realms'
-        ? await readAgentPage({ data: { handle: params.handle, locale, view, cursor, search } })
-        : await context.queryClient.fetchQuery({ ...query, staleTime: 0 }).catch((error: unknown) => {
-            context.queryClient.removeQueries({ queryKey: query.queryKey });
-            throw error;
-          });
+    const page = await loadPublicProfile(context.queryClient, { handle: params.handle, locale, view, cursor, search });
     if (page.kind === 'redirect') {
       if (typeof window !== 'undefined' && (view === 'posts' || view === 'reviews' || view === 'discussion'))
         retireContributionWindow(window);
@@ -141,14 +131,13 @@ function NamedAccountViewRoute({
   const address = new URL(loaded.address, 'https://rezics.invalid');
   const searchStr = loaded.querySearch;
   const cursor = accountViewCursor(view, searchStr, suppliedCursor);
-  const query = agentViewQuery(handle, locale, view, cursor, searchStr);
-  const { data, dataUpdatedAt } = useSuspenseQuery({
-    ...query,
-    ...(view === 'collections'
-      ? { refetchOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false }
-      : {}),
+  const { data, dataUpdatedAt, queryKey, withdrawal, reading } = usePublicProfileVisit({
+    handle,
+    locale,
+    view,
+    cursor,
+    search: searchStr,
   });
-  const { withdrawal, reading } = usePublicProfileVisit({ queryKey: query.queryKey, data, handle, locale, view });
   const windows = useAccountCollectionWindows({
     ...(!withdrawal && data.kind === 'page' ? { page: data.page } : {}),
     failure: data.kind === 'state' ? data.state : undefined,
@@ -180,7 +169,7 @@ function NamedAccountViewRoute({
         key={cursor ?? 'first'}
         profile={publicAccountProfileBinding}
         page={data.page}
-        sourceQueryKey={query.queryKey}
+        sourceQueryKey={queryKey}
         verification={data.verification}
         cursor={data.cursor ?? null}
         locale={locale}

@@ -6,21 +6,32 @@ import { readAgentReader } from './agent-reader-read';
 import type { AgentReaderQueryScope } from './agent-reader';
 import { readAgentPage } from './agent-actions';
 
-/** The public profile and overview document, shared by the server loader and hydrated page. */
-export const agentPageQuery = (handle: string, locale: string, search?: string) =>
-  queryOptions({
-    ...publicRead,
-    queryKey: ['agent-page', handle, locale, search ?? ''],
-    queryFn: () => readAgentPage({ data: { handle, locale, search } }),
-  });
+export type ProfileSelection<V extends AccountView = AccountView> = {
+  handle: string;
+  locale: string;
+  search: string;
+} & ({ view?: undefined; cursor?: undefined } | { view: V; cursor: string | undefined });
 
-/** One public named view and its overview, with an optional bounded continuation. */
+function publicPageQuery(queryKey: (string | null)[], queryFn: () => ReturnType<typeof readAgentPage>) {
+  return queryOptions({ ...publicRead, queryKey, queryFn });
+}
+
+export const agentPageQuery = (handle: string, locale: string, search?: string) =>
+  publicPageQuery(['agent-page', handle, locale, search ?? ''], () =>
+    readAgentPage({ data: { handle, locale, search } }),
+  );
+
 export const agentViewQuery = (handle: string, locale: string, view: AccountView, cursor?: string, search?: string) =>
-  queryOptions({
-    ...publicRead,
-    queryKey: ['agent-view', handle, locale, view, cursor ?? null, search ?? ''],
-    queryFn: () => readAgentPage({ data: { handle, locale, view, cursor, search } }),
-  });
+  publicPageQuery(['agent-view', handle, locale, view, cursor ?? null, search ?? ''], () =>
+    readAgentPage({ data: { handle, locale, view, cursor, search } }),
+  );
+
+/** The loader and mounted profile must select the same entry, including an empty continuation. */
+export function profileQuery({ handle, locale, search, view, cursor }: ProfileSelection) {
+  return view === undefined
+    ? agentPageQuery(handle, locale, search)
+    : agentViewQuery(handle, locale, view, cursor, search);
+}
 
 /** Reader preferences are personal state: each admitted mounted route owns its exact private cache entry. */
 export const agentReaderQuery = (handle: string, locale: string, scope: AgentReaderQueryScope) =>
