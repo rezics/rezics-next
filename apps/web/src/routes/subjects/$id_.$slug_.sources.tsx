@@ -1,4 +1,4 @@
-import { factCitation } from '../../knowledge/fact-citation';
+import { publicFactNotes } from '../../knowledge/public-reference';
 import { useSubjectNoteAction } from '../../knowledge/note-action';
 import { useEffect, useMemo, useState } from 'react';
 import { csrfHeaders } from '../../session/browser-state';
@@ -137,13 +137,12 @@ function SourcesRoute() {
       live = false;
     };
   }, [result, scope, realm, ownsRequest, request, original]);
-  // A member's refreshed read may include facts absent from the anonymous reading.
-  const publicFacts = useMemo(
+  const citePublicFact = useMemo(
     () =>
-      new Set(
+      publicFactNotes(
         result.kind === 'ready' && !realm
           ? result.page.fields.flatMap((field) =>
-              field.facts.flatMap((fact) => (fact.selection ? [factCitation(fact.selection)] : [])),
+              field.facts.flatMap((fact) => (fact.selection ? [fact.selection] : [])),
             )
           : [],
       ),
@@ -155,10 +154,7 @@ function SourcesRoute() {
   return (
     <SourcesPresentation
       result={currentReader && ownsRequest ? selected : { kind: 'loading' }}
-      citeFact={(target) => {
-        const citation = factCitation(target);
-        return publicFacts.has(citation) ? noteAction(target.subjectId, citation) : null;
-      }}
+      citeFact={(target) => citePublicFact(target, noteAction)}
       reader={reader}
       {...(via ? { returnTo: via } : {})}
     />

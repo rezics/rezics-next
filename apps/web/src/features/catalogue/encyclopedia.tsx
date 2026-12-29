@@ -30,7 +30,7 @@ import { useOperation } from '../../session/reader';
 import { PageHeading } from '../../shell/page-heading';
 import { ShellPathLink } from '../../shell/path-link';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
-import { CatalogueLists } from '../pages/home-catalogue';
+import { CatalogueDirectory } from '../pages/catalogue-directory';
 import type { RoutePageLoad } from '../pages/route';
 import { usePageVisitHost } from '../pages/visit-host-port';
 import { catalogueIsbn } from '../../books/catalogue/isbn-intake';
@@ -321,7 +321,7 @@ export function Encyclopedia({ locale, result }: { locale: Locale; result: Route
         current={visit.current}
       />
       {signedIn && <EditorialLinks locale={locale} />}
-      <CatalogueLists directory result={result} locale={locale} hostHref={`/${locale}/catalogue`} />
+      <CatalogueDirectory result={result} locale={locale} />
     </div>
   );
 }

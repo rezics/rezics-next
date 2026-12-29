@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { subjectViewHref } from '../../subject/subject-href';
 import { candidateContext } from './candidate-context';
 import type { SourcesPageData } from './subject-sources';
-import { valueExplanationHref, type ValueAddress, type ValuePage } from './value-explanation';
+import type { ValuePage } from './value-explanation';
+import { valueExplanationHref } from './value-explanation-href';
 import {
+  type ValueAddress,
   valueCitations,
   valueField as field,
   valueFieldPrefix as prefix,
   valueEvidenceFragment,
 } from './value-address';
-
-export { valueCitations } from './value-address';
 
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 

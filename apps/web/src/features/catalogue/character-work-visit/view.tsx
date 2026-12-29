@@ -5,7 +5,7 @@ import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { valueExplanationHref } from '../value-explanation';
+import { valueExplanationHref } from '../value-explanation-href';
 import {
   characterWorkRows,
   isRecord,

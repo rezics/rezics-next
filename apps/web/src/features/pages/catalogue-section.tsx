@@ -14,7 +14,8 @@ export type CatalogueContentProps = {
   directory: boolean;
 };
 
-export type CatalogueListProps = {
+type CatalogueSectionProps = {
+  Content: ComponentType<CatalogueContentProps>;
   result?: RoutePageLoad | undefined;
   locale: string;
   hostHref: string;
@@ -30,7 +31,7 @@ export function CatalogueSection({
   hostHref,
   directory = false,
   showSearch = !directory,
-}: CatalogueListProps & { Content: ComponentType<CatalogueContentProps> }) {
+}: CatalogueSectionProps) {
   const o = { locale: locale as never };
   const page = result?.kind === 'page' ? result.page : undefined;
   // These are the route's top-level catalogue slots, never a local search or imported seed manifest.

@@ -21,7 +21,7 @@ import {
 import {
   deliverCanonicalGenerationEvent,
   type CanonicalGenerationReceiver,
-} from '../semantic/canonical-generation-delivery.ts';
+} from '../semantic/canonical-generation-receiver.ts';
 import type { RealmSubjectIdentityMapping } from './contract/index.ts';
 import { createModerationDecisionEffect } from './moderation-decisions.ts';
 import { createReportOutcomeEffect } from './report-outcomes.ts';

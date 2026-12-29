@@ -2,7 +2,7 @@ import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { loadValueExplanation } from '../../features/catalogue/value-explanation-actions';
 import { ValueExplanationPage } from '../../features/catalogue/value-explanation-page';
 import { ValueExplanationSession } from '../../features/catalogue/value-explanation-session';
-import { valueExplanationHref } from '../../features/catalogue/value-explanation';
+import { valueExplanationHref } from '../../features/catalogue/value-explanation-href';
 import { valueRequest } from '../../features/catalogue/value-address';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';

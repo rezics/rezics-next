@@ -1,6 +1,7 @@
 import { PlainLink, type PageLink } from '../pages/shared';
 import { m } from '../../paraglide/messages.js';
-import { valueExplanationHref, type ValueAddress } from './value-explanation';
+import type { ValueAddress } from './value-address';
+import { valueExplanationHref } from './value-explanation-href';
 import { withSubjectVisitReturn } from '../pages/subject-visit-navigation';
 
 export function ValueExplanationEntry(

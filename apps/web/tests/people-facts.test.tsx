@@ -9,7 +9,8 @@ import definitions from '../src/kernel/recorded/definitions-release.json';
 import { peopleFactsExample } from '../src/stories/subjects/people/people-facts-examples';
 import { personGroups, personScalarFields } from '../src/features/catalogue/person-reader/model';
 import { admitFacts, factAddress, factVisitBounds, sameFactReading } from '../src/features/catalogue/people-facts/model';
-import { readValueExplanation, type ValueRead, type ValueRequest } from '../src/features/catalogue/value-explanation';
+import type { ValueRequest } from '../src/features/catalogue/value-address';
+import { readValueExplanation, type ValueRead } from '../src/features/catalogue/value-explanation';
 import type { ProfileReading } from '../src/features/catalogue/person-reader/contract';
 
 let read: (request: ValueRequest) => Promise<ValueRead> = async () => ({ kind: 'unavailable' });

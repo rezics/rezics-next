@@ -255,7 +255,7 @@ test('A creator recognizes a bounded edition list item by authorized document or
     await import('../src/stories/content/editions/edition-publication-fixtures');
   const { EditionPublicationController } = await import('../src/content-editions/edition-create');
   const { EditionPublication } = await import('../src/content-editions/edition-create-view');
-  const { editionRevisionDate } = await import('../src/content-editions/edition-identity');
+  const { editionRevisionDate } = await import('../src/content-editions/edition-format');
   const fixture = await publicationFixture('selection');
   const source = fixture.controller.snapshot().source!;
   expect(source.recognition?.revisionId).toBe(revisionId);

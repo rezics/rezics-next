@@ -1131,7 +1131,8 @@
         "services/kernel/src/community/realm-governance.ts",
         "services/kernel/src/community/realm-read.ts",
         "services/kernel/src/community/publication-reads.ts",
-        "services/kernel/src/community/realm-visibility-epoch.ts"
+        "services/kernel/src/community/realm-visibility-epoch.ts",
+        "services/kernel/src/community/check-in-publication.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -1666,7 +1667,9 @@
         "services/kernel/src/semantic/adopted-contribution-evidence.ts",
         "services/kernel/src/semantic/identity-library-serving.ts",
         "services/kernel/src/semantic/identity-pending-library-directory.ts",
-        "services/kernel/src/semantic/search-public-book-inputs.ts"
+        "services/kernel/src/semantic/search-public-book-inputs.ts",
+        "services/kernel/src/semantic/canonical-generation-receiver.ts",
+        "services/kernel/src/semantic/identity-epoch-published-move.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -3084,7 +3087,8 @@
         "apps/web/src/features/pages/public-subject-reading.ts",
         "apps/web/src/features/pages/route.tsx",
         "apps/web/src/features/pages/subject-relation-window.ts",
-        "apps/web/src/search/realm-picker-choices.ts"
+        "apps/web/src/search/realm-picker-choices.ts",
+        "apps/web/src/features/pages/catalogue-directory.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -3459,12 +3463,15 @@
         "apps/web/src/checkout/creator-statements-current.tsx",
         "apps/web/src/checkout/entitlement-history-address.ts",
         "apps/web/src/checkout/entitlements-current.tsx",
+        "apps/web/src/checkout/external-subject-channels.tsx",
         "apps/web/src/checkout/offer-page.tsx",
         "apps/web/src/checkout/offer.ts",
         "apps/web/src/checkout/order-history-address.tsx",
         "apps/web/src/checkout/order-page.tsx",
         "apps/web/src/checkout/order.ts",
-        "apps/web/src/checkout/orders-current.tsx"
+        "apps/web/src/checkout/orders-current.tsx",
+        "apps/web/src/checkout/payment-methods/initial.ts",
+        "apps/web/src/checkout/payment-methods/page.tsx"
       ],
       "allowedDependencies": [
         "browser-reader-lifetime",
@@ -3999,7 +4006,9 @@
         "apps/web/src/features/catalogue/own-contribution.ts",
         "apps/web/src/features/catalogue/quotation/entry.ts",
         "apps/web/src/features/catalogue/statement-reference-groups.tsx",
-        "apps/web/src/features/catalogue/literary-return.ts"
+        "apps/web/src/features/catalogue/literary-return.ts",
+        "apps/web/src/features/catalogue/value-explanation-href.ts",
+        "apps/web/src/features/catalogue/work-parts-entry.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -4591,7 +4600,9 @@
         "apps/web/src/economy/subject-shop-entry.tsx",
         "apps/web/src/report/rule-ref.ts",
         "apps/web/src/books/book-card.tsx",
-        "apps/web/src/security/bounded-body.ts"
+        "apps/web/src/security/bounded-body.ts",
+        "apps/web/src/content-editions/edition-format.ts",
+        "apps/web/src/kernel/anonymous-preview-fetch.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
@@ -4599,6 +4610,7 @@
         "apps/web/src/atlas/exploration-library.tsx",
         "apps/web/src/atlas/gallery.tsx",
         "apps/web/src/atlas/studio.tsx",
+        "apps/web/src/benchmarks/address.ts",
         "apps/web/src/benchmarks/workspace.tsx",
         "apps/web/src/books/opening-count-review.tsx",
         "apps/web/src/books/reader/downloaded-chapters.tsx",

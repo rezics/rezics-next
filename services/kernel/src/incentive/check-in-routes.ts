@@ -12,9 +12,8 @@ import {
 import { readNativeAccountStates } from '../access/account-authority.ts';
 import { accessCheck } from '../access/check.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
-import { realmReadEligibility } from '../community/access-capabilities.ts';
-import { readCheckInPublicationTime, readCheckInRealm } from '../community/check-in-publication.ts';
-import { allowRealmRead } from '../community/realm-read.ts';
+import { lockCheckInRealm, prepareCheckInPublication } from '../community/check-in-publication.ts';
+import { allowRealmRead, realmReadEligibility } from '../community/realm-read.ts';
 import {
   withBoundedCommandConnection,
   withBoundedReadConnection,
@@ -125,16 +124,16 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
           )
         : null;
       // Capture the qualifying Context before taking the write locks.
-      const boundRealm =
+      const publication =
         realm && realmCheck && action.kind === 'claim'
           ? await withBoundedReadConnection(pool, job.deadline, async (client) => {
               if (!(await accountCheck(client)) || !(await allowRealmRead(realmCheck, client)))
                 throw new ProblemError('forbidden');
-              return readCheckInRealm(client, realm);
+              return prepareCheckInPublication(client, { realm, subjectId: action.subjectId, accountId });
             })
           : null;
 
-      const claimContext = realm ? boundRealm?.contextId : GLOBAL_SUBJECT_CONTEXT;
+      const claimContext = realm ? publication?.contextId : GLOBAL_SUBJECT_CONTEXT;
 
       async function run(client: PoolClient) {
         const admission = { accountId, scope };
@@ -149,7 +148,7 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
             : !write || (await lockNativeCheckInAccount(client, admission));
         if (!allowed) throw new ProblemError('forbidden');
         if (!write && xp && !(await readNativeCheckInAdmission(client, admission))) throw new ProblemError('forbidden');
-        if (write && realm && !(await readCheckInRealm(client, realm, true))) throw new ProblemError('forbidden');
+        if (write && realm && !(await lockCheckInRealm(client, realm))) throw new ProblemError('forbidden');
         if (!(await accountCheck(client)) || (realmCheck && !(await allowRealmRead(realmCheck, client))))
           throw new ProblemError('forbidden');
         if (!write && !xp) {
@@ -173,15 +172,8 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
         if (!claimContext || !(await readCheckIn(client, key)).checkedIn) throw new ProblemError('check_in_ineligible');
         let publishedAt: string | null = null;
         if (realm) {
-          const current = await readCheckInRealm(client, realm, true);
-          if (!current || !boundRealm || current.realmId !== boundRealm.realmId || current.contextId !== claimContext)
-            throw new ProblemError('check_in_ineligible');
-          publishedAt = await readCheckInPublicationTime(client, {
-            route: realm.route,
-            realmId: current.realmId,
-            subjectId: action.subjectId,
-            accountId,
-          });
+          if (!publication) throw new ProblemError('check_in_ineligible');
+          publishedAt = await publication.readPublicationTime(client);
           if (publishedAt === null) throw new ProblemError('check_in_ineligible');
         }
         const observed = await readCheckInSubjectEvidence(client, {

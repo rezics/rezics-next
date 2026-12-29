@@ -14,10 +14,10 @@ import {
   CANONICAL_GENERATION_PAGE_SIZE,
   createCanonicalGenerationSource,
   createCanonicalGenerationWakeEffect,
-  deliverCanonicalGenerationEvent,
   readCanonicalGenerationDeliveryPage,
   resumeCanonicalGenerationDelivery,
 } from '../../src/semantic/canonical-generation-delivery.ts';
+import { deliverCanonicalGenerationEvent } from '../../src/semantic/canonical-generation-receiver.ts';
 import {
   CANONICAL_GENERATION_COMMITTED,
   CANONICAL_GENERATION_CONTINUATION,
