@@ -52,8 +52,8 @@ import sourceDefinitionRead from './public-filter-source-binding-definition.sql'
 import releaseExists from './definitions-exists.sql';
 import releaseRead from './definitions-read.sql';
 import activeReleaseRead from './definitions-active.sql';
-import readListingCounts from '../library/listing-counts.sql';
-import readPublicFigures from '../rating/public-figures-read.sql';
+import { nativeSearchCollectionCountCost } from '../library/listing-counts.ts';
+import { nativeSearchPublicRatingCost } from '../rating/search-index-figures.ts';
 import {
   readCanonicalStatementCountSql,
   readCanonicalStatementPresenceSql,
@@ -143,8 +143,8 @@ function sourceStatementCosts(): readonly (readonly [string, Cost])[] {
         [releaseExists.sql, [1, 1, 1, 512, 1]],
         [releaseRead.sql, [1, 1, 1, 65536, 1]],
         [activeReleaseRead.sql, [1, 1, 1, 1024, 1]],
-        [readListingCounts.sql, [1, 1, 1, 1024, 1]],
-        [readPublicFigures['~standard'].query.text, [1, 1, 1, 2048, 1]],
+        nativeSearchCollectionCountCost(),
+        nativeSearchPublicRatingCost(),
         [readCanonicalStatementCountSql, [SEARCH_INDEX_SMALL_WINDOW + 1, SEARCH_INDEX_SMALL_WINDOW + 1, 1, 1024, 1]],
         [readCanonicalStatementPresenceSql, [1, 1, 1, 512, 1]],
         [readCreatorTermBudgetSql, [1, 1, 1, 512, 1]],
