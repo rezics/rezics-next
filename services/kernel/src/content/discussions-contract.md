@@ -267,9 +267,9 @@ The additional work is limited to 200 candidates plus one lookahead key and a 60
 admitted before enumeration and revalidated during the ordinary page finalizer. The ordinary cursor, ordering and
 window remain unchanged, and requests that omit the operand perform no count work.
 
-The response retains `threads` and `next` and adds required `context: {subject, place, kind}`. Subject identity
-uses Semantic's `readSubjectReference` and Content's installed current label disclosure
-`prepareEditionSubjectIdentities`; a readable Subject without a label carries `label: null`. The Subject's
+The response includes `threads`, `next` and `context: {subject, place, kind}`. The [context reader](subject-threads-context.ts)
+uses Semantic's `readSubjectReference` and `loadRelated` on the same authorized snapshot.
+Only current labels qualify. A readable Subject without one carries `label: null`. The Subject's
 `source: {partition, epoch, position}` is the actual Semantic reference component, with its position serialized
 as a decimal string. The ordinary `readRealm` observation supplies the exact Realm id, current title,
 head revision and `public` or `protected` visibility. The Subject thread context, current posting

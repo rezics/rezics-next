@@ -12,7 +12,7 @@ import { currentReadSnapshot, withReadTransaction } from '../semantic/read.ts';
 import { readSubjectReference } from '../semantic/references.ts';
 import { partitionReadClientObservation } from '../database/read-snapshot.ts';
 import { loadRelated } from '../semantic/related-subject-read.ts';
-import { chooseLabel } from '../semantic/language.ts';
+import { chooseLabel } from '@rezics/definitions/language';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { PAGE_LIMIT, SCAN_FACTOR, readCandidateRange, type EmptyDiscussionRange } from './subject-thread-range.ts';
 import { ContentNotFoundError, type ContentReadDependencies } from './reads.ts';
