@@ -1792,6 +1792,146 @@ function kernelInitializerAdvice(
   }
 }
 
+type PublishedCycleInputs = {
+  base: string;
+  tip: string;
+  env: NodeJS.ProcessEnv;
+  parsed: ReadonlyMap<string, ImportEdge[]>;
+  limit: number;
+  generated: ReadonlySet<string>;
+  exceptions: string[];
+};
+
+const cycleFileLimit = 128;
+
+function runtimeSource(file: string, generated: ReadonlySet<string>) {
+  return CODE_EXTENSIONS.has(extname(file)) && !/\.d\.[cm]?ts$/.test(file) && !generated.has(file);
+}
+
+// Only a newly added value edge can start a notice. Search forward from its
+// target, sharing tip reads across all starts in the same publication.
+function publishedCycles(
+  root: string,
+  manifest: ArchitectureManifest,
+  packages: Map<string, string>,
+  targets: KnownFiles,
+  starts: LocatedEdge[],
+  { tip, env, parsed, limit, generated }: PublishedCycleInputs,
+) {
+  const graph = new Map<string, Set<string>>();
+  const reached = new Map<string, ArchitectureModule>();
+  let pending: string[] = [];
+  let partial = false;
+
+  function follow(source: string, target: string, owner: ArchitectureModule) {
+    if (!reached.has(target)) {
+      if (reached.size >= limit) {
+        partial = true;
+        return;
+      }
+      reached.set(target, owner);
+      pending.push(target);
+    }
+    if (!graph.has(source)) graph.set(source, new Set());
+    graph.get(source)!.add(target);
+  }
+  for (const { source, target, sourceModule } of starts) follow(source, target, sourceModule);
+
+  // Bound the entire walk, even for --imports. A wide barrel or a long
+  // chain must never turn publication into a full architecture scan.
+  let batches = 0;
+  let bytes = 0;
+  let inspected = 0;
+  try {
+    walk: while (pending.length) {
+      const level = pending;
+      pending = [];
+      const missing = level.filter((file) => !parsed.has(file));
+      if (missing.length && ++batches > 6) {
+        partial = true;
+        break;
+      }
+      const blobs = missing.length
+        ? publicationBlobs(
+            root,
+            env,
+            missing.map((file) => tip + ':' + file),
+          )
+        : undefined;
+      for (const file of level) {
+        const owner = reached.get(file)!;
+        let edges = parsed.get(file);
+        if (!edges) {
+          const text = blobs?.get(tip + ':' + file);
+          const size = text === undefined ? 0 : Buffer.byteLength(text);
+          if (text === undefined || size > 128 * 1024 || bytes + size > 2 * 1024 * 1024) {
+            partial = true;
+            continue;
+          }
+          bytes += size;
+          const result = collectImports(text, file);
+          if (result.errors.length) {
+            partial = true;
+            continue;
+          }
+          edges = result.imports;
+        }
+        for (const edge of edges) {
+          if (++inspected > 2048) {
+            partial = true;
+            break walk;
+          }
+          if (edge.kind !== 'value' || edge.ordinal !== 1) continue;
+          const resolved = resolveSpecifier(root, file, edge.specifier, packages, targets);
+          for (const target of resolved) {
+            if (!runtimeSource(target, generated) || !matchesAny(target, owner.paths)) continue;
+            const [destination, other] = moduleForFile(target, manifest);
+            if (destination !== owner || other) continue;
+            if (resolved.length === 1) follow(file, target, owner);
+            else partial = true;
+          }
+        }
+      }
+    }
+  } catch {
+    partial = true;
+  }
+  return { partial, notices: cycleWitnesses(graph, starts) };
+}
+
+function cycleWitnesses(graph: Map<string, Set<string>>, starts: LocatedEdge[]) {
+  // The walk may also reach old cycles. Keep one shortest path through an
+  // added edge per affected component, with the actual import location.
+  const edges: Array<[string, string]> = [];
+  for (const [from, next] of graph) for (const to of next) edges.push([from, to]);
+  const labels = componentLabels([...graph.keys()], edges);
+  const witnesses = new Map<string, { length: number; notice: string }>();
+  for (const { source, edge, target } of starts) {
+    const label = labels.get(source);
+    if (!label || labels.get(target) !== label) continue;
+    const seen = new Set([target]);
+    const paths = [[target]];
+    for (const path of paths) {
+      if (path.length >= (witnesses.get(label)?.length ?? Infinity)) break;
+      const file = path.at(-1)!;
+      if (file === source) {
+        const via = path.map((step) => slash(relative(dirname(source), step))).join(' -> ');
+        witnesses.set(label, {
+          length: path.length,
+          notice: source + ':' + edge.line + ' — value-import cycle via ' + via,
+        });
+        break;
+      }
+      for (const next of graph.get(file) ?? []) {
+        if (seen.has(next) || labels.get(next) !== label) continue;
+        seen.add(next);
+        paths.push([...path, next]);
+      }
+    }
+  }
+  return [...witnesses.values()].map(({ notice }) => notice);
+}
+
 function directImportReview(
   root: string,
   manifest: ArchitectureManifest,
@@ -1801,6 +1941,7 @@ function directImportReview(
     baseline?: BoundaryBaseline;
     changedKernel?: Map<string, ImportEdge[]>;
     visibilityChanges?: ReadonlySet<ImportEdge>;
+    cycles?: PublishedCycleInputs;
     preload?: (paths: string[]) => void;
   } = {},
 ) {
@@ -1813,6 +1954,8 @@ function directImportReview(
   const packages = packageRoots(root, manifest);
   const exports = packageExportTargetMap(root, manifest);
   const recorded = options.baseline && baselineKeys(options.baseline);
+  const starts: LocatedEdge[] = [];
+  let skippedStarts = false;
   const issues: string[] = [];
   const retained: string[] = [];
   const outsideRoots: string[] = [];
@@ -1841,6 +1984,18 @@ function directImportReview(
       for (const target of resolved) {
         const [destination, other] = moduleForFile(target, manifest);
         if (!destination || other) continue;
+        if (
+          options.cycles &&
+          source === destination &&
+          edge.kind === 'value' &&
+          edge.ordinal === 1 &&
+          !options.visibilityChanges?.has(edge) &&
+          runtimeSource(file, generated) &&
+          runtimeSource(target, generated)
+        ) {
+          if (resolved.length !== 1 || starts.length >= cycleFileLimit) skippedStarts = true;
+          else starts.push({ source: file, sourceModule: source, edge, target, targetModule: destination });
+        }
         const problems = dependencyIssues(source, destination, edge.specifier, target, exports);
         if (!problems.length) continue;
         const label = `${file}:${edge.line} — ${source.id} -> ${destination.id} via ${target}`;
@@ -1858,6 +2013,15 @@ function directImportReview(
         if (open.length) issues.push(`${label} (${open.join(', ')})`);
       }
     }
+  }
+  if (options.cycles && (starts.length || skippedStarts)) {
+    const cycles = publishedCycles(root, manifest, packages, targets, starts, options.cycles);
+    issues.push(...cycles.notices);
+    if (cycles.partial || skippedStarts)
+      options.cycles.exceptions.push(
+        'Incomplete value-import cycle review. Compare with bun scripts/architecture.ts --changed ' +
+          options.cycles.base,
+      );
   }
   const initializers = kernelInitializerAdvice(
     root,
@@ -2447,6 +2611,7 @@ export function reviewPublishedImports(
   let parserUnavailable = false;
   if (files.length + deleted.size > maxFiles) throw new Error('Large publication.');
   const additions = new Map<string, ImportEdge[]>();
+  const parsed = new Map<string, ImportEdge[]>();
   const kernel = new Map<string, ImportEdge[]>();
   for (const { batch, blobs } of publishedSources(root, env, files, [tip, base])) {
     for (const file of batch) {
@@ -2483,6 +2648,7 @@ export function reviewPublishedImports(
         incomplete.add(file);
         continue;
       }
+      if (parsed.size < cycleFileLimit) parsed.set(file, after.imports);
       if (file.startsWith('services/kernel/src/') && after.imports.length) kernel.set(file, after.imports);
       const existing = new Set(before.imports.map((edge) => stableEdge(edge, '')));
       const added = after.imports.filter((edge) => !existing.has(stableEdge(edge, '')));
@@ -2639,6 +2805,7 @@ export function reviewPublishedImports(
     () =>
       directImportReview(root, manifest, additions, tracked, {
         changedKernel: kernel,
+        cycles: { base, tip, env, parsed, limit: Math.min(maxFiles, cycleFileLimit), generated, exceptions },
         visibilityChanges,
         preload(paths) {
           for (const { blobs } of publishedSources(root, env, paths, [tip]))

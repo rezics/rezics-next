@@ -36,6 +36,18 @@ function fixtureRoot(): string {
   return root;
 }
 
+function publicationFixture() {
+  const root = fixtureRoot();
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const commit = () => {
+    git('add', '.');
+    git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--no-gpg-sign', '-qm', 'Fixture');
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q');
+  return { root, commit };
+}
+
 function put(root: string, path: string, content: string): void {
   const absolute = join(root, path);
   mkdirSync(join(absolute, '..'), { recursive: true });
@@ -466,15 +478,56 @@ describe('architecture boundaries', () => {
     expect(missing.errors.join('\n')).toContain('public entry @fixture/foo has no target');
   });
 
+  test('publication follows a new runtime edge through unchanged sources to the shortest cycle', () => {
+    const { root, commit } = publicationFixture();
+    const current = manifest([
+      {
+        id: 'desktop',
+        kind: 'adapter',
+        owner: 'platform',
+        paths: ['src/**'],
+        publicEntries: [],
+        allowedDependencies: [],
+        capabilities: [],
+      },
+    ]);
+    const entry = 'src/registry.ts';
+    const type = 'export type Mode = string;';
+    put(root, entry, type);
+    put(
+      root,
+      'src/plugin.ts',
+      ["import type { Mode } from './registry';", "import './indirect';", "export { pick } from './picker';"].join(
+        '\n',
+      ),
+    );
+    put(root, 'src/indirect.ts', "import './picker';");
+    put(root, 'src/picker.ts', "export const pick = () => import('./registry');");
+    put(root, 'src/one.ts', "import './two';");
+    put(root, 'src/two.ts', "import './one';");
+    const base = commit();
+    const source = [type, "import './plugin';", "import './one';", "import 'external';"].join('\n');
+    put(root, entry, source);
+    const tip = commit();
+    // The same cycle remains behind an unchanged import. A second occurrence
+    // adds no new direction and must not alert again.
+    put(root, entry, source + "\nimport './plugin';");
+    const later = commit();
+    put(root, 'src/picker.ts', 'export const pick = () => {};');
+
+    const review = (from: string, to: string, limit = 1024) =>
+      reviewPublishedImports(root, current, [entry], from, to, process.env, limit);
+    const result = review(base, tip);
+    expect(result.issues).toEqual(['src/registry.ts:2 — value-import cycle via plugin.ts -> picker.ts -> registry.ts']);
+    expect(result.exceptions).toEqual([]);
+    expect(review(tip, later).issues).toEqual([]);
+    const bounded = review(base, tip, 1);
+    expect(bounded.issues).toEqual([]);
+    expect(bounded.exceptions.join('\n')).toContain('Incomplete value-import cycle review');
+  });
+
   test('publication follows lost named re-exports through stable package entries', () => {
-    const root = fixtureRoot();
-    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-    const commit = () => {
-      git('add', '.');
-      git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--no-gpg-sign', '-qm', 'Fixture');
-      return git('rev-parse', 'HEAD');
-    };
-    git('init', '-q');
+    const { root, commit } = publicationFixture();
     const provider = 'packages/foo/src/index.ts';
     const pkg = 'packages/foo/package.json';
     const entries = (redirect: string) =>
