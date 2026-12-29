@@ -19,6 +19,9 @@ The policy owners are [architecture](../architecture/scale.md), [deletion](../ca
    nonsecret database identity, source cluster/timeline, backup capture point, recoverable committed tail and storage
    entry/version outside the restored image. Keep credentials and private keys in their respective owners' stores.
    Preserve surviving source evidence before recovery overwrites anything; an old snapshot cannot establish it.
+   In a [standalone installation](../../services/platform/README.md#persistence), Platform holds the Access ledger.
+   When restoring Platform, verify its timeline and replay LSN against its independently retained WAL boundary.
+   Main's recovery point cannot establish which grants Platform revoked.
 3. For an Auth-only restore, retain an independently current Access source and recover Auth's original committed
    progress beyond its backup. For a joint Auth/kernel restore, require **point-in-time recovery to the latest WAL**
    for both databases, including every committed erasure confirmation and Auth native continuation. Verify each
@@ -27,6 +30,30 @@ The policy owners are [architecture](../architecture/scale.md), [deletion](../ca
    recovery; do not choose an earlier convenient point or treat an absent obligation as no deletion.
 4. Restore PostgreSQL and replay WAL with all gates closed. Verify the exact recovery boundary
    independently before continuing. The workspace `db migrate` and `db dump` commands handle schema only.
+
+### Rehearse a grant revoked after capture
+
+Use a disposable installation and one synthetic [Vault reader](../../services/kernel/test/access/gates/granting.test.ts).
+Keep the account active and unfenced at the same authentication floor throughout.
+
+1. Capture Platform while the [native Vault read](../../services/kernel/src/access/gates/vault-admission.ts)
+   returns a generation for the reader's direct, unbounded Global `gate:vault` grant. Have the governor
+   [revoke it](../../services/kernel/src/access/gates/README.md#grant-or-revoke-without-main) once on the source.
+   Confirm the read now returns `null` and leave the grant revoked. Preserve the revoke receipt metadata and
+   independently verified WAL boundary covering that commit outside the image.
+2. Verify that hosting controls block the private Platform listener, Account issuer and workflow executors
+   from starting both when replay is behind that boundary and when the boundary is unverified.
+   The [installation marker](../../services/kernel/src/vault-access.ts) survives a restore.
+   [Ordinary Auth startup](../../services/auth/src/restore-admission.ts) can see an empty `auth_restore_generation`
+   before any restore declaration. Neither observation proves that the revocation survived.
+3. After verified replay, keep services closed. Have the recovery operator compare only the
+   [receipt metadata](../../services/kernel/src/command/read-receipt.sql) at partition zero for the governor's account,
+   `access.grant.revoke` and the [original stored key](../../services/kernel/src/command/docs/execution.md#receipt-storage-keys).
+   Match the request digest, transaction ID, epoch and position. Never reissue the command to repair a miss.
+   In isolation, verify the unchanged [reader state](../../services/kernel/src/access/account-command-state.sql)
+   and require the native Vault read to return `null`. A failed read cannot prove revocation.
+
+If any observation fails or is missing, keep the target isolated. This case alone cannot authorize release.
 
 ## 2. Give every restored database a new incarnation
 
