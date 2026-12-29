@@ -103,7 +103,8 @@ export function mcpSession(options: RezicsAgentOptions = {}) {
 
 if (import.meta.main) {
   try {
-    await run(rezicsAgent({ ...(await optionsFromEnvironment()), guides }), host);
+    const subjectSearchLifetime = process.argv[2] === 'mcp' ? 'session' : 'call';
+    await run(rezicsAgent({ ...(await optionsFromEnvironment()), guides, subjectSearchLifetime }), host);
   } catch (error) {
     console.error(JSON.stringify(errorData(error)));
     process.exitCode = 1;

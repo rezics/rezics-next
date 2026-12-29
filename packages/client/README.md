@@ -248,6 +248,24 @@ native Content authorization types retain their required author. A null attribut
 Home and Following use the same `feedItems.get` response. Content's declaration includes Library's
 Collection discovery card and optional viewer actions.
 
+## Collection search visits
+
+Use [`subject_search`](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#search-inside-one-collection)
+with a required Collection filter in one `rezicsAgent` instance. Bind its origin and viewer
+for the session. A token callback can renew credentials for that same `accountId`. Replace
+the dispatcher when the viewer changes. A callback without a bound account and a host using
+`subjectSearchLifetime: 'call'` retain direct paging only.
+
+In session mode every opening has a fresh private [Search visit](../../docs/search/sources.md#ordered-visitor-results).
+The dispatcher holds up to 12 active positions. Each holds the request digest, visit and exact
+native position. A ready page replaces its handle with `nextCursor` or closes it at null.
+Preparation and manual retries reuse the current position. Follow `retryAfterSeconds` and
+pass the preparation `cursor` or the serialized error's `retryCursor` as `cursor`.
+Each check sends at most one POST. Stop by withholding checks. If the host reply was lost
+and no live handle remains, restart from the first page. Unfinished positions expire
+after five minutes idle and native cursors after 15 minutes at most. After expiry, eviction,
+denial or a lost session, discard the handle. Reopen without a cursor only under current access.
+
 ## Find a reply about one edition
 
 Use the Subject ID of the edition. A work and its translations can have different

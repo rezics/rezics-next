@@ -7,7 +7,7 @@ import { searchFactKind } from '@rezics/filter';
 import { curie, reviewDigest, statementPreview } from './subject-preview.ts';
 import { subjectReaderTools } from './subject-readers.ts';
 import { subjectDistributionTools } from './subject-distribution.ts';
-import { facetInput, facets, search, searchInput } from './subject-search.ts';
+import { createSubjectSearch, facetInput, facets, searchInput, type CollectionSearchMode } from './subject-search.ts';
 import type { KernelClient } from '../index.ts';
 import { readSubjectProposalStatus } from '../proposal-status.ts';
 import { revisionNumber } from '../subject-revisions.ts';
@@ -120,7 +120,8 @@ function publicUrl(source: string) {
   return source;
 }
 
-export function subjectTools(context: AgentContext, library = false) {
+export function subjectTools(context: AgentContext, library: boolean, mode: CollectionSearchMode) {
+  const search = createSubjectSearch(mode);
   function requireLibrary() {
     if (!library) throw new AgentError('Enable the Library topic to read private Library data.');
     context.account();
@@ -185,7 +186,10 @@ export function subjectTools(context: AgentContext, library = false) {
     ),
     tool(
       'subject_search',
-      'Search by text, typeId or a native filter. Use subject_describe for filterable fields. Repeat the same arguments with nextCursor even after empty pages.',
+      'Search by text, typeId or a native filter. Use subject_describe for filterable fields. Keep the same arguments and pass nextCursor as cursor even after empty pages. ' +
+        (mode === 'direct'
+          ? 'For ordered Collection visits use one MCP session or a persistent SDK host with a fixed reader.'
+          : 'Keep Collection cursors in this session. While preparing, wait retryAfterSeconds and repeat with cursor. On a retryable failure use error.retryCursor as cursor. Omit cursor to restart.'),
       searchInput,
       (input) => search(context.kernel(), input, requireLibrary),
       { access: 'read', operations: ['subject.search'] },

@@ -1,9 +1,11 @@
 import { FilterError, parseFilter, parseSubjectFilter, walkDiscoveryFilter, type SubjectFilter } from '@rezics/filter';
 import { Type as t, type Static } from 'typebox';
+import { Value } from 'typebox/value';
 import type { KernelClient } from '../index.ts';
+import { parseRetryAfterDeadline } from '../problem.ts';
 import { isSubjectFacetPage, searchCursor } from '../subject-facets.ts';
 import { AgentError, closed, language, result } from './runtime.ts';
-import { curie } from './subject-preview.ts';
+import { curie, reviewDigest } from './subject-preview.ts';
 
 const selection = {
   text: t.Optional(t.String({ pattern: '\\S', maxLength: 512 })),
@@ -112,6 +114,7 @@ function facetCondition(parsed?: SubjectFilter) {
 
 export async function facets(client: KernelClient, input: Static<typeof facetInput>) {
   const { propertyId, text, language = 'en', limit = 10, cursor } = input;
+  if (cursor?.startsWith(visitPrefix)) throw restart();
   const requested = [{ property: propertyId, size: limit, ...(cursor && { cursor }) }];
   const response = await client.subjects.$facets.post({
     ...facetCondition(condition(input)),
@@ -129,35 +132,229 @@ export async function facets(client: KernelClient, input: Static<typeof facetInp
   return { propertyId, values, asOf: page.as_of, nextCursor: next };
 }
 
-export async function search(client: KernelClient, input: Search, requireLibrary?: () => void) {
-  const { text, language, cursor, properties, sort, spoilerThreshold, limit = 10 } = input;
-  const filter = condition(input, requireLibrary)?.filter;
-  if (!text && !filter) throw invalid('Supply text, typeId or filter.');
-  const response = await client.subjects.$search.post({
-    ...(text && { text }),
-    descriptions: true,
-    emptyRecovery: false,
-    limit,
-    languages: [language ?? 'en'],
-    ...(filter && { filter }),
-    ...(properties && { properties }),
-    ...(sort && { sort }),
-    ...(spoilerThreshold !== undefined && { spoilerThreshold }),
-    ...(cursor && { cursor }),
+export type CollectionSearchMode = 'direct' | 'guest' | 'account';
+
+// Native Search cursors are base64url. A local handle must never become a native position.
+const visitPrefix = 'collection.';
+const preparingLifetime = 5 * 60_000;
+const cursorLifetime = 15 * 60_000;
+const visitLimit = 12;
+type Position = {
+  readonly nonce: string;
+  readonly selection: string;
+  readonly cursor: string | undefined;
+  readonly cursorExpiry: number;
+  expires: number;
+  retryAt: number;
+  pending: boolean;
+  preparing?: 'owner' | 'visitor';
+};
+
+function restart() {
+  return new AgentError('Restart the search with the intended reader and selection, without a cursor.', {
+    code: 'search_restart_required',
+    next: 'restart_selection',
   });
-  const page = searchResult(response);
-  if (!('subjects' in page)) throw new AgentError('Subject search unavailable. Retry the same query.');
-  return {
-    items: page.subjects.map(({ id, type, labels, descriptions, facts }) => ({
-      id,
-      type,
-      labels,
-      descriptions,
-      facts,
-    })),
-    asOf: page.as_of,
-    freshness: page.freshness,
-    nextCursor: page.next,
+}
+
+class SearchRetry extends AgentError {
+  constructor(
+    error: AgentError,
+    readonly retryCursor: string,
+  ) {
+    super(
+      'Collection search did not return a page. Wait for any retry delay and use retryCursor as cursor with the same selection.',
+      { ...error.toJSON(), next: 'retry_same_request' },
+      error.cause && { cause: error.cause },
+    );
+  }
+  override toJSON() {
+    return { ...super.toJSON(), retryCursor: this.retryCursor };
+  }
+}
+
+function preparation(headers: Headers, signedIn: boolean, retryAfter: string | null): Position['preparing'] {
+  if (!retryAfter || !/^\d+$/.test(retryAfter)) return;
+  const cache = headers
+    .get('cache-control')
+    ?.toLowerCase()
+    .split(/\s*,\s*/);
+  if (!cache?.includes('private') || !cache.includes('no-store') || cache.includes('public')) return;
+  const marker = headers.get('search-preparation');
+  if (marker === 'collection' && signedIn) return 'owner';
+  if (marker === 'visitor') return 'visitor';
+}
+
+// Only a verified native Problem and the corresponding HTTP headers can confirm an advance.
+function recoverPage(
+  error: unknown,
+  headers: Headers | undefined,
+  mode: CollectionSearchMode,
+  handle: string,
+  visit?: Position,
+) {
+  if (!(error instanceof AgentError) || !error.cause) throw error;
+  const failure = error.cause;
+  const problem = failure.kind === 'problem' ? failure.problem : undefined;
+  if (!visit) {
+    if (problem?.code === 'unsupported_query' && !problem.errors?.length)
+      throw new AgentError(
+        'This host cannot continue ordered Collection searches. Reopen the same selection in one MCP or SDK session with a fixed reader.',
+        { ...error.toJSON(), next: 'open_search_session' },
+        { cause: failure },
+      );
+    throw error;
+  }
+  if (problem?.code === 'invalid_request' && problem.errors?.some(({ pointer }) => pointer === '/cursor'))
+    throw new AgentError(
+      'Restart this Collection search without a cursor.',
+      { ...error.toJSON(), next: 'restart_selection' },
+      { cause: failure },
+    );
+  if (!problem?.retryable && failure.kind !== 'transport' && failure.status !== 503) throw error;
+  const now = Date.now();
+  if (now >= visit.expires) throw restart();
+  const deadline = parseRetryAfterDeadline(failure.retryAfter, now);
+  const progress =
+    headers &&
+    deadline !== undefined &&
+    problem?.code === 'index_not_ready' &&
+    problem.effect_status === 'not_applicable'
+      ? preparation(headers, mode === 'account', failure.retryAfter)
+      : undefined;
+  visit.retryAt = Math.max(deadline ?? now, progress === 'owner' ? now + 1000 : now);
+  if (progress) {
+    if (visit.preparing && visit.preparing !== progress) throw restart();
+    visit.preparing = progress;
+    visit.expires = Math.min(visit.cursorExpiry, now + preparingLifetime);
+  }
+  if (visit.retryAt >= visit.expires)
+    throw new AgentError('Wait for the retry delay and restart this search without a cursor.', {
+      ...error.toJSON(),
+      next: 'restart_selection',
+    });
+  visit.pending = false;
+  if (!progress) throw new SearchRetry(error, handle);
+  return { preparing: true, mode: progress, cursor: handle, retryAfterSeconds: (visit.retryAt - now) / 1000 };
+}
+
+/** A dispatcher has one trusted origin and reader. Identical openings still need independent visits. */
+export function createSubjectSearch(mode: CollectionSearchMode) {
+  const positions = new Map<string, Position>();
+
+  function acquire(selection: string, handle: string, first: boolean) {
+    const now = Date.now();
+    for (const [key, position] of positions) if (position.expires <= now) positions.delete(key);
+    if (first) {
+      if (positions.size >= visitLimit) {
+        const oldest = [...positions].find(([, position]) => !position.pending);
+        if (!oldest) throw new AgentError('Wait for a pending Collection search to complete.');
+        positions.delete(oldest[0]);
+      }
+      const bytes = crypto.getRandomValues(new Uint8Array(32));
+      const nonce = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+      positions.set(handle, {
+        nonce,
+        selection,
+        cursor: undefined,
+        cursorExpiry: Infinity,
+        expires: now + preparingLifetime,
+        retryAt: 0,
+        pending: false,
+      });
+    }
+    const position = positions.get(handle);
+    if (!position || position.selection !== selection) throw restart();
+    if (position.pending) throw new AgentError('This Collection page is already being read. Wait for its result.');
+    if (now < position.retryAt)
+      throw new AgentError('Wait before retrying this Collection page.', {
+        code: 'retry_later',
+        next: 'retry_same_request',
+        retryAfterSeconds: Math.ceil((position.retryAt - now) / 1000),
+      });
+    position.pending = true;
+    return position;
+  }
+
+  return async function search(client: KernelClient, input: Search, requireLibrary?: () => void) {
+    const { text, language, cursor, properties, sort, spoilerThreshold, limit = 10 } = input;
+    const parsed = condition(input, requireLibrary);
+    if (!text && !parsed) throw invalid('Supply text, typeId or filter.');
+    const collection = parsed?.kind === 'collection';
+    const visiting = collection && mode !== 'direct';
+    if (cursor && visiting !== cursor.startsWith(visitPrefix)) throw restart();
+    // The parser reconstructs the tree. Snapshot the remaining list before hashing or awaiting a credential.
+    const body = {
+      ...(text && { text }),
+      descriptions: true,
+      emptyRecovery: false as const,
+      limit,
+      languages: [language ?? 'en'],
+      ...(parsed && { filter: parsed.filter }),
+      ...(properties && { properties: [...properties] }),
+      ...(sort && { sort }),
+      ...(spoilerThreshold !== undefined && { spoilerThreshold }),
+    };
+    const handle = cursor ?? (visiting ? visitPrefix + crypto.randomUUID() : '');
+    const visit = visiting ? acquire(await reviewDigest(body), handle, !cursor) : undefined;
+    const native = visit ? visit.cursor : cursor;
+    let headers: Headers | undefined;
+    try {
+      const response = await client.subjects.$search.post(
+        { ...body, ...(native && { cursor: native }) },
+        visit
+          ? {
+              headers: { 'Search-Visit': visit.nonce },
+              fetch: { signal: AbortSignal.timeout(Math.min(30_000, Math.max(0, visit.expires - Date.now()))) },
+            }
+          : undefined,
+      );
+      headers = response.response?.headers;
+      const page = searchResult(response);
+      if (response.status !== 200 || !('subjects' in page)) {
+        if (visit) throw restart();
+        throw new AgentError('Subject search unavailable. Retry the same query.');
+      }
+      if (
+        collection &&
+        (!Array.isArray(page.subjects) ||
+          page.subjects.length > limit ||
+          (page.next !== null &&
+            (!Value.Check(searchCursor, page.next) || page.next === native || page.next.startsWith(visitPrefix))))
+      )
+        throw restart();
+      const items = page.subjects.map(({ id, type, labels, descriptions, facts }) => ({
+        id,
+        type,
+        labels,
+        descriptions,
+        facts,
+      }));
+      let nextCursor = page.next;
+      if (visit) {
+        const now = Date.now();
+        if (now >= visit.expires) throw restart();
+        if (page.next !== null) {
+          nextCursor = visitPrefix + crypto.randomUUID();
+          const expires = now + cursorLifetime;
+          positions.set(nextCursor, {
+            ...visit,
+            cursor: page.next,
+            cursorExpiry: expires,
+            expires,
+            retryAt: 0,
+            pending: false,
+          });
+        }
+      }
+      return { items, asOf: page.as_of, freshness: page.freshness, nextCursor };
+    } catch (error) {
+      if (!collection) throw error;
+      return recoverPage(error, headers, mode, handle, visit);
+    } finally {
+      // Only a retry may keep this exact position. Success replaces it, even when the next page is empty.
+      if (visit?.pending) positions.delete(handle);
+    }
   };
 }
 
