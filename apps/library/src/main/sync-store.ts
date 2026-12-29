@@ -21,7 +21,7 @@ export function syncOrigin(catalogUrl: string) {
   return url.origin;
 }
 
-// The Launcher host already holds the exclusive library lock. Keep one bounded,
+// The Library host already holds the exclusive library lock. Keep one bounded,
 // atomically replaced file per scope and check the scope again inside the file.
 export function syncStore({ dataDir, catalogUrl, namespace }: StoreOptions): QueueStore {
   function identity(accountId: string) {

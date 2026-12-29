@@ -2,7 +2,7 @@
 
 Import `@rezics/launcher-core` for `createLauncher`, which manages local installations, game sessions and saves.
 The [package entry](src/index.ts) lists its public exports. For a local module that calls the installed host, use the
-[headless Launcher guide](../../apps/library/host.md).
+[headless Library guide](../../apps/library/host.md).
 
 Use `launcher.steamShortcuts` to [review and append one Steam shortcut](../../docs/capabilities/launcher/steam-shortcuts.md).
 Use `launcher.thunderstore` to [assemble an offline BepInEx profile](../../docs/capabilities/launcher/thunderstore.md).

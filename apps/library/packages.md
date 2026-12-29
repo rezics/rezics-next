@@ -1,6 +1,6 @@
 # Install REZICS packages and Overlay extensions
 
-[Launcher](README.md)
+[REZICS Library](README.md)
 
 Use the [terminal host](host.md) with the profile that will own the installation.
 Keep the package, release and review revision together. Reopen the review when the selected release changes.

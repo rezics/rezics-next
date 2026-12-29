@@ -33,13 +33,13 @@ Development targets below describe where to investigate a task.
 
 [REZICS Library](library.md) brings personal and team resources together with the files,
 tools and games available on this device. Open a project component, locate its checkout
-or continue into Launcher for an installation. [Bindings](../../architecture/library.md)
+or continue into [Launcher](launcher.md) for an installation. [Bindings](../../architecture/library.md)
 
 ## Games and desktop tools
 
 | Product or task | Recurring task | Boundary and implementation |
 | --- | --- | --- |
-| [Launcher](launcher.md) | Manage multiple installations, organize workspaces and start games offline on Windows x64. | [Local library](../../capabilities/launcher/library.md), [Steam import](../../capabilities/launcher/library-import.md) and [online sources](../../capabilities/launcher/library-sources.md) have independent identities. |
+| [Launcher](launcher.md) in Library | Manage multiple installations and start games offline on Windows x64. | [Local library](../../capabilities/launcher/library.md), [Steam import](../../capabilities/launcher/library-import.md) and [online sources](../../capabilities/launcher/library-sources.md) have independent identities. |
 | [Overlay](overlay.md) | Check a panel or follow a related link without losing a running game. | The [Windows companion](../../../apps/overlay/README.md) targets supported windowed and borderless games. |
 | [Minecraft Java](../../capabilities/launcher/minecraft.md) | Prepare instances, choose a loader, check mods and join a server. | [Minecraft accounts](../../capabilities/launcher/minecraft-accounts.md) and [server discovery](../../capabilities/launcher/game-servers.md) require their own checks. |
 | [Visual novel library](../../capabilities/launcher/visual-novel-catalog.md) | Match a release, keep a journal and apply the correct engine preset. | [Engine support](../../capabilities/launcher/visual-novel-engines.md) varies by installation. |
@@ -50,5 +50,5 @@ or continue into Launcher for an installation. [Bindings](../../architecture/lib
 
 [Roblox comparison](../../research/launcher/roblox.md) examines provider-owned sessions and the limits of server discovery.
 
-[Browser acceptance](../../areas/rezics-browser.md) · [Launcher acceptance](../../areas/launcher.md) ·
+[Browser acceptance](../../areas/rezics-browser.md) · [Library acceptance](../../areas/library.md) · [Launcher acceptance](../../areas/launcher.md) ·
 [Shared Web journeys](../../areas/web.md) · [Back to products](../README.md)

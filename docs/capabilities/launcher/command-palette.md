@@ -11,7 +11,7 @@ version or loader across the entire device library. Equally strong application m
 [workspace](workspaces.md) come first. Select a tool to review the exact shortcut and choose **Open**
 separately. You can add a tool from elsewhere to the current workspace without copying it. For duplicate game names
 it shows the last eight characters of each local ID. Include that suffix to narrow the search.
-Collections show their game counts. Launcher destinations follow the current mode and navigation.
+Collections show their game counts. Library destinations follow the current mode and navigation.
 
 Use **↑** and **↓** to move, **Home** or **End** to jump and **Enter** or a click to open the
 selected result. Opening a game takes you to its page. **Escape** closes the palette and returns
@@ -24,7 +24,7 @@ available category. At most 40 results appear at once. Add words to narrow a lon
 ## Review an extension command
 
 Choose **Commands only** or begin with `>`. Search by title or qualified ID, such as
-`> nova.greeter/welcome`. Library commands are available from any launcher page. A game page also
+`> nova.greeter/welcome`. Library commands are available from any desktop page. A game page also
 offers commands that the host resolves for that installation. Check **Extensions** for disabled or
 blocked providers. If a command list fails to load, retry it while local navigation remains available.
 

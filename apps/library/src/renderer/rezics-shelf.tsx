@@ -13,10 +13,10 @@ import { Failure, Pending, useAction } from './actions';
 const shelves = { 'video-games': 'Video games', 'visual-novels': 'Visual novels' } as const;
 const messages: Record<ShelfFailure['status'], string> = {
   expired: 'The device code expired. Request a new code to try again.',
-  denied: 'Access was declined or this account lacks permission for Launcher, Library or reading progress.',
+  denied: 'Access was declined or this account lacks permission for device access, your shelf or reading progress.',
   'authorization-required': 'This authorization expired or was rejected. Request a new code.',
   'issuer-unavailable': 'Could not verify with REZICS. Check your connection and request a new code.',
-  configuration: 'The REZICS sign-in and Library addresses do not match. Check the launcher configuration.',
+  configuration: 'The REZICS sign-in and Library addresses do not match. Check the desktop configuration.',
   limited: 'Too many device requests. Wait before requesting another code.',
   'stale-cursor': 'This shelf has changed. Request the first page again.',
   'installations-unavailable': 'Could not check local installations. Try again when your local library is available.',
@@ -64,7 +64,9 @@ function Verification({ api, request, offer }: { api: RezicsShelfApi; request: s
         {offer.verificationUri}
       </code>
       <Failure error={browser.error} />
-      <p className="muted">Check the Launcher name, account and read permissions in your browser before approving.</p>
+      <p className="muted">
+        Check that your browser shows REZICS Library, the right account and the expected read permissions.
+      </p>
       <div role="status" className="muted">
         Waiting for approval and the shelf page…
       </div>
@@ -246,7 +248,7 @@ export function RezicsShelf({
         <p className="muted">
           {accountId
             ? 'Use this device’s Library and progress permissions to read each page.'
-            : 'Approve one page at a time in your browser. Launcher requests read access to Library and reading progress.'}{' '}
+            : 'Approve each page in your browser. REZICS Library requests shelf and reading progress access.'}{' '}
           Linked games are matched locally. Leaving this page clears the results.
         </p>
       </div>

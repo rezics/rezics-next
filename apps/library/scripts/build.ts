@@ -33,7 +33,7 @@ async function buildDesktop(
     format,
     external: ['electron'],
     sourcemap: debug ? 'inline' : 'none',
-    define: { __REZICS_LAUNCHER_DEBUG__: JSON.stringify(debug) },
+    define: { __REZICS_LIBRARY_DEBUG__: JSON.stringify(debug) },
   });
   const bundle = result.outputs.find((file) => file.kind === 'entry-point');
   if (!result.success || !bundle) throw new AggregateError(result.logs, `Could not bundle ${entrypoint}.`);

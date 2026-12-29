@@ -54,7 +54,7 @@ const guidance: Record<Exclude<ExtensionActivity['outcome'], 'completed'>, strin
   size: 'Reduce the input or output size. Try a smaller selection.',
   timeout: 'Reduce the work per call. Disable the extension or roll back if it keeps timing out.',
   busy: 'Wait for other extension actions to finish and try again.',
-  unavailable: 'Retry once. If the runtime remains unavailable, repair the Launcher installation.',
+  unavailable: 'Retry once. If the runtime remains unavailable, repair the REZICS Library installation.',
   interrupted: 'Game startup stopped this operation. Refresh mods after closing the game.',
   applied: 'The change reached disk. Refresh mods before attempting further changes.',
 };

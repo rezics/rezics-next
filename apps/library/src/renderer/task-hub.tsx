@@ -158,7 +158,7 @@ function TaskRow({
       )}
       {review && (
         <p className="muted">
-          {task.state === 'interrupted' && 'Launcher closed before recording the result. '}
+          {task.state === 'interrupted' && 'REZICS Library closed before recording the result. '}
           {online || catalogue
             ? 'Review the current online state before trying again.'
             : save
@@ -264,7 +264,7 @@ export function TaskHubPanel({
       <Failure error={hub.error} retry={hub.reload} />
       {!hub.snapshot && !hub.error && <Pending>Loading tasks…</Pending>}
       {hub.snapshot && !hub.snapshot.persistent && (
-        <Failure error="Could not save task history. New activity is available only until Launcher closes." />
+        <Failure error="Could not save task history. New activity is available only until REZICS Library closes." />
       )}
       {group('In progress', running)}
       <ManualModJobs

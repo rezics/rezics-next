@@ -207,7 +207,7 @@ export class Catalog {
       return v.parse(activationProof, await getJson(this.fetcher, url, signal, activation));
     } catch (error) {
       if (error instanceof CatalogRequestError && [400, 401, 403, 404].includes(error.status)) {
-        throw new Error('This Launcher link is invalid or expired. Prepare a new link on the release page.');
+        throw new Error('This REZICS Library link is invalid or expired. Prepare a new link on the release page.');
       }
       throw error;
     }

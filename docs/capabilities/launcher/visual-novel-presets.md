@@ -81,7 +81,7 @@ the current choice for Play in place.
 starts another program, choose [child tracking or manual confirmation](local-game.md#when-another-program-starts-the-game)
 beside Play. Tracking applies to the current selection, including a named preset. Windows presets require
 a local `.exe`. On Linux choose an executable native game binary. The preset picker rejects common
-wrappers and installers, scripts, links, network paths and Launcher storage. The [local folder checks](library-import.md#host-boundaries-and-limits)
+wrappers and installers, scripts, links, network paths and Library storage. The [local folder checks](library-import.md#host-boundaries-and-limits)
 also apply to named presets. These checks cannot establish that a program is trustworthy or that it
 will keep running. Presets never request elevation, inject code,
 install tools, emulate locales or change system language. Choose a language through the game’s own

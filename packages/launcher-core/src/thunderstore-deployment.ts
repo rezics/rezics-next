@@ -29,7 +29,7 @@ export async function runtimePath(home: string, game: string, key: string) {
   const volume = await device(game);
   const parent = (await device(home)) === volume ? home : dirname(game);
   if (parent !== home && (await device(parent)) !== volume)
-    throw new Error('Use a game folder on the same volume as its parent or Launcher data.');
+    throw new Error('Use a game folder on the same volume as its parent or Library storage.');
   await directoryId(parent);
   return join(parent, '.rezics-bepinex-' + key);
 }

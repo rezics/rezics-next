@@ -114,7 +114,7 @@ async function verifiedCopy(
 
 async function exportTarget(root: string, file: string) {
   if (file !== resolve(file) || !isPortableFilename(basename(file)) || pathOverlaps(root, file))
-    throw new ManualModError('Choose a new absolute export path outside Launcher data.');
+    throw new ManualModError('Choose a new absolute export path outside Library storage.');
   await folder(dirname(file));
   if (await fileInfo(file)) throw new ManualModError('Choose a new export path. The destination already exists.');
   return identityOf(await lstat(dirname(file), { bigint: true }));

@@ -37,7 +37,7 @@ per-game switches and later session changes.
 
 Use the Windows Unity executable in its own working folder beside its matching `_Data` directory.
 This workflow supports the [BepInEx Windows layout](https://docs.bepinex.dev/articles/user_guide/installation/index.html)
-with a core DLL, `winhttp.dll` and `doorstop_config.ini`. Keep the game and Launcher data separate.
+with a core DLL, `winhttp.dll` and `doorstop_config.ini`. Keep the game and Library storage separate.
 Back up and move any existing loader first. Close other mod managers and game updaters.
 
 1. The **Play** button names the active profile or the original game. Saving or viewing a different
@@ -78,7 +78,7 @@ in place. Once recovery completes, review the setup or switch to the original ga
 
 ## Use the host
 
-The [headless Launcher host](../../../apps/library/host.md) exposes the
+The [headless Library host](../../../apps/library/host.md) exposes the
 same profile store and Play selection. Use the commands below with your local profile.
 
 | Command | Input and result |
@@ -166,7 +166,7 @@ REZICS_THUNDERSTORE_REVISION='<reviewed revision>' \
   < .temp/thunderstore.json
 ```
 
-Look in `applied.directory`, under `thunderstore/<community>/<profile>` in the Launcher data directory.
+Look in `applied.directory`, under `thunderstore/<community>/<profile>` in the Library data directory.
 
 | Output        | Contents                                                                                                                                                       |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |

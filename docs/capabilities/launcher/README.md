@@ -1,6 +1,7 @@
 # Launcher and Overlay
 
-REZICS Launcher brings games and desktop applications into one [local library](workspaces.md).
+[Launcher](../../products/applications/launcher.md) is the installation and execution module in
+[REZICS Library](../../products/applications/library.md). Use its [workspaces](workspaces.md) to run games and desktop tools.
 Start in Games for [visual novels](#visual-novels) and [Minecraft Java](#minecraft-maturity), switch to Work
 for [installed tools and ComfyUI workflows](creative-tools.md), or put both in your own workspace.
 The [workbench](workbench.md) keeps each application's launch and management capabilities intact.
@@ -27,7 +28,8 @@ and [inspect local diagnostics](extension-trust.md#extension-activity).
 
 ## Desktop ownership
 
-[Launcher](../../../apps/library/README.md) owns Electron Main, preload actions and the React desktop interface.
+[REZICS Library](../../../apps/library/README.md) owns Electron Main, preload actions and the React desktop interface.
+The [resource model](../../architecture/library.md) keeps shared definitions independent of installations.
 [Launcher contract](../../../packages/launcher-contract/README.md) defines the shared command, instance, plugin
 and Overlay vocabulary. [Overlay](../../../apps/overlay/README.md) owns the native sidecar and its bundled panel.
 [Launcher core](../../../packages/launcher-core/README.md) owns local files, session identity and game adapters. Minecraft
@@ -47,11 +49,11 @@ The command manifest identifies which commands accept piped JSON. `read-library`
 file and reserves standard input for the REZICS credential. Both input forms use the same profile and
 review checks for automation.
 [VS Code explicit standard input argument](https://github.com/microsoft/vscode/blob/60385084191c4017b47890036eabef4a92e1b570/src/vs/code/node/cli.ts#L268-L285)
-The Windows installer includes `rezics-launcher-host.exe` as a console executable that can start the same
+The Windows installer includes `rezics-library-host.exe` as a console executable that can start the same
 host without Electron. The desktop and packaged command read the same shipped Microsoft public-client ID.
 Folder discovery reuses local engine inspection and reports each directory's candidate executables and
 matching existing instances. It continues into nested directories beside a recognized game. It skips only
-the content and runtime directories identified by that game, as well as linked directories and the Launcher
+the content and runtime directories identified by that game, as well as linked directories and the Library
 profile. Ren'Py contributes its resolved content directory and bundled `renpy` and `lib` directories. When
 the package root contains the scripts, its local `saves` directory is skipped. KiriKiri contributes its
 resolved loose content directory and standard `system`, `plugin` and `plugin64` directories. An archive-only
@@ -89,7 +91,7 @@ Use [device access](rezics-shelf.md) to select permissions. [Task Hub](tasks.md)
 shows work and recovery options on this computer, including interrupted transfers.
 The [startup contract](workbench.md#startup-and-identity) separates the remembered choice, network
 availability and account authority. The local Subject link joins records on the device. Agents can use authorized
-REZICS CLI or MCP operations for online records and pass selected Subject IDs to the Launcher host for local
+REZICS CLI or MCP operations for online records and pass selected Subject IDs to the Library host for local
 work. The host also supports an authorized shelf read directly.
 An authorized host caller can also read visual novel and video game shelves with the shared Kernel client.
 The typed shelf route requires `library_entry:list` and `progress_session:list` and the corresponding Kernel
@@ -102,8 +104,8 @@ authorized entries and cursor and marks the installation annotations unavailable
 the installation list and reports `installations-unavailable` when it cannot read it.
 The Kernel's basic shelf view supplies the same typed query when the full view reports `semantic_not_ready`.
 Launcher keeps the authorized Subject IDs, cursor and local matches and marks the response's metadata unavailable.
-An installed Launcher reads the Microsoft public-client ID packaged with the candidate. Development Launcher
-can take the ID from its environment. Windows qualification binds the packaged client file to the other
+REZICS Library reads the Microsoft public-client ID packaged with the candidate. Development builds
+can take the ID from the environment. Windows qualification binds the packaged client file to the other
 candidate artifacts and requires an approved application for the licensed checks.
 In direct play the host can force stop the current game after explicit confirmation. A stop request
 is bound to its exact live session and child process. [Child tracking and manual confirmation](local-game.md#when-another-program-starts-the-game)
@@ -113,7 +115,7 @@ Through the desktop or terminal host, the command line can start an installed ga
 and Overlay status, read filtered launch diagnostics, and stop the exact session. Overlay restart and
 shortcut changes use that session ID and the same sidecar bridge as desktop.
 [Game session commands](../../../apps/library/games.md#start-and-stop-a-game)
-Quit from the tray offers to wait for a starting or running game. The player can cancel the scheduled quit
+**Quit REZICS Library** in the tray offers to wait for a starting or running game. The player can cancel the scheduled quit
 from the tray. Once the game closes, Launcher finishes
 its launch report, automatic save backup and session recording before quitting. A quit requested while this
 work is finishing waits for it directly.
@@ -160,7 +162,7 @@ settings after CLI changes and preserves a draft for review if the saved setting
 Launcher game session. The [shared contract](../../../packages/launcher-contract) sends its current snapshot as a
 versioned bounded JSON line over Launcher-owned pipes. Launcher requires the registered shortcut and 32 KiB
 session limit in the sidecar's `ready` frame. Actions and status replies remain limited to 16 KiB. Only the Launcher resolves REZICS destination IDs to
-URLs. Closing the Launcher window leaves the tray and session active. The active game panel lets the player
+URLs. Closing the Library window leaves the tray and session active. The active game panel lets the player
 choose `Ctrl+Shift+Space`, `Ctrl+Shift+F9` or `Ctrl+Shift+F10`. Launcher saves the choice locally and replaces the
 Overlay process for the current game. Extensions and the Host CLI also expose the shortcut and the option to
 start Overlay with games before a session begins. Disabling Overlay releases its sidecar and shortcut while
@@ -177,7 +179,7 @@ Overlay hides the panel, returns focus to the game when it still owns the foregr
 session retry. GPU and utility process recovery stays with WebView2. Players can restart a ready Overlay from
 the active game panel. The Overlay uses local assets and presents only built-in and declarative content.
 After the sidecar process exits, Launcher briefly drains its diagnostic frames and closes its pipe endpoints.
-A descendant still holding a pipe cannot delay restarting Overlay or releasing the Launcher profile.
+A descendant still holding a pipe cannot delay restarting Overlay or releasing the Library profile.
 [WebView2 process recovery](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/process-related-events)
 
 ## Visual novels
@@ -198,7 +200,7 @@ when the engine's storage cannot be verified. [Research and engine references](.
 
 ## Shared desktop UI
 
-The Launcher and Overlay consume the shared REZICS design tokens and reusable React controls from
+REZICS Library and Overlay consume the shared REZICS design tokens and reusable React controls from
 [`@rezics/ui`](../../../packages/ui). The desktop shell owns tray, window and session affordances. The Overlay owns
 its transparent composition and input modes. A pinned HUD hides while the game is minimized or in the background
 and resumes over the same foreground game window without activating the Overlay. Interactive mode closes when its
@@ -361,7 +363,7 @@ boundaries when comparing them with a new build.
 
 ### Recovery and reconstruction
 
-See [shared installation locks](local-game.md#shared-installations-across-launcher-profiles),
+See [shared installation locks](local-game.md#shared-installations-across-library-profiles),
 [manual file collection](manual-mods.md), [portable mod inventories](game-profiles.md#collect-missing-files-offline)
 and [the evidence for reconstruction](../../research/launcher/reconstruction.md).
 The [interruption cases](../../areas/launcher.capabilities.md#interruption-and-recovery) identify remaining real-device checks.

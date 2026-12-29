@@ -84,7 +84,7 @@ function Review({
         {replaces && replaces.version !== review.manifest.version && <>{replaces.version} → </>}
         {review.manifest.version}
       </h3>
-      <NativeDisclosure label="Verify extension in this Launcher profile">
+      <NativeDisclosure label="Verify extension in this Library profile">
         <Identifier full value={review.manifest.id} label="Extension" />
       </NativeDisclosure>
       {replaces && (
@@ -199,8 +199,8 @@ function InstalledExtension({
     contributes.surfaces?.some((s) => s.game);
   const scopeId = useId();
   const scope = hasGameTools
-    ? 'All compatible game installations in this Launcher profile share this setting.'
-    : 'This preference applies to the whole Launcher profile.';
+    ? 'All compatible game installations in this Library profile share this setting.'
+    : 'This preference applies to the whole Library profile.';
   const scopeNote = (
     <p className="basis-full text-sm" id={scopeId}>
       {scope}
@@ -576,7 +576,7 @@ export function WorkbenchExtensions({
         }
       }
       if (edit.action === 'safe-mode' && !edit.enabled && result.safeMode) {
-        setNotice('Safe mode is still active. Check your Launcher startup settings.');
+        setNotice('Safe mode is still active. Check your Library startup settings.');
       }
     });
   }

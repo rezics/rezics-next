@@ -1,7 +1,7 @@
 # Launcher extension commands
 
 Use the [desktop host](../../../apps/library/host.md) from a shell or an agent.
-Each example command follows `rezics-launcher-host.exe --data-dir <profile>`. From the repository root,
+Each example command follows `rezics-library-host.exe --data-dir <profile>`. From the repository root,
 use `bun apps/library/scripts/host.ts --data-dir <profile>` instead. Profile operations can reach a running desktop.
 `--commands` lists local and transport commands. `extension-context` lists
 installed contributions. A JSON argument can be a file or `-` for standard input. Relative extension

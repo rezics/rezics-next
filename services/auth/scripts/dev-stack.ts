@@ -956,7 +956,7 @@ export async function assemble(options?: {
         if (deviceAuthorizationWalk() || process.env.REZICS_DEV_LAUNCHER === '1') {
           await service.internal.registerClient({
             clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
-            displayName: 'REZICS Launcher',
+            displayName: 'REZICS Library',
             firstParty: true,
             scopes: [...LAUNCHER_DEVICE_SCOPES],
             mode: 'create-or-match',

@@ -754,7 +754,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     ).rows[0];
     if (!client || !sameScopeSet(client.scopes, LAUNCHER_DEVICE_SCOPES)) return null;
     return {
-      displayName: securityDisplay(client.display_name, securityResponseLimits.displayName) ?? 'REZICS Launcher',
+      displayName: securityDisplay(client.display_name, securityResponseLimits.displayName) ?? 'REZICS Library',
     };
   }
 
@@ -1137,7 +1137,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         const expiresAt = new Date((Math.floor(Date.now() / 1000) + lifetime) * 1000);
         const session = await sessionBinding(
           { clientId, scopes: scope, subjectId: accountId, epoch, authTime, deviceEvidence: source.proof },
-          () => ctx.internalAdapter.createSession(accountId, false, { expiresAt, userAgent: 'REZICS Launcher' }, true),
+          () => ctx.internalAdapter.createSession(accountId, false, { expiresAt, userAgent: 'REZICS Library' }, true),
         );
         if (!session) throw new Denied();
         if (installation)

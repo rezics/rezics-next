@@ -1,8 +1,8 @@
 # Back up and restore saves
 
-[Launcher](README.md)
+[REZICS Library](README.md)
 
-Use the [terminal host](host.md) with the installation’s Launcher profile. Review the chosen source
+Use the [terminal host](host.md) with the installation’s Library profile. Review the chosen source
 and destination before a restore. For desktop instructions see [saves](../../docs/capabilities/launcher/saves.md).
 
 ## Select and inspect a backup

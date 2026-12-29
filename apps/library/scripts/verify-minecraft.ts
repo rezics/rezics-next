@@ -157,7 +157,7 @@ async function verify(output: string, sandbox: string) {
         [],
       );
       assert.deepEqual(requests, []);
-      assert.equal(await application.evaluate(() => process.env.REZICS_LAUNCHER_TEST_ONLINE_ATTEMPT), undefined);
+      assert.equal(await application.evaluate(() => process.env.REZICS_LIBRARY_TEST_ONLINE_ATTEMPT), undefined);
     };
     const capture = async (name: string) => {
       const visible = await application.evaluate(({ BrowserWindow }) =>

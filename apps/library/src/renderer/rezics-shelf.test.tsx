@@ -147,7 +147,7 @@ test('an expired code can be retried and metadata or local failures never imply 
     expect(text()).not.toContain(shortenIdentifier(subjectId));
   }));
 
-test('Launcher sign-out and going offline both cancel consent without automatically reading on reconnect', () =>
+test('Library sign-out and going offline both cancel consent without automatically reading on reconnect', () =>
   withDesktop(async ({ root, click, text, network }) => {
     const { RezicsShelf } = await import('./rezics-shelf');
     const { LauncherMode, useOfflineMode } = await import('./launcher-mode');

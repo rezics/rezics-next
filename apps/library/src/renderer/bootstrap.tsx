@@ -6,7 +6,7 @@ import { LauncherApp } from './main';
 declare const __REZICS_MOCK_LOGIN__: boolean;
 
 const root = document.getElementById('root');
-if (!root) throw new Error('Launcher root element is missing.');
+if (!root) throw new Error('Library root element is missing.');
 createRoot(root).render(
   <StrictMode>
     <LocaleProvider locale={document.documentElement.lang}>

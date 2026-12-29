@@ -1,4 +1,4 @@
-# Sign in to Launcher and read a REZICS shelf
+# Sign in to REZICS Library and read a shelf
 
 Choose **Offline mode** to use the local library without contacting REZICS. Local installations, saves,
 mods and settings stay available when a connection fails or the player changes REZICS accounts.
@@ -12,15 +12,15 @@ Choose **Device access** from the mock session to request real access separately
 2. Select the permissions needed on this computer. Only Library shelf and progress reads start selected.
    Collections, Launcher data, private files, Footprints, Library edits, progress updates, ratings and
    extension reports each have separate choices. Enabling a write permission never starts an upload.
-3. Leave **Remember this device in protected storage** off for a session that ends when Launcher quits.
-   Closing the window keeps Launcher running in the tray. Enable it to keep access across restarts.
+3. Leave **Remember this device in protected storage** off for a session that ends when Library quits.
+   Closing the window keeps Library running in the tray. Enable it to keep access across restarts.
 4. Choose **Request sign-in code** and **Open verification page**. You can also open the displayed
    issuer address manually. Enter only a code you requested. Check the selected account, device name,
    permissions and duration before approving in your browser.
 5. Return to **REZICS online**. Check the device account before working with private data. The Web
    Library can be signed in to a different account.
 
-**Cancel sign-in** stops polling and discards the offer. Launcher cannot close the browser tab or undo
+**Cancel sign-in** stops polling and discards the offer. Library cannot close the browser tab or undo
 approval in the browser. Discard cancelled codes. If a code expires or the account lacks permission,
 request another code when ready. A rate limit requires waiting. Device authorization requires the
 [issuer gate and account grants](../accounts/clients.md#launcher-device-authorization). Each service also
@@ -36,7 +36,7 @@ checks the requested operation.
   account or permissions** signs out and requests revocation before a new approval. Check the account
   in your browser again. **Sign out and revoke** also removes the local sign-in.
 - **Forget locally** works without a connection. The issuer can still list the grant. Revoke it in
-  REZICS Security after reconnecting. Do the same if Launcher could not confirm revocation.
+  REZICS Security after reconnecting. Do the same if Library could not confirm revocation.
 - If protected storage is unavailable, sign in without remembering the device. If a stored sign-in
   cannot be opened, unlock storage and restart or explicitly forget the saved sign-in. Check the
   REZICS Security device list before replacing an inaccessible grant.

@@ -288,7 +288,7 @@ async function verify(output: string, sandbox: string) {
     await page.keyboard.press('Enter');
     await lastDetails();
     await hidden();
-    assert.equal(await app.evaluate(() => process.env.REZICS_LAUNCHER_TEST_ONLINE_ATTEMPT), undefined);
+    assert.equal(await app.evaluate(() => process.env.REZICS_LIBRARY_TEST_ONLINE_ATTEMPT), undefined);
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
     const result = {

@@ -4,16 +4,16 @@ Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$launcher = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$repo = (Resolve-Path -LiteralPath (Join-Path $launcher '../..')).Path
-$output = Join-Path $launcher '.temp/installers'
-$binary = Join-Path $output 'win-unpacked/rezics-launcher-host.exe'
-$version = (Get-Content -LiteralPath (Join-Path $launcher 'package.json') -Raw | ConvertFrom-Json).version
-if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected a stable Launcher package version.' }
-$target = Join-Path $output "rezics-launcher-author-$version-win-x64.zip"
+$library = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+$repo = (Resolve-Path -LiteralPath (Join-Path $library '../..')).Path
+$output = Join-Path $library '.temp/installers'
+$binary = Join-Path $output 'win-unpacked/rezics-library-host.exe'
+$version = (Get-Content -LiteralPath (Join-Path $library 'package.json') -Raw | ConvertFrom-Json).version
+if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') { throw 'Expected a stable Library package version.' }
+$target = Join-Path $output "rezics-library-author-$version-win-x64.zip"
 $entries = [ordered]@{
-    'rezics-launcher-host.exe' = $binary
-    'Launcher Host Notices.md' = Join-Path $launcher 'THIRD_PARTY_NOTICES.md'
+    'rezics-library-host.exe' = $binary
+    'Library Host Notices.md' = Join-Path $library 'THIRD_PARTY_NOTICES.md'
     'README.txt' = Join-Path $PSScriptRoot 'author-kit.txt'
 }
 # Keep the source layout for relative links. Avoid wildcards in authors' example folders.

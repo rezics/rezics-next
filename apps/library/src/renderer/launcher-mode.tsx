@@ -132,9 +132,9 @@ export function LauncherMode({
     return (
       <main className="welcome">
         <section aria-labelledby="welcome-title">
-          <RezicsMark product="launcher" className="size-16" />
-          <h1 id="welcome-title">REZICS Launcher</h1>
-          <p>Play and manage your games on this device. You can switch modes later.</p>
+          <RezicsMark product="library" className="size-16" />
+          <h1 id="welcome-title">REZICS Library</h1>
+          <p>Organize projects, games and apps on this device. You can switch modes later.</p>
           <div className="welcome-choices">
             <Button className="ui-control-lg" size="lg" disabled={unavailable} onClick={connect}>
               Sign in to REZICS

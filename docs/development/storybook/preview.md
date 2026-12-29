@@ -123,15 +123,15 @@ prebundles, check the cold preview, index and log for dependency reloads. Web an
 messages separately.
 
 Use one unused exact loopback port per catalogue from the worktree root. Defaults bind `127.0.0.1`
-without a tunnel. Web runs alone or composes local origins via `STORYBOOK_UI_URL`, `STORYBOOK_LAUNCHER_URL`,
+without a tunnel. Web runs alone or composes local origins via `STORYBOOK_UI_URL`, `STORYBOOK_LIBRARY_URL`,
 `STORYBOOK_VAULT_URL`, `STORYBOOK_ACCOUNT_URL` and `STORYBOOK_BROWSER_URL`.
 
 ```sh
 CACHE_DIR="$PWD/.temp/storybook-cache/web" bun run --cwd apps/web storybook --host 127.0.0.1 --port 16497 --exact-port --ci
 # Or inspect the shared UI catalogue, using its own unused port:
 CACHE_DIR="$PWD/.temp/storybook-cache/ui" bun run --cwd packages/ui storybook --host 127.0.0.1 --port 16498 --exact-port --ci
-# Or open the standalone Launcher renderer:
-CACHE_DIR="$PWD/.temp/storybook-cache/launcher" bun run --cwd apps/library storybook --host 127.0.0.1 --port 16499 --exact-port --ci
+# Or open the standalone REZICS Library renderer:
+CACHE_DIR="$PWD/.temp/storybook-cache/library" bun run --cwd apps/library storybook --host 127.0.0.1 --port 16499 --exact-port --ci
 # Or use the Vault manager with fictional device data.
 CACHE_DIR="$PWD/.temp/storybook-cache/vault" bun run --cwd apps/vault storybook --port 16500 --exact-port --ci
 # Or inspect the standalone Account Web pages.
@@ -169,6 +169,6 @@ errors. Kernel responses pass through unchanged. Locale, theme and viewport stay
 `bun test apps/web/tests/story-provider-composition.test.tsx` covers local history, imported scores,
 isolation and story-owned clients without a native service.
 
-Web, Account Web, Launcher, UI and Editor pin matching Storybook and addon releases and a shared Vitest
+Web, Account Web, REZICS Library, UI and Editor pin matching Storybook and addon releases and a shared Vitest
 and Playwright provider version within addon-vitest’s peer range. Browser test compatibility requires
 separate evidence from MCP and manifests.

@@ -15,7 +15,7 @@ export async function steamDirectory(path: string, root: string) {
   )
     throw new Error(chooseFolder);
   const boundary = await boundaryFor(path, root).catch(() => {
-    throw new Error('Select an existing local Steam account folder without links, outside Launcher storage.');
+    throw new Error('Select an existing local Steam account folder without links, outside Library storage.');
   });
   const { dev, ino } = await lstat(boundary.root, { bigint: true });
   return { directory: boundary.root, identity: `${dev}:${ino}`, boundary };

@@ -41,7 +41,7 @@ function minecraftDownloadSource(root: string) {
         const value = parseMinecraftDownloadSource(source);
         await writeJson(file, value).catch((cause: unknown) => {
           throw new Error(
-            'Cannot save the Minecraft download source. Check write access to this Launcher profile and retry.',
+            'Cannot save the Minecraft download source. Check write access to this Library profile and retry.',
             { cause },
           );
         });

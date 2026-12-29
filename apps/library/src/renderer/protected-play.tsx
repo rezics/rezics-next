@@ -90,7 +90,7 @@ function Review({ api, instanceId, disabled, close }: Props & { close: () => voi
                 <p key={line}>{line}</p>
               ))}
               <p className="text-muted-foreground">
-                No Launcher profile, Overlay or force stop. Check the full paths in the next window.
+                No Library profile, Overlay or force stop. Check the full paths in the next window.
               </p>
             </div>
             <Field orientation="horizontal">
@@ -136,8 +136,8 @@ export function protectedStatus(session: Session) {
   const windows = run.platform === 'win32';
   if (session.lifetime === 'interrupted') {
     return windows
-      ? 'Launcher restarted. Close Windows Sandbox and confirm discard before ending this session. Back up saves manually.'
-      : 'Launcher restarted. Check that the sandbox has closed. Back up saves manually.';
+      ? 'Library restarted. Close Windows Sandbox and confirm discard before ending this session. Back up saves manually.'
+      : 'REZICS Library restarted. Check that the sandbox has closed. Back up saves manually.';
   }
   if (run.failed) {
     return windows

@@ -4,7 +4,7 @@ import { hostScript, startCommand } from './host-fixture';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-test('reads the Library through the headless Launcher and revokes on explicit request', async () => {
+test('reads a shelf through the Library host and revokes on explicit request', async () => {
   const scratch = resolve(import.meta.dir, '../.temp');
   await mkdir(scratch, { recursive: true });
   const directory = await mkdtemp(join(scratch, 'device-authorization-'));

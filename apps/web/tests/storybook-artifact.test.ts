@@ -337,7 +337,7 @@ test('publication keeps local debuggers private and rechecks oversized assets an
     truncateSync(asset, 25 * 1024 * 1024 + 1);
     expect(() => checkStorybookSite(output)).toThrow('large.js');
     rmSync(asset);
-    const shard = join(output, 'launcher/services/core/story-docs/sample.json');
+    const shard = join(output, 'library/services/core/story-docs/sample.json');
     const data = JSON.parse(readFileSync(shard, 'utf8'));
     data.components.sample.stories = { 'sample--other': {} };
     writeFileSync(shard, JSON.stringify(data));

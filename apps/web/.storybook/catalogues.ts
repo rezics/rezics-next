@@ -8,7 +8,7 @@ export const childCatalogues = [
     origin: 'STORYBOOK_UI_URL',
     port: 6007,
   },
-  { id: 'launcher', title: 'Launcher', workspace: 'apps/library', origin: 'STORYBOOK_LAUNCHER_URL', port: 6008 },
+  { id: 'library', title: 'REZICS Library', workspace: 'apps/library', origin: 'STORYBOOK_LIBRARY_URL', port: 6008 },
   { id: 'vault', title: 'Vault', workspace: 'apps/vault', origin: 'STORYBOOK_VAULT_URL', port: 6009 },
   { id: 'account', title: 'Account Web', workspace: 'apps/auth', origin: 'STORYBOOK_ACCOUNT_URL', port: 6010 },
   {

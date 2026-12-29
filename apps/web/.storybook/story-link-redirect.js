@@ -269,7 +269,7 @@
   const child = accountGroups.has(group)
     ? 'account'
     : group === 'hosts-launcher-package-install-review'
-      ? 'launcher'
+      ? 'library'
       : null;
   if (child) {
     const origin = document.currentScript?.dataset[child];

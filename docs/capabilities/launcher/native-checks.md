@@ -2,7 +2,7 @@
 
 Run the desktop check from the repository root after `bun install --frozen-lockfile`. Use the workspace Bun,
 Node with built-in TypeScript support (verified with Node 26.5), and the Electron runtime pinned in the
-[Launcher package](../../../apps/library/package.json).
+[Library package](../../../apps/library/package.json).
 
 ```sh
 bun run --cwd apps/library verify:desktop
@@ -66,7 +66,7 @@ To reuse one complete debug build, run `node scripts/verify-library.ts`, `node s
 and `node scripts/verify-minecraft.ts` from `apps/library`. Capture files are scoped to the individual run.
 
 [Playwright launches Electron](https://playwright.dev/docs/api/class-electron) with
-`REZICS_LAUNCHER_TEST_HEADLESS=1` and a fresh `--user-data-dir`. The debug app suppresses its window and tray.
+`REZICS_LIBRARY_TEST_HEADLESS=1` and a fresh `--user-data-dir`. The debug app suppresses its window and tray.
 The script verifies the profile path, hidden window and `rezics-launcher://app/` origin. It points REZICS services
 at a loopback fixture, blocks renderer HTTP requests and refuses host provider fetches and external links.
 An unexpected request or renderer error fails the check. This is application-level isolation. Release
@@ -89,7 +89,7 @@ The check compiles a small windowless game fixture using the workspace Bun execu
 game with the renderer offline and Overlay disabled, checks its actual load order and successful exit,
 then restarts Electron with the same profile and plays again in safe mode. The other game is an inert
 file used only for sorting. For packaged builds, native Overlay behavior and licensed Minecraft
-launches, follow the [Launcher acceptance checks](../../../apps/library/README.md). This run needs no REZICS
+launches, follow the [Library acceptance checks](../../../apps/library/README.md). This run needs no REZICS
 account, game installation or GitHub publication.
 
 ## Restore a real Ren'Py checkpoint

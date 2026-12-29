@@ -52,9 +52,9 @@ const status = {
   job: 'Tracking this launch and its child processes. Close the game and any helpers normally.',
   manual: 'Close the starting program and game. Confirm here when both are closed.',
   confirm: 'The starting program closed. Confirm when you finish playing.',
-  cleanup: 'The game closed. Check Launcher profile access and retry to finish the session.',
+  cleanup: 'The game closed. Check Library profile access and retry to finish the session.',
   lost: 'Tracking was interrupted. Check that the game and its helpers have closed.',
-  interrupted: 'Launcher restarted during play. Check that the game and its helpers have closed.',
+  interrupted: 'REZICS Library restarted during play. Check that the game and its helpers have closed.',
 };
 
 export function LifetimeStatus({ session, api }: { session: Session; api: Pick<LauncherApi, 'confirmGameClosed'> }) {

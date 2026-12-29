@@ -348,7 +348,7 @@ export function ExtensionRollbackAction({
           aria-label="Review rollback"
         >
           <h4 className="font-semibold">
-            Restore <bdi>{manifest.name}</bdi> {rollback.version} in this Launcher profile?
+            Restore <bdi>{manifest.name}</bdi> {rollback.version} in this Library profile?
           </h4>
           <p>
             This replaces {manifest.name} {manifest.version} and its settings with {rollback.version} and its saved

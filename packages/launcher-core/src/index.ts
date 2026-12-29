@@ -1942,7 +1942,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
           } catch (error) {
             await plan.cleanup?.().catch(() => {});
             if (error instanceof LaunchFailure) throw error;
-            throw protectedFailure('Could not start the sandbox. Check system support and Launcher profile access.');
+            throw protectedFailure('Could not start the sandbox. Check system support and Library profile access.');
           }
           return trackHandoff(
             observation,

@@ -1,6 +1,6 @@
-# Headless Launcher host
+# REZICS Library command-line host
 
-[Launcher](README.md)
+[REZICS Library](README.md)
 
 For the command catalogue run `bun run --cwd apps/library host --commands` from the repository root.
 Pick your task before opening a profile.
@@ -12,7 +12,7 @@ Pick your task before opening a profile.
 
 ## Choose a profile
 
-The Electron desktop and `host` command use the same local host. Supply the Launcher data folder explicitly.
+The Electron desktop and `host` command use the same local host. Supply the Library data folder explicitly.
 Keep this folder private to your OS account. The host holds one write lock per data folder. `list-installed`,
 `search-vn`, `search-vn-batch`, `discover-vn`, `inspect-vn`, `import-vn`, `link-vn` and the [backup commands](backups.md)
 connect to the running host when it owns that folder. `serve` runs the same automation service in a terminal
@@ -21,16 +21,16 @@ Local script execution with `run` uses an exclusive host. `read-library` and `re
 a desktop or terminal host already open for the same profile.
 
 ```sh
-bun run --cwd apps/library host --data-dir /absolute/launcher-data list-installed
-bun run --cwd apps/library host --data-dir /absolute/launcher-data serve
-bun run --cwd apps/library host --data-dir /absolute/launcher-data read-library /absolute/library-query.json
+bun run --cwd apps/library host --data-dir /absolute/library-data list-installed
+bun run --cwd apps/library host --data-dir /absolute/library-data serve
+bun run --cwd apps/library host --data-dir /absolute/library-data read-library /absolute/library-query.json
 ```
 
-The Windows installer includes a standalone `rezics-launcher-host.exe` beside `REZICS Launcher.exe`.
+The Windows installer includes a standalone `rezics-library-host.exe` beside `REZICS Library.exe`.
 Use the desktop profile to share its library or choose another folder for an independent host.
 
 ```powershell
-& 'C:\Path To Launcher\rezics-launcher-host.exe' --data-dir "$env:APPDATA\REZICS Launcher" list-installed
+& 'C:\Path To Library\rezics-library-host.exe' --data-dir "$env:APPDATA\REZICS Library" list-installed
 ```
 
 The installed command accepts the same subcommands. For `run`, supply a JavaScript module such as `operation.mjs`.
@@ -46,7 +46,7 @@ from the directory containing the JSON file. Both Library commands use a query f
 
 ```sh
 printf '[{"executable":"/absolute/galgames/Story/story.exe"}]\n' |
-  bun run --cwd apps/library host --data-dir /absolute/launcher-data inspect-vn -
+  bun run --cwd apps/library host --data-dir /absolute/library-data inspect-vn -
 ```
 
 ## Run trusted local code
@@ -69,10 +69,10 @@ The desktop opens local games with or without a Subject link. In **REZICS online
 [named device session](../../docs/capabilities/launcher/rezics-shelf.md) or open the Web Library. Protected sign-in
 storage is optional. The command line never reads the desktop credential.
 An agent can use available, authorized REZICS CLI or MCP operations for online work and pass selected Subject
-IDs to the local host. Those REZICS clients are provisioned independently of Launcher.
+IDs to the local host. Those REZICS clients are provisioned independently of REZICS Library.
 With a connected desktop, [Agent review](../../docs/capabilities/launcher/commands.md#player-reviewed-agent-commands)
 offers a visual novel match, a player-selected local repair or read-only Overlay status for a single
-session to the scoped CLI and `agent-mcp` server. Players approve each write plan in Launcher.
+session to the scoped CLI and `agent-mcp` server. Players approve each write plan in REZICS Library.
 
 The Library query file takes `kind` as `visual-novels` or `video-games`, an optional `cursor`, and
 an optional `installedOnly` boolean. An optional `installPlatform` such as `steam`, `standalone` or `unknown`
@@ -107,7 +107,7 @@ online settings record, use the device-approved command below.
 
 `sync-preferences request.json --device` requests a browser approval for one command. Check that the
 account matches the request. The process keeps credentials in memory and requests revocation when it
-finishes. If sign-out fails or the process is killed, remove **Launcher settings CLI** in Security.
+finishes. If sign-out fails or the process is killed, remove **Library settings CLI** in Security.
 The command always uses device approval, including when `--device` is omitted. Preview and pull need
 `app_data:read`. Push and clear also need `app_data:write`. The command only touches the
 [Application Data settings record](../../services/kernel/src/application-data/README.md). Begin with

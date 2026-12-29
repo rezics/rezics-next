@@ -205,7 +205,7 @@ export class TaskHub {
   }
 
   async run<T>(request: Request, work: (control: TaskControl) => Promise<T>): Promise<T> {
-    if (this.closing) throw new Error('The Launcher is closing.');
+    if (this.closing) throw new Error('REZICS Library is closing.');
     if (this.pending.size >= maxPending) throw new Error('The task queue is full. Wait for a task to finish.');
     if (request.signal?.aborted) throw new TaskCancelled();
     const id = randomUUID();

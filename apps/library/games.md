@@ -1,8 +1,8 @@
 # Run and organize local games
 
-[Launcher](README.md)
+[REZICS Library](README.md)
 
-Use the [terminal host](host.md) and choose an explicit Launcher profile. Start with `list-installed`.
+Use the [terminal host](host.md) and choose an explicit Library profile. Start with `list-installed`.
 Use existing instance IDs for changes. For games installed from a REZICS release, see [packages](packages.md).
 
 ## Multiplayer servers
@@ -37,7 +37,7 @@ connection separately. Use `remember: false` unless the player wants this launch
 ## Discover and link a visual novel
 
 `discover-vn` scans a chosen folder for candidate `.exe`, `.sh` and `.py` files. It skips linked paths and
-the Launcher data folder. It skips the known engine content and runtime folders of a recognized game
+the Library data folder. It skips the known engine content and runtime folders of a recognized game
 and continues into sibling folders where other installations may be stored. Results group candidates by
 directory and indicate when there is one recognized entry, several, none, or an inspection error. Review
 the candidates before importing. `platformMatch` checks the executable type and, for scripts, execute
@@ -168,7 +168,7 @@ For a [Steam shortcut](../../docs/capabilities/launcher/steam-shortcuts.md), `st
 running host when available. With a free profile it owns one direct session through shutdown and
 after-exit work. Keep a signed-in host open for Minecraft.
 
-For `start-game`, open Launcher or start `serve` for the profile. In terminal mode, wait for the `{"status":"ready"}` line,
+For `start-game`, open REZICS Library or start `serve` for the profile. In terminal mode, wait for the `{"status":"ready"}` line,
 then send commands to that same profile from another terminal. The running host owns the game process,
 the Overlay and work after game exit. Terminal launches use direct play.
 

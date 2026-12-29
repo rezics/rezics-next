@@ -6,7 +6,7 @@ Var pid
 !define RELEASE_ACTIVATION_COMMAND "$\"$INSTDIR\${APP_EXECUTABLE_FILENAME}$\" -- $\"%1$\""
 
 !macro customInstall
-  WriteRegStr SHCTX "${RELEASE_ACTIVATION_KEY}" "" "URL:REZICS Launcher release"
+  WriteRegStr SHCTX "${RELEASE_ACTIVATION_KEY}" "" "URL:REZICS Library release"
   WriteRegStr SHCTX "${RELEASE_ACTIVATION_KEY}" "URL Protocol" ""
   WriteRegStr SHCTX "${RELEASE_ACTIVATION_KEY}\shell\open\command" "" "${RELEASE_ACTIVATION_COMMAND}"
 !macroend
@@ -33,7 +33,7 @@ Var pid
     # Without CIM paths, ask the user to close the matching processes before replacing files.
     ${Do}
       ${nsProcess::FindProcess} "${APP_EXECUTABLE_FILENAME}" $0
-      ${nsProcess::FindProcess} "rezics-launcher-host.exe" $1
+      ${nsProcess::FindProcess} "rezics-library-host.exe" $1
       ${nsProcess::Unload}
       ${if} $0 != 0
       ${andIf} $1 != 0

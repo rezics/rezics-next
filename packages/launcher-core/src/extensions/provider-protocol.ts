@@ -13,7 +13,7 @@ export const failures = {
   script: 'The extension failed. Check its script, inputs and memory use.',
   json: 'Return a JSON value from the extension.',
   size: 'This extension output is too large.',
-  unavailable: 'The isolated extension runtime is unavailable. Try again or repair Launcher.',
+  unavailable: 'The isolated extension runtime is unavailable. Try again or repair REZICS Library.',
   interrupted: 'The loader script stopped for game startup. Refresh mods after closing the game.',
   busy: 'Too many extensions are running. Try again shortly.',
 };

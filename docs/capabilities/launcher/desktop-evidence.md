@@ -275,7 +275,7 @@ initialization. Native layout, hotkey, focus and input
 qualification requires the packaged app on Windows x64 with WebView2. Minecraft Windows qualification also
 requires the approved Microsoft public client and a licensed Java account.
 [Windows qualification runner](../../../apps/overlay/README.md#standalone-window-fixture) ·
-[Packaged Launcher and account lanes](../../../apps/library/README.md#windows-release-qualification)
+[Packaged Library and account lanes](../../../apps/library/README.md#windows-release-qualification)
 
 The packager from `807efeb0727` refused a fresh GNU x64 Overlay with its loader missing and with the upstream
 x86 DLL in its place. With the x64 DLL, the NSIS archive contained the matching desktop executable, app

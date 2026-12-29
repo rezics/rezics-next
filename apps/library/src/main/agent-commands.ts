@@ -5,7 +5,7 @@ import { record } from './rpc-values';
 export const agentOperations = {
   'agent-discover': 'Find the current player offer for a local repair, visual novel match or read-only Overlay status.',
   'agent-plan':
-    'Propose the offered repair with offerId alone, or a visual novel match and exact actions. The player approves in Launcher.',
+    'Propose the offered repair with offerId alone, or a visual novel match and exact actions. The player approves in REZICS Library.',
   'agent-overlay': 'Read only the offered live session’s Overlay state and recovery advice by offerId.',
   'agent-status': 'Read the progress of one plan by planId.',
   'agent-apply': 'Run a player-approved plan once. Retry a blocked step only after fresh approval.',

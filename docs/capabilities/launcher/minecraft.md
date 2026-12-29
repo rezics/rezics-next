@@ -229,7 +229,7 @@ and crash excerpts because either can contain private server details. Minecraft 
 
 Open an instance’s **Overview → Installation → Download source**. Choose **Official sources** (the default)
 or **BMCLAPI first**, then **Save source**. The same choice appears on **Version** when preparing a change.
-You can change it offline. The setting applies to every Minecraft instance in this Launcher profile, including
+You can change it offline. The setting applies to every Minecraft instance in this Library profile, including
 new ones. An install, repair or version change keeps the source it had when queued. A retry uses the current
 setting. Changing the source starts no downloads and leaves verified files in place.
 
@@ -247,9 +247,9 @@ The [Host CLI](../../../apps/library/minecraft.md) reads and changes the same se
 without a restart, including when the desktop owns the profile.
 
 ```sh
-bun run --cwd apps/library host --data-dir /absolute/launcher-data minecraft-download-source
-bun run --cwd apps/library host --data-dir /absolute/launcher-data set-minecraft-download-source bmclapi
-bun run --cwd apps/library host --data-dir /absolute/launcher-data set-minecraft-download-source official
+bun run --cwd apps/library host --data-dir /absolute/library-data minecraft-download-source
+bun run --cwd apps/library host --data-dir /absolute/library-data set-minecraft-download-source bmclapi
+bun run --cwd apps/library host --data-dir /absolute/library-data set-minecraft-download-source official
 ```
 
 Until a source is saved, the owning host can supply the initial choice with

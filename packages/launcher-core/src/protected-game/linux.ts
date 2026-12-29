@@ -7,7 +7,7 @@ import type { ProtectedGameInput, ProtectedGamePlan } from './contract';
 const bwrap = '/usr/bin/bwrap';
 const runtime = '/run/player';
 const missingTools = 'Protected play requires a Debian-style system with Bubblewrap, Python 3 and python3-seccomp.';
-const needDisplay = 'Start Launcher in a local Wayland session to use protected play.';
+const needDisplay = 'Start REZICS Library in a local Wayland session to use protected play.';
 const invalidGame = 'Choose a dedicated Linux game folder with an executable and an unlinked saves folder.';
 
 // Runs inside Bubblewrap. Isolated Python never searches the game or user site for imports.
@@ -208,7 +208,7 @@ async function devices(host: LinuxHost) {
 
 // Internal host seam for the policy tests. Only prepareLinux selects the actual host.
 export async function linuxPlan(input: ProtectedGameInput, host: LinuxHost): Promise<ProtectedGamePlan> {
-  if (!host.uid) throw new Error('Run Launcher as an ordinary desktop user to use protected play.');
+  if (!host.uid) throw new Error('Run REZICS Library as an ordinary desktop user to use protected play.');
   const system = await systemRuntime(host);
   const socket = await wayland(host);
   const online = input.network === true;

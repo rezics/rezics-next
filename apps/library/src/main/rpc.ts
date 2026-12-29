@@ -364,11 +364,11 @@ export function createDesktopRpc(
       return instance;
     },
     resolveReleaseActivation(activation) {
-      if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid Launcher release link.');
+      if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid REZICS Library release link.');
       return core.resolveReleaseActivation(activation);
     },
     async installReleaseActivation(activation, revision, attempt) {
-      if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid Launcher release link.');
+      if (!isLauncherReleaseActivation(activation)) throw new Error('Invalid REZICS Library release link.');
       const pinned = reviewRevision(revision, 'open-source release');
       const instance = await packageInstalls.runWithResult(text(attempt, 64), (control) =>
         core.installReleaseActivation(activation, pinned, control),

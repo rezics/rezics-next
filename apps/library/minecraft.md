@@ -1,6 +1,6 @@
 # Manage Minecraft from the terminal
 
-[Launcher](README.md)
+[REZICS Library](README.md)
 
 Use the [terminal host](host.md). Run `list-installed` to identify the exact instance you intend to
 change. See [Minecraft Java](../../docs/capabilities/launcher/minecraft.md) for the desktop flow.

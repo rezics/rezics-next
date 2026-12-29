@@ -12,7 +12,7 @@ const descriptorFile = 'automation.json';
 const address = '127.0.0.1';
 export const automationFrameLimit = 16 * 1024 * 1024;
 const handshakeTimeout = 5000;
-const unavailable = 'The running Launcher host did not answer the automation request.';
+const unavailable = 'The running Library host did not answer the automation request.';
 
 function signature(key: string, role: 'host' | 'client', nonce: string, body = '') {
   return createHmac('sha256', Buffer.from(key, 'hex')).update(role).update(nonce).update(body).digest('hex');
@@ -63,7 +63,7 @@ function receive(socket: Socket, timeout?: number): Promise<unknown> {
       try {
         resolve(JSON.parse(Buffer.concat(chunks, size).toString('utf8')));
       } catch {
-        reject(new Error('Invalid Launcher automation message.'));
+        reject(new Error('Invalid Library automation message.'));
       }
     }
     socket.on('data', data);
@@ -95,7 +95,7 @@ export async function listenForAutomation(
 
   async function handle(socket: Socket) {
     const disconnected = new AbortController();
-    socket.once('close', () => disconnected.abort(new Error('The Launcher command disconnected.')));
+    socket.once('close', () => disconnected.abort(new Error('The Library command disconnected.')));
     const signal = AbortSignal.any([closing.signal, disconnected.signal]);
     let result: { ok: true; result: AutomationResult } | { ok: false; error: string };
     try {
@@ -104,11 +104,11 @@ export async function listenForAutomation(
       socket.write(frame({ nonce, proof: signature(key, 'host', nonce) }));
       const { body, proof } = record(await incoming);
       if (typeof body !== 'string' || !validSignature(signature(key, 'client', nonce, body), proof)) {
-        throw new Error('Launcher automation authorization failed.');
+        throw new Error('Library automation authorization failed.');
       }
       signal.throwIfAborted();
       const { command, argument } = record(JSON.parse(body));
-      if (!isAutomationCommand(command)) throw new Error('This command is unavailable through Launcher automation.');
+      if (!isAutomationCommand(command)) throw new Error('This command is unavailable through Library automation.');
       const value = await dispatch({ command, argument }, signal);
       result = { ok: true, result: value };
     } catch (error) {
@@ -124,7 +124,7 @@ export async function listenForAutomation(
   }
 
   async function stop() {
-    closing.abort(new Error('The Launcher host is closing.'));
+    closing.abort(new Error('The Library host is closing.'));
     const stopped = new Promise<void>((done) => server.close(() => done()));
     await Promise.all([stopped, Promise.allSettled([...commands])]);
   }
@@ -134,7 +134,7 @@ export async function listenForAutomation(
     server.listen(0, address);
     await listening;
     const bound = server.address();
-    if (!bound || typeof bound === 'string') throw new Error('Could not open the Launcher automation endpoint.');
+    if (!bound || typeof bound === 'string') throw new Error('Could not open the Library automation endpoint.');
     await writeFile(scratch, JSON.stringify({ version: 1, port: bound.port, key }), { mode: 0o600, flag: 'wx' });
     await rename(scratch, destination);
   } catch (error) {
@@ -155,11 +155,11 @@ async function readDescriptor(directory: string) {
     const info = await file.stat();
     const user = process.getuid?.();
     if (!info.isFile() || info.size > 1024 || (user !== undefined && (info.uid !== user || info.mode & 0o077))) {
-      throw new Error('The Launcher automation endpoint is not private.');
+      throw new Error('The Library automation endpoint is not private.');
     }
     const bytes = Buffer.alloc(1025);
     const { bytesRead } = await file.read(bytes);
-    if (bytesRead > 1024) throw new Error('Invalid Launcher automation endpoint.');
+    if (bytesRead > 1024) throw new Error('Invalid Library automation endpoint.');
     const { version, port, key } = record(JSON.parse(bytes.subarray(0, bytesRead).toString('utf8')));
     if (
       version !== 1 ||
@@ -170,7 +170,7 @@ async function readDescriptor(directory: string) {
       typeof key !== 'string' ||
       !/^[0-9a-f]{64}$/u.test(key)
     ) {
-      throw new Error('Invalid Launcher automation endpoint.');
+      throw new Error('Invalid Library automation endpoint.');
     }
     return { port, key };
   } finally {
@@ -185,7 +185,7 @@ export async function sendAutomation(
 ): Promise<AutomationResult> {
   signal?.throwIfAborted();
   const { port, key } = await readDescriptor(directory).catch(() => {
-    throw new Error('This library is busy and has no available Launcher automation endpoint.');
+    throw new Error('This profile is busy and has no available Library automation endpoint.');
   });
   signal?.throwIfAborted();
   const socket = createConnection({ host: address, port });
@@ -199,7 +199,7 @@ export async function sendAutomation(
       !/^[0-9a-f]{48}$/u.test(nonce) ||
       !validSignature(signature(key, 'host', nonce), proof)
     ) {
-      throw new Error('The running Launcher host could not be verified.');
+      throw new Error('The running Library host could not be verified.');
     }
     const body = JSON.stringify(request);
     const outgoing = frame({ body, proof: signature(key, 'client', nonce, body) });

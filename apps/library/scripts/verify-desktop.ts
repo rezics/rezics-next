@@ -138,6 +138,7 @@ async function verify(output: string, sandbox: string, executablePath: string, o
     await hidden();
     await text('Development build. Sign-in uses a mock account.').waitFor();
     assert.equal(view.url(), 'rezics-launcher://app/');
+    assert.equal(await view.title(), 'REZICS Library');
     await resize(application, view, 'light', 680, 580);
     assert.equal(await view.getByRole('button').count(), 2);
     await button('Sign in to REZICS').waitFor();
@@ -253,7 +254,7 @@ async function verify(output: string, sandbox: string, executablePath: string, o
       assert.equal(report.issue, null);
       assert.equal(report.exitCode, 0);
       assert.equal(report.signal, null);
-      assert.equal(await application.evaluate(() => process.env.REZICS_LAUNCHER_TEST_ONLINE_ATTEMPT), undefined);
+      assert.equal(await application.evaluate(() => process.env.REZICS_LIBRARY_TEST_ONLINE_ATTEMPT), undefined);
       await hidden();
     };
     await play(view, 1);

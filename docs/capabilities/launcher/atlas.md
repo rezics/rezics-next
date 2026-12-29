@@ -21,7 +21,7 @@ Saving, editing and forgetting work offline. Launching a game never contacts REZ
 The normal launch and the tracked handoff both prepare the Atlas destination. When tracking loses the
 process or needs a manual close confirmation, the Overlay drops the destination. The installation's
 shortcut stays available from the game page.
-Opening the browser requires a connection and leaves Launcher mode unchanged. Archiving moves the
+Opening the browser requires a connection and leaves the Library connection mode unchanged. Archiving moves the
 shortcut with the installation. Restore the same installation to get it back. Changing its Subject
 changes the gallery search only.
 
@@ -37,7 +37,7 @@ link or save a new shortcut on the game's **Atlas** tab.
 
 The [host](../../../packages/launcher-core/src/game-atlas.ts) keeps the local instance ID and a validated
 reader address in the instance's `atlas.json`. The shortcut is visible to anyone using that local
-Launcher profile. There is no account binding, save inspection, progress upload or device authorization.
+Library profile. There is no account binding, save inspection, progress upload or device authorization.
 The gallery uses the current Subject ID when linked and never searches by local name or path.
 
 Only exact reader links on `https://rezics.com` are accepted in production. Local development can use

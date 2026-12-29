@@ -12,7 +12,7 @@
   "scripts": {
     "build": "bun scripts/build.ts",
     "host": "bun scripts/host.ts",
-    "storybook": "bun ../web/scripts/storybook-dev.ts --launcher --port 6008",
+    "storybook": "bun ../web/scripts/storybook-dev.ts --library --port 6008",
     "build-storybook": "storybook build",
     "test:stories": "vitest run --config vitest.config.ts",
     "dev": "bun run build --debug && electron .",

@@ -100,7 +100,7 @@ export type AutomationRequest = { command: AutomationCommand; argument?: unknown
 type RegisteredCommand = { declaration: HostCommandDeclaration; plugin?: BundledPluginId; handler?: AutomationHandler };
 const commands = new Map<string, RegisteredCommand>();
 function register(name: string, entry: RegisteredCommand) {
-  if (commands.has(name)) throw new Error(`Duplicate Launcher command: ${name}.`);
+  if (commands.has(name)) throw new Error(`Duplicate Library command: ${name}.`);
   commands.set(name, entry);
 }
 
@@ -117,12 +117,12 @@ for (const plugin of Object.keys(bundledPluginManifests) as BundledPluginId[]) {
   const declarations: Record<string, HostCommandDeclaration> = bundledPluginManifests[plugin].hostCommands;
   const handlers: Partial<Record<string, AutomationHandler>> = pluginCommands[plugin];
   for (const name of Object.keys(handlers)) {
-    if (!Object.hasOwn(declarations, name)) throw new Error(`Undeclared Launcher command: ${name}.`);
+    if (!Object.hasOwn(declarations, name)) throw new Error(`Undeclared Library command: ${name}.`);
   }
   for (const [name, declaration] of Object.entries(declarations)) {
     const handler = handlers[name];
     if (!Object.hasOwn(handlers, name) || typeof handler?.run !== 'function') {
-      throw new Error(`Missing Launcher command handler: ${name}.`);
+      throw new Error(`Missing Library command handler: ${name}.`);
     }
     register(name, { declaration, handler, plugin });
   }
@@ -352,5 +352,5 @@ export async function runAutomation(
       };
     }
   }
-  throw new Error('This Launcher command is unavailable.');
+  throw new Error('This Library command is unavailable.');
 }

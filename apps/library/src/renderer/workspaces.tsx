@@ -75,7 +75,7 @@ const icons = {
   star: Star,
 };
 const ruleNames = { all: 'Games and tools', games: 'All games', tools: 'All tools', manual: 'Choose individually' };
-const themes = { inherit: 'Launcher default', system: 'System', light: 'Light', dark: 'Dark' };
+const themes = { inherit: 'Library default', system: 'System', light: 'Light', dark: 'Dark' };
 const warning = 'Couldn’t save workspaces on this device. Changes apply until you close the launcher.';
 
 function readWorkspaces() {

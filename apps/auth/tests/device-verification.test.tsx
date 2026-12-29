@@ -11,7 +11,7 @@ creationFixture();
 const userCode = 'BCDFG-HJKLM';
 const review = {
   review: 'issuer-review-handle',
-  clientName: 'REZICS Launcher',
+  clientName: 'REZICS Library',
   accountLabel: 'first@example.test',
   deviceName: 'Living room',
   scopes: ['subject:read'],

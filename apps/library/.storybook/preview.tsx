@@ -45,7 +45,7 @@ const preview: Preview = {
     },
   },
   decorators: [
-    function LauncherPreview(Story, { globals }) {
+    function LibraryPreview(Story, { globals }) {
       const theme = globals.theme === 'dark' ? 'dark' : 'light';
       const locale = String(globals.locale ?? 'en');
       return (

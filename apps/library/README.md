@@ -1,14 +1,16 @@
-# REZICS Launcher
+# REZICS Library
 
-Launcher runs local games, manages installations and backups, and can connect them to REZICS Subjects.
-The Electron window and the [terminal host](host.md) use the same local profile.
+[REZICS Library](../../docs/products/applications/library.md) connects personal and team resources to this computer.
+[Launcher](../../docs/products/applications/launcher.md) manages local games, installed tools and backups inside Library.
+The Electron window and the [terminal host](host.md) share a local profile. See [resource identity and device bindings](../../docs/architecture/library.md).
 
 ## Start locally
 
 From the repository root run `bun install --frozen-lockfile`, then `bun run --cwd apps/library dev`.
 Electron fetches its pinned runtime on first use. **Offline mode** and the development **Sign in to REZICS**
 mock both use the local Library. Choose **Device access** in the mock session for real authorization.
-Closing the window leaves the host in the tray.
+Closing the window leaves the host in the tray. Choose **Open REZICS Library** to return or
+**Quit REZICS Library** to exit.
 
 To try a local game, choose **Visual novels → +** and review scan suggestions or select one executable.
 Link the installation to a REZICS Subject in Settings if you want the connection.
@@ -36,16 +38,16 @@ Use [native debugging and hot reload](../../docs/capabilities/launcher/debugging
 Run `bun run --cwd apps/library check` for formatting, types and tests. The
 [native checks](../../docs/capabilities/launcher/native-checks.md) use separate profiles.
 `bun run --cwd apps/library build` bundles Electron main, sandboxed preload and the production renderer.
-It uses Node.js to render the [Launcher mark](../../packages/ui/brand/launcher.svg) for the window, tray,
-Windows programs and installer. The macOS menu bar uses the [monochrome artwork](../../packages/ui/brand/launcher-mono.svg).
+It uses Node.js to render the [Library mark](../../packages/ui/brand/library.svg) for the window, tray,
+Windows programs and installer. The macOS menu bar uses the [monochrome artwork](../../packages/ui/brand/library-mono.svg).
 Main validates sender frames and arguments, owns file pickers and exchanges bounded JSON lines with
 the Overlay. Microsoft accounts use OS-backed encryption when available.
 
 ## Storybook
 
-Run `bun run --cwd apps/library storybook` from the workspace root. Open
+From the workspace root, run `task storybook:library` or `bun run --cwd apps/library storybook`. Open
 [Returning player](http://127.0.0.1:6008/?path=/story/library-installed-games--returning-player)
-for the production renderer, or see the [scenario guide](src/renderer/launcher.mdx).
+for the production renderer, or see the [scenario guide](src/renderer/library.mdx).
 Library, Reading and Packages live in this catalogue. [Installed Games](src/renderer/library/shelf/installed-games.stories.tsx)
 owns the shared `LauncherApp` API. Keep the [owner tag](../../docs/development/storybook/publication.md#component-api-ownership)
 there when adding new renderer scenarios. The install review keeps its
@@ -67,7 +69,8 @@ For Windows x64, build the Overlay with `bun run --cwd apps/overlay build`. Keep
 linked `WebView2Loader.dll` beside any override. The Overlay needs the Edge WebView2 Runtime.
 Its default shortcut is **Ctrl+Shift+Space**. Run `bun run --cwd apps/library package:windows`
 for the NSIS installer in `apps/library/.temp/installers`. Append `--unpacked` to skip NSIS.
-Run `bun run --cwd apps/library verify:package` before installation.
+The installer creates a **REZICS Library** shortcut for `REZICS Library.exe` alongside the
+[console host](host.md) `rezics-library-host.exe`. Run `bun run --cwd apps/library verify:package` before installation.
 
 Follow the [Windows qualification procedure](windows-qualification.md) for installed builds, Overlay and real accounts.
 

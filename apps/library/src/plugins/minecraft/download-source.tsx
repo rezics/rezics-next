@@ -83,7 +83,7 @@ export function DownloadSourceChoice({ source, active }: { source: Source; activ
         <DialogHeader>
           <DialogTitle className="pr-7">Minecraft download source</DialogTitle>
           <DialogDescription>
-            All Minecraft instances in this Launcher profile use this source for new installs, repairs and version
+            All Minecraft instances in this Library profile use this source for new installs, repairs and version
             changes. Queued and running tasks keep their source.
           </DialogDescription>
         </DialogHeader>

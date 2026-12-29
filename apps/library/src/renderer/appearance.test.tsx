@@ -4,7 +4,7 @@ import { withDesktop } from './desktop-test';
 
 const key = 'rezics.launcher.appearance';
 
-test('appearance follows the device by default and persists explicit choices across launcher sessions', () =>
+test('appearance follows the device by default and persists explicit choices across Library sessions', () =>
   withDesktop(async ({ root, window }) => {
     const { AppearanceProvider, AppearanceSettings } = await import('./appearance');
     const html = window.document.documentElement;

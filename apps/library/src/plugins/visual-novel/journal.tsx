@@ -441,7 +441,7 @@ function Editor({ api, instance, work, record, refresh }: Props & { work: Work; 
             Discard draft
           </Button>
         )}
-        {dirty && <span className="muted">Draft kept while you switch panels. Save before quitting Launcher.</span>}
+        {dirty && <span className="muted">Draft kept across panels. Save before quitting REZICS Library.</span>}
         {!dirty && saved.updatedAt && (
           <time className="muted" dateTime={saved.updatedAt}>
             Updated {new Date(saved.updatedAt).toLocaleString()}

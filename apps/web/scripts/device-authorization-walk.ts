@@ -48,11 +48,11 @@ async function inspectDevice(page: Page, stack: Stack, person: Person, userCode:
   requireStep(
     typeof result.review === 'string' &&
       result.accountLabel === person.email &&
-      result.clientName === 'REZICS Launcher' &&
+      result.clientName === 'REZICS Library' &&
       JSON.stringify(result.scopes) === JSON.stringify(['library_entry:list', 'progress_session:list']),
     'issuer review identity, client, or requested scopes differed',
   );
-  await page.getByRole('heading', { name: 'REZICS Launcher requests access' }).waitFor();
+  await page.getByRole('heading', { name: 'REZICS Library requests access' }).waitFor();
   await page.getByText(person.email, { exact: false }).waitFor();
   return result.review as string;
 }
@@ -121,13 +121,13 @@ async function readWithCommand(stack: Stack, page: Page, person: Person, signal:
     const stderr = watchPrompt(child.stderr, stack.issuer, code.resolve);
     try {
       const value = await code.promise;
-      requireStep(value, 'Launcher command did not display an issuer code');
+      requireStep(value, 'Library host command did not display an issuer code');
       await page.goto(new URL('/device', stack.issuer).href);
       await inspectDevice(page, stack, person, value);
       await approve(page);
       requireStep(
         (await child.exited) === 0 && JSON.parse(await output).status === 'ready',
-        'Launcher command failed its Library read or revocation',
+        'Library host command failed its shelf read or revocation',
       );
     } finally {
       stop.abort();
@@ -145,7 +145,7 @@ function launchLauncher(stack: Stack, revoke: boolean, signal: AbortSignal) {
   const stop = new AbortController();
   const lifetime = AbortSignal.any([signal, stop.signal, AbortSignal.timeout(120_000)]);
   const access = createRezicsDeviceClient(stack.issuer, stack.kernel).authorize((value, uri) => {
-    requireStep(uri === stack.issuer + '/device', 'Launcher showed another issuer');
+    requireStep(uri === stack.issuer + '/device', 'REZICS Library showed another issuer');
     code.resolve(value);
   }, lifetime);
   void access.catch(code.reject);
@@ -160,7 +160,7 @@ function launchLauncher(stack: Stack, revoke: boolean, signal: AbortSignal) {
           typeof claims.sid === 'string' &&
           claims.sid &&
           claims.cnf,
-        'Launcher received the wrong identity or an unbound session',
+        'REZICS Library received the wrong identity or an unbound session',
       );
       const read = createRezicsLibraryReader(
         stack.kernel,
@@ -170,7 +170,7 @@ function launchLauncher(stack: Stack, revoke: boolean, signal: AbortSignal) {
       );
       requireStep(
         (await read({ kind: 'video-games' }, lifetime)).status === 'ready',
-        'Launcher did not complete a native Library read',
+        'REZICS Library did not complete a native shelf read',
       );
       if (revoke) await grant.revoke();
       return { grant, sessionId: claims.sid };
@@ -272,13 +272,13 @@ async function run() {
     phase = 'sign in to independent browser contexts';
     await Promise.all([browserSignIn(alicePage, stack, alice), browserSignIn(bobPage, stack, bob)]);
 
-    phase = 'start both Launcher clients';
+    phase = 'start both Library clients';
     const aliceLauncher = launchLauncher(stack, true, lifetime.signal);
     cleanup.push(() => aliceLauncher.close());
     const bobLauncher = launchLauncher(stack, false, lifetime.signal);
     cleanup.push(() => bobLauncher.close());
     const [aliceCode, bobCode] = await Promise.all([aliceLauncher.code(), bobLauncher.code()]);
-    requireStep(aliceCode !== bobCode, 'Launcher requests shared a user code');
+    requireStep(aliceCode !== bobCode, 'Library requests shared a user code');
 
     phase = 'require an explicit platform grant';
     const gateDenied = await bobPage.request.post(new URL('/device/verify/inspect', stack.issuer).href, {
@@ -314,7 +314,7 @@ async function run() {
     requireStep(
       Array.isArray(sessions) &&
         sessions.some((row) => row.id === bobRead.sessionId && row.client_id === client && row.current === false),
-      'Launcher session was absent from native Auth inventory',
+      'Library session was absent from native Auth inventory',
     );
     await approve(alicePage);
     const aliceRead = await aliceLauncher.completed(alice);
@@ -362,7 +362,7 @@ if (import.meta.main) {
   try {
     await run();
   } catch (error) {
-    // Launcher and the browser may contain user codes, cookies or access tokens in failure context.
+    // REZICS Library and the browser may contain user codes, cookies or access tokens in failure context.
     const reason = error instanceof WalkFailure ? error.message : 'walk did not settle';
     console.error('device-authorization-walk: ' + phase + ': ' + reason);
     process.exitCode = 1;

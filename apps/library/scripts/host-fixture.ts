@@ -1,11 +1,12 @@
 import { expect } from 'bun:test';
 import { writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { libraryHostExecutable } from '../src/shared/identity';
 
 export const hostScript = resolve(import.meta.dir, 'host.ts');
 export const extensionHost =
   process.env.REZICS_TEST_PACKAGED_HOST === '1'
-    ? [resolve(import.meta.dir, '../.temp/installers/win-unpacked/rezics-launcher-host.exe')]
+    ? [resolve(import.meta.dir, '../.temp/installers/win-unpacked', libraryHostExecutable)]
     : [process.execPath, hostScript];
 
 interface CommandOptions {

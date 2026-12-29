@@ -13,7 +13,7 @@ export function steamShortcuts(instance: (id: string) => Instance, changeFile: b
   const other = [{ id: '38152940', configDirectory: 'D:\\Games\\Steam\\userdata\\38152940\\config' }];
   const saved = new Map<string, Map<string, string>>();
   saved.set(local[1]!.id, new Map([['game-harbor', 'Harbor Pilot']]));
-  const workingDirectory = 'C:\\Program Files\\REZICS Launcher';
+  const workingDirectory = 'C:\\Program Files\\REZICS Library';
   let accounts: (SteamAccount & { configDirectory: string })[];
   let review: (SteamReview & { request: string; account: string }) | undefined;
 
@@ -39,8 +39,8 @@ export function steamShortcuts(instance: (id: string) => Instance, changeFile: b
         instanceName: instance(id).name,
         title,
         workingDirectory,
-        executable: workingDirectory + '\\rezics-launcher-host.exe',
-        launchOptions: '--data-dir "C:\\Users\\Mira\\AppData\\Roaming\\REZICS Launcher" steam-play ' + id,
+        executable: workingDirectory + '\\rezics-library-host.exe',
+        launchOptions: '--data-dir "C:\\Users\\Mira\\AppData\\Roaming\\REZICS Library" steam-play ' + id,
         destination,
         backup: previous ? destination + '.rezics-backup-' + '583ed3a4'.repeat(8) : null,
       };

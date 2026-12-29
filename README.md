@@ -75,7 +75,8 @@ The index also describes software and its releases, films, games, music, people,
   [Desktop](apps/desktop/README.md) opens those pages in Electron and owns window, deep-link, and local file operations.
 - **Account.** The [Auth site](apps/auth/README.md) owns signing in and managing an account. Review those pages
   under Account in the shared Storybook.
-- **Launcher and Overlay.** The [Launcher](apps/library/README.md) owns local game installation and sessions.
+- **REZICS Library.** [Library](apps/library/README.md) connects resources to files and tools on this device.
+  [Launcher](docs/products/applications/launcher.md) manages game installations and sessions inside Library.
   The [Overlay](apps/overlay/README.md) opens its in-game panel in WebView2.
 - **Local Editor.** The [Tauri host](docs/capabilities/creation/editor-source-and-desktop.md#standalone-editor) uses the shared editor
   and owns opening, saving, and recovering local files.

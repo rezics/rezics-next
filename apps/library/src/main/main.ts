@@ -41,6 +41,7 @@ import {
   sessionChannel,
   tasksChannel,
 } from '../shared/desktop';
+import { libraryAppId } from '../shared/identity';
 import { readPackagedMinecraftClientId } from '../shared/minecraft-client';
 import { createLauncherHost } from './host';
 import {
@@ -52,12 +53,12 @@ import { createDesktopRpc } from './rpc';
 import { liveRenderer } from './live-renderer';
 import { desktopSecretStorage } from './secret-storage';
 
-declare const __REZICS_LAUNCHER_DEBUG__: boolean;
-const development = __REZICS_LAUNCHER_DEBUG__ && !app.isPackaged;
+declare const __REZICS_LIBRARY_DEBUG__: boolean;
+const development = __REZICS_LIBRARY_DEBUG__ && !app.isPackaged;
 const source =
-  development && process.env.REZICS_LAUNCHER_VITE ? liveRenderer(process.env.REZICS_LAUNCHER_VITE) : undefined;
-delete process.env.REZICS_LAUNCHER_VITE;
-const hiddenCheck = process.env.REZICS_LAUNCHER_TEST_HEADLESS === '1';
+  development && process.env.REZICS_LIBRARY_VITE ? liveRenderer(process.env.REZICS_LIBRARY_VITE) : undefined;
+delete process.env.REZICS_LIBRARY_VITE;
+const hiddenCheck = process.env.REZICS_LIBRARY_TEST_HEADLESS === '1';
 if (hiddenCheck && (!development || !app.commandLine.getSwitchValue('user-data-dir'))) {
   throw new Error('Desktop checks require a debug build and a disposable profile.');
 }
@@ -65,14 +66,15 @@ if (hiddenCheck && (!development || !app.commandLine.getSwitchValue('user-data-d
 const scheme = 'rezics-launcher';
 const rendererUrl = `${scheme}://app/`;
 const rendererRoot = resolve(import.meta.dirname, 'renderer');
-const iconPath = resolve(import.meta.dirname, process.platform === 'win32' ? 'launcher.ico' : 'launcher.png');
-const trayIconPath = process.platform === 'darwin' ? resolve(import.meta.dirname, 'launcherTemplate.png') : iconPath;
+const iconPath = resolve(import.meta.dirname, process.platform === 'win32' ? 'library.ico' : 'library.png');
+const trayIconPath = process.platform === 'darwin' ? resolve(import.meta.dirname, 'libraryTemplate.png') : iconPath;
 const githubCommitPath = /^\/[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100}\/commit\/[a-f0-9]{40}$/u;
 const runFile = promisify(execFile);
 protocol.registerSchemesAsPrivileged([
   { scheme, privileges: { standard: true, secure: true, supportFetchAPI: !!source } },
 ]);
 app.enableSandbox();
+if (process.platform === 'win32') app.setAppUserModelId(libraryAppId);
 
 const releaseActivations = createReleaseActivationInbox();
 const releaseActivation = releaseActivationArgument(process.argv);
@@ -88,7 +90,7 @@ if (app.requestSingleInstanceLock(releaseActivation && { releaseActivation: rele
     .whenReady()
     .then(start)
     .catch((error: unknown) => {
-      console.error('Could not start REZICS Launcher.', error);
+      console.error('Could not start REZICS Library.', error);
       app.exit(1);
     });
 } else {
@@ -122,7 +124,7 @@ async function start() {
   const dataDir = app.getPath('userData');
   let launcher: BrowserWindow | null = null;
   function refuseTestNetwork(): never {
-    process.env.REZICS_LAUNCHER_TEST_ONLINE_ATTEMPT = '1';
+    process.env.REZICS_LIBRARY_TEST_ONLINE_ATTEMPT = '1';
     throw new Error('The isolated desktop fixture has no network access.');
   }
   const secretStorage = desktopSecretStorage(safeStorage);
@@ -257,11 +259,11 @@ async function start() {
     if (!launcherFrame(event) || typeof name !== 'string' || !Object.hasOwn(handle, name)) {
       return { ok: false, error: 'This request is unavailable from the current window.' };
     }
-    if (closing) return { ok: false, error: 'The Launcher host is closing.' };
+    if (closing) return { ok: false, error: 'The Library host is closing.' };
     if (name === 'startCreativeTool' && quitRequest?.confirmed)
       return { ok: false, error: 'Quit is scheduled. Cancel it before opening a tool.' };
     if ((name === 'launch' || name === 'launchProtectedGame') && quitRequest?.confirmed) {
-      return { ok: false, error: 'Quit is scheduled. Cancel it from the Launcher tray to start another game.' };
+      return { ok: false, error: 'Cancel the scheduled quit in the REZICS Library tray menu to start another game.' };
     }
     try {
       return { ok: true, value: await handle[name as keyof typeof handle](...args) };
@@ -334,14 +336,14 @@ async function start() {
   function updateTray() {
     if (!tray) return;
     const pending = quitRequest?.confirmed;
-    tray.setToolTip(pending ? 'REZICS Launcher · Quit scheduled' : 'REZICS Launcher');
+    tray.setToolTip(pending ? 'REZICS Library · Quit scheduled' : 'REZICS Library');
     tray.setContextMenu(
       Menu.buildFromTemplate([
-        { label: 'Open Launcher', click: show },
+        { label: 'Open REZICS Library', click: show },
         { type: 'separator' },
         pending
           ? { label: 'Cancel scheduled quit', click: cancelQuit }
-          : { label: 'Quit Launcher', click: () => app.quit() },
+          : { label: 'Quit REZICS Library', click: () => app.quit() },
       ]),
     );
   }
@@ -352,11 +354,11 @@ async function start() {
     if (ask) {
       const options: MessageBoxOptions = {
         type: 'question',
-        title: 'Quit REZICS Launcher',
+        title: 'Quit REZICS Library',
         message: 'A game is starting or still running.',
         detail:
-          'Launcher waits for the game and automatic backup. If asked, confirm game closure in Active game before quitting.',
-        buttons: ['Keep Launcher open', 'Quit after game closes'],
+          'REZICS Library waits for the game and automatic backup. If asked, confirm game closure in Active game before quitting.',
+        buttons: ['Keep REZICS Library open', 'Quit after game closes'],
         defaultId: 0,
         cancelId: 0,
         noLink: true,
@@ -386,7 +388,7 @@ async function start() {
     }
     const window = new BrowserWindow({
       show: !hiddenCheck,
-      title: 'REZICS Launcher',
+      title: 'REZICS Library',
       icon: iconPath,
       width: 1120,
       height: 760,

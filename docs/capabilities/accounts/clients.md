@@ -4,7 +4,7 @@
 [Connected apps and security](../../../apps/auth/security.md#security)
 
 An account identifies the actor. A client identifies the application making a request. The website
-and importer use first-party standing consent within their registered ceilings. Each Launcher session
+and importer use first-party standing consent within their registered ceilings. Each REZICS Library session
 requires approval. Third-party clients require explicit, revocable consent. Every resource still needs
 its own [permission](access.md#effective-permission).
 
@@ -96,7 +96,7 @@ unchanged. Each person controls their own sign-in and sharing.
 
 ## Launcher device authorization
 
-The desktop Launcher and headless CLI share the public first-party client `rezics-launcher`. A trusted operator
+REZICS Library and its headless CLI share the public first-party client `rezics-launcher`. A trusted operator
 registers the [Launcher ceiling](../../../packages/auth-contract/src/device.ts) and separately grants the human account
 `gate:device_authorization` directly on Global. The gate starts closed. Auth checks the gate at review, approval,
 redemption, renewal and API use. Normal API scopes, feature gates, grants and resource visibility still apply.

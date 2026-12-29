@@ -48,7 +48,7 @@ export function desktopEnvironment(home: string, origin: string) {
     TMPDIR:
       process.platform !== 'win32' && process.env.REZICS_TEST_TMPDIR ? resolve(process.env.REZICS_TEST_TMPDIR) : home,
     TEMP: home,
-    REZICS_LAUNCHER_TEST_HEADLESS: '1',
+    REZICS_LIBRARY_TEST_HEADLESS: '1',
     REZICS_WEB_URL: origin,
     REZICS_CATALOG_URL: origin,
     REZICS_AUTH_URL: origin,

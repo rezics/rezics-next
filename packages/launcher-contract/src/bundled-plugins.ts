@@ -25,7 +25,7 @@ export const minecraftPlugin = {
     'check-minecraft-java': { input: 'text', argument: 'instance-id', description: 'Check the selected Java runtime.' },
     'minecraft-download-source': {
       input: 'none',
-      description: 'Read the Minecraft download preference for this Launcher profile.',
+      description: 'Read the Minecraft download preference for this Library profile.',
     },
     'set-minecraft-download-source': {
       input: 'text',

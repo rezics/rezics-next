@@ -124,7 +124,7 @@ export function DeviceDialog({
           <DialogDescription>
             {account
               ? 'Local games and Microsoft accounts stay on this computer when you change REZICS accounts.'
-              : 'Approve a named Launcher session in your browser. Choose what Launcher can access. Uploads require separate actions.'}
+              : 'Choose what REZICS Library can access and approve this device in your browser. Uploads are separate.'}
           </DialogDescription>
         </DialogHeader>
         {!online && <p role="status">Offline. Connect to sign in or revoke this device.</p>}
@@ -173,7 +173,7 @@ export function DeviceDialog({
               <NativeDisclosure label="Verify account">
                 <Identifier full value={account.id} label="Account" />
               </NativeDisclosure>
-              <p>{account.remembered ? 'Remembered in protected storage' : 'Only until Launcher quits'}</p>
+              <p>{account.remembered ? 'Remembered in protected storage' : 'Only until REZICS Library quits'}</p>
             </div>
             <ul className="list-inside list-disc">
               {devicePermissions.map(({ label, scopes }) => {
