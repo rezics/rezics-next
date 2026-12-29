@@ -37,7 +37,7 @@ type Job = { attempts: number } & (
 const hour = 3600_000;
 const writerLease = 10 * 60_000;
 const turns = 32;
-const homesPerTurn = PARTITIONS / turns;
+let homesPerTurn: number | undefined;
 const deadline = () => Date.now() + 10_000;
 
 /** Retire first. Repeat from the start after upload, playlist-writer and private byte-cache lifetimes. */
@@ -230,6 +230,7 @@ export async function runVideoWorkPage(
     const jobs: Ref[] = prefix.filter((row) => row.active);
     if (prefix.length && !jobs.length) {
       // A frozen prefix must neither starve other homes nor force an unbounded skip.
+      homesPerTurn ??= PARTITIONS / turns;
       const first_home = (window % turns) * homesPerTurn;
       jobs.push(...(await query<Ref>(db)(dueHomes, { at, first_home, last_home: first_home + homesPerTurn })).rows);
     }

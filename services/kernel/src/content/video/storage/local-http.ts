@@ -1,7 +1,7 @@
 import { LocalVideoStorage } from './local.ts';
 import { parseVideoKey, validLength, VideoObjectConflict } from './port.ts';
 
-const store = new LocalVideoStorage();
+let store: LocalVideoStorage | undefined;
 const failure = (status: number) => new Response(null, { status, headers: { 'cache-control': 'no-store' } });
 
 /** Only the loopback handler can enter here, after checking the development transport token. */
@@ -12,6 +12,7 @@ export async function localVideoRequest(request: Request, key: string): Promise<
     return failure(404);
   }
   try {
+    store ??= new LocalVideoStorage();
     const headers = new Headers({ 'cache-control': 'no-store' });
     if (request.method === 'PUT') {
       const length = Number(request.headers.get('content-length'));
