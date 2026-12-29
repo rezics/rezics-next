@@ -506,9 +506,11 @@ describe('architecture boundaries', () => {
     put(root, 'src/reference/index.ts', 'export type Reference = string;');
     put(root, 'src/exposed/index.ts', 'export type Exposed = number;');
     put(root, 'src/exposed.ts', 'export type Exposed = number;');
-    const base = commit();
+    commit();
     const audit = Bun.spawnSync([process.execPath, join(import.meta.dir, 'architecture.ts')], { cwd: root });
     expect(audit.exitCode, audit.stderr.toString()).toBe(0);
+    put(root, 'README.md', 'Independent publication');
+    const base = commit();
 
     // The new reference wins over the index. Removing exposed.ts selects the
     // other index. Only the ownership change closes the return direction.
@@ -530,8 +532,23 @@ describe('architecture boundaries', () => {
     expect(compare(tip, [modules]).cycles).toBeUndefined();
 
     put(root, 'src/callback.ts', "export type { Exposed } from './exposed';");
+    // The earlier publication already introduced both directions. One has
+    // no exception at all. Neither may be attributed to this unrelated file.
+    const other = 'src/other.ts';
+    put(root, other, 'export const other = 1;');
+    const later = commit();
+    const again = (limit: number) => reviewPublishedImports(root, next, [other], tip, later, process.env, limit);
+    expect(again(1024).cycles).toEqual({ active: 2, retired: 0, notices: [] });
+    expect(again(2).cycles).toBeUndefined();
+    rmSync(join(root, 'src/reference.ts'));
+    const repaired = commit();
+    const removed = reviewPublishedImports(root, next, [], later, repaired, process.env, 1024, ['src/reference.ts']);
+    expect(removed.cycles).toEqual({ active: 0, retired: 2, notices: [] });
     put(root, 'tsconfig.base.json', '{}');
-    expect(compare(commit()).cycles).toBeUndefined();
+    const config = commit();
+    expect(reviewPublishedImports(root, next, [], repaired, config, process.env).cycles).toBeUndefined();
+    put(root, 'README.md', 'Later publication');
+    expect(reviewPublishedImports(root, next, [], config, commit(), process.env).cycles).toBeUndefined();
     expect(compare().cycles?.active).toBe(2);
     put(root, '.temp/architecture/graph.json.cycles', 'partial');
     expect(compare().cycles).toBeUndefined();

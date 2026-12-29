@@ -102,21 +102,32 @@ A successful full audit can retain one local cycle comparison base in
 The same applies when `--changed <base>` runs a full clean audit of the candidate. A changed-file
 refresh, an unchanged-input shortcut or baseline pruning cannot create this evidence.
 
-Closeout can use that exact previous tip when it reviews imports. For a longer interval or a publication
-outside that review, use `bun scripts/architecture.ts --imports <audited-sha> <tip-sha>` in the checkout
-that retained the audit. Both commands leave the evidence intact. They compare the two endpoints.
-They cannot tell which intermediate commit introduced a cycle.
+For an already approved remote audit, declare `--returns .temp/architecture/graph.json.cycles` on the
+[stack run](../../scripts/docs/checks.md#route-a-stack-or-walk). Pass `bun` as a separate command argument
+for the [Git snapshot](../../scripts/docs/transport.md#bind-the-git-snapshot). The runner clears declared
+outputs first. Use a fresh destination in the launching checkout. Verify the successful audit, expected
+commit, [return digest and settlement](../../scripts/docs/results.md#bounded-returned-artifacts).
+For closeout from another checkout, copy the verified bytes to a temporary sibling in the primary
+checkout and rename into an empty destination without overwriting an existing audit.
+
+When closeout reviews imports, it reconstructs the previous published tip from the audited commit.
+An intervening documentation edit can reuse the audited cycle keys. When production files, owners or
+exceptions changed, it computes the predecessor’s keys before comparing them with the new tip. This keeps
+an earlier regression out of a later publication’s findings. For a different interval or a publication
+outside that review, use `bun scripts/architecture.ts --imports <base-sha> <tip-sha>`. Both comparisons
+leave the audit intact and cover only their endpoints.
 
 The comparison checks the Git delta against the saved production files. It resolves every saved import
 again, including unchanged callers of added or deleted files. It reports new and restored cycle edges and
 cycles that lost their exception. File cycles use value imports. Module cycles also use type imports and
 the owners at each revision. The notices are advisory and do not change the direct review's exit status.
 
-Reuse requires a matching toolchain, resolver, roots, intact cache and a descendant tip. It covers at most
-1,024 production changes. The saved graph projection and changed import records each have an 8 MiB limit.
-The graph computation has five seconds. On a miss, the direct review can still find same-module
-value cycles through its bounded walk. Use `--changed <base>` at the intended candidate for a complete
-boundary comparison.
+Reuse requires matching tools, resolver, roots, intact cache and ancestry from audit through base to tip.
+Both intervals share 1,024 production changes, 8 MiB of changed import records and five seconds for cycle
+comparison. The saved graph projection is capped at 8 MiB. Earlier source changes must fit one additional
+Git read of up to 128 code files, 128 KiB per file and 8 MiB total. On a miss, the direct review can
+still find same-module value cycles through its bounded walk. Use `--changed <base>` at the intended
+candidate for a complete boundary comparison.
 
 ## Parser and runtime
 

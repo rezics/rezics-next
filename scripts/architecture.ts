@@ -1845,6 +1845,7 @@ type PublishedImportInputs = {
 };
 
 const cycleFileLimit = 128;
+const cycleSourceLimit = 128 * 1024;
 
 function runtimeSource(file: string, generated: ReadonlySet<string>) {
   return CODE_EXTENSIONS.has(extname(file)) && !/\.d\.[cm]?ts$/.test(file) && !generated.has(file);
@@ -1967,21 +1968,29 @@ function projectedCycles(
   root: string,
   env: NodeJS.ProcessEnv,
   revision: string,
-  manifest: ArchitectureManifest,
+  expected: ArchitectureManifest,
   proof: CycleProjection,
-  original?: { graph: ArchitectureGraph; tracked: Set<string> },
+  {
+    deadline = performance.now() + 5000,
+    predecessor = false,
+    original,
+  }: {
+    deadline?: number;
+    predecessor?: boolean;
+    original?: { graph: ArchitectureGraph; tracked: Set<string> };
+  },
 ) {
-  const deadline = performance.now() + 5000;
-  const inputs = architectureEnvironmentPaths(manifest);
+  const inputs = architectureEnvironmentPaths(expected);
   const names = [MANIFEST_PATH, BASELINE_PATH, ...inputs].map((path) => revision + ':' + path);
   const blobs = publicationBlobs(root, env, names);
+  const manifest: ArchitectureManifest = JSON.parse(blobs.get(names[0]!)!);
   const baseline: BoundaryBaseline = JSON.parse(blobs.get(names[1]!)!);
   if (original && [...original.tracked].some((path) => !blobs.has(revision + ':' + path)))
     throw new Error('Missing tracked resolver input.');
   if (
     validateManifest(manifest).length ||
     validateBaseline(baseline).length ||
-    canonical(manifest) !== canonical(JSON.parse(blobs.get(names[0]!)!)) ||
+    (!predecessor && canonical(manifest) !== canonical(expected)) ||
     proof.roots !== sha256(canonical(manifest.sourceRoots))
   )
     throw new Error('Changed cycle inputs.');
@@ -2037,7 +2046,7 @@ function projectedCycles(
     },
   );
   if (performance.now() > deadline) throw new Error('Cycle projection budget exhausted.');
-  return { cycles, baseline };
+  return { cycles, baseline, manifest };
 }
 
 function retainCycleProjection(
@@ -2081,7 +2090,7 @@ function retainCycleProjection(
     active: [],
     unused: [...result.unusedBaseline],
   };
-  const original = projectedCycles(root, env, base, manifest, proof, { graph, tracked });
+  const original = projectedCycles(root, env, base, manifest, proof, { original: { graph, tracked } });
   if (canonical(baseline) !== canonical(original.baseline)) return;
   proof.active = [...original.cycles.keys()];
   const reviewed = baselineKeys(baseline);
@@ -2101,25 +2110,23 @@ function retainCycleProjection(
   }
 }
 
-function readCycleProjection(root: string, base: string) {
+function readCycleProjection(root: string) {
   const file = cachePath(root) + '.cycles';
   const stat = lstatSync(file, { throwIfNoEntry: false });
   if (!stat) return;
   if (!stat.isFile() || stat.size > publicationByteLimit) throw new Error('Invalid cycle projection.');
-  // Later publications normally have a different predecessor. Read only
-  // the commit and digest on a miss. Keep the same descriptor on a hit.
   const fd = openSync(file, 'r');
   try {
-    const header = Buffer.alloc(40 + 1 + 64 + 1);
-    if (readSync(fd, header, 0, header.length, 0) !== header.length) throw new Error('Incomplete cycle header.');
-    if (header.toString('utf8', 0, 40) !== base) return;
-    const size = fstatSync(fd).size - header.length;
-    if (size <= 0 || size + header.length > publicationByteLimit) throw new Error('Invalid cycle length.');
-    const body = Buffer.alloc(size);
-    if (readSync(fd, body, 0, size, header.length) !== size || header.toString() !== base + ' ' + sha256(body) + '\n')
-      throw new Error('Incomplete cycle projection.');
+    const size = fstatSync(fd).size;
+    const offset = 40 + 1 + 64 + 1;
+    if (size <= offset || size > publicationByteLimit) throw new Error('Invalid cycle length.');
+    const bytes = Buffer.alloc(size);
+    if (readSync(fd, bytes, 0, size, 0) !== size) throw new Error('Incomplete cycle projection.');
+    const body = bytes.subarray(offset);
+    const header = bytes.toString('utf8', 0, offset);
+    if (header.slice(41) !== sha256(body) + '\n') throw new Error('Invalid cycle projection digest.');
     const proof: CycleProjection = JSON.parse(body.toString());
-    if (proof.base !== base) throw new Error('Wrong cycle base.');
+    if (header.slice(0, 41) !== proof.base + ' ') throw new Error('Wrong cycle base.');
     return proof;
   } finally {
     closeSync(fd);
@@ -2130,66 +2137,119 @@ function comparePublishedCycles(
   root: string,
   env: NodeJS.ProcessEnv,
   proof: CycleProjection,
+  base: string,
   tip: string,
   manifest: ArchitectureManifest,
   edited: Map<string, CycleSource>,
   maxFiles: number,
+  remaining: number,
 ) {
-  const { base } = proof;
-  if (![base, tip].every((id) => /^[a-f0-9]{40}$/.test(id))) throw new Error('Unpinned cycle comparison.');
-  const git = (...args: string[]) => cycleGit(root, env, ...args);
-  if (proof.tree !== git('rev-parse', '--verify', base + '^{tree}').trim()) throw new Error('Wrong cycle tree.');
-  git('merge-base', '--is-ancestor', base, tip);
-  // Closeout supplies only code changes and selected metadata. Prove the whole
-  // delta independently, including all production data targets and file modes.
-  const fields = git(
-    'diff',
-    '--raw',
-    '--no-abbrev',
-    '--no-ext-diff',
-    '--no-textconv',
-    '--no-renames',
-    '-z',
-    base,
-    tip,
-    '--',
-  ).split('\0');
-  if (fields.pop() !== '' || fields.length % 2) throw new Error('Incomplete cycle delta.');
+  const deadline = performance.now() + 5000;
+  function checkTime() {
+    if (performance.now() > deadline) throw new Error('Cycle comparison budget exhausted.');
+  }
+  if (![proof.base, base, tip].every((id) => /^[a-f0-9]{40}$/.test(id))) throw new Error('Unpinned cycle comparison.');
+  const git = (...args: string[]) => {
+    checkTime();
+    return cycleGit(root, env, ...args);
+  };
+  if (proof.tree !== git('rev-parse', '--verify', proof.base + '^{tree}').trim()) throw new Error('Wrong cycle tree.');
+  if (proof.roots !== sha256(canonical(manifest.sourceRoots))) throw new Error('Changed cycle roots.');
   const config = architectureEnvironmentPaths(manifest);
   let count = 0;
-  for (let i = 0; i < fields.length; i += 2) {
-    const path = fields[i + 1]!;
-    if (
-      config.has(path) ||
-      path === 'bun.lock' ||
-      path === 'package.json' ||
-      resolverFiles.some((name) => path === 'scripts/' + name)
-    )
-      throw new Error('Cycle checker inputs changed.');
-    if (!isProductionPath(path, manifest)) continue;
-    const header = /^:(000000|100644|100755) (000000|100644|100755) ([0-9a-f]{40}) ([0-9a-f]{40}) ([ADM])$/.exec(
-      fields[i]!,
-    );
-    const old = proof.sources[path];
-    if (++count > Math.min(maxFiles, 1024) || !header || (header[5] === 'A' ? !!old : old?.[0] !== header[3]))
-      throw new Error('Incomplete production path delta.');
-    if (header[5] === 'D') delete proof.sources[path];
-    else {
-      const next: CycleSource | undefined = CODE_EXTENSIONS.has(extname(path)) ? edited.get(path) : [header[4]!, []];
-      if (!next || next[0] !== header[4]) throw new Error('Missing changed cycle source.');
-      proof.sources[path] = next;
+  // Mutate only this private decoded copy. Closeout supplies a filtered list,
+  // so both legs require their own complete raw delta, including data targets.
+  function advance(from: string, to: string, parsed?: Map<string, CycleSource>) {
+    git('merge-base', '--is-ancestor', from, to);
+    const fields = git(
+      'diff',
+      '--raw',
+      '--no-abbrev',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--no-renames',
+      '-z',
+      from,
+      to,
+      '--',
+    ).split('\0');
+    if (fields.pop() !== '' || fields.length % 2) throw new Error('Incomplete cycle delta.');
+    let changed = false;
+    const pending = new Map<string, string>();
+    for (let i = 0; i < fields.length; i += 2) {
+      checkTime();
+      const path = fields[i + 1]!;
+      if (
+        config.has(path) ||
+        path === 'bun.lock' ||
+        path === 'package.json' ||
+        resolverFiles.some((name) => path === 'scripts/' + name)
+      )
+        throw new Error('Cycle checker inputs changed.');
+      if (path === MANIFEST_PATH || path === BASELINE_PATH) changed = true;
+      if (!isProductionPath(path, manifest)) continue;
+      changed = true;
+      const header = /^:(000000|100644|100755) (000000|100644|100755) ([0-9a-f]{40}) ([0-9a-f]{40}) ([ADM])$/.exec(
+        fields[i]!,
+      );
+      const old = proof.sources[path];
+      if (++count > Math.min(maxFiles, 1024) || !header || (header[5] === 'A' ? !!old : old?.[0] !== header[3]))
+        throw new Error('Incomplete production path delta.');
+      const id = header[4]!;
+      if (header[5] === 'D') delete proof.sources[path];
+      else if (!CODE_EXTENSIONS.has(extname(path))) proof.sources[path] = [id, []];
+      else if (!parsed) pending.set(path, id);
+      else {
+        const next = parsed.get(path);
+        if (!next || next[0] !== id) throw new Error('Missing changed cycle source.');
+        proof.sources[path] = next;
+      }
     }
+    // At most one extra Git batch for the predecessor. Never fetch an omitted
+    // tip source here or retry a partial batch as a smaller review.
+    if (pending.size) {
+      if (pending.size > cycleFileLimit) throw new Error('Large cycle predecessor.');
+      checkTime();
+      const bodies = publicationBlobs(root, env, [...pending.values()]);
+      for (const [path, id] of pending) {
+        checkTime();
+        const source = bodies.get(id);
+        if (source === undefined || Buffer.byteLength(source) > cycleSourceLimit || gitBlobId(source) !== id)
+          throw new Error('Unavailable predecessor source.');
+        const result = collectImports(source, path);
+        if (result.errors.length) throw new Error('Incomplete predecessor imports.');
+        const record = compactSource(id, result.imports);
+        remaining -= Buffer.byteLength(canonical(record));
+        if (remaining < 0) throw new Error('Large cycle delta.');
+        proof.sources[path] = record;
+      }
+    }
+    checkTime();
+    return changed;
   }
-  const { cycles, baseline } = projectedCycles(root, env, tip, manifest, proof);
+
+  const previous =
+    proof.base !== base && advance(proof.base, base)
+      ? projectedCycles(root, env, base, manifest, proof, { deadline, predecessor: true })
+      : undefined;
+  if (!advance(base, tip, edited) && previous) {
+    // The second delta proved both endpoints use these exact inputs.
+    if (canonical(previous.manifest) !== canonical(manifest)) throw new Error('Changed cycle manifest.');
+    checkTime();
+    return { notices: [], active: previous.cycles.size, retired: 0 };
+  }
+  const active = new Set(previous?.cycles.keys() ?? proof.active);
+  const reviewed = previous ? baselineKeys(previous.baseline) : new Set([...proof.active, ...proof.unused]);
+  const { cycles, baseline } = projectedCycles(root, env, tip, manifest, proof, { deadline });
   const retained = baselineKeys(baseline);
-  const active = new Set(proof.active);
-  const unused = new Set(proof.unused);
   const notices: string[] = [];
   for (const [key, label] of cycles) {
-    if (!active.has(key)) notices.push((unused.has(key) ? 'Restored cycle: ' : 'New cycle: ') + label);
-    else if (!retained.has(key)) notices.push('Cycle still present after exception removal: ' + label);
+    if (!active.has(key)) notices.push((reviewed.has(key) ? 'Restored cycle: ' : 'New cycle: ') + label);
+    else if (reviewed.has(key) && !retained.has(key))
+      notices.push('Cycle still present after exception removal: ' + label);
   }
-  return { notices, active: cycles.size, retired: proof.active.filter((key) => !cycles.has(key)).length };
+  checkTime();
+  return { notices, active: cycles.size, retired: [...active].filter((key) => !cycles.has(key)).length };
 }
 
 // Only a newly added value edge can start a notice. Search forward from its
@@ -2248,7 +2308,7 @@ function publishedCycles(
         if (!edges) {
           const text = blobs?.get(tip + ':' + file);
           const size = text === undefined ? 0 : Buffer.byteLength(text);
-          if (text === undefined || size > 128 * 1024 || bytes + size > 2 * 1024 * 1024) {
+          if (text === undefined || size > cycleSourceLimit || bytes + size > 2 * 1024 * 1024) {
             partial = true;
             continue;
           }
@@ -3061,7 +3121,7 @@ export function reviewPublishedImports(
   let projection: CycleProjection | undefined;
   let incompleteCycles = false;
   try {
-    projection = readCycleProjection(root, base);
+    projection = readCycleProjection(root);
   } catch {
     incompleteCycles = true;
   }
@@ -3140,10 +3200,12 @@ export function reviewPublishedImports(
         root,
         { ...env, GIT_NO_LAZY_FETCH: '1' },
         projection,
+        base,
         tip,
         manifest,
         cycleEdits,
         maxFiles,
+        remaining,
       );
       for (const notice of cycles.notices) exceptions.push(notice);
     } catch {
