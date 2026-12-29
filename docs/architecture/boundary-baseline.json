@@ -2047,11 +2047,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-frame.tsx",
-          "edge": "value import \"../catalogue/catalogue-file-profile/entry\" #1 => apps/web/src/features/catalogue/catalogue-file-profile/entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-frame.tsx",
           "edge": "value import \"../catalogue/character-profile-entry\" #1 => apps/web/src/features/catalogue/character-profile-entry.tsx"
         },
         {
