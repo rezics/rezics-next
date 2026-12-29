@@ -1484,7 +1484,8 @@
         "services/kernel/src/search/identity-receiving-native-contract.ts",
         "services/kernel/src/search/identity-receiving-page-work.ts",
         "services/kernel/src/search/identity-search-writer-checkpoint.ts",
-        "services/kernel/src/search/identity-search-writer-page-work.ts"
+        "services/kernel/src/search/identity-search-writer-page-work.ts",
+        "services/kernel/src/search/http/operation-problems.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -2174,7 +2175,8 @@
         "services/kernel/src/tokens/record-window.ts",
         "services/kernel/src/application-data/access.ts",
         "services/kernel/src/work/author-erasure-execution.ts",
-        "services/kernel/src/events/relay-inputs.ts"
+        "services/kernel/src/events/relay-inputs.ts",
+        "services/kernel/src/imports/catalogue-walk.ts"
       ],
       "allowedDependencies": [
         "kernel-inference-provider",
