@@ -28,6 +28,7 @@ type Story = StoryObj<typeof meta>;
 
 const olderFixture = prepareOwnDrafts('older');
 const inventoryFixture = prepareOwnDrafts('inventory');
+const sameMinuteFixture = prepareOwnDrafts('same-minute');
 const emptyFixture = prepareOwnDrafts('empty');
 const recoveryFixture = prepareOwnDrafts('resume-retry');
 const mismatchFixture = prepareOwnDrafts('viewer-mismatch');
@@ -61,6 +62,11 @@ export const Inventory: Story = {
     await expect(studio).toHaveAttribute('href', `/${getLocale()}/studio?postId=${entry.id}`);
     await expect(view.queryByText(ownDraftStoryBody)).not.toBeInTheDocument();
   },
+};
+
+export const SameMinute: Story = {
+  name: 'Same title and save time',
+  render: () => <DraftsPage prepareFixture={sameMinuteFixture} />,
 };
 
 export const RefreshFilteredPage: Story = {

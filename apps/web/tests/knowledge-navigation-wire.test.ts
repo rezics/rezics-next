@@ -177,6 +177,7 @@ test('changing the notebook Subject drops the old cursor and retires its delayed
   );
   await reader.open();
   reader.actions(reader.getSnapshot()).more();
+  expect(reader.getSnapshot().retainedRequest).toEqual({ kind: 'owned' });
   const stale = reader.actions(reader.getSnapshot());
   stale.filter(subjectId);
   expect(reader.getSnapshot().page).toBeUndefined();
@@ -194,6 +195,31 @@ test('changing the notebook Subject drops the old cursor and retires its delayed
     { kind: 'owned' },
   ]);
   reader.retire();
+});
+
+test('returning through the editor and outline reopens the selected filtered directory page once', () => {
+  const returning = new KnowledgeNavigationReturn();
+  const request = { kind: 'owned', subjectId: id(40), cursor: 'filtered-next' } as const;
+  const address = { notebookId, documentId: id(21) };
+  const outline = `/en/knowledge/notebooks/${notebookId}`;
+  returning.openNotebook('viewer', notebookId, request, 'Nov 10', 'The Little Prince');
+  returning.leave(outline);
+  expect(returning.take('viewer', notebookId)).toBeUndefined();
+  returning.save('viewer', address, { request: root, breadcrumbs: [] });
+  returning.leave(`${outline}/documents/${address.documentId}`);
+  returning.returnTo('viewer', address);
+  returning.leave(outline);
+  expect(returning.take('viewer', notebookId)?.documentId).toBe(address.documentId);
+  returning.leave('/en/knowledge', 'notebooks');
+  expect(returning.take('viewer')).toEqual({
+    frontier: { request, breadcrumbs: [] },
+    notebookId,
+    filterText: 'The Little Prince',
+    expired: false,
+  });
+  expect(returning.take('viewer')).toBeUndefined();
+  returning.openNotebook('viewer', notebookId, request, 'Nov 10');
+  expect(returning.take('different viewer')).toBeUndefined();
 });
 
 test('editor returns consume a bounded frontier once; expiry and identity replacement require restart', () => {

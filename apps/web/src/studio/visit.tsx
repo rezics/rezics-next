@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
+import { accountDraftDocument } from './account-port';
 import {
   CreatorCenter,
   CreatorDrafts,
@@ -22,7 +23,6 @@ import {
   hostedBookSources,
   ManuscriptBookTools,
   ManuscriptCreateBook,
-  type StudioDocument,
   type StudioInput,
   type StudioResult,
   type StudioSelection,
@@ -31,7 +31,6 @@ import {
 } from './index';
 import {
   type OwnDraftPageData,
-  isStudioDraft,
   ownDraftBrowserWritingReader,
   ownDraftNativeCommandTransport,
   ownDraftNativeReader,
@@ -153,7 +152,7 @@ export default function StudioVisit({
         mode={section}
       />
     );
-  if (section === 'editor' || section === 'create') return <StudioCanvas>{account}</StudioCanvas>;
+  if (section === 'editor' || section === 'create') return <StudioCanvas discussion>{account}</StudioCanvas>;
   return (
     <CreatorCenter section={section} creatingBook={search.books === 'new'}>
       {section !== 'drafts' ? (
@@ -176,7 +175,9 @@ function StudioCanvas({
   children,
   returnBook,
   manuscript,
+  discussion,
 }: {
+  discussion?: boolean;
   manuscript?: 'book' | 'chapter';
   children: React.ReactNode;
   returnBook?: { catalogueId: string; cursor: string | null };
@@ -200,6 +201,11 @@ function StudioCanvas({
       >
         {m.rw_studio_works()}
       </Link>
+      {discussion && (
+        <Link preload={false} activeOptions={{ exact: true }} className={linkClass} to="/studio" search={{ section: 'drafts' }}>
+          {m.nav_drafts()}
+        </Link>
+      )}
     </nav>
   );
   return (
@@ -382,14 +388,7 @@ function StudioAccountWorkspace({
         locale,
         isCurrent,
       });
-      const documents: StudioDocument[] = page.drafts.map((entry) => ({
-        postId: entry.id,
-        title: entry.title ?? m.own_drafts_no_title({}, { locale }),
-        revisionId: entry.revisionId,
-        updatedAt: entry.savedAt,
-        state: 'draft',
-        openable: isStudioDraft(entry, accountId),
-      }));
+      const documents = page.drafts.map((entry) => accountDraftDocument(entry, accountId, locale));
       let initialSelection: StudioSelection | undefined;
       let resumeIssue: string | null = null;
       if (resumePostId) {

@@ -106,8 +106,10 @@ live editor intact. An unfinished poll and a pending or failed snapshot still re
 A pending or unknown submission locks the original options while preserving access to the exact retry. Only
 the native command can publish.
 
-On `/drafts` name the title as the way to inspect a draft in place. Group the destination, kind and save time
-below. Keep the server order of newest creation first, with ties by post ID. Save time can differ from creation
+On `/drafts` choose a title to inspect the draft in place. Group the destination, kind and save time
+below. The [same comparison](choices.tsx) in Studio distinguishes otherwise identical choices by the
+exact save time and a short Post reference for ties. Select an age to inspect the UTC instant.
+Keep the server order of newest creation first, with ties by post ID. Save time can differ from creation
 time. Register the private list search in the header for an admitted inventory with rows or a retained filter.
 Use the local finder when the shell has no mounted list search. Both match words against titles and destination
 names only on the current account page. Neither reads bodies or browser copies. Queries stay out of storage,

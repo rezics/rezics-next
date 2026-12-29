@@ -99,6 +99,34 @@ export const Populated: Story = {
   },
 };
 
+export const SameTitle: Story = {
+  name: 'Same title, two languages and simultaneous publications (illustrative)',
+  args: {
+    snapshot: {
+      state: 'ready',
+      cursor: null,
+      busy: false,
+      page: {
+        documents: [
+          published(),
+          published({
+            documentId: secondDocumentId,
+            revisionId: secondRevisionId,
+            publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000023',
+          }),
+          published({
+            documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000031',
+            revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000032',
+            publicationId: '0192f3a0-6c1e-7b2a-9d4e-000000000033',
+            language: 'fr',
+          }),
+        ],
+        next: null,
+      },
+    },
+  },
+};
+
 export const Preparing: Story = {
   name: 'Preparing (illustrative)',
   args: {

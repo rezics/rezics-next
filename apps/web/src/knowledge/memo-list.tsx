@@ -1,5 +1,5 @@
 import { Menu } from '@rezics/ui/menu';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
   CalendarDays,
@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../paraglide/messages.js';
 import { DocumentBody } from '../document-body';
@@ -39,20 +40,20 @@ import {
 } from './memo';
 import type { MemoOperations } from './memo-workspace';
 
-export function memoDate(value: string, locale: string) {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+export function memoDate(value: string, locale: string, timeStyle: 'short' | 'long' = 'short') {
+  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle }).format(new Date(value));
 }
 
 export function MemoCaptureTimes({ memo, locale }: { memo: MemoCapture; locale: string }) {
   const { originalCapturedAt, createdAt } = memo;
-  if (!originalCapturedAt) return <time dateTime={createdAt}>{memoDate(createdAt, locale)}</time>;
+  if (!originalCapturedAt) return <time dateTime={createdAt}>{memoDate(createdAt, locale, 'long')}</time>;
   return (
     <>
       <time className="block" dateTime={originalCapturedAt}>
-        {m.notes_original_date({ date: memoDate(originalCapturedAt, locale) })}
+        {m.notes_original_date({ date: memoDate(originalCapturedAt, locale, 'long') })}
       </time>
       <time className="block" dateTime={createdAt}>
-        {m.notes_original_imported({ date: memoDate(createdAt, locale) })}
+        {m.notes_original_imported({ date: memoDate(createdAt, locale, 'long') })}
       </time>
     </>
   );
@@ -394,14 +395,16 @@ export function MemoRows({
     open: select,
     returnFocus: () => heading.current?.focus(),
   });
-  const peers = identityPeers(
-    page?.items ?? [],
-    (item) => ('memoId' in item ? item.memoId : item.revisionId),
-    (item) => [
-      hideExcerpts ? undefined : item.excerpt,
-      formatted('createdAt' in item ? (item.restoreUntil ?? memoCapturedAt(item)) : item.savedAt),
-    ],
-  );
+  const rowsId = useId();
+  const rowKey = (item: MemoSummary | MemoRevision) => ('memoId' in item ? item.memoId : item.revisionId);
+  const excerpt = (item: MemoRevision) => (hideExcerpts ? undefined : item.excerpt.slice(0, 48));
+  const byExcerpt = identityPeers(page?.items ?? [], rowKey, (item) => [excerpt(item)]);
+  const peers = identityPeers(page?.items ?? [], rowKey, (item) => [
+    excerpt(item),
+    'restoreUntil' in item && item.restoreUntil
+      ? memoDate(item.restoreUntil, locale, 'long')
+      : formatted('createdAt' in item ? memoCapturedAt(item) : item.savedAt),
+  ]);
   return (
     <section className="min-w-0" aria-label={title}>
       <div
@@ -587,9 +590,10 @@ export function MemoRows({
           )}
           {picker?.controls(page.items.filter((row): row is MemoSummary => 'memoId' in row))}
           <ul className="divide-y divide-border/80 border-y border-border">
-            {page.items.map((item) => {
+            {page.items.map((item, index) => {
               const saved = 'memoId' in item ? item : undefined;
-              const key = saved?.memoId ?? item.revisionId;
+              const key = rowKey(item);
+              const description = kind === 'trashed' ? `${rowsId}-${index}` : undefined;
               const date = saved ? memoCapturedAt(saved) : item.savedAt;
               const matches = peers.get(key);
               const filterable =
@@ -602,6 +606,18 @@ export function MemoRows({
                 !picker &&
                 saved.tags.length > 0;
               const counts = saved?.checklist;
+              const showAge =
+                kind === 'active' &&
+                timeline &&
+                canRead &&
+                !picker &&
+                !journal &&
+                !week &&
+                !address.filters.from &&
+                !address.filters.until &&
+                saved &&
+                !saved.originalCapturedAt &&
+                !byExcerpt.has(key);
               const stamp = !hideExcerpts && (
                 <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
                   {counts && (
@@ -616,13 +632,17 @@ export function MemoRows({
                         : m.notes_tasks_complete({ total: counts.total })}
                     </span>
                   )}
-                  <time dateTime={date}>
-                    {saved?.originalCapturedAt ? m.notes_original_date({ date: formatted(date) }) : formatted(date)}
-                  </time>
+                  {showAge ? (
+                    <ActivityTime value={date} locale={locale} />
+                  ) : (
+                    <time dateTime={date}>
+                      {saved?.originalCapturedAt ? m.notes_original_date({ date: formatted(date) }) : formatted(date)}
+                    </time>
+                  )}
                 </span>
               );
               const content = (
-                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                <span id={description} className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="min-w-0">
                     <bdi
                       className={counts ? 'line-clamp-2 leading-snug whitespace-pre-line' : 'line-clamp-2 leading-snug'}
@@ -646,7 +666,7 @@ export function MemoRows({
                       {saved?.restoreUntil ? (
                         <>
                           {m.knowledge_lifecycle_window()}{' '}
-                          <time dateTime={saved.restoreUntil}>{formatted(saved.restoreUntil)}</time>
+                          <time dateTime={saved.restoreUntil}>{memoDate(saved.restoreUntil, locale, 'long')}</time>
                         </>
                       ) : (
                         <>
@@ -675,6 +695,7 @@ export function MemoRows({
                         <Button
                           className={knowledgeControl}
                           variant="outline"
+                          aria-describedby={description}
                           disabled={disabled}
                           onClick={() => select(item)}
                         >
