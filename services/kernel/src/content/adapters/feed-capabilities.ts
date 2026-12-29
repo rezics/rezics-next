@@ -5,10 +5,14 @@ import type { KeyRing } from '../../tokens/seal.ts';
 import type { WorkClient } from '../../work/client.ts';
 import type { AccountDiscoverySummary, DiscoveryFeedSearch, DiscoverySearch } from '../../search/index.ts';
 import type { SearchService } from '../../search/service-scope.ts';
-import type { CollectionResourceView, ViewerPersonalActionsReader } from '../../library/adapters/index.ts';
+import type {
+  CollectionResourceView,
+  createFollowActivitySource,
+  ViewerPersonalActionsReader,
+} from '../../library/adapters/index.ts';
 import type { FollowDiscovery, FollowDiscoveryTarget } from '../../library/contract/presentation.ts';
 import type { ReadingPageViewerActionRuntime } from '../reading-page.ts';
-import type { FeedActivityStore, FeedActivityTarget } from '../feed-activity.ts';
+import type { FeedActivityStore } from '../feed-activity.ts';
 import type {
   FeedContentContextComposition,
   FeedContentContextDependencies,
@@ -60,11 +64,7 @@ export type FeedNativeSuppliers = Readonly<{
     ): Promise<ReadonlyMap<string, FeedPublicSummary>>;
   };
   present(row: FeedContinuationSubject): FeedContinuationSubject;
-  checkCurrentFollowSupport(
-    actor: Actor,
-    query: { targets: readonly FeedActivityTarget[] },
-    deadline: number,
-  ): Promise<readonly { target: FeedActivityTarget; status: 'following' | 'not_following' | 'unavailable' }[]>;
+  checkCurrentFollowSupport: ReturnType<typeof createFollowActivitySource>['checkCurrentFollowSupport'];
   readViewerFollows?(
     actor: Actor,
     targets: readonly FollowDiscoveryTarget[],
