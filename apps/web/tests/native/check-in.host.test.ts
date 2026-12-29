@@ -1,7 +1,9 @@
 import { expect } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import type { Page } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import { expect as playwrightExpect } from 'playwright/test';
+import en from '../../messages/en.json';
+import { chooseBrowserSelect } from '../support/browser-select';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack';
 import {
   acceptCatalogueReviewCandidate,
@@ -9,6 +11,7 @@ import {
   catalogueReviewProperty,
   createCatalogueReviewSubject,
   grantCatalogueReviewAuthority,
+  type CatalogueReviewSubject,
 } from './catalogue-review-fixture';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle';
 import { requestNativeCommunity, waitForRealmMembership } from './native-realms-spaces-fixture';
@@ -17,13 +20,13 @@ import { startNativeWebStack, type NativeWebStack } from './stack';
 const lifecycle = new NativeTestLifecycle('signed-in Global and Realm check-in');
 const browserExpect = playwrightExpect.configure({ timeout: 30_000 });
 const globalCheckIn = '/v1/checkIn/global';
-const historyLabel = 'Recent XP activity';
+const historyLabel = en.checkin_history;
 const names = ['Reading club', 'Translation club'] as const;
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 let accountId: string;
 let realms: { realmId: string; name: string }[];
-let globalSubject: { id: string; href: string };
+let globalSubject: CatalogueReviewSubject;
 
 async function createMemberRealm(name: string, owner: 'alice' | 'bob') {
   const created = await requestNativeCommunity(stack, owner, 'POST', '/v1/realms', {
@@ -95,6 +98,109 @@ async function openFromAccountMenu(page: Page, menu: 'desktop' | 'phone') {
   await browserExpect(page.getByRole('heading', { level: 1, name: 'Check-in' })).toBeVisible({ timeout: 60_000 });
 }
 
+function realmPicker(page: Page) {
+  return page.getByRole('combobox', { name: en.checkin_realm_label, exact: true });
+}
+
+async function selectedRealm(page: Page, { realmId, name }: (typeof realms)[number]) {
+  await browserExpect(page).toHaveURL(`${stack.web}/en/check-in?realm=${realmId}`);
+  await browserExpect(realmPicker(page)).toHaveText(name);
+  const panel = page.getByRole('region', { name, exact: true });
+  await browserExpect(panel.getByRole('link', { name, exact: true })).toHaveAttribute('href', `/en/realms/${realmId}`);
+  return panel;
+}
+
+function catalogueEntry(panel: Locator) {
+  return panel.getByRole('combobox', { name: en.checkin_subject, exact: true });
+}
+
+function claimButton(panel: Locator) {
+  return panel.getByRole('button', { name: en.checkin_claim, exact: true });
+}
+
+async function expectNoClaim(panel: Locator) {
+  await browserExpect(catalogueEntry(panel)).toHaveCount(0);
+  await browserExpect(claimButton(panel)).toHaveCount(0);
+}
+
+async function expectCheckedIn(panel: Locator) {
+  await browserExpect(panel.getByRole('status').filter({ hasText: en.checkin_complete })).toBeVisible();
+  await browserExpect(panel.getByRole('button', { name: en.checkin_action, exact: true })).toHaveCount(0);
+}
+
+async function attendForXp(panel: Locator) {
+  await browserExpect(panel.getByText(en.checkin_task_gate, { exact: true })).toBeVisible();
+  await expectNoClaim(panel);
+  await panel.getByRole('button', { name: en.checkin_action, exact: true }).click();
+  await expectCheckedIn(panel);
+}
+
+async function claimAdoption(panel: Locator, input: string) {
+  const page = panel.page();
+  const field = catalogueEntry(panel);
+  const claim = claimButton(panel);
+  await browserExpect(field).toBeEnabled();
+  await browserExpect(claim).toBeDisabled();
+  const start = (await stack.sampleKernelRequests()).length;
+  await field.fill(input);
+  const option = page
+    .getByRole('listbox', { name: en.checkin_subject, exact: true })
+    .getByRole('option')
+    .filter({ has: page.getByText(globalSubject.label, { exact: true }) });
+  await browserExpect(option).toBeVisible();
+  await browserExpect(claim).toBeDisabled();
+  await option.click();
+  await browserExpect(field).toHaveValue(globalSubject.label);
+  await browserExpect(claim).toBeEnabled();
+
+  // A pasted link or ID must resolve under the signed-in reader before a claim can be sent.
+  await stack.syncKernelRequests();
+  const selection = (await stack.sampleKernelRequests())
+    .slice(start)
+    .filter(
+      ({ fixtureRequest, method, url }) =>
+        !fixtureRequest &&
+        (url.startsWith('/v1/subjects/previews') || (method === 'POST' && url.startsWith('/v1/checkIn/'))),
+    )
+    .map(({ method, url, responseStatus, access }) => [method, url, responseStatus, access?.actorId]);
+  expect(selection).toEqual([['GET', `/v1/subjects/previews?ids=${globalSubject.id}`, 200, accountId]]);
+  await claim.click();
+}
+
+async function expectAwarded(panel: Locator) {
+  await browserExpect(panel.getByText(/Level \d+ · 25 XP/)).toBeVisible();
+  await browserExpect(panel.getByText(en.checkin_task_complete, { exact: true })).toBeVisible();
+  await expectCheckedIn(panel);
+  await expectNoClaim(panel);
+}
+
+async function expectAwardHistory(history: Locator) {
+  await browserExpect(history.getByRole('listitem')).toHaveCount(1);
+  await browserExpect(history.getByText(en.checkin_history_award, { exact: true })).toBeVisible();
+  await browserExpect(history.getByText('+25 XP', { exact: true })).toBeVisible();
+  await browserExpect(history.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
+  await browserExpect(history).not.toContainText(globalSubject.id);
+  await browserExpect(history).not.toContainText(globalSubject.label);
+}
+
+async function expectCheckInWrites(after: number, expected: [path: string, status: number][]) {
+  await stack.syncKernelRequests();
+  const requests = (await stack.sampleKernelRequests())
+    .slice(after)
+    .filter(({ fixtureRequest, url }) => !fixtureRequest && url.startsWith('/v1/checkIn/'));
+  const writes = requests.filter(({ method }) => method === 'POST');
+  expect(writes.map(({ url, responseStatus, access }) => [url, responseStatus, access?.actorId])).toEqual(
+    expected.map(([path, status]) => [path, status, accountId]),
+  );
+  // Each command, including a refused claim, settles through a fresh read in the same scope.
+  for (const write of writes) {
+    const readback = requests
+      .slice(requests.indexOf(write) + 1)
+      .find(({ method, url }) => method === 'GET' && url === write.url);
+    expect([readback?.responseStatus, readback?.access?.actorId]).toEqual([200, accountId]);
+  }
+}
+
 async function xpHistoryRequests(after: number) {
   await stack.syncKernelRequests();
   const requests = (await stack.sampleKernelRequests())
@@ -129,64 +235,43 @@ nativeTest(
     await openFromAccountMenu(page, 'desktop');
     const global = page.getByRole('region', { name: 'Global check-in' });
     await browserExpect(global.getByText(/Level \d+ · 0 XP/)).toBeVisible();
-    await global.getByRole('button', { name: 'Check in', exact: true }).click();
-    await browserExpect(global.getByRole('button', { name: 'Checked in', exact: true })).toBeDisabled();
-    await global.getByRole('textbox', { name: 'Subject link or ID' }).fill(new URL(globalSubject.href, stack.web).href);
-    await global.getByRole('button', { name: 'Claim XP', exact: true }).click();
-    await browserExpect(global.getByText(/Level \d+ · 25 XP/)).toBeVisible();
-    await browserExpect(global.getByText('XP claimed for today', { exact: true })).toBeVisible();
+    await attendForXp(global);
+    await claimAdoption(global, new URL(globalSubject.href, stack.web).href);
+    await expectAwarded(global);
     expect(await xpHistoryRequests(firstRequests)).toEqual([]);
     await global.getByRole('button', { name: historyLabel }).click();
     const globalHistory = global.getByRole('region', { name: historyLabel });
-    await browserExpect(globalHistory.getByRole('listitem')).toHaveCount(1);
-    await browserExpect(globalHistory.getByText('XP awarded', { exact: true })).toBeVisible();
-    await browserExpect(globalHistory.getByText('+25 XP', { exact: true })).toBeVisible();
-    await browserExpect(globalHistory.locator('time')).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}$/);
+    await expectAwardHistory(globalHistory);
     expect(await xpHistoryRequests(firstRequests)).toEqual([[`${globalCheckIn}/xp/history`, 200, accountId]]);
 
     await page.setViewportSize({ width: 390, height: 844 });
     await openFromAccountMenu(page, 'phone');
     const [first, second] = realms;
     if (!first || !second) throw new Error('Two independently admitted Realms are required');
-    const picker = page.getByRole('combobox', { name: 'Realm' });
-    await picker.click();
-    await page.getByRole('option', { name: first.name, exact: true }).click();
-    await browserExpect(page).toHaveURL(`${stack.web}/en/check-in?realm=${first.realmId}`);
-    const chosen = page.getByRole('region', { name: first.name, exact: true });
+    await chooseBrowserSelect(realmPicker(page), first.name);
+    const chosen = await selectedRealm(page, first);
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
-    await chosen.getByRole('button', { name: 'Check in', exact: true }).click();
-    await browserExpect(chosen.getByRole('button', { name: 'Checked in', exact: true })).toBeDisabled();
-    await chosen.getByRole('textbox', { name: 'Subject link or ID' }).fill(globalSubject.id);
-    await chosen.getByRole('button', { name: 'Claim XP', exact: true }).click();
-    await browserExpect(chosen.getByText('We couldn’t verify an eligible adoption for that subject.')).toBeVisible();
+    await attendForXp(chosen);
+    await claimAdoption(chosen, globalSubject.id);
+    await browserExpect(chosen.getByText(en.checkin_ineligible, { exact: true })).toBeVisible();
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
-    await picker.click();
-    await page.getByRole('option', { name: second.name, exact: true }).click();
-    const other = page.getByRole('region', { name: second.name, exact: true });
+    await browserExpect(catalogueEntry(chosen)).toHaveValue(globalSubject.label);
+    await browserExpect(claimButton(chosen)).toBeEnabled();
+    await chooseBrowserSelect(realmPicker(page), second.name);
+    const other = await selectedRealm(page, second);
     await browserExpect(other.getByRole('button', { name: 'Check in', exact: true })).toBeEnabled();
-    await browserExpect(other.getByRole('textbox', { name: 'Subject link or ID' })).toHaveCount(0);
-    await browserExpect(global.getByRole('button', { name: 'Checked in', exact: true })).toBeDisabled();
-    await browserExpect(global.getByText(/Level \d+ · 25 XP/)).toBeVisible();
+    await browserExpect(other.getByText(en.checkin_task_gate, { exact: true })).toBeVisible();
+    await expectNoClaim(other);
+    await expectAwarded(global);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-    await stack.syncKernelRequests();
-    const writes = (await stack.sampleKernelRequests())
-      .slice(firstRequests)
-      .filter(
-        (request) => request.method === 'POST' && request.url.startsWith('/v1/checkIn') && !request.fixtureRequest,
-      );
     const firstRealmCheckIn = `/v1/checkIn/realms/${first.realmId}`;
-    expect(writes.map((request) => [request.url, request.responseStatus])).toEqual([
+    await expectCheckInWrites(firstRequests, [
       [globalCheckIn, 200],
       [`${globalCheckIn}/xp`, 200],
       [firstRealmCheckIn, 200],
       [`${firstRealmCheckIn}/xp`, 422],
     ]);
-    expect(
-      writes
-        .filter((request) => request.responseStatus === 200)
-        .every((request) => request.access?.actorId === accountId),
-    ).toBe(true);
   },
   lifecycle,
 );
@@ -207,20 +292,21 @@ nativeTest(
     await auth.settlePageApp();
     await page.setViewportSize({ width: 390, height: 844 });
     await openFromAccountMenu(page, 'phone');
-    const picker = page.getByRole('combobox', { name: 'Realm' });
-    await picker.click();
-    await page.getByRole('option', { name: first.name, exact: true }).click();
-    await browserExpect(page).toHaveURL(`${stack.web}/en/check-in?realm=${first.realmId}`);
-    const chosen = page.getByRole('region', { name: first.name, exact: true });
+    await chooseBrowserSelect(realmPicker(page), first.name);
+    const chosen = await selectedRealm(page, first);
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
     const checkIn = chosen.getByRole('button', { name: 'Check in', exact: true });
-    if (await checkIn.count()) await checkIn.click();
-    await browserExpect(chosen.getByRole('button', { name: 'Checked in', exact: true })).toBeDisabled();
+    if (await checkIn.count()) await attendForXp(chosen);
+    else await expectCheckedIn(chosen);
     const claims = (await stack.sampleKernelRequests()).length;
-    await chosen.getByRole('textbox', { name: 'Subject link or ID' }).fill(globalSubject.id);
-    await chosen.getByRole('button', { name: 'Claim XP', exact: true }).click();
-    await browserExpect(chosen.getByText(/Level \d+ · 25 XP/)).toBeVisible();
-    await browserExpect(chosen.getByText('XP claimed for today', { exact: true })).toBeVisible();
+    await claimAdoption(chosen, globalSubject.id);
+    await expectAwarded(chosen);
+
+    const reopened = await page.reload({ waitUntil: 'commit' });
+    expect(reopened?.status()).toBe(200);
+    await selectedRealm(page, first);
+    await expectAwarded(chosen);
+    expect(await xpHistoryRequests(claims)).toEqual([]);
 
     const historyRequests = (await stack.sampleKernelRequests()).length;
     const global = page.getByRole('region', { name: 'Global check-in' });
@@ -230,25 +316,23 @@ nativeTest(
     await browserExpect(
       globalHistory
         .getByText('+25 XP', { exact: true })
-        .or(globalHistory.getByText('No recent XP activity in this scope.')),
+        .or(globalHistory.getByText(en.checkin_history_empty, { exact: true })),
     ).toBeVisible();
     await chosen.getByRole('button', { name: historyLabel }).click();
     const realmHistory = chosen.getByRole('region', { name: historyLabel });
-    await browserExpect(realmHistory.getByRole('listitem')).toHaveCount(1);
-    await browserExpect(realmHistory.getByText('+25 XP', { exact: true })).toBeVisible();
+    await expectAwardHistory(realmHistory);
     await browserExpect(globalControl).toHaveAttribute('aria-expanded', 'false');
     await browserExpect(globalHistory).toHaveCount(0);
     await browserExpect(page.getByRole('region', { name: historyLabel })).toHaveCount(1);
 
-    await picker.click();
-    await page.getByRole('option', { name: second.name, exact: true }).click();
-    const other = page.getByRole('region', { name: second.name, exact: true });
+    await chooseBrowserSelect(realmPicker(page), second.name);
+    const other = await selectedRealm(page, second);
     const otherControl = other.getByRole('button', { name: historyLabel });
     await browserExpect(otherControl).toHaveAttribute('aria-expanded', 'false');
     await browserExpect(page.getByRole('region', { name: historyLabel })).toHaveCount(0);
     await otherControl.click();
     const otherHistory = other.getByRole('region', { name: historyLabel });
-    await browserExpect(otherHistory.getByText('No recent XP activity in this scope.')).toBeVisible();
+    await browserExpect(otherHistory.getByText(en.checkin_history_empty, { exact: true })).toBeVisible();
     await browserExpect(otherHistory.getByRole('listitem')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await xpHistoryRequests(historyRequests)).toEqual([
@@ -257,12 +341,7 @@ nativeTest(
       [`/v1/checkIn/realms/${second.realmId}/xp/history`, 200, accountId],
     ]);
 
-    await stack.syncKernelRequests();
-    const path = `/v1/checkIn/realms/${first.realmId}/xp`;
-    const writes = (await stack.sampleKernelRequests())
-      .slice(claims)
-      .filter((request) => request.method === 'POST' && request.url === path && !request.fixtureRequest);
-    expect(writes.map((request) => [request.responseStatus, request.access?.actorId])).toEqual([[200, accountId]]);
+    await expectCheckInWrites(claims, [[`/v1/checkIn/realms/${first.realmId}/xp`, 200]]);
   },
   lifecycle,
 );
@@ -341,17 +420,10 @@ nativeTest(
     const destination = `/en/check-in?realm=${target.realmId}`;
     await browserExpect(checkInEntry).toHaveAttribute('href', destination);
     await checkInEntry.click();
-    await browserExpect(page).toHaveURL(new URL(destination, stack.web).href);
-    await browserExpect(page.getByRole('combobox', { name: 'Realm', exact: true })).toHaveValue(target.realmId);
-
-    const realm = page.getByRole('region', { name: target.name, exact: true });
+    const realm = await selectedRealm(page, target);
     const global = page.getByRole('region', { name: 'Global check-in', exact: true });
     const attend = realm.getByRole('button', { name: 'Check in', exact: true });
     await browserExpect(attend).toBeEnabled();
-    await browserExpect(realm.getByRole('link', { name: 'Open Realm' })).toHaveAttribute(
-      'href',
-      `/en/realms/${target.realmId}`,
-    );
     await browserExpect(global.getByText(/Level \d+ · 0 XP/)).toBeVisible();
 
     async function checkInTraffic() {
@@ -367,12 +439,12 @@ nativeTest(
     expect(arrival.filter((request) => request.method === 'POST')).toEqual([]);
 
     await attend.click();
-    await browserExpect(realm.getByRole('button', { name: 'Checked in', exact: true })).toBeDisabled();
+    await expectCheckedIn(realm);
     await browserExpect(global.getByRole('button', { name: 'Check in', exact: true })).toBeEnabled();
-    await browserExpect(realm.getByRole('button', { name: 'Claim XP', exact: true })).toHaveCount(0);
+    await expectNoClaim(realm);
     await browserExpect(realm.getByRole('button', { name: historyLabel, exact: true })).toHaveCount(0);
     await global.getByRole('button', { name: historyLabel, exact: true }).click();
-    await browserExpect(global.getByText('No recent XP activity in this scope.')).toBeVisible();
+    await browserExpect(global.getByText(en.checkin_history_empty, { exact: true })).toBeVisible();
 
     const traffic = await checkInTraffic();
     expect(
