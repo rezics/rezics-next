@@ -1,12 +1,17 @@
 import { expect, test } from 'bun:test';
-import { checkInRealmId, checkInSubjectFromInput } from '../src/features/check-in/address';
+import { checkInSubjectFromInput } from '../src/features/check-in/address';
+import { checkInRealmId, checkInSearch } from '../src/features/check-in/scope-address';
+import { parseSearch } from '../src/router-search';
 
 const origin = 'https://rezics.test';
 const subject = '0351eac8-865a-7cb0-b5c6-001000000001';
 
 test('a Realm hint accepts only one routed UUID', () => {
   const realm = '0351eac8-865a-8cb0-b5c6-001000000001';
-  expect(checkInRealmId(realm.toUpperCase())).toBe(realm);
+  const repeated = parseSearch(`?realm=${realm}&realm=${realm}`);
+  const merged = { ...repeated, ...checkInSearch(repeated) };
+  expect(merged.realm).toBeUndefined();
+  expect(checkInSearch({ realm: realm.toUpperCase() }).realm).toBe(realm);
   for (const input of [undefined, [realm], `/realms/${realm}`, ` ${realm}`, realm.replace('-8cb0-', '-4cb0-')]) {
     expect(checkInRealmId(input)).toBeUndefined();
   }

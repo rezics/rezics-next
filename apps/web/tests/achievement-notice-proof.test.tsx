@@ -1,11 +1,8 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { findByRole, findByText, fireEvent, queryByText, waitFor, within } from '@testing-library/dom';
 import { act } from 'react';
-import type {
-  AchievementNoticeProof,
-  AchievementNoticeProofTarget,
-  AchievementUnlockNotice,
-} from '../src/features/achievements/contracts';
+import type { AchievementNoticeProof, AchievementUnlockNotice } from '../src/features/achievements/contracts';
+import type { AchievementNoticeProofTarget } from '../src/features/achievements/proof-address';
 import type { AchievementReadResult } from '../src/features/achievement-live/transport.server';
 import { parseSearch, stringifySearch } from '../src/router-search';
 import { installPostReadingDom } from './post-reading-dom';
@@ -105,7 +102,9 @@ test('the Inbox link opens the exact earned proof and a replaced account never r
     import('../src/routes/achievements'),
     import('../src/features/achievement-live/projections'),
   ]);
-  const parent = createRootRouteWithContext<{ queryClient: typeof client }>()({});
+  const parent = createRootRouteWithContext<{ queryClient: typeof client }>()({
+    validateSearch: () => ({ parentHint: true }),
+  });
   const inbox = createRoute({ getParentRoute: () => parent, path: '/inbox', component: InboxAchievementNotices });
   Route.update({ id: '/achievements', path: '/achievements', getParentRoute: () => parent } as never);
   const router = createRouter({
@@ -159,6 +158,7 @@ test('the Inbox link opens the exact earned proof and a replaced account never r
     );
     expect(within(contributions).queryByRole('link')).toBeNull();
     expect(host.querySelector('header time')?.getAttribute('datetime')).toBe(notice.earnedAt);
+    expect(router.state.matches.at(-1)?.search).toMatchObject({ parentHint: true });
     expect(readProof.mock.calls[0]?.[0].data).toEqual(target);
     expect(readMemberPage).not.toHaveBeenCalled();
 
