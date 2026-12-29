@@ -448,7 +448,7 @@ function checkRepairOwner(receipt: PublicFilterRepairWriterReceipt, owner: Repai
     changedRepairFence();
 }
 
-function retainedFacetWrite(index: string, receipt: SearchRepairWriterReceipt) {
+function retainedSubjectWrite(index: string, receipt: SearchRepairWriterReceipt) {
   // Ordinary repair reads Source before the enrollment command. Only an
   // indexed document can prove equality across two independent executions.
   if (
@@ -489,9 +489,9 @@ function retainedFacetWrite(index: string, receipt: SearchRepairWriterReceipt) {
   return { observation, execution };
 }
 
-/** The statement consumer keeps its own verified repair and original cut.
+/** Each prepared Subject consumer keeps its own verified repair and original cut.
  * A different settled repair can supply only the current physical winner. */
-export function retainedFacetRepairWriterWinner(
+export function retainedSubjectRepairWriterWinner(
   index: string,
   original: SearchRepairWriterReceipt,
   gate: RepairGate | undefined,
@@ -532,8 +532,8 @@ export function retainedFacetRepairWriterWinner(
   checkRepairGate(next, gate);
   checkRepairWriter(next, writer);
   checkRepairOwner(next, owner);
-  const before = retainedFacetWrite(index, original);
-  const after = retainedFacetWrite(index, next);
+  const before = retainedSubjectWrite(index, original);
+  const after = retainedSubjectWrite(index, next);
   if (after.observation === before.observation || after.execution === before.execution) changedRepairFence();
   return next;
 }

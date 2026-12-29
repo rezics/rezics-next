@@ -1,7 +1,11 @@
 import { digest, publicFilterRegistrationIdentity } from './public-filter-registration.ts';
 import { routeOf } from '../route/route.ts';
 import { FACET_PREPARATION_LIFETIME_MS } from './facet-discovery-native.ts';
-import { isPreparedTypeFacet, isTypeFacetCapture } from './public-filter-capture-dependencies.ts';
+import {
+  hasStatementHitFilter,
+  isPreparedTypeFacet,
+  isTypeFacetCapture,
+} from './public-filter-capture-dependencies.ts';
 import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
 import {
   DISCOVERY_BOOK_RANK_CUT_KEYS,
@@ -64,7 +68,7 @@ import type { Pool, PoolClient, QueryResult, QueryResultRow } from 'pg';
 import { isDeepStrictEqual } from 'node:util';
 import {
   readSearchRepairWinner,
-  retainedFacetRepairWriterWinner,
+  retainedSubjectRepairWriterWinner,
   retainedRepairWriterWinner,
   verifyDiscoveryRepairWinners,
   readPublicFilterRepairPhysicalTarget,
@@ -915,6 +919,14 @@ export async function readPublicFilterRepairSettlement(
       !subjectPublication && q.snapshot.kind === 'prepared' && 'facetPopulation' in initial.definition.capture
         ? initial.definition.capture.facetPopulation
         : undefined;
+    const statementHit =
+      !subjectPublication &&
+      q.snapshot.kind === 'prepared' &&
+      q.snapshot.build === initial.covered.observation &&
+      initial.definition.readDefinition === q.consumer.readDefinition &&
+      /subjects-g[1-9][0-9]*$/.test(q.consumer.physicalTarget) &&
+      hasNativePublicFilterRepair?.(binding) &&
+      hasStatementHitFilter(initial.definition.capture, initial.definition.dependencyKeys);
     const home = partition(q.snapshot.observation);
     const targetLanes = repairLanes(q.consumer.physicalTarget);
     // Initialization plus both observations can be due in the same turn.
@@ -1643,15 +1655,15 @@ export async function readPublicFilterRepairSettlement(
       }
       if (replacing) throw new Failure('identity_pending');
       let receipt = proof;
-      // Independent facet captures may repair the same Subject. Keep each original
+      // Independent hits and facets may repair the same Subject. Keep each original
       // Source proof and verify the later write before reading its exact live version.
       if (
-        (statementFacet || typeFacet) &&
+        (statementFacet || typeFacet || statementHit) &&
         !isDiscoveryRepairWriterReceipt(receipt) &&
         writer &&
         writer.repair_locator !== receipt.locator
       )
-        receipt = retainedFacetRepairWriterWinner(physical_target, receipt, gate, writer, owner);
+        receipt = retainedSubjectRepairWriterWinner(physical_target, receipt, gate, writer, owner);
       if (
         q.snapshot.kind === 'prepared' &&
         !isDiscoveryRepairWriterReceipt(receipt) &&

@@ -11,6 +11,7 @@ import {
 } from './public-filter-budget.ts';
 import { hasExactPublicFilterMeaning, nativePublicFilterMeaning } from './public-filter-meaning.ts';
 import {
+  hasStatementHitFilter,
   isPreparedTypeFacet,
   publicFilterCaptureDependencies,
   validateCatalogueCoverage,
@@ -1165,26 +1166,6 @@ function rankedBookWorkParts(
   );
   const parts = template.split(publicationSlot);
   return parts.length === 2 ? [parts[0]!, parts[1]!] : undefined;
-}
-
-// A property dependency alone can come from overflow or a facet. Only a
-// submitted statement predicate on a Subject hit page qualifies for scheduling.
-function hasStatementHitFilter(plan: PublicCanonicalCaptureInput, keys: readonly PublicFilterDependencyKey[]) {
-  if (
-    'representation' in plan ||
-    'purpose' in plan ||
-    'scope' in plan ||
-    plan.typeFacet ||
-    plan.facetPopulation !== undefined ||
-    plan.pageSize === undefined ||
-    !plan.filterDocument
-  )
-    return false;
-  for (const node of walkFilter(plan.filterDocument)) {
-    if ('statement' in node && keys.some((key) => key.kind === 'property' && key.property === node.statement.property))
-      return true;
-  }
-  return false;
 }
 
 function isTextBookCapture(plan: PublicCanonicalCaptureInput, sort?: 'relevance'): boolean {
