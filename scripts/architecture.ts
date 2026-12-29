@@ -1,6 +1,18 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, readdirSync, lstatSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  fstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  lstatSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path';
 import type { Node, Program } from 'oxc-parser';
 
@@ -161,6 +173,15 @@ function slash(path: string): string {
 
 function sha256(value: string | Uint8Array): string {
   return createHash('sha256').update(value).digest('hex');
+}
+
+// This optional projection supports Git's SHA-1 object format only. Its integrity
+// check, like the normal architecture graph, uses SHA-256.
+function gitBlobId(value: Uint8Array | string) {
+  return createHash('sha1')
+    .update('blob ' + Buffer.byteLength(value) + '\0')
+    .update(value)
+    .digest('hex');
 }
 
 function canonical(value: unknown): string {
@@ -654,6 +675,8 @@ function codeCharacterMap(source: string): Uint8Array {
   return code;
 }
 
+const resolverFiles = ['architecture.ts', 'architecture-map.ts', 'module-values.ts'];
+
 function environmentHash(root: string, manifest: ArchitectureManifest): string {
   const paths = architectureEnvironmentPaths(manifest);
   const values = [...paths].sort().map((path) => {
@@ -664,13 +687,18 @@ function environmentHash(root: string, manifest: ArchitectureManifest): string {
     }
   });
   // An earlier resolver can have missed an edge even when no source file changed.
-  for (const name of ['architecture.ts', 'architecture-map.ts']) {
+  values.push(['runtime', Bun.version, Bun.revision, process.platform, process.arch]);
+  for (const name of resolverFiles) {
     values.push([name, sha256(readFileSync(new URL(name, import.meta.url)))]);
   }
   return sha256(canonical(values));
 }
 
-export function buildGraph(rootInput: string, manifest: ArchitectureManifest): ArchitectureGraph {
+export function buildGraph(
+  rootInput: string,
+  manifest: ArchitectureManifest,
+  blobs?: Map<string, string>,
+): ArchitectureGraph {
   const root = resolve(rootInput);
   pathMappingsCache.clear();
   jsonCache.clear();
@@ -683,6 +711,8 @@ export function buildGraph(rootInput: string, manifest: ArchitectureManifest): A
   for (const file of files) {
     const source = readFileSync(join(root, file));
     hashes[file] = sha256(source);
+    // Bind the bytes already read by this audit, including data assets, without another checkout pass.
+    if (blobs) blobs.set(file, gitBlobId(source));
     const parsed = collectImports(source.toString('utf8'), file);
     parseErrors.push(...parsed.errors);
     imports[file] = parsed.imports.map((edge) => ({
@@ -1286,7 +1316,9 @@ export function validateBaseline(baseline: BoundaryBaseline): string[] {
   return errors;
 }
 
-function stableEdge(edge: ImportEdge, target: string): string {
+type CycleImport = Pick<ImportEdge, 'kind' | 'specifier' | 'ordinal'>;
+
+function stableEdge(edge: CycleImport, target: string): string {
   return `${edge.kind} import ${JSON.stringify(edge.specifier)} #${edge.ordinal} => ${target}`;
 }
 
@@ -1386,10 +1418,10 @@ function forbiddenEffectImport(specifier: string, target: string | undefined): b
   );
 }
 
-interface LocatedEdge {
+interface LocatedEdge<T = ImportEdge> {
   source: string;
   sourceModule: ArchitectureModule;
-  edge: ImportEdge;
+  edge: T;
   target: string;
   targetModule: ArchitectureModule;
 }
@@ -1430,6 +1462,32 @@ function componentLabels(nodes: string[], edges: Array<[string, string]>): Map<s
   };
   for (const node of nodes) if (!indices.has(node)) visit(node);
   return components;
+}
+
+function reportCycles(
+  files: string[],
+  modules: string[],
+  locatedEdges: LocatedEdge<CycleImport>[],
+  add: (owner: string, rule: string, file: string, edge: string) => void,
+): void {
+  const sourceFiles = files.filter((file) => CODE_EXTENSIONS.has(extname(file)));
+  const valueFileEdges: Array<[string, string]> = [];
+  for (const located of locatedEdges) {
+    if (located.edge.kind === 'value') valueFileEdges.push([located.source, located.target]);
+  }
+  const fileLabels = componentLabels(sourceFiles, valueFileEdges);
+  const moduleEdges: Array<[string, string]> = locatedEdges
+    .filter(({ sourceModule, targetModule }) => sourceModule.id !== targetModule.id)
+    .map(({ sourceModule, targetModule }) => [sourceModule.id, targetModule.id]);
+  const moduleLabels = componentLabels(modules, moduleEdges);
+  for (const { source, sourceModule, edge, target } of locatedEdges) {
+    if (edge.kind === 'value' && fileLabels.has(source) && fileLabels.get(source) === fileLabels.get(target))
+      add(sourceModule.id, 'rule 3', source, stableEdge(edge, `${target} (value-import cycle)`));
+  }
+  for (const [source, target] of moduleEdges) {
+    if (moduleLabels.get(source) === moduleLabels.get(target))
+      add(source, 'rule 3', `<module:${source}>`, `${source} => ${target} (module dependency cycle)`);
+  }
 }
 
 function baselineKeys(baseline: BoundaryBaseline): Set<string> {
@@ -1597,24 +1655,7 @@ export function auditArchitecture(
     }
   }
 
-  const sourceFiles = files.filter((file) => CODE_EXTENSIONS.has(extname(file)));
-  const valueFileEdges: Array<[string, string]> = [];
-  for (const located of locatedEdges) {
-    if (located.edge.kind === 'value') valueFileEdges.push([located.source, located.target]);
-  }
-  const fileLabels = componentLabels(sourceFiles, valueFileEdges);
-  const moduleEdges: Array<[string, string]> = locatedEdges
-    .filter(({ sourceModule, targetModule }) => sourceModule.id !== targetModule.id)
-    .map(({ sourceModule, targetModule }) => [sourceModule.id, targetModule.id]);
-  const moduleLabels = componentLabels([...modules.keys()], moduleEdges);
-  for (const { source, sourceModule, edge, target } of locatedEdges) {
-    if (edge.kind === 'value' && fileLabels.has(source) && fileLabels.get(source) === fileLabels.get(target))
-      add(sourceModule.id, 'rule 3', source, stableEdge(edge, `${target} (value-import cycle)`));
-  }
-  for (const [source, target] of moduleEdges) {
-    if (moduleLabels.get(source) === moduleLabels.get(target))
-      add(source, 'rule 3', `<module:${source}>`, `${source} => ${target} (module dependency cycle)`);
-  }
+  reportCycles(files, [...modules.keys()], locatedEdges, add);
 
   // At this point only input, parser, owner and baseline validation have contributed errors.
   const complete = errors.length === 0;
@@ -1670,7 +1711,7 @@ function gitBaseText(root: string, base: string, path: string): string | undefin
 }
 
 function architectureEnvironmentPaths(manifest: ArchitectureManifest): Set<string> {
-  const paths = new Set<string>(['tsconfig.base.json']);
+  const paths = new Set<string>(['tsconfig.base.json', 'tsconfig.json']);
   for (const sourceRoot of manifest.sourceRoots) {
     const workspace = workspaceForPath(sourceRoot.path);
     if (workspace) {
@@ -1800,6 +1841,7 @@ type PublishedImportInputs = {
   limit: number;
   generated: ReadonlySet<string>;
   exceptions: string[];
+  compared: boolean;
 };
 
 const cycleFileLimit = 128;
@@ -1886,6 +1928,268 @@ function nativePackageAdvice(
       );
   }
   return [...missing.values()];
+}
+
+// A working-tree graph can be dirty or refreshed by a partial check. Only a
+// successful owner audit of the exact Git inputs may leave a publication proof.
+type CycleSource = [blob: string, imports: [string, ImportEdge['kind'], number][]];
+type CycleProjection = {
+  base: string;
+  tree: string;
+  roots: string;
+  environment: string;
+  sources: Record<string, CycleSource>;
+  active: string[];
+  unused: string[];
+};
+
+function compactSource(blob: string, imports: ImportEdge[]): CycleSource {
+  return [blob, imports.map(({ specifier, kind, ordinal }) => [specifier, kind, ordinal])];
+}
+
+function cycleGit(root: string, env: NodeJS.ProcessEnv, ...args: string[]) {
+  const result = spawnSync('git', ['--no-replace-objects', ...args], {
+    cwd: root,
+    env,
+    encoding: 'utf8',
+    maxBuffer: publicationByteLimit,
+    timeout: 2500,
+  });
+  if (result.error || result.status !== 0 || result.stdout.includes('\ufffd'))
+    throw new Error('Incomplete cycle inputs.');
+  return result.stdout;
+}
+
+// Resolve the saved specifiers, including previously unresolved imports. Adding
+// or deleting a file can redirect an unchanged caller. A module move can change
+// both ends of a type-only edge without changing either source.
+function projectedCycles(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  revision: string,
+  manifest: ArchitectureManifest,
+  proof: CycleProjection,
+  original?: { graph: ArchitectureGraph; tracked: Set<string> },
+) {
+  const deadline = performance.now() + 5000;
+  const inputs = architectureEnvironmentPaths(manifest);
+  const names = [MANIFEST_PATH, BASELINE_PATH, ...inputs].map((path) => revision + ':' + path);
+  const blobs = publicationBlobs(root, env, names);
+  const baseline: BoundaryBaseline = JSON.parse(blobs.get(names[1]!)!);
+  if (original && [...original.tracked].some((path) => !blobs.has(revision + ':' + path)))
+    throw new Error('Missing tracked resolver input.');
+  if (
+    validateManifest(manifest).length ||
+    validateBaseline(baseline).length ||
+    canonical(manifest) !== canonical(JSON.parse(blobs.get(names[0]!)!)) ||
+    proof.roots !== sha256(canonical(manifest.sourceRoots))
+  )
+    throw new Error('Changed cycle inputs.');
+  const targets = architectureTargets(manifest, Object.keys(proof.sources));
+  const files = [...targets];
+  const owners = new Map<string, ArchitectureModule>();
+  for (const file of files) {
+    if (performance.now() > deadline) throw new Error('Cycle ownership budget exhausted.');
+    const matches = moduleForFile(file, manifest);
+    if (matches.length !== 1) throw new Error('Ambiguous cycle owner.');
+    owners.set(file, matches[0]!);
+  }
+  let unknownInput = false;
+  const located: LocatedEdge<CycleImport>[] = [];
+  withSnapshot(
+    (absolute) => {
+      const path = slash(relative(root, absolute));
+      // The ordinary resolver treats a missing optional configuration as empty.
+      // A file outside this snapshot is unknown, even when a parser catches the error.
+      if (!inputs.has(path)) unknownInput = true;
+      return blobs.get(revision + ':' + path) ?? null;
+    },
+    () => {
+      if (environmentHash(root, manifest) !== proof.environment) throw new Error('Cycle resolver changed.');
+      const packages = packageRoots(root, manifest);
+      for (const [source, [, imports]] of Object.entries(proof.sources)) {
+        if (performance.now() > deadline) throw new Error('Cycle resolution budget exhausted.');
+        const sourceModule = owners.get(source)!;
+        for (const [index, [specifier, kind, ordinal]] of imports.entries()) {
+          const resolved = resolveSpecifier(root, source, specifier, packages, targets);
+          if (original && canonical(original.graph.imports[source]![index]!.targets) !== canonical(resolved))
+            throw new Error('Audit resolution differs from Git.');
+          for (const target of resolved)
+            located.push({
+              source,
+              sourceModule,
+              edge: { specifier, kind, ordinal },
+              target,
+              targetModule: owners.get(target)!,
+            });
+        }
+      }
+    },
+  );
+  if (unknownInput) throw new Error('Incomplete cycle resolver snapshot.');
+  const cycles = new Map<string, string>();
+  reportCycles(
+    files,
+    manifest.modules.map(({ id }) => id),
+    located,
+    (owner, rule, file, edge) => {
+      cycles.set(owner + '\n' + baselineKey({ rule, file, edge }), file + ': ' + edge + ' [' + owner + ']');
+    },
+  );
+  if (performance.now() > deadline) throw new Error('Cycle projection budget exhausted.');
+  return { cycles, baseline };
+}
+
+function retainCycleProjection(
+  root: string,
+  manifest: ArchitectureManifest,
+  baseline: BoundaryBaseline,
+  graph: ArchitectureGraph,
+  blobs: Map<string, string>,
+  result: AuditResult,
+  head: string,
+) {
+  const env = { ...process.env, GIT_NO_LAZY_FETCH: '1' };
+  const git = (...args: string[]) => cycleGit(root, env, ...args);
+  const [base, tree] = head.split('\n');
+  if (!base || !tree || base.length !== 40) return;
+  const sources: Record<string, CycleSource> = {};
+  const config = architectureEnvironmentPaths(manifest);
+  const tracked = new Set<string>();
+  for (const entry of git('ls-tree', '-rz', tree).split('\0')) {
+    if (!entry) continue;
+    const tab = entry.indexOf('\t');
+    const file = entry.slice(tab + 1);
+    if (config.has(file)) {
+      if (!entry.startsWith('100')) return;
+      tracked.add(file);
+    }
+    const resolver = resolverFiles.find((name) => file === 'scripts/' + name);
+    if (resolver && gitBlobId(readFileSync(new URL(resolver, import.meta.url))) !== entry.slice(tab - 40, tab)) return;
+    if (!isProductionPath(file, manifest)) continue;
+    const blob = blobs.get(file);
+    if (!blob || !/^100(?:644|755) blob /.test(entry) || entry.slice(tab - 40, tab) !== blob) return;
+    sources[file] = compactSource(blob, graph.imports[file]!);
+  }
+  if (Object.keys(sources).length !== blobs.size) return;
+  const proof: CycleProjection = {
+    base,
+    tree,
+    roots: sha256(canonical(manifest.sourceRoots)),
+    environment: graph.environmentHash,
+    sources,
+    active: [],
+    unused: [...result.unusedBaseline],
+  };
+  const original = projectedCycles(root, env, base, manifest, proof, { graph, tracked });
+  if (canonical(baseline) !== canonical(original.baseline)) return;
+  proof.active = [...original.cycles.keys()];
+  const reviewed = baselineKeys(baseline);
+  if (proof.active.some((key) => !reviewed.has(key) || result.unusedBaseline.has(key))) return;
+  const body = canonical(proof);
+  const header = base + ' ' + sha256(body) + '\n';
+  if (Buffer.byteLength(body) + header.length > publicationByteLimit) return;
+  const file = cachePath(root) + '.cycles';
+  const temporary = file + '.' + randomUUID();
+  try {
+    writeFileSync(temporary, header + body, { flag: 'wx', mode: 0o600 });
+    if (git('rev-parse', 'HEAD', 'HEAD^{tree}').trim() !== head) return;
+    renameSync(temporary, file);
+    console.log('Retained cycle comparison base ' + base + '.');
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+function readCycleProjection(root: string, base: string) {
+  const file = cachePath(root) + '.cycles';
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (!stat) return;
+  if (!stat.isFile() || stat.size > publicationByteLimit) throw new Error('Invalid cycle projection.');
+  // Later publications normally have a different predecessor. Read only
+  // the commit and digest on a miss. Keep the same descriptor on a hit.
+  const fd = openSync(file, 'r');
+  try {
+    const header = Buffer.alloc(40 + 1 + 64 + 1);
+    if (readSync(fd, header, 0, header.length, 0) !== header.length) throw new Error('Incomplete cycle header.');
+    if (header.toString('utf8', 0, 40) !== base) return;
+    const size = fstatSync(fd).size - header.length;
+    if (size <= 0 || size + header.length > publicationByteLimit) throw new Error('Invalid cycle length.');
+    const body = Buffer.alloc(size);
+    if (readSync(fd, body, 0, size, header.length) !== size || header.toString() !== base + ' ' + sha256(body) + '\n')
+      throw new Error('Incomplete cycle projection.');
+    const proof: CycleProjection = JSON.parse(body.toString());
+    if (proof.base !== base) throw new Error('Wrong cycle base.');
+    return proof;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function comparePublishedCycles(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  proof: CycleProjection,
+  tip: string,
+  manifest: ArchitectureManifest,
+  edited: Map<string, CycleSource>,
+  maxFiles: number,
+) {
+  const { base } = proof;
+  if (![base, tip].every((id) => /^[a-f0-9]{40}$/.test(id))) throw new Error('Unpinned cycle comparison.');
+  const git = (...args: string[]) => cycleGit(root, env, ...args);
+  if (proof.tree !== git('rev-parse', '--verify', base + '^{tree}').trim()) throw new Error('Wrong cycle tree.');
+  git('merge-base', '--is-ancestor', base, tip);
+  // Closeout supplies only code changes and selected metadata. Prove the whole
+  // delta independently, including all production data targets and file modes.
+  const fields = git(
+    'diff',
+    '--raw',
+    '--no-abbrev',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--no-renames',
+    '-z',
+    base,
+    tip,
+    '--',
+  ).split('\0');
+  if (fields.pop() !== '' || fields.length % 2) throw new Error('Incomplete cycle delta.');
+  const config = architectureEnvironmentPaths(manifest);
+  let count = 0;
+  for (let i = 0; i < fields.length; i += 2) {
+    const path = fields[i + 1]!;
+    if (
+      config.has(path) ||
+      path === 'bun.lock' ||
+      path === 'package.json' ||
+      resolverFiles.some((name) => path === 'scripts/' + name)
+    )
+      throw new Error('Cycle checker inputs changed.');
+    if (!isProductionPath(path, manifest)) continue;
+    const header = /^:(000000|100644|100755) (000000|100644|100755) ([0-9a-f]{40}) ([0-9a-f]{40}) ([ADM])$/.exec(
+      fields[i]!,
+    );
+    const old = proof.sources[path];
+    if (++count > Math.min(maxFiles, 1024) || !header || (header[5] === 'A' ? !!old : old?.[0] !== header[3]))
+      throw new Error('Incomplete production path delta.');
+    if (header[5] === 'D') delete proof.sources[path];
+    else {
+      const next: CycleSource | undefined = CODE_EXTENSIONS.has(extname(path)) ? edited.get(path) : [header[4]!, []];
+      if (!next || next[0] !== header[4]) throw new Error('Missing changed cycle source.');
+      proof.sources[path] = next;
+    }
+  }
+  const { cycles, baseline } = projectedCycles(root, env, tip, manifest, proof);
+  const retained = baselineKeys(baseline);
+  const active = new Set(proof.active);
+  const unused = new Set(proof.unused);
+  const notices: string[] = [];
+  for (const [key, label] of cycles) {
+    if (!active.has(key)) notices.push((unused.has(key) ? 'Restored cycle: ' : 'New cycle: ') + label);
+    else if (!retained.has(key)) notices.push('Cycle still present after exception removal: ' + label);
+  }
+  return { notices, active: cycles.size, retired: proof.active.filter((key) => !cycles.has(key)).length };
 }
 
 // Only a newly added value edge can start a notice. Search forward from its
@@ -2107,7 +2411,7 @@ function directImportReview(
   if (options.published && (starts.length || skippedStarts)) {
     const cycles = publishedCycles(root, manifest, packages, targets, starts, options.published);
     issues.push(...cycles.notices);
-    if (cycles.partial || skippedStarts)
+    if (!options.published.compared && (cycles.partial || skippedStarts))
       options.published.exceptions.push(
         'Incomplete value-import cycle review. Compare with bun scripts/architecture.ts --changed ' +
           options.published.base,
@@ -2752,6 +3056,15 @@ export function reviewPublishedImports(
   if (files.length + deleted.size > maxFiles) throw new Error('Large publication.');
   const additions = new Map<string, ImportEdge[]>();
   const parsed = new Map<string, ImportEdge[]>();
+  const cycleEdits = new Map<string, CycleSource>();
+  let remaining = publicationByteLimit;
+  let projection: CycleProjection | undefined;
+  let incompleteCycles = false;
+  try {
+    projection = readCycleProjection(root, base);
+  } catch {
+    incompleteCycles = true;
+  }
   const kernel = new Map<string, ImportEdge[]>();
   for (const { batch, blobs } of publishedSources(root, env, files, [tip, base])) {
     for (const file of batch) {
@@ -2789,6 +3102,11 @@ export function reviewPublishedImports(
         continue;
       }
       if (parsed.size < cycleFileLimit) parsed.set(file, after.imports);
+      if (projection && !incomplete.has(file) && cycleEdits.size < 1024 && remaining > 0) {
+        const record = compactSource(gitBlobId(source), after.imports);
+        remaining -= Buffer.byteLength(canonical(record));
+        if (remaining >= 0) cycleEdits.set(file, record);
+      }
       if (file.startsWith('services/kernel/src/') && after.imports.length) kernel.set(file, after.imports);
       const existing = new Set(before.imports.map((edge) => stableEdge(edge, '')));
       const added = after.imports.filter((edge) => !existing.has(stableEdge(edge, '')));
@@ -2815,6 +3133,25 @@ export function reviewPublishedImports(
       'Boundary exception review unavailable. Compare the baseline and confirm unused records with the full architecture scan.',
     ];
   }
+  let cycles: ReturnType<typeof comparePublishedCycles> | undefined;
+  if (projection) {
+    try {
+      cycles = comparePublishedCycles(
+        root,
+        { ...env, GIT_NO_LAZY_FETCH: '1' },
+        projection,
+        tip,
+        manifest,
+        cycleEdits,
+        maxFiles,
+      );
+      for (const notice of cycles.notices) exceptions.push(notice);
+    } catch {
+      incompleteCycles = true;
+    }
+  }
+  if (incompleteCycles)
+    exceptions.push('Incomplete cached cycle comparison. Compare with bun scripts/architecture.ts --changed ' + base);
   // Tests, stories and scripts can add a stale named import after its provider
   // moved on another branch. They never contribute production boundary edges.
   const supportBindings = new Map<string, AddedBinding[]>();
@@ -2858,7 +3195,7 @@ export function reviewPublishedImports(
     !withdrawn.size &&
     !formerLeaves.size
   )
-    return { issues: [], outsideRoots: [], initializers: [], exceptions, incomplete: [...incomplete] };
+    return { issues: [], outsideRoots: [], initializers: [], exceptions, incomplete: [...incomplete], cycles };
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
     cwd: root,
     env,
@@ -2938,8 +3275,8 @@ export function reviewPublishedImports(
     }
   }
   if (!additions.size && !kernel.size)
-    return { issues: moved, outsideRoots: [], initializers: [], exceptions, incomplete: [...incomplete] };
-  const inputs = [...architectureEnvironmentPaths(manifest), 'tsconfig.json'];
+    return { issues: moved, outsideRoots: [], initializers: [], exceptions, incomplete: [...incomplete], cycles };
+  const inputs = [...architectureEnvironmentPaths(manifest)];
   const config = publicationBlobs(
     root,
     env,
@@ -2950,7 +3287,16 @@ export function reviewPublishedImports(
     () =>
       directImportReview(root, manifest, additions, tracked, {
         changedKernel: kernel,
-        published: { base, tip, env, parsed, limit: Math.min(maxFiles, cycleFileLimit), generated, exceptions },
+        published: {
+          base,
+          tip,
+          env,
+          parsed,
+          limit: Math.min(maxFiles, cycleFileLimit),
+          generated,
+          exceptions,
+          compared: !!cycles,
+        },
         visibilityChanges,
         preload(paths) {
           for (const { blobs } of publishedSources(root, env, paths, [tip]))
@@ -2958,7 +3304,7 @@ export function reviewPublishedImports(
         },
       }),
   );
-  return { issues: [...moved, ...issues], outsideRoots, initializers, exceptions, incomplete: [...incomplete] };
+  return { issues: [...moved, ...issues], outsideRoots, initializers, exceptions, incomplete: [...incomplete], cycles };
 }
 
 function auditArchitectureBase(
@@ -3214,7 +3560,7 @@ async function main(): Promise<void> {
       const paths: string[] = [];
       const removed: string[] = [];
       for (let i = 0; i + 1 < changes.length; i += 2) (changes[i] === 'D' ? removed : paths).push(changes[i + 1]!);
-      const { issues, outsideRoots, initializers, exceptions, incomplete } = reviewPublishedImports(
+      const { issues, outsideRoots, initializers, exceptions, incomplete, cycles } = reviewPublishedImports(
         root,
         captured,
         paths,
@@ -3224,6 +3570,9 @@ async function main(): Promise<void> {
         Infinity,
         removed,
       );
+      if (cycles)
+        console.log(`Compared cycle keys against ${base}. ${cycles.active} active, ${cycles.retired} retired.`);
+      else console.warn('No complete cycle comparison. Use bun scripts/architecture.ts --changed ' + base);
       for (const issue of issues) console.error('Review ' + issue);
       for (const notice of initializers) console.warn('Review ' + notice);
       for (const path of outsideRoots) console.warn('Check whether this file ships: ' + path);
@@ -3294,12 +3643,17 @@ async function main(): Promise<void> {
   }
 
   let graph: ArchitectureGraph;
+  let head: string | undefined;
+  if (!args.changed.length && !args.updateBaseline) {
+    try {
+      head = cycleGit(root, { ...process.env, GIT_NO_LAZY_FETCH: '1' }, 'rev-parse', 'HEAD', 'HEAD^{tree}').trim();
+    } catch {
+      // The ordinary audit also works outside a Git checkout.
+    }
+  }
+  const blobs = head ? new Map<string, string>() : undefined;
   try {
-    graph = args.changedBase
-      ? buildGraph(root, manifest)
-      : args.changed.length
-        ? changedGraph(root, manifest, args.changed)
-        : buildGraph(root, manifest);
+    graph = args.changed.length ? changedGraph(root, manifest, args.changed) : buildGraph(root, manifest, blobs);
     if (args.changedBase || !args.changed.length) writeGraphCache(root, graph);
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
@@ -3330,6 +3684,13 @@ async function main(): Promise<void> {
       console.error(error instanceof Error ? error.message : String(error));
       process.exitCode = 2;
       return;
+    }
+  }
+  if (head && blobs && audited.complete && !audited.errors.length && !result.errors.length) {
+    try {
+      retainCycleProjection(root, manifest, baseline, graph, blobs, audited, head);
+    } catch {
+      console.warn('Could not retain the optional publication cycle comparison.');
     }
   }
   for (const warning of result.warnings) console.warn(warning);

@@ -478,6 +478,65 @@ describe('architecture boundaries', () => {
     expect(missing.errors.join('\n')).toContain('public entry @fixture/foo has no target');
   });
 
+  test('publication finds a type cycle when both callers are unchanged and their targets move', () => {
+    const { root, commit } = publicationFixture();
+    const modules = 'docs/architecture/modules.json';
+    const contracts = (move: boolean) => {
+      const peer = ['src/reference.ts', 'src/exposed.ts', ...(move ? ['src/callback.ts'] : [])];
+      const shared = { kind: 'core' as const, owner: 'platform', publicEntries: ['./*'], capabilities: [] };
+      return manifest([
+        { ...shared, id: 'reader', paths: ['src/**'], excludes: peer, allowedDependencies: ['peer'] },
+        { ...shared, id: 'peer', paths: peer, allowedDependencies: ['reader'] },
+      ]);
+    };
+    put(root, '.gitignore', '.temp/\n');
+    put(root, modules, JSON.stringify(contracts(false)));
+    const edge = 'peer => reader (module dependency cycle)';
+    const stale = { rule: 'rule 3', file: '<module:peer>', edge };
+    put(
+      root,
+      'docs/architecture/boundary-baseline.json',
+      JSON.stringify({
+        version: 1,
+        modules: { peer: { owner: 'platform', reason: 'pre-boundary code', violations: [stale] } },
+      }),
+    );
+    put(root, 'src/reader.ts', "export type { Reference } from './reference';");
+    put(root, 'src/callback.ts', "export type { Exposed } from './exposed';");
+    put(root, 'src/reference/index.ts', 'export type Reference = string;');
+    put(root, 'src/exposed/index.ts', 'export type Exposed = number;');
+    put(root, 'src/exposed.ts', 'export type Exposed = number;');
+    const base = commit();
+    const audit = Bun.spawnSync([process.execPath, join(import.meta.dir, 'architecture.ts')], { cwd: root });
+    expect(audit.exitCode, audit.stderr.toString()).toBe(0);
+
+    // The new reference wins over the index. Removing exposed.ts selects the
+    // other index. Only the ownership change closes the return direction.
+    const next = contracts(true);
+    put(root, modules, JSON.stringify(next));
+    put(root, 'src/reference.ts', 'export type Reference = string;');
+    rmSync(join(root, 'src/exposed.ts'));
+    const tip = commit();
+    const paths = [modules, 'src/reference.ts'];
+    const compare = (revision = tip, changed = paths) =>
+      reviewPublishedImports(root, next, changed, base, revision, process.env, 1024, ['src/exposed.ts']);
+    put(root, 'src/callback.ts', 'export {};');
+    const review = compare();
+    expect(review.cycles?.active).toBe(2);
+    expect(review.exceptions).toContain('Restored cycle: <module:peer>: ' + edge + ' [peer]');
+    expect(review.exceptions).toContain(
+      'New cycle: <module:reader>: reader => peer (module dependency cycle) [reader]',
+    );
+    expect(compare(tip, [modules]).cycles).toBeUndefined();
+
+    put(root, 'src/callback.ts', "export type { Exposed } from './exposed';");
+    put(root, 'tsconfig.base.json', '{}');
+    expect(compare(commit()).cycles).toBeUndefined();
+    expect(compare().cycles?.active).toBe(2);
+    put(root, '.temp/architecture/graph.json.cycles', 'partial');
+    expect(compare().cycles).toBeUndefined();
+  });
+
   test('publication follows a new runtime edge through unchanged sources to the shortest cycle', () => {
     const { root, commit } = publicationFixture();
     const current = manifest([

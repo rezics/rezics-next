@@ -76,7 +76,7 @@ Changes to the selector alone and dependencies reached through unchanged imports
 
 On each baseline edit, closeout compares the exact module, rule, source and edge at both
 revisions. It reports added exceptions even when an equal number were removed. Detecting
-a restored import under an unchanged exception still needs the captured-base comparison.
+a restored private import under an unchanged exception still needs the captured-base comparison.
 
 Closeout also flags private-entry exceptions still recorded at the published tip after a
 caller, target or import occurrence disappears, or an exact entry becomes available to the caller.
@@ -88,12 +88,35 @@ and deletions. It reads JS/TS sources in groups of at most 128. When a group exc
 it uses Git object sizes to retry smaller groups, keeping both revisions of a file together.
 A single pair over 8 MiB still needs manual review. Closeout prints the first eight issues and a
 command to inspect the full list. An unavailable lookup leaves publication intact. Use the comparison
-with a [captured base](#commands-and-exit-codes) for wider changes such as cycles, changed package
-exports or rules affecting unchanged callers.
+with a [captured base](#commands-and-exit-codes) for changed package exports, uncovered cycles or
+other rules affecting unchanged callers.
 
 For example, the Benchmark worker needs network execution. A page showing provider choices
 needs only an approved projection of the registry. Its report reader needs neither. See the
 [three dependencies](bindings.md#benchmarks) for the concrete entries.
+
+## Reusing a cycle comparison
+
+A successful full audit can retain one local cycle comparison base in
+`.temp/architecture/graph.json.cycles`. Look for `Retained cycle comparison base` and the commit ID.
+The same applies when `--changed <base>` runs a full clean audit of the candidate. A changed-file
+refresh, an unchanged-input shortcut or baseline pruning cannot create this evidence.
+
+Closeout can use that exact previous tip when it reviews imports. For a longer interval or a publication
+outside that review, use `bun scripts/architecture.ts --imports <audited-sha> <tip-sha>` in the checkout
+that retained the audit. Both commands leave the evidence intact. They compare the two endpoints.
+They cannot tell which intermediate commit introduced a cycle.
+
+The comparison checks the Git delta against the saved production files. It resolves every saved import
+again, including unchanged callers of added or deleted files. It reports new and restored cycle edges and
+cycles that lost their exception. File cycles use value imports. Module cycles also use type imports and
+the owners at each revision. The notices are advisory and do not change the direct review's exit status.
+
+Reuse requires a matching toolchain, resolver, roots, intact cache and a descendant tip. It covers at most
+1,024 production changes. The saved graph projection and changed import records each have an 8 MiB limit.
+The graph computation has five seconds. On a miss, the direct review can still find same-module
+value cycles through its bounded walk. Use `--changed <base>` at the intended candidate for a complete
+boundary comparison.
 
 ## Parser and runtime
 
