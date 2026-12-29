@@ -5,7 +5,12 @@ import { readPartitions } from '../partition/partition.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { withReadTransaction } from '../semantic/read.ts';
 import { publicFilterCreationConsumer } from '../semantic/public-filter-creation-consumer.ts';
-import { CommandUnavailableError, requireAccessDeadline, throwAccessUnavailable } from './unavailable.ts';
+import {
+  AccessUnavailableError,
+  CommandUnavailableError,
+  requireAccessDeadline,
+  throwAccessUnavailable,
+} from './unavailable.ts';
 export { publicFilterCreationConsumer } from '../semantic/public-filter-creation-consumer.ts';
 
 export type AccountDiscoveryReductionHead = Readonly<{
@@ -158,15 +163,16 @@ export async function enrollAccountDiscoveryHome(
     throw new RangeError('Enrollment requires a funded compiler-key page');
   const compiler = enrollmentKeys(input.keys);
   const creationConsumer = publicFilterCreationConsumer(input.bootstrap);
-  const { withConnection, discardConnection } = await import('../database/pool.ts');
-  return withRequestDeadline(context.deadline, () =>
-    withConnection(pool, async (client) => {
-      requireAccessDeadline(context.deadline);
-      await client.query('BEGIN');
-      try {
-        await client.query(
-          `SET LOCAL statement_timeout = '${Math.max(1, Math.floor(context.deadline - Date.now()))}ms'`,
-        );
+  const deadline = context.deadline;
+  const { withBoundedCommandConnection } = await import('../database/pool.ts');
+  return withRequestDeadline(deadline, () =>
+    withBoundedCommandConnection(
+      pool,
+      deadline,
+      async (client) => {
+        requireAccessDeadline(deadline);
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(deadline - Date.now()))}ms'`);
         // Materialized dependencies acquire the Core, Account and Source locks in order.
         // The pending read still takes a fresh statement snapshot after those locks are held.
         const owner = (
@@ -206,17 +212,11 @@ export async function enrollAccountDiscoveryHome(
           { epoch: owner.epoch, position: owner.position, revision, claimRevision, sourcePosition },
           compiler,
           creationConsumer,
-          context.deadline,
+          deadline,
         );
-      } catch (error) {
-        try {
-          await client.query('ROLLBACK');
-        } catch (rollbackError) {
-          discardConnection(client, rollbackError as Error);
-        }
-        throw error;
-      }
-    }),
+      },
+      { deadlineError: () => new AccessUnavailableError('deadline') },
+    ),
   );
 }
 
@@ -490,15 +490,16 @@ export async function enrollNewAccountDiscoveryHomes(
   )
     throw new RangeError('Enrollment requires funded complete compiler-key pages');
   const creationConsumer = publicFilterCreationConsumer(input.bootstrap);
-  const { withConnection, discardConnection } = await import('../database/pool.ts');
-  return withRequestDeadline(context.deadline, () =>
-    withConnection(pool, async (client) => {
-      requireAccessDeadline(context.deadline);
-      await client.query('BEGIN');
-      try {
-        await client.query(
-          `SET LOCAL statement_timeout = '${Math.max(1, Math.floor(context.deadline - Date.now()))}ms'`,
-        );
+  const deadline = context.deadline;
+  const { withBoundedCommandConnection } = await import('../database/pool.ts');
+  return withRequestDeadline(deadline, () =>
+    withBoundedCommandConnection(
+      pool,
+      deadline,
+      async (client) => {
+        requireAccessDeadline(deadline);
+        await client.query('BEGIN');
+        await client.query(`SET LOCAL statement_timeout = '${Math.max(1, Math.floor(deadline - Date.now()))}ms'`);
         const offered = partitions.length;
         // Keep the same Core -> Account -> Source lock order as each native
         // writer. Each lock class acquires homes in ascending partition order.
@@ -611,7 +612,7 @@ export async function enrollNewAccountDiscoveryHomes(
               },
               compiler,
               creationConsumer,
-              context.deadline,
+              deadline,
             );
             return { staged };
           }
@@ -677,7 +678,7 @@ export async function enrollNewAccountDiscoveryHomes(
           ],
         );
         if (enrolled.rowCount !== count) throw new CommandUnavailableError('contention', partitions[0]!);
-        requireAccessDeadline(context.deadline);
+        requireAccessDeadline(deadline);
         await client.query('COMMIT');
         return rows.map(({ partition, epoch, account, claim, source, creation, enqueue, receipt }) =>
           Object.freeze({
@@ -693,14 +694,8 @@ export async function enrollNewAccountDiscoveryHomes(
             complete: true,
           }),
         );
-      } catch (error) {
-        try {
-          await client.query('ROLLBACK');
-        } catch (rollbackError) {
-          discardConnection(client, rollbackError as Error);
-        }
-        throw error;
-      }
-    }),
+      },
+      { deadlineError: () => new AccessUnavailableError('deadline') },
+    ),
   );
 }
