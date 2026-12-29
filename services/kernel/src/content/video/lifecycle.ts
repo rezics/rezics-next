@@ -4,7 +4,6 @@ import { query } from './database.ts';
 import type { Submission } from './model.ts';
 import schedule from './schedule.sql';
 import retire from './retire.sql';
-import retireReleases from './retire-releases.sql';
 
 export type JobPhase = 'expire' | 'verify' | 'playlists' | 'purge' | 'sweep' | 'forget';
 export function scheduleVideo(
@@ -25,7 +24,6 @@ export async function retireVideo(
   at: string,
   anonymize = false,
 ) {
-  await query(db)(retireReleases, { id: s.id, at });
   await query(db)(retire, { id: s.id, route: s.route, state, at, anonymize });
 
   await scheduleVideo(db, s, 'purge', at, { retiredAt: at });

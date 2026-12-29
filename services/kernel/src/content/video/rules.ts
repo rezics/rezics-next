@@ -1,4 +1,5 @@
 import {
+  videoLanguageKey,
   VIDEO_MAX_PARTS,
   VIDEO_MAX_PART_BYTES,
   VIDEO_MAX_BYTES,
@@ -11,8 +12,6 @@ import {
 } from '@rezics/definitions/video';
 import { MEDIA, conflict, invalid, missing, route, trackOf, type Submission } from './model.ts';
 import { startVideoVerification, VideoVerificationError } from './verification/index.ts';
-
-const tag = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
 
 export function timestamp(value: string) {
   if (!Number.isFinite(Date.parse(value))) invalid('Invalid video time');
@@ -36,8 +35,8 @@ export function checkDraft(draft: VideoDraft) {
   if (r.endsAt) timestamp(r.endsAt);
   if (r.startsAt && r.endsAt && Date.parse(r.startsAt) >= Date.parse(r.endsAt)) invalid('Empty rights window');
   if (
-    r.languages.some((v) => !tag.test(v) || v.length > 35) ||
-    new Set(r.languages.map((v) => v.toLowerCase())).size !== r.languages.length
+    r.languages.some((v) => !videoLanguageKey(v)) ||
+    new Set(r.languages.map(videoLanguageKey)).size !== r.languages.length
   )
     invalid('Invalid track languages');
   if (
@@ -48,13 +47,14 @@ export function checkDraft(draft: VideoDraft) {
 }
 
 export function checkRights(plan: VideoPlan, rights: VideoRights) {
-  const languages = new Set(rights.languages.map((v) => v.toLowerCase()));
+  const languages = new Set(rights.languages.map(videoLanguageKey));
   for (const track of plan.tracks) {
+    if (track.language !== undefined && !videoLanguageKey(track.language)) invalid('Invalid video track language');
     if (track.kind === 'master' && !rights.retainMaster) invalid('No source retention rights');
     if (
       languages.size &&
       (track.kind === 'audio' || track.kind === 'subtitle' || track.kind === 'muxed' || track.language) &&
-      (!track.language || !languages.has(track.language.toLowerCase()))
+      (!track.language || !languages.has(videoLanguageKey(track.language)))
     )
       invalid('Track outside the cleared languages');
   }
@@ -110,13 +110,17 @@ export function checkTarget(target: VideoTarget) {
   route(subjectId);
   if (timelineId) route(timelineId);
   if (packageRevisionId) route(packageRevisionId);
-  if (target.occurrence && target.use !== 'embed') invalid('Gallery playback requires embed use');
+  if (target.occurrence && target.post) invalid('A video placement has exactly one host');
+  if ((target.occurrence || target.post) && target.use !== 'embed') invalid('A video placement requires embed use');
   if (!timelineId && (packageRevisionId || startMs !== undefined || endMs !== undefined))
     invalid('An exact cut is required');
   if (endMs !== undefined && (startMs === undefined || startMs >= endMs)) invalid('Empty video passage');
 }
 
-export function fitsTarget(s: Submission, target: VideoTarget) {
+export function fitsTarget(
+  s: Pick<Submission, 'id' | 'draft' | 'subject_id' | 'timeline_id' | 'plan'>,
+  target: VideoTarget,
+) {
   const { subjectId, timelineId, packageRevisionId, startMs, endMs } = target.reference;
   return (
     s.subject_id === subjectId &&

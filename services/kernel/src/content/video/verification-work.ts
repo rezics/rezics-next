@@ -106,7 +106,8 @@ export async function playlistBatch(
   storage: VideoStorage,
   s: Submission,
   progress: Playlists,
-): Promise<CommitBatch> {
+  mayWrite: () => Promise<boolean>,
+): Promise<CommitBatch | null> {
   const { verified, next } = progress;
   const track = verified.tracks[next];
   let name: string, content: string;
@@ -128,6 +129,9 @@ export async function playlistBatch(
     content = videoMasterPlaylist(verified);
   }
   const data = new TextEncoder().encode(content);
+  // A slow timing read may have outlived its lease. Admit a fresh, bounded writer
+  // immediately before I/O, then fence the database commit again after the PUT.
+  if (!(await mayWrite())) return null;
   const result = await storage.put(videoKey(s.id, name), data, { mediaType: 'application/vnd.apple.mpegurl' });
   const sha256 = createHash('sha256').update(data).digest('hex');
   if (result.sha256 !== sha256 || result.byteCount !== data.length) throw new VideoObjectConflict();

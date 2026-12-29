@@ -31,7 +31,8 @@ test('guests can discover resolution while private reads and each type of playba
         .all()
         .filter((op) => op.audience === 'public')
         .map((op) => op.operationId),
-    ).toEqual(['video.resolve']);
+    ).toEqual(['video.appearances', 'video.resolve']);
+    expect(catalogue.get('video.summaries')?.exposure).toBe('gate:video_view');
     expect(catalogue.get('video.preview')?.exposure).toBe('gate:video_review');
     expect(catalogue.get('video.begin')?.exposure).toBe('gate:video_view');
     expect(catalogue.get('video.master')?.exposure).toBe('gate:video_master');
@@ -58,6 +59,12 @@ test('a timed gallery selection cannot drop its cut or switch to standalone auth
   const passage = { subjectId, timelineId, startMs: 42_000, endMs: 49_000 };
   const gallery = { reference: passage, context, occurrence: { subjectId: id, statementId: timelineId }, use: 'embed' };
   expect(Value.Check(videoRequests.resolve, gallery)).toBe(true);
+  const post = { threadId: subjectId, postId: id, revisionId: timelineId, nodeId: 'opening' };
+  const citation = { reference: passage, context, post, use: 'embed' };
+  expect(Value.Check(videoRequests.summaries, { targets: [gallery, citation] })).toBe(true);
+  expect(Value.Check(videoRequests.summaries, { targets: Array(9).fill(gallery) })).toBe(false);
+  expect(Value.Check(videoRequests.resolve, { ...gallery, post })).toBe(false);
+  expect(Value.Check(videoRequests.resolve, { ...citation, use: 'watch' })).toBe(false);
   expect(Value.Check(videoRequests.resolve, { ...gallery, reference: { subjectId, startMs: 42_000 } })).toBe(false);
   const begin = { ...gallery, publicationId: id, revision: 2 };
   expect(Value.Check(videoRequests.begin, begin)).toBe(true);
@@ -67,12 +74,16 @@ test('a timed gallery selection cannot drop its cut or switch to standalone auth
 
 test('moderation of a work and replacement of a release cannot rely on the submission revision alone', () => {
   const change = { id, revision: 2 };
-  const hold = { ...change, suspended: true, reason: 'Rights dispute', scope: 'work' };
-  expect(Value.Check(videoRequests.moderate, { ...hold, workRevision: 0 })).toBe(true);
-  expect(Value.Check(videoRequests.moderate, hold)).toBe(false);
-  const release = { ...change, context, digest, featured: true, audience: 'members', realmId: subjectId };
+  const hold = { subjectId, context, suspended: true, reason: 'Rights dispute' };
+  expect(Value.Check(videoRequests.restrict, { ...hold, workRevision: 0 })).toBe(true);
+  expect(Value.Check(videoRequests.restrict, hold)).toBe(false);
+  expect(Value.Check(videoRequests.moderate, { ...hold, ...change })).toBe(false);
+  const release = { ...change, subjectId, context, digest, featured: true, audience: 'members', realmId: subjectId };
   expect(Value.Check(videoRequests.publish, { ...release, replace: { id: timelineId, revision: 1 } })).toBe(true);
   expect(Value.Check(videoRequests.publish, { ...release, replace: { id: timelineId } })).toBe(false);
+  const { realmId: _realm, ...global } = release;
+  expect(Value.Check(videoRequests.publish, { ...global, audience: 'public' })).toBe(true);
+  expect(Value.Check(videoRequests.publish, { ...global, audience: 'public', context: timelineId })).toBe(false);
 });
 
 test('the transport accepts a bounded part without accepting a storage key or a caller-created playlist', () => {

@@ -3,8 +3,8 @@ import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { Type as t, type TSchema } from 'typebox';
 import { problemSchema } from '../../http/problem-schema.ts';
 import { memoizedValue } from '../../memoized.ts';
-import { deliveryRequests, master, playback, resolution } from './delivery-schema.ts';
-import { capabilities, erasure, submission, submissionPage, submissionRequests } from './submission-schema.ts';
+import { appearances, deliveryRequests, master, playback, resolution, summaries } from './delivery-schema.ts';
+import { capabilities, erasure, policy, submission, submissionPage, submissionRequests } from './submission-schema.ts';
 import { transportRequests, transportResponses } from './transport-schema.ts';
 
 export const videoRequests = {
@@ -27,10 +27,14 @@ export const videoResponses = {
   withdraw: submission,
   appeal: submission,
   erase: erasure,
+  policy,
+  restrict: policy,
   moderate: submission,
   ...transportResponses,
   master,
   preview: playback,
+  appearances,
+  summaries,
   resolve: resolution,
   begin: playback,
 } satisfies Record<keyof VideoOperationResponse, TSchema>;

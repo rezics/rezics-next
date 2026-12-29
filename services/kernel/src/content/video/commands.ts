@@ -21,7 +21,7 @@ import {
   videoAuthorization,
   type VideoAuthorityAction,
 } from './authority.ts';
-import { getSubmission, query, read } from './database.ts';
+import { getSubmission, query, read, requireVideoHomes } from './database.ts';
 import { retireVideo, scheduleVideo } from './lifecycle.ts';
 import {
   DAY,
@@ -37,7 +37,7 @@ import {
   type Submission,
   type VideoDependencies,
 } from './model.ts';
-import { isOpen, moderateVideo, publishVideo, releasesFor, withdrawVideo } from './publication.ts';
+import { isOpen, moderateVideo, publishVideo, releasesFor, withdrawVideo, restrictWork } from './publication.ts';
 import { assertOwner, checkDraft, checkPlan, checkRights, requireTransfer, text } from './rules.ts';
 import { confirmVideo, reserveVideo, verifyCompletion } from './transfer.ts';
 import insert from './insert.sql';
@@ -48,6 +48,7 @@ import timeline from './timeline.sql';
 import tails from './tails.sql';
 import seal from './seal.sql';
 import decision from './decision.sql';
+import workDecision from './work-decision.sql';
 import approveCut from './approve-cut.sql';
 import review from './review.sql';
 import appeal from './appeal.sql';
@@ -66,17 +67,49 @@ const actions = {
   publish: 'video:publish',
   withdraw: 'video:publish',
   moderate: 'video:moderate',
+  restrict: 'video:moderate',
 } as const satisfies Record<string, VideoAuthorityAction>;
 type Op = keyof typeof actions;
 export type VideoCommand = { [K in Op]: { op: K; input: VideoOperationRequest[K] } }[Op];
 type Changed = { id: string; revision: number };
-type Existing = Exclude<VideoCommand, { op: 'create' }>;
+type Existing = Exclude<VideoCommand, { op: 'create' | 'restrict' }>;
 
-async function cutId(db: CommandTransaction, draft: VideoDraft, home: number, prior?: Submission) {
+function directorySubject(cmd: VideoCommand) {
+  switch (cmd.op) {
+    case 'publish':
+    case 'withdraw':
+    case 'moderate':
+    case 'restrict':
+      return cmd.input.subjectId;
+  }
+  return undefined;
+}
+async function auditWork(
+  db: CommandTransaction,
+  actor: AccountActor,
+  subject: string,
+  operation: Op,
+  details: object,
+  at: string,
+) {
+  await query(db)(workDecision, {
+    id: newId(route(subject)),
+    subject,
+    actor: actor.accountId,
+    principal: actor.requestedBy,
+    operation,
+    details: jsonObjectParameter(details),
+    at,
+  });
+}
+
+async function cutId(db: CommandTransaction, draft: VideoDraft, packageId: string, prior?: Submission) {
   const requested = draft.timelineId;
   if (prior && prior.subject_id === (draft.subjectId ?? null) && (!requested || requested === prior.timeline_id))
     return prior.timeline_id;
-  if (!requested) return newId(home);
+  if (!requested) return newId(route(packageId));
+  if (!draft.subjectId) invalid();
+  await requireVideoHomes(db, packageId, requested);
   const row = (await query<{ subject_id: string }>(db)(timeline, { timeline: requested })).rows[0];
   if (!row || !draft.subjectId || row.subject_id !== draft.subjectId) missing();
   return requested;
@@ -96,7 +129,7 @@ async function createVideo(db: CommandTransaction, actor: AccountActor, draft: V
     owner,
     draft: jsonObjectParameter(draft),
     subject: draft.subjectId ?? null,
-    timeline: await cutId(db, draft, home),
+    timeline: await cutId(db, draft, id),
     at,
     expires,
   });
@@ -143,12 +176,14 @@ async function reviewVideo(
     conflict();
   if (input.decision === 'approved') {
     // An explicit review attests to editorial equivalence. Matching duration alone never selects a timeline.
-    await query(db)(approveCut, {
-      timeline: s.timeline_id,
-      subject: s.subject_id,
-      duration: s.plan.durationMs,
-      id: s.id,
-    });
+    await requireVideoHomes(db, s.id, s.timeline_id);
+    if (route(s.timeline_id) === s.route)
+      await query(db)(approveCut, {
+        timeline: s.timeline_id,
+        subject: s.subject_id,
+        duration: s.plan.durationMs,
+        id: s.id,
+      });
     const cut = (await query<{ subject_id: string; duration_ms: number }>(db)(timeline, { timeline: s.timeline_id }))
       .rows[0];
     if (!cut || cut.subject_id !== s.subject_id || cut.duration_ms !== s.plan.durationMs)
@@ -169,6 +204,8 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
   const { op, input } = cmd;
   if (actions[op] === 'video:upload') assertOwner(s, actor.accountId);
   if (s.state === 'erased') missing();
+  const subject = directorySubject(cmd);
+  if (subject && (s.subject_id !== subject || s.state !== 'ready')) missing();
   if ('revision' in input && input.revision !== s.revision) stale();
   if (op === 'reserve' || op === 'confirm' || op === 'seal') requireTransfer(s, now);
   if ((op === 'publish' || op === 'review') && (s.owner_id === actor.accountId || s.owner_id === actor.requestedBy))
@@ -182,7 +219,7 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
       if (!s.expires_at || s.expires_at.getTime() <= now) conflict();
       checkDraft(input.draft);
       if (s.plan) checkRights(s.plan, input.draft.rights);
-      const timelineId = await cutId(db, input.draft, s.route, s);
+      const timelineId = await cutId(db, input.draft, s.id, s);
       await query(db)(edit, {
         ...key,
         draft: jsonObjectParameter(input.draft),
@@ -207,7 +244,7 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
       await retireVideo(db, s, 'cancelled', at);
       break;
     case 'erase':
-      if (s.suspended || (await releasesFor(db, [s.id])).some((p) => isOpen(p, now)))
+      if (s.suspended || (await releasesFor(db, [s])).some((p) => isOpen(p, now)))
         conflict('A protected release still uses this package');
       await retireVideo(db, s, 'erased', at);
       break;
@@ -228,7 +265,8 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
       await moderateVideo(db, s, input, at);
       break;
   }
-  if (op === 'review' || op === 'appeal' || op === 'publish' || op === 'withdraw' || op === 'moderate') {
+  if (subject) await auditWork(db, actor, subject, op, { ...input, ...result }, at);
+  else if (op === 'review' || op === 'appeal') {
     await query(db)(decision, {
       id: s.id,
       revision: s.revision + 1,
@@ -250,6 +288,7 @@ async function validateSelection(
   deadline: number,
   time: AuthoritativeTime,
 ) {
+  if (cmd.op === 'restrict') return canReadVideoTarget(deps, actor, cmd.input, deadline, time);
   if (cmd.op === 'cancel' || cmd.op === 'erase' || cmd.op === 'withdraw' || cmd.op === 'moderate') return true;
   const draft = cmd.op === 'create' ? cmd.input : cmd.op === 'edit' ? cmd.input.draft : prior?.draft;
   if (!draft || !draft.rights) return false;
@@ -271,10 +310,16 @@ export async function changeVideo(
   cmd: VideoCommand,
   ctx: RequestContext,
 ): Promise<Changed> {
-  const id = cmd.op === 'create' ? undefined : cmd.op === 'confirm' ? cmd.input.packageRevisionId : cmd.input.id;
+  const id =
+    cmd.op === 'create' || cmd.op === 'restrict'
+      ? undefined
+      : cmd.op === 'confirm'
+        ? cmd.input.packageRevisionId
+        : cmd.input.id;
   if (cmd.op === 'confirm') await verifyCompletion(deps, actor, cmd.input, ctx.deadline);
   if ((cmd.op === 'start' || cmd.op === 'reserve') && !deps.storage) unavailable();
-  const partition = partitionOf(route(id ?? actor.accountId));
+  const home = directorySubject(cmd) ?? id ?? actor.accountId;
+  const partition = partitionOf(route(home));
   const kind = 'content.video.' + cmd.op;
   const action = actions[cmd.op];
   let snapshot: Submission | undefined;
@@ -298,19 +343,31 @@ export async function changeVideo(
     async (db, { time }) => {
       const at = authoritativeTimeValue(time);
       const owner = snapshot?.owner_id ?? actor.accountId;
+      await requireVideoHomes(db, owner, home);
       if ((await lockKnowledgeRevisionAccounts(db, actor.accountId, owner, route(owner))) !== 'active') missing();
-      if (actor.requestedBy && actor.requestedBy !== actor.accountId) await shareAccount(db, actor.requestedBy);
+      if (actor.requestedBy && actor.requestedBy !== actor.accountId) {
+        await requireVideoHomes(db, actor.requestedBy, home);
+        await shareAccount(db, actor.requestedBy);
+      }
       let value: Changed;
       if (cmd.op === 'create') value = await createVideo(db, actor, cmd.input, at);
-      else {
+      else if (cmd.op === 'restrict') {
+        const revision = await restrictWork(db, cmd.input);
+        await auditWork(db, actor, home, cmd.op, cmd.input, at);
+        value = { id: home, revision };
+      } else {
         const current = await getSubmission(db, id!, true);
         if (!snapshot || snapshot.revision !== current.revision || snapshot.owner_id !== current.owner_id) stale();
+        if (cmd.op === 'review' && current.work_suspended) conflict('Video work suspended');
         const changed = await change(db, actor, current, cmd, at);
         const revision = current.revision + (cmd.op === 'reserve' || cmd.op === 'confirm' ? 0 : 1);
         value = { id: current.id, revision };
         if (!changed) return noEffect(value);
       }
-      return { value, events: [{ type: 'com.rezics.content.video.changed.v1', subject: value.id, data: {} }] };
+      return {
+        value,
+        events: [{ type: 'com.rezics.content.video.changed.v1', subject: directorySubject(cmd) ?? value.id, data: {} }],
+      };
     },
   );
   return outcome.value;

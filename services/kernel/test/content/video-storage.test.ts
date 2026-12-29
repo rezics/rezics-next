@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
+import { withRequestDeadline } from '../../src/request/deadline.ts';
 import { LOCAL_MEDIA_MAX_OBJECT_BYTES, LOCAL_MEDIA_ROOT } from '../../src/content/local-media.ts';
 import { developmentMediaHandler } from '../../src/content/media-local-http.ts';
 import {
@@ -88,6 +89,19 @@ function remote(transport: (request: Request) => Promise<Response>) {
     transport,
   );
 }
+
+test('an expired confirmation cannot open a storage request using the background worker budget', async () => {
+  let requests = 0;
+  const storage = remote(async () => {
+    requests++;
+    return new Response(null, { status: 404 });
+  });
+  const probe = () => storage.head(videoKey(randomUUID(), 't1-0.m4s'));
+  await expect(withRequestDeadline(Date.now() - 1, probe)).rejects.toBeInstanceOf(VideoStorageError);
+  expect(requests).toBe(0);
+  expect(await probe()).toBeNull();
+  expect(requests).toBe(1);
+});
 
 test('verification accepts only the exact signed range, never a whole or shifted object', async () => {
   const key = videoKey(randomUUID(), 't1-4.m4s');

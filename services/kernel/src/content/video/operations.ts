@@ -2,18 +2,19 @@ import type { VideoOperationRequest, VideoOperationResponse, VideoSubmission } f
 import { AppliedCommandResponseError } from '../../command/command.ts';
 import { AuthenticationError, type AccountActor, type Actor } from '../../request/access.ts';
 import { changeVideo, type VideoCommand } from './commands.ts';
-import { authorizeVideoResource, beginVideo, masterVideo, resolveVideo } from './delivery.ts';
+import { authorizeVideoResource, beginVideo, masterVideo } from './delivery.ts';
+import { resolveVideo, videoSummaries, videoAppearances, videoWorkPolicy } from './resolution.ts';
 import type { RequestContext, VideoDependencies } from './model.ts';
 import { listVideos, readVideoSubmission, videoCapabilities } from './studio.ts';
 import { inventoryPage, reservationReadback, uploadAdmission } from './transfer.ts';
 
 export type { VideoDependencies } from './model.ts';
-type AccountOperation = Exclude<keyof VideoOperationRequest, 'resolve'>;
+type AccountOperation = Exclude<keyof VideoOperationRequest, 'resolve' | 'appearances'>;
 type Operations = {
   [K in AccountOperation]: (body: VideoOperationRequest[K]) => Promise<VideoOperationResponse[K]>;
 };
 
-/** The HTTP contract covers agents and Web alike. Only the non-disclosing target check permits a guest. */
+/** The HTTP contract covers agents and Web alike. Guest operations use current catalogue and published Post authority. */
 export function runVideoOperation<K extends keyof VideoOperationRequest>(
   deps: VideoDependencies,
   actor: Actor,
@@ -24,6 +25,7 @@ export function runVideoOperation<K extends keyof VideoOperationRequest>(
   const operations: {
     [V in keyof VideoOperationRequest]: (body: VideoOperationRequest[V]) => Promise<VideoOperationResponse[V]>;
   } = {
+    appearances: (body) => videoAppearances(deps, actor, body, context.deadline),
     resolve: (body) => resolveVideo(deps, actor, body, context.deadline),
     ...accountOperations(deps, actor, context),
   };
@@ -53,6 +55,7 @@ function accountOperations(deps: VideoDependencies, actor: Actor, context: Reque
     inventory: (body) => inventoryPage(deps, account(), body, deadline),
     preview: (body) => beginVideo(deps, account(), { kind: 'preview', ...body }, deadline),
     master: (body) => masterVideo(deps, account(), body, deadline),
+    summaries: (body) => videoSummaries(deps, account(), body, deadline),
     begin: (body) => beginVideo(deps, account(), { kind: 'watch', selection: body }, deadline),
     'upload-admission': (body) => uploadAdmission(deps, account(), body, deadline),
     'playback-admission': (body) => authorizeVideoResource(deps, account(), body, deadline),
@@ -68,6 +71,8 @@ function accountOperations(deps: VideoDependencies, actor: Actor, context: Reque
     publish: (input) => change({ op: 'publish', input }),
     withdraw: (input) => change({ op: 'withdraw', input }),
     appeal: (input) => change({ op: 'appeal', input }),
+    policy: (body) => videoWorkPolicy(deps, account(), body, deadline),
+    restrict: (input) => apply({ op: 'restrict', input }, () => videoWorkPolicy(deps, account(), input, deadline)),
     moderate: (input) => change({ op: 'moderate', input }),
   };
 }

@@ -26,6 +26,7 @@ const changes = new Set<keyof VideoRequest>([
   'appeal',
   'erase',
   'moderate',
+  'restrict',
 ]);
 
 async function send<T>(path: string, init: RequestInit, credential: string | undefined): Promise<T> {
@@ -136,9 +137,10 @@ async function upload(id: string, part: VideoPart, bytes: ArrayBuffer, signal?: 
         attempt >= 3 ||
         !(error instanceof VideoClientError) ||
         ![0, 408, 429, 500, 502, 503, 504].includes(error.status) ||
-        (error.retryAfter ?? 0) > 10
+        (error.retryAfter ?? 0) > (error.status === 429 ? 60 : 10)
       )
         throw error;
+      // An authorized long encode can fill the one-minute part bucket. Backpressure the encoder while it refills.
       await pause(Math.max(250 * 2 ** attempt, 1000 * (error.retryAfter ?? 0)), signal);
     }
   }
@@ -161,9 +163,13 @@ export const videoClient: VideoClient = {
   publish: operation('publish'),
   withdraw: operation('withdraw'),
   appeal: operation('appeal'),
+  appearances: operation('appearances'),
+  summaries: operation('summaries'),
   resolve: operation('resolve'),
   begin: operation('begin'),
   erase: operation('erase'),
   moderate: operation('moderate'),
+  policy: operation('policy'),
+  restrict: operation('restrict'),
   upload,
 };

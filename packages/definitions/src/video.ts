@@ -1,3 +1,13 @@
+import { canonicalLanguageKey } from './language.ts';
+export { VideoCaptionError, videoCaptionEnd, VIDEO_MAX_CAPTION_BYTES } from './video-captions.ts';
+
+/** Accept ISO 639-2 container tags without dropping script or region distinctions in a clearance. */
+export function videoLanguageKey(value: unknown): string | null {
+  if (typeof value !== 'string' || value.length > 35 || !/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(value))
+    return null;
+  return canonicalLanguageKey(value);
+}
+
 /** A reference identifies a work. Timed references pin one edit in milliseconds. */
 export type VideoReference = {
   subjectId: string;
@@ -8,11 +18,13 @@ export type VideoReference = {
 };
 
 export type VideoOccurrence = { subjectId: string; statementId: string };
+export type VideoPostOccurrence = { threadId: string; postId: string; revisionId: string; nodeId: string };
 export type VideoTarget = {
   reference: VideoReference;
   context: string;
   realmId?: string;
   occurrence?: VideoOccurrence;
+  post?: VideoPostOccurrence;
   use: 'watch' | 'embed';
 };
 
@@ -33,6 +45,7 @@ export type VideoPart = { trackId: number; index: number; byteCount: number; sha
 export type VideoObjectPart = VideoPart & { kind: VideoTrack['kind'] };
 export const VIDEO_MAX_PART_BYTES = 16 * 1024 * 1024;
 export const VIDEO_MAX_TRACKS = 64;
+export const VIDEO_SUMMARY_BATCH = 8;
 export const VIDEO_MAX_PARTS = 32_768;
 export const VIDEO_MAX_DURATION_MS = 6 * 60 * 60 * 1000;
 export const VIDEO_MAX_BYTES = 64 * 1024 * 1024 * 1024;
@@ -77,14 +90,17 @@ export type VideoPublication = VideoPublicationScope & {
   endsAt?: string;
 };
 
-export type VideoSource = {
+export type VideoSummary = {
   publicationId: string;
   revision: number;
   subjectId: string;
   timelineId: string;
   packageRevisionId: string;
-  featured: boolean;
   durationMs: number;
+  posterUrl?: string;
+};
+export type VideoSource = VideoSummary & {
+  featured: boolean;
   tracks: VideoTrack[];
   label: string;
 };
@@ -159,7 +175,11 @@ export type VideoSubmission = VideoDraft & {
 export type VideoChange = { id: string; revision: number };
 export type VideoQueue = 'mine' | 'review' | 'managed';
 export type VideoCapabilities = { accountId: string; actions: VideoAction[]; queues: VideoQueue[] };
+export type VideoWorkScope = { subjectId: string; context: string; realmId?: string };
+export type VideoWorkPolicy = { subjectId: string; workRevision: number; workSuspended: boolean };
 export type VideoRequest = {
+  policy: VideoWorkScope;
+  restrict: VideoWorkScope & { workRevision: number; suspended: boolean; reason: string };
   capabilities: Record<string, never>;
   list: { queue: VideoQueue; subjectId?: string; cursor?: string };
   read: { id: string };
@@ -173,22 +193,25 @@ export type VideoRequest = {
   review: VideoChange & { digest: string; decision: 'approved' | 'rejected'; reason: string };
   preview: { id: string; digest: string };
   master: { id: string; digest: string };
-  publish: VideoChange &
-    VideoPublicationScope & {
+  publish: VideoChange & { subjectId: string } & VideoPublicationScope & {
       digest: string;
       featured: boolean;
       startsAt?: string;
       endsAt?: string;
       replace?: { id: string; revision: number };
     };
-  withdraw: VideoChange & { publicationId: string; publicationRevision: number; reason: string };
+  withdraw: VideoChange & { subjectId: string; publicationId: string; publicationRevision: number; reason: string };
   appeal: VideoChange & { reason: string };
   erase: VideoChange;
-  moderate: VideoChange & { reason: string; suspended: boolean; scope: 'package' | 'work'; workRevision?: number };
+  moderate: VideoChange & { subjectId: string; reason: string; suspended: boolean };
+  appearances: { subjectId: string; cursor?: string };
+  summaries: { targets: VideoTarget[] };
   resolve: VideoTarget & { cursor?: string };
   begin: VideoTarget & { publicationId: string; revision: number };
 };
 export type VideoResponse = {
+  policy: VideoWorkPolicy;
+  restrict: VideoWorkPolicy;
   erase: VideoChange & { state: 'erased' };
   capabilities: VideoCapabilities;
   list: { items: VideoSubmission[]; nextCursor: string | null };
@@ -197,6 +220,8 @@ export type VideoResponse = {
   inventory: { items: (VideoPart & { confirmed: boolean })[]; nextCursor: string | null };
   preview: VideoPlayback;
   master: { baseUrl: string; trackId: number; count: number; expiresAt: string };
+  appearances: { items: { post: VideoPostOccurrence; reference: VideoReference }[]; nextCursor: string | null };
+  summaries: { items: { summary: VideoSummary | null; nextCursor: string | null }[] };
   resolve: VideoResolution;
   begin: VideoPlayback;
 } & Record<

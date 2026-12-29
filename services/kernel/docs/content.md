@@ -42,7 +42,7 @@ variable, never a value. Startup logs one line for each absent group.
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `CONTENT_R2_ENDPOINT`          | HTTPS account S3 origin, `https://<32-hex-account-id>.r2.cloudflarestorage.com` (optional `eu` or `fedramp` jurisdiction). No path, credentials, query or fragment. |
 | `CONTENT_R2_BUCKET`            | Media bucket name, 3–63 lowercase letters, digits and hyphens.                                                                                                      |
-| `CONTENT_R2_ACCESS_KEY_ID`     | Private host-side R2 access key with media read/write/delete permission.                                                                                            |
+| `CONTENT_R2_ACCESS_KEY_ID`     | Private host key for the operations of this process.                                                                                            |
 | `CONTENT_R2_SECRET_ACCESS_KEY` | Corresponding private secret.                                                                                                                                       |
 | `CONTENT_LOCAL_MEDIA_ROOT`     | Development only: exact repository path `.temp/local-stack/content-media`, with `NODE_ENV=development`; mutually exclusive with all R2 settings.                    |
 | `CONTENT_SOURCE_HOSTS`         | Comma-separated exact lowercase DNS source hosts, at most 100, for trusted HTTPS source imports. No schemes, ports, wildcard suffixes, IP literals or whitespace.   |
@@ -56,6 +56,11 @@ R2 group.
 The [video port](../src/content/video/storage/index.ts) uses the same private bucket or development
 root as images. Its keys always start with `v/<packageRevisionId>/`. Content owns that revision
 for its entire lifetime. A new encode receives a new revision and never reuses a retired key.
+Configure the four R2 variables in both the API and the job worker. Give the API a separate
+read credential for metadata checks. The job worker also needs list, range read, write and delete.
+Both must address the same private bucket as the Website's environment-specific MEDIA binding.
+Keep S3 credentials off the Website. Keep staging separate from production.
+
 Only the [same-origin Worker](../../../apps/web/docs/media.md#transport-an-immutable-video-package)
 admits browser parts. On confirmation, the API checks storage metadata against the reservation.
 The Worker supplies the same SHA-256 as a write condition and as metadata for S3 HEAD.
@@ -64,7 +69,7 @@ ETags select exact versions for reads. They do not attest to the content digest.
 The host uses [R2's S3 interface](https://developers.cloudflare.com/r2/api/s3/api/) for exact
 conditional ranges, inventory and create-only server playlists. Each verification read is pinned
 to an ETag. A whole-object response to a range request, a different span, an unexpected encoding or
-a mismatched byte count fails the read. The port caps each object and range at 16 MiB.
+a mismatched byte count fails the read. An API metadata check inherits the request deadline. The port caps each object and range at 16 MiB.
 Local development publishes a checked file by an exclusive hard link after streaming its bytes.
 The loopback route requires the development media token. Browser access still uses the Worker.
 

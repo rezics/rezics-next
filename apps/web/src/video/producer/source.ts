@@ -12,7 +12,7 @@ import {
   type InputAudioTrack,
   type InputVideoTrack,
 } from 'mediabunny';
-import { VIDEO_MAX_DURATION_MS, VIDEO_MAX_TRACKS } from '@rezics/definitions/video';
+import { VIDEO_MAX_DURATION_MS, VIDEO_MAX_TRACKS, videoLanguageKey } from '@rezics/definitions/video';
 import { readChapters } from './chapters';
 import { dimensions, ladder, segmentSeconds, videoBitrate } from './profile';
 import type { VideoInspection } from './types';
@@ -110,7 +110,7 @@ async function inspectAudio(
   return {
     id: track.id,
     name: name || 'Audio ' + track.number,
-    language: (await track.getLanguageCode()) || 'und',
+    language: videoLanguageKey(await track.getLanguageCode()) ?? 'und',
     codec,
     copy,
     supported,

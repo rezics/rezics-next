@@ -1,7 +1,8 @@
 import type { VideoPublication, VideoPublicationScope, VideoRequest } from '@rezics/definitions/video';
 import type { CommandTransaction } from '../../command/command.ts';
+import { GLOBAL_CONTEXT } from '../../semantic/contract/global-context.ts';
 import { newId } from '../../route/route.ts';
-import { query } from './database.ts';
+import { query, directoryKeys } from './database.ts';
 import {
   MAX_RELEASES,
   conflict,
@@ -47,10 +48,10 @@ export function releaseValue(p: Release, now: number): VideoPublication {
     ...(p.ends_at ? { endsAt: p.ends_at.toISOString() } : {}),
   };
 }
-export async function releasesFor(db: CommandTransaction, packages: string[]) {
+export async function releasesFor(db: CommandTransaction, packages: Pick<Submission, 'id' | 'subject_id'>[]) {
   if (packages.length > 12) invalid();
   if (!packages.length) return [];
-  return (await query<Release>(db)(publications, { packages })).rows;
+  return (await query<Release>(db)(publications, { targets: directoryKeys(packages) })).rows;
 }
 export function isOpen(p: Release, now: number) {
   return !p.withdrawn_at && (!p.ends_at || p.ends_at.getTime() > now);
@@ -73,7 +74,11 @@ async function close(db: CommandTransaction, id: string, revision: number, at: s
 export async function publishVideo(db: CommandTransaction, s: Submission, input: VideoRequest['publish'], at: string) {
   if (s.state !== 'ready' || s.review !== 'approved' || s.digest !== input.digest || s.suspended) conflict();
   const subject = s.subject_id ?? missing();
-  if (input.context !== s.draft.context || (input.audience === 'members' && !input.realmId)) invalid();
+  if (
+    input.context !== s.draft.context ||
+    ((input.audience === 'members' || input.context !== GLOBAL_CONTEXT) && !input.realmId)
+  )
+    invalid();
   const policy = await workLock(db, subject);
   if (policy.work_suspended) conflict('Video work suspended');
   const now = Date.parse(at);
@@ -84,7 +89,7 @@ export async function publishVideo(db: CommandTransaction, s: Submission, input:
   if (first < earliest || last > latest || last <= first) invalid('Release outside the rights window');
   const starts = new Date(first).toISOString();
   const ends = Number.isFinite(last) ? new Date(last).toISOString() : null;
-  const existing = await releasesFor(db, [s.id]);
+  const existing = await releasesFor(db, [s]);
   if (existing.length >= MAX_RELEASES) conflict('Video release capacity exceeded');
   if (
     existing.some(
@@ -127,7 +132,7 @@ export async function publishVideo(db: CommandTransaction, s: Submission, input:
     starts,
     ends,
   });
-  await query(db)(bump, { id: s.id, route: s.route, suspended: s.suspended, at });
+  await query(db)(bump, { id: s.id, subject, suspended: s.suspended, at });
   return { publicationId: id };
 }
 
@@ -143,7 +148,7 @@ export async function withdrawVideo(
   const p = (await query<Release>(db)(releaseLock, { id: input.publicationId, subject })).rows[0] ?? missing();
   if (p.package_id !== s.id) missing();
   await close(db, p.id, input.publicationRevision, at);
-  await query(db)(bump, { id: s.id, route: s.route, suspended: s.suspended, at });
+  await query(db)(bump, { id: s.id, subject, suspended: s.suspended, at });
 }
 
 export async function moderateVideo(
@@ -155,20 +160,19 @@ export async function moderateVideo(
   text(input.reason, 2000);
   if (s.state !== 'ready') conflict();
   const subject = s.subject_id ?? missing();
+  await workLock(db, subject);
+  if (s.suspended === input.suspended) conflict();
+  if (input.suspended) await query(db)(retireReleases, { id: s.id, subject, at });
+  await query(db)(bump, { id: s.id, subject, suspended: input.suspended, at });
+}
+
+export async function restrictWork(db: CommandTransaction, input: VideoRequest['restrict']) {
+  text(input.reason, 2000);
+  const subject = input.subjectId;
   const current = await workLock(db, subject);
-  if (input.scope === 'work') {
-    if (current.work_revision !== input.workRevision) stale();
-    if (current.work_suspended === input.suspended) conflict();
-    if (!(await query(db)(setWork, { subject, suspended: input.suspended, revision: current.work_revision })).rowCount)
-      stale();
-  } else {
-    if (s.suspended === input.suspended) conflict();
-    if (input.suspended) await query(db)(retireReleases, { id: s.id, at });
-  }
-  await query(db)(bump, {
-    id: s.id,
-    route: s.route,
-    suspended: input.scope === 'package' ? input.suspended : s.suspended,
-    at,
-  });
+  if (current.work_revision !== input.workRevision) stale();
+  if (current.work_suspended === input.suspended) conflict();
+  if (!(await query(db)(setWork, { subject, suspended: input.suspended, revision: current.work_revision })).rowCount)
+    stale();
+  return current.work_revision + 1;
 }

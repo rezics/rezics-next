@@ -4,15 +4,16 @@ import { authoritativeTimeValue, noEffect, runCommand } from '../../command/comm
 import { newId, partitionOf } from '../../route/route.ts';
 import type { WorkContext } from '../../work/registry.ts';
 import { withWritableNoticeRoute } from '../notices.ts';
-import { getSubmission, query, read } from './database.ts';
+import { getCustody, query, read, requireVideoHomes } from './database.ts';
 import { retireVideo, scheduleVideo } from './lifecycle.ts';
-import { DAY, type Submission } from './model.ts';
+import { DAY, route, type Submission } from './model.ts';
 import { VideoObjectConflict, VideoStorageError, videoPrefix, type VideoStorage } from './storage/index.ts';
 import { VideoVerificationError } from './verification/index.ts';
 import { inspectBatch, playlistBatch, type CommitBatch, type VerificationJob } from './verification-work.ts';
 import due from './due.sql';
 import claim from './claim.sql';
 import lease from './lease.sql';
+import canWritePlaylist from './can-write-playlist.sql';
 import reschedule from './reschedule.sql';
 import complete from './complete-job.sql';
 import failed from './failed.sql';
@@ -43,7 +44,7 @@ async function purgeBatch(
   progress: Cleanup,
 ): Promise<CommitBatch> {
   const prefix = videoPrefix(s.id);
-  const page = s.reserved_parts ? await storage.purge(prefix, progress.cursor, 64) : { deleted: 0, cursor: null };
+  const page = s.reserved_parts ? await storage.purge(prefix, progress.cursor, 16) : { deleted: 0, cursor: null };
   const empty = phase === 'sweep' && !page.cursor && (await storage.list(prefix, null, 1)).objects.length === 0;
   return async (db, at) => {
     if (page.cursor) await scheduleVideo(db, s, phase, at, { ...progress, cursor: page.cursor });
@@ -66,7 +67,6 @@ function forgetBatch(s: Submission, progress: Cleanup): CommitBatch {
       return 'continue';
     }
     await query(db)(forgetPlaylists, { id });
-    await query(db)(forgetReleases, { id });
     await query(db)(uncharge, { id, route: s.route, bytes: s.reserved_bytes });
     return 'done';
   };
@@ -80,7 +80,33 @@ function onFailure(s: Submission, reason: string): CommitBatch {
   };
 }
 
-async function prepare(pool: Pool, storage: VideoStorage, s: Submission, job: Job): Promise<CommitBatch> {
+// A retirement immediately makes every handle ineligible. Dispose of the work's
+// rows in a separate idempotent command before advancing the first object page.
+async function forgetDirectory(pool: Pool, s: Submission, clock: Clock) {
+  const subject = s.subject_id;
+  if (!subject || s.state !== 'erased') return;
+  await runCommand(
+    pool,
+    { maintenance: true, partition: partitionOf(route(subject)), deadline: deadline(), clock },
+    async (db) => {
+      await requireVideoHomes(db, s.id, subject);
+      const current = await getCustody(db, s.id);
+      if (current.state !== 'erased' || current.subject_id !== subject) return noEffect(null);
+      const result = await query<{ changed: boolean }>(db)(forgetReleases, { subject, id: s.id });
+      if (!result.rows[0]?.changed) return noEffect(null);
+      return { value: null, events: [{ type: 'com.rezics.content.video.changed.v1', subject, data: {} }] };
+    },
+  );
+}
+
+async function prepare(
+  pool: Pool,
+  storage: VideoStorage,
+  s: Submission,
+  job: Job,
+  key: Key,
+  clock: Clock,
+): Promise<CommitBatch | null> {
   switch (job.phase) {
     case 'expire':
       return async (db, at) => {
@@ -92,6 +118,8 @@ async function prepare(pool: Pool, storage: VideoStorage, s: Submission, job: Jo
         return 'continue';
       };
     case 'purge':
+      if (!job.progress.cursor) await forgetDirectory(pool, s, clock);
+      return purgeBatch(storage, s, job.phase, job.progress);
     case 'sweep':
       return purgeBatch(storage, s, job.phase, job.progress);
     case 'forget':
@@ -99,7 +127,13 @@ async function prepare(pool: Pool, storage: VideoStorage, s: Submission, job: Jo
     case 'verify':
       return inspectBatch(pool, storage, s, job.progress);
     case 'playlists':
-      return playlistBatch(pool, storage, s, job.progress);
+      return playlistBatch(pool, storage, s, job.progress, () =>
+        read(
+          pool,
+          deadline(),
+          async (db) => (await query(db)(canWritePlaylist, { ...key, at: clock().toISOString() })).rowCount === 1,
+        ),
+      );
   }
 }
 
@@ -109,7 +143,7 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
     pool,
     key.route,
     async (db) => {
-      const s = await getSubmission(db, key.id, true);
+      const s = await getCustody(db, key.id, true);
       const now = clock();
       const job = (
         await query<Job>(db)(claim, {
@@ -132,7 +166,9 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
     throw new Error('Video job outside custody state');
   let batch: CommitBatch;
   try {
-    batch = await prepare(pool, storage, s, job);
+    const prepared = await prepare(pool, storage, s, job, key, clock);
+    if (!prepared) return;
+    batch = prepared;
   } catch (error) {
     if (verifying && (error instanceof VideoVerificationError || error instanceof VideoObjectConflict))
       batch = onFailure(s, error.message);
@@ -151,9 +187,10 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
     pool,
     { maintenance: true, partition: partitionOf(key.route), deadline: deadline(), clock },
     async (db, { time }) => {
-      await getSubmission(db, key.id, true);
-      if (!(await query(db)(lease, key)).rowCount) return noEffect(null);
-      const result = await batch(db, authoritativeTimeValue(time));
+      await getCustody(db, key.id, true);
+      const at = authoritativeTimeValue(time);
+      if (!(await query(db)(lease, { ...key, at })).rowCount) return noEffect(null);
+      const result = await batch(db, at);
       if (result === 'done') await query(db)(complete, key);
       return { value: null, events: [{ type: 'com.rezics.content.video.changed.v1', subject: s.id, data: {} }] };
     },

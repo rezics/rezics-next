@@ -2699,6 +2699,27 @@ $$;
 
 
 --
+-- Name: retire_post_videos(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.retire_post_videos() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF NEW.head_revision_id <> OLD.head_revision_id OR NEW.author_erased OR
+     (NEW.availability = 'erased' AND (NEW.deleted_at IS NULL OR NEW.purge_started_at IS NOT NULL)) THEN
+    DELETE FROM content.post_video WHERE route = OLD.route AND post_id = OLD.post_id;
+  ELSIF NEW.availability <> OLD.availability OR NEW.visibility <> OLD.visibility THEN
+    UPDATE content.post_video
+    SET suspended = NEW.availability <> 'available' OR NEW.visibility <> 'published'
+    WHERE route = NEW.route AND post_id = NEW.post_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: select_manuscript_pin(integer, uuid, uuid, uuid, boolean); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -2896,7 +2917,7 @@ CREATE TABLE content.account_erasure_progress (
     statements_kept_until timestamp with time zone,
     CONSTRAINT account_erasure_progress_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT account_erasure_progress_erased_at_check CHECK (isfinite(erased_at)),
-    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['favorites'::text, 'slow-mode'::text, 'publication-shadow'::text, 'authored'::text, 'manuscripts'::text, 'knowledge'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
+    CONSTRAINT account_erasure_progress_phase_check CHECK ((phase = ANY (ARRAY['favorites'::text, 'slow-mode'::text, 'publication-shadow'::text, 'authored'::text, 'manuscripts'::text, 'knowledge'::text, 'video'::text, 'uploads'::text, 'reactions'::text, 'poll-ballots'::text, 'moderation'::text, 'notices'::text, 'proof'::text, 'complete'::text]))),
     CONSTRAINT account_erasure_progress_statements_kept_until_check CHECK (((statements_kept_until IS NULL) OR isfinite(statements_kept_until))),
     CONSTRAINT account_erasure_progress_step_check CHECK ((step >= 0))
 );
@@ -5950,6 +5971,25 @@ CREATE TABLE content.post_revision_restriction (
 
 
 --
+-- Name: post_video; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.post_video (
+    route integer NOT NULL,
+    thread_id uuid NOT NULL,
+    post_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    node_key text NOT NULL COLLATE pg_catalog."C",
+    ordinal integer NOT NULL,
+    citation jsonb NOT NULL,
+    subject_id uuid GENERATED ALWAYS AS (((citation ->> 'subjectId'::text))::uuid) STORED NOT NULL,
+    concealed boolean NOT NULL,
+    suspended boolean DEFAULT false NOT NULL,
+    CONSTRAINT post_video_ordinal_check CHECK ((ordinal >= 0))
+);
+
+
+--
 -- Name: protected_work_placement; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -7527,6 +7567,209 @@ CREATE TABLE content.thread_watch_notice_work (
 
 
 --
+-- Name: video_decision; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.video_decision (
+    package_id uuid NOT NULL,
+    revision integer NOT NULL,
+    actor_id uuid,
+    principal_id uuid,
+    operation text NOT NULL,
+    details jsonb NOT NULL,
+    decided_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: video_directory; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.video_directory (
+    subject_id uuid NOT NULL,
+    package_id uuid NOT NULL,
+    changes integer NOT NULL,
+    suspended boolean NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    CONSTRAINT video_directory_changes_check CHECK ((changes > 0))
+);
+
+
+--
+-- Name: video_job; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.video_job (
+    package_id uuid NOT NULL,
+    route integer NOT NULL,
+    phase text NOT NULL,
+    available_at timestamp with time zone NOT NULL,
+    lease_id uuid,
+    erasure_account_id uuid,
+    attempts integer DEFAULT 0 NOT NULL,
+    progress jsonb DEFAULT '{}'::jsonb NOT NULL,
+    CONSTRAINT video_job_phase_check CHECK ((phase = ANY (ARRAY['expire'::text, 'verify'::text, 'playlists'::text, 'purge'::text, 'sweep'::text, 'forget'::text])))
+);
+
+
+--
+-- Name: video_part; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.video_part (
+    package_id uuid NOT NULL,
+    part_index integer NOT NULL,
+    track_id smallint NOT NULL,
+    name text NOT NULL,
+    byte_count integer NOT NULL,
+    sha256 text NOT NULL,
+    etag text,
+    duration double precision,
+    CONSTRAINT video_part_byte_count_check CHECK (((byte_count >= 1) AND (byte_count <= 16777216))),
+    CONSTRAINT video_part_part_index_check CHECK (((part_index >= 0) AND (part_index <= 32768))),
+    CONSTRAINT video_part_sha256_check CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text)),
+    CONSTRAINT video_part_track_id_check CHECK (((track_id >= 1) AND (track_id <= 64)))
+);
+
+
+--
+-- Name: video_playlist; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.video_playlist (
+    package_id uuid NOT NULL,
+    name text NOT NULL,
+    byte_count integer NOT NULL,
+    sha256 text NOT NULL,
+    etag text NOT NULL,
+    CONSTRAINT video_playlist_byte_count_check CHECK ((byte_count > 0))
+);
+
+
+--
+-- Name: video_publication; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.video_publication (
+    id uuid NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    package_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    timeline_id uuid NOT NULL,
+    context_id uuid NOT NULL,
+    realm_id uuid,
+    audience text NOT NULL,
+    featured boolean NOT NULL,
+    starts_at timestamp with time zone NOT NULL,
+    ends_at timestamp with time zone,
+    withdrawn_at timestamp with time zone,
+    CONSTRAINT video_publication_audience_check CHECK ((audience = ANY (ARRAY['public'::text, 'members'::text]))),
+    CONSTRAINT video_publication_check CHECK (((audience <> 'members'::text) OR (realm_id IS NOT NULL))),
+    CONSTRAINT video_publication_check1 CHECK (((ends_at IS NULL) OR (ends_at > starts_at))),
+    CONSTRAINT video_publication_revision_check CHECK ((revision > 0))
+);
+
+
+--
+-- Name: video_quota; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.video_quota (
+    owner_id uuid NOT NULL,
+    reserved_bytes bigint NOT NULL,
+    CONSTRAINT video_quota_reserved_bytes_check CHECK (((reserved_bytes >= 0) AND (reserved_bytes <= '549755813888'::bigint)))
+);
+
+
+--
+-- Name: video_submission; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.video_submission (
+    id uuid NOT NULL,
+    route integer NOT NULL,
+    owner_id uuid,
+    subject_id uuid,
+    timeline_id uuid NOT NULL,
+    draft jsonb NOT NULL,
+    revision integer DEFAULT 1 NOT NULL,
+    state text DEFAULT 'draft'::text NOT NULL,
+    review text DEFAULT 'pending'::text NOT NULL,
+    reviewed_by uuid,
+    reviewed_at timestamp with time zone,
+    reason text,
+    appeal text,
+    appealed boolean DEFAULT false NOT NULL,
+    failure text,
+    plan jsonb,
+    counts jsonb,
+    digest text,
+    reserved_parts integer DEFAULT 0 NOT NULL,
+    confirmed_parts integer DEFAULT 0 NOT NULL,
+    verified_parts integer DEFAULT 0 NOT NULL,
+    reserved_bytes bigint DEFAULT 0 NOT NULL,
+    confirmed_bytes bigint DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    expires_at timestamp with time zone,
+    CONSTRAINT video_submission_check CHECK ((route = ((get_byte(uuid_send(id), 10) * 256) + get_byte(uuid_send(id), 11)))),
+    CONSTRAINT video_submission_check1 CHECK (((confirmed_parts >= 0) AND (confirmed_parts <= reserved_parts))),
+    CONSTRAINT video_submission_check2 CHECK (((verified_parts >= 0) AND (verified_parts <= confirmed_parts))),
+    CONSTRAINT video_submission_check3 CHECK (((confirmed_bytes >= 0) AND (confirmed_bytes <= reserved_bytes))),
+    CONSTRAINT video_submission_check4 CHECK (((state = 'erased'::text) OR ((owner_id IS NOT NULL) AND (route = ((get_byte(uuid_send(owner_id), 10) * 256) + get_byte(uuid_send(owner_id), 11)))))),
+    CONSTRAINT video_submission_check5 CHECK (((state <> 'ready'::text) OR ((subject_id IS NOT NULL) AND (verified_parts = reserved_parts) AND (verified_parts > 0) AND (digest IS NOT NULL)))),
+    CONSTRAINT video_submission_check6 CHECK (((review <> 'approved'::text) OR ((state = 'ready'::text) AND (reviewed_at IS NOT NULL)))),
+    CONSTRAINT video_submission_check7 CHECK (((state = ANY (ARRAY['draft'::text, 'uploading'::text])) = (expires_at IS NOT NULL))),
+    CONSTRAINT video_submission_reserved_bytes_check CHECK (((reserved_bytes >= 0) AND (reserved_bytes <= '68719476736'::bigint))),
+    CONSTRAINT video_submission_reserved_parts_check CHECK (((reserved_parts >= 0) AND (reserved_parts <= 32768))),
+    CONSTRAINT video_submission_review_check CHECK ((review = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text, 'appealed'::text]))),
+    CONSTRAINT video_submission_revision_check CHECK ((revision > 0)),
+    CONSTRAINT video_submission_state_check CHECK ((state = ANY (ARRAY['draft'::text, 'uploading'::text, 'verifying'::text, 'failed'::text, 'ready'::text, 'cancelled'::text, 'erased'::text])))
+);
+
+
+--
+-- Name: video_timeline; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.video_timeline (
+    id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    duration_ms integer NOT NULL,
+    source_package_id uuid NOT NULL,
+    CONSTRAINT video_timeline_duration_ms_check CHECK (((duration_ms >= 1) AND (duration_ms <= 21600000)))
+);
+
+
+--
+-- Name: video_work_decision; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.video_work_decision (
+    id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    actor_id uuid,
+    principal_id uuid,
+    operation text NOT NULL,
+    details jsonb NOT NULL,
+    decided_at timestamp with time zone NOT NULL,
+    CONSTRAINT video_work_decision_check CHECK ((SUBSTRING(uuid_send(id) FROM 11 FOR 2) = SUBSTRING(uuid_send(subject_id) FROM 11 FOR 2))),
+    CONSTRAINT video_work_decision_operation_check CHECK ((operation = ANY (ARRAY['publish'::text, 'withdraw'::text, 'moderate'::text, 'restrict'::text])))
+);
+
+
+--
+-- Name: video_work_policy; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.video_work_policy (
+    subject_id uuid NOT NULL,
+    suspended boolean DEFAULT false NOT NULL,
+    revision integer DEFAULT 0 NOT NULL
+);
+
+
+--
 -- Name: account_erasure_progress account_erasure_progress_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -8951,6 +9194,22 @@ ALTER TABLE ONLY content.post
 
 
 --
+-- Name: post_video post_video_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.post_video
+    ADD CONSTRAINT post_video_pkey PRIMARY KEY (route, post_id, node_key);
+
+
+--
+-- Name: post_video post_video_route_revision_id_ordinal_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.post_video
+    ADD CONSTRAINT post_video_route_revision_id_ordinal_key UNIQUE (route, revision_id, ordinal);
+
+
+--
 -- Name: protected_work_placement protected_work_placement_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -9492,6 +9751,102 @@ ALTER TABLE ONLY content.thread_watch_notice_work
 
 ALTER TABLE ONLY content.thread_watch
     ADD CONSTRAINT thread_watch_pkey PRIMARY KEY (route, watch_id);
+
+
+--
+-- Name: video_decision video_decision_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_decision
+    ADD CONSTRAINT video_decision_pkey PRIMARY KEY (package_id, revision);
+
+
+--
+-- Name: video_directory video_directory_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_directory
+    ADD CONSTRAINT video_directory_pkey PRIMARY KEY (subject_id, package_id);
+
+
+--
+-- Name: video_job video_job_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_job
+    ADD CONSTRAINT video_job_pkey PRIMARY KEY (package_id);
+
+
+--
+-- Name: video_part video_part_package_id_name_key; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_part
+    ADD CONSTRAINT video_part_package_id_name_key UNIQUE (package_id, name);
+
+
+--
+-- Name: video_part video_part_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_part
+    ADD CONSTRAINT video_part_pkey PRIMARY KEY (package_id, part_index, track_id);
+
+
+--
+-- Name: video_playlist video_playlist_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_playlist
+    ADD CONSTRAINT video_playlist_pkey PRIMARY KEY (package_id, name);
+
+
+--
+-- Name: video_publication video_publication_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_publication
+    ADD CONSTRAINT video_publication_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: video_quota video_quota_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_quota
+    ADD CONSTRAINT video_quota_pkey PRIMARY KEY (owner_id);
+
+
+--
+-- Name: video_submission video_submission_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_submission
+    ADD CONSTRAINT video_submission_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: video_timeline video_timeline_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_timeline
+    ADD CONSTRAINT video_timeline_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: video_work_decision video_work_decision_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_work_decision
+    ADD CONSTRAINT video_work_decision_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: video_work_policy video_work_policy_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_work_policy
+    ADD CONSTRAINT video_work_policy_pkey PRIMARY KEY (subject_id);
 
 
 --
@@ -10788,6 +11143,13 @@ CREATE INDEX post_thread_page_idx ON content.post USING btree (route, thread_id,
 
 
 --
+-- Name: post_video_appearances; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX post_video_appearances ON content.post_video USING btree (subject_id, revision_id DESC, ((- ordinal)) DESC) WHERE ((NOT concealed) AND (NOT suspended));
+
+
+--
 -- Name: publication_frequency_shadow_coverage_expiry_idx; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -11205,6 +11567,167 @@ CREATE INDEX thread_watch_notice_retention_due ON content.thread_watch_notice_wo
 --
 
 CREATE INDEX thread_watch_notice_work_expire_idx ON content.thread_watch_notice_work USING btree (route, published_at, source_id);
+
+
+--
+-- Name: video_decision_actor; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_decision_actor ON content.video_decision USING btree (actor_id, package_id, revision);
+
+
+--
+-- Name: video_decision_principal; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_decision_principal ON content.video_decision USING btree (principal_id, package_id, revision);
+
+
+--
+-- Name: video_decision_review; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_decision_review ON content.video_decision USING btree (package_id, revision) WHERE (operation = 'review'::text);
+
+
+--
+-- Name: video_job_due; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_job_due ON content.video_job USING btree (available_at, package_id);
+
+
+--
+-- Name: video_job_erasure; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_job_erasure ON content.video_job USING btree (erasure_account_id) WHERE (erasure_account_id IS NOT NULL);
+
+
+--
+-- Name: video_part_sequence; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_part_sequence ON content.video_part USING btree (package_id, track_id, part_index);
+
+
+--
+-- Name: video_publication_cut; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_publication_cut ON content.video_publication USING btree (subject_id, context_id, COALESCE(realm_id, '00000000-0000-0000-0000-000000000000'::uuid), timeline_id, featured DESC, id DESC) WHERE (withdrawn_at IS NULL);
+
+
+--
+-- Name: video_publication_package; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_publication_package ON content.video_publication USING btree (subject_id, package_id, id DESC);
+
+
+--
+-- Name: video_publication_selection; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_publication_selection ON content.video_publication USING btree (subject_id, context_id, COALESCE(realm_id, '00000000-0000-0000-0000-000000000000'::uuid), audience, starts_at DESC) WHERE ((withdrawn_at IS NULL) AND featured);
+
+
+--
+-- Name: video_publication_work; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_publication_work ON content.video_publication USING btree (subject_id, context_id, COALESCE(realm_id, '00000000-0000-0000-0000-000000000000'::uuid), featured DESC, id DESC) WHERE (withdrawn_at IS NULL);
+
+
+--
+-- Name: video_submission_account_erasure; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_submission_account_erasure ON content.video_submission USING btree (owner_id, id);
+
+
+--
+-- Name: video_submission_inflight; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_submission_inflight ON content.video_submission USING btree (owner_id, id) WHERE (state = ANY (ARRAY['draft'::text, 'uploading'::text, 'verifying'::text]));
+
+
+--
+-- Name: video_submission_managed; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_submission_managed ON content.video_submission USING btree (id DESC) WHERE (state = 'ready'::text);
+
+
+--
+-- Name: video_submission_managed_work; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_submission_managed_work ON content.video_submission USING btree (subject_id, id DESC) WHERE (state = 'ready'::text);
+
+
+--
+-- Name: video_submission_mine; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_submission_mine ON content.video_submission USING btree (owner_id, id DESC) WHERE (state <> 'erased'::text);
+
+
+--
+-- Name: video_submission_mine_work; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_submission_mine_work ON content.video_submission USING btree (owner_id, subject_id, id DESC) WHERE (state <> 'erased'::text);
+
+
+--
+-- Name: video_submission_review; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_submission_review ON content.video_submission USING btree (id DESC) WHERE ((state = 'ready'::text) AND (review = ANY (ARRAY['pending'::text, 'appealed'::text])));
+
+
+--
+-- Name: video_submission_review_work; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_submission_review_work ON content.video_submission USING btree (subject_id, id DESC) WHERE ((state = 'ready'::text) AND (review = ANY (ARRAY['pending'::text, 'appealed'::text])));
+
+
+--
+-- Name: video_submission_reviewer; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_submission_reviewer ON content.video_submission USING btree (reviewed_by, id);
+
+
+--
+-- Name: video_submission_subject; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_submission_subject ON content.video_submission USING btree (subject_id, id DESC);
+
+
+--
+-- Name: video_work_decision_actor; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_work_decision_actor ON content.video_work_decision USING btree (actor_id, id);
+
+
+--
+-- Name: video_work_decision_principal; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_work_decision_principal ON content.video_work_decision USING btree (principal_id, id);
+
+
+--
+-- Name: video_work_decision_work; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_work_decision_work ON content.video_work_decision USING btree (subject_id, id DESC);
 
 
 --
@@ -11818,6 +12341,13 @@ CREATE TRIGGER post_restored_hosted_locator BEFORE UPDATE OF availability ON con
 --
 
 CREATE TRIGGER post_retire_contribution AFTER UPDATE OF availability, head_revision_id, author_erased ON content.post FOR EACH ROW WHEN (((new.availability = 'erased'::text) OR new.author_erased OR (old.head_revision_id <> new.head_revision_id))) EXECUTE FUNCTION content.retire_contribution();
+
+
+--
+-- Name: post post_retire_videos; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER post_retire_videos AFTER UPDATE OF head_revision_id, availability, visibility, author_erased, purge_started_at ON content.post FOR EACH ROW EXECUTE FUNCTION content.retire_post_videos();
 
 
 --
@@ -13215,6 +13745,14 @@ ALTER TABLE ONLY content.post
 
 
 --
+-- Name: post_video post_video_route_thread_id_post_id_revision_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.post_video
+    ADD CONSTRAINT post_video_route_thread_id_post_id_revision_id_fkey FOREIGN KEY (route, thread_id, post_id, revision_id) REFERENCES content.revision(route, thread_id, post_id, revision_id);
+
+
+--
 -- Name: protected_work_release_source_consent protected_work_release_source_consent_revision_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -13276,6 +13814,46 @@ ALTER TABLE ONLY content.thread
 
 ALTER TABLE ONLY content.thread
     ADD CONSTRAINT thread_first_post_fk FOREIGN KEY (route, thread_id, first_post_id) REFERENCES content.post(route, thread_id, post_id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: video_decision video_decision_package_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_decision
+    ADD CONSTRAINT video_decision_package_id_fkey FOREIGN KEY (package_id) REFERENCES content.video_submission(id);
+
+
+--
+-- Name: video_job video_job_package_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_job
+    ADD CONSTRAINT video_job_package_id_fkey FOREIGN KEY (package_id) REFERENCES content.video_submission(id);
+
+
+--
+-- Name: video_part video_part_package_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_part
+    ADD CONSTRAINT video_part_package_id_fkey FOREIGN KEY (package_id) REFERENCES content.video_submission(id);
+
+
+--
+-- Name: video_playlist video_playlist_package_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_playlist
+    ADD CONSTRAINT video_playlist_package_id_fkey FOREIGN KEY (package_id) REFERENCES content.video_submission(id);
+
+
+--
+-- Name: video_timeline video_timeline_source_package_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.video_timeline
+    ADD CONSTRAINT video_timeline_source_package_id_fkey FOREIGN KEY (source_package_id) REFERENCES content.video_submission(id);
 
 
 --

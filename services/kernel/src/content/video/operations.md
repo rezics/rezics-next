@@ -19,14 +19,15 @@ Keep the host, account, access token and any delegation in trusted configuration
 [Requests and responses](schemas.ts) use the [shared video types](../../../../../packages/definitions/src/video.ts).
 Each body is limited to 128 KiB. Responses, including errors, are private and uncached.
 
-Only `resolve` accepts a guest. For signed-in Studio work, send `{}` to `capabilities` and check the
+Guests can resolve a work and read eligible appearances. For signed-in Studio work, send `{}` to `capabilities` and check the
 account, actions and queues. Choose an available queue for `list` and pass a submission ID to `read`
 for current actions. These operations require `account:read`. The [authority checks](authority.ts)
 also depend on the selected queue, record and current video grants. A visible schema grants no access.
 
 | Purpose | Verbs under `video.` | Authority and readback |
 | --- | --- | --- |
-| Choose a source | `resolve`, `begin` | Check current Subject disclosure. Hosted playback requires `video:view` and an eligible publication. |
+| Find citations | `appearances` | Public or reader-admitted work and current published Post. Keep its exact node and pin. |
+| Choose a source | `summaries`, `resolve`, `begin` | Check current Subject disclosure. Hosted playback requires `video:view` and an eligible publication. |
 | Prepare or stop a submission | `create`, `edit`, `start`, `reserve`, `inventory`, `seal`, `cancel`, `erase` | `video:upload` and authority over the submission. Reopen by ID to check progress or terminal state. |
 | Inspect the frozen package | `preview`, `review` | `video:review` on the exact digest. Verify the decision, reviewer, time and reason. |
 | Appeal a rejection | `appeal` | Submit the reason with `video:upload`. A reviewer can decide the appealed revision. |
@@ -37,6 +38,19 @@ also depend on the selected queue, record and current video grants. A visible sc
 Each `video:*` action above also needs its corresponding individual Global grant, such as
 `gate:video_review` for `video:review`. Check the exact operation and applicable authority again
 after a role change, including on replay. Retaining a master requires the separate master grant.
+
+## Browse without starting playback
+
+Send up to eight visible targets to video.summaries under video:view. Items follow request order.
+Keep concealed and inactive selections out of this request. A summary gives the selected edition,
+duration and any protected poster. The poster location is valid for at most fifteen minutes and
+cannot read a playlist, seek image, subtitle, master or stream. A null summary with a cursor means
+this window had no authorized choice. Continue with video.resolve on the same target if needed.
+A failed read provides no evidence about availability.
+
+The transport requires account:read for every media admission, including posters, reviewer previews
+and master recovery. Keep the matching video action, any current publication, Subject and Context
+authority in effect throughout the visit. Copy neither the media handle nor credentials between hosts.
 
 ## Play a cited interval
 
@@ -61,7 +75,8 @@ Send the same target to `resolve` and `begin`. For example, a gallery cites seve
 
 Use real IDs from the selected work and host. The end is exclusive. For an untimed editorial choice
 send just the work ID inside `reference`. A package pin additionally names `packageRevisionId`.
-Use `watch` for a standalone work. A document embed omits the gallery occurrence. Include the
+Use `watch` for a standalone work. A current Post uses an exclusive post locator with threadId, postId, revisionId and the video
+nodeId in place of a gallery occurrence. An independent citation names the work and optional cut. Include the
 current `realmId` when applicable.
 
 Stop on `blocked: true`. After a failed read, retry the same selection. An authorized empty hosted

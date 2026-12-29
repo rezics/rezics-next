@@ -1,4 +1,3 @@
-import { limit, orderBy, where } from 'reylo';
 import {
   videoPartMediaType,
   videoPartName,
@@ -6,16 +5,15 @@ import {
   type VideoOperationResponse,
   type VideoPlayback,
   type VideoRequest,
-  type VideoResolution,
-  type VideoTarget,
 } from '@rezics/definitions/video';
-import type { AccountActor, Actor } from '../../request/access.ts';
+import type { AccountActor } from '../../request/access.ts';
 import type { CommandTransaction } from '../../command/command.ts';
-import { ProblemError } from '../../http/problem-error.ts';
 import { isActiveKnowledgeAccount } from '../access-port.ts';
-import { canReadVideoTarget, canVideo, requireVideo } from './authority.ts';
+import { canReadVideoTarget, requireVideo } from './authority.ts';
 import { epoch, getSubmission, query, read } from './database.ts';
-import { continuation, destination, locate } from './locator.ts';
+import { destination } from './locator.ts';
+import { address, targetPoint, rightsCurrent, visibleTracks, type Handle } from './playback-selection.ts';
+import { canReadVideoPost } from './posts.ts';
 import {
   missing,
   trackOf,
@@ -28,158 +26,11 @@ import {
 import { releaseState } from './publication.ts';
 import { checkTarget, fitsTarget } from './rules.ts';
 import { videoKey } from './storage/index.ts';
-import choices from './choices.sql';
-import candidates from './candidates.sql';
-import work from './work.sql';
 import release from './release.sql';
 import slots from './slots.sql';
 import playlist from './playlist.sql';
 
-const zero = '00000000-0000-0000-0000-000000000000';
-const first = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
-const empty = (blocked: boolean): VideoResolution => ({ sources: [], nextCursor: null, blocked });
 type Entry = Submission & Policy;
-type Page = { featured: boolean; id: string; epoch: number };
-type Handle = { packageId: string; workRevision: number; epoch: number } & (
-  | { kind: 'watch'; selection: VideoRequest['begin'] }
-  | { kind: 'preview' | 'master'; digest: string }
-);
-
-function rightsCurrent(s: Submission, now: number) {
-  const rights = s.draft.rights;
-  return (
-    (!rights.startsAt || Date.parse(rights.startsAt) <= now) && (!rights.endsAt || Date.parse(rights.endsAt) > now)
-  );
-}
-function visibleTracks(s: Submission) {
-  return s.plan!.tracks.filter((track) => track.kind !== 'master');
-}
-function targetScope(target: VideoTarget) {
-  const { reference: r, context, realmId, use, occurrence } = target;
-  return JSON.stringify([
-    'video.resolve',
-    r.subjectId,
-    r.timelineId,
-    r.packageRevisionId,
-    r.startMs,
-    r.endMs,
-    context,
-    realmId,
-    use,
-    occurrence?.subjectId,
-    occurrence?.statementId,
-  ]);
-}
-function targetPoint(target: VideoTarget) {
-  return {
-    subjectId: target.reference.subjectId,
-    context: target.context,
-    ...(target.realmId ? { realmId: target.realmId } : {}),
-    ...(target.occurrence ? { occurrence: target.occurrence } : {}),
-  };
-}
-function choicesFor(target: VideoTarget) {
-  const order = orderBy`${choices.$featured} DESC,${choices.$id} DESC`;
-  const { timelineId, packageRevisionId } = target.reference;
-  if (packageRevisionId)
-    return choices.extend(where`${choices.$package_id}=${packageRevisionId}::uuid`, order, limit(13));
-  if (timelineId) return choices.extend(where`${choices.$timeline_id}=${timelineId}::uuid`, order, limit(13));
-  return choices.extend(order, limit(13));
-}
-async function policy(db: CommandTransaction, subject: string) {
-  return (await query<Policy>(db)(work, { subject })).rows[0] ?? { work_suspended: false, work_revision: 0 };
-}
-
-export async function resolveVideo(
-  deps: VideoDependencies,
-  actor: Actor,
-  input: VideoRequest['resolve'],
-  deadline: number,
-): Promise<VideoResolution> {
-  checkTarget(input);
-  const point = targetPoint(input);
-  if (!(await canReadVideoTarget(deps, actor, point, deadline))) return empty(true);
-  const subject = point.subjectId;
-  const before = await read(deps.pool, deadline, (db) => policy(db, subject));
-  if (before.work_suspended) return empty(true);
-  // A closed hosted gate must leave independently admitted catalogue sources available.
-  if (actor.kind !== 'account' || !(await canVideo(deps, actor, 'video:view', deadline))) return empty(false);
-  const scope = targetScope(input);
-  const boundary = input.cursor ? destination<Page>(deps, actor, scope, input.cursor) : undefined;
-  const { generation, records } = await read(deps.pool, deadline, async (db) => {
-    const generation = await epoch(db, subject);
-    if (boundary && boundary.epoch !== generation) throw new ProblemError('stale_cursor');
-    const records = (
-      await query<Release>(db)(choicesFor(input), {
-        subject,
-        context: input.context,
-        realm: input.realmId ?? zero,
-        featured: boundary?.featured ?? true,
-        before_id: boundary?.id ?? first,
-      })
-    ).rows;
-    return { generation, records };
-  });
-  const scanned = records.slice(0, 12);
-  const permitted = new Set<Release['audience']>();
-  for (const audience of new Set(scanned.map((p) => p.audience))) {
-    if (await canReadVideoTarget(deps, actor, { ...point, audience }, deadline)) permitted.add(audience);
-  }
-  return read(deps.pool, deadline, async (db) => {
-    const current = await policy(db, subject);
-    if (current.work_suspended || current.work_revision !== before.work_revision) return empty(true);
-    const fresh = (
-      await query<Release>(db)(choicesFor(input), {
-        subject,
-        context: input.context,
-        realm: input.realmId ?? zero,
-        featured: boundary?.featured ?? true,
-        before_id: boundary?.id ?? first,
-      })
-    ).rows;
-    const eligible = fresh
-      .slice(0, 12)
-      .filter((p) => permitted.has(p.audience) && releaseState(p, deps.clock().getTime()) === 'active');
-    const ids = [...new Set(eligible.map((p) => p.package_id))];
-    const loaded = ids.length ? (await query<Submission>(db)(candidates, { ids })).rows : [];
-    const packages = new Map(loaded.map((s) => [s.id, s]));
-    const owners = new Map<string, boolean>();
-    const sources: VideoResolution['sources'] = [];
-    for (const p of eligible) {
-      const s = packages.get(p.package_id);
-      if (
-        !s?.owner_id ||
-        !fitsTarget(s, input) ||
-        s.timeline_id !== p.timeline_id ||
-        !rightsCurrent(s, deps.clock().getTime())
-      )
-        continue;
-      if (!owners.has(s.owner_id)) owners.set(s.owner_id, await isActiveKnowledgeAccount(db, s.route, s.owner_id));
-      if (!owners.get(s.owner_id)) continue;
-      sources.push({
-        publicationId: p.id,
-        revision: p.revision,
-        subjectId: subject,
-        timelineId: p.timeline_id,
-        packageRevisionId: s.id,
-        featured: p.featured,
-        durationMs: s.plan!.durationMs,
-        tracks: visibleTracks(s),
-        label: s.draft.title,
-      });
-    }
-    const last = fresh[11];
-    return {
-      sources,
-      blocked: false,
-      nextCursor:
-        fresh.length > 12 && last
-          ? continuation(deps, actor, scope, { featured: last.featured, id: last.id, epoch: generation })
-          : null,
-    };
-  });
-}
-
 async function currentRelease(db: CommandTransaction, input: VideoRequest['begin'], now: number) {
   const p = (await query<Release>(db)(release, { id: input.publicationId, subject: input.reference.subjectId }))
     .rows[0];
@@ -214,6 +65,7 @@ async function admitted<T>(
   if (intent.kind === 'watch') {
     const target = intent.selection;
     checkTarget(target);
+    if (target.post && !(await canReadVideoPost(deps, actor, target, deadline))) missing();
     const published = await read(deps.pool, deadline, (db) => currentRelease(db, target, deps.clock().getTime()));
     id = published.package_id;
     point = { ...targetPoint(target), audience: published.audience };
@@ -271,12 +123,6 @@ async function admitted<T>(
     if (s.draft.rights.endsAt && Date.parse(s.draft.rights.endsAt) <= now) missing();
     return fn(db, { s, handle: { ...base, kind: intent.kind, digest: s.digest } });
   });
-}
-
-function address(deps: VideoDependencies, actor: AccountActor, handle: Handle) {
-  const until = deps.clock().getTime() + 8 * 60 * 60_000;
-  const baseUrl = '/media/video/play/' + locate(deps, actor, 'playback', handle, until) + '/';
-  return { baseUrl, expiresAt: new Date(until).toISOString() };
 }
 
 export function beginVideo(
@@ -346,7 +192,7 @@ export function authorizeVideoResource(
 ): Promise<VideoOperationResponse['playback-admission']> {
   const previous = destination<Handle>(deps, actor, 'playback', input.handle);
   const intent: PlaybackIntent =
-    previous.kind === 'watch'
+    previous.kind === 'watch' || previous.kind === 'poster'
       ? { kind: 'watch', selection: previous.selection }
       : { kind: previous.kind, id: previous.packageId, digest: previous.digest };
   return admitted(
@@ -356,6 +202,10 @@ export function authorizeVideoResource(
     deadline,
     async (db, { s }) => {
       const name = input.name;
+      if (previous.kind === 'poster') {
+        const track = s.plan!.tracks.find((t) => t.kind === 'poster');
+        if (!track || name !== videoPartName({ trackId: track.id, kind: 'poster', index: 1 })) missing();
+      }
       const key = videoKey(s.id, name),
         territories = s.draft.rights.territories;
       if (name.endsWith('.m3u8')) {

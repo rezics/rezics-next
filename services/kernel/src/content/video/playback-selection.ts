@@ -1,0 +1,33 @@
+import type { VideoRequest, VideoTarget } from '@rezics/definitions/video';
+import type { AccountActor } from '../../request/access.ts';
+import { locate } from './locator.ts';
+import type { Submission, VideoDependencies } from './model.ts';
+
+export type Handle = { packageId: string; workRevision: number; epoch: number } & (
+  | { kind: 'watch'; selection: VideoRequest['begin'] }
+  | { kind: 'poster'; selection: VideoRequest['begin'] }
+  | { kind: 'preview' | 'master'; digest: string }
+);
+
+export function rightsCurrent(s: Pick<Submission, 'draft'>, now: number) {
+  const rights = s.draft.rights;
+  return (
+    (!rights.startsAt || Date.parse(rights.startsAt) <= now) && (!rights.endsAt || Date.parse(rights.endsAt) > now)
+  );
+}
+export function visibleTracks(s: Pick<Submission, 'plan'>) {
+  return s.plan!.tracks.filter((track) => track.kind !== 'master');
+}
+export function targetPoint(target: VideoTarget) {
+  return {
+    subjectId: target.reference.subjectId,
+    context: target.context,
+    ...(target.realmId ? { realmId: target.realmId } : {}),
+    ...(target.occurrence ? { occurrence: target.occurrence } : {}),
+  };
+}
+export function address(deps: VideoDependencies, actor: AccountActor, handle: Handle) {
+  const until = deps.clock().getTime() + (handle.kind === 'poster' ? 15 : 8 * 60) * 60_000;
+  const baseUrl = '/media/video/play/' + locate(deps, actor, 'playback', handle, until) + '/';
+  return { baseUrl, expiresAt: new Date(until).toISOString() };
+}

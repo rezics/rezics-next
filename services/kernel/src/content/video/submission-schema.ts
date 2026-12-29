@@ -6,6 +6,7 @@ import {
   type VideoSubmissionState,
 } from '@rezics/definitions/video';
 import { Type as t } from 'typebox';
+import { GLOBAL_CONTEXT } from '../../semantic/contract/global-context.ts';
 import {
   closed,
   counts,
@@ -75,17 +76,22 @@ const visibleStates: readonly VideoSubmissionState[] = [
   'ready',
   'cancelled',
 ];
-const moderation = { ...change.properties, reason, suspended: t.Boolean() };
+const workTarget = { subjectId: id, context: id, realmId: t.Optional(id) };
+const moderation = { reason, suspended: t.Boolean() };
 const workRevision = t.Integer({ minimum: 0, maximum: Number.MAX_SAFE_INTEGER });
-const scope = { context: id, realmId: t.Optional(id), audience: t.Enum(['public', 'members']) };
-const scoped = { ...closed, if: t.Object({ audience: t.Literal('members') }), then: t.Object({ realmId: id }) };
+const scope = { ...workTarget, audience: t.Enum(['public', 'members']) };
+const scoped = {
+  ...closed,
+  if: t.Object({ audience: t.Literal('public'), context: t.Literal(GLOBAL_CONTEXT) }),
+  else: t.Object({ realmId: id }),
+};
+export const policy = t.Object({ subjectId: id, workRevision, workSuspended: t.Boolean() }, closed);
 const publication = t.Object(
   {
     ...scope,
     ...change.properties,
     packageRevisionId: id,
     timelineId: id,
-    subjectId: id,
     state: t.Enum(['scheduled', 'active', 'withdrawn', 'expired']),
     featured: t.Boolean(),
     startsAt: instant,
@@ -127,7 +133,8 @@ export const submission = t.Object(
 );
 
 export const submissionRequests = {
-  capabilities: t.Object({}, closed),
+  // TypeBox represents an empty shape as object. The closed schema accepts no keys.
+  capabilities: t.Unsafe<Record<string, never>>(t.Object({}, closed)),
   list: t.Object({ queue, subjectId: t.Optional(id), cursor: t.Optional(cursor) }, closed),
   read: t.Object({ id }, closed),
   create: draft,
@@ -140,13 +147,15 @@ export const submissionRequests = {
     { ...change.properties, ...scope, digest, featured: t.Boolean(), ...dates, replace: t.Optional(change) },
     scoped,
   ),
-  withdraw: t.Object({ ...change.properties, publicationId: id, publicationRevision: revision, reason }, closed),
+  withdraw: t.Object(
+    { ...change.properties, subjectId: id, publicationId: id, publicationRevision: revision, reason },
+    closed,
+  ),
   appeal: t.Object({ ...change.properties, reason }, closed),
   erase: change,
-  moderate: t.Union([
-    t.Object({ ...moderation, scope: t.Literal('package') }, closed),
-    t.Object({ ...moderation, scope: t.Literal('work'), workRevision }, closed),
-  ]),
+  policy: t.Object(workTarget, closed),
+  restrict: t.Object({ ...moderation, ...workTarget, workRevision }, closed),
+  moderate: t.Object({ ...moderation, ...change.properties, subjectId: id }, closed),
 };
 
 export const capabilities = t.Object(

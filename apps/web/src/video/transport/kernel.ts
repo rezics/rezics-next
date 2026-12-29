@@ -31,6 +31,10 @@ const access = {
   appeal: 'write',
   erase: 'write',
   moderate: 'write',
+  policy: 'read',
+  restrict: 'write',
+  appearances: 'read',
+  summaries: 'read',
   resolve: 'read',
   begin: 'read',
 } satisfies Record<keyof VideoRequest, 'read' | 'write'>;

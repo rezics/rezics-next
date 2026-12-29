@@ -1,4 +1,5 @@
 import { AwsClient } from 'aws4fetch';
+import { cappedDeadlineFor } from '../request/deadline.ts';
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 
 export interface R2StorageOptions {
@@ -105,9 +106,11 @@ export class R2Transport {
     let response: Response | undefined;
     try {
       const request = await this.#aws.sign(url, { ...init, redirect: 'manual', signal: controller.signal });
-      // Local signing is not remote work: the deadline covers the transport and the body, so a slow
-      // signer can never time a request out before it exists, and every timed-out response is owned here.
-      timer = setTimeout(() => controller.abort(), this.#timeout);
+      // Background work has a full transport budget. A confirmation HEAD also
+      // shares the caller's remaining request time, including time spent signing.
+      const remaining = cappedDeadlineFor(this.#timeout) - Date.now();
+      if (remaining <= 0) throw new MediaStorageError();
+      timer = setTimeout(() => controller.abort(), remaining);
       response = await this.#fetch(request);
       controller.signal.throwIfAborted();
       return await consume(response, controller.signal);

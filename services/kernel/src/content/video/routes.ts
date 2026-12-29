@@ -24,6 +24,9 @@ type Read =
   | 'inventory'
   | 'preview'
   | 'master'
+  | 'policy'
+  | 'appearances'
+  | 'summaries'
   | 'resolve'
   | 'begin'
   | 'upload-admission'
@@ -115,7 +118,8 @@ export function videoRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
       set,
     }: RequestContext<K>): Promise<VideoOperationResponse[K]> => {
       set.headers['cache-control'] = cacheControl;
-      if (actor.kind !== 'account' && verb !== 'resolve') throw new AuthenticationError(401, 'Bearer');
+      if (actor.kind !== 'account' && verb !== 'resolve' && verb !== 'appearances')
+        throw new AuthenticationError(401, 'Bearer');
       if (action === 'account:read' && (actor.kind !== 'account' || !actor.scopes.includes(action)))
         throw new ProblemError('forbidden');
       const options = {
@@ -167,9 +171,21 @@ export function videoRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
     .post(...write('appeal', 'video:upload', 'Request reconsideration of a review decision'))
     .post(...write('publish', 'video:publish', 'Release a reviewed digest or replace an exact publication revision'))
     .post(...write('withdraw', 'video:publish', 'Withdraw one publication while preserving other releases'))
-    .post(...write('moderate', 'video:moderate', 'Suspend or restore a package or a revision of the entire work'))
+    .post(
+      ...read(
+        'policy',
+        'video:moderate',
+        'Inspect the delivery restriction on this work with or without hosted releases',
+      ),
+    )
+    .post(
+      ...write('restrict', 'video:moderate', 'Suspend or restore delivery across all sources of this work by revision'),
+    )
+    .post(...write('moderate', 'video:moderate', 'Suspend or restore this hosted package'))
     .post(...read('master', 'video:master', 'Recover a retained master as its authorized owner by digest'))
     .post(...write('erase', 'video:upload', 'Request erasure of the selected submission revision'))
+    .post(...read('appearances', 'subject:read', 'Find current visible citations of this work in published Posts'))
+    .post(...read('summaries', 'video:view', 'Get up to eight authorized video durations and protected posters'))
     .post(...read('resolve', 'subject:read', 'Check this target and page through eligible hosted sources'))
     .post(...read('begin', 'video:view', 'Start playback of an exact publication revision for this target'))
     .post(...read('upload-admission', 'video:upload', 'Media transport only. Authorize one reserved object'))

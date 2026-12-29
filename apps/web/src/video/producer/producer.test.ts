@@ -151,6 +151,11 @@ test('portrait ladders never upscale and captions cannot run beyond the cut', as
   const file = new Blob(['WEBVTT\n\n00:00.000 --> 00:02.500\nEnding']);
   expect((await readCaptions(file, 2500)).byteLength).toBe(file.size);
   await expect(readCaptions(file, 2499)).rejects.toThrow('outside');
+  const cue = '00:00.000 --> 00:02.500\nEnding';
+  // A loose blank-line split previously accepted these before the full upload failed.
+  await expect(readCaptions(new Blob(['WEBVTT\n \n', cue]), 2500)).rejects.toThrow('header');
+  await expect(readCaptions(new Blob(['WEBVTT\n\nREGION\n', cue]), 2500)).rejects.toThrow('cue');
+  await expect(readCaptions(new Blob(['WEBVTT\n\n', cue, '\u000b']), 2500)).rejects.toThrow('control');
 });
 
 // One synthetic 64 × 48 teal IDR (x264 baseline, Annex B, no SEI) and a mono AAC-LC silence frame.
@@ -198,7 +203,7 @@ test('headless remux keeps a selected AAC track and emits init and both media ob
     const source = await inspectSource(input, file, true);
     const choices = { heights: [48], audioIds: [1] };
     const plan = videoPlan(file, source, choices);
-    expect(plan.tracks[0]).toMatchObject({ kind: 'muxed', language: 'eng' });
+    expect(plan.tracks[0]).toMatchObject({ kind: 'muxed', language: 'en' });
     const parts: ProducedPart[] = [];
     const objects = inventory(plan, async (item) => {
       parts.push(item);

@@ -17,7 +17,6 @@ CREATE TABLE content.video_submission (
   revision integer NOT NULL DEFAULT 1 CHECK (revision > 0),
   state text NOT NULL DEFAULT 'draft' CHECK (state IN ('draft','uploading','verifying','failed','ready','cancelled','erased')),
   review text NOT NULL DEFAULT 'pending' CHECK (review IN ('pending','approved','rejected','appealed')),
-  suspended boolean NOT NULL DEFAULT false,
   reviewed_by uuid,
   reviewed_at timestamptz,
   reason text,
@@ -89,12 +88,37 @@ CREATE TABLE content.video_work_policy (
   revision integer NOT NULL DEFAULT 0
 );
 
+-- Publication commands write only on the work home. The uploader retains
+-- custody on their own home, including the ability to erase private data.
+CREATE TABLE content.video_directory (
+  subject_id uuid NOT NULL,
+  package_id uuid NOT NULL,
+  changes integer NOT NULL CHECK (changes > 0),
+  suspended boolean NOT NULL,
+  updated_at timestamptz NOT NULL,
+  PRIMARY KEY (subject_id,package_id)
+);
+
+CREATE TABLE content.video_work_decision (
+  id uuid PRIMARY KEY,
+  subject_id uuid NOT NULL,
+  actor_id uuid,
+  principal_id uuid,
+  operation text NOT NULL CHECK (operation IN ('publish','withdraw','moderate','restrict')),
+  details jsonb NOT NULL,
+  decided_at timestamptz NOT NULL,
+  CHECK (substring(uuid_send(id) FROM 11 FOR 2)=substring(uuid_send(subject_id) FROM 11 FOR 2))
+);
+CREATE INDEX video_work_decision_actor ON content.video_work_decision (actor_id,id);
+CREATE INDEX video_work_decision_principal ON content.video_work_decision (principal_id,id);
+CREATE INDEX video_work_decision_work ON content.video_work_decision (subject_id,id DESC);
+
 -- Each row is a release of one immutable package into one audience. Releases may
 -- overlap. A featured replacement closes the old interval at the new start.
 CREATE TABLE content.video_publication (
   id uuid PRIMARY KEY,
   revision integer NOT NULL DEFAULT 1 CHECK (revision > 0),
-  package_id uuid NOT NULL REFERENCES content.video_submission(id),
+  package_id uuid NOT NULL,
   subject_id uuid NOT NULL,
   timeline_id uuid NOT NULL,
   context_id uuid NOT NULL,
@@ -107,7 +131,7 @@ CREATE TABLE content.video_publication (
   CHECK (audience <> 'members' OR realm_id IS NOT NULL),
   CHECK (ends_at IS NULL OR ends_at > starts_at)
 );
-CREATE INDEX video_publication_package ON content.video_publication (package_id,id DESC);
+CREATE INDEX video_publication_package ON content.video_publication (subject_id,package_id,id DESC);
 CREATE INDEX video_publication_work ON content.video_publication (subject_id,context_id,COALESCE(realm_id,'00000000-0000-0000-0000-000000000000'::uuid),featured DESC,id DESC)
   WHERE withdrawn_at IS NULL;
 CREATE INDEX video_publication_cut ON content.video_publication (subject_id,context_id,COALESCE(realm_id,'00000000-0000-0000-0000-000000000000'::uuid),timeline_id,featured DESC,id DESC)
@@ -146,7 +170,52 @@ CREATE TABLE content.video_job (
 CREATE INDEX video_job_erasure ON content.video_job (erasure_account_id) WHERE erasure_account_id IS NOT NULL;
 CREATE INDEX video_job_due ON content.video_job (available_at,package_id);
 
+-- Current Post head only. The document node key is JSON-quoted to preserve every
+-- accepted string, including control characters, without Postgres text coercion.
+CREATE TABLE content.post_video (
+  route integer NOT NULL,
+  thread_id uuid NOT NULL,
+  post_id uuid NOT NULL,
+  revision_id uuid NOT NULL,
+  node_key text COLLATE "C" NOT NULL,
+  ordinal integer NOT NULL CHECK (ordinal >= 0),
+  citation jsonb NOT NULL,
+  subject_id uuid GENERATED ALWAYS AS ((citation->>'subjectId')::uuid) STORED NOT NULL,
+  concealed boolean NOT NULL,
+  suspended boolean NOT NULL DEFAULT false,
+  PRIMARY KEY (route, post_id, node_key),
+  UNIQUE (route, revision_id, ordinal),
+  FOREIGN KEY (route, thread_id, post_id, revision_id)
+    REFERENCES content.revision (route, thread_id, post_id, revision_id)
+);
+CREATE INDEX post_video_appearances ON content.post_video (subject_id, revision_id DESC, (-ordinal) DESC)
+  WHERE NOT concealed AND NOT suspended;
+
+-- A revision change retires the previous set before the command inserts the
+-- new one. Keep reversible deletion local to the restore window. The terminal
+-- transition also runs for moderator, bulk and account erasure.
+CREATE FUNCTION content.retire_post_videos() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.head_revision_id <> OLD.head_revision_id OR NEW.author_erased OR
+     (NEW.availability = 'erased' AND (NEW.deleted_at IS NULL OR NEW.purge_started_at IS NOT NULL)) THEN
+    DELETE FROM content.post_video WHERE route = OLD.route AND post_id = OLD.post_id;
+  ELSIF NEW.availability <> OLD.availability OR NEW.visibility <> OLD.visibility THEN
+    UPDATE content.post_video
+    SET suspended = NEW.availability <> 'available' OR NEW.visibility <> 'published'
+    WHERE route = NEW.route AND post_id = NEW.post_id;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER post_retire_videos
+AFTER UPDATE OF head_revision_id, availability, visibility, author_erased, purge_started_at ON content.post
+FOR EACH ROW EXECUTE FUNCTION content.retire_post_videos();
+
 -- migrate:down
+DROP TRIGGER post_retire_videos ON content.post;
+DROP FUNCTION content.retire_post_videos();
+DROP TABLE content.post_video;
 DROP TABLE content.video_job, content.video_decision, content.video_publication,
-  content.video_work_policy, content.video_timeline, content.video_playlist,
+  content.video_directory, content.video_work_decision, content.video_work_policy, content.video_timeline, content.video_playlist,
   content.video_part, content.video_submission, content.video_quota;

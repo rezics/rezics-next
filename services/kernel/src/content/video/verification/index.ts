@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import {
+  videoLanguageKey,
   VIDEO_MAX_BYTES,
+  VIDEO_MAX_CAPTION_BYTES,
   VIDEO_MAX_DURATION_MS,
   VIDEO_MAX_PART_BYTES,
   VIDEO_MAX_PARTS,
@@ -33,10 +35,7 @@ function startTrack(track: VideoTrack, count: number, durationMs: number): Track
   const { id, kind, language, label, intervalMs } = track;
   requireMedia(positive(id, VIDEO_MAX_TRACKS) && positive(count, VIDEO_MAX_PARTS), 'Invalid video track or count');
   if (language !== undefined) {
-    requireMedia(
-      language.length <= 35 && /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(language),
-      'Invalid track language',
-    );
+    requireMedia(videoLanguageKey(language), 'Invalid track language');
   }
   if (label !== undefined) {
     requireMedia(
@@ -109,7 +108,7 @@ export function videoVerificationReadSize(part: VideoObjectPart, prefix?: Uint8A
   requireMedia(positive(byteCount, VIDEO_MAX_PART_BYTES), 'Invalid object length');
   if (kind === 'master') return 0;
   if (media(kind) && index > 0) return fragmentReadSize(byteCount, kind !== 'audio', prefix);
-  const limit = media(kind) ? 256 * 1024 : kind === 'subtitle' ? 2 * 1024 * 1024 : 4 * 1024 * 1024;
+  const limit = media(kind) ? 256 * 1024 : kind === 'subtitle' ? VIDEO_MAX_CAPTION_BYTES : 4 * 1024 * 1024;
   requireMedia(byteCount <= limit, 'Video ancillary object exceeds read budget');
   return byteCount;
 }

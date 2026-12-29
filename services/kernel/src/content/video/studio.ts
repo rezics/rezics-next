@@ -10,7 +10,7 @@ import type {
 import type { AccountActor } from '../../request/access.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { canReadVideoTarget, canVideo, type VideoAuthorityAction } from './authority.ts';
-import { epoch, getSubmission, query, read } from './database.ts';
+import { epoch, getSubmission, query, read, selectedSubmissions, videoCoverage, type Custody } from './database.ts';
 import { continuation, destination } from './locator.ts';
 import {
   CONTRIBUTOR,
@@ -41,7 +41,7 @@ async function grantsFor(deps: VideoDependencies, actor: AccountActor, deadline:
 }
 function queuesFor(grants: Grants): VideoQueue[] {
   const queues: VideoQueue[] = [];
-  if (grants.has('video:upload')) queues.push('mine');
+  if (grants.has('video:upload') || grants.has('video:master')) queues.push('mine');
   if (grants.has('video:review')) queues.push('review');
   if (grants.has('video:publish') || grants.has('video:moderate')) queues.push('managed');
   return queues;
@@ -53,7 +53,7 @@ export async function videoCapabilities(
 ): Promise<VideoCapabilities> {
   const grants = await grantsFor(deps, actor, deadline);
   const actions: VideoAction[] = [];
-  if (grants.has('video:upload')) actions.push(...CONTRIBUTOR);
+  if (grants.has('video:upload')) actions.push(...transferActions(CONTRIBUTOR, deps));
   if (grants.has('video:review')) actions.push('preview', 'review');
   if (grants.has('video:publish')) actions.push('publish', 'withdraw');
   if (grants.has('video:moderate')) actions.push('moderate');
@@ -61,6 +61,9 @@ export async function videoCapabilities(
   return { accountId: actor.accountId, actions, queues: queuesFor(grants) };
 }
 
+function transferActions(actions: VideoAction[], deps: VideoDependencies) {
+  return deps.storage ? actions : actions.filter((a) => a !== 'start' && a !== 'upload');
+}
 type Entry = Submission & Policy;
 function available(s: Entry, actor: AccountActor, grants: Grants, open: boolean, now: number): VideoAction[] {
   const actions: VideoAction[] = [];
@@ -101,7 +104,14 @@ function available(s: Entry, actor: AccountActor, grants: Grants, open: boolean,
   return actions;
 }
 
-function present(s: Entry, actor: AccountActor, grants: Grants, records: Release[], now: number): VideoSubmission {
+function present(
+  deps: VideoDependencies,
+  s: Entry,
+  actor: AccountActor,
+  grants: Grants,
+  records: Release[],
+  now: number,
+): VideoSubmission {
   const relevant = records.filter((p) => p.package_id === s.id);
   return {
     ...s.draft,
@@ -129,22 +139,27 @@ function present(s: Entry, actor: AccountActor, grants: Grants, records: Release
     suspended: s.suspended,
     workSuspended: s.work_suspended,
     workRevision: s.work_revision,
-    actions: available(
-      s,
-      actor,
-      grants,
-      relevant.some((p) => isOpen(p, now)),
-      now,
+    actions: transferActions(
+      available(
+        s,
+        actor,
+        grants,
+        relevant.some((p) => isOpen(p, now)),
+        now,
+      ),
+      deps,
     ),
     publications: relevant.map((p) => releaseValue(p, now)),
   };
 }
 
 /** Private drafts never enter a staff queue. A hidden work may still be withdrawn by a custodian. */
-async function readable(deps: VideoDependencies, actor: AccountActor, s: Entry, grants: Grants, deadline: number) {
+async function readable(deps: VideoDependencies, actor: AccountActor, s: Custody, grants: Grants, deadline: number) {
   if (s.state === 'erased') return false;
   if (s.owner_id === actor.accountId && grants.has('video:upload')) return true;
   if (s.state !== 'ready' || !s.subject_id) return false;
+  if (s.owner_id === actor.accountId && grants.has('video:master') && s.plan?.tracks.some((t) => t.kind === 'master'))
+    return true;
   if (grants.has('video:moderate')) return true;
   if (!grants.has('video:review') && !grants.has('video:publish')) return false;
   return canReadVideoTarget(deps, actor, { context: s.draft.context, subjectId: s.subject_id }, deadline);
@@ -156,10 +171,10 @@ export async function readVideoSubmission(deps: VideoDependencies, actor: Accoun
   const s = await read(deps.pool, deadline, (db) => getSubmission(db, id));
   if (!(await readable(deps, actor, s, grants, deadline))) missing();
   return read(deps.pool, deadline, async (db) => {
-    const releases = await releasesFor(db, [s.id]);
     const latest = await getSubmission(db, s.id);
     if (latest.revision !== s.revision || latest.owner_id !== s.owner_id) missing();
-    return present(latest, actor, grants, releases, deps.clock().getTime());
+    const releases = latest.state === 'ready' ? await releasesFor(db, [latest]) : [];
+    return present(deps, latest, actor, grants, releases, deps.clock().getTime());
   });
 }
 
@@ -185,31 +200,48 @@ export async function listVideos(
   const grants = await grantsFor(deps, actor, deadline);
   if (!queuesFor(grants).includes(input.queue)) denied();
   const scope = 'queue/' + input.queue + '/' + (input.subjectId ?? '');
+  const stamp = async (db: Parameters<typeof epoch>[0]) =>
+    input.queue === 'mine' ? String(await epoch(db, actor.accountId)) : videoCoverage(db);
   const boundary = input.cursor
-    ? destination<{ before: string; epoch: number }>(deps, actor, scope, input.cursor)
+    ? destination<{ before: string; epoch: string }>(deps, actor, scope, input.cursor)
     : undefined;
   const page = await read(deps.pool, deadline, async (db) => {
-    const generation = await epoch(db, actor.accountId);
+    const generation = await stamp(db);
     if (boundary && boundary.epoch !== generation) throw new ProblemError('stale_cursor');
     const entries = (
-      await query<Entry>(db)(listPage(actor, input), {
+      await query<Custody>(db)(listPage(actor, input), {
         before_id: boundary?.before ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
       })
     ).rows;
     return { generation, entries };
   });
   const scanned = page.entries.slice(0, 12);
-  const disclosed: Entry[] = [];
-  for (const entry of scanned) if (await readable(deps, actor, entry, grants, deadline)) disclosed.push(entry);
-  const records = await read(deps.pool, deadline, (db) =>
-    releasesFor(
+  const disclosed = new Map<string, Custody>();
+  for (const entry of scanned) if (await readable(deps, actor, entry, grants, deadline)) disclosed.set(entry.id, entry);
+  const items = await read(deps.pool, deadline, async (db) => {
+    if ((await stamp(db)) !== page.generation) throw new ProblemError('stale_cursor');
+    if (!disclosed.size) return [];
+    // Re-read this exact bounded page after checking potentially remote catalogue authority.
+    // An erasure or changed draft during those reads cannot leak the old snapshot.
+    const current = (
+      await query<Custody>(db)(listPage(actor, input), {
+        before_id: boundary?.before ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+      })
+    ).rows;
+    const admitted = current.filter((s) => {
+      const seen = disclosed.get(s.id);
+      return seen && seen.owner_id === s.owner_id && seen.revision === s.revision;
+    });
+    const latest = await selectedSubmissions(db, admitted);
+    const records = await releasesFor(
       db,
-      disclosed.map((s) => s.id),
-    ),
-  );
-  const now = deps.clock().getTime();
+      latest.filter((s) => s.state === 'ready'),
+    );
+    const now = deps.clock().getTime();
+    return latest.map((s) => present(deps, s, actor, grants, records, now));
+  });
   return {
-    items: disclosed.map((s) => present(s, actor, grants, records, now)),
+    items,
     nextCursor:
       page.entries.length > 12
         ? continuation(deps, actor, scope, { before: scanned.at(-1)!.id, epoch: page.generation })

@@ -1,5 +1,8 @@
 import {
   VIDEO_MAX_BYTES,
+  VIDEO_MAX_CAPTION_BYTES,
+  videoCaptionEnd,
+  videoLanguageKey,
   VIDEO_MAX_PART_BYTES,
   VIDEO_MAX_PARTS,
   VIDEO_MAX_TRACKS,
@@ -12,7 +15,6 @@ import type { VideoChoices } from './types';
 export const segmentSeconds = 4;
 export const initLimit = 256 * 1024;
 export const jpegLimit = 4 * 1024 * 1024;
-const vttLimit = 2 * 1024 * 1024;
 const even = (n: number) => 2 * Math.floor(n / 2);
 
 type Dimensions = { width: number; height: number };
@@ -42,37 +44,12 @@ function imageSize(source: Dimensions, limit: number) {
   };
 }
 
-function timestamp(text: string): number {
-  const match = /^(?:(\d{2,}):)?([0-5]\d):([0-5]\d)\.(\d{3})$/.exec(text);
-  if (!match) throw new Error('Invalid WebVTT timestamp.');
-  return ((Number(match[1] ?? 0) * 60 + Number(match[2])) * 60 + Number(match[3])) * 1000 + Number(match[4]);
-}
-
-/** One UTF-8 file in the cut's local timeline. No HLS timestamp mapping or remote styles. */
+// Validate the exact bytes with the same timing and block limits as the custody job.
 export async function readCaptions(file: Blob, durationMs: number) {
-  if (!file.size || file.size > vttLimit) throw new Error('WebVTT files must be between 1 byte and 2 MiB.');
+  if (!file.size || file.size > VIDEO_MAX_CAPTION_BYTES)
+    throw new Error('WebVTT files must be between 1 byte and 2 MiB.');
   const bytes = await file.arrayBuffer();
-  const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes).replace(/\r\n?/g, '\n');
-  const [header, ...blocks] = text.trimEnd().split(/\n[ \t]*\n+/);
-  if (!header || !/^WEBVTT([ \t][^\n]*)?$/.test(header) || text.includes('\0') || text.includes('X-TIMESTAMP-MAP')) {
-    throw new Error('Expected WebVTT captions with local timestamps.');
-  }
-  let previous = -1;
-  for (const block of blocks) {
-    if (/^NOTE(?:[ \t\n]|$)/.test(block)) continue;
-    const lines = block.split('\n');
-    const index = lines[0]?.includes('-->') ? 0 : 1;
-    const timing = /^(\S+)[ \t]+-->[ \t]+(\S+)(?:[ \t].*)?$/.exec(lines[index] ?? '');
-    if (!timing || !lines[index + 1] || lines.slice(index + 1).some((line) => line.includes('-->'))) {
-      throw new Error('Expected a WebVTT cue with a start, an end and text.');
-    }
-    const start = timestamp(timing[1]!);
-    const end = timestamp(timing[2]!);
-    if (start < previous || start >= end || end > durationMs)
-      throw new Error('WebVTT cue outside this cut or out of order.');
-    previous = start;
-  }
-  if (previous < 0) throw new Error('No WebVTT cues found.');
+  videoCaptionEnd(new Uint8Array(bytes), durationMs);
   return bytes;
 }
 
@@ -116,8 +93,8 @@ export function videoPlan(
   add({ kind: 'poster', ...(suppliedPoster ?? imageSize(source, 1280)) });
   if (choices.previews) add({ kind: 'preview', intervalMs: previewInterval, ...imageSize(source, 320) });
   for (const caption of captions) {
-    const language = caption.language.trim();
-    if (!/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(language) || language.length > 35) {
+    const language = videoLanguageKey(caption.language.trim());
+    if (!language) {
       throw new Error('Choose a language for each WebVTT file.');
     }
     add({ kind: 'subtitle', language, captions: caption.kind === 'captions', label: language });
