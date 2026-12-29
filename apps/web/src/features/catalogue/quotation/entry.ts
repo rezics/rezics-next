@@ -1,8 +1,9 @@
 import { m } from '../../../paraglide/messages.js';
 import { candidateContext } from '../candidate-context';
+import { catalogueEntries } from '../catalogue-entry';
 import { subjectVisitReturn } from '../../pages/subject-visit-navigation';
 
-export function quotationOrigin(value: string, subjectId: string, locale: string, context?: string): string | null {
+function quotationOrigin(value: string, subjectId: string, locale: string, context?: string): string | null {
   if (value.length > 2048 || new TextEncoder().encode(value).byteLength > 2048) return null;
   const accepted = subjectVisitReturn(value, locale);
   if (!accepted || accepted.length > 2048 || new TextEncoder().encode(accepted).byteLength > 2048) return null;
@@ -26,10 +27,27 @@ export function quotationOrigin(value: string, subjectId: string, locale: string
   return accepted;
 }
 
-export function quotationUnsupportedText(reason: 'realm' | 'context' | 'origin' | 'address', locale: string) {
+function quotationUnsupportedText(reason: 'realm' | 'context' | 'origin' | 'address', locale: string) {
   const o = { locale: locale as never };
   if (reason === 'realm') return m.quotation_entry_realm_unsupported({}, o);
   if (reason === 'context') return m.quotation_entry_context_unsupported({}, o);
   if (reason === 'origin') return m.quotation_entry_origin_unsupported({}, o);
   return m.quotation_entry_address_unsupported({}, o);
+}
+
+/** A Subject can carry one matching public visit. A refused origin must never become an absent one. */
+export function subjectQuotationEntry(address: {
+  id: string;
+  label: string;
+  locale: string;
+  context?: string | undefined;
+  realm?: string | undefined;
+  returnTo?: string | undefined;
+}) {
+  const { id, locale, context, returnTo } = address;
+  const origin = returnTo === undefined ? undefined : quotationOrigin(returnTo, id, locale, context);
+  const entry = catalogueEntries.quotations({ ...address, returnTo: origin });
+  return 'href' in entry
+    ? { ...entry, origin: origin ?? undefined }
+    : { ...entry, message: quotationUnsupportedText(entry.unsupported, locale) };
 }

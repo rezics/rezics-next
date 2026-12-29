@@ -10,7 +10,7 @@ import { candidateContext } from './visit-host-port';
 import { graphPublicSourceReturnHref } from './graph-browser/public-visit';
 import { purchaseChannels, type PurchaseChannel } from '../../subject/purchase-channel';
 import { subjectHref } from '../../subject/subject-href';
-import { quotationOrigin, quotationUnsupportedText } from '../catalogue/quotation/entry';
+import { subjectQuotationEntry } from '../catalogue/quotation/entry';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
 import { CharacterRelationshipsEntry } from '../catalogue/character-relationships/entry';
 import { CharacterRelationshipsGroups } from './character-relationships';
@@ -177,12 +177,7 @@ export function SubjectExploreSlot({
     subjectType === 'bf:Instance' ||
     subjectType === 'rezics:AnimeRelease' ||
     subjectTypes?.includes('schema:CreativeWork')
-      ? catalogueEntries.quotations({
-          ...address,
-          context,
-          realm,
-          ...(returnTo === undefined ? {} : { returnTo: quotationOrigin(returnTo, subjectId, locale, context) }),
-        })
+      ? subjectQuotationEntry({ ...address, context, realm, returnTo })
       : undefined;
   const concepts =
     subjectType === 'skos:Concept' || subjectType === 'skos:ConceptScheme'
@@ -235,7 +230,7 @@ export function SubjectExploreSlot({
           className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-3"
         >
           <p id={unsupportedId} role="status" className="max-w-prose text-sm text-muted-foreground">
-            {quotationUnsupportedText(quotations.unsupported, locale)}
+            {quotations.message}
           </p>
           {quotations.generalHref && (
             <CompanionLink

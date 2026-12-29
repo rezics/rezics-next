@@ -71,6 +71,7 @@ import type { ViewTab } from './views';
 import { CreditOrder, CreditOrderSelect } from './credit-directory';
 import type { PageOrder } from '../page-order';
 import { contextHref } from './context-navigation';
+import { subjectDestination } from './graph-browser/public-address';
 import { withSubjectVisitReturn, workTagOriginatingReturn, zoneVisitReturn } from './subject-visit-navigation';
 import { PageStreamHeadingContext, ViewHeadingActions } from './view-heading';
 import { useLocation } from '@tanstack/react-router';
@@ -144,6 +145,12 @@ export function SubjectFrame({
   const base = subjectHref({ id: frame.id, label: title }, locale).href;
   const viewBase = tabBase ?? base;
   const observedContext = context ?? frame.context;
+  // A direct named view has no inbound return. Validate its own public window at the quotation entry.
+  const quotationReturn =
+    returnTo ??
+    (view !== 'overview' && subjectDestination.exec(location.publicHref?.split(/[?#]/u, 1)[0] ?? '')?.[2] === view
+      ? location.publicHref
+      : undefined);
   const conceptReturnHref = observedContext
     ? conceptPublicReturnHref(base, frame.id, locale, observedContext, realm)
     : undefined;
@@ -419,7 +426,7 @@ export function SubjectFrame({
             geographyZone={geographyZone}
             context={observedContext}
             realm={realm}
-            returnTo={returnTo}
+            returnTo={quotationReturn}
             publicReturnHref={conceptReturnHref}
             musicReturnTo={location.publicHref}
           />
