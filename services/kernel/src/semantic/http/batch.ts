@@ -17,12 +17,12 @@ import { isPostgresServerError } from '../../database/bounded-read-lifetime.ts';
 import {
   PROBLEM_TYPE_BASE,
   ProblemError,
-  isImportCatalogueWalk,
   logInternalError,
   problemResponse,
   problemSchema,
   type FieldError,
 } from '../../http/problem.ts';
+import { isImportCatalogueWalk } from '../../imports/catalogue-walk.ts';
 import { EditorialConflictError, SubjectNotFoundError, SubjectRedirectError } from '../contract/subject-errors.ts';
 import { SubjectInputError } from '../item.ts';
 import { SubjectAccessDeniedError } from '../subject.ts';

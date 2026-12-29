@@ -1,12 +1,7 @@
 import type { RelayProjectionObservation, RelayScheduleObservation } from '../events/relays.ts';
+import { isImportCatalogueWalk } from '../imports/catalogue-walk.ts';
 
 type Environment = Readonly<Record<string, string | undefined>>;
-
-export function isImportCatalogueWalk(env: Environment = process.env): boolean {
-  return (
-    env.REZICS_WALK_IMPORT_CATALOGUE === '1' && Boolean(env.REZICS_WALK_STACK_SLOT) && env.NODE_ENV !== 'production'
-  );
-}
 
 export function importCatalogueLinkTraceEnabled(env: Environment = process.env): boolean {
   return env.REZICS_WALK_TRACE_LINKS === '1' && isImportCatalogueWalk(env);
