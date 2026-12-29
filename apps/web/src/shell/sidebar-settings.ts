@@ -4,12 +4,15 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { confirmAccountPreferenceVersion } from '../editor/preference-version';
-import { kernelClient } from '../kernel/client';
+import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { loadShellCommunities, type ShellCommunities } from './community-navigation';
+import { defaultSidebar, sidebarSubscriptions } from './sidebar-model';
 
 export type { SidebarSettings };
 type SidebarSnapshot = { subject: string; settings: SidebarSettings | null; editable: boolean; version: string };
+export type InitialSidebar = { snapshot: SidebarSnapshot; follows?: Promise<ShellCommunities | null> };
 
 export function confirmSidebarPreferenceVersion(
   client: QueryClient,
@@ -27,7 +30,7 @@ async function sidebarOwner(expected?: string) {
   if (!subject || !authorization || (expected !== undefined && expected !== subject))
     throw new Error('Sidebar account unavailable');
   const preferences = kernelClient(undefined, authorization).accounts({ accountId: subject }).preferences;
-  return { subject, preferences, signal: request.signal };
+  return { subject, preferences, authorization, signal: request.signal };
 }
 
 // Preserve list order but ignore JSON object key order, which can change between a PATCH and a database read.
@@ -62,6 +65,31 @@ async function readCurrent({ subject, preferences, signal }: Awaited<ReturnType<
 export const readSidebarSettings = createServerFn({ method: 'GET' }).handler(async () =>
   readCurrent(await sidebarOwner()),
 );
+
+/** Only the admitted shell requests a preview. A saved layout still chooses its own reads in the browser. */
+export const readInitialSidebar = createServerFn({ method: 'GET' })
+  .validator((subject: unknown) => {
+    if (typeof subject !== 'string' || !subject || subject.length > 256) throw new Error('Invalid viewer');
+    return subject;
+  })
+  .handler(async ({ data }): Promise<InitialSidebar> => {
+    const locale = requestLocale(getRequest()) ?? 'en';
+    const owner = await sidebarOwner(data);
+    const snapshot = await readCurrent(owner);
+    owner.signal.throwIfAborted();
+    if (snapshot.settings !== null) return { snapshot };
+    // Keep the preferences usable while the independently fallible first windows settle.
+    async function preview(): Promise<ShellCommunities | null> {
+      try {
+        const types = sidebarSubscriptions(defaultSidebar, false);
+        const page = await loadShellCommunities(kernelClient(), owner.authorization, types, locale, owner.signal);
+        return { subject: owner.subject, locale, ...page };
+      } catch {
+        return null;
+      }
+    }
+    return { snapshot, follows: preview() };
+  });
 
 export const saveSidebarSettings = createServerFn({ method: 'POST' })
   .validator((input: unknown) => {

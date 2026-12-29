@@ -2,6 +2,7 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
+import type { ShellCommunities } from '../src/shell/community-navigation';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -11,7 +12,7 @@ mock.module('@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2?
 }));
 
 const { Window } = await import('happy-dom');
-const window = new Window({ url: 'https://site.test/en' });
+const window = new Window({ url: 'https://site.test/en', width: 390, height: 844 });
 const restoreDomGlobals = installLayoutGlobals(window, {
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLInputElement: window.HTMLInputElement,
@@ -33,6 +34,28 @@ let currentSession: { state: 'signed-out' | 'signed-in' | 'unavailable'; subject
   };
 let communityReads = 0;
 let guestZoneReads = 0;
+function preview(subject: string, id = subject): ShellCommunities {
+  return {
+    subject,
+    locale: 'en',
+    items: [{ id, kind: 'realm', title: `${id} followed Realm`, path: `/realms/${id}` }],
+    more: false,
+  };
+}
+const initialReads: string[] = [];
+const pending = Promise.withResolvers<ShellCommunities>();
+let firstSignal: AbortSignal | undefined;
+mock.module('../src/shell/sidebar-settings', () => ({
+  readInitialSidebar: async ({ data, signal }: { data: string; signal: AbortSignal }) => {
+    initialReads.push(data);
+    if (data === 'viewer-a') firstSignal = signal;
+    return {
+      snapshot: { subject: data, settings: null, editable: false, version: '1' },
+      follows: data === 'viewer-a' ? pending.promise : Promise.resolve(preview(data)),
+    };
+  },
+  confirmSidebarPreferenceVersion: () => {},
+}));
 mock.module('../src/shell/guest-zone-navigation-action', () => ({
   readShellGuestZones: async () => {
     guestZoneReads++;
@@ -43,17 +66,13 @@ mock.module('../src/shell/community-navigation-actions', () => ({
   readShellCommunities: async () => {
     communityReads++;
     if (currentSession.state !== 'signed-in' || !currentSession.subject) return null;
-    const subject = currentSession.subject;
-    return {
-      subject,
-      locale: 'en',
-      items: [{ id: subject, kind: 'realm', title: `${subject} followed Realm`, path: `/realms/${subject}` }],
-      more: false,
-    };
+    return preview(currentSession.subject);
   },
 }));
 
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { within, waitFor } = await import('@testing-library/dom');
+const { default: userEvent } = await import('@testing-library/user-event');
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRouteWithContext, createRouter, RouterProvider } =
   await import('@tanstack/react-router');
@@ -61,6 +80,7 @@ const { Root } = await import('../src/routes/__root');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { browserObservation } = await import('../src/reader/lifetime/index');
+const { refreshFollowing, shellFollowingQueryKey } = await import('../src/library/mine-following-refresh');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const previousLocale = getLocale();
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -98,43 +118,40 @@ test('the installed root shell renders anonymously and follows admitted viewer r
     history: createMemoryHistory({ initialEntries: ['/en?q=Prince&cursor=next%2Fpage#shelf'] }),
     context: { queryClient: client, credentialMode: 'anonymous' },
   });
-  const host = window.document;
+  const host = document;
+  const user = userEvent.setup({ document: host, delay: null });
   const root = createRoot(host);
   const render = () => (
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>
   );
-  const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  const flushMenu = async () => {
-    await frame();
-    await frame();
-    await settle();
-  };
+  const resize = (width: number) => act(async () => window.happyDOM.setWindowSize({ width, height: 900 }));
   const createTrigger = (surface: 'header' | 'phone') => {
-    const scope = host.querySelector(surface === 'header' ? 'header' : '[data-phone-navigation]')!;
-    return [...scope.querySelectorAll('button')].find(
-      (button) => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === 'Create',
-    )!;
+    const scope = host.querySelector<HTMLElement>(surface === 'header' ? 'header' : '[data-phone-navigation]')!;
+    return within(scope).getByRole('button', { name: 'Create' });
   };
-  const openCreate = async (surface: 'header' | 'phone') => {
-    const trigger = createTrigger(surface);
-    await act(async () => {
-      trigger.focus();
-      trigger.click();
-    });
-    await act(flushMenu);
-    const panel = host.querySelector<HTMLElement>('[role="dialog"]')!;
-    expect(panel).not.toBeNull();
+  const openCreate = async () => {
+    const trigger = createTrigger('phone');
+    await act(async () => user.click(trigger));
+    // The first press loads the sheet before its portal can mount.
+    const panel = await within(host.body).findByRole('dialog', { name: 'Create' });
+    await waitFor(() => expect(panel.contains(host.activeElement)).toBe(true));
     return { trigger, panel };
   };
-  const dismiss = async (trigger: HTMLElement) => {
-    await act(async () => {
-      host.activeElement?.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  const dismiss = async ({ trigger, panel }: Awaited<ReturnType<typeof openCreate>>) => {
+    await act(async () => user.keyboard('{Escape}'));
+    await waitFor(() => {
+      expect(panel.isConnected).toBe(false);
+      expect(host.querySelector('[role="dialog"]')).toBeNull();
+      expect(host.activeElement).toBe(trigger);
     });
-    await act(flushMenu);
-    expect(host.querySelector('[role="dialog"]')).toBeNull();
-    expect(host.activeElement).toBe(trigger);
+  };
+  const expectGuestCreation = async (panel: HTMLElement) => {
+    const book = await within(panel).findByRole('link', { name: 'New book' });
+    expect(book.getAttribute('href')).toBe('/auth/sign-in?return_to=%2Fen%2Fstudio%3Fbooks%3Dnew');
+    for (const link of panel.querySelectorAll('a'))
+      expect(link.getAttribute('href')).toStartWith('/auth/sign-in?return_to=');
   };
   const signIn = '/auth/sign-in?return_to=%2Fen%3Fq%3DPrince%26cursor%3Dnext%252Fpage';
   const admit = (subject: string) => {
@@ -158,8 +175,7 @@ test('the installed root shell renders anonymously and follows admitted viewer r
     expect(host.querySelector('[data-session-pending]')).not.toBeNull();
     expect(communityReads).toBe(0);
     expect(guestZoneReads).toBe(0);
-    window.happyDOM.setWindowSize({ width: 390, height: 844 });
-    const preparing = await openCreate('phone');
+    const preparing = await openCreate();
     expect(preparing.panel.querySelector('[role="status"][aria-busy="true"]')).not.toBeNull();
     expect(preparing.panel.querySelector('a')).toBeNull();
     await act(async () => {
@@ -167,36 +183,51 @@ test('the installed root shell renders anonymously and follows admitted viewer r
       await preparation;
       await settle();
     });
-    expect(preparing.panel.querySelector('a')?.getAttribute('href')).toBe(signIn);
-    await dismiss(preparing.trigger);
-    window.happyDOM.setWindowSize({ width: 1280, height: 900 });
-    expect(createTrigger('header')).toBeUndefined();
+    await expectGuestCreation(preparing.panel);
+    await dismiss(preparing);
+    await resize(1280);
+    expect(createTrigger('header').hasAttribute('disabled')).toBe(false);
     expect(host.querySelector('[data-shell-sign-in]')?.getAttribute('href')).toBe(signIn);
     expect(host.querySelector('[data-shell-sign-up]')?.getAttribute('href')).toBe(`${signIn}&screen=signup`);
-    window.happyDOM.setWindowSize({ width: 390, height: 900 });
-    const guest = await openCreate('phone');
-    expect(guest.panel.querySelector('a')?.getAttribute('href')).toBe(signIn);
-    await dismiss(guest.trigger);
+    await resize(390);
+    const guest = await openCreate();
+    await expectGuestCreation(guest.panel);
+    await dismiss(guest);
     expect(guestZoneReads).toBe(1);
     await act(async () => {
       currentSession = { state: 'unavailable', csrfToken: null };
       client.setQueryData(sessionQuery.queryKey, currentSession);
       await settle();
     });
-    const failed = await openCreate('phone');
+    const failed = await openCreate();
     expect(failed.panel.textContent).toContain('Account status unavailable');
     expect(failed.panel.querySelector('a')?.getAttribute('href')).toBe(signIn);
     expect(communityReads).toBe(0);
-    await dismiss(failed.trigger);
+    await dismiss(failed);
 
-    window.happyDOM.setWindowSize({ width: 1280, height: 900 });
+    await resize(1280);
     await act(async () => {
       currentSession = { state: 'signed-in', subject: 'viewer-a', csrfToken: 'csrf-a' };
       client.setQueryData(sessionQuery.queryKey, currentSession);
       admit('viewer-a');
       await settle();
     });
-    expect(host.querySelector('a[href="/en/realms/viewer-a"]')?.textContent).toContain('viewer-a followed Realm');
+    await waitFor(() => expect(client.isFetching({ queryKey: shellFollowingQueryKey('viewer-a') })).toBe(1));
+    expect(initialReads).toEqual(['viewer-a']);
+    expect(communityReads).toBe(0);
+    // A confirmed Follow must retire the pending first window and read through the normal transport.
+    await act(async () => {
+      refreshFollowing(client, 'viewer-a', false);
+      await settle();
+      pending.resolve(preview('viewer-a', 'old'));
+      await settle();
+    });
+    await waitFor(() =>
+      expect(host.querySelector('a[href="/en/realms/viewer-a"]')?.textContent).toContain('viewer-a followed Realm'),
+    );
+    expect(firstSignal?.aborted).toBe(true);
+    expect(communityReads).toBe(1);
+    expect(host.querySelector('a[href="/en/realms/old"]')).toBeNull();
     expect(host.querySelector('a[href="/en/zones/guest"]')).toBeNull();
 
     await act(async () => {
@@ -205,21 +236,27 @@ test('the installed root shell renders anonymously and follows admitted viewer r
       admit('viewer-b');
       await settle();
     });
-    expect(host.querySelector('a[href="/en/realms/viewer-b"]')?.textContent).toContain('viewer-b followed Realm');
+    await waitFor(() =>
+      expect(host.querySelector('a[href="/en/realms/viewer-b"]')?.textContent).toContain('viewer-b followed Realm'),
+    );
+    expect(initialReads).toEqual(['viewer-a', 'viewer-b']);
+    expect(communityReads).toBe(1);
     expect(host.querySelector('a[href="/en/realms/viewer-a"]')).toBeNull();
     expect(guestZoneReads).toBe(1);
-    window.happyDOM.setWindowSize({ width: 390, height: 844 });
+    await resize(390);
     const focused = createTrigger('phone');
-    focused.focus();
     await act(async () => {
+      focused.focus();
       await router.navigate({ href: '/en?q=Next#shelf' });
       await settle();
     });
     expect(host.activeElement).toBe(focused);
   } finally {
-    ready(currentSession);
-    await preparation;
-    await act(async () => root.unmount());
+    await act(async () => {
+      ready(currentSession);
+      await preparation;
+      root.unmount();
+    });
     client.clear();
   }
 });

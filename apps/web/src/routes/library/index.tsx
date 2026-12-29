@@ -87,6 +87,31 @@ const readLabelShelf = createServerFn({ method: 'GET' })
     });
   });
 
+// Resolve the saved sort before starting any of the three independently prepared Library reads.
+const readTrackedShelf = createServerFn({ method: 'GET' })
+  .validator((input: unknown) => {
+    if (!input || typeof input !== 'object' || Array.isArray(input) || 'label' in input || 'assets' in input)
+      throw notFound();
+    const raw = input as Record<string, unknown>;
+    if (shelfAddressIssues(raw).length) throw notFound();
+    return validateShelfSearch(raw);
+  })
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const signal = getRequest().signal;
+    signal.throwIfAborted();
+    const shelfSnapshot: ShelfPreferenceSnapshot = await readCurrentShelfPreferences();
+    signal.throwIfAborted();
+    const { search } = resolveShelfPresentation(data, shelfSnapshot.shelf ?? undefined);
+    const issues = shelfAddressIssues(search);
+    if (issues.length) return { addressRecovery: issues };
+    const page = await readPersonalLibraryCurrent({ data: search });
+    signal.throwIfAborted();
+    if (page.sessionSubject && shelfSnapshot.accountId && page.sessionSubject !== shelfSnapshot.accountId)
+      throw new SessionUnavailableError();
+    return { ...page, shelfSnapshot };
+  });
+
 export const Route = createFileRoute('/library/')({
   staticData: { readingWindowSearch: /^(page|cursor|orderBy|direction|layout|columns|size)$/ },
   server: {
@@ -179,7 +204,7 @@ export const Route = createFileRoute('/library/')({
       undoKey: typeof search.undoKey === 'string' ? search.undoKey : undefined,
     };
   },
-  loader: async ({ context, deps }) =>
+  loader: async ({ context, deps, abortController }) =>
     loadPrivatePage(context.sessionAccess, async () => {
       if (deps.addressIssues.length) return { addressRecovery: deps.addressIssues };
       if (deps.assets) return { assetShelf: true as const };
@@ -211,22 +236,7 @@ export const Route = createFileRoute('/library/')({
         ...(deps.orderBy ? { orderBy: deps.orderBy } : {}),
         ...(deps.direction ? { direction: deps.direction } : {}),
       };
-      const shelfSnapshot: ShelfPreferenceSnapshot = await readCurrentShelfPreferences();
-      const resolved = resolveShelfPresentation(requested, shelfSnapshot.shelf ?? undefined);
-      const resolvedIssues = shelfAddressIssues(resolved.search);
-      if (resolvedIssues.length) return { addressRecovery: resolvedIssues };
-      const page = await readPersonalLibraryCurrent({
-        data: {
-          ...shelfTitleFilter(resolved.search),
-          orderBy: resolved.search.orderBy,
-          direction: resolved.search.direction,
-          ...(resolved.search.state ? { state: resolved.search.state } : {}),
-          ...(resolved.search.type ? { type: resolved.search.type } : {}),
-          ...(resolved.search.page ? { page: resolved.search.page } : {}),
-          ...(resolved.search.cursor ? { cursor: resolved.search.cursor } : {}),
-        },
-      });
-      return { ...page, shelfSnapshot };
+      return readTrackedShelf({ data: requested, signal: abortController.signal });
     }),
   head: ({ match, loaderData }) =>
     pageHead(
