@@ -261,31 +261,56 @@ test('credentialless automation commits an exact durable receipt and replays wit
   ).toEqual([]);
 });
 
-test('wrong native owner or credential denies; indexed native erasure revokes proof permanently', async () => {
-  const reference = await provision('erased');
+test('immutable credential ownership and mismatched, replaced or missing native credentials deny evidence', async () => {
+  const reference = await provision('unstaged');
   await database.query(
     `INSERT INTO "user" (id,name,email,"emailVerified") VALUES ('other','','other@example.test',false)`,
   );
-  await database.query('UPDATE account SET "userId"=$2,"accountId"=$2 WHERE id=$1', [reference.credentialId, 'other']);
-  expect(await verifier().resolve(reference)).toBeNull();
-  await database.query('UPDATE account SET "userId"=$2,"accountId"=$2 WHERE id=$1', [reference.credentialId, 'erased']);
+  await expect(
+    database.query('UPDATE account SET "userId"=$2,"accountId"=$2 WHERE id=$1', [reference.credentialId, 'other']),
+  ).rejects.toThrow('Auth native role custody is immutable');
+  // A stale receipt for another user can point at the real credential without
+  // moving it. The exact native join must reject this independently of custody.
+  const mismatch = await database.query(
+    `INSERT INTO auth_provisioning_receipt
+       (idempotency_key,account_id,digest,registration_id,reservation_id,authn_epoch,expires_at,
+        owner_id,credential_id,provisioning_kind)
+     SELECT 'wrong-owner','other',digest,registration_id,reservation_id,authn_epoch,expires_at,
+       'other',credential_id,provisioning_kind FROM auth_provisioning_receipt WHERE idempotency_key=$1`,
+    [reference.receiptKey],
+  );
+  expect(mismatch.rowCount).toBe(1);
+  expect(await verifier().resolve({ ...reference, accountId: 'other', receiptKey: 'wrong-owner' })).toBeNull();
   await expect(
     database.query('UPDATE auth_provisioning_receipt SET authn_epoch=18 WHERE idempotency_key=$1', [
       reference.receiptKey,
     ]),
   ).rejects.toThrow();
-  accounts.get('erased')!.state = 'deleted';
-  accounts.get('erased')!.fenced = true;
-  await service.internal.eraseAccount('erased');
-  expect(await verifier().resolve(reference)).toBeNull();
-  expect(
-    (await database.query('SELECT * FROM auth_provisioning_receipt WHERE idempotency_key=$1', [reference.receiptKey]))
-      .rows,
-  ).toEqual([]);
-  const recreated = await provision('erased');
-  expect(recreated.credentialId).not.toBe(reference.credentialId);
-  expect(await verifier().resolve(reference)).toBeNull();
+  // A deleted Access projection alone supplies neither a barrier nor a pending
+  // registration. The native deletion case uses an actual approved workflow.
+  accounts.get('unstaged')!.state = 'deleted';
+  accounts.get('unstaged')!.fenced = true;
+  await expect(service.internal.eraseAccount('unstaged')).rejects.toMatchObject({ status: 503 });
+  expect(await verifier().createReference(reference)).toEqual(reference);
+
+  // The credential FK cascades its receipt. Re-provision only this separate,
+  // still-pending owner under the unchanged approval after its children are gone.
   const deletedCredential = await provision('deleted-credential');
-  await database.query('DELETE FROM account WHERE id=$1', [deletedCredential.credentialId]);
+  expect(await verifier().createReference(deletedCredential)).toEqual(deletedCredential);
+  expect((await database.query('DELETE FROM account WHERE id=$1', [deletedCredential.credentialId])).rowCount).toBe(
+    1,
+  );
+  expect(
+    (await database.query('SELECT 1 FROM auth_provisioning_receipt WHERE idempotency_key=$1', [
+      deletedCredential.receiptKey,
+    ])).rowCount,
+  ).toBe(0);
+  expect(await verifier().resolve(deletedCredential)).toBeNull();
+  expect((await database.query('DELETE FROM "user" WHERE id=$1', [deletedCredential.accountId])).rowCount).toBe(1);
+  const replacement = (await service.internal.provisionPassword(input(deletedCredential.accountId)))
+    .provisioningEvidence!;
+  expect(replacement.credentialId).not.toBe(deletedCredential.credentialId);
+  expect(replacement).toEqual({ ...deletedCredential, credentialId: replacement.credentialId });
+  expect(await verifier().createReference(deletedCredential)).toEqual(replacement);
   expect(await verifier().resolve(deletedCredential)).toBeNull();
 });
