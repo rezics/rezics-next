@@ -102,6 +102,7 @@ test('a deep active location stays on that one personal link and never crosses t
   for (const [current, currentHref] of [
     ['tracked', '/en/library?state=planned&layout=list&cursor=private'],
     ['continue', '/en/library/continue?cursor=private#book'],
+    ['resources', '/en/library/resources?scope=personal&resourceId=019aba00-0000-7000-8000-000000000001&revision=4'],
     ['collections', '/en/library/collections?layout=previews&cursor=private'],
   ] as const) {
     const html = renderToStaticMarkup(
@@ -113,7 +114,8 @@ test('a deep active location stays on that one personal link and never crosses t
         locale: 'en',
       }),
     );
-    expect(html.match(/cursor=private/g)).toHaveLength(1);
+    const privateField = current === 'resources' ? /resourceId=/g : /cursor=private/g;
+    expect(html.match(privateField)).toHaveLength(1);
     expect(html).toContain(`href="${currentHref.replaceAll('&', '&amp;')}"`);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
   }
@@ -124,7 +126,14 @@ test('only an explicit pin promotes a state Collection, and an unavailable pin c
   const liked = { id: 'liked', membershipKind: 'dynamic', builtinKind: 'liked' };
   const collections = [reading, liked, reading];
   const initial = libraryNavigationEntries('tracked', { state: 'closed' }, collections, 'en');
-  expect(initial.primary.map((entry) => entry.id)).toEqual(['tracked', 'continue', 'collections', 'liked']);
+  expect(initial.primary.map((entry) => entry.id)).toEqual([
+    'tracked',
+    'books',
+    'continue',
+    'resources',
+    'collections',
+    'liked',
+  ]);
   expect(initial.overflow.map((entry) => entry.id)).toEqual(['reading']);
   const pins: LibraryPinsRead = {
     state: 'loaded',
@@ -139,7 +148,7 @@ test('only an explicit pin promotes a state Collection, and an unavailable pin c
   expect(model.pinned.map((entry) => entry.id)).toEqual(['reading', 'liked']);
   expect(model.pinned[0]).toMatchObject({ current: true, href: '/en/collections/reading' });
   expect(model.pinned[1]?.href).toBeUndefined();
-  expect(model.primary.map((entry) => entry.id)).toEqual(['tracked', 'continue', 'collections']);
+  expect(model.primary.map((entry) => entry.id)).toEqual(['tracked', 'books', 'continue', 'resources', 'collections']);
   expect(model.overflow).toEqual([]);
 });
 
