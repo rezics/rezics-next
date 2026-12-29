@@ -195,6 +195,19 @@ test('passes exact shared chapter links to Web and retains only their frozen coo
       chapter,
     });
   }
+  const start = chapter + '&start=chapter';
+  const exit = webOrigin + start + '#';
+  expect(parseLaunchLink(exit, webOrigin)).toEqual({ href: webOrigin + start, chapter });
+  expect(parseBookChapterLink(exit, webOrigin)).toBeUndefined();
+  for (const invalid of [
+    exit + 'block',
+    exit + '#',
+    app + start + '#',
+    authOrigin + start + '#',
+    webOrigin + chapterPath + '?view=chapter&start=chapter#',
+  ]) {
+    expect(parseLaunchLink(invalid, webOrigin)).toBeUndefined();
+  }
   const implicit = chapter.replace('view=chapter&', '').replace('&bodyLanguage=zh-Hans', '');
   expect(parseBookChapterLink(app + implicit, webOrigin)).toEqual({
     href: webOrigin + implicit,
