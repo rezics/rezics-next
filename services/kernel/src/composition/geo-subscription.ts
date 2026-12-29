@@ -1,7 +1,7 @@
 import { GEO_RADIUS_LIMIT_METERS, type GeoLocation } from '@rezics/geo-contract';
 import type { Pool } from 'pg';
 import { readNativeAccountStates } from '../access/account-authority.ts';
-import { admitGroup, geoGrantPrincipalId, PlatformClosedError } from '../access/gates/admission.ts';
+import { admitGroup, exposureGrantPrincipalId, PlatformClosedError } from '../access/gates/admission.ts';
 import { GLOBAL_CONTEXT, readExplicitExposureGrant } from '../access/gates/catalogue.ts';
 import type { KernelClock } from '../clock.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -197,7 +197,7 @@ export function composeGeoSubscriptions(deps: GeoSubscriptionDependencies) {
             await requireGrantHomes(client, actor.accountId);
             if (!(await lockGeoGrant(client, actor.accountId))) throw new PlatformClosedError();
             if (actor.requestedBy) {
-              const principal = geoGrantPrincipalId(actor.requestedBy);
+              const principal = exposureGrantPrincipalId(actor.requestedBy);
               if (!principal || !(await lockGeoGrant(client, principal))) throw new PlatformClosedError();
             }
           },

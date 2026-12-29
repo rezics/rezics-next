@@ -206,7 +206,16 @@ test('Approval and removal explain exact native capabilities without changing re
     const nativeConsent: Consent = {
       client_id: 'third-party',
       display_name: 'Reading companion',
-      scopes: ['openid', 'offline_access', 'subject:read', unknown, otherUnknown, 'account:read'],
+      scopes: [
+        'openid',
+        'offline_access',
+        'subject:read',
+        unknown,
+        otherUnknown,
+        'account:read',
+        'video:master',
+        'gate:video_master',
+      ],
       requested: [],
       granted: ['openid', 'offline_access'],
       pending_reduction: false,
@@ -222,6 +231,9 @@ test('Approval and removal explain exact native capabilities without changing re
       'offline_access',
       'account:read',
       'library:read',
+      'video:master',
+      'gate:video_master',
+      'video:experimental',
     ];
     const approval = renderToStaticMarkup(
       createElement(ConsentReviewGroups, { consent: { ...nativeConsent, requested } }),
@@ -229,9 +241,9 @@ test('Approval and removal explain exact native capabilities without changing re
     expect(approval).not.toContain('<input');
     const groups = approval.split('<section').slice(1);
     for (const [heading, scopes] of [
-      ['New access', ['subject:read', unknown, otherUnknown, 'account:read']],
+      ['New access', ['subject:read', unknown, otherUnknown, 'account:read', 'video:master', 'gate:video_master']],
       ['Already granted', ['openid', 'offline_access']],
-      ['Not available', ['account:update', 'library:read']],
+      ['Not available', ['account:update', 'library:read', 'video:experimental']],
     ] as const) {
       const group = groups.find((section) => section.includes(`>${heading}</h3>`));
       for (const scope of scopes) {
@@ -245,6 +257,11 @@ test('Approval and removal explain exact native capabilities without changing re
       }
     }
     expect(permissionDescription('subject:read').label).toBe('Read catalogue entries');
+    expect(permissionDescription('video:master').label).toBe('Keep and retrieve private originals');
+    expect(permissionDescription('gate:video_master').label).toBe(
+      'Manage access to “Keep and retrieve private originals”',
+    );
+    expect(permissionDescription('video:experimental').unknown).toBe(true);
     expect(permissionDescription('openid').detail).toContain('identify your REZICS account');
     expect(permissionDescription('offline_access').detail).toContain('while its current authorization remains valid');
     expect(permissionDescription(unknown).label).toBe('Unrecognized permission');
@@ -266,9 +283,18 @@ test('Approval and removal explain exact native capabilities without changing re
     expect(removal).toContain(`>${unknown}</code>`);
 
     const approved = approvedScopes(nativeConsent, [...requested, 'subject:read']);
-    expect(approved).toEqual(['openid', 'offline_access', 'subject:read', unknown, otherUnknown, 'account:read']);
+    expect(approved).toEqual([
+      'openid',
+      'offline_access',
+      'subject:read',
+      unknown,
+      otherUnknown,
+      'account:read',
+      'video:master',
+      'gate:video_master',
+    ]);
     const consent = { ...grant(), granted: approved };
-    const retained = approved.filter((scope) => scope !== 'offline_access' && scope !== unknown);
+    const retained = approved.filter((scope) => !['offline_access', unknown, 'gate:video_master'].includes(scope));
     expect(createConsentReduction(consent, retained)?.current).toEqual(approved);
     const calls = transport((call) =>
       call.body === null
@@ -282,7 +308,7 @@ test('Approval and removal explain exact native capabilities without changing re
         path: '/consent',
         body: {
           client_id: 'third-party',
-          scope: ['openid', 'subject:read', otherUnknown, 'account:read'],
+          scope: ['openid', 'subject:read', otherUnknown, 'account:read', 'video:master'],
           reviewed_scopes: approved,
         },
       },

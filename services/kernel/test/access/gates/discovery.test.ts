@@ -11,6 +11,9 @@ const { GEO_READ_GATE, GEO_IMPORT_GATE, GEO_MANAGE_GATE, requiresExplicitExposur
   await import('../../../src/access/gates/catalogue.ts');
 const { createMembershipInverseCommands } = await import('../../../src/access/membership-inverse.ts');
 const { actionLabelOfMountedRoute } = await import('../../../src/http/request.ts');
+const { canVideo, videoAuthorization } = await import('../../../src/content/video/authority.ts');
+const { principalCommandIdentity, runCommand } = await import('../../../src/command/command.ts');
+const { testRouteKey } = await import('../../support/test-kernel.ts');
 const { newId, routeOf } = await import('../../../src/route/route.ts');
 
 const tag = Array.from(crypto.getRandomValues(new Uint8Array(6)), (byte) => String.fromCharCode(97 + (byte % 26))).join(
@@ -36,7 +39,11 @@ const clientScopes = [
   'exposure:open',
   'exposure:close',
   'gate:any',
+  'gate:video_review',
   'geo:read',
+  'video:review',
+  'video:view',
+  'video:master',
   fixtureAction,
   siblingAction,
   ...libraryScopes,
@@ -407,6 +414,74 @@ test('the mounted Geo query observes a direct grant and revocation with private 
     } finally {
       clockTime = clock;
     }
+  }
+}, 120_000);
+
+test('review requires its own gate, scope and Global action even on replay through a delegated client', async () => {
+  const clock = clockTime;
+  clockTime = new Date(Date.now() - 1000);
+  const deps = { pool, access, routeKey: testRouteKey(), clock: () => new Date(clockTime) };
+  const deadline = () => Date.now() + 15_000;
+  const gate = 'gate:video_review';
+  const action = 'video:review';
+  const aid = ordinary.accountId;
+  const scopes = [action, 'video:view', 'video:master'];
+  const revoke = (id: string, permission: string) =>
+    post('/v1/grants:revoke', staff.bearer, {
+      resource: PLATFORM_RESOURCE,
+      subject: { kind: 'account', id },
+      actions: [permission],
+      valid: '(,)',
+    });
+  try {
+    const actor = await viewerFor(await issue(ordinary.email, scopes));
+    const governor = await viewerFor(staff.bearer);
+    expect((await post('/v1/platform/exposure/video_review:open', staff.bearer)).response.status).toBe(403);
+    expect(await canVideo(deps, governor, action, deadline())).toBe(false);
+    await grant(staff.bearer, aid, gate);
+    expect(await canVideo(deps, actor, action, deadline())).toBe(false);
+    await grant(staff.bearer, aid, action);
+    expect(await canVideo(deps, actor, action, deadline())).toBe(true);
+    expect(await canVideo(deps, await viewerFor(ordinary.bearer), action, deadline())).toBe(false);
+    const bearer = await delegatedBearer({ ...ordinary, scopes }, staff.accountId);
+    const delegated = await viewerFor(bearer);
+    if (delegated.kind !== 'account') throw new Error('Expected a delegated account');
+    expect(await canVideo(deps, delegated, action, deadline())).toBe(false);
+    await grant(staff.bearer, staff.accountId, gate);
+    expect(await canVideo(deps, governor, 'video:view', deadline())).toBe(false);
+    expect(await canVideo(deps, governor, 'video:master', deadline())).toBe(false);
+    expect(await canVideo(deps, delegated, action, deadline())).toBe(true);
+    const discovery = await discovered(bearer);
+    expect(discovery.visible.some((operation) => operation.action === action)).toBe(true);
+    const key = Bun.randomUUIDv7();
+    let eligible = true;
+    const execute = () =>
+      runCommand(
+        pool,
+        {
+          ...principalCommandIdentity(delegated),
+          partition: 91,
+          deadline: deadline(),
+          clock: deps.clock,
+          authorization: videoAuthorization(deps, delegated, action, 91, deadline(), async () => eligible),
+          receipt: { kind: 'test.video.review', key, digest: Buffer.alloc(32) },
+        },
+        async () => ({ value: { reviewed: true }, events: [{ type: 'com.rezics.fixture.reviewed.v1', data: {} }] }),
+      );
+    expect((await execute()).replayed).toBe(false);
+    expect((await execute()).replayed).toBe(true);
+    eligible = false;
+    await expect(execute()).rejects.toMatchObject({ code: 'not_found' });
+    eligible = true;
+    expect((await revoke(staff.accountId, gate)).response.status).toBe(200);
+    clockTime = new Date();
+    await expect(execute()).rejects.toMatchObject({ code: 'platform_closed' });
+    expect(await canVideo(deps, actor, action, deadline())).toBe(true);
+    expect((await revoke(aid, action)).response.status).toBe(200);
+    clockTime = new Date();
+    expect(await canVideo(deps, actor, action, deadline())).toBe(false);
+  } finally {
+    clockTime = clock;
   }
 }, 120_000);
 

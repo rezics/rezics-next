@@ -8,6 +8,7 @@ import {
 } from '../scripts/website-composition.ts';
 import { websiteRequestedScopes } from '../../../apps/web/src/session/website-scopes.ts';
 import { websiteWorkerScopes } from '../../../apps/web/scripts/website-configuration.ts';
+import { declaredAccountActions } from '../../kernel/src/access/action-declarations.ts';
 import {
   createOperationCatalogue,
   LIBRARY_OPERATION_DECLARATIONS,
@@ -22,6 +23,9 @@ const people = ['00000000-0000-7000-8000-123400000091', '00000000-0000-7000-8000
 const operations = createOperationCatalogue([...LIBRARY_OPERATION_DECLARATIONS, ...FEED_OPERATION_DECLARATIONS]);
 const mounted = new Map([
   ...scopes.map((action) => [action, { anonymous: false }] as const),
+  ...[...declaredAccountActions()].filter(
+    ([action]) => action.startsWith('video:') || action.startsWith('gate:video_'),
+  ),
   ['library_resource:read', { anonymous: false }] as const,
   ['library_resource:write', { anonymous: false }] as const,
   ['game_save:read', { anonymous: false }] as const,
@@ -65,6 +69,14 @@ test('website first authorization materializes standing consent before code issu
   expect(full.scopes).toEqual(expect.arrayContaining(['rating:vote', 'library_entry:list', 'collection:update']));
   expect(full.scopes).toEqual(expect.arrayContaining(['game_save:read', 'game_save:write']));
   expect(full.scopes).toEqual(expect.arrayContaining(['library_resource:read', 'library_resource:write']));
+  expect(full.scopes.filter((scope) => scope.startsWith('video:') || scope.startsWith('gate:video_'))).toEqual([
+    'video:master',
+    'video:moderate',
+    'video:publish',
+    'video:review',
+    'video:upload',
+    'video:view',
+  ]);
   expect(clientId).toBe('rezics-website');
   let requestedScopes = scopes;
   const discoveryResponse = await fetch(`${issuer}/.well-known/openid-configuration`);
