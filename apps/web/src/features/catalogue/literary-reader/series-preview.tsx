@@ -104,6 +104,9 @@ export function LiterarySeriesPreview({
             <CoverCard
               link={Link}
               href={literaryDestination(row.id, name, locale, back, realm, page.context)}
+              onClick={(event) =>
+                open(event, literaryGrain(row.type, catalogue.definitions) === 'work' ? back : undefined)
+              }
               title={name}
               {...(row.label.lang ? { titleLang: row.label.lang } : {})}
               cover={{
@@ -126,12 +129,7 @@ export function LiterarySeriesPreview({
     </WorkShelf>
   );
   return (
-    <section
-      data-slot="literary-series-preview"
-      className={sectionClass}
-      aria-labelledby={headingId}
-      onClickCapture={open}
-    >
+    <section data-slot="literary-series-preview" className={sectionClass} aria-labelledby={headingId}>
       {state !== 'ready' && heading}
       {state !== 'ready' && <LiteraryStatus state={state} locale={locale} />}
       {rows.length > 0 && list}
