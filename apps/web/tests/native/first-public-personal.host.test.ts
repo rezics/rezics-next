@@ -3,7 +3,9 @@ import { expect as browserExpect } from 'playwright/test';
 import type { BrowserContext, Page } from 'playwright';
 import { decodePreferenceValues } from '@rezics/client';
 import { PROBLEMS } from '../../../../services/kernel/src/http/problem-error.ts';
+import en from '../../messages/en.json';
 import { LIBRARY_PAGE_LIMIT } from '../../src/library/read-query.ts';
+import { openAccountMenu } from '../support/account-menu.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { prepareEverythingSource, prepareLibraryDirectory } from './library-directory-readiness.ts';
 import { createLibraryEntry, prepareLibraryEntryCreator } from './library-navigation-fixture.ts';
@@ -493,7 +495,7 @@ async function preferences(persona: 'alice' | 'bob') {
 }
 
 function covers(page: Page) {
-  return page.locator('#reading').getByRole('switch', { name: 'Show covers withheld for suitability', exact: true });
+  return page.locator('#reading').getByRole('switch', { name: en.settings_suitability_title, exact: true });
 }
 
 nativeTest(
@@ -575,7 +577,7 @@ nativeTest(
     const page = await accountPage('alice', settings);
     await browserExpect(covers(page)).toHaveAttribute('aria-checked', String(!show));
     await covers(page).click();
-    await browserExpect(page.locator('#reading').getByText('Saved', { exact: true })).toBeVisible();
+    await browserExpect(page.locator('#reading').getByText(en.settings_saved, { exact: true })).toBeVisible();
     const saved = await preferences('alice');
     expect(saved.suitability).toBe(show ? 'show' : 'blur');
     expect(saved.version).toBeGreaterThan(before.version);
@@ -585,10 +587,10 @@ nativeTest(
     // Keep the original settings tab open across the actual sign-out and replacement login.
     const account = await page.context().newPage();
     await account.goto(new URL(settings, stack.web).href, { waitUntil: 'domcontentloaded' });
-    await account.locator('#account-menu-button').click();
+    const menu = await openAccountMenu(account);
     const [response] = await Promise.all([
       account.waitForResponse((r) => new URL(r.url()).pathname === '/auth/sign-out' && r.request().method() === 'POST'),
-      account.getByRole('button', { name: 'Sign out', exact: true }).click(),
+      menu.getByRole('button', { name: en.account_sign_out, exact: true }).click(),
     ]);
     expect(response.status()).toBeGreaterThanOrEqual(300);
     expect(response.status()).toBeLessThan(400);
@@ -602,8 +604,11 @@ nativeTest(
     await auth.settlePageApp();
     await browserExpect(covers(replacementPage)).toHaveAttribute('aria-checked', String(!show));
     await page.bringToFront();
-    await browserExpect(covers(page).and(page.locator(`[aria-checked="${show}"]`))).not.toBeVisible();
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await browserExpect(page.locator('#reading')).toHaveCount(0);
+    const recovery = page.getByRole('article').filter({
+      has: page.getByText(en.settings_sections_loading, { exact: true }),
+    });
+    await recovery.getByRole('button', { name: en.settings_retry, exact: true }).click();
     await browserExpect(covers(page)).toHaveAttribute('aria-checked', String(!show));
     expect(await preferences('bob')).toEqual(other);
     expect(await preferences('alice')).toEqual(saved);
