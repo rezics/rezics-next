@@ -5356,6 +5356,8 @@ export function createNativePublicFilterSourceBinding(
           if (readingCommitted || ports.access.classifyUnavailability(error) !== 'contention') throw error;
         }
       }
+      // A staged home can leave no receipts for the bounded adoption checkout.
+      if (!committed) checkDeadline({ deadline });
       const begun = committed ?? (await loadBootstrap('0:' + inserted, db, resolved.definition));
       if (requireCursorAdvance && begun.row.state === 'capturing' && begun.row.coverage_after <= cut.row.coverage_after)
         throw new BindingError('owner_unavailable');

@@ -1375,15 +1375,20 @@ test('ordinary enrollment recovers lost commits and stops at retained pins and p
     // Drop only its reply, or reject the Access attempt before reaching PostgreSQL.
     const interrupt = async (fault: 'unapplied' | 'access' | 'adoption') => {
       const saved = new Map<PoolClient, PoolClient['query']>();
+      const lost = Object.assign(new Error('Enrollment connection lost'), { code: 'ECONNRESET' });
+      let uncertain: PoolClient | undefined;
+      let releaseError: Error | undefined;
+      let laterQueries = 0;
       let commits = 0;
       const acquire = (client: PoolClient) => {
         const query = client.query;
         saved.set(client, query);
         client.query = ((statement: string | { text: string }, ...args: unknown[]) => {
+          if (client === uncertain) laterQueries++;
           const dispatch = () => Reflect.apply(query, client, [statement, ...args]);
           const text = typeof statement === 'string' ? statement : statement.text;
           if (text !== 'COMMIT' || ++commits !== (fault === 'adoption' ? 2 : 1)) return dispatch();
-          const lost = Object.assign(new Error('Enrollment connection lost'), { code: 'ECONNRESET' });
+          uncertain = client;
           return fault === 'unapplied'
             ? Promise.reject(lost)
             : Promise.resolve(dispatch()).then(() => {
@@ -1391,7 +1396,8 @@ test('ordinary enrollment recovers lost commits and stops at retained pins and p
               });
         }) as PoolClient['query'];
       };
-      const release = (_error: Error | undefined, client: PoolClient) => {
+      const release = (error: Error | undefined, client: PoolClient) => {
+        if (client === uncertain) releaseError = error;
         const query = saved.get(client);
         if (query) client.query = query;
         saved.delete(client);
@@ -1401,10 +1407,14 @@ test('ordinary enrollment recovers lost commits and stops at retained pins and p
         const step = await advance();
         expect(step.status).toBe('unavailable');
         expect(commits).toBe(fault === 'adoption' ? 2 : 1);
+        expect(releaseError).toBe(lost);
+        expect(laterQueries).toBe(0);
+        // The attempted COMMIT remains charged. A lost reply retires the
+        // backend without sending a ROLLBACK of uncertain effect.
         expect(step.cost).toMatchObject(
           fault === 'adoption'
             ? { statements: 14, inputKeys: 26 + 16 * (33 + 2 * k) }
-            : { statements: 10, inputKeys: 23 + 16 * (14 + 2 * k), resultWrites: 16 * (3 + k) },
+            : { statements: 9, inputKeys: 23 + 16 * (14 + 2 * k), resultWrites: 16 * (3 + k) },
         );
       } finally {
         pool.off('acquire', acquire).off('release', release);
@@ -1437,6 +1447,26 @@ test('ordinary enrollment recovers lost commits and stops at retained pins and p
     await frontier(++home);
     expect(await homeState(home)).toEqual(before);
     expect(await homeState(home + 1)).toBeUndefined();
+    // Neither a key between compiler entries nor the end of an unsealed
+    // closure can justify issuing a receipt for the remaining slice.
+    expect(before).toMatchObject({ complete: false, receipt: null, key_after: cut.keys[0] });
+    const setCursor = (after: string) =>
+      pool.query(
+        'UPDATE semantic.public_filter_home_enrollment SET key_after=$3 WHERE (partition_no,bootstrap)=($1,$2) AND NOT complete',
+        [home, cut.id, after],
+      );
+    try {
+      for (const cursor of [cut.keys[0] + ' ', cut.keys.at(-1)!]) {
+        expect((await setCursor(cursor)).rowCount).toBe(1);
+        const refused = await advance();
+        expect(refused.status).toBe('unavailable');
+        expect(refused.cost).toMatchObject({ statements: 10, inputKeys: 158, resultWrites: 16 });
+        await frontier(home);
+        expect(await homeState(home)).toEqual({ ...before, key_after: cursor });
+      }
+    } finally {
+      await setCursor(cut.keys[0]!);
+    }
     for (const retained of ['partial', 'pin']) {
       if (retained === 'pin')
         await pool.query('INSERT INTO core.consumer_checkpoint(partition_no,consumer) VALUES ($1,$2)', [
