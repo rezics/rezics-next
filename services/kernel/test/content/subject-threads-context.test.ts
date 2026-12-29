@@ -54,7 +54,11 @@ test('an empty Global first page proves the same range on the later Subject cut 
   const observer = observeSql(pool);
   let pending: ReturnType<typeof world.call> | undefined;
   try {
-    const boardId = await readPublicationPolicy(pool, { placeId: GLOBAL_CONTEXT, kind: 'discussion' }, Date.now() + 5_000);
+    const boardId = await readPublicationPolicy(
+      pool,
+      { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+      Date.now() + 5_000,
+    );
     if (!boardId) throw new Error('Global policy missing');
     // A repair on the Board home can legitimately invalidate the independent entry.
     const subjectId = [world.conceptId, world.schemeId].find(
@@ -64,9 +68,14 @@ test('an empty Global first page proves the same range on the later Subject cut 
     const route = routeOf(subjectId)!;
     const path = `/v1/subjects/${subjectId}/threads?place=${GLOBAL_CONTEXT}&kind=discussion&limit=1`;
     const rebuild = () => subjectPagePublicationFor(world.system.kernel).requestRebuild({ route, id: subjectId });
-    const during = async (target: string, change: () => Promise<void>, bearer?: string) => {
+    const during = async (
+      target: string,
+      change: () => Promise<void>,
+      bearer?: string,
+      statement = pageSubjectThreads.sql,
+    ) => {
       const mark = observer.records.length;
-      const gate = observer.hold({ statement: pageSubjectThreads.sql }, 'after');
+      const gate = observer.hold({ statement }, 'after');
       const response = world.call('GET', target, bearer ? { bearer } : {});
       pending = response;
       try {
@@ -171,38 +180,58 @@ test('an empty Global first page proves the same range on the later Subject cut 
       { bearer: grantor.bearer, expectedStatus: 201 },
     );
 
-    const opening = async () => {
+    const opening = async (visibility: 'draft' | 'published') => {
       const created = await world.command('POST', '/v1/threads', {
-        title: 'Unpublished discussion',
+        title: 'Discussion on the Global board',
         subjectId,
         placeId: GLOBAL_CONTEXT,
-        visibility: 'draft',
+        visibility,
         licence: 'MIT',
-        body: fromPlainText('Unpublished opening'),
+        body: fromPlainText('Opening contribution'),
       });
       expect(created.thread).toMatchObject({
         authorId: world.author.accountId,
         placeId: GLOBAL_CONTEXT,
         boardId,
         kind: 'discussion',
-        visibility: 'draft',
+        visibility,
         subjectIds: [subjectId],
-        firstPost: { visibility: 'draft' },
+        firstPost: { visibility },
       });
-      return created.thread.firstPost.id as string;
+      return { threadId: created.thread.id as string, postId: created.thread.firstPost.id as string };
     };
-    const firstPost = await opening();
+    const draft = await opening('draft');
     // Even a newly indexed key the viewer cannot see invalidates the empty cut.
-    rejected(await during(path, () => projectOpening(pool, firstPost)), 2);
+    rejected(await during(path, () => projectOpening(pool, draft.postId)), 2);
     // The next request starts with a concealed key. It must never use the empty exception.
     rejected(await during(path, rebuild), 1);
-    for (let n = 1; n < 4; n++) await projectOpening(pool, await opening());
+    // Draft keys prevent the empty shortcut but never enter the published activity order.
+    const concealed = await world.call('GET', path);
+    expect(concealed.response.status, concealed.text).toBe(200);
+    expect(concealed.value).toMatchObject({ threads: [], next: null });
+    // Leave two published upper bounds behind after withdrawal. At limit one the
+    // first concealed result still needs a sealed continuation to visit the other.
+    for (let n = 0; n < 2; n++) {
+      const { threadId, postId } = await opening('published');
+      await projectOpening(pool, postId);
+      await pool.query(
+        "UPDATE content.thread SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2",
+        [routeOf(threadId)!, threadId],
+      );
+    }
+    const mark = observer.records.length;
     const full = await world.call('GET', path);
     expect(full.response.status, full.text).toBe(200);
     expect(full.value!.threads).toEqual([]);
     expect(full.value!.next).toBeString();
     const continued = `${path}&cursor=${encodeURIComponent(full.value!.next)}`;
-    rejected(await during(continued, rebuild), 1);
+    // The continuation seeks in the activity index. Only the first Global page
+    // also examines the raw Subject range for the empty-discussion exception.
+    const activity = observer.records
+      .slice(mark)
+      .find(({ statement }) => statement.includes('content.subject_thread') && statement.includes('upper_at'));
+    if (!activity) throw new Error('Missing activity seek');
+    rejected(await during(continued, rebuild, undefined, activity.statement), 0);
     const retry = await world.call('GET', continued);
     expect(retry.response.status, retry.text).toBe(200);
     expect(retry.value).toMatchObject({ threads: [], next: null });
