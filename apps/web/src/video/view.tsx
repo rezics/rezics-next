@@ -117,6 +117,16 @@ function Viewer(props: ViewProps & { reader: string | null }) {
   const attempted = useRef(new Set<string>());
   const fallback = useRef(false);
   const focus = useRef<HTMLDivElement>(null);
+  const retryingPoster = useRef<HTMLElement | null>(null);
+  const failedRead = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const row = retryingPoster.current;
+    if (pending || !row) return;
+    retryingPoster.current = null;
+    if (document.activeElement !== document.body) return;
+    const button = row.isConnected ? row.querySelector<HTMLButtonElement>('[data-slot="video-choice"] button') : null;
+    (button ?? failedRead.current)?.focus();
+  }, [page, pending]);
 
   function stop() {
     request.current?.abort();
@@ -199,7 +209,14 @@ function Viewer(props: ViewProps & { reader: string | null }) {
     </p>
   );
   const retry = (
-    <Button type="button" variant="outline" className="ui-control" disabled={pending} onClick={() => void load()}>
+    <Button
+      ref={failedRead}
+      type="button"
+      variant="outline"
+      className="ui-control"
+      disabled={pending}
+      onClick={() => void load()}
+    >
       {m.subject_section_retry({}, o)}
     </Button>
   );
@@ -464,7 +481,10 @@ function Viewer(props: ViewProps & { reader: string | null }) {
                       variant="outline"
                       className="ui-control"
                       disabled={pending}
-                      onClick={() => void load(cursor)}
+                      onClick={(event) => {
+                        retryingPoster.current = event.currentTarget.closest('li');
+                        void load(cursor);
+                      }}
                     >
                       {m.video_player_poster_retry({}, o)}
                     </Button>

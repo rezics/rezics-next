@@ -5,6 +5,7 @@ import { ReadingStep } from '../plan/reading';
 import { readingTarget } from '../reading-schedule';
 import { NextReading, ReadingAssignment } from './reading-schedule';
 import { MusicPlayback, PlayRecording, recordingTrack } from '../../../features/catalogue/music-playback';
+import { VideoListPoster } from '../../../video/summary';
 import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CoverGrid } from '@rezics/ui/cover-card';
@@ -446,6 +447,10 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
               cover: {
                 subject: { id: subject.id, title, types: [subject.type] },
                 cover: subject.cover,
+                emptyVisual:
+                  subject.type === 'rezics:VideoWork' && !subject.cover ? (
+                    <VideoListPoster subjectId={subject.id} />
+                  ) : undefined,
                 src: coverSrc,
                 ratio: collectionMemberRatio(subject, typeRatios, listPresentations),
                 ...(presentation ? { listPresentation: presentation } : {}),

@@ -2,6 +2,7 @@ import type { Release } from '@rezics/definitions';
 import { Gallery, type GalleryEntry, type GalleryMessages } from '@rezics/ui/gallery';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter, useLocation } from '@tanstack/react-router';
+import { VideoPosterTile } from '../../../video/summary';
 import { galleryItemHref, useGallerySelection } from './return';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -215,6 +216,7 @@ function GalleryVisit({
   }
   const entries: GalleryEntry[] = admitted.map((entry, index) => ({
     ...entry,
+    ...(entry.kind === 'work' && repeated.has(entry.target.id) ? { repeated: true } : {}),
     title:
       entry.title ??
       (entry.kind === 'work'
@@ -225,6 +227,10 @@ function GalleryVisit({
   }));
   const title = pageText(subject.labels, locale).text;
   const overview = useContext(OverviewContext);
+  const selectedRealm =
+    realm ??
+    overview?.realm ??
+    (overview?.context?.population.kind === 'realm' ? overview.context.population.id : undefined);
   const canPlaceVideo =
     canRead &&
     !realm &&
@@ -308,6 +314,21 @@ function GalleryVisit({
             canPlaceVideo={canPlaceVideo}
             stage={stage}
             expandable={setExpandable}
+          />
+        ) : null;
+      }}
+      renderWorkThumbnail={(entry) => {
+        const exact = byId.get(entry.id);
+        return canRead && reader.suitability === 'show' && exact?.kind === 'work' && exact.medium === 'video' ? (
+          <VideoPosterTile
+            compact
+            target={{
+              context: subject.context,
+              reference: { subjectId: exact.target.id },
+              occurrence: { subjectId: subject.id, statementId: exact.id },
+              ...(selectedRealm ? { realmId: selectedRealm } : {}),
+              use: 'embed',
+            }}
           />
         ) : null;
       }}

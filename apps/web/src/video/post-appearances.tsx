@@ -51,13 +51,14 @@ function Appearances({ subjectId, locale }: Props) {
   // Each continued read replaces the page. A filtered page can have no items and a valid next cursor.
   const rows =
     page && page !== 'error'
-      ? page.items.flatMap(({ post, reference }) => {
+      ? page.items.flatMap(({ post, reference, title, createdAt, documentKind }) => {
           if (!isVideoReference(reference) || reference.subjectId !== subjectId) return [];
           const href = videoPostHref(locale, post);
-          return href ? [{ post, reference, href }] : [];
+          return href ? [{ post, reference, href, title: title?.trim(), createdAt, documentKind }] : [];
         })
       : [];
   const next = page && page !== 'error' && page.nextCursor;
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
   const peers = rows.map(({ post }) => post.postId);
   const encodes = rows.flatMap(({ reference }) => (reference.packageRevisionId ? [reference.packageRevisionId] : []));
   const cuts = rows.flatMap(({ reference }) => (reference.timelineId ? [reference.timelineId] : []));
@@ -89,7 +90,7 @@ function Appearances({ subjectId, locale }: Props) {
           </p>
         ) : (
           <ol className="divide-y divide-border">
-            {rows.map(({ post, reference, href }, index) => (
+            {rows.map(({ post, reference, href, title, createdAt, documentKind }, index) => (
               <li key={JSON.stringify([post.postId, post.revisionId, post.nodeId, index])}>
                 <a
                   href={href}
@@ -99,9 +100,19 @@ function Appearances({ subjectId, locale }: Props) {
                 >
                   <span className="text-muted-foreground tabular-nums">{index + 1}.</span>
                   <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                    <span className="font-medium">
-                      {m.exact_revision_post({}, o)} ·{' '}
-                      <bdi className="font-mono text-xs">{shortenIdentifier(post.postId, peers)}</bdi>
+                    <span className="min-w-0 space-y-0.5">
+                      <bdi className="block font-medium wrap-anywhere">
+                        {title || (documentKind === 'reply' ? m.own_drafts_reply({}, o) : m.exact_revision_post({}, o))}
+                      </bdi>
+                      <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                        {Number.isFinite(Date.parse(createdAt)) && (
+                          <time dateTime={createdAt}>{date.format(new Date(createdAt))}</time>
+                        )}
+                        {(!title ||
+                          rows.some((other) => other.title === title && other.post.postId !== post.postId)) && (
+                          <bdi className="font-mono">{shortenIdentifier(post.postId, peers)}</bdi>
+                        )}
+                      </span>
                     </span>
                     <span className="flex flex-wrap items-center gap-x-2">
                       {reference.timelineId && (

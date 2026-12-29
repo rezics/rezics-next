@@ -20,6 +20,7 @@ import { ItemDescription } from '@rezics/ui/shadcn/item';
 import { BookLength } from './book-length';
 import { PublicRatingFigure } from '../features/pages/public-rating-figure';
 import { coverSrc } from '../media/cover-src';
+import { VideoListPoster } from '../video/summary';
 import { coverOf, coverSubject, type SubjectSummary } from '../media/summary';
 import { assetFormatName } from '../features/catalogue/asset-codes';
 import { AssetVisual, assetIdentity, type AssetIdentity } from './asset-result';
@@ -387,6 +388,11 @@ export function ResultRow({
     <Cover
       subject={subject}
       cover={cover}
+      emptyVisual={
+        hit.type === 'rezics:VideoWork' && hit.summary?.id === hit.id && hit.summary.type === hit.type && !cover ? (
+          <VideoListPoster subjectId={hit.id} />
+        ) : undefined
+      }
       src={coverSrc}
       size="fill"
       decorative

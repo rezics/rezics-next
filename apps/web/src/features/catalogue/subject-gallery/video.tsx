@@ -5,6 +5,7 @@ import type { Subject } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
 import { subjectHref } from '../../../subject/subject-href';
 import { readVideoLink } from '../../../video/links';
+import { VideoPostAppearances } from '../../../video/post-appearances';
 import { VideoView } from '../../../video/view';
 import { pageText } from '../../pages/shared';
 import { candidateContext } from '../candidate-context';
@@ -96,6 +97,13 @@ function Work({ subject, locale, reader, realm, hash }: Props & { hash: string }
           </a>
           <StudioVideoLink subjectId={subject.id} locale={locale} />
         </div>
+      )}
+      {edit && (
+        <VideoPostAppearances
+          key={JSON.stringify([incarnation, subject.revision])}
+          subjectId={subject.id}
+          locale={locale}
+        />
       )}
     </div>
   );

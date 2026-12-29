@@ -18,6 +18,7 @@ export type GalleryOptions = {
   renderWork?: (entry: Extract<GalleryEntry, { kind: 'work' }>, stage: boolean) => ReactNode;
   /** Render only admitted thumbnails. A numbered tile remains if its image is unavailable. */
   renderThumbnail?: (entry: Extract<GalleryEntry, { kind: 'image' }>) => ReactNode;
+  renderWorkThumbnail?: (entry: Extract<GalleryEntry, { kind: 'work' }>) => ReactNode;
   captionAction?: ReactNode;
   entryAction?: ReactNode;
   selection?: { id: string | undefined; onChange: (id: string) => void };
@@ -36,7 +37,7 @@ type MediaEntry = {
 
 export type GalleryEntry =
   | (MediaEntry & { kind: 'image'; purpose?: 'screenshot' })
-  | (MediaEntry & { kind: 'work'; medium: 'video' | 'artwork' });
+  | (MediaEntry & { kind: 'work'; medium: 'video' | 'artwork'; repeated?: boolean });
 
 export type GalleryMessages = {
   label: string;
@@ -143,6 +144,7 @@ export function Gallery({
       onSelect={onSelect}
       activeRef={activeRef}
       renderThumbnail={options.renderThumbnail}
+      renderWorkThumbnail={options.renderWorkThumbnail}
     />
   );
   const heading = (
