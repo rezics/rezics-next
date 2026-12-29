@@ -1,5 +1,6 @@
 import {
   resourceKinds,
+  type LibraryRef,
   type LibraryResource,
   type LibraryResourceKind,
   type LibraryScope,
@@ -7,8 +8,8 @@ import {
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ChevronRightIcon, SearchIcon } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { ChevronRightIcon, CornerDownRightIcon, ExternalLinkIcon, SearchIcon } from 'lucide-react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { compareCollectionTitles } from '../collections/collection-comparison';
 import {
@@ -30,23 +31,70 @@ type BrowseProps = {
   access: Access;
   scope: LibraryScope;
 } & (
-  | { search: Search; update: (search: Search) => void; navigate: Navigate; returning: string | null; choose?: never }
+  | {
+      search: Search;
+      update: (search: Search) => void;
+      navigate: Navigate | undefined;
+      returning: string | null;
+      repositoryId?: string;
+      choose?: never;
+    }
   | { choose: (repository: LibraryResource) => void }
 );
+
+export function resourceKey({ resourceId, targetId }: LibraryRef) {
+  return targetId ? resourceId + '/' + targetId : resourceId;
+}
+
+function ResourceLink({
+  selection,
+  navigate,
+  className,
+  children,
+}: {
+  selection: LibraryRef;
+  navigate: Navigate | undefined;
+  className: string;
+  children: ReactNode;
+}) {
+  const destination = { scope: selection.scope, ref: selection };
+  return (
+    <a
+      data-resource={resourceKey(selection)}
+      className={className + ' scroll-my-24'}
+      href={resourceHref(destination)}
+      target={navigate ? undefined : '_blank'}
+      rel={navigate ? undefined : 'noopener noreferrer'}
+      onClick={navigate ? (event) => follow(event, () => navigate(destination)) : undefined}
+    >
+      {children}
+      {navigate ? (
+        <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      ) : (
+        <ExternalLinkIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      )}
+    </a>
+  );
+}
 
 export function Browse(props: BrowseProps) {
   const { access, scope, choose } = props;
   const [filter, setFilter] = useState<Search>(() => ({ ...first(), kind: 'repository' }));
   const list = 'search' in props ? props : undefined;
+  const repositoryId = list?.repositoryId;
   const search = list?.search ?? filter;
   const update = list?.update ?? setFilter;
   const { trail: _trail, ...criteria } = search;
   const [text, setText] = useState(search.query ?? '');
   const [type, setType] = useState<LibraryResourceKind | ''>(search.kind ?? '');
-  const label = choose ? m.library_resource_find_repository() : m.library_resource_search();
+  const label = choose
+    ? m.library_resource_find_repository()
+    : repositoryId
+      ? m.library_resource_used_by()
+      : m.library_resource_search();
   const { result, status, retry } = useRead(access, {
     op: 'find',
-    query: { ...criteria, scope, limit: choose ? 8 : 24 },
+    query: { ...criteria, scope, ...(repositoryId ? { repositoryId } : {}), limit: choose || repositoryId ? 8 : 24 },
   });
   const page = result?.value;
   const results = useRef<HTMLDivElement>(null);
@@ -125,42 +173,72 @@ export function Browse(props: BrowseProps) {
                   ? m.library_resource_continue()
                   : search.query || search.cursor || search.kind
                     ? m.library_resource_no_results()
-                    : m.library_resource_empty()}
+                    : repositoryId
+                      ? m.library_resource_unused()
+                      : m.library_resource_empty()}
               </p>
             )}
             <ul className="min-w-0 divide-y">
               {page.items.map((row) => {
                 const distinction = distinctions.get(row.id);
-                const destination = { scope, ref: { scope, resourceId: row.id } };
+                const selection = { scope, resourceId: row.id };
+                const components = repositoryId ? row.targets.filter((item) => item.repositoryId === repositoryId) : [];
+                const labels =
+                  components.length > 1
+                    ? compareCollectionTitles(
+                        components.map(({ id, name, relativePath }) => ({
+                          id,
+                          title: name,
+                          description: relativePath,
+                        })),
+                      )
+                    : undefined;
                 const name = (
-                  <>
-                    <span className="grid min-w-0 gap-1">
-                      <bdi className="font-semibold wrap-anywhere">{distinction?.label ?? row.name}</bdi>
-                      <span className={muted}>
-                        {kindNames[row.kind]()}
-                        {row.tags?.slice(0, 3).map((tag) => (
-                          <bdi key={tag}> · {tag}</bdi>
-                        ))}
-                      </span>
+                  <span className="grid min-w-0 gap-1">
+                    <bdi className="font-semibold wrap-anywhere">{distinction?.label ?? row.name}</bdi>
+                    <span className={muted}>
+                      {kindNames[row.kind]()}
+                      {row.tags?.slice(0, 3).map((tag) => (
+                        <bdi key={tag}> · {tag}</bdi>
+                      ))}
                     </span>
-                    <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                  </>
+                  </span>
                 );
                 return (
                   <li key={row.id}>
                     {choose ? (
                       <button type="button" className={rowStyle} onClick={() => choose(row)}>
                         {name}
+                        <ChevronRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                       </button>
                     ) : (
-                      <a
-                        data-resource={row.id}
-                        className={rowStyle}
-                        href={resourceHref(destination)}
-                        onClick={(event) => follow(event, () => list?.navigate(destination))}
-                      >
+                      <ResourceLink selection={selection} navigate={list?.navigate} className={rowStyle}>
                         {name}
-                      </a>
+                      </ResourceLink>
+                    )}
+                    {components.length > 0 && (
+                      <ul aria-label={distinction?.label ?? row.name} className="pb-2 ps-3">
+                        {components.map((item) => {
+                          const label = labels?.get(item.id);
+                          return (
+                            <li key={item.id}>
+                              <ResourceLink
+                                className="flex min-h-11 items-center gap-3 rounded-md px-2 py-1 text-sm hover:bg-muted"
+                                selection={{ ...selection, targetId: item.id }}
+                                navigate={list?.navigate}
+                              >
+                                <CornerDownRightIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                                <span className="grid min-w-0 flex-1 gap-0.5">
+                                  <bdi className="font-medium">{label?.peers ? label.label : item.name}</bdi>
+                                  <code dir="ltr" className="text-xs text-muted-foreground">
+                                    {item.relativePath}
+                                  </code>
+                                </span>
+                              </ResourceLink>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     )}
                   </li>
                 );

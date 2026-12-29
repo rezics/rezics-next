@@ -21,6 +21,7 @@ import {
 } from './common';
 import { Detail } from './detail';
 import { Editor } from './editor';
+import { UsedBy, type UsageBookmark } from './used-by';
 import type { Access, Team } from './operations';
 
 function teamName(team: Team) {
@@ -160,7 +161,13 @@ function ResourceVisit({ address, access, navigate, navigation }: Props) {
   const [version, reload] = useState(0);
   const ref = address.ref;
   const destination = ref && resourceHref(address);
+  const [bookmark, remember] = useState<UsageBookmark>();
+  const repository = bookmark && { scope, ref: bookmark.repository };
+  const atRepository = repository && resourceHref(repository) === destination;
+  const returnTo =
+    !atRepository && bookmark && ref?.resourceId === bookmark.selected.resourceId ? repository : undefined;
   useEffect(() => {
+    if (!atRepository && !returnTo) remember(undefined);
     if (ref) returning.current = ref.resourceId;
     create(false);
     setCopy(undefined);
@@ -173,10 +180,16 @@ function ResourceVisit({ address, access, navigate, navigation }: Props) {
     if (access.current()) navigate(address);
   };
   function complete(write: LibraryWrite) {
-    update(({ query, kind }) => ({ ...first(), ...(query ? { query } : {}), ...(kind ? { kind } : {}) }));
+    const restart = ({ query, kind }: Search) => ({
+      ...first(),
+      ...(query ? { query } : {}),
+      ...(kind ? { kind } : {}),
+    });
+    update(restart);
+    if (bookmark && scope === write.scope) remember({ ...bookmark, search: restart(bookmark.search) });
     if (!write.draft) {
       returning.current = null;
-      go(browse);
+      go(returnTo ?? browse);
       return;
     }
     const selected = ref?.targetId;
@@ -209,9 +222,13 @@ function ResourceVisit({ address, access, navigate, navigation }: Props) {
       <div className="min-w-0 border-b pb-2">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           {ref && !copy && (
-            <a className={link} href={resourceHref(browse)} onClick={(event) => follow(event, () => go(browse))}>
+            <a
+              className={link}
+              href={resourceHref(returnTo ?? browse)}
+              onClick={(event) => follow(event, () => go(returnTo ?? browse))}
+            >
               <ArrowLeftIcon className="size-4" aria-hidden />
-              {m.library_resource_back()}
+              {returnTo ? m.library_resource_back_repository() : m.library_resource_back()}
             </a>
           )}
           {!ref && !creating ? (
@@ -269,6 +286,12 @@ function ResourceVisit({ address, access, navigate, navigation }: Props) {
             {m.library_resource_copy_to_team()} · <bdi>{copy.resource.name}</bdi>
           </h2>
           <p className={muted}>{m.library_resource_copy_review()}</p>
+          {copy.resource.kind === 'repository' && (
+            <div>
+              <p className={muted}>{m.library_resource_copy_repository()}</p>
+              <UsedBy access={access} repository={{ scope, resourceId: copy.resource.id }} />
+            </div>
+          )}
           <TeamChoices access={access} copy choose={(team) => setCopy({ ...copy, team })} />
           <Button
             type="button"
@@ -296,7 +319,7 @@ function ResourceVisit({ address, access, navigate, navigation }: Props) {
           access={access}
           selection={ref}
           editable={canEdit}
-          navigate={go}
+          navigation={{ bookmark: atRepository ? bookmark : undefined, remember, navigate: go }}
           complete={complete}
           onCopy={(resource) => setCopy({ resource })}
         />

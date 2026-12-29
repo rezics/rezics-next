@@ -42,6 +42,15 @@ Choose a repository in the same library for a file or folder component and enter
 the repository root. A saved destination keeps its kind and repository. A different repository
 needs a new destination. Old links stop at the removed destination.
 
+On a repository or its root destination, expand **Used by** to find the resources that point to
+it in this library. Each resource appears once. Follow its name to open the whole resource or
+choose a specific component by name and path. **Back to repository** reopens the page and
+focuses that selection. Type and text filters apply within this repository.
+
+Before deleting a repository, use **Used by** to find destinations to remove or replace. Copying
+a repository to a team leaves its referring resources in the personal library. In both reviews,
+the links open separately so you can keep the review open.
+
 Open a resource or a specific destination to copy a live link or pin its current revision.
 An unavailable pin offers an explicit return to the latest version. Personal links require the
 same account. Team members open their own authorized view. Paste the link into REZICS Library on
@@ -57,4 +66,6 @@ The [resource stories](../stories/library/workspace/resources.stories.tsx) use i
 Search for **Harbor** to cross an empty page, open the last result and return. In **Team component**,
 compare the component and repository links. **Missing pin** and **Interrupted save** cover recovery.
 In **Withdrawn membership**, edit and save a team component to see access loss clear the draft.
+In **Team repository**, expand **Used by** and open **Release notes** on page two. Return and
+search for **Release** to reach the same file after an empty first page.
 [Request bounds](../../docs/library.md#resources)

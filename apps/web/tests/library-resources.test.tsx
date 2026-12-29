@@ -1,7 +1,8 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import { act } from 'react';
-import { libraryLink } from '@rezics/library-contract';
-import type { Reply, Request } from '../src/library/resources/operations';
+import { act, useState } from 'react';
+import { libraryLink, type LibraryQuery, type LibraryResource } from '@rezics/library-contract';
+import type { Address } from '../src/library/resources/common';
+import type { Access, Reply, Request } from '../src/library/resources/operations';
 import { installLayoutGlobals } from './support/dom-globals';
 import * as start from '../.storybook/react-start';
 
@@ -33,6 +34,7 @@ const { sessionQuery } = await import('../src/session/query');
 const { browserObservation } = await import('../src/reader/lifetime');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { ResourcesPage } = await import('../src/library/resources/page');
+const { Resources } = await import('../src/library/resources/workspace');
 const { addressOf } = await import('../src/library/resources/common');
 
 afterAll(() => {
@@ -110,5 +112,72 @@ test('a late response for the same pinned ID cannot cross accounts or reappear o
     await act(async () => root.unmount());
     stop();
     client.clear();
+  }
+});
+
+test('Used by sends the same repository filter on continuation and returns to the chosen component', async () => {
+  const repositoryId = '019aba00-0000-7000-8000-000000000003';
+  const second = '019aba00-0000-7000-8000-000000000004';
+  const scope = 'organization:019aba00-0000-7000-8000-000000000005' as const;
+  const repository: LibraryResource = {
+    id: repositoryId,
+    name: 'Checkout',
+    revision: 1,
+    kind: 'repository',
+    targets: [{ id: '019aba00-0000-7000-8000-000000000006', kind: 'repository', name: 'Source' }],
+  };
+  const project: LibraryResource = {
+    ...resource,
+    name: 'Reader',
+    targets: [
+      { id: target, kind: 'folder', name: 'Web', repositoryId, relativePath: 'apps/web' },
+      { id: second, kind: 'file', name: 'Tests', repositoryId, relativePath: 'tests/index.ts' },
+      { id: '019aba00-0000-7000-8000-000000000007', kind: 'folder', name: 'Other folder' },
+    ],
+  };
+  const queries: LibraryQuery[] = [];
+  const access: Access = {
+    current: () => true,
+    writable: false,
+    async send(request) {
+      if (request.op === 'team')
+        return { op: 'team', value: { id: request.id, displayName: 'Studio', handle: null, owner: false } };
+      if (request.op === 'get') return { op: 'get', value: request.id === repositoryId ? repository : project };
+      if (request.op !== 'find') throw new Error('Unexpected request');
+      queries.push(request.query);
+      return {
+        op: 'find',
+        value: request.query.cursor ? { items: [project], next: null } : { items: [], next: 'second' },
+      };
+    },
+  };
+  function Visit() {
+    const [address, open] = useState<Address>({ scope, ref: { scope, resourceId: repositoryId, revision: 1 } });
+    return <Resources address={address} access={access} navigation={null} navigate={open} />;
+  }
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const click = (selector: string) => act(async () => host.querySelector<HTMLElement>(selector)!.click());
+  try {
+    await act(async () => root.render(<Visit />));
+    expect(queries).toHaveLength(0);
+    await click('button[aria-expanded="false"][aria-controls]');
+    await click('[role="region"] nav button');
+    const first = { scope, repositoryId, limit: 8 };
+    expect(queries).toEqual([first, { ...first, cursor: 'second' }]);
+    const links = [...host.querySelectorAll<HTMLAnchorElement>('[role="region"] a')];
+    expect(links.map((link) => addressOf(link.search)?.ref)).toEqual([
+      { scope, resourceId: id },
+      { scope, resourceId: id, targetId: target },
+      { scope, resourceId: id, targetId: second },
+    ]);
+    await act(async () => links[2]!.click());
+    expect(host.querySelector('h2')?.textContent).toBe('Tests');
+    await click('a[href*="revision=1"]');
+    expect(queries).toEqual([first, { ...first, cursor: 'second' }, { ...first, cursor: 'second' }]);
+    expect(document.activeElement?.getAttribute('href')).toEqual(links[2]!.getAttribute('href'));
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
   }
 });

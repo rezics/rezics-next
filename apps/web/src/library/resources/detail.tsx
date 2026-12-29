@@ -13,8 +13,9 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { compareCollectionTitles } from '../collections/collection-comparison';
-import { follow, kindNames, link, muted, Notice, resourceHref, useRead, type Navigate } from './common';
+import { follow, kindNames, link, muted, Notice, resourceHref, useRead } from './common';
 import { Editor } from './editor';
+import { UsedBy, type UsageNavigation } from './used-by';
 import type { Access } from './operations';
 import { CatalogueName } from '../library-identity-fields';
 
@@ -131,17 +132,18 @@ export function Detail({
   access,
   selection,
   editable,
-  navigate,
+  navigation,
   complete,
   onCopy,
 }: {
   access: Access;
   selection: LibraryRef;
   editable: boolean;
-  navigate: Navigate;
+  navigation: UsageNavigation;
   complete: (change: LibraryWrite) => void;
   onCopy: (resource: LibraryResource) => void;
 }) {
+  const { navigate } = navigation;
   const { scope, resourceId, targetId, revision } = selection;
   const [editing, edit] = useState(false);
   const { result, status, retry } = useRead(access, { op: 'get', scope, id: resourceId });
@@ -272,6 +274,9 @@ export function Detail({
             </div>
           )}
         </>
+      )}
+      {row.kind === 'repository' && (!target || target.kind === 'repository') && (
+        <UsedBy access={access} repository={selection} navigation={navigation} />
       )}
       <Share access={access} selection={selection} revision={row.revision} />
       {!target && scope === 'personal' && editable && (

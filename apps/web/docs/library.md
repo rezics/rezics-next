@@ -31,6 +31,12 @@ request. Search terms, drafts and continuation tokens stay out of shared links.
   needs a repository read. The editor fetches an existing repository name on expansion.
   The organization chooser reads one membership page per step. A selected team has one
   additional management read per visit for its name and role.
+- Expanding **Used by** starts one search for up to eight distinct referring resources
+  in the same scope. The same limit and repository ID apply on each continuation, filter
+  change and return. The page already contains the matching components. No per-row calls
+  or directory scans are needed. A visit keeps only the search, short cursor trail and
+  stable source and selection IDs for return. The [caller test](../tests/library-resources.test.tsx)
+  covers a sparse page, two components and the return to the original repository revision.
 - A create, revision or removal is one conditional write. The destination reads the resource
   again or reloads the list after removal. Each explicit retry repeats the same bounded
   request. Standard navigation and optional public Catalogue reads are independent.
