@@ -224,11 +224,18 @@ after matching the exact supervisor host and run. Keep recovered command
 diagnostics primary and transport and cleanup failures separate. Missing
 assertion output stays unknown.
 
-Check the recorded terminal status on connection loss. Until it is established,
-hold the slot and stop the owned tree through the run slice or the holder’s
-orphan cleanup. If SSH input ends before `exit-status`, the slot holder stops
-the run scope and slice and removes only its labelled containers. Abort uses
-the same stop-before-release path.
+Check the recorded terminal status on connection loss. If SSH input ends
+before `exit-status`, the holder keeps the reservations while a verified
+supervisor runs within the original deadline. Abort still stops owned work
+before release.
+
+If the slot SSH client exits 255 and leaves the holder waiting for input,
+the first final cleanup attempt can request its release after return collection.
+Match the native receipt and `exit-status` to the original result, verify the
+supervisor has exited and its cgroup is empty, then signal only the original
+holder through its verified process descriptor. Record the transport failure.
+Verify holder exit and removal of the original reservations independently
+before accepting the usual scoped cleanup. Missing proof keeps cleanup unknown.
 
 On deadline expiry, send TERM, escalate after 200 ms, reap descendants
 including forked or detached sessions, remove exactly labelled containers
