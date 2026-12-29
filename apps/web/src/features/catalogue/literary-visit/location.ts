@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useCallback, useSyncExternalStore } from 'react';
-import { literaryVisitLocation } from './navigation';
+import { literaryVisitLocation, type LiteraryVisitLocation } from './navigation';
 
 function subscribeBrowser(listener: () => void) {
   if (typeof window === 'undefined') return () => {};
@@ -12,14 +12,21 @@ function browserSearch() {
   return typeof window === 'undefined' ? '' : window.location.search;
 }
 
+const emptySearch = () => '';
+
 /** Read the committed route intent. Independent mounts use their document address. */
-export function useLiteraryVisitLocation() {
+export function useLiteraryVisitLocation(): LiteraryVisitLocation;
+export function useLiteraryVisitLocation(active: boolean): LiteraryVisitLocation | undefined;
+export function useLiteraryVisitLocation(active = true) {
   const router = useRouter({ warn: false });
   const subscribe = useCallback(
-    (listener: () => void) => (router ? router.subscribe('onResolved', listener) : subscribeBrowser(listener)),
-    [router],
+    (listener: () => void) => {
+      if (!active) return () => {};
+      return router ? router.subscribe('onResolved', listener) : subscribeBrowser(listener);
+    },
+    [router, active],
   );
   const search = useCallback(() => router?.state.location.searchStr ?? browserSearch(), [router]);
-  const current = useSyncExternalStore(subscribe, search, () => '');
-  return literaryVisitLocation(current);
+  const current = useSyncExternalStore(subscribe, active ? search : emptySearch, emptySearch);
+  return active ? literaryVisitLocation(current) : undefined;
 }
