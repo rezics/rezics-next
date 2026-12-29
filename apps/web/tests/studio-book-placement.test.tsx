@@ -1,15 +1,16 @@
-import { openResourceDetails } from './support/resource-details';
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement, useSyncExternalStore } from 'react';
 import type { StudioState } from '../src/studio/controller';
-import type { BookOrganizerPort, BookStructure, StudioPort } from '../src/studio/contract';
+import type { BookOrganizerPort, BookStructure, ExactDocument, StudioPort, StudioResult } from '../src/studio/contract';
+import type { HostedDraftLanguageRequest, HostedDraftLanguages, HostedOwnedBook } from '../src/studio/hosted-contract';
 import { installPostReadingDom } from './post-reading-dom';
 import { selectOptions, selectTrigger } from './support/select';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
 const { default: userEvent } = await import('@testing-library/user-event');
-const { getAllByRole, getByRole, queryByRole } = await import('@testing-library/dom');
+const { findByRole, getAllByRole, getByRole, queryByRole } = await import('@testing-library/dom');
 const { getLocale, overwriteGetLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const { fromPlainText } = await import('@rezics/document');
 const { StudioController } = await import('../src/studio/controller');
@@ -18,11 +19,13 @@ const { BookOrganizationCanvas, useBookOrganization } = await import('../src/stu
 
 function OrganizationHarness({
   controller,
+  chapterLanguageOwner,
   state,
   onOpen = () => {},
   outlineVisible = true,
 }: {
   controller: InstanceType<typeof StudioController>;
+  chapterLanguageOwner?: HostedOwnedBook;
   state?: StudioState;
   onOpen?: (post: string) => void;
   outlineVisible?: boolean;
@@ -37,6 +40,7 @@ function OrganizationHarness({
       ) : null}
       <BookOrganizationCanvas
         organization={organization}
+        chapterLanguageOwner={chapterLanguageOwner}
         active
         disabled={Boolean(current.busy) || controller.hasUnresolvedCommand()}
         onCancel={organization.discard}
@@ -647,32 +651,32 @@ test('add, rename and remove recheck current identities without resetting retain
   }
 });
 
-test('chapter language form uses an inspected exact saved version and replays an uncertain association without saving a Post', async () => {
-  const previousLocale = getLocale();
-  setLocale('en', { reload: false });
-  const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
-  const currentBody = fromPlainText('Current saved body'),
-    oldBody = fromPlainText('Earlier saved body');
-  const exact = {
-    postId: 'saved-post',
-    revisionId: 'current-revision',
-    sha256: await editionDocumentDigest(currentBody),
-  };
-  const historical = {
-    exact: { ...exact, revisionId: 'historical-revision', sha256: await editionDocumentDigest(oldBody) },
-    title: 'Saved title',
-    body: oldBody,
-    mediaIds: [],
-    savedAt: '2026-11-15T01:00:00Z',
-  };
+const languageId = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')}`;
+const languageOwner: HostedOwnedBook = {
+  scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
+  viewer: { accountId: languageId(1), authnEpoch: 2 },
+  item: {
+    catalogueId: languageId(2),
+    threadId: languageId(3),
+    postRevisionId: languageId(4),
+    postVisibility: 'draft',
+    headRevisionId: languageId(5),
+    publicationId: null,
+    createdAt: '2026-11-15T01:00:00Z',
+  },
+};
+const chapterId = languageId(6);
+
+async function chapterLanguages(exact: ExactDocument, french: 'absent' | 'attached', limits: BookStructure['limits']) {
+  const { catalogueId, headRevisionId: revisionId } = languageOwner.item;
   const structure: BookStructure = {
-    catalogueId: 'book',
-    revision: 'draft-head',
+    catalogueId,
+    revision: revisionId,
     canOrganize: true,
-    limits: { maxDepth: 3, maxPlacements: 10 },
+    limits,
     placements: [
       {
-        occurrenceId: 'chapter',
+        occurrenceId: chapterId,
         parentOccurrenceId: null,
         title: 'Chapter',
         defaultLanguage: 'en',
@@ -680,6 +684,74 @@ test('chapter language form uses an inspected exact saved version and replays an
       },
     ],
   };
+  const revision = { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null } as const;
+  const canonical = {
+    language: 'en',
+    title: 'Chapter',
+    isDefault: true,
+    target: { threadId: languageId(7), ...exact },
+  };
+  const alternate = {
+    language: 'fr',
+    title: 'Ouverture',
+    isDefault: false,
+    target: { threadId: languageId(11), postId: languageId(12), revisionId: languageId(13), sha256: 'b'.repeat(64) },
+  };
+  const items = french === 'attached' ? [canonical, alternate] : [canonical];
+  const actions = await import('../src/studio/hosted-actions');
+  const read = spyOn(actions, 'readHostedDraftLanguages').mockImplementation(
+    async ({ data }): Promise<StudioResult<HostedDraftLanguages>> => {
+      const list = 'cursor' in (data as HostedDraftLanguageRequest).query;
+      expect(data).toEqual({
+        catalogueId,
+        revisionId,
+        occurrenceId: chapterId,
+        expectedViewer: languageOwner.viewer,
+        locale: 'en',
+        query: list ? { cursor: null } : { language: 'fr' },
+      });
+      if (list) return { ok: true, value: { ...revision, occurrenceId: chapterId, items, nextCursor: null } };
+      const selected = french === 'attached' ? alternate : canonical;
+      return {
+        ok: true,
+        value: {
+          ...revision,
+          occurrence: {
+            occurrenceId: chapterId,
+            parentId: null,
+            position: 0,
+            kind: 'chapter',
+            availability: 'available',
+            selectedLanguage: selected.language,
+            title: selected.title,
+            target: selected.target,
+          },
+        },
+      };
+    },
+  );
+  return { structure, read };
+}
+
+test('chapter language form uses an inspected exact saved version and replays an uncertain association without saving a Post', async () => {
+  const previousLocale = getLocale();
+  setLocale('en', { reload: false });
+  const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
+  const currentBody = fromPlainText('Current saved body'),
+    oldBody = fromPlainText('Earlier saved body');
+  const exact = {
+    postId: languageId(8),
+    revisionId: languageId(9),
+    sha256: await editionDocumentDigest(currentBody),
+  };
+  const historical = {
+    exact: { ...exact, revisionId: languageId(10), sha256: await editionDocumentDigest(oldBody) },
+    title: 'Saved title',
+    body: oldBody,
+    mediaIds: [],
+    savedAt: '2026-11-15T01:00:00Z',
+  };
+  const { structure, read } = await chapterLanguages(exact, 'absent', { maxDepth: 3, maxPlacements: 10 });
   const writes: Parameters<BookOrganizerPort['change']>[0][] = [];
   const save = mock(unavailable);
   const bookPort: BookOrganizerPort = {
@@ -694,7 +766,7 @@ test('chapter language form uses an inspected exact saved version and replays an
   const controller = new StudioController(
     {
       visitKey: 'language-association',
-      projectId: 'book',
+      projectId: structure.catalogueId,
       title: 'Book',
       profile: { kind: 'book', structure },
       documents: { items: [], nextCursor: null },
@@ -709,43 +781,57 @@ test('chapter language form uses an inspected exact saved version and replays an
     {
       ...port,
       saveDraft: save,
-      versions: async () => ({ ok: true, value: { items: [historical], nextCursor: null } }),
+      versions: async () => ({
+        ok: true,
+        value: { items: [{ exact: historical.exact, savedAt: historical.savedAt }], nextCursor: null },
+      }),
       revision: async () => ({ ok: true, value: historical }),
     },
     bookPort,
   );
   const disconnect = controller.connect();
-  await controller.navigateVersions('first');
-  await controller.inspectVersion(historical.exact);
   const host = document.body.appendChild(document.createElement('main')),
     root = createRoot(host),
     user = userEvent.setup({ document });
   try {
-    await act(async () => root.render(createElement(OrganizationHarness, { controller })));
+    expect(await controller.navigateVersions('first')).toBe(true);
+    expect(await controller.inspectVersion(historical.exact)).toBe(true);
+    await act(async () =>
+      root.render(<OrganizationHarness controller={controller} chapterLanguageOwner={languageOwner} />),
+    );
     await act(async () => user.click(getByRole(host, 'button', { name: 'Organize Chapter', exact: true })));
     await act(async () =>
       user.click(getByRole(document.body, 'menuitem', { name: 'Chapter body languages', exact: true })),
     );
     const form = getByRole(host, 'form', { name: 'Chapter body languages' });
-    expect(form.textContent).toContain('The inspected historical version will be attached.');
-    expect(form.textContent).toContain(historical.exact.revisionId);
+    await act(async () => user.click(getByRole(form, 'button', { name: 'Use saved version · Post · Saved title' })));
+    const selected = getByRole(form, 'region', { name: 'Selected saved version' });
+    expect(selected.textContent).toContain('The inspected historical version will be attached.');
+    const details = await openResourceDetails(selected, 'Exact document version');
+    expect(details.textContent).toContain(historical.exact.revisionId);
+    expect(details.textContent).toContain(historical.exact.sha256);
+    await closeResourceDetails(details);
+    await act(async () => user.type(getByRole(form, 'textbox', { name: 'Language code' }), 'fr'));
     expect(getByRole(form, 'button', { name: 'Declare this language as the default' }).hasAttribute('disabled')).toBe(
       true,
     );
-    await act(async () => user.type(getByRole(form, 'textbox', { name: 'Language code' }), 'fr'));
     const title = getByRole(form, 'textbox', { name: 'Chapter title in this language' });
     await act(async () => {
       await user.clear(title);
       await user.type(title, 'Ouverture');
     });
-    await act(async () => user.click(getByRole(form, 'button', { name: 'Attach saved version', exact: true })));
+    await act(async () => user.click(getByRole(form, 'button', { name: 'Review edit' })));
+    const review = getByRole(form, 'region', { name: 'Review edit' });
+    expect((await findByRole(review, 'alert')).textContent).toContain('No saved version could be confirmed');
+    expect(writes).toHaveLength(0);
+    await act(async () => user.click(getByRole(review, 'button', { name: 'Attach or replace for this language' })));
     expect(writes).toHaveLength(1);
     expect(writes[0]).toMatchObject({
-      catalogueId: 'book',
-      expectedRevision: 'draft-head',
+      catalogueId: languageOwner.item.catalogueId,
+      expectedRevision: languageOwner.item.headRevisionId,
       change: {
         kind: 'bind-language',
-        occurrenceId: 'chapter',
+        occurrenceId: chapterId,
         language: 'fr',
         title: 'Ouverture',
         document: historical.exact,
@@ -760,6 +846,7 @@ test('chapter language form uses an inspected exact saved version and replays an
     expect(controller.snapshot().selected?.body).toBe(currentBody);
   } finally {
     await act(async () => root.unmount());
+    read.mockRestore();
     disconnect();
     host.remove();
     setLocale(previousLocale, { reload: false });
@@ -769,22 +856,8 @@ test('chapter language form uses an inspected exact saved version and replays an
 test('confirmed alternate-language removal targets the reviewed chapter and retains the dirty editor', async () => {
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
-  const exact = { postId: 'saved-post', revisionId: 'saved-revision', sha256: 'a'.repeat(64) };
-  const structure: BookStructure = {
-    catalogueId: 'book',
-    revision: 'draft-head',
-    canOrganize: true,
-    limits: { maxDepth: 2, maxPlacements: 10 },
-    placements: [
-      {
-        occurrenceId: 'chapter',
-        parentOccurrenceId: null,
-        title: 'Chapter',
-        defaultLanguage: 'en',
-        target: { kind: 'chapter', document: exact },
-      },
-    ],
-  };
+  const exact = { postId: languageId(8), revisionId: languageId(9), sha256: 'a'.repeat(64) };
+  const { structure, read } = await chapterLanguages(exact, 'attached', { maxDepth: 2, maxPlacements: 10 });
   const writes: Parameters<BookOrganizerPort['change']>[0][] = [];
   const save = mock(unavailable);
   const open = mock(unavailable);
@@ -793,7 +866,7 @@ test('confirmed alternate-language removal targets the reviewed chapter and reta
   const controller = new StudioController(
     {
       visitKey: 'remove-chapter-language',
-      projectId: 'book',
+      projectId: structure.catalogueId,
       title: 'Book',
       profile: { kind: 'book', structure },
       documents: { items: [], nextCursor: null },
@@ -831,35 +904,38 @@ test('confirmed alternate-language removal targets the reviewed chapter and reta
   const root = createRoot(host);
   const user = userEvent.setup({ document });
   try {
-    await act(async () => root.render(createElement(OrganizationHarness, { controller })));
+    await act(async () =>
+      root.render(<OrganizationHarness controller={controller} chapterLanguageOwner={languageOwner} />),
+    );
     await act(async () => user.click(getByRole(host, 'button', { name: 'Organize Chapter', exact: true })));
     await act(async () =>
       user.click(getByRole(document.body, 'menuitem', { name: 'Chapter body languages', exact: true })),
     );
     const form = getByRole(host, 'form', { name: 'Chapter body languages' });
     const language = getByRole(form, 'textbox', { name: 'Language code' });
-    const review = getByRole<HTMLButtonElement>(form, 'button', { name: 'Review language removal' });
+    const review = () => getByRole<HTMLButtonElement>(form, 'button', { name: 'Review language removal' });
     const reviewName = 'Remove a language from the draft?';
     await act(async () => {
       await user.clear(getByRole(form, 'textbox', { name: 'Chapter title in this language' }));
       await user.type(language, 'en');
     });
-    expect(review.disabled).toBe(true);
+    expect(review().disabled).toBe(true);
     await act(async () => {
       await user.clear(language);
       await user.type(language, 'fr');
-      await user.click(review);
     });
+    await act(async () => user.click(review()));
     const confirmation = getByRole(form, 'region', { name: reviewName });
-    expect(confirmation.textContent).toContain('Chapter · fr');
+    await findByRole(confirmation, 'heading', { name: 'Current draft · fr' });
+    expect(confirmation.textContent).toContain('Ouverture');
     expect(writes).toHaveLength(0);
     await act(async () => user.click(getByRole(confirmation, 'button', { name: 'Keep language' })));
     expect(queryByRole(form, 'region', { name: reviewName })).toBeNull();
-    expect(document.activeElement).toBe(review);
+    expect(document.activeElement).toBe(review());
     expect(writes).toHaveLength(0);
 
-    await act(async () => user.click(review));
-    const confirm = getByRole(form, 'button', { name: 'Remove draft language' });
+    await act(async () => user.click(review()));
+    const confirm = await findByRole(form, 'button', { name: 'Remove draft language' });
     const snapshot = spyOn(controller, 'snapshot');
     try {
       snapshot.mockReturnValue({ ...before, structure: { ...structure, revision: 'another-head' } });
@@ -876,8 +952,11 @@ test('confirmed alternate-language removal targets the reviewed chapter and reta
 
     await act(async () => user.click(confirm));
     expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({ catalogueId: 'book', expectedRevision: 'draft-head' });
-    expect(writes[0]?.change).toEqual({ kind: 'remove-language', occurrenceId: 'chapter', language: 'fr' });
+    expect(writes[0]).toMatchObject({
+      catalogueId: languageOwner.item.catalogueId,
+      expectedRevision: languageOwner.item.headRevisionId,
+    });
+    expect(writes[0]?.change).toEqual({ kind: 'remove-language', occurrenceId: chapterId, language: 'fr' });
     await act(async () => user.click(getByRole(form, 'button', { name: 'Recover the same association' })));
     expect(writes).toHaveLength(2);
     expect(writes[1]).toEqual(writes[0]);
@@ -890,6 +969,7 @@ test('confirmed alternate-language removal targets the reviewed chapter and reta
     expect(consent).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());
+    read.mockRestore();
     disconnect();
     host.remove();
     setLocale(previousLocale, { reload: false });

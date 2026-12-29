@@ -9,11 +9,23 @@ export function studioDraftSaved(page: Page, title: string) {
 }
 
 /** Inspect the exact operands in the same dialog an author opens. */
-export async function inspectStudioDetails(scope: Locator, values: string[], label = 'Exact document version') {
+export async function inspectStudioDetails(
+  scope: Locator,
+  values: string[] | Record<string, string>,
+  label = 'Exact document version',
+) {
   const page = scope.page();
   await scope.locator(`[data-slot="resource-details"][data-details-label="${label}"] button`).click();
   const dialog = page.getByRole('dialog', { name: label, exact: true });
-  for (const value of values) await dialog.getByText(value, { exact: true }).waitFor();
+  if (Array.isArray(values)) {
+    for (const value of values) await dialog.getByText(value, { exact: true }).waitFor();
+  } else {
+    for (const [field, value] of Object.entries(values)) {
+      const term = dialog.locator('dt').and(dialog.getByText(field, { exact: true }));
+      await term.waitFor();
+      await term.locator('xpath=following-sibling::dd[1]').getByText(value, { exact: true }).waitFor();
+    }
+  }
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'hidden' });
 }
