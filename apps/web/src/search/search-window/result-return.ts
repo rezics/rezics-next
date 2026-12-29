@@ -75,11 +75,19 @@ export function retireSearchResultReturn(router: AnyRouter) {
   pending.stop();
 }
 
-/** Only the opened Series can extend this visit, through an activated membership link. */
-export function captureSeriesVolume(router: AnyRouter, link: HTMLAnchorElement) {
+/** Only the opened Series can extend this visit. Keep the exact public Work address for the next entry. */
+export function captureSeriesVolume(router: AnyRouter, link: HTMLAnchorElement, via: string) {
   const pending = returns.get(router);
   if (!pending?.opened || pending.returning || !sameEntry(pending.opened, router.state.location)) return;
-  pending.volume = { href: link.href };
+  const url = new URL(link.href);
+  if (
+    link.relList.contains('external') ||
+    url.origin !== link.ownerDocument.location.origin ||
+    url.searchParams.get('via') !== via
+  )
+    return;
+  pending.volume = { href: url.href };
+  return url.pathname + url.search + url.hash;
 }
 
 /** A copied Work URL has no paired browser entry. Keep its explicit return link intact. */

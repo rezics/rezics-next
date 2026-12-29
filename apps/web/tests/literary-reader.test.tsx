@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Item } from '../src/features/pages/overview-context';
-import { ExactEditionLink, isExactEdition } from '../src/features/pages/cover-list';
+import { ItemCard } from '../src/features/pages/cover-list';
 import { literaryFixture } from '../src/kernel/fake/catalogue-literary-profile';
 import {
   literaryAuthorityKey,
@@ -46,14 +46,26 @@ test('literary work identity keeps multilingual names, and exact editions retain
     notes: [],
     gated: false,
   };
-  const work: Item = { ...edition, type: 'schema:Book' };
-  expect(isExactEdition(edition)).toBe(true);
-  expect(isExactEdition(work)).toBe(false);
-
   const href = `/en/subjects/${edition.id}/first-edition`;
-  const link = renderToStaticMarkup(createElement(ExactEditionLink, { href, children: 'Open exact edition' }));
+  const card = (item: Item) =>
+    renderToStaticMarkup(
+      <ItemCard
+        item={item}
+        openExactEdition
+        value={{
+          locale: 'en',
+          reader: { spoilerLevel: 0, suitability: 'blur' },
+          link: (props) => <a {...props} target="_blank" />,
+          unlabelled: '',
+          spoilerShow: '',
+          labels: { spoilerShow: '', documentSpoiler: '', cover: { withheld: '', reveal: '', credit: '', via: '' } },
+        }}
+      />,
+    );
+  const link = card({ ...edition, href });
   expect(link).toContain(`href="${href}"`);
   expect(link).not.toContain('target="_blank"');
+  expect(card({ ...edition, type: 'schema:Book' })).toContain('target="_blank"');
 });
 
 test('authority and locale changes retire the same reader source; a replacement source starts fresh', () => {

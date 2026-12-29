@@ -10,7 +10,7 @@ import { bookEditions } from '../src/kernel/fixtures/book-showcase';
 import type { PersonalLibraryEntry, LibraryMutationResult } from '../src/library/shelf/entries-read';
 import type { PersonalLibraryCurrentRead } from '../src/library/shelf/personal-library-server';
 import type { SearchPageData } from '../src/search/search';
-import { literaryGrainExample } from '../src/stories/support/literary-reader-examples';
+import { literaryGrainExample, literaryGrainRow } from '../src/stories/support/literary-reader-examples';
 import type { SessionEnv } from '../src/session/client';
 import { newCsrfToken } from '../src/session/csrf';
 
@@ -606,6 +606,107 @@ test.each(bookCatalogueTypes)(
     expect(host.querySelector('a[href*="/library?"]')).toBeNull();
   },
 );
+
+test('ordinary Editions page turns keep the picked printing in this router only', async () => {
+  const { parseSearch, stringifySearch } = await import('../src/router-search');
+  const input = literaryGrainExample('schema:Book');
+  const first = input.windows[0]!;
+  const original = literaryGrainRow(first.rows[0]);
+  const other = structuredClone(original);
+  other.subject = other.summary.id = id(950);
+  other.statement = other.assertion.id = 'another-printing';
+  const { next, ...page } = first;
+  const reads: (string | null)[] = [];
+  const parent = createRootRoute();
+  const editions = createRoute({
+    getParentRoute: () => parent,
+    path: '/en/subjects/$id/$slug/editions',
+    loaderDeps: ({ search }) => search,
+    gcTime: 0,
+    shouldReload: true,
+    loader: ({ location }) => {
+      const cursor = new URLSearchParams(location.searchStr).get('cursor');
+      reads.push(cursor);
+      return { cursor };
+    },
+    component: function Editions() {
+      const source = editions.useLoaderData();
+      const { cursor } = source;
+      return (
+        <LiteraryReaderEntry
+          {...input}
+          view="editions"
+          source={source}
+          windows={[cursor ? { ...page, cursor, complete: true, rows: [other] } : first]}
+          continuation={cursor ? { node: first.node, cursor } : undefined}
+        />
+      );
+    },
+  });
+  const visit = createRouter({
+    parseSearch,
+    stringifySearch,
+    routeTree: parent.addChildren([editions]),
+    history: createMemoryHistory({ initialEntries: [`/en/subjects/${input.work.id}/harbour-work/editions`] }),
+  });
+  await visit.load();
+  await act(async () => {
+    root.render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={visit} />
+      </QueryClientProvider>,
+    );
+  });
+  const picker = () => host.querySelector<HTMLDetailsElement>('[data-slot="literary-edition-comparison"]')!;
+  const choice = () => picker().querySelector<HTMLElement>('[role="checkbox"]')!;
+  await act(async () => {
+    picker().open = true;
+    expect(choice().getAttribute('aria-checked')).toBe('false');
+    // happy-dom forwards a click on the checkbox span before Base UI can cancel the label's default action.
+    choice().closest('label')!.click();
+  });
+  expect(choice().getAttribute('aria-checked')).toBe('true');
+
+  const turn = async (label?: string, ctrlKey = false) => {
+    const link = [...host.querySelectorAll<HTMLAnchorElement>('[data-slot="literary-window"] nav a')].find((a) =>
+      label ? a.textContent === label : new URL(a.href).searchParams.get('cursor') === next,
+    )!;
+    const href = link.getAttribute('href')!;
+    expect(href).not.toContain(original.subject);
+    // Observe React's decision before stopping the test document from following a native link.
+    let handled = false;
+    host.addEventListener(
+      'click',
+      (event) => {
+        handled = event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    await act(async () => {
+      link.dispatchEvent(
+        new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey }) as unknown as MouseEvent,
+      );
+      await tick();
+    });
+    expect(handled).toBe(!ctrlKey);
+    if (!ctrlKey) expect(visit.state.location.publicHref).toBe(href);
+  };
+  const en = { locale: 'en' } as const;
+  await turn(undefined, true);
+  expect(reads).toEqual([null]);
+  await turn();
+  expect(picker().querySelector('summary')?.textContent).toContain(
+    m.library_collection_selection_count({ count: 1 }, en),
+  );
+  expect(choice().getAttribute('aria-checked')).toBe('false');
+  await turn(m.literary_visit_previous({}, en));
+  expect(choice().getAttribute('aria-checked')).toBe('true');
+  await turn();
+  await turn(m.subject_relation_restart({}, en));
+  expect(choice().getAttribute('aria-checked')).toBe('true');
+  expect(reads).toEqual([null, next, null, next, null]);
+});
 
 test('book shelf safe sign-in, native page bound, rendered entry command acknowledgement and viewer retirement', async () => {
   setLocale('en', { reload: false });

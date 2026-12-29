@@ -56,19 +56,32 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
     });
   }
 
+  const next =
+    router && visit
+      ? (href: string, selection?: EditionSelection) => {
+          carry(href, selection);
+          void router.navigate({ href });
+        }
+      : undefined;
+
   return {
     initial: arrival?.selection,
     picks,
     setPicks,
-    next:
-      router && visit
-        ? (href: string, selection: EditionSelection) => {
-            carry(href, selection);
-            void router.navigate({ href });
-          }
-        : undefined,
+    next,
     turn(event: MouseEvent<HTMLAnchorElement>) {
-      if (picks.length && ordinaryLink(event)) carry(event.currentTarget.href);
+      if (!next || !picks.length || event.defaultPrevented || !ordinaryLink(event)) return;
+      const link = event.currentTarget;
+      const href = link.getAttribute('href');
+      if (
+        !href?.startsWith('/') ||
+        link.origin !== link.ownerDocument.location.origin ||
+        link.relList.contains('external')
+      )
+        return;
+      // Keep picks in this router. Only Apply carries the current page's filters.
+      event.preventDefault();
+      next(href);
     },
     remember(event: MouseEvent | undefined, returnTo?: string, selection?: EditionSelection) {
       if (event && !ordinaryLink(event)) return;

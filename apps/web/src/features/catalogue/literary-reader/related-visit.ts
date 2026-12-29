@@ -14,12 +14,17 @@ export function useRelatedBookOpen(
   scope: 'book-relations' | 'book-directory' | 'series-overview' = 'book-relations',
 ) {
   const router = useRouter({ warn: false });
-  return (event: MouseEvent<HTMLElement>) => {
+  return (event: MouseEvent<HTMLElement>, seriesReturn?: string) => {
     const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
     const key = link?.closest('[role="listitem"],li,[data-slot="book-related-works"] h2')?.id;
     if (!router || !link || !key) return;
     const remembered = rememberHistoryReturnFocus(router, scope, event, reader ?? undefined, { link, key });
-    if (remembered && scope === 'series-overview') captureSeriesVolume(router, link);
+    if (!remembered || scope !== 'series-overview' || !seriesReturn) return;
+    const href = captureSeriesVolume(router, link, seriesReturn);
+    if (!href) return;
+    // The query-bearing Work anchor otherwise leaves the router that owns both openers.
+    event.preventDefault();
+    void router.navigate({ href });
   };
 }
 

@@ -2718,7 +2718,8 @@
         "apps/web/src/library/save-destination-page.ts",
         "apps/web/src/library/subject-slot-contract.ts",
         "apps/web/src/library/subject-slot-read.ts",
-        "apps/web/src/library/released-profile.ts"
+        "apps/web/src/library/released-profile.ts",
+        "apps/web/src/library/realm-follow.server.ts"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
@@ -4672,6 +4673,8 @@
         "apps/web/src/studio/visit-search.ts",
         "apps/web/src/studio/visit-state.tsx",
         "apps/web/src/studio/visit.tsx",
+        "apps/web/src/subject/release-address.ts",
+        "apps/web/src/subject/release-load.ts",
         "apps/web/src/subject/view-error.tsx",
         "apps/web/src/templates/detail.tsx",
         "apps/web/src/templates/gallery.tsx"
