@@ -1,6 +1,7 @@
 import { afterAll, expect, test } from 'bun:test';
 import { createSubjectIndex, subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
-import { startSearchIndexing, subjectConsumer } from '../../src/search/runner.ts';
+import { startSearchIndexing } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import type { IndexedSubject } from '../../src/search/source.ts';
 import { createFakeSource } from './support/fake-source.ts';
 import { book, createIndexingFixture, emptyListing, eventually } from './support/indexing.ts';

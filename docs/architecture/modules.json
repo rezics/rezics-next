@@ -1523,6 +1523,7 @@
         "services/kernel/src/search/profile-activity-http.ts",
         "services/kernel/src/search/recent-searches.ts",
         "services/kernel/src/search/subject-placement.ts",
+        "services/kernel/src/search/subject-projection.ts",
         "services/kernel/src/search/work.ts"
       ]
     },

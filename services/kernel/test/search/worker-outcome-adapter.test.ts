@@ -11,7 +11,7 @@ import { subjectSource } from '../../src/semantic/search-source.ts';
 import type { SubjectDocument } from '../../src/search/document.ts';
 import { subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { createSearchService } from '../../src/search/service.ts';
 import { createRealAccess } from '../semantic/real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';

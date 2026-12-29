@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { systemClock } from '../../src/clock.ts';
 import { createPublicFilterConsumerOperations } from '../../src/search/public-filter-consumer.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { publicFilterSource } from '../../src/semantic/public-filter-source.ts';
 import { createPublicFilterSourceBinding } from '../../src/semantic/public-filter-source-binding.ts';
 import {

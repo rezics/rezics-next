@@ -13,7 +13,7 @@ import { createSubjectIndexer } from '../../src/search/indexer.ts';
 import { createSubjectIndex, subjectAlias, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, OpenSearchError, type OpenSearch } from '../../src/search/opensearch.ts';
 import { FACET_TEMPLATE, SEARCH_TEMPLATE, SUGGEST_TEMPLATE } from '../../src/search/query.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { createSearchService } from '../../src/search/service.ts';
 import type { SubjectSnapshot, SubjectSource } from '../../src/search/source.ts';
 import { globalContextAnchor } from '../../src/semantic/context.ts';

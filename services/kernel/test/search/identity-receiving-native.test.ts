@@ -29,7 +29,7 @@ import type {
 import { identityEpochStore as store, identityJobPartition } from '../../src/semantic/identity-adapters/index.ts';
 import { createSubjectIndex, subjectAlias, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { createSearchIdentityEpochParticipant } from '../../src/search/identity-epoch-participant.ts';
 import { createSearchIdentityReceivingNative } from '../../src/search/identity-receiving-native.ts';

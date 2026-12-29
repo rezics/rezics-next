@@ -877,7 +877,7 @@ import { readCandidateAccounts } from './discovery-current.ts';
 import { readOwnerCandidates, type DiscoveryOwnerCandidate } from './disclosure/owner-current.ts';
 import { discoveryDocumentId } from './discovery-documents.ts';
 import { discoveryAliasMatches, discoveryConsumer } from './generations.ts';
-import { subjectConsumer } from './runner.ts';
+import { subjectConsumer } from './consumer-name.ts';
 import { validatePublicSuggestionInput } from './public-suggestion-input.ts';
 import { compilePublicSuggestion } from './public-suggestion-input.ts';
 import {

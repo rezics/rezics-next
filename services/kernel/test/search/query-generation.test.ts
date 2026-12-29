@@ -3,7 +3,7 @@ import { searchOperationProblem } from '../../src/search/http/operation-problems
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { newId } from '../../src/route/route.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { ProblemError, problemResponse } from '../../src/http/problem.ts';
 import { bulkLines, documentActions } from '../../src/search/document.ts';

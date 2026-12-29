@@ -31,7 +31,7 @@ import { SEARCH_TEMPLATE, HIT_TEMPLATE, SUGGEST_TEMPLATE, FACET_TEMPLATE } from 
 import { createSearchService } from '../../../src/search/service.ts';
 import type { SearchGeoSource } from '../../../src/search/geo-contract.ts';
 import { readFreshness } from '../../../src/search/freshness.ts';
-import { subjectConsumer } from '../../../src/search/runner.ts';
+import { subjectConsumer } from '../../../src/search/consumer-name.ts';
 import { createRatedSubjectSource } from '../../../src/search/rated-source.ts';
 import { createWorkClient, type WorkClient } from '../../../src/work/client.ts';
 import { systemClock } from '../../../src/clock.ts';

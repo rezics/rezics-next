@@ -16,7 +16,7 @@ import { createSubjectIndex, subjectAlias, subjectIndexName, subjectGenerations 
 import { createSearchWriterGuard, type SearchRepairWriterReceipt } from '../../src/search/writer-guard.ts';
 import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
 import { subjectListingSource } from '../../src/library/listing-counts.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { createDefaultPublicFilterRuntime } from '../../src/search/public-runtime.ts';
 import { PUBLIC_PREPARATION_BUDGET_MS } from '../../src/search/public-preparation-store.ts';
 import { PUBLIC_FILTER_REPAIR_ACK_BATCH_LIMIT } from '../../src/semantic/public-filter-repair-chain.ts';

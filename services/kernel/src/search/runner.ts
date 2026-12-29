@@ -27,7 +27,6 @@ import {
   admitSearchTurn,
   runSearchTurn,
   outsideSearchTurn,
-  searchForTurn,
   searchTurnMetadataProducers,
   withSearchConnection,
   type SearchTurn,
@@ -52,13 +51,7 @@ import {
   type RelayProjectionObservation,
   type RelayScheduleObservation,
 } from '../events/relays.ts';
-import {
-  OpenSearchError,
-  SearchUnavailableError,
-  type OpenSearch,
-  type SearchQuery,
-  type SearchRequestOptions,
-} from './opensearch.ts';
+import { OpenSearchError, SearchUnavailableError, type OpenSearch } from './opensearch.ts';
 import retire from './retire.sql';
 import {
   createSubjectIndex,
@@ -72,48 +65,12 @@ import {
   upgradeSearchRefreshInterval,
 } from './indices.ts';
 import { CALENDAR_INDEX_FORMAT } from './release-search-calendar.ts';
-import { createSubjectIndexer } from './indexer.ts';
-import { createSearchWriterGuard } from './writer-guard.ts';
 import { advanceTypeCollectionRank } from './type-collection-rank-publication.ts';
 import type { SubjectListingSource, SubjectSource } from './source.ts';
 import type { DiscoveryProducerEntry } from './index.ts';
 
 import { subjectConsumer } from './consumer-name.ts';
-export { subjectConsumer } from './consumer-name.ts';
-
-/** Bind native requests to the lifetime that owns the runner and its relays. */
-export function runnerSearch(search: OpenSearch, signal: AbortSignal): OpenSearch {
-  const combined = (requestSignal?: AbortSignal) => (requestSignal ? AbortSignal.any([signal, requestSignal]) : signal);
-  return {
-    ...(search.bookRankTerms && { bookRankTerms: true }),
-    request<T>(
-      method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'HEAD',
-      path: string,
-      body?: unknown,
-      options?: SearchRequestOptions,
-    ) {
-      return searchForTurn(search).request<T>(method, path, body, { ...options, signal: combined(options?.signal) });
-    },
-    bulk<T>(lines: readonly unknown[], options?: { query?: SearchQuery; timeoutMs?: number; signal?: AbortSignal }) {
-      return searchForTurn(search).bulk<T>(lines, { ...options, signal: combined(options?.signal) });
-    },
-    ...(search.bulkRaw
-      ? {
-          bulkRaw<T>(body: string, options?: { query?: SearchQuery; timeoutMs?: number; signal?: AbortSignal }) {
-            return searchForTurn(search).bulkRaw!<T>(body, { ...options, signal: combined(options?.signal) });
-          },
-        }
-      : {}),
-    ...(search.verifyRefreshedSource
-      ? {
-          verifyRefreshedSource: (
-            ...[expected, options]: Parameters<NonNullable<OpenSearch['verifyRefreshedSource']>>
-          ) =>
-            searchForTurn(search).verifyRefreshedSource!(expected, { ...options, signal: combined(options?.signal) }),
-        }
-      : {}),
-  };
-}
+import { nativeSubjectProjection, runnerSearch, REFRESH_VISIBLE_RELAY_HOMES } from './subject-projection.ts';
 
 /** The caller may leave a queue on expiry; the supervisor still owns the actual dispatched drain. */
 function queueSearchTurn(
@@ -136,56 +93,10 @@ function queueSearchTurn(
   return { queued, result };
 }
 
-// Each home releases PostgreSQL before waiting for its refresh-visible bulk receipt.
-const REFRESH_VISIBLE_RELAY_HOMES = 16;
-
 type DiscoveryRelayObservers = {
   observeSchedule: (observation: RelayScheduleObservation) => void;
   observeProjection?: (observation: RelayProjectionObservation) => void;
 };
-
-// A single factory supplies both placements. Each relay and its guard retain
-// the same pool, source, generation, recovery enrollment and writer lifetime.
-export function nativeSubjectProjection(
-  options: { pool: Pool; source: SubjectSource; listing: SubjectListingSource; prefix: string },
-  search: OpenSearch,
-  generation: number,
-  wakeCatalogue: ((index: string) => void | Promise<void>) | undefined,
-  durableReady: boolean,
-) {
-  const { pool, source, listing, prefix } = options;
-  const owner = {
-    pool,
-    source,
-    listing,
-    search,
-    index: subjectIndexName(prefix, generation),
-    consumer: subjectConsumer(prefix, generation),
-  };
-  return createSubjectIndexer({
-    ...owner,
-    ...(wakeCatalogue && { wakeCatalogue }),
-    writer: createSearchWriterGuard({
-      ...owner,
-      recoverRelayEnrollment: true,
-      ...(durableReady && { retainRelayReady: true }),
-    }),
-  });
-}
-
-export function startPlacedSubjectRelays(
-  pool: Pool,
-  relays: ReturnType<typeof nativeSubjectProjection>[],
-  paused: boolean,
-) {
-  return outsideSearchTurn(() =>
-    startRelays(pool, relays, {
-      paused,
-      concurrency: relayConcurrencyForPool(pool, REFRESH_VISIBLE_RELAY_HOMES),
-      ...RELATION_SUBJECT_BUDGET.subject,
-    }),
-  );
-}
 
 export async function startSearchIndexing(options: {
   subjectExecutor?: SubjectExecutor;

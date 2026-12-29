@@ -4,7 +4,7 @@ import { createPool } from '../../src/database/pool.ts';
 import { rebuildSubjects } from '../../src/search/generations.ts';
 import { createSubjectIndex, subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, SearchUnavailableError, type OpenSearch } from '../../src/search/opensearch.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import type { SubjectSource } from '../../src/search/source.ts';
 
 test('an executed negative Source count position cannot certify native reconciliation or activate the next generation', async () => {

@@ -20,7 +20,8 @@ import { createSubjectIndex, discoveryIndexUuid, subjectIndexName } from '../../
 import { readSearchWriterPhysicalTarget } from '../../src/search/identity-epoch-participant-physical.ts';
 import { OpenSearchError } from '../../src/search/opensearch.ts';
 import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
-import { startSearchIndexing, subjectConsumer } from '../../src/search/runner.ts';
+import { startSearchIndexing } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { withSubjectScheduleObservation } from '../../src/search/subject-schedule-observation.ts';
 import {
