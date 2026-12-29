@@ -36,6 +36,12 @@ before accepting requests. Existing approvals retain their reviewed subset. The 
 receives the two actions through the mounted catalogue. Kernel rechecks the account and team access
 on each request, including continuation and replay.
 
+A named Library device can separately request `account:read` for on-demand team discovery. This is
+the existing account information permission. Neither resource permission implies it. Library calls
+`GET /v1/me/managedAccounts` with the signed viewer and an optional `organizationsCursor`. The
+desktop renderer receives only admitted organization IDs, display names, handles, ownership flags
+and the next organizations cursor. A direct team ID uses the resource permissions alone.
+
 Device forms include `client_id=rezics-launcher` and the exact API `resource`. Use issuer HTTPS, no redirects,
 no cookies, no Authorization header, no browser Origin and no query parameters. Keep credentials, codes, reviews
 and protocol bodies out of logs and URLs. The browser uses only same-origin Auth JSON with its human session.

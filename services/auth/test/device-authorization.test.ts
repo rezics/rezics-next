@@ -330,6 +330,7 @@ test('unnamed requests cannot obtain renewable or write scopes, and invalid labe
     { scope: 'app_data:write' },
     { scope: 'library_resource:read' },
     { scope: 'library_resource:write' },
+    { scope: 'account:read' },
     { device_name: 'PC' },
     { device_name: 'PC', scope: 'account:update' },
     { device_name: 'PC', scope: 'game_save:read' },
@@ -413,6 +414,7 @@ test('named Security permissions are exact, owner-only and narrower across subse
     'launcher:report',
     'library_resource:read',
     'library_resource:write',
+    'account:read',
   ]);
   const page = await (
     await service.handler(

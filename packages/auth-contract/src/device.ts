@@ -7,6 +7,7 @@ export const LAUNCHER_DEVICE_SCOPES = Object.freeze([
   ...DEVICE_AUTHORIZATION_SCOPES,
   'library_resource:read',
   'library_resource:write',
+  'account:read',
   'app_data:read',
   'app_data:write',
   'private_file:read',
