@@ -75,7 +75,7 @@ export async function loadEpisodeChecklist(
   request: Request,
   env: Partial<SessionEnv>,
   binding: ChecklistViewerBinding | null,
-  release: Pick<Release, 'types' | 'properties'> | Promise<Pick<Release, 'types' | 'properties'>>,
+  release: Pick<Release, 'types' | 'properties'> | (() => Promise<Pick<Release, 'types' | 'properties'>>),
   page: EpisodePageRequest = {},
 ): Promise<EpisodeLoad> {
   const calls: string[] = [];
@@ -89,7 +89,8 @@ export async function loadEpisodeChecklist(
   const authorization = await bearer(request, env);
   if (!authorization) return unsigned();
   try {
-    const definitions = await release;
+    // A signed-out return must not start a release read that nobody will await.
+    const definitions = typeof release === 'function' ? await release() : release;
     const parts = await readWorkParts(
       observed,
       authorization,

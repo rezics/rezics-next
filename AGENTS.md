@@ -14,19 +14,19 @@ One authority per topic. Replace adopted discussions with links in the same chan
   [Reuse decisions](docs/development/delivery.md#reuse-a-decision).
 - Follow [development](docs/development/README.md) and [agent conduct](docs/development/agent-conduct.md).
   Use [maximum efficiency](docs/development/delivery.md#maximum-efficiency-mode) on `dev`.
-  Managers merge manually. Skip tests around merges except to diagnose or confirm blockers.
+  Managers merge manually. Test near merges only to diagnose or confirm blockers.
   [Record and reuse evidence](docs/development/checks/evidence.md#evidence-and-repair).
-  [Automatic closeout](CONTRIBUTING.md#worktree-lifecycle).
+  [Closeout](CONTRIBUTING.md#worktree-lifecycle) · [Deliverables](CONTRIBUTING.md#deliverables)
 - Keep small tasks local. Reuse one owner per journey.
   [Discuss uncertainties](docs/development/delivery.md#before-assigning-work).
   Name the [manager and return path](docs/development/delivery.md#worker-questions).
   Only the top manager may ask the user.
 - Write code, comments, docs and commits in English. Use task and ticket IDs in commits.
   Rewrite adopted topics without machine translation, attribution or obsolete material.
-  Change pre-release contracts, fixtures and data directly without shims or migrations.
+  Edit pre-release contracts, fixtures and data without shims or migrations.
 - Keep `legacy`, `legacy-final` and `legacy-main-final` read-only outside merges.
   Port required behavior, cover gaps and cite `legacy-final:<path>` in the commit.
-- Use `.temp/` for scratch. Preserve credentials, including Telegram, in the primary `.temp/.vault/`.
+- Scratch in `.temp/`. Preserve credentials (incl. Telegram) in primary `.temp/.vault/`.
   Never print or commit them. Keep private network and recovery inputs out of Git.
 - Own builds, [releases](tools/release/README.md), rollback and recovery here.
   [Ops](https://github.com/rezics/ops) owns hosts, shared infrastructure and independent services.

@@ -196,13 +196,13 @@ the lifetime proof limits above.
 
 ## Public page composition
 
-On the ID and named routes, lead with the disclosed avatar, Realm name, current member count if known and About link.
-The name is the page heading and marks Home as current. On an interior page it links to this Realm's
-localized Home, clearing the previous selection. Starting a discussion, joining and managing a
-subscription stay in the header. Keep Report in the member's actions and authorized management links
-outside reader navigation. About holds the full artwork, introduction, rules and any admitted schedule.
-End About with one Sources section for the current icon and banner. Label each disclosed credit by
-image, including credits without licence obligations. Omit the section if neither has a credit.
+Both routes lead with the disclosed avatar, Realm name, known member count and About link.
+Show two lines of the heading. Home marks it current and lets readers expand clipped names.
+Interior headings link to this Realm's localized Home, clearing the selection.
+Keep discussion, join and subscription actions in the header, Report in member actions and
+authorized management links outside reader navigation. About holds the full artwork, introduction,
+rules and admitted schedule. End with one Sources section for the current icon and banner.
+Label each disclosed credit by image, even if optional. Omit Sources if neither has a credit.
 Home keeps a two-line introduction and the link to disclosed rules with the identity. On a narrow
 screen, Reading jumps to the configured reading area below the feed and focuses its heading. Leave the full document, revision and
 licence together in About. Keep Home free of image credits at every width. A missing count, avatar

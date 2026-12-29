@@ -2,7 +2,6 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
-import { fetchGuideRelease } from '../../features/catalogue/definition-guide';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
 import { CANONICAL_ID, type ChecklistIntent } from './contract';
@@ -60,7 +59,10 @@ export const loadCanonicalEpisodeChecklist = createServerFn({ method: 'POST' })
       getRequest(),
       env as Partial<SessionEnv>,
       binding,
-      fetchGuideRelease(client, undefined, token ? { authorization: token } : {}),
+      async () => {
+        const { readReleaseForCaller } = await import('../../subject/definitions');
+        return readReleaseForCaller({ client, headers: token ? { authorization: token } : {} });
+      },
       data,
     );
   });

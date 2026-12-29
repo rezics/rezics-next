@@ -1,4 +1,6 @@
-import { createContext, useId, type ReactNode } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ChevronDown } from 'lucide-react';
+import { createContext, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { coverSource } from '../media/summary';
@@ -17,6 +19,69 @@ import {
 
 /** The guest sign-in dialog names the same destination as the header it opens from. */
 export const RealmHomeReference = createContext<{ id: string; label: string } | null>(null);
+
+function RealmHeading({
+  id,
+  current,
+  name,
+  renderName,
+}: {
+  id: string;
+  current: boolean;
+  name: string;
+  renderName: ((name: string) => ReactNode) | undefined;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  const control = useRef<HTMLButtonElement>(null);
+  const [clipped, setClipped] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const linked = !!renderName;
+
+  useLayoutEffect(() => {
+    const title = heading.current;
+    if (!title || linked || expanded) return;
+    const measure = () => {
+      // Keep the keyboard target when a resize brings the whole name into view.
+      setClipped(title.scrollHeight > title.clientHeight || title.ownerDocument.activeElement === control.current);
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(title);
+    return () => observer?.disconnect();
+  }, [name, linked, expanded]);
+
+  return (
+    <div className="flex min-w-0 max-w-full items-start gap-1">
+      <h1
+        id={id}
+        ref={heading}
+        aria-current={current ? 'page' : undefined}
+        className={`min-w-0 text-xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl ${!linked && !expanded ? 'line-clamp-2' : ''}`}
+      >
+        {renderName ? renderName(name) : name}
+      </h1>
+      {!linked && (clipped || expanded) && (
+        <Button
+          ref={control}
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="shrink-0"
+          aria-expanded={expanded}
+          aria-controls={id}
+          aria-label={expanded ? m.disclosure_show_less() : m.disclosure_show_more()}
+          onClick={() => setExpanded(!expanded)}
+          onBlur={() => {
+            const title = heading.current;
+            if (title && !expanded) setClipped(title.scrollHeight > title.clientHeight);
+          }}
+        >
+          <ChevronDown aria-hidden className={expanded ? 'rotate-180' : undefined} />
+        </Button>
+      )}
+    </div>
+  );
+}
 
 /** Present the Realm identity with the actions for its current visit. */
 export function RealmHomeHeader({
@@ -65,13 +130,13 @@ export function RealmHomeHeader({
           </div>
           <div className="min-w-0">
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              <h1
+              <RealmHeading
+                key={renderName ? 'linked' : realm.id}
                 id={headingId}
-                aria-current={current ? 'page' : undefined}
-                className="text-xl leading-tight font-semibold tracking-tight sm:text-3xl"
-              >
-                {renderName ? renderName(name) : name}
-              </h1>
+                current={current}
+                name={name}
+                renderName={renderName}
+              />
               <bdi
                 id={`${presentationId}-reference`}
                 dir="ltr"
