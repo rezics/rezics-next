@@ -239,6 +239,9 @@ export function createRatedSubjectSource(
         ? { readBookAnchorsOnSnapshot: native.readBookAnchorsOnSnapshot.bind(native) }
         : {}),
       ...(readCandidateTerms && { readCandidateTerms }),
+      ...(native.readBookCharacterCandidates && {
+        readBookCharacterCandidates: native.readBookCharacterCandidates.bind(native),
+      }),
       ...(native.readBookFilterCandidates
         ? { readBookFilterCandidates: native.readBookFilterCandidates.bind(native) }
         : {}),

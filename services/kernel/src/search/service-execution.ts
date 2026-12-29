@@ -74,6 +74,7 @@ import {
   readSubjectCalendarFormat,
   readSubjectCalendarQueryFormat,
   readSubjectIndexUuid,
+  readSubjectMapping,
   readSubjectSortAllocation,
   readSubjectSortFormat,
   SUBJECT_SORT_FORMAT,
@@ -145,6 +146,7 @@ import { boundMatchEvidencePage, compileMatchEvidence, projectMatchEvidence } fr
 import { completeSuggestionWorkContext, type SuggestionWorkContextReader } from './suggestion-context.ts';
 import {
   containsRealmPredicate,
+  hasBookCharacterSearchShape,
   hasPublicBookSearchShape,
   isBookPreviewWindow,
   isBasicSearchText,
@@ -1119,6 +1121,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         !request.cursor &&
         !request.kindCursor &&
         !request.population;
+      const characterSearch =
+        !readContext?.savedCollection && hasBookCharacterSearchShape(request) && (!text || isBasicSearchText(text));
       const rankedCatalogue =
         Boolean(text) && sort === 'relevance' && !readContext?.savedCollection && hasPublicBookSearchShape(request);
       const freshRankedCatalogue = rankedCatalogue && request.cursor === undefined;
@@ -1540,6 +1544,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       // The Search cut must cover the native changes that could alter this early spatial restriction.
       const geographicCohort =
         geo && !distanceOrder ? await readGeoCut(() => sourceRequest(() => searchGeoCohort(geo))) : undefined;
+      // Only new Subject generations attest the postings. Older generations keep the complete decimal plan.
+      const characterMapping =
+        characterSearch && publicFilters
+          ? await indexRequest(() => readSubjectMapping(client, prefix, generation))
+          : undefined;
+      const characterIndex = characterMapping?.bookCharacterIndex === true;
       const formats =
         admitted && containsCalendarRange(admitted)
           ? await indexRequest(() => readSubjectCalendarQueryFormat(client, prefix, generation))
@@ -1558,6 +1568,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           : undefined;
       const terminalKeyword = !request.cursor && directKeyword;
       const canReadTerminal =
+        !characterSearch &&
         !geo &&
         !request.cursor &&
         !readContext?.savedCollection &&
@@ -1569,8 +1580,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       let sortFormatAdmitted = false;
       const assertSortFormat = async () => {
         const readFormat = () => indexRequest(() => readSubjectSortFormat(client, prefix, generation));
-        const format = formats
-          ? formats.sortFormat
+        const mapping = characterMapping ?? formats;
+        const format = mapping
+          ? mapping.sortFormat
           : await (bookPage ? (bookPage.sortFormat ??= readFormat()) : readFormat());
         if (format !== SUBJECT_SORT_FORMAT) throw indexNotReady();
       };
@@ -1652,9 +1664,14 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                 return snapshot;
               },
               count: (partition) => source.count(partition),
+              ...(characterSearch &&
+                source.readBookCharacterCandidates && {
+                  readBookCharacterCandidates: source.readBookCharacterCandidates.bind(source),
+                }),
               ...(directKeyword &&
                 source.prepareBookKeywords && { prepareBookKeywords: source.prepareBookKeywords.bind(source) }),
               ...((directKeyword ||
+                characterSearch ||
                 taggedCatalogue ||
                 compiledFilter?.leaves.some(
                   (leaf) => leaf.facet === 'statement' && 'inverse' in leaf && leaf.inverse,
@@ -1750,7 +1767,8 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             ...(completeKeywords && { requireLiveKeyword: true }),
             // Both terminal checks and retained pages can span an unrelated home advance.
             // Prove every original again at the closing cut, including any live predicate rejects.
-            ...((taggedCatalogue || directKeyword) && { requireStablePage: true }),
+            ...((taggedCatalogue || directKeyword || characterSearch) && { requireStablePage: true }),
+            ...(characterSearch && { bookCharacterDeadline: deadline }),
             ...((rankTypes || text || (admitted && 'type' in admitted)) &&
             !hitOptions.properties &&
             !preparedScope &&
@@ -1770,7 +1788,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                   },
                 }
               : {}),
-            ...(batchBookText && currentTextDisclosure && text
+            ...((batchBookText || characterSearch) && currentTextDisclosure && text
               ? {
                   // checkHits supplies only current, eligible originals, including unconsumed lookahead.
                   async currentTextBatch(subjects: readonly IndexedSubject[]) {
@@ -1796,7 +1814,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             outcomes.some((match) => match !== true && match !== false))
         )
           throw indexNotReady();
-        if (geo && relationRejected) throw indexNotReady();
+        if ((geo || characterSearch) && relationRejected) throw indexNotReady();
         inexact ||= relationRejected === true;
         const ratingAccepted = rating ? await ratingCandidates([...hits], rating, sourcePositions) : undefined;
         const subjects = new Map(passed.map(({ hit, subject }) => [hit, subject]));
@@ -2041,6 +2059,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       const context = { deadline };
       const capturePlan = {
         ...plan,
+        ...(characterIndex && { bookCharacterIndex: true as const }),
         ...(!readContext?.savedCollection &&
         !preparedScope &&
         !text &&
@@ -2064,6 +2083,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       let published = false;
       let firstPagePit: Extract<PublicFilterConsumerCapture, { status: 'captured' }> | undefined;
       const indexedTypeList = !readContext?.savedCollection && !text && sort === 'name' && filter && 'type' in filter;
+      const orderedBands = characterIndex && !text && sort === 'name';
       const readNameOrder = () => indexRequest(() => hasSubjectNameOrder(client, prefix, generation!));
       const hasNameOrder = () => (bookPage ? (bookPage.nameOrdered ??= readNameOrder()) : readNameOrder());
       try {
@@ -2111,7 +2131,11 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
           : undefined;
         if (runtime && !rankPage && !terminal) {
           if (retained) {
-            if (indexedTypeList && retained.queried.snapshot.kind === 'pit' && !(await hasNameOrder()))
+            if (
+              (indexedTypeList || orderedBands) &&
+              retained.queried.snapshot.kind === 'pit' &&
+              !(await hasNameOrder())
+            )
               throw new ProblemError('search_restart_required');
             operations = await indexRequest(() =>
               runtime.resumeRequest(
@@ -2128,8 +2152,10 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             // Walk the retained ID order with the ordinary PIT allowance. Keep every
             // rejected ordinal and the original predicate through continuation.
             const boundedOrder =
-              (taggedCatalogue && taggedCatalogue.branching) || (indexedTypeList && (await hasNameOrder()));
-            const boundedRelevance = rankedCatalogue && !preparedScope && text && isBasicSearchText(text);
+              (taggedCatalogue && taggedCatalogue.branching) ||
+              ((indexedTypeList || orderedBands) && (await hasNameOrder()));
+            const boundedRelevance =
+              (rankedCatalogue || characterIndex) && !preparedScope && text && isBasicSearchText(text);
             const snapshot = boundedOrder ? 'pit' : boundedRelevance ? 'bounded-relevance' : 'prepared';
             const bind = () =>
               runtime.bindRequest(

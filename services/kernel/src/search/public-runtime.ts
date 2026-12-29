@@ -1048,9 +1048,12 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         checkDeadline(context);
         const current = await requestMeaning(context);
         if (!current) notReady();
-        const properties = config.catalogueProperties
-          ? publishedCatalogueProperties(current.release, config.catalogueProperties)
-          : [];
+        // Public Book bands need the same publication after count changes and for exact
+        // points without a double. Explicit catalogue property lists remain authoritative.
+        const properties = publishedCatalogueProperties(
+          current.release,
+          config.catalogueProperties ?? ['rezics:characterCount'],
+        );
         const resolved = await binding.resolve(
           {
             source,
@@ -1534,6 +1537,7 @@ export async function readPublicSearchPage<T>(options: {
   let queried: PublicFilterQueriedObservation;
   let repair: PublicFilterConsumerJob;
   let captured: Extract<PublicFilterConsumerCapture, { status: 'captured' }> | undefined;
+  const characterPage = plan.bookCharacterIndex === true;
   let previous = options.continuation;
   if (previous) {
     queried = previous.queried;
@@ -1553,10 +1557,10 @@ export async function readPublicSearchPage<T>(options: {
     // A partial prepared refill would consume the last usable execution without enough
     // slots to fill this page or prove EOF. Reserve the signed successor before dispatch.
     const remaining = candidateLimit - previous.work.candidates;
-    if (previous.scoredLiteral) {
+    if (previous.scoredLiteral || characterPage) {
       // The locator can request a new page. Only the native owner can admit it below.
       if (
-        !prepared ||
+        (previous.scoredLiteral && !prepared) ||
         !previous.work.rounds ||
         previous.window.consumed < 1 ||
         previous.window.consumed > previous.work.candidates ||
@@ -1645,9 +1649,14 @@ export async function readPublicSearchPage<T>(options: {
     };
     // Admit the exact finished tail and reserve the next execution before starting a
     // fresh accounting period. Count that execution once, including its unused suffix.
-    let admitted = previous?.scoredLiteral
-      ? await readWindow({ ...previous.window, size: Math.min(200, 2 * limit + 1), literalParent: previous.work })
-      : undefined;
+    let admitted =
+      previous && (previous.scoredLiteral || characterPage)
+        ? await readWindow({
+            ...previous.window,
+            size: Math.min(200, 2 * limit + 1),
+            finishedParent: { ...previous.work, kind: previous.scoredLiteral ? 'literal' : 'book-characters' },
+          })
+        : undefined;
     const page = await collectRetainedUsefulPage({
       limit,
       prepared: queried.snapshot.kind === 'prepared',
@@ -1672,7 +1681,7 @@ export async function readPublicSearchPage<T>(options: {
       },
       canonicalId: options.canonicalId,
       consume: ({ execution, consumed }, finalWindow) =>
-        coverage.consume(execution, consumed, scoredLiteral && finalWindow),
+        coverage.consume(execution, consumed, (scoredLiteral || characterPage) && finalWindow),
     });
     if (page.status === 'preparing') {
       // This unserved root owns every attempted child. Preparation cannot replace

@@ -2,6 +2,51 @@
 
 [Kernel Search](../README.md)
 
+## Book character bands
+
+A typed quantity may have no exact double. The general decimal query therefore nominates all
+Books before current comparison. Consider a name order with 1,001 Books at 350,000 characters
+followed by one at 650,000. The ordinary 1,000-row preparation cannot reach the sole match for
+500,000 to under 1 million.
+
+[New Subject generations](../indices.ts) attest `book_character_format: 1`. The
+[writer](../book-character-index.ts) tests the exact unit-`1` points against the five fixed
+intervals. Charge at most five comparisons of each selected count against both bounds and up
+to five distinct reserved keywords per Book in `relation_facet_overflow`. The released scalar
+normally contributes one keyword or none. An uncertain point nominates every band for current
+checking. The shared document writer also carries these keys on mixed copies. Only the
+exact Subject search uses them. A quantity outside the safe integer range can still qualify.
+The ordinary [query](../public-filter-consumer.ts) intersects the posting union with Book
+and optional text before sorting and taking a raw window. This scalar
+has no relation overflow aggregate. Keep the full predicate, dependencies and coverage checks.
+
+For `s` slots, name order needs the installed physical sort for a direct PIT. Text can use
+the [small-shard proof](../book-relevance-bound.ts), [scored preparation](#scored-book-literals)
+or ordinary preparation. A PIT page pays for at most three windows and `min(600, 6s + 3)`
+candidates. A prepared page pays for two windows and `2s + 2` candidates. An ordinary build, including a multi-token query without
+a scoring proof, retains the 1,000 raw candidate limit including rejects. Older generations
+use ordinary preparation until a full rebuild. An incomplete build cannot report a partial
+order or certify an empty result.
+
+[Next](../subject-character-resume.sql) locks the observation and checks its latest work,
+finished execution, consumed prefix, rounds, charge and ceiling. Only then can another page
+start on the retained cut. Each window pays again for any unconsumed suffix. Check current
+[Book text and counts](../../semantic/search-candidate-page.ts) in a bounded batch where
+available, otherwise read the original Source. Recheck the anchors, account access and
+response under the same native page finalization. Count separate text analysis, disclosure
+and summary reads. A band selection cannot use the type-only Book preview.
+
+The [band scoring operand](../subject-literal-build.ts) binds the distinct ordered band set
+into its plan digest. Score the full Book term posting in the same bounded turns as below.
+For each batch the keyed evidence read names both sides of the band test in filter context.
+Require exactly one result per ID and reconcile every score and current identity before
+retaining matches. Charge excluded postings too. Even a turn with zero winners advances the
+physical frontier. Only signed EOF seals the score order. The finished page uses the stronger
+[scored continuation](../subject-literal-resume.sql) with its sealed build check.
+New [publications](../../semantic/docs/baseline-serving.md#serving-from-published-catalogue-coverage)
+enroll one more dependency by default. Count the additional receiver work on count changes.
+Missing coverage, a changed cut or unresolved membership cannot grant a larger allowance.
+
 ## Shared Collection title pages
 
 A ready [shared title order](../collection-search.ts) serves visitor name pages

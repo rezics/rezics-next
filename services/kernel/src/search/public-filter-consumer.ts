@@ -1,6 +1,7 @@
 import { appendSql } from '../database/pg-parameters.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import literalResume from './subject-literal-resume.sql';
+import characterResume from './subject-character-resume.sql';
 import { transactionQueries } from '../database/transaction-queries.ts';
 import { encodePageWork, encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
 import { settleObservationCloses } from './observation-retirement.ts';
@@ -18,7 +19,7 @@ import {
 } from './public-filter-capture-dependencies.ts';
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { assetCoveragePlan } from './asset-population.ts';
-import { prepareSubjectLiteral, subjectLiteralOperand } from './subject-literal-build.ts';
+import { prepareSubjectLiteral, subjectScoreOperand } from './subject-literal-build.ts';
 import lockLiteral from './subject-literal-lock.sql';
 import fallbackLiteral from './subject-literal-fallback.sql';
 import { isBookViewRequest } from './discovery-request.ts';
@@ -116,7 +117,14 @@ import {
   type PublicFilterCaptureWitness,
   type TitleWorkCandidates,
 } from './public-filter-coverage-page.ts';
-import { admitFilter, parseFilter, walkDiscoveryFilter, walkFilter, type NumericFilterRange } from '@rezics/filter';
+import {
+  admitFilter,
+  parseFilter,
+  readBookCharacterSearch,
+  walkDiscoveryFilter,
+  walkFilter,
+  type NumericFilterRange,
+} from '@rezics/filter';
 import { routeOf } from '../route/route.ts';
 import type {
   NativePublicFilterPreparation,
@@ -141,6 +149,7 @@ import {
   type FacetObservation,
 } from './public-filter-consumer-contract.ts';
 import { compileFilter } from './filter.ts';
+import { bookCharacterNomination } from './book-character-index.ts';
 import { hasPublicBookSearchShape, isBasicSearchText } from './request.ts';
 import { compileText, TEXT_LIMITS, type TextNode } from './text.ts';
 import { assertCompleteSearch, exactSearchWindow } from './complete-search.ts';
@@ -315,6 +324,7 @@ export function compilePublicFilterConsumerCapture(
   const meaning = nativePublicFilterMeaning(acceptedMeaning) ?? structuredClone(acceptedMeaning);
   if (!hasExactPublicFilterMeaning(meaning)) throw new TypeError('Capture requires an exact accepted release');
   validateOrder(copied);
+  if (copied.text !== undefined) validateText(copied.text);
   validateCatalogueCoverage(copied, meaning.release);
 
   let filterDocument;
@@ -326,7 +336,6 @@ export function compilePublicFilterConsumerCapture(
     }
     filterDocument = admitFilter(parsed, meaning.release, { inverse: true });
   }
-  if (copied.text !== undefined) validateText(copied.text);
   const filter =
     filterDocument === undefined ? undefined : compileFilter(filterDocument, { prefix: 'f', relationOverflow: true });
   const text = copied.text === undefined ? undefined : compileText(copied.text, { field: 'search_text', prefix: 't' });
@@ -363,6 +372,7 @@ export function compilePublicFilterConsumerCapture(
     size: copied.size,
     ...(copied.pageSize === undefined ? {} : { pageSize: copied.pageSize }),
     ...(copied.bookTypeList === true ? { bookTypeList: true } : {}),
+    ...(copied.bookCharacterIndex && { bookCharacterIndex: true as const }),
     ...(copied.typeFacet === true ? { typeFacet: true } : {}),
     ...(copied.facetPopulation === undefined ? {} : { facetPopulation: copied.facetPopulation }),
     ...(copied.catalogueNameSort === true ? { catalogueNameSort: true } : {}),
@@ -484,7 +494,10 @@ export const measurePublicFilterIteratorSteps = iteratorSteps;
 
 type OrdinaryPlan = SearchPlan & { sort: 'relevance' | 'name' | 'id' | 'collections' };
 type OrdinaryCapture = OrdinaryPlan &
-  Pick<Partial<PublicFilterConsumerCaptureInput>, 'bookTypeList' | 'filterDocument' | 'text' | 'pageSize'>;
+  Pick<
+    Partial<PublicFilterConsumerCaptureInput>,
+    'bookTypeList' | 'bookCharacterIndex' | 'filterDocument' | 'text' | 'pageSize'
+  >;
 
 function isNameOrderedTypeCapture(
   plan: Pick<SearchPlan, 'sort' | 'query' | 'boost' | 'overflowProperties'> &
@@ -540,7 +553,7 @@ export async function queryPublicFilterConsumerPit(
   context: PublicFilterConsumerContext,
   retainPit?: (pit: string) => Promise<void>,
   servingPage = false,
-  singlePrimary = false,
+  literalEvidence = false,
 ): Promise<Readonly<{ result: SearchResult; successorPit: string; engineIteratorSteps: number | undefined }>> {
   const queried = structuredClone(retainedQueried);
   const plan = structuredClone(retainedPlan);
@@ -557,9 +570,11 @@ export async function queryPublicFilterConsumerPit(
         : plan.sort === 'collections'
           ? [{ public_collection_count: { order: 'desc', missing: 0 } }, { name_sort: 'asc' }, { id: 'asc' }]
           : [{ id: 'asc' }];
-  const hasOverflow = (plan.overflowProperties?.length ?? 0) > 0;
-  const book = plan.bookTypeList === true;
-  const boundedPage = book || isNameOrderedTypeCapture(plan);
+  const bands = plan.bookCharacterIndex && readBookCharacterSearch(plan.filterDocument);
+  if (plan.bookCharacterIndex && !bands) throw new TypeError('Missing retained Book bands');
+  // The only scalar here has no sampled relation overflow. Keep its dependency for Source and FINAL.
+  const hasOverflow = !bands && (plan.overflowProperties?.length ?? 0) > 0;
+  const boundedPage = plan.bookTypeList === true || isNameOrderedTypeCapture(plan) || (!!bands && plan.sort === 'name');
   // Large Boolean profiles repeat the whole query tree per shard and refill.
   // The diagnostic transport can price that execution on the same PIT while
   // comparing every serving field, including overflow counts and the next PIT.
@@ -568,9 +583,15 @@ export async function queryPublicFilterConsumerPit(
     plan.filterDocument &&
     preparedCataloguePlan({ ...plan, filterDocument: plan.filterDocument, text: plan.text })?.branching;
   const profile = !servingPage || (!boundedPage && !cataloguePage);
-  const filter =
+  const admittedFilter =
     plan.filter ??
     (plan.filterDocument && compileFilter(plan.filterDocument, { prefix: 'f', relationOverflow: true }).query);
+  // Ordinary reads prune before sorting. Literal evidence reconciles the full signed batch
+  // and names the positive and negative cases before the append assigns retained ordinals.
+  const filter =
+    bands && admittedFilter
+      ? { bool: { filter: [admittedFilter, bookCharacterNomination(bands, literalEvidence)] } }
+      : admittedFilter;
   const evidencePlan = plan.text
     ? compileMatchEvidence(compileText(plan.text, { field: 'search_text', prefix: 't' }))
     : undefined;
@@ -612,7 +633,7 @@ export async function queryPublicFilterConsumerPit(
     },
     {
       timeoutMs: remaining(context),
-      ...(singlePrimary && { maxResponseBytes: PUBLIC_FILTER_PREPARATION_BYTE_LIMIT / 2 }),
+      ...(literalEvidence && { maxResponseBytes: PUBLIC_FILTER_PREPARATION_BYTE_LIMIT / 2 }),
       query: {
         allow_partial_search_results: false,
         ...((boundedPage || cataloguePage) && {
@@ -628,7 +649,7 @@ export async function queryPublicFilterConsumerPit(
   if (record(body) && typeof body.pit_id === 'string' && retainPit) await retainPit(body.pit_id);
   if (status !== 200) throw new SearchUnavailableError('Native consumer PIT query did not complete');
   admitPitPayload(body, plan, queried.consumer.physicalTarget);
-  if (singlePrimary && (body._shards.total !== 1 || body._shards.skipped !== 0))
+  if (literalEvidence && (body._shards.total !== 1 || body._shards.skipped !== 0))
     throw new SearchUnavailableError('Literal evidence left the scored reader');
   const evidence = evidencePlan ? readSubjectMatchEvidencePage(body.hits.hits, evidencePlan) : undefined;
   const result: SearchResult = {
@@ -1936,34 +1957,40 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const lockAndPlan = async () => {
       // A competing page can finish between enrollment and plan. Compare the exact
       // work under lock, then let plan see committed active pages in a new snapshot.
-      const parent = prefix?.literalParent;
-      const locked = prefix && parent
-        ? await pageSql(
-            page,
-            { points: 4, keys: 8, writes: 0 },
-            { name: 'search_lock_literal_continuation_v1', text: literalResume.sql },
-            () =>
-              nativeQueryValues(literalResume, {
-                home: locatorHome(use.observation),
-                observation: use.observation,
-                work: continuationWork,
-                execution: prefix.execution,
-                consumed: prefix.consumed,
-                candidates: parent.candidates,
-                rounds: parent.rounds,
-                ceiling,
-              }),
-          )
-        : await pageSql(
-            page,
-            { points: 1, keys: 2, writes: 0 },
-            {
-              name: 'search_lock_mixed_continuation_v1',
-              text: `SELECT 1 FROM search.public_filter_observation
+      const parent = prefix?.finishedParent;
+      const character = parent?.kind === 'book-characters';
+      const resume = character ? characterResume : literalResume;
+      const locked =
+        prefix && parent
+          ? await pageSql(
+              page,
+              { points: 4, keys: 8, writes: 0 },
+              {
+                name: character ? 'search_lock_character_continuation_v1' : 'search_lock_literal_continuation_v1',
+                text: resume.sql,
+              },
+              () =>
+                nativeQueryValues(resume, {
+                  home: locatorHome(use.observation),
+                  observation: use.observation,
+                  work: continuationWork,
+                  execution: prefix.execution,
+                  consumed: prefix.consumed,
+                  candidates: parent.candidates,
+                  rounds: parent.rounds,
+                  ceiling,
+                }),
+            )
+          : await pageSql(
+              page,
+              { points: 1, keys: 2, writes: 0 },
+              {
+                name: 'search_lock_mixed_continuation_v1',
+                text: `SELECT 1 FROM search.public_filter_observation
                      WHERE (partition_no,observation)=($1,$2) AND state='open' AND consumer_work=$3 FOR UPDATE`,
-            },
-            () => [locatorHome(use.observation), use.observation, continuationWork],
-          );
+              },
+              () => [locatorHome(use.observation), use.observation, continuationWork],
+            );
       if (locked.rowCount !== 1) throw new ConsumerFailure('observation_lost');
       return plan(page.roleClient);
     };
@@ -3411,7 +3438,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       config.subjectLiteralStep &&
       custody.openLiteralStep &&
       config.source.readPublicFilterSubjectIdentities &&
-      subjectLiteralOperand(plan)
+      subjectScoreOperand(plan)
     );
   }
 
@@ -3425,11 +3452,11 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     context: PublicFilterConsumerContext,
   ) {
     const q = work.materializing;
-    const literal = subjectLiteralOperand(plan);
+    const operand = subjectScoreOperand(plan);
     const { id: build, coveragePublication: publication, consumer, covered } = work.bootstrap;
     const step = config.subjectLiteralStep;
     if (
-      !literal ||
+      !operand ||
       !publication ||
       !q ||
       q.snapshot.kind !== 'pit' ||
@@ -3471,7 +3498,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         build,
         workBytes: Buffer.byteLength(encoded),
         publication,
-        literal,
+        operand,
         frontier,
         expires,
         context,
@@ -3709,7 +3736,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (!isDeepStrictEqual(retainedBootstrap(recovery.bootstrap), work.bootstrap))
       return m.unavailable('observation_lost');
     if (work.scoredLiteral) {
-      if (!subjectLiteralOperand(recovery.bootstrap.definition.capture)) return m.unavailable('observation_lost');
+      if (!subjectScoreOperand(recovery.bootstrap.definition.capture)) return m.unavailable('observation_lost');
       if (recovery.status === 'adopted') {
         const { snapshot, consumer } = recovery.queried;
         if (
@@ -4775,7 +4802,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // The sealed worker checked completion before transfer and First rechecks it under use.
       const joined = work.scoredLiteral ? recovered.bootstrap : await join(q, undefined, m, context);
       if (!isDeepStrictEqual(joined.covered, work.bootstrap.covered)) return m.unavailable('observation_lost');
-      if (work.scoredLiteral && !subjectLiteralOperand(joined.definition.capture))
+      if (work.scoredLiteral && !subjectScoreOperand(joined.definition.capture))
         return m.unavailable('observation_lost');
       if (work.facetPopulation !== undefined) {
         const capture = joined.definition.capture;
@@ -5294,7 +5321,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       if (!publication && !config.discoveryTarget && registered.consumerBootstrap !== null) {
         const opening =
-          page && !previous && !facet && snapshot === 'prepared' && subjectLiteralOperand(canonical)
+          page && !previous && !facet && snapshot === 'prepared' && subjectScoreOperand(canonical)
             ? { page, resolved, registered }
             : undefined;
         const resumed = await resumeUnpublishedPreparation(registration, snapshot, m, context, facet, opening);
@@ -5382,6 +5409,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                               ('purpose' in canonical ||
                                 rankedBookCapture(canonical) ||
                                 isNameOrderedTypeCapture(canonical) ||
+                                canonical.bookCharacterIndex ||
                                 preparedCataloguePlan(canonical)?.branching))
                         ? discoveryBookPit
                           ? ('discovery-book-pit' as const)
@@ -5808,16 +5836,21 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const pageSize = 'purpose' in plan ? plan.size : (plan.pageSize ?? plan.size);
       const preparedMixed = mixed && q.snapshot.kind === 'prepared';
       const literal = work.scoredLiteral === true;
-      const resumeLiteral = literal && restoring && prefix !== undefined;
+      const character = 'bookCharacterIndex' in plan && plan.bookCharacterIndex === true;
+      const parent = prefix?.finishedParent;
+      const requiredParent =
+        restoring && prefix ? (literal ? 'literal' : character ? 'book-characters' : undefined) : undefined;
       if (
-        (prefix?.literalParent !== undefined) !== resumeLiteral ||
+        parent?.kind !== requiredParent ||
+        (parent !== undefined && !requiredParent) ||
+        (character && page && !prefix && work.execution !== null) ||
         (literal &&
           (!page ||
             q.snapshot.kind !== 'prepared' ||
             q.snapshot.build !== work.bootstrap.id ||
             !work.bootstrap.coveragePublication ||
             !isDeepStrictEqual(work.queried, q) ||
-            !rankedBookCapture(plan) ||
+            !subjectScoreOperand(plan) ||
             'purpose' in plan ||
             plan.after !== undefined ||
             work.prepared !== undefined ||
@@ -5825,7 +5858,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             (!prefix && work.execution !== null)))
       )
         return m.unavailable('observation_lost');
-      const allowance = literal ? 2 * pageSize + 2 : preparedMixed ? 600 : Math.min(600, 6 * pageSize + 3);
+      const shortPage = literal || (character && q.snapshot.kind === 'prepared');
+      const allowance = shortPage ? 2 * pageSize + 2 : preparedMixed ? 600 : Math.min(600, 6 * pageSize + 3);
       const maxWindow = preparedMixed ? Math.min(200, allowance) : Math.min(200, 2 * pageSize + 1);
       const requestedSize = prefix?.size ?? (preparedMixed ? Math.min(200, allowance) : plan.size);
       if (!Number.isInteger(requestedSize) || requestedSize < 1 || requestedSize > maxWindow)
@@ -5843,7 +5877,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (prefix) {
         // An older signed cursor can outlive its retained window. It has no right to
         // retire the latest page even if the old window has already been reclaimed.
-        if ((restoringMixed || resumeLiteral) && page && work.execution !== prefix.execution) {
+        if ((restoringMixed || parent) && page && work.execution !== prefix.execution) {
           page.continuationNotClaimed = true;
           return m.unavailable('observation_lost');
         }
@@ -5873,9 +5907,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         previous = decodeState<RetainedWindow>(previousEncoded);
         if (previous.continuation === false) return m.unavailable('observation_lost');
         if (
-          prefix.literalParent &&
-          (prefix.literalParent.candidates !== previous.charged ||
-            prefix.literalParent.rounds !== previous.rounds ||
+          parent &&
+          (parent.candidates !== previous.charged ||
+            parent.rounds !== previous.rounds ||
             work.charged !== previous.charged ||
             work.rounds !== previous.rounds ||
             prefix.consumed < 1 ||
@@ -5891,7 +5925,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       if (
         !firstBookReservation &&
-        ((page?.rounds ?? work.rounds) >= (literal ? 2 : 3) || size > allowance - (page?.charged ?? work.charged))
+        ((page?.rounds ?? work.rounds) >= (shortPage ? 2 : 3) || size > allowance - (page?.charged ?? work.charged))
       )
         return preparing();
       const engine = q.snapshot.kind === 'pit' && reused.length < size && !previous?.exhausted;
@@ -6108,7 +6142,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           previousEncoded,
           allowance,
           restoring,
-          restoringMixed || prefix?.literalParent ? loaded.encoded : undefined,
+          restoringMixed || prefix?.finishedParent ? loaded.encoded : undefined,
         );
       }
       const observed = page ? undefined : await observe(q, null, undefined, m, context);
@@ -6303,7 +6337,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           page !== undefined &&
           !('representation' in plan) &&
           !('purpose' in plan) &&
-          (rankedBookCapture(plan) || isNameOrderedTypeCapture(plan));
+          (rankedBookCapture(plan) || isNameOrderedTypeCapture(plan) || plan.bookCharacterIndex === true);
         // Attached prefix and catalogue pages check the full current predicate
         // after nomination. Keep every original/terminal pair, including lookahead.
         const attachedPage =
@@ -6700,7 +6734,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         const joined = await join(q, undefined, m, context);
         if (
           !isDeepStrictEqual(joined.covered, work.bootstrap.covered) ||
-          !subjectLiteralOperand(joined.definition.capture)
+          !subjectScoreOperand(joined.definition.capture)
         )
           return m.unavailable('observation_lost');
         await physical(q, m, context);

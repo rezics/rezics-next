@@ -15,6 +15,7 @@ import {
 } from '../semantic/identity-search-document.ts';
 import { activeRelease, readRelease } from '../semantic/definition-release-read.ts';
 import { withReadTransaction } from '../semantic/read.ts';
+import { bookCharacterPostings } from './book-character-index.ts';
 import type { CreditSearchIndexProjection } from './credit-search.ts';
 import { documentActions, type IndexAction, type SubjectDocument } from './document.ts';
 import type { SearchReceivingConfiguration } from './identity-receiving-native.ts';
@@ -32,6 +33,7 @@ export async function verifyCanonicalIdentityDocumentAtDispatch(
   const count = await readNativeSearchCollectionCount(tx, partition, id);
   const runtime = await activeRelease(tx, 'native');
   if (!runtime) return false;
+  let characters: string[] = [];
   if (statementInput) {
     const header = await readCanonicalIndexSubject(tx, partition, id);
     if (!header || header.currentRelease !== statementInput.release || header.type !== document.type) return false;
@@ -48,6 +50,7 @@ export async function verifyCanonicalIdentityDocumentAtDispatch(
       runtime,
     );
     if (current?.proof.digest !== statementInput.digest) return false;
+    characters = bookCharacterPostings({ type: header.type, statements: current.statements });
   }
   const relations = facetProperties(runtime.release, [document.type]).filter((property) =>
     relationFacetProperty(runtime.release, property),
@@ -56,7 +59,7 @@ export async function verifyCanonicalIdentityDocumentAtDispatch(
     document.rating_score === rating?.score &&
     document.rating_prior_epoch === rating?.priorEpoch &&
     document.public_collection_count === count &&
-    JSON.stringify(document.relation_facet_overflow ?? []) === JSON.stringify(relations)
+    JSON.stringify(document.relation_facet_overflow ?? []) === JSON.stringify([...relations, ...characters])
   );
 }
 
