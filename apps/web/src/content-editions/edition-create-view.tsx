@@ -8,12 +8,8 @@ import { ResourceDetails } from '../resource-details';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import {
-  EditionIdentitySummary,
-  EditionTechnicalDetails,
-  editionSubjectName,
-  editionRevisionDate,
-} from './edition-identity';
+import { EditionIdentitySummary, EditionTechnicalDetails } from './edition-identity';
+import { editionRevisionDate, editionSubjectName } from './edition-format';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { DocumentBody } from '../document-body';
 import { NativeDocumentImage } from '../threads/document-media';

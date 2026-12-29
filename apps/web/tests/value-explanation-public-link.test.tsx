@@ -2,11 +2,8 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { valueExplanationFixture } from '../src/kernel/fake/value-explanation';
-import {
-  readAnonymousValueSubject,
-  readValueExplanation,
-  valueExplanationHref,
-} from '../src/features/catalogue/value-explanation';
+import { readAnonymousValueSubject, readValueExplanation } from '../src/features/catalogue/value-explanation';
+import { valueExplanationHref } from '../src/features/catalogue/value-explanation-href';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 

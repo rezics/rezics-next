@@ -1,6 +1,7 @@
 import { profileFieldFacts, personEvidenceFits, type PersonStatement } from '../person-reader/model';
 import type { ProfileReading } from '../person-reader/contract';
-import { valueRequest, valueExplanationHref } from '../value-explanation';
+import { valueRequest } from '../value-address';
+import { valueExplanationHref } from '../value-explanation-href';
 import type { ValuePage } from '../value-explanation';
 
 export const factVisitBounds = { bytes: 1024 * 1024, fields: 64, facts: 4096, rows: 20, filter: 128, href: 4096 };

@@ -13,7 +13,7 @@ import {
   statementInput,
   validateStatement,
 } from './statement-edit-application';
-import { valueExplanationHref } from './value-explanation';
+import { valueExplanationHref } from './value-explanation-href';
 
 type Label = ReturnType<typeof pageText>;
 type CitationTask = { field: Label; revision: number; inspect: string; propose?: string };

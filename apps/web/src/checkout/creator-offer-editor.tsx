@@ -16,7 +16,7 @@ import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
-import { editionRevisionDate, editionSubjectName } from '../content-editions/edition-identity';
+import { editionRevisionDate, editionSubjectName } from '../content-editions/edition-format';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import {

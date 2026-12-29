@@ -56,16 +56,6 @@ import {
   type EmptyCanonicalReceiver,
 } from './canonical-generation-delivery.ts';
 
-// Content binds the native canonical rebuild into its declared effects.
-export {
-  deliverCanonicalGenerationEvent,
-  readCanonicalGenerationDeliveryPage,
-  resumeCanonicalGenerationDelivery,
-  type CanonicalGenerationDelivery,
-  type CanonicalGenerationReceiver,
-} from './canonical-generation-delivery.ts';
-export { CANONICAL_GENERATION_COMMITTED } from './events.ts';
-
 const ACCOUNT_TOMBSTONED = 'com.rezics.access.account-tombstoned.v1';
 
 /** Synchronize the account-agent label and close the real local participant fence from the native tombstone.

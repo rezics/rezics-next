@@ -29,7 +29,8 @@ import type { SubjectPurchaseRegions } from '../features/pages/subject-slots';
 import { watchDocumentSession } from '../session/query';
 import { isSignedInPath } from '../session/guard';
 import { m } from '../paraglide/messages.js';
-import { ExternalSubjectChannels, subjectPurchaseRegions } from './-subject-purchase';
+import { ExternalSubjectChannels } from '../checkout/external-subject-channels';
+import { subjectPurchaseRegions } from './-subject-purchase';
 import { LocaleNavigationProvider } from '../shell/locale-navigation/provider';
 import { LibraryApplicationBoundary } from '../session/library-application';
 import { PageVisitBinding } from '../subject/page-visit-binding';
@@ -135,7 +136,7 @@ const siteSubjectRegions = {
     return useOperation('subject_offers.list') ? (
       <subjectPurchaseRegions.publicRegion {...props} />
     ) : (
-      <ExternalSubjectChannels {...props} />
+      <ExternalSubjectChannels locale={props.locale} channels={props.channels} />
     );
   },
   privateRegion: (props) => (

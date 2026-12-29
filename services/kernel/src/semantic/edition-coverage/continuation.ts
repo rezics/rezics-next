@@ -1,4 +1,4 @@
-import type { Collection, CollectionMember } from '../../library/contract/collection.ts';
+import type { Collection, CollectionMember } from '../../library/contract/index.ts';
 import type { SubjectLinksPage } from '../links.ts';
 
 type EditionPublication = Readonly<{

@@ -6,7 +6,7 @@ import { cn } from '@rezics/ui/utils';
 import { m } from '../../../paraglide/messages.js';
 import { PartValue } from '../statement-editor-view';
 import { useCurrentReadingVisible } from '../editor-lifetime';
-import { valueExplanationHref } from '../value-explanation';
+import { valueExplanationHref } from '../value-explanation-href';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { PeopleBiographyOuterReturn, peopleBiographyAddress, peopleBiographyTargetHref } from './current-visit';
 import { peopleLabel, peopleOccupationConcept, type PeopleBiographyFact, type PeopleBiographyField } from './index';
