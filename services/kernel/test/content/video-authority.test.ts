@@ -254,16 +254,22 @@ test('work restoration requires a new handle and uploader erasure leaves only th
     await queue(uninspected, 4, { delayed: 'verify' });
     await finish();
     const approved = await review(id);
-    const release = await video('publish', {
-      id,
-      subjectId,
-      context,
-      revision: approved.revision,
-      digest: approved.digest,
-      audience: 'public',
-      featured: true,
-    });
+    const slot = { id, subjectId, context, digest: approved.digest, audience: 'public', featured: true } as const;
+    const firstEnd = Date.now() + 3_600_000;
+    const window = (offset: number) => new Date(firstEnd + offset * 3_600_000).toISOString();
+    const release = await video('publish', { ...slot, revision: approved.revision, endsAt: window(0) });
     const [publication] = release.publications;
+    // A full future programme must not push the live source off the first page.
+    let revision = release.revision;
+    for (let index = 0; index < 12; index++) {
+      const scheduled = await video('publish', {
+        ...slot,
+        revision,
+        startsAt: window(index),
+        endsAt: window(index + 1),
+      });
+      revision = scheduled.revision;
+    }
     const target = { reference: { subjectId }, context, use: 'watch' } as const;
     const watch = [{ statementId: work.statementId, url }];
     const selection = { ...target, publicationId: publication.id, revision: publication.revision };
@@ -271,6 +277,10 @@ test('work restoration requires a new handle and uploader erasure leaves only th
       blocked: false,
       watch,
       sources: [{ packageRevisionId: id, publicationId: publication.id }],
+      nextCursor: null,
+    });
+    expect(await video('summaries', { targets: [target] })).toMatchObject({
+      items: [{ summary: { packageRevisionId: id, publicationId: publication.id }, nextCursor: null }],
     });
     const external = { subjectId, sourceId: work.statementId };
     const hosted = { subjectId, sourceId: publication.id };

@@ -22,12 +22,13 @@ import { GLOBAL_CONTEXT } from '../../semantic/contract/global-context.ts';
 import { releaseState } from './publication.ts';
 import { checkTarget, fitsTarget } from './rules.ts';
 import choices from './choices.sql';
+import currentFeatured from './current-featured.sql';
 import candidates from './candidates.sql';
 import work from './work.sql';
 const zero = '00000000-0000-0000-0000-000000000000';
 const first = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 const empty = (blocked: boolean): VideoResolution => ({ sources: [], watch: [], nextCursor: null, blocked });
-type Page = { featured: boolean; id: string; epoch: number };
+type Page = { id: string; epoch: number };
 
 type Candidate = Pick<Submission, 'id' | 'route' | 'owner_id' | 'subject_id' | 'timeline_id' | 'draft' | 'plan'> & {
   epoch: number;
@@ -61,10 +62,11 @@ function choicesFor(target: VideoTarget, ids?: string[]) {
   if (ids) return choices.extend(where`${choices.$id}=ANY(${ids}::uuid[])`, order, limit(12));
   const { sourceId, timelineId, packageRevisionId } = target.reference;
   if (sourceId) return choices.extend(where`${choices.$id}=${sourceId}::uuid`, order, limit(1));
+  const ordinary = where`NOT ${choices.$featured}`;
   if (packageRevisionId)
-    return choices.extend(where`${choices.$package_id}=${packageRevisionId}::uuid`, order, limit(13));
-  if (timelineId) return choices.extend(where`${choices.$timeline_id}=${timelineId}::uuid`, order, limit(13));
-  return choices.extend(order, limit(13));
+    return choices.extend(ordinary, where`${choices.$package_id}=${packageRevisionId}::uuid`, order, limit(13));
+  if (timelineId) return choices.extend(ordinary, where`${choices.$timeline_id}=${timelineId}::uuid`, order, limit(13));
+  return choices.extend(ordinary, order, limit(13));
 }
 async function policy(db: CommandTransaction, subject: string) {
   const generation = await epoch(db, subject);
@@ -138,19 +140,22 @@ async function resolvePage(
     return { ...empty(false), watch };
   const scope = targetScope(input, deps.territoryHint);
   const boundary = input.cursor ? destination<Page>(deps, actor, scope, input.cursor) : undefined;
+  const location = { subject, context: input.context, realm: input.realmId ?? zero };
+  const page = { ...location, before_id: boundary?.id ?? first };
   const { generation, records } = await read(deps.pool, deadline, async (db) => {
     const generation = await epoch(db, subject);
     if (boundary && boundary.epoch !== generation) throw new ProblemError('stale_cursor');
-    const records = (
-      await query<Release>(db)(choicesFor(input), {
-        subject,
-        context: input.context,
-        realm: input.realmId ?? zero,
-        featured: boundary?.featured ?? true,
-        before_id: boundary?.id ?? first,
-      })
-    ).rows;
-    return { generation, records };
+    const records = (await query<Release>(db)(choicesFor(input), page)).rows;
+    if (boundary || sourceId) return { generation, records };
+    // A long schedule must never push today's selected release behind a
+    // continuation. At most two featured rows can precede the ordinary page.
+    const selected = (await query<Release>(db)(currentFeatured, { ...location, at: deps.clock().toISOString() })).rows;
+    const { packageRevisionId } = input.reference;
+    const leaders = selected.filter(
+      (p) =>
+        (!timelineId || p.timeline_id === timelineId) && (!packageRevisionId || p.package_id === packageRevisionId),
+    );
+    return { generation, records: [...leaders, ...records] };
   });
   const scanned = records.slice(0, 12);
   const permitted = new Set<Release['audience']>();
@@ -165,17 +170,7 @@ async function resolvePage(
     // Keep this window fixed. A withdrawal during the audience checks must
     // not consume a later release for an audience we never examined.
     const keys = scanned.filter((p) => permitted.has(p.audience)).map((p) => p.id);
-    const fresh = keys.length
-      ? (
-          await query<Release>(db)(choicesFor(input, keys), {
-            subject,
-            context: input.context,
-            realm: input.realmId ?? zero,
-            featured: boundary?.featured ?? true,
-            before_id: boundary?.id ?? first,
-          })
-        ).rows
-      : [];
+    const fresh = keys.length ? (await query<Release>(db)(choicesFor(input, keys), page)).rows : [];
     const eligible = fresh.filter(
       (p) => permitted.has(p.audience) && releaseState(p, deps.clock().getTime()) === 'active',
     );
@@ -235,9 +230,7 @@ async function resolvePage(
       watch,
       blocked: false,
       nextCursor:
-        records.length > 12 && last
-          ? continuation(deps, actor, scope, { featured: last.featured, id: last.id, epoch: generation })
-          : null,
+        records.length > 12 && last ? continuation(deps, actor, scope, { id: last.id, epoch: generation }) : null,
     };
   });
 }
