@@ -88,7 +88,9 @@ are excluded. An unreadable subtree or an exceeded path limit marks the scan
 incomplete. Changes to the active frontier require a fresh scan. Results are
 observations of a changing filesystem and cannot establish uniqueness.
 
-[Handles](handles.ts) expire after five minutes. Continuations are single-use.
-Each session retains at most four active scans, 64 lists, 32 reverse searches
+[Handles](handles.ts) expire after five minutes. A directory scan consumes its
+continuation. Start a new scan to revisit earlier folders. Lists and reverse
+lookups can revisit a position after rechecking the scope and binding version.
+Each session retains at most four active scans, 64 list positions, 64 reverse positions
 and 32 plans. A new handle can evict the oldest of its kind. Closing the service
 releases directory handles and discards pending reviews.

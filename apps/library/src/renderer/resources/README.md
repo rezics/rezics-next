@@ -64,7 +64,8 @@ handoff. Clear the selection on identity changes. The visit drops drafts, page h
 pending device choices when the account changes.
 
 Each source requests 12 definitions at a time. [PageList](shared.tsx) retains one result window
-and the latest 24 cursor positions with a route to the start. A reverse lookup resolves the
+and the latest 24 cursor positions with a route to the start. Directory scans move forward
+through an open directory. Use **Restart search** to see earlier candidates. A reverse lookup resolves the
 distinct resources on one authorized page in groups of four. A second page can contain the
 only eligible worktree, world or team. No result count or first-page match proves uniqueness.
 

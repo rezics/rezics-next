@@ -40,7 +40,7 @@ function answer(view: BindingView): LibraryResolution {
 
 export class Lookup {
   private readonly lists = new Handles<{ key: string; after: string }>(64);
-  private readonly reverse = new Handles<ReverseCursor>(32);
+  private readonly reverse = new Handles<ReverseCursor>(64);
 
   constructor(private readonly context: Context) {}
 
@@ -61,7 +61,7 @@ export class Lookup {
     const root = await this.context.root(destination);
     const version = this.context.store.version(destination.owner);
     const key = JSON.stringify([destination.owner, destination.ref, root?.ref, version]);
-    const prior = cursor === undefined ? undefined : this.lists.take(cursor);
+    const prior = cursor === undefined ? undefined : this.lists.get(cursor);
     if (prior && prior.key !== key) throw new Unusable('changed');
     const rows = this.rows(destination, root, prior?.after);
     const items = await Promise.all(rows.slice(0, pageSize).map((row) => this.context.view(destination, row, root)));
@@ -224,7 +224,7 @@ export class Lookup {
     const { identity } = await this.context.observe(owner, scope, location);
     const key = JSON.stringify([owner, version, locationKey(location), identity]);
     const state: ReverseCursor =
-      cursor === undefined ? { key, after: '', offset: 0, incomplete: false } : this.reverse.take(cursor);
+      cursor === undefined ? { key, after: '', offset: 0, incomplete: false } : { ...this.reverse.get(cursor) };
     if (key !== state.key) throw new Unusable('changed');
     let items: LibraryRef[];
     let more: boolean;

@@ -50,6 +50,7 @@ export function DiscoverLocations({
       <div className="resource-body">
         <PageList
           read={read}
+          forwardOnly
           name="possible locations"
           empty={<p>No candidates here. Choose a location directly or search a different folder.</p>}
         >

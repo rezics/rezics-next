@@ -140,6 +140,9 @@ test('a component-only grant stays narrow and reverse lookup reaches a second pr
     const bindingId = saved!.id!;
     const refs = await collect((cursor) => service.identify('local', web, cursor));
     expect(refs.map((ref) => ref.resourceId)).toEqual([first.resourceId, second.resourceId]);
+    const continuation = (await service.identify('local', web)).next!;
+    const following = await service.identify('local', web, continuation);
+    expect((await service.identify('local', web, continuation)).items).toEqual(following.items);
     expect(await service.resolve({ ref: first, bindingId })).toMatchObject({
       status: 'ready',
       location: web,
@@ -251,6 +254,7 @@ test('a late choice remains selectable and a concurrent preference change invali
     await change(service, ...edits);
     const first = await service.list(ref);
     const second = await service.list(ref, first.next!);
+    expect((await service.list(ref, first.next!)).items).toEqual(second.items);
     const selected = second.items[0]!;
     expect(await service.resolve({ ref })).toEqual({ status: 'ambiguous' });
     for (const { location } of [first.items[0]!, selected]) {

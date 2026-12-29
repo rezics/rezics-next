@@ -363,12 +363,14 @@ export function PageList<T>({
   name,
   empty,
   onFailure,
+  forwardOnly = false,
   children,
 }: {
   read: (cursor?: string) => Promise<BindingPage<T>>;
   name: string;
   empty: ReactNode;
   onFailure?: () => void;
+  forwardOnly?: boolean;
   children: (items: T[]) => ReactNode;
 }) {
   // Keep recent positions and a way to restart, even over a long or sparse search.
@@ -398,20 +400,27 @@ export function PageList<T>({
         {(cursor || (!error && next)) && (
           <nav aria-label={name + ' pages'}>
             <span>Page {state.page}</span>
-            {state.page > 2 && (
-              <Button variant="ghost" size="icon-sm" aria-label="First page" onClick={() => go([], 1)}>
+            {(state.page > 2 || (forwardOnly && state.page > 1)) && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={forwardOnly ? 'Restart search' : 'First page'}
+                onClick={() => go([], 1)}
+              >
                 <ChevronsLeft />
               </Button>
             )}
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label="Previous page"
-              disabled={!cursor || (state.trail.length === 1 && state.page > 2)}
-              onClick={() => go(state.trail.slice(0, -1), state.page - 1)}
-            >
-              <ChevronLeft />
-            </Button>
+            {!forwardOnly && (
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label="Previous page"
+                disabled={!cursor || (state.trail.length === 1 && state.page > 2)}
+                onClick={() => go(state.trail.slice(0, -1), state.page - 1)}
+              >
+                <ChevronLeft />
+              </Button>
+            )}
             <Button
               variant="outline"
               size="icon-sm"

@@ -26,7 +26,7 @@ type Snapshot = {
   query: string;
   expiresAt: number;
   items: LibraryChoice[];
-  offset: number;
+  positions: Map<string, number>;
 };
 
 async function installedChoices(
@@ -58,33 +58,40 @@ async function installedChoices(
 
 /** Capture the launcher's active profile once per chooser. Recheck the exact installation on binding and use. */
 export function resourceChoices(core: InstalledResources, assertCurrent: () => void) {
-  const pages = new Map<string, Snapshot>();
+  const snapshots = new Set<Snapshot>();
   return async (query: LibraryChoiceQuery): Promise<BindingPage<LibraryChoice>> => {
     assertCurrent();
     const term = query.query?.trim().toLowerCase() ?? '';
     const key = JSON.stringify([query.kind, query.instanceId, term]);
     const { cursor } = query;
     let snapshot: Snapshot;
+    let offset = 0;
     if (cursor !== undefined) {
-      const next = pages.get(cursor);
+      const next = [...snapshots].find((item) => item.positions.has(cursor));
       if (!next || next.query !== key || next.expiresAt <= Date.now())
         throw new Error('The device choices expired. Start this search again.');
       snapshot = next;
-      pages.delete(cursor);
+      offset = next.positions.get(cursor)!;
     } else {
       const all = await installedChoices(core, query);
       assertCurrent();
       const items = term
         ? all.filter((item) => item.name.toLowerCase().includes(term) || item.detail?.toLowerCase().includes(term))
         : all;
-      snapshot = { items, offset: 0, expiresAt: Date.now() + 120_000, query: key };
+      snapshot = { items, positions: new Map(), expiresAt: Date.now() + 120_000, query: key };
     }
-    const items = snapshot.items.slice(snapshot.offset, snapshot.offset + 24);
-    snapshot.offset += items.length;
-    if (snapshot.offset >= snapshot.items.length) return { items, next: null };
+    const items = snapshot.items.slice(offset, offset + 24);
+    offset += items.length;
+    if (offset >= snapshot.items.length) return { items, next: null };
+    // Keep one item array per open search. Reusing a page must not advance a second reader.
+    if (!snapshots.has(snapshot)) {
+      if (snapshots.size >= 4) snapshots.delete(snapshots.values().next().value!);
+      snapshots.add(snapshot);
+    }
+    for (const [id, position] of snapshot.positions) if (position === offset) return { items, next: id };
+    if (snapshot.positions.size >= 32) snapshot.positions.delete(snapshot.positions.keys().next().value!);
     const next = randomUUID();
-    if (pages.size >= 4) pages.delete(pages.keys().next().value!);
-    pages.set(next, snapshot);
+    snapshot.positions.set(next, offset);
     return { items, next };
   };
 }
