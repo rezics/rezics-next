@@ -10,6 +10,8 @@ export const request: AgentVerificationRequest = {
   accountId,
   accountKind: 'actor',
   requestedBy: accountId,
+  relationship: 'self' as const,
+  visibility: 'public' as const,
   catalogueSubjectId: subjectId,
   statement:
     'I represent the author of River Atlas. The official site contains the requested account challenge. Please confirm it through the publisher’s independently listed contact.',
@@ -85,6 +87,9 @@ const account = {
 };
 const operations = [
   'account.read_verification_request',
+  'account.create_pen_name',
+  'account.list_agent_claims',
+  'verification_request.list_agent_claims',
   'account.request_verification',
   'account.withdraw_verification',
   'account.release_verification',
@@ -182,13 +187,42 @@ export const routes: FakeRoute[] = [
           : undefined,
   },
   {
+    method: 'POST',
+    path: `/v1/accounts/${accountId}:requestVerification`,
+    story: async ({ request: incoming }) => {
+      if (!applicant()) return;
+      const body = (await incoming.clone().json()) as Pick<
+        AgentVerificationRequest,
+        'relationship' | 'visibility' | 'statement' | 'links'
+      > & { subject: string };
+      current = {
+        ...request,
+        relationship: body.relationship,
+        visibility: body.visibility,
+        catalogueSubjectId: body.subject,
+        statement: body.statement,
+        links: body.links,
+      };
+      return { status: 201, verificationRequest: current };
+    },
+  },
+  {
     method: 'GET',
     path: `/v1/accounts/${accountId}/verification`,
     story: () =>
       scenario === 'loading'
         ? new Promise(() => {})
         : scenario
-          ? (refusal() ?? { status: 200, verificationRequest: scenario === 'empty' ? null : current })
+          ? (refusal() ?? {
+              status: 200,
+              verificationRequest: scenario === 'empty' ? null : current,
+              viewerActions:
+                scenario !== 'empty' && current.state === 'pending'
+                  ? [{ action: 'account:update', operations: ['account.withdraw_verification'] }]
+                  : applicant()
+                    ? [{ action: 'account:update', operations: ['account.request_verification'] }]
+                    : [],
+            })
           : undefined,
   },
   {

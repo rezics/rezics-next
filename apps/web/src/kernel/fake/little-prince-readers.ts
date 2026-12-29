@@ -13,6 +13,8 @@ export const littlePrinceRealm = {
   state: 'active',
   address: 'little-prince-readers',
   visibility: 'public',
+  discoverability: 'listed',
+  joinPolicy: 'open',
   ownershipState: 'owned',
   orphanedAt: null,
   claimEligibleAt: null,

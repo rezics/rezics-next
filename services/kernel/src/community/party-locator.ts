@@ -19,6 +19,7 @@ export const PARTY_LOCATOR_TYPES = [
   'com.rezics.community.realm.ban.v1',
   'com.rezics.community.realm.membership.requested.v1',
   'com.rezics.community.realm.claim-requested.v1',
+  'com.rezics.community.realm.admission.changed.v1',
   'com.rezics.community.publication.adopted.v1',
   'com.rezics.community.publication.withdrawn.v1',
   'com.rezics.community.publication.rejected.v1',
@@ -43,11 +44,12 @@ export function createPartyLocatorEffect(pool: Pool, clock: () => Date): Effect 
         operationId?: string;
         publicationId?: string;
         requestId?: string;
+        admissionId?: string;
         at?: string;
       };
       const ownerId = data.id ?? data.realmId;
       if (!ownerId) throw new TypeError('Community party locator has no owner');
-      const id = data.operationId ?? data.publicationId ?? data.requestId ?? ownerId;
+      const id = data.operationId ?? data.publicationId ?? data.admissionId ?? data.requestId ?? ownerId;
       const route = routeOf(id);
       if (
         route === null ||
@@ -62,9 +64,11 @@ export function createPartyLocatorEffect(pool: Pool, clock: () => Date): Effect 
           ? 'membership_operation'
           : data.publicationId
             ? 'verdict'
-            : data.requestId
-              ? 'claim_request'
-              : 'ban';
+            : data.admissionId
+              ? 'admission'
+              : data.requestId
+                ? 'claim_request'
+                : 'ban';
       const keys = await withConnection(pool, async (client) => {
         const partition = await readPartition(client, partitionOf(route));
         if (!partition || partition.writeState === 'moved') throw new Error('Community partition is unavailable');

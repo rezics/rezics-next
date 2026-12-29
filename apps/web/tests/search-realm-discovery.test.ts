@@ -26,6 +26,8 @@ const card: RealmDiscoveryEntry = {
   address: null,
   name: 'A public Realm',
   description: 'A native summary',
+  visibility: 'public',
+  joinPolicy: 'open',
   avatar: null,
 };
 const fresh = (state: RealmDiscoveryPage): RealmDiscoveryWindow =>

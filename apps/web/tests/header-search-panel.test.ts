@@ -482,6 +482,8 @@ test('global empty search loads one Realm section and requests only explicit pag
     address: null,
     name: 'Native',
     description: '',
+    visibility: 'public' as const,
+    joinPolicy: 'open' as const,
     avatar: null,
   };
   const cursor = 'opaque/native+cursor?sort=trending';

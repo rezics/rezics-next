@@ -25,6 +25,8 @@ See [Realm classification](../../../../docs/capabilities/community/realm-classif
 
 - [Create a Realm or change its settings](docs/settings.md), including its address and catalogue.
   [Realm Home](docs/home.md) covers presentation, optional media and rules.
+- [Choose discovery, reading and joining](docs/settings.md#discovery-reading-and-joining).
+  [Review applications or invite a named account](docs/admissions.md).
 - [Check access and membership](docs/membership.md#realm-read-and-action-authority).
   A moderator can publish Subjects and take down local Posts. Changing the catalogue Context
   requires `realm:manage`. [My Realms](docs/my-realms.md) and the [roster](docs/members.md)

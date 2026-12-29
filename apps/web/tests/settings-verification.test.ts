@@ -13,6 +13,8 @@ const request = {
   accountId: 'alice',
   accountKind: 'actor',
   requestedBy: 'alice',
+  relationship: 'self' as const,
+  visibility: 'public' as const,
   catalogueSubjectId: 'subject-1',
   statement: 'This is me.',
   links: [{ label: 'Homepage', url: 'https://example.test' }],
@@ -302,7 +304,9 @@ test.each([400, 409, 422, 429])('a %i rejection retains the API detail and is no
 test('withdrawal calls the account command and displays the returned state', async () => {
   const withdrawn = { ...request, state: 'withdrawn' };
   const { client, calls } = fakeClient([{ status: 200, data: { verificationRequest: withdrawn } }]);
-  await expect(withdrawVerification(client as never, 'alice', 'Bearer token', input.idempotencyKey)).resolves.toEqual({
+  await expect(
+    withdrawVerification(client as never, 'alice', 'Bearer token', input.idempotencyKey, request.id),
+  ).resolves.toEqual({
     ok: true,
     verificationRequest: withdrawn,
   });
@@ -310,7 +314,7 @@ test('withdrawal calls the account command and displays the returned state', asy
     {
       operation: 'withdraw',
       args: [
-        {},
+        { requestId: request.id },
         {
           fetch: { signal: expect.any(AbortSignal) },
           headers: { authorization: 'Bearer token', 'idempotency-key': JSON.stringify(input.idempotencyKey) },
@@ -341,7 +345,7 @@ test('verification request and withdrawal serialize the original key once throug
         const result =
           operation === 'request'
             ? await requestVerification(client, 'alice', 'Bearer token', draft)
-            : await withdrawVerification(client, 'alice', 'Bearer token', draft.idempotencyKey);
+            : await withdrawVerification(client, 'alice', 'Bearer token', draft.idempotencyKey, request.id);
         expect(result).toEqual({ ok: false, status: 503, message: 'Original native detail' });
         expect(calls).toHaveLength(attempt);
         const sent = calls[attempt - 1]!;
@@ -353,7 +357,7 @@ test('verification request and withdrawal serialize the original key once throug
         expect(await sent.clone().json()).toEqual(
           operation === 'request'
             ? { subject: draft.subject, statement: '  Original e\u0301\nstatement  ', links: original.links }
-            : {},
+            : { requestId: request.id },
         );
         expect(draft).toEqual(original);
       }
@@ -531,7 +535,13 @@ test('uncertain withdrawal keeps its original key until a matching receipt, then
       withdraw: async (accountId, original) => {
         sent.push(original);
         if (sent.length === 1) throw new Error('Withdrawal response lost');
-        return withdrawVerification(client as never, accountId, 'Bearer token', original.idempotencyKey);
+        return withdrawVerification(
+          client as never,
+          accountId,
+          'Bearer token',
+          original.idempotencyKey,
+          original.requestId,
+        );
       },
     },
     settingsAmbient,
@@ -675,7 +685,7 @@ test.each(['read', 'request', 'withdraw'] as const)(
       const result =
         operation === 'request'
           ? await requestVerification(client, 'alice', 'Bearer token', input)
-          : await withdrawVerification(client, 'alice', 'Bearer token', input.idempotencyKey);
+          : await withdrawVerification(client, 'alice', 'Bearer token', input.idempotencyKey, request.id);
       expect(JSON.parse(JSON.stringify(result))).toEqual({ ok: false, ...failure });
     }
     expect(calls).toHaveLength(1);
@@ -822,7 +832,7 @@ test('a failed final native status read retains the withdrawal receipt and exact
         withdraw: async (accountId, original) => {
           sent.push(original);
           if (sent.length === 1) throw new Error('Original withdrawal response lost');
-          return withdrawVerification(client, accountId, 'Bearer token', original.idempotencyKey);
+          return withdrawVerification(client, accountId, 'Bearer token', original.idempotencyKey, original.requestId);
         },
       },
       settingsAmbient,

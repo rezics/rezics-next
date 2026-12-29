@@ -101,6 +101,9 @@ import {
 import { listOwnRealms } from './own-realms.ts';
 import type { CommunityAmbient } from './ambient.ts';
 import { RealmPresentationSchema } from './presentation.ts';
+import { RealmPolicyInputFields, RealmVisibilitySchema, type RealmJoinPolicy } from './realm-policy.ts';
+import { RealmPreviewSchema, readRealmPreview } from './realm-preview.ts';
+import { admissionRoutes } from './admission-routes.ts';
 import { RealmAppIdsSchema } from './realm-apps.ts';
 import { RealmReadingScheduleSchema } from './reading-schedule.ts';
 import { communityPresentationResponse, readRealmHomePresentation } from './realm-home-presentation.ts';
@@ -400,7 +403,8 @@ function createRealmInput() {
       {
         title,
         summary: t.Optional(summary),
-        visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
+        visibility: RealmVisibilitySchema,
+        ...RealmPolicyInputFields,
         contextId: t.Optional(id),
         votes: t.Optional(votes),
       },
@@ -417,7 +421,8 @@ function updateRealmInput() {
         appIds: t.Optional(RealmAppIdsSchema),
         title: t.Optional(title),
         summary: t.Optional(summary),
-        visibility: t.Optional(t.Union([t.Literal('public'), t.Literal('protected')])),
+        visibility: t.Optional(RealmVisibilitySchema),
+        ...RealmPolicyInputFields,
         contextId: t.Optional(id),
         votes: t.Optional(votes),
       },
@@ -932,6 +937,7 @@ function sameIdentityAnchor(
 function memberActionAdvice(input: {
   realmId: string;
   visibility: string;
+  joinPolicy: RealmJoinPolicy;
   accountId: string;
   membership: 'member' | 'none';
   viewerId: string;
@@ -948,7 +954,7 @@ function memberActionAdvice(input: {
     if (input.identity?.state === 'deleted') return prohibitedMemberAction('deleted_account');
     if (!input.banPermission || !input.ban) return uncertainMemberAction();
     if (input.ban.banned) return prohibitedMemberAction('already_banned');
-    if (!realmJoinAllowedByVisibility(input.visibility, input.viewerId, input.accountId))
+    if (!realmJoinAllowedByVisibility(input.visibility, input.viewerId, input.accountId, input.joinPolicy))
       return prohibitedMemberAction('not_authorized');
     return availableMemberAction(
       'POST',
@@ -1019,6 +1025,16 @@ function memberActionAdvice(input: {
   };
 }
 
+export const communityHttp = {
+  strict,
+  commandHeaders,
+  writeFailures,
+  readFailures,
+  writeRate,
+  writeSecurity,
+  communityProblem,
+};
+
 export function communityRoutes(app: ReturnType<typeof createApp>, dependencies: CommunityRouteDependencies) {
   const RealmHomePublicationQuerySchema = publicationQuerySchema();
   const realmDependencies = (): RealmDependencies & CommunityAmbient & { clock: () => Date } => ({
@@ -1049,8 +1065,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
     cursorNow: () => dependencies.clock().getTime(),
   });
 
-  return app
-
+  return admissionRoutes(app, dependencies, communityHttp)
     .get(
       '/v1/realms/:realmId/lifecycle',
       {
@@ -1209,7 +1224,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
         detail: {
           operationId: 'realms.discovery',
           description:
-            'All lists discoverable Realms by native identity. Popular ranks public discussion volume in the previous 30 complete UTC days, and Trending ranks the previous complete UTC day. Examines at most min(limit,20) candidates; sparse and empty pages can have next. Deduplicate Realm IDs across pages.',
+            'All includes listed private communities with only their public introductions. Popular ranks listed public discussion volume in the previous 30 complete UTC days, and Trending ranks the previous complete UTC day. Examines at most min(limit,20) candidates; sparse and empty pages can have next. Deduplicate Realm IDs across pages.',
           'x-exposure': 'public',
           'x-action': 'realm:read',
           security: readSecurity,
@@ -1351,6 +1366,52 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
       },
     )
     .get(
+      '/v1/realms/:realmId/preview',
+      {
+        params: realmParams,
+        response: { 200: strict(RealmPreviewSchema()), ...readFailures() },
+        detail: {
+          operationId: 'realm.preview',
+          summary: 'Read just the public introduction of a listed or unlisted Realm by ID',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'realm:read',
+          security: readSecurity,
+        },
+      },
+      async ({ params: { realmId }, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const preview = await admission.run('normal', job, () =>
+          readRealmPreview(realmDependencies(), actor, { realmId }, job.deadline),
+        );
+        if (!preview) throw new ProblemError('not_found');
+        return preview;
+      },
+    )
+    .get(
+      '/v1/realmAddresses/:address/preview',
+      {
+        params: addressParams,
+        response: { 200: strict(RealmPreviewSchema()), ...readFailures() },
+        detail: {
+          operationId: 'realm_address.preview',
+          summary: 'Read just the public introduction of a listed or unlisted Realm by address',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'realm:read',
+          security: readSecurity,
+        },
+      },
+      async ({ params: { address }, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const preview = await admission.run('normal', job, () =>
+          readRealmPreview(realmDependencies(), actor, { address }, job.deadline),
+        );
+        if (!preview) throw new ProblemError('not_found');
+        return preview;
+      },
+    )
+    .get(
       '/v1/realmAddresses/:address',
       {
         params: addressParams,
@@ -1385,6 +1446,9 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
         },
         detail: {
           operationId: 'realm.create',
+          summary: 'Create a Realm with separate discovery, reading and admission settings',
+          description:
+            'Public defaults to listed and open. Protected defaults to hidden and invite_only. Listed or unlisted private introductions use the title, address and publicDescription only. Open joining requires public reading. Hidden requires protected reading and either invite_only or closed.',
           'x-exposure': 'public',
           'x-action': 'realm:create',
           'x-resource-types': ['community.realm', 'content.board'],
@@ -1403,6 +1467,9 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
               {
                 title: body.title,
                 ...(body.summary === undefined ? {} : { summary: body.summary }),
+                ...(body.discoverability === undefined ? {} : { discoverability: body.discoverability }),
+                ...(body.joinPolicy === undefined ? {} : { joinPolicy: body.joinPolicy }),
+                ...(body.publicDescription === undefined ? {} : { publicDescription: body.publicDescription }),
                 visibility: body.visibility,
                 ...(body.contextId === undefined ? {} : { contextId: body.contextId }),
                 ...(body.votes === undefined ? {} : { votes: body.votes }),
@@ -1817,6 +1884,9 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
         },
         detail: {
           operationId: 'realm.update',
+          summary: 'Change the current Realm revision and access policy',
+          description:
+            'Switching to public can expose previously private discussions. Send both discoverability and joinPolicy when changing visibility to override its creation defaults. Other edits retain omitted settings. A policy change expires pending applications and invitations. Membership, grants and follows are independent.',
           'x-exposure': 'public',
           'x-action': 'realm:manage',
           'x-resource-types': ['community.realm'],
@@ -1838,6 +1908,9 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
                 expectedHead,
                 ...(body.title === undefined ? {} : { title: body.title }),
                 ...(body.summary === undefined ? {} : { summary: body.summary }),
+                ...(body.discoverability === undefined ? {} : { discoverability: body.discoverability }),
+                ...(body.joinPolicy === undefined ? {} : { joinPolicy: body.joinPolicy }),
+                ...(body.publicDescription === undefined ? {} : { publicDescription: body.publicDescription }),
                 ...(body.visibility === undefined ? {} : { visibility: body.visibility }),
                 ...(body.contextId === undefined ? {} : { contextId: body.contextId }),
                 ...(body.votes === undefined ? {} : { votes: body.votes }),
@@ -2387,7 +2460,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
           return await admission.run('normal', job, async (permit) => {
             const current = await readRealm(realmDependencies(), actor, realmId, { deadline: job.deadline });
             if (!current) throw new ProblemError('not_found');
-            if (current.visibility !== 'public') throw new ProblemError('forbidden');
+            if (current.visibility !== 'public' || current.joinPolicy !== 'open') throw new ProblemError('forbidden');
             const allowed = await authorize({ route, id: realmId }, permit);
             if (!(await withConnection(dependencies.pool, (client) => allowed(client))))
               throw new ProblemError('forbidden');
@@ -2759,6 +2832,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
                 actions: memberActionAdvice({
                   realmId,
                   visibility: finalRealm.visibility,
+                  joinPolicy: finalRealm.joinPolicy,
                   accountId: member.accountId,
                   viewerId: actor.accountId,
                   episode: memberEpisode,
@@ -2785,6 +2859,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
                       actions: memberActionAdvice({
                         realmId,
                         visibility: finalRealm.visibility,
+                        joinPolicy: finalRealm.joinPolicy,
                         accountId: selected.accountId,
                         viewerId: actor.accountId,
                         episode: memberEpisode,

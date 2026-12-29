@@ -173,6 +173,7 @@ export type PublishingAs = Readonly<{ accountId: ContentId; grantId: ContentId }
 export type ThreadInput = Readonly<{
   fic?: import('@rezics/operations/fic-post').FicAttachment;
   publishingAs?: PublishingAs;
+  externalContribution?: Readonly<{ provider: 'telegram'; userId: string }>;
   placeId: ContentId;
   kind?: 'discussion' | 'review';
   classification?: import('./discussion-classification.ts').ClassificationSelection;
@@ -191,6 +192,7 @@ export type ThreadInput = Readonly<{
 export type PostInput = Readonly<{
   fic?: import('@rezics/operations/fic-post').FicAttachment;
   publishingAs?: PublishingAs;
+  externalContribution?: Readonly<{ provider: 'telegram'; userId: string }>;
   threadId: ThreadId;
   visibility?: 'published' | 'draft' | 'protected';
   body: unknown;

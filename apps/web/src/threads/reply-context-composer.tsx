@@ -37,6 +37,7 @@ export function ThreadReplyComposer({
   canSubmit?: boolean;
   publishingSupported?: boolean;
   suspendedReply?: boolean;
+  accountPreferencesActive?: boolean;
   canStart?: boolean;
   quoteReplyRef?: RefObject<ReplyQuoteReceiver | null>;
   slowModeAdvice?: import('./thread-page').ThreadPageObservation['slowMode'] | undefined;

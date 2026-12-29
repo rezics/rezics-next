@@ -7,6 +7,7 @@ import { RecordedRating, ReviewedSubjectLink } from '../threads/review-attributi
 import { QUESTION as STANDARD_QUESTION_ID } from '../ratings/question-ids';
 import { localizedLabel } from './results';
 import { RealmEntryAvatar } from './realm-entry/presentation';
+import { RealmListingStatus } from '../community/realm-discovery';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
@@ -168,10 +169,21 @@ function RealmRow({
       title={title}
       visual={visual}
       linkPreview={{ title, subtitle: summary.address || kind, description: summary.summary, visual }}
-      actions={actions}
+      actions={summary.presentation?.visibility === 'protected' ? undefined : actions}
       href={discoveryRealmHref(id, summary.address, locale)}
       context={<span>{kind}</span>}
-      metadata={summary.address && summary.address !== title ? <bdi>{summary.address}</bdi> : undefined}
+      metadata={
+        <>
+          {summary.address && summary.address !== title ? <bdi>{summary.address}</bdi> : null}
+          {summary.presentation && (
+            <RealmListingStatus
+              visibility={summary.presentation.visibility}
+              joinPolicy={summary.presentation.joinPolicy}
+              locale={options(locale).locale}
+            />
+          )}
+        </>
+      }
       preview={summary.summary ? <p className="line-clamp-2 break-words">{summary.summary}</p> : undefined}
     />
   );

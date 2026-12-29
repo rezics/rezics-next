@@ -1,7 +1,7 @@
 import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { choiceLabels, Reference, ChoiceHint, searchPrefixes } from './references';
 import { identityPeers } from '@rezics/ui/short-identifier';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type {
   RestoreField,
   RestoreRequest,
@@ -372,6 +372,25 @@ function VersionsPanel({
   );
 }
 
+function CompareVersions({ defaultOpen, children }: { defaultOpen: boolean; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(defaultOpen);
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="ghost"
+        className="ui-control-sm w-full justify-start"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <ChevronRight aria-hidden className={expanded ? 'rotate-90' : ''} />
+        {expanded ? timeline.hide : timeline.compare}
+      </Button>
+      {expanded && children}
+    </>
+  );
+}
+
 function Comparison({
   view,
   moment,
@@ -386,7 +405,6 @@ function Comparison({
   focus: string;
 }) {
   const [selected, setSelected] = useState<string[]>([]);
-  const [expanded, setExpanded] = useState(focus);
   const [preview, setPreview] = useState<RestoreRequest>();
   const [inspect, inspectChange] = useState(false);
   const [restored, setRestored] = useState(false);
@@ -454,17 +472,7 @@ function Comparison({
                 </span>
               </span>
             </Label>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="ui-control-sm w-full justify-start"
-              aria-expanded={expanded === id}
-              onClick={() => setExpanded(expanded === id ? '' : id)}
-            >
-              <ChevronRight aria-hidden className={expanded === id ? 'rotate-90' : ''} />
-              {expanded === id ? timeline.hide : timeline.compare}
-            </Button>
-            {expanded === id && (
+            <CompareVersions defaultOpen={id === focus}>
               <VersionsPanel
                 view={view}
                 id={id}
@@ -481,7 +489,7 @@ function Comparison({
                 }
                 changed={change !== timeline.same && change !== timeline.unavailable && past.has(id) && current.has(id)}
               />
-            )}
+            </CompareVersions>
           </li>
         ))}
       </ul>

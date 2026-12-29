@@ -150,6 +150,8 @@ test('native public Popular and Trending Realm discovery ranks real bounded wind
     realmId: publicRealm.realm.realmId,
     address: null,
     name: 'Discovery Realm',
+    visibility: 'public',
+    joinPolicy: 'open',
     description: 'Current summary',
     avatar: null,
   });
@@ -177,9 +179,27 @@ test('native public Popular and Trending Realm discovery ranks real bounded wind
   await start(privateRealm.realm.realmId); // genuinely public new epoch start, today is still excluded
   await catchUp(privateRealm.realm.realmId);
   expect((await page('popular')).realms.map((r) => r.realmId)).toEqual([control.realm.realmId]);
+  const { realm: unlisted } = await call(
+    `/v1/realms/${control.realm.realmId}`,
+    { discoverability: 'unlisted' },
+    undefined,
+    'PATCH',
+    control.realm.headRevisionId,
+  );
+  expect((await page('popular')).realms).toEqual([]);
+  await start(control.realm.realmId);
+  await call(
+    `/v1/realms/${control.realm.realmId}`,
+    { discoverability: 'listed' },
+    undefined,
+    'PATCH',
+    unlisted.headRevisionId,
+  );
+  await catchUp(control.realm.realmId);
   await time(first + 31 * DAY);
   await expireRealmDiscovery(system.database.pool, { clock, deadlineNow: () => Date.now() });
   expect((await page('trending')).realms.map((r) => r.realmId)).toEqual([privateRealm.realm.realmId]);
+  expect((await page('popular')).realms.map((r) => r.realmId)).toEqual([privateRealm.realm.realmId]);
   await expect(page('popular', popular.next!, 1)).rejects.toMatchObject({ code: 'invalid_cursor' });
   await time(first + 32 * DAY);
   await expireRealmDiscovery(system.database.pool, { clock, deadlineNow: () => Date.now() });
@@ -208,7 +228,7 @@ async function allDirectoryPages() {
   throw new Error('Expected the fixture directory to terminate within six pages');
 }
 
-test('native All keeps public pages stable after protected and removed Realms are added', async () => {
+test('native All shows only listed introductions and preserves pagination across hidden, unlisted and removed Realms', async () => {
   const { realm: quiet } = await createRealm('public', 'Quiet Realm');
   const { realm: other } = await createRealm('public', 'Second public Realm');
   const direct = await system.kernel.handle(new Request(`https://content.test/v1/realms/${quiet.realmId}`));
@@ -221,7 +241,39 @@ test('native All keeps public pages stable after protected and removed Realms ar
   expect(baseline.pages.flatMap(({ ids }) => ids)).toEqual(expect.arrayContaining([quiet.realmId, other.realmId]));
   expect(baseline.pages.at(-1)).toEqual({ ids: [], hasNext: false });
 
-  await createRealm('protected', 'Concealed Realm');
+  const invitation = await createRealm('protected', 'Concealed Realm');
+  expect((await allDirectoryPages()).pages).toEqual(baseline.pages);
+
+  const invitationPath = `/v1/realms/${invitation.realm.realmId}`;
+  const { realm: listed } = await call(
+    invitationPath,
+    { discoverability: 'listed', joinPolicy: 'approval_required' },
+    undefined,
+    'PATCH',
+    invitation.realm.headRevisionId,
+  );
+  const card = async () => {
+    const response = await readDirectory('all', 20);
+    expect(response.status).toBe(200);
+    return ((await response.json()) as DiscoveryPage).realms.find(({ realmId }) => realmId === listed.realmId);
+  };
+  expect(await card()).toEqual({
+    realmId: listed.realmId,
+    address: null,
+    name: 'Concealed Realm',
+    visibility: 'protected',
+    joinPolicy: 'approval_required',
+    description: '',
+    avatar: null,
+  });
+  await call(
+    invitationPath,
+    { visibility: 'public', discoverability: 'unlisted' },
+    undefined,
+    'PATCH',
+    listed.headRevisionId,
+  );
+  expect((await system.kernel.handle(new Request(`https://content.test${invitationPath}`))).status).toBe(200);
   expect((await allDirectoryPages()).pages).toEqual(baseline.pages);
 
   const { realm: removed } = await createRealm('public', 'Removed Realm');

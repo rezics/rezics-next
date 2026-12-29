@@ -179,7 +179,9 @@ test('a moved story identifies the still-cited path at publication without chang
     `import type { Label } from './stories/label';
     const title: Label = '📚 Reader’s shelf'; export const Guest = { title }, Member = { page: ${page} };`;
   const inventory = 'apps/web/.storybook/coverage/library.md';
+  const route = 'apps/web/src/routes/@{$handle}.tsx';
   mkdirSync(join(f.work, 'apps/web/src/stories'), { recursive: true });
+  mkdirSync(join(f.work, 'apps/web/src/routes'));
   mkdirSync(join(f.work, 'apps/web/.storybook/coverage'), { recursive: true });
   f.commit(f.work, input, "export type Label = string; export const title = 'Books';");
   for (const file of cases)
@@ -188,7 +190,13 @@ test('a moved story identifies the still-cited path at publication without chang
   f.commit(f.work, edited, shelf(1));
   const retired = 'apps/web/src/retired.tsx';
   f.commit(f.work, retired, 'export const page = true;');
-  f.commit(f.work, inventory, `| ${old}#Guest |\n| ${edited}#Guest |\n| ${edited}#Member |\n| ${cases.join(' | ')} |`);
+  f.commit(
+    f.work,
+    inventory,
+    `| ${old}#Guest |\n| ${edited}#Guest |\n| ${edited}#Member |\n| ${cases.join(' | ')} |\n` +
+      `| ${route} | Open shelf | guest | ${cases[0]}#Guest | missing |\n\n` +
+      `| ${route} | Return to book | guest | ${cases[1]}#Guest |`,
+  );
   const shared = 'access/migrations/20261025100000_shared.sql';
   const sql = 'services/kernel/db/' + shared;
   const mainDump = 'services/kernel/db/access/schema.sql';
@@ -199,7 +207,8 @@ test('a moved story identifies the still-cited path at publication without chang
   const previous = 'services/kernel/db/access/migrations/20261025140000_local.sql';
   writeFileSync(join(f.work, previous), '-- migrate:up\nselect 3;');
   writeFileSync(join(f.work, mainDump), '-- access schema');
-  git(f.work, 'add', mainDump, previous);
+  writeFileSync(join(f.work, route), 'export const preload = true;');
+  git(f.work, 'add', mainDump, previous, route);
   f.commit(f.work, sql, '-- migrate:up\nselect 1;');
   git(f.work, 'push', 'origin', 'HEAD:dev');
   git(f.work, 'mv', previous, previous.replace('20261025140000', '20261025120000'));
@@ -208,7 +217,8 @@ test('a moved story identifies the still-cited path at publication without chang
   git(f.work, 'rm', mainDump);
   mkdirSync(join(f.work, 'services/auth/db'), { recursive: true });
   writeFileSync(join(f.work, authDump), '-- auth schema');
-  git(f.work, 'add', authDump);
+  writeFileSync(join(f.work, route), 'export const preload = false;');
+  git(f.work, 'add', authDump, route);
   f.commit(f.work, sql, '-- migrate:up\nselect 2;');
   git(f.work, 'mv', old, 'apps/web/src/current.stories.tsx');
   git(f.work, 'rm', retired);
@@ -234,6 +244,8 @@ test('a moved story identifies the still-cited path at publication without chang
   expect(result.message).not.toContain(inventory + ':2');
   expect(result.message).toContain(inventory + ':4 — 2 cited files');
   expect(result.message).toContain(`bun run guide --path '${input}' --all`);
+  expect(result.message).toContain(inventory + ':5 — 2 mapped route outcomes');
+  expect(result.message).toContain(`bun run guide --path '${route}' --all`);
   expect(result.message).toContain(`Review Main, Platform migration inputs at ${tip}.`);
   expect(result.message).toContain(
     'Main — 1 edited in place (20261025100000). 1 removed (20261025140000). 1 added (20261025120000). ' +

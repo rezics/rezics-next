@@ -19,15 +19,27 @@ export function publicationSelector(
   input: PostInput | (ThreadInput & { mediaIds?: readonly string[] }),
 ) {
   const selector = input.publishingAs;
-  if (selector === undefined) return;
+  const external = input.externalContribution;
+  if (selector === undefined && external === undefined) return;
   if (
-    !selector ||
-    Object.keys(selector).length !== 2 ||
-    routeOf(selector.accountId) === null ||
-    routeOf(selector.grantId) === null
+    external !== undefined &&
+    (selector ||
+      !external ||
+      external.provider !== 'telegram' ||
+      input.fic ||
+      ('classification' in input && input.classification) ||
+      ('threadId' in input && !input.parentId))
   )
     throw new InvalidDocumentError();
-  if (selector.accountId === actorId) throw new ContentForbiddenError();
+  if (
+    selector !== undefined &&
+    (!selector ||
+      Object.keys(selector).length !== 2 ||
+      routeOf(selector.accountId) === null ||
+      routeOf(selector.grantId) === null)
+  )
+    throw new InvalidDocumentError();
+  if (selector?.accountId === actorId) throw new ContentForbiddenError();
   if (
     (input.visibility !== undefined && input.visibility !== 'published') ||
     input.mediaIds?.length ||

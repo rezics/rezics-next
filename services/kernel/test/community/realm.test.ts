@@ -286,7 +286,12 @@ test('protected reads hide existence from non-members; public eligibility tracks
   expect(await realm.readRealm(deps(), { kind: 'anonymous' }, realmId, { deadline: Date.now() + 5000 })).toBeNull();
   expect(await read(newId(resource.route), f.other)).toBeNull();
   expect(await read('invalid', f.other)).toBeNull();
-  expect(await read(realmId)).not.toBeNull();
+  expect(await read(realmId)).toMatchObject({
+    visibility: 'protected',
+    discoverability: 'hidden',
+    joinPolicy: 'invite_only',
+    publicDescription: '',
+  });
   const check = await accessCheck(
     f.access,
     { kind: 'anonymous' },
@@ -304,6 +309,9 @@ test('protected reads hide existence from non-members; public eligibility tracks
   expect(await realm.allowRealmRead(check, pool)).toBe(true);
   expect(await realm.readRealm(deps(), { kind: 'anonymous' }, realmId, { deadline: Date.now() + 5000 })).toMatchObject({
     visibility: 'public',
+    discoverability: 'listed',
+    joinPolicy: 'open',
+    publicDescription: '',
   });
   const standing = await accessCheck(f.access, f.other, 'realm:read', resource, { pool, deadline: Date.now() + 5000 });
   expect(await realm.allowRealmRead(standing, pool)).toBe(false);
@@ -314,6 +322,7 @@ test('protected reads hide existence from non-members; public eligibility tracks
     context(),
   );
   expect(await realm.allowRealmRead(check, pool)).toBe(false);
+  expect(await read(realmId)).toMatchObject({ discoverability: 'hidden', joinPolicy: 'invite_only' });
   await suspendAccount(admin, f.actor.accountId);
   const before = await snapshot();
   expect(
@@ -344,7 +353,11 @@ test('invalid Realm metadata and visibility leave no writes', async () => {
     { title: 'x'.repeat(1025) },
     { summary: 'x'.repeat(4097) },
     { visibility: 'private' as 'public' },
-  ]) {
+    { publicDescription: 'x'.repeat(1025) },
+    { visibility: 'public', discoverability: 'hidden', joinPolicy: 'closed' },
+    { visibility: 'protected', discoverability: 'listed', joinPolicy: 'open' },
+    { visibility: 'protected', discoverability: 'hidden', joinPolicy: 'approval_required' },
+  ] as const) {
     const before = await snapshot();
     expect(
       await realm.createRealm(deps(), f.actor, { ...input, ...invalid }, context()).catch((e) => e),
@@ -421,7 +434,13 @@ test('a null Context keeps the routed head, visibility and choice bound to the s
       }
     }
     const mismatch = { code: '23503', constraint: 'realm_head_revision_fk' };
-    await rejected("UPDATE community.realm SET visibility='protected' WHERE realm_id=$1", [realmId], mismatch);
+    await rejected(
+      "UPDATE community.realm SET visibility='protected', join_policy='invite_only' WHERE realm_id=$1",
+      [realmId],
+      mismatch,
+    );
+    await rejected("UPDATE community.realm SET discoverability='unlisted' WHERE realm_id=$1", [realmId], mismatch);
+    await rejected("UPDATE community.realm SET join_policy='approval_required' WHERE realm_id=$1", [realmId], mismatch);
     await rejected(
       'UPDATE community.realm SET head_revision_id=$2 WHERE realm_id=$1',
       [realmId, newId(route)],

@@ -181,6 +181,7 @@ export type HostedPageView = HostedRevisionView &
     originChapter?: number;
     nextCursor: string | null;
   }>;
+export type HostedByline = Readonly<{ subjectId?: string; label: string }>;
 export type HostedResolutionView = HostedRevisionView &
   Readonly<{
     occurrence: HostedOccurrenceView;
@@ -188,7 +189,9 @@ export type HostedResolutionView = HostedRevisionView &
       encoding: 'base64';
       canonicalBytes: string;
       sha256: string;
+      /** Public attribution key. For a pen name this is the credited Subject, never its manager. */
       authorId: string;
+      byline?: HostedByline;
       licence: string;
       subjectIds?: string[];
     }> | null;

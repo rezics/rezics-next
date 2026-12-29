@@ -121,11 +121,22 @@ export class KernelApi implements Kernel {
   }
 
   // This allowlist is the only path for chat content into a public command.
-  async publish({ key, publishingAs, relayAccountId, body, placeId, destination }: Publication): Promise<Target> {
+  async publish({
+    key,
+    publishingAs,
+    relayAccountId,
+    externalContribution,
+    body,
+    placeId,
+    destination,
+  }: Publication): Promise<Target> {
     const author = publishingAs?.accountId ?? relayAccountId;
     if (!resourceId(author)) throw new RemoteError('REZICS', 400);
     const fields = {
       ...(publishingAs ? { publishingAs } : {}),
+      ...(externalContribution
+        ? { externalContribution: { provider: 'telegram', userId: externalContribution.userId } }
+        : {}),
       body,
       visibility: 'published' as const,
       licence: 'LicenseRef-rezics-terms',

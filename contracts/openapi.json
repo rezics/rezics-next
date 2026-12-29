@@ -2472,6 +2472,269 @@
           }
         }
       },
+      "Problem403_6a4a2ad15ce61a4b": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "const": "forbidden",
+                          "type": "string"
+                        },
+                        "detail": {
+                          "maxLength": 512,
+                          "type": "string"
+                        },
+                        "effect_status": {
+                          "enum": [
+                            "not_applicable",
+                            "not_applied",
+                            "applied"
+                          ],
+                          "type": "string"
+                        },
+                        "errors": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "code": {
+                                "enum": [
+                                  "required",
+                                  "unknown_field",
+                                  "invalid_type",
+                                  "invalid_format",
+                                  "out_of_range",
+                                  "unsupported"
+                                ],
+                                "type": "string"
+                              },
+                              "pointer": {
+                                "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "pointer",
+                              "code"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 16,
+                          "type": "array"
+                        },
+                        "request_id": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "const": false,
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "const": 403,
+                          "type": "number"
+                        },
+                        "title": {
+                          "const": "Forbidden",
+                          "type": "string"
+                        },
+                        "type": {
+                          "const": "https://rezics.com/problems/forbidden",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "title",
+                        "status",
+                        "code",
+                        "retryable",
+                        "effect_status",
+                        "request_id"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "const": "account_suspended",
+                          "type": "string"
+                        },
+                        "detail": {
+                          "maxLength": 512,
+                          "type": "string"
+                        },
+                        "effect_status": {
+                          "enum": [
+                            "not_applicable",
+                            "not_applied",
+                            "applied"
+                          ],
+                          "type": "string"
+                        },
+                        "errors": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "code": {
+                                "enum": [
+                                  "required",
+                                  "unknown_field",
+                                  "invalid_type",
+                                  "invalid_format",
+                                  "out_of_range",
+                                  "unsupported"
+                                ],
+                                "type": "string"
+                              },
+                              "pointer": {
+                                "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "pointer",
+                              "code"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 16,
+                          "type": "array"
+                        },
+                        "request_id": {
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "retryable": {
+                          "const": false,
+                          "type": "boolean"
+                        },
+                        "status": {
+                          "const": 403,
+                          "type": "number"
+                        },
+                        "title": {
+                          "const": "Account Suspended",
+                          "type": "string"
+                        },
+                        "type": {
+                          "const": "https://rezics.com/problems/account_suspended",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "title",
+                        "status",
+                        "code",
+                        "retryable",
+                        "effect_status",
+                        "request_id"
+                      ],
+                      "type": "object"
+                    }
+                  ]
+                },
+                {
+                  "additionalProperties": false,
+                  "properties": {
+                    "code": {
+                      "const": "platform_closed",
+                      "type": "string"
+                    },
+                    "detail": {
+                      "maxLength": 512,
+                      "type": "string"
+                    },
+                    "effect_status": {
+                      "enum": [
+                        "not_applicable",
+                        "not_applied",
+                        "applied"
+                      ],
+                      "type": "string"
+                    },
+                    "errors": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "code": {
+                            "enum": [
+                              "required",
+                              "unknown_field",
+                              "invalid_type",
+                              "invalid_format",
+                              "out_of_range",
+                              "unsupported"
+                            ],
+                            "type": "string"
+                          },
+                          "pointer": {
+                            "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "pointer",
+                          "code"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 16,
+                      "type": "array"
+                    },
+                    "request_id": {
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "retryable": {
+                      "const": false,
+                      "type": "boolean"
+                    },
+                    "status": {
+                      "const": 403,
+                      "type": "number"
+                    },
+                    "title": {
+                      "const": "Platform Closed",
+                      "type": "string"
+                    },
+                    "type": {
+                      "const": "https://rezics.com/problems/platform_closed",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "title",
+                    "status",
+                    "code",
+                    "retryable",
+                    "effect_status",
+                    "request_id"
+                  ],
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        },
+        "description": "Forbidden; Account suspended; Platform closed",
+        "headers": {
+          "WWW-Authenticate": {
+            "description": "Authentication challenge when credentials are absent, invalid or insufficient.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "Problem403_80bb5a493957618c": {
         "content": {
           "application/problem+json": {
@@ -37390,6 +37653,777 @@
         }
       }
     },
+    "/v1/accounts/{accountId}/agent-claims": {
+      "get": {
+        "operationId": "account.list_agent_claims",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "~elyTyp": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "use",
+            "required": false,
+            "schema": {
+              "enum": [
+                "byline",
+                "management"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "claims": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "label": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "origin": {
+                            "enum": [
+                              "created",
+                              "reviewed"
+                            ],
+                            "type": "string"
+                          },
+                          "relationship": {
+                            "enum": [
+                              "pen_name",
+                              "representative"
+                            ],
+                            "type": "string"
+                          },
+                          "subjectId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "usable": {
+                            "type": "boolean"
+                          },
+                          "viewerActions": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "action": {
+                                  "type": "string"
+                                },
+                                "operations": {
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "minItems": 1,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                }
+                              },
+                              "required": [
+                                "action",
+                                "operations"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "visibility": {
+                            "enum": [
+                              "private",
+                              "public"
+                            ],
+                            "type": "string"
+                          },
+                          "visibilityRevision": {
+                            "pattern": "^[1-9][0-9]{0,18}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "subjectId",
+                          "relationship",
+                          "origin",
+                          "id",
+                          "label",
+                          "visibility",
+                          "visibilityRevision",
+                          "usable",
+                          "createdAt",
+                          "viewerActions"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 50,
+                      "type": "array"
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "claims",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_67613374d8814c06"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-account-authority": "verification",
+        "x-action": "account:read",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "public",
+        "x-private-response": true
+      }
+    },
+    "/v1/accounts/{accountId}/agent-claims/{claimId}": {
+      "get": {
+        "operationId": "account.read_agent_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "claimId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "claim": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "accountId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "label": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "origin": {
+                          "enum": [
+                            "created",
+                            "reviewed"
+                          ],
+                          "type": "string"
+                        },
+                        "relationship": {
+                          "enum": [
+                            "pen_name",
+                            "representative"
+                          ],
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "usable": {
+                          "type": "boolean"
+                        },
+                        "viewerActions": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "action": {
+                                "type": "string"
+                              },
+                              "operations": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "minItems": 1,
+                                "type": "array",
+                                "uniqueItems": true
+                              }
+                            },
+                            "required": [
+                              "action",
+                              "operations"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "visibility": {
+                          "enum": [
+                            "private",
+                            "public"
+                          ],
+                          "type": "string"
+                        },
+                        "visibilityRevision": {
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "accountId",
+                        "subjectId",
+                        "relationship",
+                        "origin",
+                        "id",
+                        "label",
+                        "visibility",
+                        "visibilityRevision",
+                        "usable",
+                        "createdAt",
+                        "viewerActions"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "claim"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_67613374d8814c06"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-account-authority": "verification",
+        "x-action": "account:read",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "public",
+        "x-private-response": true
+      }
+    },
+    "/v1/accounts/{accountId}/agent-claims/{claimId}:release": {
+      "post": {
+        "operationId": "account.release_agent_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "claimId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {},
+                "required": [],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "claimId": {
+                      "format": "uuid",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "claimId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_67613374d8814c06"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_035f2ea2f990a3f5"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-account-authority": "verification",
+        "x-action": "account:update",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 4096,
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
+    "/v1/accounts/{accountId}/agent-claims/{claimId}:revoke": {
+      "post": {
+        "operationId": "account.revoke_agent_claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "claimId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "reason": {
+                    "maxLength": 500,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "claimId": {
+                      "format": "uuid",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "claimId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_6a4a2ad15ce61a4b"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_035f2ea2f990a3f5"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "account:verify_agent",
+        "x-body-limit": 4096,
+        "x-exposure": "gate:agent_verification",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
+    "/v1/accounts/{accountId}/agent-claims/{claimId}:setVisibility": {
+      "post": {
+        "operationId": "account.set_agent_claim_visibility",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "claimId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "expectedRevision": {
+                    "pattern": "^[1-9][0-9]{0,18}$",
+                    "type": "string"
+                  },
+                  "visibility": {
+                    "enum": [
+                      "private",
+                      "public"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "visibility",
+                  "expectedRevision"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "claimId": {
+                      "format": "uuid",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "claimId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_67613374d8814c06"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_035f2ea2f990a3f5"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-account-authority": "verification",
+        "x-action": "account:update",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 4096,
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
     "/v1/accounts/{accountId}/application-data/atlas/exploration": {
       "get": {
         "operationId": "application_data.atlas_read",
@@ -50503,6 +51537,601 @@
           "semantic.context"
         ],
         "x-exposure": "gate:account_erasure"
+      }
+    },
+    "/v1/accounts/{accountId}/external-identities": {
+      "get": {
+        "operationId": "external_identity.list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "authorizeUrl": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "telegram": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "linkId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "linkedAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "linkId",
+                        "linkedAt"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "telegram",
+                    "authorizeUrl"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_67613374d8814c06"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-account-authority": "self",
+        "x-action": "account:read",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "public",
+        "x-private-response": true
+      }
+    },
+    "/v1/accounts/{accountId}/external-identities/telegram": {
+      "post": {
+        "operationId": "external_identity.link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "code": {
+                    "maxLength": 2048,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "state": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "state",
+                  "code"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "linked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "linked"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_67613374d8814c06"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_035f2ea2f990a3f5"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-account-authority": "self",
+        "x-action": "account:update",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 4096,
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
+    "/v1/accounts/{accountId}/external-identities/{linkId}": {
+      "delete": {
+        "operationId": "external_identity.unlink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "linked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "linked"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_67613374d8814c06"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_035f2ea2f990a3f5"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-account-authority": "self",
+        "x-action": "account:update",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 4096,
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
+    "/v1/accounts/{accountId}/external-identities/{linkId}/contributions": {
+      "get": {
+        "operationId": "external_contribution.list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "postId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "revisionId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "threadId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "postId",
+                          "threadId",
+                          "revisionId",
+                          "title",
+                          "text",
+                          "createdAt"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 5,
+                      "type": "array"
+                    },
+                    "next": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_2824cbe3e61e73ee"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-account-authority": "self",
+        "x-action": "account:read",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "public",
+        "x-private-response": true
+      }
+    },
+    "/v1/accounts/{accountId}/external-identities/{linkId}/contributions/{postId}/claim": {
+      "post": {
+        "operationId": "external_contribution.claim",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "linkId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "postId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "revisionId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "threadId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "threadId",
+                  "revisionId"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "postId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "threadId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "postId",
+                    "threadId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_2824cbe3e61e73ee"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-account-authority": "self",
+        "x-action": "account:update",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 1024,
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
       }
     },
     "/v1/accounts/{accountId}/gamebooks": {
@@ -66143,6 +67772,220 @@
         }
       }
     },
+    "/v1/accounts/{accountId}/pen-names": {
+      "post": {
+        "operationId": "account.create_pen_name",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "name": {
+                    "maxLength": 80,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "claim": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "accountId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "label": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "origin": {
+                          "enum": [
+                            "created",
+                            "reviewed"
+                          ],
+                          "type": "string"
+                        },
+                        "relationship": {
+                          "enum": [
+                            "pen_name",
+                            "representative"
+                          ],
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "usable": {
+                          "type": "boolean"
+                        },
+                        "viewerActions": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "action": {
+                                "type": "string"
+                              },
+                              "operations": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "minItems": 1,
+                                "type": "array",
+                                "uniqueItems": true
+                              }
+                            },
+                            "required": [
+                              "action",
+                              "operations"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
+                        "visibility": {
+                          "enum": [
+                            "private",
+                            "public"
+                          ],
+                          "type": "string"
+                        },
+                        "visibilityRevision": {
+                          "pattern": "^[1-9][0-9]{0,18}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "accountId",
+                        "subjectId",
+                        "relationship",
+                        "origin",
+                        "id",
+                        "label",
+                        "visibility",
+                        "visibilityRevision",
+                        "usable",
+                        "createdAt",
+                        "viewerActions"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "claim"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 201",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_67613374d8814c06"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "410": {
+            "$ref": "#/components/responses/Problem410_4a4ddda862262ec9"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_035f2ea2f990a3f5"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-account-authority": "self",
+        "x-action": "account:update",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 4096,
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
     "/v1/accounts/{accountId}/posts": {
       "get": {
         "operationId": "author_posts.list",
@@ -79748,6 +81591,14 @@
                             "null"
                           ]
                         },
+                        "relationship": {
+                          "enum": [
+                            "self",
+                            "pen_name",
+                            "representative"
+                          ],
+                          "type": "string"
+                        },
                         "requestedBy": {
                           "format": "uuid",
                           "type": [
@@ -79773,6 +81624,13 @@
                         },
                         "updatedAt": {
                           "type": "string"
+                        },
+                        "visibility": {
+                          "enum": [
+                            "private",
+                            "public"
+                          ],
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -79781,6 +81639,8 @@
                         "accountKind",
                         "requestedBy",
                         "catalogueSubjectId",
+                        "relationship",
+                        "visibility",
                         "statement",
                         "links",
                         "state",
@@ -80792,6 +82652,14 @@
                     "maxItems": 5,
                     "type": "array"
                   },
+                  "relationship": {
+                    "enum": [
+                      "self",
+                      "pen_name",
+                      "representative"
+                    ],
+                    "type": "string"
+                  },
                   "statement": {
                     "maxLength": 2000,
                     "minLength": 1,
@@ -80799,6 +82667,13 @@
                   },
                   "subject": {
                     "format": "uuid",
+                    "type": "string"
+                  },
+                  "visibility": {
+                    "enum": [
+                      "private",
+                      "public"
+                    ],
                     "type": "string"
                   }
                 },
@@ -80912,6 +82787,14 @@
                             "null"
                           ]
                         },
+                        "relationship": {
+                          "enum": [
+                            "self",
+                            "pen_name",
+                            "representative"
+                          ],
+                          "type": "string"
+                        },
                         "requestedBy": {
                           "format": "uuid",
                           "type": [
@@ -80937,6 +82820,13 @@
                         },
                         "updatedAt": {
                           "type": "string"
+                        },
+                        "visibility": {
+                          "enum": [
+                            "private",
+                            "public"
+                          ],
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -80945,6 +82835,8 @@
                         "accountKind",
                         "requestedBy",
                         "catalogueSubjectId",
+                        "relationship",
+                        "visibility",
                         "statement",
                         "links",
                         "state",
@@ -82001,8 +83893,15 @@
             "application/json": {
               "schema": {
                 "additionalProperties": false,
-                "properties": {},
-                "required": [],
+                "properties": {
+                  "requestId": {
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "requestId"
+                ],
                 "type": "object"
               }
             }
@@ -82108,6 +84007,14 @@
                             "null"
                           ]
                         },
+                        "relationship": {
+                          "enum": [
+                            "self",
+                            "pen_name",
+                            "representative"
+                          ],
+                          "type": "string"
+                        },
                         "requestedBy": {
                           "format": "uuid",
                           "type": [
@@ -82133,6 +84040,13 @@
                         },
                         "updatedAt": {
                           "type": "string"
+                        },
+                        "visibility": {
+                          "enum": [
+                            "private",
+                            "public"
+                          ],
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -82141,6 +84055,8 @@
                         "accountKind",
                         "requestedBy",
                         "catalogueSubjectId",
+                        "relationship",
+                        "visibility",
                         "statement",
                         "links",
                         "state",
@@ -99128,7 +101044,7 @@
                                                         },
                                                         "labels": {
                                                           "patternProperties": {
-                                                            "^.*$": {
+                                                            "^[\\s\\S]*$": {
                                                               "type": "string"
                                                             }
                                                           },
@@ -99777,7 +101693,7 @@
                                                             },
                                                             "labels": {
                                                               "patternProperties": {
-                                                                "^.*$": {
+                                                                "^[\\s\\S]*$": {
                                                                   "type": "string"
                                                                 }
                                                               },
@@ -103744,7 +105660,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -104303,7 +106219,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -105916,7 +107832,7 @@
                                       },
                                       "labels": {
                                         "patternProperties": {
-                                          "^.*$": {
+                                          "^[\\s\\S]*$": {
                                             "type": "string"
                                           }
                                         },
@@ -107542,7 +109458,7 @@
                                         },
                                         "labels": {
                                           "patternProperties": {
-                                            "^.*$": {
+                                            "^[\\s\\S]*$": {
                                               "type": "string"
                                             }
                                           },
@@ -120022,7 +121938,7 @@
                                                 },
                                                 "labels": {
                                                   "patternProperties": {
-                                                    "^.*$": {
+                                                    "^[\\s\\S]*$": {
                                                       "type": "string"
                                                     }
                                                   },
@@ -120169,7 +122085,7 @@
                                                 },
                                                 "labels": {
                                                   "patternProperties": {
-                                                    "^.*$": {
+                                                    "^[\\s\\S]*$": {
                                                       "type": "string"
                                                     }
                                                   },
@@ -123226,7 +125142,7 @@
                                                     },
                                                     "labels": {
                                                       "patternProperties": {
-                                                        "^.*$": {
+                                                        "^[\\s\\S]*$": {
                                                           "type": "string"
                                                         }
                                                       },
@@ -123373,7 +125289,7 @@
                                                     },
                                                     "labels": {
                                                       "patternProperties": {
-                                                        "^.*$": {
+                                                        "^[\\s\\S]*$": {
                                                           "type": "string"
                                                         }
                                                       },
@@ -124867,7 +126783,7 @@
                                                   },
                                                   "labels": {
                                                     "patternProperties": {
-                                                      "^.*$": {
+                                                      "^[\\s\\S]*$": {
                                                         "type": "string"
                                                       }
                                                     },
@@ -125014,7 +126930,7 @@
                                                   },
                                                   "labels": {
                                                     "patternProperties": {
-                                                      "^.*$": {
+                                                      "^[\\s\\S]*$": {
                                                         "type": "string"
                                                       }
                                                     },
@@ -159471,6 +161387,24 @@
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"
                         },
+                        "byline": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "label": {
+                              "maxLength": 512,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "subjectId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "label"
+                          ],
+                          "type": "object"
+                        },
                         "canonicalBytes": {
                           "maxLength": 2796204,
                           "type": "string"
@@ -159839,6 +161773,24 @@
                         "authorId": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"
+                        },
+                        "byline": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "label": {
+                              "maxLength": 512,
+                              "minLength": 1,
+                              "type": "string"
+                            },
+                            "subjectId": {
+                              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "label"
+                          ],
+                          "type": "object"
                         },
                         "canonicalBytes": {
                           "maxLength": 2796204,
@@ -161641,6 +163593,24 @@
                           "$ref": "#/components/schemas/blocks_Document"
                         }
                       ]
+                    },
+                    "byline": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "label": {
+                          "maxLength": 512,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "label"
+                      ],
+                      "type": "object"
                     },
                     "catalogueId": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
@@ -196998,7 +198968,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -197420,7 +199390,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -211108,6 +213078,26 @@
                                       "minLength": 36,
                                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                       "type": "string"
+                                    },
+                                    "byline": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "label": {
+                                          "maxLength": 512,
+                                          "minLength": 1,
+                                          "type": "string"
+                                        },
+                                        "subjectId": {
+                                          "maxLength": 36,
+                                          "minLength": 36,
+                                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "label"
+                                      ],
+                                      "type": "object"
                                     },
                                     "canonicalBytes": {
                                       "type": "string"
@@ -245273,7 +247263,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -264862,6 +266852,33 @@
                       }
                     ]
                   },
+                  "byline": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "claimId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "label": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "subjectId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "claimId",
+                      "subjectId",
+                      "label"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
                   "licence": {
                     "maxLength": 128,
                     "minLength": 1,
@@ -265622,6 +267639,11 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "accountLabel": {
+                      "maxLength": 512,
+                      "minLength": 1,
+                      "type": "string"
+                    },
                     "authorId": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": "string"
@@ -265634,6 +267656,33 @@
                         {
                           "$ref": "#/components/schemas/blocks_Document"
                         }
+                      ]
+                    },
+                    "byline": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "claimId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        },
+                        "label": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "subjectId": {
+                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "claimId",
+                        "subjectId",
+                        "label"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
                       ]
                     },
                     "catalogueId": {
@@ -265823,6 +267872,33 @@
                       {
                         "$ref": "#/components/schemas/blocks_Document"
                       }
+                    ]
+                  },
+                  "byline": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "claimId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "label": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "subjectId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "claimId",
+                      "subjectId",
+                      "label"
+                    ],
+                    "type": [
+                      "object",
+                      "null"
                     ]
                   },
                   "licence": {
@@ -309495,267 +311571,7 @@
             "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
           },
           "403": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "anyOf": [
-                    {
-                      "anyOf": [
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "code": {
-                              "const": "forbidden",
-                              "type": "string"
-                            },
-                            "detail": {
-                              "maxLength": 512,
-                              "type": "string"
-                            },
-                            "effect_status": {
-                              "enum": [
-                                "not_applicable",
-                                "not_applied",
-                                "applied"
-                              ],
-                              "type": "string"
-                            },
-                            "errors": {
-                              "items": {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "code": {
-                                    "enum": [
-                                      "required",
-                                      "unknown_field",
-                                      "invalid_type",
-                                      "invalid_format",
-                                      "out_of_range",
-                                      "unsupported"
-                                    ],
-                                    "type": "string"
-                                  },
-                                  "pointer": {
-                                    "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "pointer",
-                                  "code"
-                                ],
-                                "type": "object"
-                              },
-                              "maxItems": 16,
-                              "type": "array"
-                            },
-                            "request_id": {
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "retryable": {
-                              "const": false,
-                              "type": "boolean"
-                            },
-                            "status": {
-                              "const": 403,
-                              "type": "number"
-                            },
-                            "title": {
-                              "const": "Forbidden",
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "https://rezics.com/problems/forbidden",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "title",
-                            "status",
-                            "code",
-                            "retryable",
-                            "effect_status",
-                            "request_id"
-                          ],
-                          "type": "object"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "code": {
-                              "const": "account_suspended",
-                              "type": "string"
-                            },
-                            "detail": {
-                              "maxLength": 512,
-                              "type": "string"
-                            },
-                            "effect_status": {
-                              "enum": [
-                                "not_applicable",
-                                "not_applied",
-                                "applied"
-                              ],
-                              "type": "string"
-                            },
-                            "errors": {
-                              "items": {
-                                "additionalProperties": false,
-                                "properties": {
-                                  "code": {
-                                    "enum": [
-                                      "required",
-                                      "unknown_field",
-                                      "invalid_type",
-                                      "invalid_format",
-                                      "out_of_range",
-                                      "unsupported"
-                                    ],
-                                    "type": "string"
-                                  },
-                                  "pointer": {
-                                    "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
-                                    "type": "string"
-                                  }
-                                },
-                                "required": [
-                                  "pointer",
-                                  "code"
-                                ],
-                                "type": "object"
-                              },
-                              "maxItems": 16,
-                              "type": "array"
-                            },
-                            "request_id": {
-                              "minLength": 1,
-                              "type": "string"
-                            },
-                            "retryable": {
-                              "const": false,
-                              "type": "boolean"
-                            },
-                            "status": {
-                              "const": 403,
-                              "type": "number"
-                            },
-                            "title": {
-                              "const": "Account Suspended",
-                              "type": "string"
-                            },
-                            "type": {
-                              "const": "https://rezics.com/problems/account_suspended",
-                              "type": "string"
-                            }
-                          },
-                          "required": [
-                            "type",
-                            "title",
-                            "status",
-                            "code",
-                            "retryable",
-                            "effect_status",
-                            "request_id"
-                          ],
-                          "type": "object"
-                        }
-                      ]
-                    },
-                    {
-                      "additionalProperties": false,
-                      "properties": {
-                        "code": {
-                          "const": "platform_closed",
-                          "type": "string"
-                        },
-                        "detail": {
-                          "maxLength": 512,
-                          "type": "string"
-                        },
-                        "effect_status": {
-                          "enum": [
-                            "not_applicable",
-                            "not_applied",
-                            "applied"
-                          ],
-                          "type": "string"
-                        },
-                        "errors": {
-                          "items": {
-                            "additionalProperties": false,
-                            "properties": {
-                              "code": {
-                                "enum": [
-                                  "required",
-                                  "unknown_field",
-                                  "invalid_type",
-                                  "invalid_format",
-                                  "out_of_range",
-                                  "unsupported"
-                                ],
-                                "type": "string"
-                              },
-                              "pointer": {
-                                "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "pointer",
-                              "code"
-                            ],
-                            "type": "object"
-                          },
-                          "maxItems": 16,
-                          "type": "array"
-                        },
-                        "request_id": {
-                          "minLength": 1,
-                          "type": "string"
-                        },
-                        "retryable": {
-                          "const": false,
-                          "type": "boolean"
-                        },
-                        "status": {
-                          "const": 403,
-                          "type": "number"
-                        },
-                        "title": {
-                          "const": "Platform Closed",
-                          "type": "string"
-                        },
-                        "type": {
-                          "const": "https://rezics.com/problems/platform_closed",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "type",
-                        "title",
-                        "status",
-                        "code",
-                        "retryable",
-                        "effect_status",
-                        "request_id"
-                      ],
-                      "type": "object"
-                    }
-                  ]
-                }
-              }
-            },
-            "description": "Forbidden; Account suspended; Platform closed",
-            "headers": {
-              "WWW-Authenticate": {
-                "description": "Authentication challenge when credentials are absent, invalid or insufficient.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
+            "$ref": "#/components/responses/Problem403_6a4a2ad15ce61a4b"
           },
           "409": {
             "$ref": "#/components/responses/Problem409_fb06f63a76570c37"
@@ -309854,6 +311670,15 @@
             "name": "subjectId",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "presentation",
+            "required": false,
+            "schema": {
+              "const": "FULL",
               "type": "string"
             }
           },
@@ -310120,6 +311945,126 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "presentation": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "dimension": {
+                                "type": "string"
+                              },
+                              "meaning": {
+                                "enum": [
+                                  "known",
+                                  "unknown",
+                                  "unavailable"
+                                ],
+                                "type": "string"
+                              },
+                              "recording": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "inputRules": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "max": {
+                                            "type": "string"
+                                          },
+                                          "min": {
+                                            "type": "string"
+                                          },
+                                          "step": {
+                                            "type": "string"
+                                          },
+                                          "total": {
+                                            "enum": [
+                                              "optional",
+                                              "required",
+                                              "forbidden"
+                                            ],
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "step",
+                                          "total"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "state": {
+                                        "const": "supported",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "state",
+                                      "inputRules"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "state": {
+                                        "enum": [
+                                          "unsupported",
+                                          "unavailable"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "structure": {
+                                "const": "unverified",
+                                "type": "string"
+                              },
+                              "unitCountForms": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "few": {
+                                    "type": "string"
+                                  },
+                                  "many": {
+                                    "type": "string"
+                                  },
+                                  "one": {
+                                    "type": "string"
+                                  },
+                                  "other": {
+                                    "type": "string"
+                                  },
+                                  "two": {
+                                    "type": "string"
+                                  },
+                                  "zero": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "other"
+                                ],
+                                "type": "object"
+                              },
+                              "unitLabel": {
+                                "type": "string"
+                              },
+                              "unitLabelLanguage": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "meaning",
+                              "structure",
+                              "recording"
+                            ],
+                            "type": "object"
                           },
                           "revision": {
                             "maximum": 2147483646,
@@ -315514,6 +317459,155 @@
           "family": "write",
           "units": 1
         }
+      }
+    },
+    "/v1/public-agent-claims": {
+      "get": {
+        "operationId": "agent_claim.list_public",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "~elyTyp": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "accountId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "claims": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "label": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "origin": {
+                            "enum": [
+                              "created",
+                              "reviewed"
+                            ],
+                            "type": "string"
+                          },
+                          "relationship": {
+                            "enum": [
+                              "pen_name",
+                              "representative"
+                            ],
+                            "type": "string"
+                          },
+                          "subjectId": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "subjectId",
+                          "relationship",
+                          "origin",
+                          "label"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 50,
+                      "type": "array"
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "claims",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_67613374d8814c06"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "x-action": "account:read_public_identity",
+        "x-exposure": "public"
       }
     },
     "/v1/publicFavoriteRecords": {
@@ -327029,8 +329123,117 @@
         ]
       }
     },
+    "/v1/realmAddresses/{address}/preview": {
+      "get": {
+        "operationId": "realm_address.preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "address": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "discoverability": {
+                      "enum": [
+                        "listed",
+                        "unlisted"
+                      ],
+                      "type": "string"
+                    },
+                    "joinPolicy": {
+                      "enum": [
+                        "open",
+                        "approval_required",
+                        "invite_only",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "publicDescription": {
+                      "maxLength": 1024,
+                      "type": "string"
+                    },
+                    "realmId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "public",
+                        "protected"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "realmId",
+                    "address",
+                    "title",
+                    "publicDescription",
+                    "visibility",
+                    "discoverability",
+                    "joinPolicy"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Read just the public introduction of a listed or unlisted Realm by address",
+        "x-action": "realm:read",
+        "x-exposure": "public",
+        "x-private-response": true
+      }
+    },
     "/v1/realms": {
       "post": {
+        "description": "Public defaults to listed and open. Protected defaults to hidden and invite_only. Listed or unlisted private introductions use the title, address and publicDescription only. Open joining requires public reading. Hidden requires protected reading and either invite_only or closed.",
         "operationId": "realm.create",
         "parameters": [
           {
@@ -327050,6 +329253,27 @@
                 "properties": {
                   "contextId": {
                     "format": "uuid",
+                    "type": "string"
+                  },
+                  "discoverability": {
+                    "enum": [
+                      "listed",
+                      "unlisted",
+                      "hidden"
+                    ],
+                    "type": "string"
+                  },
+                  "joinPolicy": {
+                    "enum": [
+                      "open",
+                      "approval_required",
+                      "invite_only",
+                      "closed"
+                    ],
+                    "type": "string"
+                  },
+                  "publicDescription": {
+                    "maxLength": 1024,
                     "type": "string"
                   },
                   "summary": {
@@ -327187,11 +329411,28 @@
                           "format": "uuid",
                           "type": "string"
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "headRevisionId": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "orphanedAt": {
@@ -327264,6 +329505,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -327355,6 +329600,9 @@
                         "address",
                         "state",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "contextId",
                         "ownershipState",
                         "orphanedAt",
@@ -327436,6 +329684,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Create a Realm with separate discovery, reading and admission settings",
         "x-action": "realm:create",
         "x-exposure": "public",
         "x-rate-limit": {
@@ -327450,7 +329699,7 @@
     },
     "/v1/realms/discovery": {
       "get": {
-        "description": "All lists discoverable Realms by native identity. Popular ranks public discussion volume in the previous 30 complete UTC days, and Trending ranks the previous complete UTC day. Examines at most min(limit,20) candidates; sparse and empty pages can have next. Deduplicate Realm IDs across pages.",
+        "description": "All includes listed private communities with only their public introductions. Popular ranks listed public discussion volume in the previous 30 complete UTC days, and Trending ranks the previous complete UTC day. Examines at most min(limit,20) candidates; sparse and empty pages can have next. Deduplicate Realm IDs across pages.",
         "operationId": "realms.discovery",
         "parameters": [
           {
@@ -327689,6 +329938,15 @@
                             "maxLength": 160,
                             "type": "string"
                           },
+                          "joinPolicy": {
+                            "enum": [
+                              "open",
+                              "approval_required",
+                              "invite_only",
+                              "closed"
+                            ],
+                            "type": "string"
+                          },
                           "name": {
                             "maxLength": 1024,
                             "minLength": 1,
@@ -327697,6 +329955,13 @@
                           "realmId": {
                             "format": "uuid",
                             "type": "string"
+                          },
+                          "visibility": {
+                            "enum": [
+                              "public",
+                              "protected"
+                            ],
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -327704,6 +329969,8 @@
                           "address",
                           "name",
                           "description",
+                          "visibility",
+                          "joinPolicy",
                           "avatar"
                         ],
                         "type": "object"
@@ -327816,11 +330083,28 @@
                           "format": "uuid",
                           "type": "string"
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "headRevisionId": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "orphanedAt": {
@@ -327893,6 +330177,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -327984,6 +330272,9 @@
                         "address",
                         "state",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "contextId",
                         "ownershipState",
                         "orphanedAt",
@@ -328048,6 +330339,7 @@
         ]
       },
       "patch": {
+        "description": "Switching to public can expose previously private discussions. Send both discoverability and joinPolicy when changing visibility to override its creation defaults. Other edits retain omitted settings. A policy change expires pending applications and invitations. Membership, grants and follows are independent.",
         "operationId": "realm.update",
         "parameters": [
           {
@@ -328093,6 +330385,23 @@
                   },
                   "contextId": {
                     "format": "uuid",
+                    "type": "string"
+                  },
+                  "discoverability": {
+                    "enum": [
+                      "listed",
+                      "unlisted",
+                      "hidden"
+                    ],
+                    "type": "string"
+                  },
+                  "joinPolicy": {
+                    "enum": [
+                      "open",
+                      "approval_required",
+                      "invite_only",
+                      "closed"
+                    ],
                     "type": "string"
                   },
                   "presentation": {
@@ -328144,6 +330453,10 @@
                       "rules"
                     ],
                     "type": "object"
+                  },
+                  "publicDescription": {
+                    "maxLength": 1024,
+                    "type": "string"
                   },
                   "readingSchedule": {
                     "items": {
@@ -328340,11 +330653,28 @@
                           "format": "uuid",
                           "type": "string"
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "headRevisionId": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "orphanedAt": {
@@ -328417,6 +330747,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -328508,6 +330842,9 @@
                         "address",
                         "state",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "contextId",
                         "ownershipState",
                         "orphanedAt",
@@ -328755,6 +331092,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Change the current Realm revision and access policy",
         "x-action": "realm:manage",
         "x-exposure": "public",
         "x-rate-limit": {
@@ -328868,11 +331206,28 @@
                           "format": "uuid",
                           "type": "string"
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "headRevisionId": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "orphanedAt": {
@@ -328945,6 +331300,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -329036,6 +331395,9 @@
                         "address",
                         "state",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "contextId",
                         "ownershipState",
                         "orphanedAt",
@@ -329117,6 +331479,680 @@
         ],
         "x-action": "realm:manage",
         "x-exposure": "public",
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        },
+        "x-resource-types": [
+          "community.realm"
+        ]
+      }
+    },
+    "/v1/realms/{realmId}/admissions": {
+      "get": {
+        "description": "Managers with current read access can inspect up to 20 entries per page. Follow next even on a short or empty page. Restart from the first page after an access policy change.",
+        "operationId": "realm.admissions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "identity": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "displayName": {
+                                "maxLength": 4096,
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "handle": {
+                                "maxLength": 64,
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "handle",
+                              "displayName"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "kind": {
+                            "enum": [
+                              "request",
+                              "invitation"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "maxLength": 500,
+                            "type": "string"
+                          },
+                          "state": {
+                            "const": "pending",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "accountId",
+                          "kind",
+                          "state",
+                          "message",
+                          "createdAt",
+                          "expiresAt",
+                          "identity"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 20,
+                      "type": "array"
+                    },
+                    "joinPolicy": {
+                      "enum": [
+                        "open",
+                        "approval_required",
+                        "invite_only",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "next": {
+                      "maxLength": 4096,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "realmId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "realmId",
+                    "title",
+                    "joinPolicy",
+                    "items",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_2824cbe3e61e73ee"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_4a732541d9827e6d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Review pending requests and invitations",
+        "x-action": "realm:manage",
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-resource-types": [
+          "community.realm"
+        ]
+      },
+      "post": {
+        "description": "Use the exact account and entry ID for decisions. An invitation lasts seven days and requires the recipient to accept it. Approval starts membership processing. A decision receipt does not confirm membership.",
+        "operationId": "realm.manage_admission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "action": {
+                        "const": "invite",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "accountId"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "action": {
+                        "enum": [
+                          "approve",
+                          "reject",
+                          "revoke"
+                        ],
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "id",
+                      "accountId"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "state": {
+                      "enum": [
+                        "pending",
+                        "approved",
+                        "accepted",
+                        "withdrawn",
+                        "rejected",
+                        "declined",
+                        "revoked",
+                        "expired"
+                      ],
+                      "type": "string"
+                    },
+                    "workflowId": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "workflowId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_2824cbe3e61e73ee"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Approve or reject a request, issue or revoke an invitation",
+        "x-action": "realm:manage",
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        },
+        "x-resource-types": [
+          "community.realm"
+        ]
+      }
+    },
+    "/v1/realms/{realmId}/admissions/me": {
+      "get": {
+        "description": "Use the receiving account. A live invitation can reveal the name of a hidden Realm to that account only. Check member and settlement separately from the decision.",
+        "operationId": "realm.own_admission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "entry": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "accountId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "expiresAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "request",
+                            "invitation"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "maxLength": 500,
+                          "type": "string"
+                        },
+                        "state": {
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "accepted",
+                            "withdrawn",
+                            "rejected",
+                            "declined",
+                            "revoked",
+                            "expired"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "accountId",
+                        "kind",
+                        "state",
+                        "message",
+                        "createdAt",
+                        "expiresAt"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "joinPolicy": {
+                      "enum": [
+                        "open",
+                        "approval_required",
+                        "invite_only",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "member": {
+                      "type": "boolean"
+                    },
+                    "realmId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "settlement": {
+                      "enum": [
+                        "none",
+                        "processing",
+                        "joined",
+                        "ended",
+                        "failed"
+                      ],
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "realmId",
+                    "title",
+                    "joinPolicy",
+                    "member",
+                    "settlement",
+                    "entry"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_2824cbe3e61e73ee"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Check your request, invitation and membership",
+        "x-action": "realm:join",
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-resource-types": [
+          "community.realm"
+        ]
+      },
+      "post": {
+        "description": "Requests last 30 days. Supply the current entry ID to withdraw, accept or decline. A successful acceptance records your decision. Check your membership before opening private content.",
+        "operationId": "realm.respond_admission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "const": "request",
+                        "type": "string"
+                      },
+                      "message": {
+                        "maxLength": 500,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "withdraw",
+                          "accept",
+                          "decline"
+                        ],
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "state": {
+                      "enum": [
+                        "pending",
+                        "approved",
+                        "accepted",
+                        "withdrawn",
+                        "rejected",
+                        "declined",
+                        "revoked",
+                        "expired"
+                      ],
+                      "type": "string"
+                    },
+                    "workflowId": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "workflowId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_2824cbe3e61e73ee"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Apply, withdraw a request or respond to your invitation",
+        "x-action": "realm:join",
+        "x-exposure": "public",
+        "x-private-response": true,
         "x-rate-limit": {
           "family": "write",
           "units": 1
@@ -337439,11 +340475,28 @@
                           "format": "uuid",
                           "type": "string"
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "headRevisionId": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "orphanedAt": {
@@ -337516,6 +340569,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -337607,6 +340664,9 @@
                         "address",
                         "state",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "contextId",
                         "ownershipState",
                         "orphanedAt",
@@ -342385,6 +345445,114 @@
         "x-resource-types": [
           "community.realm"
         ]
+      }
+    },
+    "/v1/realms/{realmId}/preview": {
+      "get": {
+        "operationId": "realm.preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "address": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "discoverability": {
+                      "enum": [
+                        "listed",
+                        "unlisted"
+                      ],
+                      "type": "string"
+                    },
+                    "joinPolicy": {
+                      "enum": [
+                        "open",
+                        "approval_required",
+                        "invite_only",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "publicDescription": {
+                      "maxLength": 1024,
+                      "type": "string"
+                    },
+                    "realmId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "public",
+                        "protected"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "realmId",
+                    "address",
+                    "title",
+                    "publicDescription",
+                    "visibility",
+                    "discoverability",
+                    "joinPolicy"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Read just the public introduction of a listed or unlisted Realm by ID",
+        "x-action": "realm:read",
+        "x-exposure": "public",
+        "x-private-response": true
       }
     },
     "/v1/realms/{realmId}/publicDiscussionClassifications": {
@@ -351149,11 +354317,28 @@
                             "null"
                           ]
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "head": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "ownershipState": {
@@ -351212,6 +354397,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -351341,6 +354530,9 @@
                         "summary",
                         "contextId",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "state",
                         "ownershipState",
                         "governanceReadOnly",
@@ -401114,7 +404306,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -407918,10 +411110,28 @@
                                                   "name"
                                                 ],
                                                 "type": "object"
+                                              },
+                                              "joinPolicy": {
+                                                "enum": [
+                                                  "open",
+                                                  "approval_required",
+                                                  "invite_only",
+                                                  "closed"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "visibility": {
+                                                "enum": [
+                                                  "public",
+                                                  "protected"
+                                                ],
+                                                "type": "string"
                                               }
                                             },
                                             "required": [
                                               "identity",
+                                              "visibility",
+                                              "joinPolicy",
                                               "avatar"
                                             ],
                                             "type": "object"
@@ -408424,13 +411634,21 @@
                                     ]
                                   },
                                   "entry": {
-                                    "enum": [
-                                      "allowed",
-                                      "disabled",
-                                      "unavailable",
-                                      "sign-in"
-                                    ],
-                                    "type": "string"
+                                    "anyOf": [
+                                      {
+                                        "enum": [
+                                          "allowed",
+                                          "disabled",
+                                          "unavailable",
+                                          "sign-in"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "preview",
+                                        "type": "string"
+                                      }
+                                    ]
                                   },
                                   "follow": {
                                     "anyOf": [
@@ -409208,7 +412426,7 @@
                                                       },
                                                       "labels": {
                                                         "patternProperties": {
-                                                          "^.*$": {
+                                                          "^[\\s\\S]*$": {
                                                             "type": "string"
                                                           }
                                                         },
@@ -409980,7 +413198,7 @@
                                                     },
                                                     "labels": {
                                                       "patternProperties": {
-                                                        "^.*$": {
+                                                        "^[\\s\\S]*$": {
                                                           "type": "string"
                                                         }
                                                       },
@@ -410769,7 +413987,7 @@
                                                     },
                                                     "labels": {
                                                       "patternProperties": {
-                                                        "^.*$": {
+                                                        "^[\\s\\S]*$": {
                                                           "type": "string"
                                                         }
                                                       },
@@ -411591,7 +414809,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -415501,6 +418719,24 @@
                     "required": [
                       "policyRevision",
                       "choices"
+                    ],
+                    "type": "object"
+                  },
+                  "externalContribution": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "provider": {
+                        "const": "telegram",
+                        "type": "string"
+                      },
+                      "userId": {
+                        "pattern": "^[1-9][0-9]{0,15}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "provider",
+                      "userId"
                     ],
                     "type": "object"
                   },
@@ -422932,6 +426168,24 @@
                         "$ref": "#/components/schemas/blocks_Document"
                       }
                     ]
+                  },
+                  "externalContribution": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "provider": {
+                        "const": "telegram",
+                        "type": "string"
+                      },
+                      "userId": {
+                        "pattern": "^[1-9][0-9]{0,15}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "provider",
+                      "userId"
+                    ],
+                    "type": "object"
                   },
                   "fic": {
                     "additionalProperties": false,
@@ -431236,6 +434490,14 @@
                               "null"
                             ]
                           },
+                          "relationship": {
+                            "enum": [
+                              "self",
+                              "pen_name",
+                              "representative"
+                            ],
+                            "type": "string"
+                          },
                           "requestedBy": {
                             "format": "uuid",
                             "type": [
@@ -431261,6 +434523,13 @@
                           },
                           "updatedAt": {
                             "type": "string"
+                          },
+                          "visibility": {
+                            "enum": [
+                              "private",
+                              "public"
+                            ],
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -431269,6 +434538,8 @@
                           "accountKind",
                           "requestedBy",
                           "catalogueSubjectId",
+                          "relationship",
+                          "visibility",
                           "statement",
                           "links",
                           "state",
@@ -431320,6 +434591,200 @@
         ],
         "x-action": "account:verify_agent",
         "x-exposure": "gate:agent_verification"
+      }
+    },
+    "/v1/verification-requests/agent-claims": {
+      "get": {
+        "operationId": "verification_request.list_agent_claims",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 50,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "~elyTyp": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "claims": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "label": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "origin": {
+                            "enum": [
+                              "created",
+                              "reviewed"
+                            ],
+                            "type": "string"
+                          },
+                          "relationship": {
+                            "enum": [
+                              "pen_name",
+                              "representative"
+                            ],
+                            "type": "string"
+                          },
+                          "subjectId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "usable": {
+                            "type": "boolean"
+                          },
+                          "viewerActions": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "action": {
+                                  "type": "string"
+                                },
+                                "operations": {
+                                  "items": {
+                                    "type": "string"
+                                  },
+                                  "minItems": 1,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                }
+                              },
+                              "required": [
+                                "action",
+                                "operations"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "visibility": {
+                            "enum": [
+                              "private",
+                              "public"
+                            ],
+                            "type": "string"
+                          },
+                          "visibilityRevision": {
+                            "pattern": "^[1-9][0-9]{0,18}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "accountId",
+                          "subjectId",
+                          "relationship",
+                          "origin",
+                          "id",
+                          "label",
+                          "visibility",
+                          "visibilityRevision",
+                          "usable",
+                          "createdAt",
+                          "viewerActions"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 50,
+                      "type": "array"
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "claims",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_6a4a2ad15ce61a4b"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "account:verify_agent",
+        "x-exposure": "gate:agent_verification",
+        "x-private-response": true
       }
     },
     "/v1/verification-requests/{requestId}:approve": {
@@ -431461,6 +434926,14 @@
                             "null"
                           ]
                         },
+                        "relationship": {
+                          "enum": [
+                            "self",
+                            "pen_name",
+                            "representative"
+                          ],
+                          "type": "string"
+                        },
                         "requestedBy": {
                           "format": "uuid",
                           "type": [
@@ -431486,6 +434959,13 @@
                         },
                         "updatedAt": {
                           "type": "string"
+                        },
+                        "visibility": {
+                          "enum": [
+                            "private",
+                            "public"
+                          ],
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -431494,6 +434974,8 @@
                         "accountKind",
                         "requestedBy",
                         "catalogueSubjectId",
+                        "relationship",
+                        "visibility",
                         "statement",
                         "links",
                         "state",
@@ -431703,6 +435185,14 @@
                             "null"
                           ]
                         },
+                        "relationship": {
+                          "enum": [
+                            "self",
+                            "pen_name",
+                            "representative"
+                          ],
+                          "type": "string"
+                        },
                         "requestedBy": {
                           "format": "uuid",
                           "type": [
@@ -431728,6 +435218,13 @@
                         },
                         "updatedAt": {
                           "type": "string"
+                        },
+                        "visibility": {
+                          "enum": [
+                            "private",
+                            "public"
+                          ],
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -431736,6 +435233,8 @@
                         "accountKind",
                         "requestedBy",
                         "catalogueSubjectId",
+                        "relationship",
+                        "visibility",
                         "statement",
                         "links",
                         "state",

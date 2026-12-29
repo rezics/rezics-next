@@ -338,7 +338,13 @@ export class ManuscriptEditorVisit {
         phase: 'editing',
         saved: result.value,
         copiedFrom: null,
-        working: { title, body, licence, subjectIds },
+        working: {
+          title,
+          body,
+          licence,
+          subjectIds,
+          ...(catalogueId === documentId ? { byline: result.value.byline ?? null } : {}),
+        },
         dirty: false,
         snapshot: 'ready',
         acknowledged: Boolean(this.receipt),
@@ -426,7 +432,13 @@ export class ManuscriptEditorVisit {
       const { title, body, licence, subjectIds } = version;
       this.update({
         phase: 'editing',
-        working: structuredClone({ title, body, licence, subjectIds }),
+        working: structuredClone({
+          title,
+          body,
+          licence,
+          subjectIds,
+          ...(catalogueId === documentId ? { byline: version.byline ?? null } : {}),
+        }),
         copiedFrom: version,
         dirty: true,
         acknowledged: false,
@@ -851,7 +863,7 @@ export class ManuscriptEditorVisit {
           titleFromRevisionId: published.revisionId,
           base,
           idempotencyKey,
-          body: structuredClone({ title, body, licence, subjectIds }),
+          body: structuredClone({ title, body, licence, subjectIds, byline: published.byline ?? null }),
         });
       }
       return this.send({

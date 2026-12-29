@@ -667,6 +667,8 @@ export function parseDiscoveryPage(value: unknown): DiscoveryPage | undefined {
     if (
       presentation &&
       (presentation.identity.id !== value.id ||
+        (presentation.visibility === 'protected' &&
+          (presentation.joinPolicy === 'open' || presentation.avatar.state !== 'none')) ||
         (presentation.avatar.state === 'available' && presentation.avatar.realmId !== value.id))
     )
       return;
@@ -687,9 +689,13 @@ export function parseDiscoveryPage(value: unknown): DiscoveryPage | undefined {
         (row.destination.kind === 'realm' &&
           (row.destination.realmId !== value.id || row.destination.address !== value.address)) ||
         (row.entry === 'allowed' && row.destination.kind === 'unavailable') ||
-        (result.realmEntries.reader === null
-          ? row.follow.state !== 'sign-in'
-          : row.follow.state === 'sign-in' || (row.follow.state === 'current' && row.follow.action === 'sign-in'))
+        (row.entry === 'preview') !== (value.presentation.visibility === 'protected') ||
+        (value.presentation.joinPolicy !== 'open' && (row.admission === 'allowed' || row.admission === 'sign-in')) ||
+        (row.entry === 'preview'
+          ? row.destination.kind !== 'realm' || row.admission !== 'unavailable' || row.follow.state !== 'unavailable'
+          : result.realmEntries.reader === null
+            ? row.follow.state !== 'sign-in'
+            : row.follow.state === 'sign-in' || (row.follow.state === 'current' && row.follow.action === 'sign-in'))
       )
         return;
     }

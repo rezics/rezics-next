@@ -916,6 +916,12 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
     const read = statementWork(catalog.session.read, pointInput, point(facts));
     const snapshot = sessionSnapshotWork(accountId);
     const partition = sessionPartitionWork(partitionOf(route));
+    const ownerGeneration = () =>
+      statementWork(
+        catalog.session.ownerGeneration,
+        size({ route, account_id: accountId }),
+        point(size({ generation: '-9223372036854775808' })),
+      );
     const parts: Bound[] = [snapshot, sessionBytesWork(size(original))];
     if (kind.endsWith('page')) {
       const payloadBytes = size({
@@ -955,24 +961,13 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
         );
         break;
       case 'owner-current':
-        parts.push(
-          partition,
-          statementWork(
-            catalog.session.ownerGeneration,
-            size({ route, account_id: accountId }),
-            point(size({ generation: '-9223372036854775808' })),
-          ),
-        );
+        parts.push(partition, ownerGeneration());
         break;
       case 'owner-page': {
         const limit = original.limit ?? 20;
         parts.push(
           partition,
-          statementWork(
-            catalog.session.ownerGeneration,
-            size({ route, account_id: accountId }),
-            point(size({ generation: '-9223372036854775808' })),
-          ),
+          ownerGeneration(),
           statementWork(
             catalog.session.ownerPage,
             size(original) +
@@ -1022,6 +1017,7 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
           });
         parts.push(partition);
         if (kind === 'subject-page') {
+          if (original.presentation === 'FULL') parts.push(ownerGeneration());
           if (original.checkHistory === 'VERSION')
             parts.push(historyWork(accountId), sessionBytesWork(size({ hasVersionHistory: false })));
           const ranges = next ? 2 : 1;
@@ -1046,7 +1042,8 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
                 rowBytes: facts,
               }),
             );
-          parts.push(sessionBytesWork(2 + limit * (responseSessionBytes + 1)));
+          const retained = original.presentation === 'FULL' ? pinBytes(releaseBytes) : 0;
+          parts.push(sessionBytesWork(2 + limit * (responseSessionBytes + retained + 1)));
         } else {
           const sql = kind === 'unit-page' ? catalog.session.unitPage : catalog.session.changePage;
           const width = kind === 'unit-page' ? unitBytes : changeBytes;

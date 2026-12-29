@@ -164,6 +164,10 @@ to its derivation and evidence.
 - [Bearer verification](docs/access.md) uses `AUTH_ISSUER`, `AUTH_AUDIENCE` and `AUTH_JWKS_URL`.
   Anonymous reads can start without them. The default worker requires all three at registration.
   `REZICS_LOCAL_STACK_NATIVE_ORIGIN` is a local Auth transport override.
+- Optional [Telegram identities and contribution claims](../bot/README.md#allow-claims-across-groups)
+  use the same complete provider settings and stable private reference key on every API replica.
+  The projection worker needs no Telegram credentials. Leave the group unset to disable new links
+  and enrollments. Existing owners can still unlink and manage their claimed posts.
 - The [worker](docs/worker.md) uses the shared database, route key, receipt ring, session ring
   and `KERNEL_RATING_COUNTER_SECRET`. Membership accepts a dedicated
   `KERNEL_WORKFLOW_REFERENCE_KEYS` ring when its session ring is absent. Search composition still

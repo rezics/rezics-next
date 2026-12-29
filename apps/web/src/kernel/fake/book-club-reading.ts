@@ -443,6 +443,8 @@ export const routes: FakeRoute[] = [
           address: club.address,
           name: club.title,
           description: clubDescription(club, language(request)),
+          visibility: 'public',
+          joinPolicy: 'open',
           avatar: null,
         })),
         next: null,

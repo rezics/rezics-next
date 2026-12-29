@@ -100,6 +100,26 @@ explicitly. If delivery is uncertain, retrying sends the original request under 
 To forget the reference, select **Remove from this browser** in Settings. Only the owner
 can revoke the grant.
 
+### Claim a Telegram post
+
+You can contribute before you have a REZICS account. In an enabled group, send
+`/contribute` to review what the bot will share. Use `/contribute public Title | Text`
+to start a discussion or reply to a marked card with `/contribute public Text`.
+The post is public immediately under the bot's name. REZICS keeps a private reference
+to the sending Telegram account. Ordinary chat and anonymous `/relay` posts are ineligible.
+
+1. Send `/claim` to the bot in private or open **External identities** in Settings.
+2. Sign in to the REZICS account that should own the posts or create one. Check the
+   account shown, choose **Link Telegram** and verify the original Telegram account.
+3. Review eligible posts from all participating groups. Open the exact post for context
+   before choosing **Claim post**. Recent posts may take a moment to appear. Only the
+   original published revision can be claimed. Refresh after a lost response.
+
+Each confirmed transfer is permanent. Your REZICS name becomes public on that post.
+Links, replies and dates stay in place. You can edit or delete your claimed post under the
+usual rules. **Unlink Telegram** stops new claims until you verify again and leaves the
+posts you claimed in your account. Linking alone gives the bot no publishing permission.
+
 ### Connect a Telegram bot
 
 Send `/connect` in a private chat with the bot. Open the link it returns, sign in to the

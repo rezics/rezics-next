@@ -154,9 +154,11 @@ The owned-app section links to `/developers` outside the deletion preflight.
 Each row shows the admitted public name or localized unnamed fallback and native enabled/disabled state.
 Duplicate or missing names include a distinct short reference. Local details show the exact copyable client
 identifier and all returned configured scope tokens with the existing permission
-presentation, including unknown-token wording. These capabilities and ownership are not consent to act as the
-viewer or a current native permission decision. Disabled does not assert consent removal, completed erasure or
-cancellation. An empty scope list describes only that returned row.
+presentation, including unknown-token wording. Open several rows to compare scopes. **Close details**
+returns focus to the row you closed. Clipboard feedback stays beside the copied identifier.
+These capabilities and ownership are not consent to act as the viewer or a current native permission decision.
+Disabled does not assert consent removal, completed erasure or cancellation. An empty scope list describes
+only that returned row.
 
 Each accepted page reports its returned row count and presence of a next cursor, never a total. Next, Previous,
 Reload current page and Retry this page each perform one bounded `loadInventory('clients', cursor, signal)` read

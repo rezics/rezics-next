@@ -94,7 +94,7 @@ export function createNativeAccessPorts(
         const row = (
           await tx.query<{ request_id: string }>(
             `SELECT request_id FROM access.agent_verification_request
-         WHERE route=0 AND account_id=$1 AND decision_receipt_id=$2`,
+         WHERE route=0 AND account_id=$1 AND decision_receipt_id=$2 AND relationship='self'`,
             [receipt.account, receipt.receipt],
           )
         ).rows[0];

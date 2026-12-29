@@ -1,5 +1,5 @@
 import type { PageRead } from '@rezics/composition';
-import { isRecord } from './shared';
+import { isRecord } from './reading-values';
 
 /** Public subject totals; upvote/downvote stay on scored posts and never render here. */
 export const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;

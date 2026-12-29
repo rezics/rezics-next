@@ -58,6 +58,9 @@ export function validateVerificationDraft(input: VerificationDraftFields): Verif
 export function matchesVerificationInput(request: AgentVerificationRequest, input: VerificationDraftFields): boolean {
   return (
     request.catalogueSubjectId === input.subject &&
+    request.relationship === (input.relationship ?? 'self') &&
+    request.visibility ===
+      (input.visibility ?? (input.relationship && input.relationship !== 'self' ? 'private' : 'public')) &&
     request.statement === input.statement &&
     request.links.length === input.links.length &&
     request.links.every(

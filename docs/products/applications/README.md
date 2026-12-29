@@ -25,7 +25,7 @@ Development targets below describe where to investigate a task.
 | [Connect](connect.md) | Clip passages, resume saved articles, compare exported chats and choose what to send. | This [Chrome extension](../../../apps/browser-extension/README.md) has its own installation and local records. |
 | [Scripts](scripts.md) | Review a user script, select matching sites, inspect changes and manage updates. | The [script manager](../../../apps/browser-scripts/README.md) is a separate local extension. |
 | [Vault](vault.md) | Keep credentials and passkeys, use autofill and recover on another device. | [Local custody](../../capabilities/vault.md) and [hosted beta admission](../../../services/platform/README.md) have separate requirements. |
-| [Telegram bot](../../../services/bot/README.md) | Read public discussions, watch replies or publish a reviewed message from a chat. | A writer must grant the [automated actor](../platform/automated-accounts.md) limited permission to publish. |
+| [Telegram bot](../../../services/bot/README.md) | Read public discussions, watch replies or publish a reviewed message from a chat. | Writers can [claim eligible posts later](../community/posts.md#claim-a-telegram-post). Publishing as a writer requires a separate grant. |
 
 [What happens to a shared browser’s reading settings when an account changes?](../../research/product-visits/accountreading.md)
 

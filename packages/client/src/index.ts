@@ -229,6 +229,15 @@ type AccountProfileRoute = Routes['accounts'][':accountId']['profile']['get'];
 export type AccountProfileResponse = AccountProfileRoute['response'][200];
 export type AccountProfile = AccountProfileResponse['profile'];
 export type AccountAvatar = NonNullable<AccountProfile['avatar']>;
+/** Preserve the public projection separately from the account's private management records. */
+export type AgentClaimPage = Routes['accounts'][':accountId']['agent-claims']['get']['response'][200];
+export type AgentClaim = AgentClaimPage['claims'][number];
+export type PublicAgentClaimPage = Routes['public-agent-claims']['get']['response'][200];
+export type PublicAgentClaim = PublicAgentClaimPage['claims'][number];
+type ExternalIdentities = Routes['accounts'][':accountId']['external-identities'];
+export type ExternalIdentityStatus = ExternalIdentities['get']['response'][200];
+export type ExternalContributionPage = ExternalIdentities[':linkId']['contributions']['get']['response'][200];
+export type ExternalContribution = ExternalContributionPage['items'][number];
 type ManagedAccountsRoute = Routes['me']['managedAccounts']['get'];
 export type ManagedAccountsPage = ManagedAccountsRoute['response'][200];
 export type ManagedAccountOrganization = ManagedAccountsPage['organizations']['items'][number];
@@ -344,6 +353,14 @@ export type SourceStatisticFigures = NonNullable<SourceStatistic['figures']>;
 export type FeedPage = Routes['feedItems']['get']['response'][200];
 export type FeedItem = FeedPage['feedItems'][number];
 export type FeedContentItem = Extract<FeedItem, { source: 'following'; key: { owner: 'content' } }>;
+
+type RealmRoutes = Routes['realms'][':realmId'];
+type RealmAdmissions = RealmRoutes['admissions'];
+export type RealmPreview = RealmRoutes['preview']['get']['response'][200];
+export type RealmOwnAdmission = RealmAdmissions['me']['get']['response'][200];
+export type RealmAdmissionPage = RealmAdmissions['get']['response'][200];
+export type RealmAdmissionCommand = RealmAdmissions['me']['post']['body'] | RealmAdmissions['post']['body'];
+export type RealmAdmissionReceipt = RealmAdmissions['post']['response'][200];
 
 type RealmHomeCall = ReturnType<ReturnType<KernelClient['realms']>['home']['get']>;
 export type RealmHomePage = NonNullable<Awaited<RealmHomeCall>['data']>;

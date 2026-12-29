@@ -56,13 +56,18 @@ On a book's arc page a disclosed Character row can also open a [chapter trail](.
 in that book. The trail searches the book for its own evidence. An arc appearance alone can leave
 that search empty. The return keeps the work membership, filtered window and appearance assertion.
 
-Characters opens only the appearances filtered to this work and this arc. Connection details opens the holder,
-direction, remaining qualifiers and grouped references separately. Each action closes the other panel. Close
-or Escape returns to the same Characters control. Each accepted replacement resets selection, disclosure and
-child state even for an equal response. Changing stream closes the child immediately. Existing correction and
+**Connection details** shows the holder, direction, remaining qualifiers and grouped references from
+the current page. Open several rows independently, including rows within the character list.
+Hiding a spoiler closes the details for that row.
+
+**Characters** opens one appearance window filtered to this work and this arc. Opening another work’s
+characters replaces the window and leaves the work details open. Close or Escape returns to the same
+Characters control. Each accepted replacement resets the affected page’s details, disclosure and child
+state even for an equal response. Changing stream closes the child immediately. Existing correction and
 classification owners retain edits, ballot state, unknown-command and review recovery.
 
-On a multipage list show all admitted rows before Next. Use local expansion only for a single page.
+On a multipage list show all admitted rows before Next. Only a single-page list can start with a
+five-row preview. Connection details remain available on every page.
 Previous rereads the last accepted address. Offer Start when it leads further back than Previous or when the
 first page is still catching up. Start clears the trail on success. Paging returns focus to the list heading
 unless the reader has moved on. Keep alternative relations after the paging controls.

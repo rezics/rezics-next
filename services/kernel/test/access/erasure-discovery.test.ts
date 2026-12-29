@@ -53,6 +53,23 @@ const discover = (accountId: string, store: string, role: string, page = 0) =>
 async function residue(table: string, role: string, id: string, routing: string) {
   const route = routing === 'owner' ? routeOf(id)! : routing === 'zero' ? 0 : 1;
   const nativeId = newId(route);
+  if (table === 'agent_claim') {
+    await insert(table, {
+      route: 0,
+      account_id: id,
+      subject_id: nativeId,
+      claim_id: newId(0),
+      origin: 'reviewed',
+      relationship: 'pen_name',
+      visibility: 'private',
+      transaction_id: newId(0),
+    });
+    return;
+  }
+  if (table === 'external_identity') {
+    await insert(table, { route: 0, account_id: id, provider: 'telegram', version: newId(0) });
+    return;
+  }
   if (table === 'opening_standing') {
     await insert(table, {
       route,
@@ -240,6 +257,8 @@ async function residue(table: string, role: string, id: string, routing: string)
       account_kind: 'actor',
       requested_by: newId(2),
       catalogue_subject_id: newId(0),
+      relationship: 'self',
+      visibility: 'public',
       statement: 'Private evidence',
       state: 'approved',
       decision_receipt_id: newId(0),
@@ -462,6 +481,8 @@ const inventory: Record<string, string> = {
   private_file_chunk: 'account_id',
   agent_page: 'account_id',
   agent_verification_request: 'account_id,requested_by,decided_by',
+  agent_claim: 'account_id',
+  external_identity: 'account_id',
   committed_continuation: 'account_id,prior_operator_account_id',
   credential_floor_receipt: 'account_id',
   erasure: 'account_id',

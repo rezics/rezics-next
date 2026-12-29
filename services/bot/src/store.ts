@@ -1,6 +1,15 @@
 import { messages } from './messages.ts';
 import { Database } from 'bun:sqlite';
-import { DAY, type Deployment, type Destination, type Room, type Schedule, type Source, type Target } from './model.ts';
+import {
+  ConfigurationError,
+  DAY,
+  type Deployment,
+  type Destination,
+  type Room,
+  type Schedule,
+  type Source,
+  type Target,
+} from './model.ts';
 
 type Param = string | number | null;
 export type Settings = { placeId: string; follow: number; merge: number; relay: number };
@@ -13,7 +22,7 @@ export type Binding = {
   actions: string;
 };
 export type Anchor = Target & { card: number };
-export type Mode = 'command' | 'topic' | 'card' | 'relay';
+export type Mode = 'command' | 'topic' | 'card' | 'relay' | 'contribute';
 export type Draft = Room & {
   user: number;
   mode: Mode;
@@ -58,6 +67,7 @@ export type Watch = Room & {
   deliveryFailures: number;
 };
 
+const publisherConstraint = "CHECK ((mode IN ('relay','contribute')) = (grantId IS NULL))";
 const schema = `
   PRAGMA locking_mode = EXCLUSIVE;
   PRAGMA journal_mode = WAL;
@@ -68,6 +78,9 @@ const schema = `
   CREATE TABLE IF NOT EXISTS limits (name TEXT PRIMARY KEY, until INTEGER NOT NULL, hits INTEGER NOT NULL);
   CREATE TABLE IF NOT EXISTS groups (
     chat INTEGER PRIMARY KEY, placeId TEXT NOT NULL, follow INTEGER DEFAULT 1, merge INTEGER DEFAULT 1, relay INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE TABLE IF NOT EXISTS contribution_groups(
+    chat INTEGER PRIMARY KEY REFERENCES groups(chat) ON DELETE CASCADE
   );
   CREATE TABLE IF NOT EXISTS pairing (
     user INTEGER PRIMARY KEY, topic INTEGER NOT NULL, nonce TEXT NOT NULL, key TEXT NOT NULL, expires INTEGER NOT NULL
@@ -94,7 +107,7 @@ const schema = `
     accountId TEXT NOT NULL, grantId TEXT, placeId TEXT NOT NULL,
     destination TEXT NOT NULL, text TEXT, body TEXT, first INTEGER, last INTEGER,
     firstDate INTEGER, lastDate INTEGER, created INTEGER, due INTEGER, failures INTEGER DEFAULT 0,
-    CHECK ((mode='relay') = (grantId IS NULL)),
+    ${publisherConstraint},
     FOREIGN KEY (grantId) REFERENCES bindings(grantId) ON DELETE CASCADE
   );
   CREATE INDEX IF NOT EXISTS due_jobs ON jobs (due);
@@ -130,6 +143,17 @@ export class Store {
 
   constructor(file: string, deployment: Deployment, kernel: string) {
     this.db = new Database(file, { create: true, strict: true });
+    // CREATE TABLE IF NOT EXISTS cannot change an installed queue's constraint.
+    // Refuse before modifying state, registering commands or consuming an update.
+    if (deployment.contributionChats?.size) {
+      const jobs = this.one<{ sql: string }>("SELECT sql FROM sqlite_schema WHERE type='table' AND name='jobs'");
+      if (jobs && !jobs.sql.includes(publisherConstraint)) {
+        this.db.close();
+        throw new ConfigurationError(
+          'This queue cannot accept contributions. Unset BOT_CONTRIBUTION_CHATS and restart with the existing store.',
+        );
+      }
+    }
     this.db.run(schema);
     const identity = JSON.stringify([deployment.profile.id, deployment.account, deployment.web, kernel]);
     if (this.get('deployment') && this.get('deployment') !== identity)
@@ -141,6 +165,11 @@ export class Store {
       this.set('mergeModel', model);
     }
     // Dropping the deployment allowlist also withdraws the group's consent.
+    this.run(
+      'DELETE FROM contribution_groups WHERE chat NOT IN (SELECT value FROM json_each(?))',
+      JSON.stringify([...(deployment.contributionChats ?? [])]),
+    );
+    this.run("DELETE FROM jobs WHERE mode='contribute' AND chat NOT IN (SELECT chat FROM contribution_groups)");
     this.run("DELETE FROM jobs WHERE mode='relay' AND chat<>?", deployment.relayChat ?? 0);
     this.run('UPDATE groups SET relay=0 WHERE relay=1 AND chat<>?', deployment.relayChat ?? 0);
   }
@@ -177,6 +206,13 @@ export class Store {
 
   settings(chat: number) {
     return this.one<Settings>('SELECT * FROM groups WHERE chat=?', chat);
+  }
+  contributions(chat: number) {
+    return !!this.one('SELECT 1 FROM contribution_groups WHERE chat=?', chat);
+  }
+  stopContributions(chat: number) {
+    this.run('DELETE FROM contribution_groups WHERE chat=?', chat);
+    this.run("DELETE FROM jobs WHERE chat=? AND mode='contribute'", chat);
   }
   binding(user: number) {
     return this.one<Binding>('SELECT * FROM bindings WHERE user=?', user);

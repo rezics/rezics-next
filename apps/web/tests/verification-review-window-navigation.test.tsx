@@ -115,6 +115,8 @@ test('review windows browse only admitted targets, retry exact failures, cap his
         reason: null,
         problem: null,
         updatedAt: '2025-01-01T00:00:00.000Z',
+        relationship: 'self' as const,
+        visibility: 'public' as const,
         catalogueSubjectId: '0192f3a0-6c1e-7b2a-9d4e-000000000002',
       },
       account: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000001', name, handle: null },

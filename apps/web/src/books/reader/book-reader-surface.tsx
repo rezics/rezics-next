@@ -1,4 +1,5 @@
 import type { DocumentExtensionOccurrence } from '@rezics/editor/reader';
+import { PublicByline } from './public-byline';
 import { ReadingLink } from './reading-link';
 import { languageName } from '../../subject/language';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
@@ -901,7 +902,9 @@ function BookReaderView({
           ) : null
         }
         identity={
-          page && !rootPage && (page.publicationTitle !== title || chapterLanguage || story) ? (
+          page &&
+          !rootPage &&
+          (page.publicationTitle !== title || chapterLanguage || story || (page.kind === 'chapter' && page.byline)) ? (
             <p
               className={cn(
                 'flex min-w-0 flex-wrap items-start gap-x-2 text-sm font-medium leading-relaxed',
@@ -913,6 +916,9 @@ function BookReaderView({
                 <BookOpen aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
               )}
               {page.publicationTitle !== title && <bdi>{page.publicationTitle}</bdi>}
+              {page.kind === 'chapter' && page.byline && (
+                <PublicByline byline={page.byline} locale={locale} offline={Boolean(offline)} />
+              )}
               {chapterLanguage && <bdi className="text-muted-foreground">{chapterLanguage}</bdi>}
               {story && (
                 <ReadingLink

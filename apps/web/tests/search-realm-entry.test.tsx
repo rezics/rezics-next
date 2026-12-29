@@ -33,6 +33,8 @@ function fixture(following = false): DiscoveryPage {
             summary: 'Current purpose',
             presentation: {
               identity: { kind: 'realm', id, name: 'Native identity' },
+              visibility: 'public',
+              joinPolicy: 'open',
               avatar: { state: 'unavailable' },
             },
           },
@@ -84,6 +86,42 @@ test('Search rejects a foreign Realm destination, action advice or avatar', () =
   };
   expect(parseDiscoveryPage(media)).toBeUndefined();
 });
+test('a private introduction keeps its named link and suppresses follow even when signed out', () => {
+  const page = fixture();
+  const hit = page.hits[0]!;
+  if (hit.summary.kind !== 'realm') throw new Error('Realm fixture');
+  const row = page.realmEntries!.rows[0]!;
+  page.realmEntries!.reader = null;
+  hit.summary.value.presentation!.visibility = 'protected';
+  hit.summary.value.presentation!.joinPolicy = 'approval_required';
+  row.entry = 'preview';
+  row.admission = 'unavailable';
+  row.follow = { state: 'unavailable' };
+  expect(parseDiscoveryPage(page)).toBeUndefined();
+  hit.summary.value.presentation!.avatar = { state: 'none' };
+  expect(parseDiscoveryPage(page)).toBeDefined();
+  const html = renderToStaticMarkup(
+    <DiscoveryResults
+      state={{ status: 'ready', page }}
+      locale="en"
+      restartHref={returnTo}
+      renderPersonal={() => <RealmEntryControls id={id} row={row} locale="en" returnTo={returnTo} signedOut />}
+    />,
+  );
+  expect(html).toContain('href="/en/realms/by-address/reading"');
+  expect(html).toContain('Private');
+  expect(html).toContain('Approval required');
+  expect(html).not.toContain('return_to=');
+  const { realmEntries: _reader, ...withoutAdvice } = page;
+  expect(
+    renderToStaticMarkup(
+      <DiscoveryResults state={{ status: 'ready', page: withoutAdvice }} locale="en" restartHref={returnTo} />,
+    ),
+  ).toContain('Private · Approval required');
+  row.follow = { state: 'sign-in' };
+  expect(parseDiscoveryPage(page)).toBeUndefined();
+});
+
 test('Search uses the current Realm identity, named entry and follow advice', () => {
   const page = fixture(),
     row = page.realmEntries!.rows[0]!;
@@ -113,12 +151,7 @@ test('Search uses the current Realm identity, named entry and follow advice', ()
   );
   expect(anonymous).toContain(encodeURIComponent(returnTo));
   const unavailable = renderToStaticMarkup(
-    <RealmEntryControls
-      id={id}
-      row={{ ...row, follow: { state: 'unavailable' } }}
-      locale="en"
-      returnTo={returnTo}
-    />,
+    <RealmEntryControls id={id} row={{ ...row, follow: { state: 'unavailable' } }} locale="en" returnTo={returnTo} />,
   );
   expect(unavailable).not.toContain('<button');
   expect(unavailable).toContain('?view=about#realm-rules');
@@ -170,7 +203,11 @@ test('mounted Search preserves visit on failed follow, refreshes one aggregate o
     subject: reader,
     admitted: ['personal_library'],
   });
-  const source: DiscoveryState = { status: 'ready', page: fixture() };
+  const anonymous = fixture();
+  anonymous.realmEntries!.reader = null;
+  anonymous.realmEntries!.rows[0]!.admission = 'sign-in';
+  anonymous.realmEntries!.rows[0]!.follow = { state: 'sign-in' };
+  const source: DiscoveryState = { status: 'ready', page: anonymous };
   const capabilities = { release: '', exposure: JSON.stringify(['personal_library']), entries: {}, vote: false };
   let reads = 0,
     following = false,

@@ -41,7 +41,8 @@ export function PeopleFactField({
   const heading = useRef<HTMLHeadingElement>(null);
   const o = { locale: reading.locale as never };
   const compact = visit?.sources === false;
-  const expanded = visit?.expanded === field.id;
+  const expanded = visit?.expanded.has(field.id) ?? false;
+  const headingId = factFieldAnchor(field.id);
   const admitted = visit?.projection?.fields[field.id];
   const facts = expanded && admitted ? admitted.slice(offset, offset + factVisitBounds.rows) : field.facts;
   function reset() {
@@ -58,7 +59,7 @@ export function PeopleFactField({
     <section className="min-w-0 space-y-1" data-slot="people-fact-field">
       <h4
         ref={heading}
-        id={factFieldAnchor(field.id)}
+        id={headingId}
         tabIndex={-1}
         lang={field.label.lang ?? undefined}
         className={cn(
@@ -92,11 +93,12 @@ export function PeopleFactField({
               variant="link"
               className={factControl}
               aria-expanded={expanded}
+              aria-describedby={headingId}
               disabled={visit?.inspecting}
               onClick={() => {
                 reset();
                 setOffset(0);
-                visit?.expand(expanded ? undefined : field.id);
+                visit?.toggle(field.id);
               }}
             >
               {expanded ? m.people_facts_collapse({}, o) : m.people_facts_browse({}, o)}
@@ -108,6 +110,7 @@ export function PeopleFactField({
               <label className="block min-w-0 space-y-1 text-sm font-medium">
                 <span>{m.people_facts_filter({}, o)}</span>
                 <Input
+                  aria-describedby={headingId}
                   disabled={visit?.inspecting}
                   type="search"
                   maxLength={factVisitBounds.filter}
@@ -177,7 +180,11 @@ export function PeopleFactField({
             )}
           </SubjectListPreview>
           {expanded && admitted && admitted.length > factVisitBounds.rows && (
-            <nav aria-label={m.people_facts_window({}, o)} className="flex flex-wrap gap-3">
+            <nav
+              aria-label={m.people_facts_window({}, o)}
+              aria-describedby={headingId}
+              className="flex flex-wrap gap-3"
+            >
               <Button
                 variant="outline"
                 type="button"

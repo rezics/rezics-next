@@ -3,7 +3,8 @@ import { ResourceDetails } from '../resource-details';
 import { knowledgeControl, KnowledgeIdentity } from './workspace';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
-import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type MouseEvent, type ReactNode } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -35,6 +36,33 @@ import {
 const control = knowledgeControl;
 type Selection = KnowledgeHistoryRow;
 type Admission = 'unknown' | 'available' | 'denied' | 'unavailable';
+
+function RevisionBacklinks({
+  disabled,
+  ...panel
+}: ComponentProps<typeof KnowledgeBacklinksPanel> & { disabled: boolean; titleId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        className={control}
+        disabled={disabled}
+        aria-expanded={open}
+        aria-controls={open ? panel.region : undefined}
+        aria-describedby={panel.titleId}
+        onClick={() => {
+          if (panel.isCurrent()) setOpen((previous) => !previous);
+        }}
+      >
+        {m.knowledge_backlinks_heading({}, { locale: panel.locale as never })}
+        <ChevronDown aria-hidden className={open ? 'rotate-180' : undefined} />
+      </Button>
+      {open && <KnowledgeBacklinksPanel {...panel} />}
+    </>
+  );
+}
 
 /** Editor-owned lifetime: no router navigation, query cache, persistence or automatic reads. */
 export function KnowledgeHistoryPanel({
@@ -107,7 +135,7 @@ export function KnowledgeHistoryPanel({
   const [pair, setPair] = useState<KnowledgeHistoryPair | null>(null);
   const [comparison, setComparison] = useState<KnowledgeHistoryComparison | null>(null);
   const [compareState, setCompareState] = useState('idle');
-  const [backlinksRevisionId, setBacklinksRevisionId] = useState<string | null>(null);
+  const [liveBacklinks, setLiveBacklinks] = useState(false);
 
   useLayoutEffect(() => {
     live.current = true;
@@ -128,13 +156,15 @@ export function KnowledgeHistoryPanel({
     focus.arrive(requested.target === 'heading' ? heading.current : returnTarget.current);
   }, [focusTick, focus]);
   useLayoutEffect(() => {
-    setBacklinksRevisionId(null);
+    setLiveBacklinks(false);
   }, [
     address.notebookId,
     address.documentId,
     binding.viewer,
     binding.csrfToken,
     locale,
+    admission,
+    comparisonOnly,
     backlinks?.admission,
     backlinks?.ownedAdmission,
   ]);
@@ -170,7 +200,7 @@ export function KnowledgeHistoryPanel({
     setComparison(null);
     setPageState('idle');
     setCompareState('idle');
-    setBacklinksRevisionId(null);
+    setLiveBacklinks(false);
     returnTarget.current = null;
     editorReturnTarget.current = null;
   }
@@ -191,7 +221,7 @@ export function KnowledgeHistoryPanel({
     setOpen(true);
     setShowComparison(false);
     setPage(null);
-    setBacklinksRevisionId(null);
+    setLiveBacklinks(false);
     setComparison(null);
     setPair(null);
     setAttempt(request);
@@ -235,7 +265,7 @@ export function KnowledgeHistoryPanel({
     setPending(true);
     setOpen(true);
     setShowComparison(true);
-    setBacklinksRevisionId(null);
+    setLiveBacklinks(false);
     setPair(exactPair);
     setComparison(null);
     setCompareState('preparing');
@@ -305,7 +335,6 @@ export function KnowledgeHistoryPanel({
     });
   }
 
-  const linkedOperations = backlinks && { ...backlinks, returnToDocument: returnToEditor };
   const failureText = (state: string, operation: 'history' | 'page' | 'compare') => {
     if (state === 'preparing' || state === 'unknown') return m.knowledge_private_preparing({}, options);
     if (state === 'stale') return m.knowledge_history_stale({}, options);
@@ -347,6 +376,10 @@ export function KnowledgeHistoryPanel({
   const rightSelectId = `${id}-history-right`;
   const historyIntroId = `${id}-history-intro`;
   const canRead = admission === 'available' && !!operations;
+  const linkedOperations =
+    !comparisonOnly && canRead && backlinks?.admission === 'available'
+      ? { ...backlinks, returnToDocument: returnToEditor }
+      : null;
   const firstPage = (
     <Button
       type="button"
@@ -418,7 +451,7 @@ export function KnowledgeHistoryPanel({
             {m.knowledge_history_open({}, options)}
           </Button>
         )}
-        {!comparisonOnly && canRead && backlinks?.admission === 'available' && (
+        {linkedOperations && (
           <Button
             type="button"
             variant="outline"
@@ -426,11 +459,11 @@ export function KnowledgeHistoryPanel({
             disabled={pending}
             aria-haspopup="dialog"
             ref={backlinksTrigger}
-            aria-expanded={backlinksRevisionId === 'live'}
-            aria-controls={backlinksRevisionId === 'live' ? `${id}-live` : undefined}
+            aria-expanded={liveBacklinks}
+            aria-controls={liveBacklinks ? `${id}-live` : undefined}
             onClick={() => {
               if (!live.current || !isCurrent() || busy.current) return;
-              setBacklinksRevisionId((previous) => (previous === 'live' ? null : 'live'));
+              setLiveBacklinks(true);
             }}
           >
             {m.knowledge_backlinks_live({}, options)}
@@ -452,37 +485,34 @@ export function KnowledgeHistoryPanel({
         ) : null}
       </div>
       <Dialog
-        open={!!(backlinksRevisionId === 'live' && canRead && backlinks?.admission === 'available' && !comparisonOnly)}
+        open={liveBacklinks && !!linkedOperations}
         onOpenChange={(next) => {
-          if (!next) setBacklinksRevisionId(null);
+          if (!next) setLiveBacklinks(false);
         }}
       >
         <DialogContent finalFocus={backlinksTrigger} className="gap-3 sm:max-w-3xl">
           <DialogTitle className="sr-only">{m.knowledge_backlinks_live({}, options)}</DialogTitle>
-          {!comparisonOnly &&
-            canRead &&
-            linkedOperations?.admission === 'available' &&
-            backlinksRevisionId === 'live' && (
-              <KnowledgeBacklinksPanel
-                key={JSON.stringify([
-                  address,
-                  binding.viewer,
-                  binding.csrfToken,
-                  locale,
-                  linkedOperations.ownedAdmission,
-                  workingRevisionId,
-                ])}
-                address={address}
-                target={null}
-                workingRevisionId={workingRevisionId}
-                binding={binding}
-                operations={linkedOperations}
-                locale={locale}
-                isCurrent={isCurrent}
-                onRetire={onRetire}
-                region={`${id}-live`}
-              />
-            )}
+          {liveBacklinks && linkedOperations && (
+            <KnowledgeBacklinksPanel
+              key={JSON.stringify([
+                address,
+                binding.viewer,
+                binding.csrfToken,
+                locale,
+                linkedOperations.ownedAdmission,
+                workingRevisionId,
+              ])}
+              address={address}
+              target={null}
+              workingRevisionId={workingRevisionId}
+              binding={binding}
+              operations={linkedOperations}
+              locale={locale}
+              isCurrent={isCurrent}
+              onRetire={onRetire}
+              region={`${id}-live`}
+            />
+          )}
         </DialogContent>
       </Dialog>
       {compareAdmission !== 'available' && conflictPair && !open ? (
@@ -809,48 +839,29 @@ export function KnowledgeHistoryPanel({
                           {transferAction(row, `${id}-revision-title-${row.revisionId}`)}
                         </div>
                       )}
-                      {!showComparison && linkedOperations?.admission === 'available' && (
-                        <>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className={control}
-                            disabled={pending}
-                            aria-expanded={backlinksRevisionId === row.revisionId}
-                            aria-controls={
-                              backlinksRevisionId === row.revisionId ? `${id}-backlinks-${row.revisionId}` : undefined
-                            }
-                            aria-describedby={`${id}-revision-title-${row.revisionId}`}
-                            onClick={() => {
-                              if (!live.current || !isCurrent()) return;
-                              setBacklinksRevisionId((current) => (current === row.revisionId ? null : row.revisionId));
-                            }}
-                          >
-                            {m.knowledge_backlinks_heading({}, options)}
-                          </Button>
-                          {backlinksRevisionId === row.revisionId && (
-                            <KnowledgeBacklinksPanel
-                              key={JSON.stringify([
-                                address.notebookId,
-                                address.documentId,
-                                row.revisionId,
-                                row.sha256,
-                                binding.viewer,
-                                binding.csrfToken,
-                                locale,
-                                linkedOperations.ownedAdmission,
-                              ])}
-                              address={address}
-                              target={row}
-                              binding={binding}
-                              operations={linkedOperations}
-                              locale={locale}
-                              isCurrent={isCurrent}
-                              onRetire={onRetire}
-                              region={`${id}-backlinks-${row.revisionId}`}
-                            />
-                          )}
-                        </>
+                      {!showComparison && linkedOperations && (
+                        <RevisionBacklinks
+                          key={JSON.stringify([
+                            address.notebookId,
+                            address.documentId,
+                            row.revisionId,
+                            row.sha256,
+                            binding.viewer,
+                            binding.csrfToken,
+                            locale,
+                            linkedOperations.ownedAdmission,
+                          ])}
+                          disabled={pending}
+                          titleId={`${id}-revision-title-${row.revisionId}`}
+                          address={address}
+                          target={row}
+                          binding={binding}
+                          operations={linkedOperations}
+                          locale={locale}
+                          isCurrent={() => live.current && isCurrent()}
+                          onRetire={onRetire}
+                          region={`${id}-backlinks-${row.revisionId}`}
+                        />
                       )}
                     </li>
                   ))}

@@ -140,15 +140,34 @@ The account-leading subject/incarnation/revision index serves private pages; acc
 with each subject and ordinary deletion expiry deletes rows for the expired archived incarnation. The terminal probe
 requires that no history rows remain before account erasure can acknowledge completion.
 
-[Session records](command-support.ts) guard the owner and every verified Access identity before receipt lookup.
-For `progress_session.record` the command transaction records the [native receipt locator](../command/docs/history.md)
-with kind ID 4005 and one `com.rezics.library.progress_session.updated.v1` locator at event sequence zero.
-This includes clear, measure, sparse and recovery writes. Other session commands share the event type.
-Their coverage and consumer readiness for both copies remain separate obligations.
-
 Library cleanup does not run broad SQL over shared stores. `core.receipt` can retain command request/response payloads; `core.outbox` must keep tombstone and projection events deliverable until durable custody is established; `core.consumer_checkpoint` is a shared stream position, not per-account state. `editorial.write_basis` and DBOS status/input/output/step/event/message histories follow their owners' retention and minimization rules. Existing age-based workflow history collection does not establish Library erasure. Exact event, receipt, workflow and payload locators, account-specific cleanup and some consumer-custody acknowledgements are still missing; do not delete shared stores by broad principal or JSON scans. No claim extends beyond the demonstrated native locators. Logs, caches, exports, replicas and backups remain explicit custody gaps.
 
 Logs, caches, exports, replicas and backups have no complete Library-specific inventory or enforced account-erasure deadline. These are explicit custody gaps. A tombstone, `state = 'deleted'`, or exhaustion of Library-native rows does not support a blanket physical-erasure claim while those gaps remain. See the [Access deletion policy](../access/erasure-contract.md#account-deletion-policy) and [Access retention inventory](../access/retention-contract.md#retention-inventory) for the shared authority boundary and shared-store coverage; the detailed Library table/locator inventory remains here.
+
+## Progress record receipts
+
+[Session records](command-support.ts) guard the owner and every verified Access identity before receipt lookup.
+A fresh `progress_session.record` commits a [kind 4005 receipt locator](../command/docs/history.md) and a
+`com.rezics.library.progress_session.updated.v1` locator at event sequence zero. The event has separate consumers
+and also covers other session commands.
+
+The Website uses the original response to confirm the current edit or retry its exact key. Progress history
+and exports read native facts. No durable continuation requires this response after permanent account deletion T for
+the [single percent edit](progress-record-receipt.ts) below. Keep authorized replay through ordinary session
+retirement. Neither a refused request nor a missing session releases this copy.
+
+History must hold the original barrier and one account with exactly the owner, actor, principal and
+acting-human roles. Lock the exact receipt and matching transaction's write basis in the same partition,
+epoch and position. Require the registered Website client without delegation. Verify the committed digest
+for that identity and command with only the session ID, prior revision and exact decimal amount. The active
+native result binds the same transaction and account, a session on its route, a subject and optional version.
+Accept a single scalar `percent` value from 0 through 100 with at most two fractional digits and no total.
+
+An addressed measure can return the same result. Leave addressed, multi-measure, clear, sparse, recovery,
+other-unit, other-client and automated or delegated records pending. These facts identify the credential
+and intent. They cannot prove physical interaction. Reassess before adding another consumer of the same
+bare request. Minimize only this response and commit its proof atomically. An absent response cannot
+establish a new proof.
 
 ## Ordered preparation expiry
 

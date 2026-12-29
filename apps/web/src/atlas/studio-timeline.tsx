@@ -45,14 +45,13 @@ function Scene({
   branches,
   markers,
   activeSheet,
-  inspect,
-  expanded,
+  comparing = false,
 }: SceneProps & {
   row: Entry;
-  inspect?: (key: string | undefined) => void;
-  expanded?: boolean;
+  comparing?: boolean;
 }) {
   const { event, branch, from, until } = row;
+  const [expanded, setExpanded] = useState(false);
   return (
     <div className="grid min-w-0 flex-1 content-start gap-1 wrap-anywhere">
       <p className="font-semibold">
@@ -77,7 +76,9 @@ function Scene({
               <bdi>
                 {markers.find((option) => option.value === event.marker)?.label ?? unavailableMarker(event.marker)}
               </bdi>
-            ) : inspect ? (
+            ) : comparing ? (
+              <OtherPlace sheet={sheets.get(event.sheet)!} marker={event.marker} />
+            ) : (
               <div className="grid min-w-0 justify-items-start">
                 <Button
                   type="button"
@@ -85,7 +86,7 @@ function Scene({
                   className="ui-control-sm h-auto px-0 whitespace-normal"
                   variant="link"
                   aria-expanded={expanded}
-                  onClick={() => inspect(expanded ? undefined : event.key)}
+                  onClick={() => setExpanded(!expanded)}
                 >
                   {m.atlas_studio_marker()}
                   <span className="sr-only">
@@ -95,8 +96,6 @@ function Scene({
                 </Button>
                 {expanded && <OtherPlace sheet={sheets.get(event.sheet)!} marker={event.marker} />}
               </div>
-            ) : (
-              <OtherPlace sheet={sheets.get(event.sheet)!} marker={event.marker} />
             )}
           </>
         )}
@@ -174,7 +173,7 @@ function Comparison({ row, back, ...props }: SceneProps & { row: Row; back: () =
       <div className="grid min-w-0 divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0">
         {[row, peers[index]!].map((scene) => (
           <div key={scene.event.key} className="grid min-w-0 content-start justify-items-start gap-3 p-3">
-            <Scene {...props} row={scene} />
+            <Scene {...props} row={scene} comparing />
             <Edit names={props.names} edit={props.edit} row={scene} />
           </div>
         ))}
@@ -242,7 +241,6 @@ function Scenes({
   ...props
 }: SceneProps & { rows: Row[]; compare: (row: Row, button: HTMLButtonElement) => void }) {
   const { controls, start } = usePage(rows.length);
-  const [inspected, inspect] = useState<string>();
   return (
     <>
       {controls}
@@ -254,7 +252,7 @@ function Scenes({
             className="grid min-w-0 gap-1 rounded-lg px-2 py-3 aria-[current=step]:bg-muted"
           >
             <div className="flex min-w-0 items-start gap-3">
-              <Scene {...props} row={row} inspect={inspect} expanded={row.event.key === inspected} />
+              <Scene {...props} row={row} />
               <Edit names={props.names} edit={props.edit} row={row} />
             </div>
             {row.matches > 0 && (
@@ -263,10 +261,7 @@ function Scenes({
                 variant="ghost"
                 size="sm"
                 className="ui-control-sm h-auto min-w-0 justify-self-start whitespace-normal"
-                onClick={(e) => {
-                  inspect(undefined);
-                  compare(row, e.currentTarget);
-                }}
+                onClick={(e) => compare(row, e.currentTarget)}
               >
                 <MapPin aria-hidden />
                 {m.atlas_chronology_compare()} · {row.matches}

@@ -1,4 +1,4 @@
-import { within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import type { Meta } from '@storybook/react-vite';
 import { VaultPreview, type Story } from './preview';
 
@@ -25,6 +25,26 @@ function chooseChange(sequence: number): NonNullable<Story['play']> {
 export const BeforePasswordRotation: Story = {
   name: 'Before password rotation',
   play: chooseChange(8),
+};
+
+export const CompareChanges: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await chooseChange(8)(context);
+    const { canvas, userEvent } = context;
+    const mail = within(
+      (await canvas.findByRole('checkbox', { name: 'Select for restore Studio mail' })).closest('li')!,
+    );
+    const printer = within(
+      canvas.getByRole('checkbox', { name: 'Select for restore Old printer setup' }).closest('li')!,
+    );
+    await userEvent.click(mail.getByRole('button', { name: 'Compare versions' }));
+    await mail.findByRole('heading', { name: 'At this commit' });
+    await userEvent.click(printer.getByRole('button', { name: 'Compare versions' }));
+    const second = await printer.findByRole('heading', { name: 'At this commit' });
+    await userEvent.click(mail.getByRole('button', { name: 'Hide versions' }));
+    await expect(second).toBeVisible();
+  },
 };
 
 export const RestoreNotes: Story = {

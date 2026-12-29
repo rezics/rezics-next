@@ -58,7 +58,7 @@ function followValidator() {
   return memoizedValue(followValidator, () => Compile(RealmEntryFollowSchema));
 }
 function presentationValidator() {
-  return memoizedValue(presentationValidator, () => Compile(RealmEntryPresentationSchema));
+  return memoizedValue(presentationValidator, () => Compile(RealmEntryPresentationSchema()));
 }
 
 export async function observeSearchRealmEntries(input: {
@@ -71,8 +71,7 @@ export async function observeSearchRealmEntries(input: {
   const hits = input.page.hits.filter((hit) => hit.summary.kind === 'realm');
   const ids = hits.map((hit) => hit.key.id);
   if (!ids.length) return { page: input.page, finish: async () => true };
-  const selectedIds = ids.length <= 100 ? new Set(ids) : undefined;
-  if (!selectedIds || selectedIds.size !== ids.length) throw new RangeError('Invalid Realm entry page');
+  if (ids.length > 100 || new Set(ids).size !== ids.length) throw new RangeError('Invalid Realm entry page');
   const actor = snapshotReadActor(input.actor);
   const initial = structuredClone(await input.read([...ids]));
   const checkPublic = () => {
@@ -94,19 +93,20 @@ export async function observeSearchRealmEntries(input: {
     }
   };
   checkPublic();
+  const followIds = new Set(ids.filter((id) => initial.get(id)!.presentation.visibility === 'public'));
   let following: Awaited<ReturnType<RealmEntryFollowProducer>> | undefined;
-  if (actor.kind === 'account' && input.follow) {
+  if (actor.kind === 'account' && input.follow && followIds.size) {
     try {
       const observation = await input.follow({
         actor,
-        ids: [...ids],
-        sources: new Map(ids.map((id) => [id, initial.get(id)!.binding])),
+        ids: [...followIds],
+        sources: new Map([...followIds].map((id) => [id, initial.get(id)!.binding])),
         deadline: input.deadline,
       });
       following = { rows: structuredClone(observation.rows), current: () => observation.current() };
       for (const [id, row] of following.rows)
         if (
-          !selectedIds.has(id) ||
+          !followIds.has(id) ||
           !followValidator().Check(row) ||
           row.state === 'sign-in' ||
           (row.state === 'current' && row.action === 'sign-in')
@@ -118,6 +118,15 @@ export async function observeSearchRealmEntries(input: {
   }
   const rows: RealmEntryRow[] = ids.map((id) => {
     const card = initial.get(id)!;
+    if (card.presentation.visibility === 'protected') {
+      return {
+        id,
+        destination: card.destination,
+        entry: 'preview',
+        admission: 'unavailable',
+        follow: { state: 'unavailable' },
+      };
+    }
     const available = card.actions.status === 'available';
     const canEnter =
       available &&
@@ -140,7 +149,15 @@ export async function observeSearchRealmEntries(input: {
               ? 'allowed'
               : 'disabled'
             : 'unavailable',
-      admission: !available ? 'unavailable' : actor.kind === 'anonymous' ? 'sign-in' : canJoin ? 'allowed' : 'disabled',
+      admission: !available
+        ? 'unavailable'
+        : card.presentation.joinPolicy !== 'open'
+          ? 'disabled'
+          : actor.kind === 'anonymous'
+            ? 'sign-in'
+            : canJoin
+              ? 'allowed'
+              : 'disabled',
       follow:
         actor.kind === 'anonymous'
           ? { state: 'sign-in' }

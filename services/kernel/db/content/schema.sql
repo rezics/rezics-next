@@ -383,6 +383,28 @@ $$;
 
 
 --
+-- Name: guard_contribution_owner(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.guard_contribution_owner() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+DECLARE target uuid;
+BEGIN
+  IF TG_TABLE_NAME = 'thread' THEN target := OLD.first_post_id; ELSE target := OLD.post_id; END IF;
+  IF OLD.author_account_id IS DISTINCT FROM NEW.author_account_id AND (
+    NEW.security_revision <= OLD.security_revision OR OLD.visibility <> 'published' OR OLD.availability <> 'available'
+    OR NOT EXISTS (SELECT FROM content.external_contribution c
+      WHERE c.route=OLD.route AND c.post_id=target AND c.thread_id=OLD.thread_id
+        AND c.original_transaction_id=OLD.recorded_transaction_id AND c.publisher_id=OLD.author_account_id
+        AND c.claimant_id=NEW.author_account_id AND c.xmin::text=(pg_current_xact_id_if_assigned()::text::numeric % 4294967296)::text)
+  ) THEN RAISE EXCEPTION 'Post owner change requires a current contribution claim' USING ERRCODE = '23514'; END IF;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: guard_edition(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -417,6 +439,33 @@ CREATE FUNCTION content.guard_edition_publication() RETURNS trigger
     AS $$
 BEGIN
   RAISE EXCEPTION 'Edition publication provenance is immutable' USING ERRCODE = '23514';
+END;
+$$;
+
+
+--
+-- Name: guard_external_contribution(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.guard_external_contribution() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    IF NEW.source_id IS NOT NULL AND NEW.claimant_id IS NULL AND EXISTS (
+        SELECT FROM content.post p
+        WHERE p.route=NEW.route AND p.post_id=NEW.post_id AND p.thread_id=NEW.thread_id
+          AND p.head_revision_id=NEW.revision_id AND p.author_account_id=NEW.publisher_id
+          AND p.recorded_transaction_id=NEW.original_transaction_id AND NOT p.published_by_delegate
+          AND p.xmin::text=(pg_current_xact_id_if_assigned()::text::numeric % 4294967296)::text
+    ) THEN RETURN NEW; END IF;
+  ELSIF TG_OP = 'UPDATE' THEN
+    IF OLD.source_id IS NOT NULL AND NEW.source_id IS NULL
+       AND ROW(OLD.route,OLD.post_id,OLD.thread_id,OLD.revision_id,OLD.publisher_id,OLD.source_route,OLD.original_transaction_id)
+          IS NOT DISTINCT FROM ROW(NEW.route,NEW.post_id,NEW.thread_id,NEW.revision_id,NEW.publisher_id,NEW.source_route,NEW.original_transaction_id)
+    THEN RETURN NEW; END IF;
+  END IF;
+  RAISE EXCEPTION 'Invalid contribution source transition' USING ERRCODE = '23514';
 END;
 $$;
 
@@ -1260,8 +1309,8 @@ BEGIN
           WHERE a.route=OLD.route AND a.catalogue_id=OLD.catalogue_id AND a.document_id=OLD.document_id
             AND a.revision_id=OLD.head_revision_id AND b.revision_id=NEW.head_revision_id
             AND a.availability='available' AND b.availability='available'
-            AND ROW(a.body_sha256,a.licence,a.subject_ids,a.media_ids)
-                = ROW(b.body_sha256,b.licence,b.subject_ids,b.media_ids)
+            AND ROW(a.body_sha256,a.licence,a.subject_ids,a.media_ids,a.byline_claim_id,a.byline_subject_id,a.byline_label)
+                IS NOT DISTINCT FROM ROW(b.body_sha256,b.licence,b.subject_ids,b.media_ids,b.byline_claim_id,b.byline_subject_id,b.byline_label)
             AND ((a.title=b.title AND a.title_editor_id IS NOT DISTINCT FROM b.title_editor_id
                     AND (b.title<>'' OR NEW.visibility='draft'))
               OR (NEW.visibility='draft' AND b.title='' AND b.title_editor_id IS NULL
@@ -1282,8 +1331,8 @@ BEGIN
        WHERE a.route=OLD.route AND a.catalogue_id=OLD.catalogue_id AND a.document_id=OLD.document_id
          AND a.revision_id IN (OLD.published_revision_id,OLD.copy_source_revision_id,OLD.head_revision_id)
          AND b.revision_id=NEW.head_revision_id
-         AND ROW(a.title,a.body_sha256,a.licence,a.subject_ids,a.media_ids)
-             = ROW(b.title,b.body_sha256,b.licence,b.subject_ids,b.media_ids)
+         AND ROW(a.title,a.body_sha256,a.licence,a.subject_ids,a.media_ids,a.byline_claim_id,a.byline_subject_id,a.byline_label)
+             IS NOT DISTINCT FROM ROW(b.title,b.body_sha256,b.licence,b.subject_ids,b.media_ids,b.byline_claim_id,b.byline_subject_id,b.byline_label)
        ORDER BY (a.revision_id IS NOT DISTINCT FROM OLD.published_revision_id) DESC,
                 (a.revision_id IS NOT DISTINCT FROM OLD.copy_source_revision_id) DESC
        LIMIT 1;
@@ -1370,15 +1419,20 @@ BEGIN
                  WHERE d.route=OLD.route AND d.catalogue_id=OLD.catalogue_id AND d.document_id=OLD.document_id
                    AND d.availability='erased') THEN
     NEW.title_editor_id := NULL;
+    NEW.byline_claim_id := NULL;
+    NEW.byline_subject_id := NULL;
+    NEW.byline_label := NULL;
     RETURN NEW;
   ELSIF TG_OP='UPDATE' AND OLD.title_editor_id IS NOT NULL AND NEW.title_editor_id IS NULL
     AND OLD.availability='available' AND NEW.availability='available'
     AND ROW(NEW.route,NEW.catalogue_id,NEW.document_id,NEW.revision_id,NEW.base_security_revision,
             NEW.body,NEW.body_sha256,NEW.licence,NEW.subject_ids,NEW.media_ids,
+            NEW.byline_claim_id,NEW.byline_subject_id,NEW.byline_label,
             NEW.recorded_transaction_id,NEW.recorded_at)
         IS NOT DISTINCT FROM
         ROW(OLD.route,OLD.catalogue_id,OLD.document_id,OLD.revision_id,OLD.base_security_revision,
             OLD.body,OLD.body_sha256,OLD.licence,OLD.subject_ids,OLD.media_ids,
+            OLD.byline_claim_id,OLD.byline_subject_id,OLD.byline_label,
             OLD.recorded_transaction_id,OLD.recorded_at)
     AND content.manuscript_title_terminal(OLD.route,OLD.title_editor_id)
     AND EXISTS (
@@ -2630,6 +2684,21 @@ $$;
 
 
 --
+-- Name: retire_contribution(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.retire_contribution() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  UPDATE content.external_contribution SET source_id=NULL
+   WHERE route=NEW.route AND post_id=NEW.post_id AND source_id IS NOT NULL;
+  RETURN NEW;
+END;
+$$;
+
+
+--
 -- Name: select_manuscript_pin(integer, uuid, uuid, uuid, boolean); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -3595,6 +3664,43 @@ CREATE TABLE content.erasure_fence (
     closed_at timestamp with time zone,
     CONSTRAINT erasure_fence_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT erasure_fence_closed_at_check CHECK (((closed_at IS NULL) OR isfinite(closed_at)))
+);
+
+
+--
+-- Name: external_contribution; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.external_contribution (
+    route integer NOT NULL,
+    post_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    publisher_id uuid NOT NULL,
+    source_id uuid,
+    source_route integer NOT NULL,
+    original_transaction_id uuid NOT NULL,
+    claimant_id uuid,
+    claim_transaction_id uuid,
+    CONSTRAINT external_contribution_check CHECK ((source_route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
+    CONSTRAINT external_contribution_check1 CHECK (((claimant_id IS NULL) OR ((source_id IS NULL) AND (claimant_id <> publisher_id)))),
+    CONSTRAINT external_contribution_check2 CHECK (((claim_transaction_id IS NULL) = (claimant_id IS NULL))),
+    CONSTRAINT external_contribution_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT external_contribution_source_route_check CHECK (((source_route >= 0) AND (source_route <= 65535)))
+);
+
+
+--
+-- Name: external_contribution_item; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.external_contribution_item (
+    route integer NOT NULL,
+    source_id uuid NOT NULL,
+    post_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    CONSTRAINT external_contribution_item_check CHECK ((route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
+    CONSTRAINT external_contribution_item_route_check CHECK (((route >= 0) AND (route <= 65535)))
 );
 
 
@@ -5299,6 +5405,10 @@ CREATE TABLE content.manuscript_revision (
     character_count_v1 integer,
     word_count_v1 integer,
     title_editor_id uuid,
+    byline_claim_id uuid,
+    byline_subject_id uuid,
+    byline_label text,
+    CONSTRAINT manuscript_byline_check CHECK ((((byline_claim_id IS NULL) AND (byline_subject_id IS NULL) AND (byline_label IS NULL)) OR ((catalogue_id = document_id) AND (availability = 'available'::text) AND (byline_claim_id IS NOT NULL) AND (byline_subject_id IS NOT NULL) AND (byline_label IS NOT NULL) AND ((char_length(byline_label) >= 1) AND (char_length(byline_label) <= 256)) AND (btrim(byline_label) <> ''::text)))),
     CONSTRAINT manuscript_revision_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT manuscript_revision_base_security_revision_check CHECK ((base_security_revision > 0)),
     CONSTRAINT manuscript_revision_body_check CHECK (((octet_length(body) >= 1) AND (octet_length(body) <= 2097152))),
@@ -7873,6 +7983,22 @@ ALTER TABLE ONLY content.erasure_fence
 
 
 --
+-- Name: external_contribution_item external_contribution_item_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.external_contribution_item
+    ADD CONSTRAINT external_contribution_item_pkey PRIMARY KEY (route, post_id);
+
+
+--
+-- Name: external_contribution external_contribution_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.external_contribution
+    ADD CONSTRAINT external_contribution_pkey PRIMARY KEY (route, post_id);
+
+
+--
 -- Name: favorite favorite_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -9817,6 +9943,13 @@ CREATE INDEX discussion_view_alert_fanout ON content.discussion_view_alert USING
 
 
 --
+-- Name: external_contribution_page; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX external_contribution_page ON content.external_contribution_item USING btree (route, source_id, post_id DESC);
+
+
+--
 -- Name: favorite_created_idx; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -11191,6 +11324,13 @@ CREATE TRIGGER erasure_fence_publication_authority AFTER INSERT OR DELETE OR UPD
 
 
 --
+-- Name: external_contribution external_contribution_identity; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER external_contribution_identity BEFORE INSERT OR DELETE OR UPDATE ON content.external_contribution FOR EACH ROW EXECUTE FUNCTION content.guard_external_contribution();
+
+
+--
 -- Name: moderation_appeal guard_appeal_parties; Type: TRIGGER; Schema: content; Owner: -
 --
 
@@ -11625,6 +11765,13 @@ CREATE TRIGGER operation_identity BEFORE INSERT OR DELETE OR UPDATE ON content.o
 
 
 --
+-- Name: post post_claim_owner; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER post_claim_owner BEFORE UPDATE OF author_account_id ON content.post FOR EACH ROW EXECUTE FUNCTION content.guard_contribution_owner();
+
+
+--
 -- Name: post post_erase_community_poll; Type: TRIGGER; Schema: content; Owner: -
 --
 
@@ -11642,7 +11789,7 @@ CREATE TRIGGER post_erasure_guard BEFORE DELETE OR UPDATE ON content.post FOR EA
 -- Name: post post_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER post_identity BEFORE UPDATE ON content.post FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'post_id', 'reply_to_post_id', 'author_account_id', 'created_at', 'recorded_transaction_id', 'published_by_delegate');
+CREATE TRIGGER post_identity BEFORE UPDATE ON content.post FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'post_id', 'reply_to_post_id', 'created_at', 'recorded_transaction_id', 'published_by_delegate');
 
 
 --
@@ -11664,6 +11811,13 @@ CREATE TRIGGER post_refresh_community_poll_directory AFTER UPDATE OF visibility,
 --
 
 CREATE TRIGGER post_restored_hosted_locator BEFORE UPDATE OF availability ON content.post FOR EACH ROW EXECUTE FUNCTION content.mark_restored_hosted_locator_pending();
+
+
+--
+-- Name: post post_retire_contribution; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER post_retire_contribution AFTER UPDATE OF availability, head_revision_id, author_erased ON content.post FOR EACH ROW WHEN (((new.availability = 'erased'::text) OR new.author_erased OR (old.head_revision_id <> new.head_revision_id))) EXECUTE FUNCTION content.retire_contribution();
 
 
 --
@@ -11842,10 +11996,17 @@ CREATE TRIGGER subject_thread_identity BEFORE UPDATE ON content.subject_thread F
 
 
 --
+-- Name: thread thread_claim_owner; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER thread_claim_owner BEFORE UPDATE OF author_account_id ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_contribution_owner();
+
+
+--
 -- Name: thread thread_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
-CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'author_account_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'recorded_transaction_id', 'published_by_delegate');
+CREATE TRIGGER thread_identity BEFORE UPDATE ON content.thread FOR EACH ROW EXECUTE FUNCTION content.guard_identity('route', 'thread_id', 'board_id', 'first_post_id', 'kind', 'review_subject_id', 'created_at', 'discussion_subject_id', 'publication_place_id', 'question', 'recorded_transaction_id', 'published_by_delegate');
 
 
 --

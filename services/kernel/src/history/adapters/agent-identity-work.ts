@@ -74,7 +74,7 @@ async function lockApproval(tx: PoolClient, approval: AgentIdentityApprovalCopy,
        AND c.command_kind='access.agent-verification.approve' AND c.epoch=b.epoch AND c.position=b.position
      JOIN core.partition p ON p.partition_no=0 AND p.write_state='active'
        AND p.epoch=b.epoch AND p.position>=b.position
-     WHERE r.route=0 AND r.request_id=$1 AND r.decision_receipt_id=$2
+     WHERE r.route=0 AND r.relationship='self' AND r.request_id=$1 AND r.decision_receipt_id=$2
        AND r.account_id=$3 AND r.requested_by=$4 AND r.decided_by=$5
        AND r.catalogue_subject_id=$6 AND r.account_kind=$7
        AND b.epoch=$8 AND b.position=$9 AND c.idempotency_key=$10 AND c.request_digest=decode($11,'hex')

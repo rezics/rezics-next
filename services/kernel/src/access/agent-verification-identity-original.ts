@@ -118,7 +118,7 @@ export async function readOriginalAgentIdentityDecision(pool: Pool, requestId: s
       JOIN core.partition p ON p.partition_no=0 AND p.write_state='active'
         AND p.epoch=b.epoch AND p.position>=b.position
       WHERE r.route=0 AND r.request_id=$1 AND r.decision_receipt_id=$2
-        AND r.state IN ('approving','approved')`,
+        AND r.relationship='self' AND r.state IN ('approving','approved')`,
           [requestId, receiptId],
         )
       ).rows[0],

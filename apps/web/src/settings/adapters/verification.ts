@@ -124,9 +124,10 @@ export function withdrawVerification(
   accountId: string,
   authorization: string,
   idempotencyKey: string,
+  requestId: string,
   caller?: AbortSignal,
 ): Promise<VerificationCommandResult> {
-  return withdraw(client, accountId, authorization, idempotencyKey, caller, mediaTransportFault);
+  return withdraw(client, accountId, authorization, idempotencyKey, requestId, caller, mediaTransportFault);
 }
 
 /** Optional display data has its own request, never part of authoritative review/readback. */
@@ -283,8 +284,8 @@ export function nativeVerificationOperations(
   return {
     status: (accountId, signal) => readVerification(client, accountId, authorization, signal),
     request: (accountId, input, signal) => requestVerification(client, accountId, authorization, input, signal),
-    withdraw: (accountId, idempotencyKey, signal) =>
-      withdrawVerification(client, accountId, authorization, idempotencyKey, signal),
+    withdraw: (accountId, idempotencyKey, requestId, signal) =>
+      withdrawVerification(client, accountId, authorization, idempotencyKey, requestId, signal),
     eligibility: (signal) => readVerificationEligibility(client, authorization, signal),
     title: (subjectId, requestedLanguages, signal) =>
       readVerificationTitle(client, subjectId, authorization, requestedLanguages, signal),

@@ -1,3 +1,6 @@
+import { browserAdmissions } from './admissions/source';
+import { MyAdmissionPanel } from './admissions/personal';
+import type { JoinPolicy } from './realm-policy';
 import { useSession } from '../session/query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
@@ -127,7 +130,7 @@ export function RealmMembership({
   onCompleted,
   compact = false,
 }: {
-  realm: Pick<RealmHome, 'id' | 'viewer'> & { visibility: RealmHome['visibility'] | 'unknown' };
+  realm: Pick<RealmHome, 'id' | 'viewer' | 'nativeSource'> & { visibility: RealmHome['visibility'] | 'unknown' };
   returnTo: string;
   guide?: RealmMemberGuideSource | undefined;
   memberLabel?: string;
@@ -149,6 +152,7 @@ export function RealmMembership({
       <NativeMembership
         realmId={realm.id}
         visibility={realm.visibility}
+        joinPolicy={realm.nativeSource?.realm.joinPolicy}
         returnTo={returnTo}
         guide={guide}
         observation={nativeObservation}
@@ -199,6 +203,7 @@ export function RealmMembership({
 
 function NativeMembership({
   realmId,
+  joinPolicy,
   visibility,
   returnTo,
   guide,
@@ -213,6 +218,7 @@ function NativeMembership({
   compact,
 }: {
   realmId: string;
+  joinPolicy: JoinPolicy | undefined;
   visibility: RealmHome['visibility'] | 'unknown';
   returnTo: string;
   guide: RealmMemberGuideSource | undefined;
@@ -259,6 +265,21 @@ function NativeMembership({
   const lifetimeCurrent = !lifetime || lifetime.current();
   const current = () => currentObservation.current === source && (!lifetime || lifetime.current());
   const joinCandidate = source.viewer.state === 'member' && source.viewer.membership === 'none';
+  const byDecision = joinPolicy === 'approval_required' || joinPolicy === 'invite_only';
+  const open = visibility === 'public' && (joinPolicy === undefined || joinPolicy === 'open');
+  const admissions = useMemo(
+    () => (byDecision && subject && csrfToken ? browserAdmissions(subject, csrfToken) : null),
+    [byDecision, subject, csrfToken, caller],
+  );
+  const canCheck =
+    !!admissions &&
+    !attempt &&
+    joinCandidate &&
+    session === 'signed-in' &&
+    source.actions.participate !== 'banned' &&
+    source.actions.participate !== 'orphaned' &&
+    current() &&
+    caller.isCurrent();
   const adviceKey = ['realm-membership-advice', realmId, caller.revision, observationVersion] as const;
   const joinAdvice = useQuery({
     queryKey: adviceKey,
@@ -270,7 +291,7 @@ function NativeMembership({
       joinCandidate &&
       source.actions.participate === 'admitted' &&
       !attempt &&
-      visibility !== 'protected' &&
+      open &&
       current(),
     queryFn: async ({ signal }) => {
       const read = beginRealmMembershipRead(caller, signal, adviceKey);
@@ -293,7 +314,7 @@ function NativeMembership({
   const canJoin =
     joinCandidate &&
     source.actions.participate === 'admitted' &&
-    visibility !== 'protected' &&
+    open &&
     !attempt &&
     !joinAdvice.isFetching &&
     !joinAdvice.isError &&
@@ -302,7 +323,11 @@ function NativeMembership({
     caller.isCurrent() &&
     current();
   const action = attempt ? null : source.actions.leave === 'admitted' ? 'leave' : canJoin ? 'join' : null;
-  const signIn = session === 'signed-out' && source.viewer.state === 'anonymous' && source.actions.join === 'sign-in';
+  const signIn =
+    joinPolicy !== 'closed' &&
+    session === 'signed-out' &&
+    source.viewer.state === 'anonymous' &&
+    source.actions.join === 'sign-in';
   const busyNow =
     !!busy && busy.attempt === attempt && busy.observation === source && busy.caller.isCurrent() && current();
 
@@ -388,6 +413,11 @@ function NativeMembership({
       return m.realm_claim_orphaned();
     if (source.viewer.state === 'denied') return m.realm_native_access_denied();
     if (source.viewer.state === 'unavailable') return m.realm_membership_unavailable();
+    if ((joinCandidate || source.viewer.state === 'anonymous') && !attempt) {
+      if (joinPolicy === 'closed') return m.realm_policy_closed();
+      if (byDecision)
+        return canCheck ? null : joinPolicy === 'invite_only' ? m.realm_policy_invite() : m.realm_policy_approval();
+    }
     if (source.actions.participate === 'denied') return m.realm_native_access_denied();
     if (source.actions.participate === 'unavailable') return m.realm_participation_unconfirmed();
     if (source.actions.participate === 'sign-in') return null;
@@ -518,7 +548,7 @@ function NativeMembership({
     !attempt &&
     joinCandidate &&
     source.actions.participate === 'admitted' &&
-    visibility !== 'protected' &&
+    open &&
     (joinAdvice.isFetching || joinAdvice.isPending || joinAdvice.isError || joinAdvice.data?.state === 'unavailable');
   const adviceRetryDisabled = joinAdvice.isFetching || !caller.isReady() || !current();
 
@@ -542,6 +572,7 @@ function NativeMembership({
     !signIn &&
     !attempt &&
     !adviceRetry &&
+    !canCheck &&
     !joined
   )
     return null;
@@ -588,12 +619,21 @@ function NativeMembership({
             {admissionMessage}
           </p>
         ) : null}
+        {canCheck && admissions && (
+          <MyAdmissionPanel
+            key={JSON.stringify([realmId, observationVersion, caller.revision])}
+            compact
+            privateHome={visibility === 'protected'}
+            owner={{ realmId, source: admissions, current: () => current() && caller.isCurrent() }}
+            openRealm={() => void checkStanding()}
+          />
+        )}
         {admissionAccountId && admissionCurrent() ? (
           <RealmAdmissionAccount
             key={`${lifetime?.admission.readId}:${observationVersion}:${caller.revision}:${admissionAccountId}`}
             accountId={admissionAccountId}
             isCurrent={admissionCurrent}
-            onCheck={onCheckMembership}
+            onCheck={canCheck ? undefined : onCheckMembership}
           />
         ) : null}
         {operationMessage ? (
@@ -635,7 +675,10 @@ function NativeMembership({
             </Button>
           </>
         ) : signIn ? (
-          <AccountActionDialog returnTo={returnTo} trigger={<Button className="ui-control">{m.realm_join()}</Button>} />
+          <AccountActionDialog
+            returnTo={returnTo}
+            trigger={<Button className="ui-control">{byDecision ? m.account_sign_in() : m.realm_join()}</Button>}
+          />
         ) : joined ? (
           action === 'leave' ? (
             <RealmJoinedAction disabled={!subject || !csrfToken || !current()} onLeave={() => void submit('leave')} />

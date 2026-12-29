@@ -60,8 +60,7 @@ test('Guided Realm setup chooses an actually readable current Context', async ()
       requests.push(request.clone());
       expect(request.headers.get('authorization')).toBe('Bearer creator');
       const path = new URL(request.url).pathname;
-      if (request.method === 'GET' && path === realmPath)
-        return Response.json({ code: 'not_found' }, { status: 404 });
+      if (request.method === 'GET' && path === realmPath) return Response.json({ code: 'not_found' }, { status: 404 });
       if (request.method === 'GET' && path === `/v1/contexts/${contextId}`)
         return readable
           ? Response.json({
@@ -397,6 +396,9 @@ test('new selections and current pointer validity stay independent through denia
         summary: realmRecording.realm.summary,
         address: realmRecording.realm.address,
         visibility: 'public',
+        discoverability: 'listed',
+        joinPolicy: 'open',
+        publicDescription: '',
         contextId,
         governanceReadOnly: false,
       },

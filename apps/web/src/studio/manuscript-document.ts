@@ -17,7 +17,14 @@ const title = v.pipe(
   ),
 );
 
-export const manuscriptInput = v.strictObject({
+export const manuscriptByline = v.strictObject({
+  claimId: hostedId,
+  subjectId: hostedId,
+  label: title,
+});
+export type ManuscriptByline = v.InferOutput<typeof manuscriptByline>;
+
+export const chapterInput = v.strictObject({
   title,
   body: v.custom<DocumentSnapshot>(checkDocument),
   licence: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
@@ -29,7 +36,13 @@ export const manuscriptInput = v.strictObject({
   ),
 });
 
+export const manuscriptInput = v.strictObject({
+  ...chapterInput.entries,
+  byline: v.exactOptional(v.nullable(manuscriptByline)),
+});
+
 export const manuscriptView = v.strictObject({
+  accountLabel: v.exactOptional(v.pipe(v.string(), v.minLength(1), v.maxLength(1024))),
   ...hostedDocumentTarget.entries,
   ...manuscriptInput.entries,
   title: v.union([title, v.literal('')]),
@@ -50,6 +63,7 @@ export async function manuscriptViewIssue(
   if (view.authorId !== accountId || (documentId !== catalogueId && view.visibility !== 'draft')) return 'denied';
   const home = hostedRoute(accountId);
   if (
+    (documentId !== catalogueId && (view.byline !== undefined || view.accountLabel !== undefined)) ||
     view.catalogueId !== catalogueId ||
     view.documentId !== documentId ||
     view.revisionId !== (revisionId ?? view.headRevisionId) ||

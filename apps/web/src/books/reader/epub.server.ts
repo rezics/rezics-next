@@ -158,7 +158,14 @@ async function readExport(
         !sameHostedTarget(row.target, occurrence.target) ||
         occurrence.title !== row.title ||
         exact.selectedLanguage !== (selection.bodyLanguage ?? null) ||
-        document?.authorId !== authorId ||
+        !document ||
+        // The private owner point proves ownership of this Book. A manuscript's
+        // public pen name is a Subject, not another account with export rights.
+        (document.byline?.subjectId
+          ? !('documentId' in row.target) ||
+            row.target.catalogueId !== catalogueId ||
+            document.authorId !== document.byline.subjectId
+          : document.authorId !== authorId) ||
         document.licence !== licence
       )
         throw new ExportRefused(404);

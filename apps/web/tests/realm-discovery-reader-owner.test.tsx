@@ -48,6 +48,8 @@ const card = (name: string, id: string): RealmDiscoveryEntry => ({
   address: null,
   name,
   description: '',
+  visibility: 'public',
+  joinPolicy: 'open',
   avatar: null,
 });
 const ready = (name: string, id: string, next: string | null): RealmDiscoveryPage => ({

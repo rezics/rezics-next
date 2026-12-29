@@ -238,13 +238,13 @@ export async function foreignTerminalBlockers(
   for (const key of page.keys) {
     if (store === 'agent_verification_request') {
       const request = await withConnection(pool, (tx) =>
-        tx.query<{ account_id: string; state: string; decision_receipt_id: string | null }>(
-          'SELECT account_id,state,decision_receipt_id FROM access.agent_verification_request WHERE route=$1 AND request_id=$2',
+        tx.query<{ account_id: string; state: string; relationship: string; decision_receipt_id: string | null }>(
+          'SELECT account_id,state,relationship,decision_receipt_id FROM access.agent_verification_request WHERE route=$1 AND request_id=$2',
           [...key],
         ),
       );
       const decision = request.rows[0];
-      if (decision?.state === 'approved') {
+      if (decision?.state === 'approved' && decision.relationship === 'self') {
         // The approved state precedes final publication in the real workflow.
         // Verify the exact original published job before removing its caller or
         // review attribution. This also works for a fenced verification subject.

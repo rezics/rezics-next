@@ -541,9 +541,21 @@ export const ExtraWithBoth: Story = {
     );
     const locale = getLocale();
     const extra = chapterKinds.find(({ member }) => member === 'extra')!;
-    await userEvent.click(await search.findByRole('button', { name: m.book_chapter_search_kind() }));
+    const kind = await search.findByRole('button', { name: m.book_chapter_search_kind() });
+    await userEvent.click(kind);
     await userEvent.click(await search.findByRole('button', { name: extra.labels[locale]! }));
     await userEvent.click(search.getByRole('button', { name: m.subject_characters() }));
+    await expect(kind).toHaveAttribute('aria-expanded', 'true');
+    const characters = within(search.getByRole('region', { name: m.subject_characters() }));
+    const query = characters.getByRole('searchbox');
+    const keeper = classicSummary(longSerial.keeper, locale).label.value;
+    await userEvent.type(query, keeper);
+    kind.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(kind).toHaveAttribute('aria-expanded', 'false');
+    await expect(kind).toHaveFocus();
+    await expect(characters.getByRole('searchbox')).toHaveValue(keeper);
+    await userEvent.clear(query);
     for (const character of [longSerial.keeper, longSerial.pilot]) {
       const name = classicSummary(character, locale).label.value;
       await userEvent.click(await search.findByRole('button', { name }));

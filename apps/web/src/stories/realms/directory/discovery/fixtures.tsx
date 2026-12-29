@@ -16,6 +16,8 @@ export const discoveryRealm: RealmDiscoveryEntry = {
   address: realm.realm.address,
   name: realm.realm.title,
   description: realm.realm.summary,
+  visibility: 'public',
+  joinPolicy: 'open',
   avatar: null,
 };
 type Example = 'available' | 'sparse' | 'empty' | 'loading' | 'unavailable' | 'closed';

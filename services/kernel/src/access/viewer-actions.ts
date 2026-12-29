@@ -37,6 +37,9 @@ export type ViewerActionResource = Readonly<{
     ids: readonly string[];
     deadline: number;
   }): Promise<ViewerActionResource>;
+  /** Narrow one operation without disabling other operations sharing the same action.
+   * This projection only uses information from the resource read on this snapshot. */
+  operationAvailable?(id: string, operationId: string): boolean;
   /** Additional native state/target constraints; missing action keys preserve the mounted catalogue. */
   actionAvailability?(
     client: AccessClient,
@@ -414,7 +417,11 @@ export async function readViewerActions(
           const entries = new Map<string, Set<string>>();
           for (const binding of bindings.get(type) ?? []) {
             if (binding.fixedResourceId !== undefined && binding.fixedResourceId !== id) continue;
-            if (nativeActions?.[id]?.[binding.action] === false) continue;
+            if (
+              nativeActions?.[id]?.[binding.action] === false ||
+              owner.operationAvailable?.(id, binding.operationId) === false
+            )
+              continue;
             const native = binding.accountAuthority
               ? nativeAccounts.get(`${binding.accountAuthority}/${binding.action}`)?.[id]
               : undefined;

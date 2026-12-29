@@ -40,8 +40,8 @@ function bindVerificationApplication(
     status: (accountId, signal) => readVerification(client, accountId, authorization, signal, settingsMediaFailure),
     request: (accountId, input, signal) =>
       requestVerification(client, accountId, authorization, input, signal, settingsMediaFailure),
-    withdraw: (accountId, idempotencyKey, signal) =>
-      withdrawVerification(client, accountId, authorization, idempotencyKey, signal, settingsMediaFailure),
+    withdraw: (accountId, idempotencyKey, requestId, signal) =>
+      withdrawVerification(client, accountId, authorization, idempotencyKey, requestId, signal, settingsMediaFailure),
   };
   return createVerificationApplication(operations, nativeVerificationCopy(), createServerSettingsAmbient());
 }
@@ -78,7 +78,18 @@ function parseInput(input: unknown): VerificationInput | undefined {
     if (typeof candidate.label !== 'string' || typeof candidate.url !== 'string') return;
     links.push({ label: candidate.label, url: candidate.url });
   }
-  const parsed = {
+  const { relationship, visibility } = value;
+  if (
+    relationship !== undefined &&
+    relationship !== 'self' &&
+    relationship !== 'pen_name' &&
+    relationship !== 'representative'
+  )
+    return;
+  if (visibility !== undefined && visibility !== 'private' && visibility !== 'public') return;
+  const parsed: VerificationInput = {
+    ...(relationship ? { relationship } : {}),
+    ...(visibility ? { visibility } : {}),
     subject: value.subject,
     statement: value.statement,
     links,
@@ -96,6 +107,14 @@ function expectedAccount(input: unknown): string {
   )
     throw new Error('Invalid verification account');
   return (input as { accountId: string }).accountId;
+}
+
+function target(input: unknown) {
+  const accountId = expectedAccount(input);
+  const viewerId = (input as { viewerId?: unknown }).viewerId ?? accountId;
+  if (typeof viewerId !== 'string' || !viewerId || (viewerId !== accountId && !uuid(accountId)))
+    throw new Error('Invalid verification target');
+  return { accountId, viewerId };
 }
 
 async function viewer() {
@@ -120,20 +139,20 @@ function commandFailure(error: unknown) {
 }
 
 export const readVerificationState = createServerFn({ method: 'GET' })
-  .validator(expectedAccount)
-  .handler(async ({ data: expectedAccountId }) => {
+  .validator(target)
+  .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
     try {
       const { request, authorization, accountId } = await viewer();
-      if (accountId !== expectedAccountId)
+      if (accountId !== data.viewerId)
         return { ok: false as const, failure: { status: 409, message: m.settings_verification_identity_changed() } };
       const application = bindVerificationApplication(
         kernelClient(),
         authorization,
         requestLanguages(requestLocale(request) ?? 'en'),
       );
-      const status = await application.status(accountId, request.signal);
-      return { ok: true as const, value: { accountId, ...status, subjectTitle: null } };
+      const status = await application.status(data.accountId, request.signal);
+      return { ok: true as const, value: { accountId: data.accountId, ...status, subjectTitle: null } };
     } catch (error) {
       return { ok: false as const, failure: currentReadFailure(error) };
     }
@@ -141,17 +160,16 @@ export const readVerificationState = createServerFn({ method: 'GET' })
 
 export const readVerificationSubjectTitle = createServerFn({ method: 'GET' })
   .validator((input: unknown) => {
-    const accountId = expectedAccount(input);
     const subjectId = (input as { subjectId?: unknown }).subjectId;
     if (typeof subjectId !== 'string' || !subjectId || subjectId.length > 256)
       throw new Error('Invalid verification subject');
-    return { accountId, subjectId };
+    return { ...target(input), subjectId };
   })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
     try {
       const { request, authorization, accountId } = await viewer();
-      if (accountId !== data.accountId) return null;
+      if (accountId !== data.viewerId) return null;
       const application = bindVerificationApplication(
         kernelClient(),
         authorization,
@@ -204,20 +222,20 @@ export const requestVerificationAction = createServerFn({ method: 'POST' })
   .validator((input: unknown) => {
     const parsed = parseInput(input);
     if (!parsed) throw new Error('Invalid verification request');
-    return { ...parsed, accountId: expectedAccount(input) };
+    return { ...parsed, ...target(input) };
   })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
     try {
       const { request, authorization, accountId } = await viewer();
-      if (accountId !== data.accountId)
+      if (accountId !== data.viewerId)
         return { ok: false as const, status: 409, message: m.settings_verification_identity_changed() };
       const application = bindVerificationApplication(
         kernelClient(),
         authorization,
         requestLanguages(requestLocale(request) ?? 'en'),
       );
-      return application.request(accountId, data, request.signal);
+      return application.request(data.accountId, data, request.signal);
     } catch (error) {
       return commandFailure(error);
     }
@@ -227,20 +245,22 @@ export const withdrawVerificationAction = createServerFn({ method: 'POST' })
   .validator((input: unknown) => {
     if (!input || typeof input !== 'object' || !uuid((input as { idempotencyKey?: unknown }).idempotencyKey))
       throw new Error('Invalid verification withdrawal');
-    return { idempotencyKey: (input as { idempotencyKey: string }).idempotencyKey, accountId: expectedAccount(input) };
+    const requestId = (input as { requestId?: unknown }).requestId;
+    if (typeof requestId !== 'string' || !requestId || requestId.length > 128) throw new Error('Invalid request');
+    return { idempotencyKey: (input as { idempotencyKey: string }).idempotencyKey, requestId, ...target(input) };
   })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
     try {
       const { request, authorization, accountId } = await viewer();
-      if (accountId !== data.accountId)
+      if (accountId !== data.viewerId)
         return { ok: false as const, status: 409, message: m.settings_verification_identity_changed() };
       const application = bindVerificationApplication(
         kernelClient(),
         authorization,
         requestLanguages(requestLocale(request) ?? 'en'),
       );
-      return application.withdraw(accountId, data.idempotencyKey, request.signal);
+      return application.withdraw(data.accountId, data.idempotencyKey, data.requestId, request.signal);
     } catch (error) {
       return commandFailure(error);
     }

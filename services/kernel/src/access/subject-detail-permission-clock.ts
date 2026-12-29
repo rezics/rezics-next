@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool } from 'pg';
 import type { AccessCheck, AccessClient, AccessContext, Actor, Resource } from '../request/access.ts';
 import { AccessUnavailableError, requireAccessDeadline } from './unavailable.ts';
-import { withDeadlineClientOrigin } from './deadline.ts';
+import { hasDeadlinePoolCheckout, withDeadlineClientOrigin } from './deadline.ts';
 import type { ResourceEligibility, ResourceEligibilityPrepareContext } from './eligibility.ts';
 
 type Sample = Readonly<{ databaseAt: string; observedAt: number }>;
@@ -71,10 +71,12 @@ export function captureSubjectDetailPermissionClock(
   )
     return;
   return {
-    // The evaluator's query deadline facade inherits its native pool's checkout.
+    // The deadline wrapper forwards checkout to its own native pool.
     // An alternate transport keeps its own eligibility read.
     pool:
-      pool === clock.pool || (Object.getPrototypeOf(pool) === clock.pool && pool.connect === clock.pool.connect)
+      pool === clock.pool ||
+      (Object.getPrototypeOf(pool) === clock.pool &&
+        (pool.connect === clock.pool.connect || hasDeadlinePoolCheckout(pool, clock.pool)))
         ? clock.pool
         : undefined,
     record(databaseAt: string, observedAt: number, publicBook: boolean) {

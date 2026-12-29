@@ -5,7 +5,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { arcReturn, arcReturnFragment, type ArcReturn } from './navigation';
 import { characterChaptersHref } from '../character-work-visit/chapter-link';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { coverSrc } from '../../../media/cover-src';
 import { OverviewHeading, OverviewSectionCount, sectionClass } from '../../pages/overview-section';
 import { RelationDiscovery } from '../../pages/relation-discovery';
@@ -181,7 +181,7 @@ function ArcWindow({
   focusHeading,
 }: WindowProps) {
   const o = { locale: locale as never };
-  const [selected, setSelected] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [member, setMember] = useState<Member | null>(null);
   const memberRef = useRef<Member | null>(null);
   const restore = useRef(resume);
@@ -195,7 +195,7 @@ function ArcWindow({
     memberRef.current?.lease.retire();
     memberRef.current = null;
     setMember(null);
-    setSelected(null);
+    setExpanded(new Set());
   };
   const base: ArcAddress = { id, context, ...(arc ? { arc } : {}) };
   const rowId = useId();
@@ -319,15 +319,16 @@ function ArcWindow({
     if (opened.trigger.isConnected) opened.trigger.focus();
     else focusHeading();
   };
-  const inspect = (key: string) => {
-    if (!isCurrent()) return;
-    memberRef.current?.lease.retire();
-    memberRef.current = null;
-    setMember(null);
-    setSelected((value) => (value === key ? null : key));
+  const setDetails = (key: string, open: boolean) => {
+    setExpanded((rows) => {
+      const next = new Set(rows);
+      if (open) next.add(key);
+      else next.delete(key);
+      return next;
+    });
   };
   const conceal = (key: string) => {
-    if (selected === key) setSelected(null);
+    if (expanded.has(key)) setDetails(key, false);
     if (memberRef.current?.key !== key) return;
     memberRef.current.lease.retire();
     memberRef.current = null;
@@ -350,7 +351,6 @@ function ArcWindow({
       lease: addressLease(() => current() && episode.current()),
     };
     memberRef.current = opened;
-    setSelected(null);
     setMember(opened);
   };
   useLayoutEffect(() => {
@@ -454,7 +454,7 @@ function ArcWindow({
                   const Link: PageLink = ({ href, ...props }) => (
                     <a {...props} href={destination(href, row.statementId)} onClick={admit} />
                   );
-                  const inspected = selected === key;
+                  const inspected = expanded.has(key);
                   const chapters =
                     arc &&
                     summary?.type === 'wd:Q95074' &&
@@ -544,9 +544,12 @@ function ArcWindow({
                             aria-describedby={headingId}
                             aria-expanded={inspected}
                             disabled={busy}
-                            onClick={() => inspect(key)}
+                            onClick={() => {
+                              if (isCurrent() && !busy) setDetails(key, !inspected);
+                            }}
                           >
                             {m.arc_reader_inspect({}, o)}
+                            <ChevronDown aria-hidden="true" className={inspected ? 'rotate-180' : undefined} />
                           </button>
                         </div>
                       </div>

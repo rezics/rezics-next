@@ -41,11 +41,19 @@ export function verificationNeedsNavigationDecision(
   const request = state.current?.verificationRequest;
   const known = state.current
     ? request
-      ? { subject: request.catalogueSubjectId, statement: request.statement, links: request.links }
+      ? {
+          relationship: request.relationship,
+          visibility: request.visibility,
+          subject: request.catalogueSubjectId,
+          statement: request.statement,
+          links: request.links,
+        }
       : emptyVerificationDraft
     : (acknowledged ?? emptyVerificationDraft);
   return (
     subject !== known.subject ||
+    (draft.relationship ?? 'self') !== (known.relationship ?? 'self') ||
+    (draft.visibility ?? 'public') !== (known.visibility ?? 'public') ||
     draft.statement !== known.statement ||
     links.length !== known.links.length ||
     links.some((link, index) => link.label !== known.links[index]?.label || link.url !== known.links[index]?.url)

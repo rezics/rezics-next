@@ -1,4 +1,5 @@
 import type { RealmPresentationImage } from '../content/realm-media.ts';
+import type { RealmPolicy } from './realm-policy.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
@@ -11,7 +12,7 @@ const DAY_MS = 86_400_000;
 
 export type DiscoverySort = 'popular' | 'trending';
 export type DiscoveryQuery = { sort: DiscoverySort; limit?: number; cursor?: string };
-export type DiscoveryRealm = {
+export type DiscoveryRealm = Pick<RealmPolicy, 'visibility' | 'joinPolicy'> & {
   realmId: string;
   address: string | null;
   name: string;
@@ -141,10 +142,10 @@ export async function decodeDiscoveryCursor(
 import type { Pool } from 'pg';
 import type { Access } from '../request/access.ts';
 import { AccessUnavailableError } from '../access/unavailable.ts';
+import { prepareRealmPreviews } from './realm-preview.ts';
 import { DISCOVERY_PARTITION, discoverySnapshot, stateColumns } from './discovery-projection-store.ts';
 import {
   currentDiscoveryCandidates,
-  prepareDiscoveryAccess,
   readDiscoveryAvatars,
   readPublicRealmCards,
   type DiscoveryCandidate,
@@ -205,7 +206,7 @@ export async function listRealmDiscovery(
   );
   let cards = new Map<string, DiscoveryRealm>();
   if (page.rows.length) {
-    const decisions = await prepareDiscoveryAccess(deps.pool, deps.access, deadline);
+    const decisions = await prepareRealmPreviews(deps, deadline);
     const budget = { deadline, now: deps.deadlineNow };
     const first = await readPublicRealmCards(
       deps.pool,

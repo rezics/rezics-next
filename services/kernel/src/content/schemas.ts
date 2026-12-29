@@ -417,6 +417,15 @@ export function ReportResponseSchema() {
 
 const subjects = t.Array(ContentIdSchema, { maxItems: 128, uniqueItems: true });
 const media = t.Array(ContentIdSchema, { maxItems: 32, uniqueItems: true });
+const externalContribution = t.Optional(
+  t.Object(
+    {
+      provider: t.Literal('telegram'),
+      userId: t.String({ pattern: '^[1-9][0-9]{0,15}$' }),
+    },
+    closed,
+  ),
+);
 const publishingAs = t.Optional(t.Object({ accountId: ContentIdSchema, grantId: ContentIdSchema }, closed));
 function voteCitation() {
   return memoizedValue(voteCitation, () =>
@@ -666,6 +675,7 @@ export function ThreadInputSchema() {
         fic: t.Optional(FicAttachmentSchema),
         placeId: ContentIdSchema,
         publishingAs,
+        externalContribution,
         kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
         question: t.Optional(t.Literal(true)),
         classification: t.Optional(InitialClassification),
@@ -691,6 +701,7 @@ export function PostInputSchema() {
       {
         fic: t.Optional(FicAttachmentSchema),
         publishingAs,
+        externalContribution,
         visibility: t.Optional(t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')])),
         body: document(),
         licence,

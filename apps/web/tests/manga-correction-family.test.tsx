@@ -392,7 +392,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
     expect(write[0]).toMatchObject({
       path: `/v1/subjects/${mangaVolumeId}/candidates`,
       authorization: 'Bearer fixture',
-      key: commands[0]!.key,
+      key: JSON.stringify(commands[0]!.key),
       body: { statement: commands[0]!.statement },
     });
     expect(fixture.calls.filter((call) => call.method === 'GET')).toEqual(initialCalls);

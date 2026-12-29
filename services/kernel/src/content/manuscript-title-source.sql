@@ -2,6 +2,7 @@
 -- versions cannot serve as a new revision's source, even for the author.
 SELECT h.title AS head_title, h.title_editor_id AS head_editor,
        content.manuscript_title_terminal(h.route,h.title_editor_id) AS head_terminal,
+       h.byline_claim_id, h.byline_subject_id, h.byline_label,
        s.title AS source_title, s.title_editor_id AS source_editor,
        content.manuscript_title_terminal(s.route,s.title_editor_id) AS source_terminal
 FROM content.manuscript m

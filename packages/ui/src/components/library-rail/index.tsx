@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { cn } from '../../utils.ts';
 import { LocalPopoverContent } from '../local-popover-content.tsx';
 import { Popover, PopoverTrigger } from '../menu-triggers.tsx';
@@ -102,24 +102,15 @@ export function LibraryRailGroup(
   const host = useRef<HTMLElement>(null);
   const focusMembers = useRef(false);
   const returnToGroup = useRef(false);
-  const opener = useRef<HTMLButtonElement | null>(null);
-  // Closing a group above the new one can otherwise scroll its own disclosure out of sight.
   useLayoutEffect(() => {
-    if (expanded) {
-      returnToGroup.current = false;
-      opener.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
-    opener.current = null;
+    if (expanded) returnToGroup.current = false;
   }, [expanded]);
   const toggle = onExpandedChange && {
     type: 'button' as const,
     'aria-label': disclosureLabel ?? (typeof props.label === 'string' ? props.label : undefined),
     'aria-controls': expanded && children != null ? id : undefined,
     'aria-expanded': expanded,
-    onClick: (event: MouseEvent<HTMLButtonElement>) => {
-      opener.current = event.currentTarget;
-      onExpandedChange(!expanded);
-    },
+    onClick: () => onExpandedChange(!expanded),
   };
   const arrow = (
     <ChevronRight
@@ -180,7 +171,8 @@ export function LibraryRailGroup(
         current={props.current}
         actions={props.actions}
         disclosure={
-          render && toggle && (
+          render &&
+          toggle && (
             <button {...toggle} className={disclosureButton}>
               {arrow}
             </button>

@@ -1,29 +1,24 @@
-import { useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useQueryClient, useSuspenseQuery, type QueryKey } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { AccountView } from '../../../features/pages/account-profile-reading';
-import type { readAgentPage } from '../../../features/pages/agent-actions';
+import { profileQuery, type ProfileSelection } from '../../../features/pages/agent-queries';
 import { useProfileReading } from '../reader-presentation/adapter';
 
 type Withdrawal = { state: 'preparing' } | { state: 'unavailable'; retry: () => void };
 
 /** The overview and the named window can both outlive their public listing in browser history. */
-export function usePublicProfileVisit({
-  queryKey: key,
-  data,
-  handle,
-  locale,
-  view,
-}: {
-  queryKey: readonly (string | null)[];
-  data: Awaited<ReturnType<typeof readAgentPage>>;
-  handle: string;
-  locale: string;
-  view?: Exclude<AccountView, 'overview' | 'realms'>;
-}) {
-  // The route recreates the public key on render. Keep the same visit until its coordinates change.
-  const queryIdentity = JSON.stringify(key);
+export function usePublicProfileVisit(selection: ProfileSelection<Exclude<AccountView, 'overview' | 'realms'>>) {
+  const { handle, locale, view } = selection;
+  const query = profileQuery(selection);
+  const { data, dataUpdatedAt } = useSuspenseQuery(
+    view === 'collections'
+      ? { ...query, refetchOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false }
+      : query,
+  );
+  // The query recreates the public key on render. Keep the same visit until its coordinates change.
+  const queryIdentity = JSON.stringify(query.queryKey);
   const router = useRouter();
   const client = useQueryClient();
   const [withdrawal, setWithdrawal] = useState<Withdrawal>();
@@ -90,5 +85,5 @@ export function usePublicProfileVisit({
     enabled: !withdrawal && data.kind === 'page' && (view !== undefined || !data.bookCredits),
     owner: data,
   });
-  return { withdrawal, reading };
+  return { data, dataUpdatedAt, queryKey: query.queryKey, withdrawal, reading };
 }

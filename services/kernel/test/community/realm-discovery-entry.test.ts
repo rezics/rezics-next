@@ -112,6 +112,75 @@ test('Realm discovery admits UUID entry before address claim and retires stale o
     restored.headRevisionId,
   );
   expect((await read()).has(realm.realmId)).toBe(false);
+  const preview = await system.kernel.handle(new Request(`https://content.test${path}/preview`));
+  expect(preview.status).toBe(404);
+}, 120000);
+
+test('a protected introduction discloses only its approved fields by current ID or address', async () => {
+  const { realm } = await call('POST', '/v1/realms', {
+    title: 'Translation circle',
+    summary: 'Members meet in the west room',
+    publicDescription: 'Compare two translations each month.',
+    visibility: 'protected',
+    discoverability: 'listed',
+    joinPolicy: 'approval_required',
+  });
+  const path = `/v1/realms/${realm.realmId}`;
+  const address = `translate_${crypto.randomUUID().replaceAll('-', '')}`;
+  const named = `/v1/realmAddresses/${address}`;
+  const get = (route: string, bearer?: string) =>
+    system.kernel.handle(
+      new Request(`https://content.test${route}`, { headers: bearer ? { authorization: `Bearer ${bearer}` } : {} }),
+    );
+  const introduction = {
+    realmId: realm.realmId,
+    address,
+    title: 'Translation circle',
+    publicDescription: 'Compare two translations each month.',
+    visibility: 'protected',
+    discoverability: 'listed',
+    joinPolicy: 'approval_required',
+  };
+  expect(await (await get(`${path}/preview`)).json()).toEqual({ ...introduction, address: null });
+  const { realm: addressed } = await call('PUT', `${path}/address`, { address }, realm.headRevisionId);
+  for (const route of [path, `/v1/realmAddresses/${address.toUpperCase()}`]) {
+    const response = await get(`${route}/preview`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(await response.json()).toEqual(introduction);
+  }
+  for (const route of [path, named, `${path}/home`]) expect((await get(route)).status).toBe(404);
+  const read = async () =>
+    (
+      await readRealmDiscoveryEntryBatch(
+        { clock: () => new Date(), pool: system.database.pool, access: system.access, deadlineNow: () => Date.now() },
+        system.actors.author.actor,
+        [realm.realmId],
+        Date.now() + 30000,
+        {
+          resources: new Map([['community.realm', realmViewerActionResource]]),
+          bindings: compileViewerActionBindings(system.kernel.routes, actionCatalogue(system.kernel)),
+        },
+      )
+    ).get(realm.realmId);
+  expect(await read()).toMatchObject({
+    description: introduction.publicDescription,
+    destination: { kind: 'realm', realmId: realm.realmId, address },
+    presentation: { visibility: 'protected', joinPolicy: 'approval_required', avatar: { state: 'none' } },
+    actions: { status: 'unavailable' },
+  });
+  const other = system.actors.other;
+  expect((await get(`${named}/preview`, other.bearer)).status).toBe(200);
+  await call('PUT', `${path}/bans/${other.actor.accountId}`, { reason: 'Abuse' });
+  for (const route of [path, named]) expect((await get(`${route}/preview`, other.bearer)).status).toBe(404);
+
+  const { realm: unlisted } = await call('PATCH', path, { discoverability: 'unlisted' }, addressed.headRevisionId);
+  expect(await read()).toBeUndefined();
+  expect(await (await get(`${named}/preview`)).json()).toEqual({ ...introduction, discoverability: 'unlisted' });
+  const { realm: renamed } = await call('PUT', `${path}/address`, { address: address + 'x' }, unlisted.headRevisionId);
+  expect((await get(`${named}/preview`)).status).toBe(404);
+  await call('PATCH', path, { discoverability: 'hidden', joinPolicy: 'invite_only' }, renamed.headRevisionId);
+  for (const route of [path, named + 'x']) expect((await get(`${route}/preview`)).status).toBe(404);
 }, 120000);
 
 test('viewer actions withhold governance on an orphaned Realm despite retained direct grants', async () => {

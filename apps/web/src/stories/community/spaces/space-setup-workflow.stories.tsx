@@ -30,6 +30,9 @@ const recorded = {
   title: realmRecording.realm.title,
   summary: realmRecording.realm.summary,
   visibility: 'public',
+  discoverability: 'listed',
+  joinPolicy: 'open',
+  publicDescription: '',
   governanceReadOnly: false,
   contextId: realmRecording.realm.contextId,
   address: realmRecording.realm.address,
@@ -155,6 +158,8 @@ const protectedRealm = {
   title: 'Private reading circle',
   summary: 'Members only',
   visibility: 'protected',
+  discoverability: 'hidden',
+  joinPolicy: 'invite_only',
   head: '01a1a000-0000-7000-8000-000000000020',
 } as const;
 
@@ -209,7 +214,9 @@ export const UnreadableSavedContext: Story = {
     await userEvent.click(await view.findByRole('button', { name: m.realm_setup_refresh() }));
     await expect(view.getByRole('textbox', { name: m.realm_setup_title() })).toHaveValue(recorded.title + ' club');
     await expect(view.getByRole('textbox', { name: m.realm_setup_summary() })).toHaveValue(protectedRealm.summary);
-    await expect(view.getByRole('radio', { name: m.realm_setup_protected() })).toBeChecked();
+    await expect(view.getByRole('combobox', { name: m.realm_policy_mode() })).toHaveTextContent(
+      m.realm_policy_preset_hidden(),
+    );
     await view.findByText(m.setup_context_denied());
     await userEvent.click(save);
     await expect(await view.findByText(m.realm_setup_saved_hint())).toBeVisible();
@@ -279,11 +286,15 @@ export const CatalogueConflict: Story = {
     await userEvent.click(await view.findByRole('button', { name: m.realm_setup_refresh() }));
     await expect(view.getByRole('textbox', { name: m.realm_setup_title() })).toHaveValue(protectedRealm.title);
     await expect(view.getByRole('textbox', { name: m.realm_setup_summary() })).toHaveValue(protectedRealm.summary);
-    await expect(view.getByRole('radio', { name: m.realm_setup_protected() })).toBeChecked();
+    await expect(view.getByRole('combobox', { name: m.realm_policy_mode() })).toHaveTextContent(
+      m.realm_policy_preset_hidden(),
+    );
     await expect(view.getByText('Global')).toBeVisible();
     await userEvent.click(save);
     await userEvent.click(await view.findByRole('button', { name: m.realm_setup_retry() }));
     await expect(await view.findByText(m.realm_setup_saved_hint())).toBeVisible();
-    await expect(view.getByRole('radio', { name: m.realm_setup_protected() })).toBeChecked();
+    await expect(view.getByRole('combobox', { name: m.realm_policy_mode() })).toHaveTextContent(
+      m.realm_policy_preset_hidden(),
+    );
   },
 };

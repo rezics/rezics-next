@@ -13,6 +13,9 @@ type Maintenance = typeof import('../../semantic/identity-source-consumer-mainte
  */
 export type AgentIdentityMaintenancePort = Readonly<{
   runTerminalCommand: import('../../semantic/adapters/index.ts').IdentityTerminalCommand;
+  readClaimSubjects: typeof import('../../semantic/adapters/agent-identity-maintenance.ts').readClaimSubjects;
+  penNameProducer: typeof import('../../semantic/adapters/agent-identity-maintenance.ts').penNameProducer;
+  createPenNameSubject: typeof import('../../semantic/adapters/agent-identity-maintenance.ts').createPenNameSubject;
   accountAgentId: typeof import('../../semantic/agents.ts').accountAgentId;
   activeRelease: typeof import('../../semantic/definitions.ts').activeRelease;
   withReadTransaction: typeof import('../../semantic/read.ts').withReadTransaction;

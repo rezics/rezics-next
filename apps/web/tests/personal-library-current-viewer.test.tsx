@@ -845,3 +845,97 @@ test('The actual personal Library accepts only matching prepared-viewer and sour
   personalLibraryBoundaryJourney());
 test('Tracked Library traverses three admitted windows, retries the exact failed target, and releases replaced private visits', () =>
   personalLibraryBoundaryJourney(true));
+
+test('Forward to a Book shelf waits for its own read before offering row actions', async () => {
+  const { Window } = await import('happy-dom');
+  const window = new Window({ url: 'https://site.test/en/library' });
+  const restore = installLayoutGlobals(window, { scrollTo: window.scrollTo.bind(window) });
+  const { createRoot } = await import('react-dom/client');
+  const { within } = await import('@testing-library/dom');
+  const { QueryClient } = await import('@tanstack/react-query');
+  const { createRootRouteWithContext, createMemoryHistory, createRoute, createRouter, RouterProvider } =
+    await import('@tanstack/react-router');
+  const { shelfApplication } = await import('./helpers/shelf-application');
+  const { parseSearch, stringifySearch } = await import('../src/router-search');
+  const { Route } = await import('../src/routes/library/index');
+  const { m } = await import('../src/paraglide/messages.js');
+  const preferences = await import('../src/settings/shelf-preferences-current');
+  const reads = await import('../src/library/shelf/personal-library-server');
+  const counts = await import('../src/library/shelf/shelf-summary-read');
+
+  const client = new QueryClient();
+  const viewer = { subject: 'A', csrfToken: 'csrf-A' };
+  client.setQueryData(['session'], { ...viewer, state: 'signed-in' });
+  const application = shelfApplication(client, ['personal_library', 'reading_progress']);
+  const base = createRootRouteWithContext<{ queryClient: typeof client }>()();
+  const reader = createRoute({ getParentRoute: () => base, path: '/reader', component: () => null });
+  const library = Route.update({ getParentRoute: () => base, path: '/library/' } as never);
+  const history = createMemoryHistory({ initialEntries: ['/reader', '/library?type=schema%3ABook'] });
+  const router = createRouter({
+    routeTree: base.addChildren([reader, library]),
+    context: { queryClient: client },
+    history,
+    parseSearch,
+    stringifySearch,
+    defaultPreloadStaleTime: 0,
+  });
+
+  const type = 'schema:Book';
+  const page = (label: string): PersonalLibraryCurrentRead => {
+    const book = entry(viewer.subject, 1);
+    book.subject = { id: book.subjectId, type, types: [type], label, cover: null };
+    return {
+      ...response(viewer.subject, { type }),
+      page: { signedIn: true, type, entries: [book], next: null },
+    };
+  };
+  const returning = deferred<PersonalLibraryCurrentRead>();
+  let visit = 0;
+  const snapshot = spyOn(preferences, 'readCurrentShelfPreferences').mockImplementation(async () => ({
+    accountId: viewer.subject,
+    csrfToken: viewer.csrfToken,
+    generation: String(++visit),
+    shelf: { layouts: { all: 'table' as const } },
+  }));
+  const read = spyOn(reads, 'readPersonalLibraryCurrent')
+    .mockReturnValue(returning.promise)
+    .mockResolvedValueOnce(page('Earlier'));
+  const summary = spyOn(counts, 'readShelfSummaryCurrent').mockRejectedValue(new Error('Counts unavailable'));
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const actions = (title: string) => within(host).queryByRole('button', { name: m.library_entry_actions({ title }) });
+  const previous = serverReads;
+  serverReads = false;
+  try {
+    await router.load();
+    await act(async () => root.render(application.render(<RouterProvider router={router} />)));
+    expect(actions('Earlier')?.closest('table')).toBeTruthy();
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(async () => history.back());
+    expect(router.state.location.pathname).toBe('/reader');
+    // The old title must not offer a command while the same reader's next shelf is still arriving.
+    await act(async () => history.forward());
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(actions('Earlier')).toBeNull();
+    await act(async () => returning.resolve(page('Current')));
+    expect(actions('Current')?.closest('table')).toBeTruthy();
+    expect(actions('Earlier')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(2);
+
+    await act(async () => history.back());
+    // The plain return link from the diary may receive intent without an actual visit.
+    await router.preloadRoute({ to: '/library' });
+    expect(snapshot).toHaveBeenCalledTimes(2);
+    expect(read).toHaveBeenCalledTimes(2);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    application.release();
+    client.clear();
+    serverReads = previous;
+    for (const spy of [snapshot, read, summary]) spy.mockRestore();
+    await window.happyDOM.close();
+    restore();
+  }
+});

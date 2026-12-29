@@ -117,7 +117,8 @@ Use [distribution’s external requirement](../../../../../../packages/distribut
 only for one cited constraint on that exact base, a single resolved and cited published game version
 and caught-up pages. Show a version result for resolution or a definite version mismatch. Other
 outcomes stay unknown. The comparison has no candidate pool or installed state and never follows
-additional prerequisites automatically. Compare language tags literally between cited rows on the two holders.
+additional prerequisites automatically. Open and close cited rows independently across both holders.
+When both previews are caught up, show the other holder’s citation beside each matching literal language tag.
 A shared tag says nothing about platform support, translation coverage or compatibility.
 
 **Also requires.** Keep the exact public target from the selected holder’s direct
@@ -137,13 +138,15 @@ in the number of same-name prerequisites within the two bounded previews.
 Keep one list, two projections and eight previous addresses beside the current one. Each holds at most
 one 4,096-character cursor and one [cycle checkpoint](../../../search/visited-pages.ts) of the same size.
 Failure retires the page and permits retry. Forward cycles offer a fresh start.
-Closing discards the mounted selection. The existing game return fragment can carry one distinct
-peer slot and one optional statement address on either holder. It carries statement identity and
+Closing the list discards the mounted selection. Keep only the identities of open rows in opening
+order. Recheck them against each current projection. Either package title carries the most recently
+opened row that is still open and matches. The game return fragment can carry one distinct peer
+slot and one optional statement address on either holder. It carries statement identity and
 revision without text, language preference or source URLs. A source return reopens the current
 cited statement. A prerequisite visit adds its target UUID and records the same locator on the
 source history entry for ordinary Back. On return require the same holder, dependency occurrence,
 statement, revision and current target before focusing its link. A changed or missing match
-focuses a notice. Removing its holder clears the selection. A failed choice can be retried or
+focuses a notice. Removing a holder clears only its rows. A failed choice can be retried or
 removed independently.
 
 ## Subject preparation handoffs

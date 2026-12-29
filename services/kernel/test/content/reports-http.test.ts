@@ -23,6 +23,7 @@ import { openContentHttpAuth } from './support/http-auth.ts';
 import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
 import { seedReportGrowth, type ReportGrowthRow } from './support/report-growth.ts';
+import { changeRealmFixture } from '../community/support/realm-state.ts';
 
 const routeKey = new Uint8Array(32).fill(47);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(48)]]) };
@@ -433,10 +434,7 @@ describe('real migrated report HTTP and shared admission', () => {
   test('revoked target public eligibility denies anonymous replay without stored report disclosure', async () => {
     const key = randomUUID();
     const id = await create(first.threadId, key);
-    await db.admin.query("UPDATE community.realm SET visibility='protected' WHERE route=$1 AND realm_id=$2", [
-      routeOf(first.realmId),
-      first.realmId,
-    ]);
+    await changeRealmFixture(db.admin, first.realmId, 'protected');
     try {
       const before = await effects();
       const result = await call('POST', '/v1/reports', { ...input(), botToken: remote.mint() }, { key });
@@ -446,10 +444,7 @@ describe('real migrated report HTTP and shared admission', () => {
       expect(JSON.stringify(result.body)).not.toContain(input().evidence);
       expect(await effects()).toEqual(before);
     } finally {
-      await db.admin.query("UPDATE community.realm SET visibility='public' WHERE route=$1 AND realm_id=$2", [
-        routeOf(first.realmId),
-        first.realmId,
-      ]);
+      await changeRealmFixture(db.admin, first.realmId, 'public');
     }
   });
 

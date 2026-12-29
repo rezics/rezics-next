@@ -206,6 +206,15 @@ test('staff activity keeps tied receipts distinct, excludes private grants and d
   expect(review.items).toHaveLength(1);
   expect(review.items[0]).toMatchObject({ reason: 'Insufficient proof', action: reject });
   expect(JSON.stringify(review)).not.toContain('Private evidence');
+
+  const revoke = 'access.agent-claim.revoke';
+  const claimId = newId(0);
+  await insert(revoke, { accountId: targetId, claimId, reason: 'Authority withdrawn' });
+  const query = { targetId, action: revoke };
+  expect((await (await read(query)).json()).items[0].reason).toBeNull();
+  const decision = await (await read(query, [audit, verify])).json();
+  expect(decision.items).toMatchObject([{ action: revoke, targetId, reason: 'Authority withdrawn' }]);
+  expect(JSON.stringify(decision)).not.toContain(claimId);
 });
 
 describe('Exact current direct Global exposure management authority reads bounded installed groups and genuine temporal opening state without conflating viewer admission with public configuration', () => {

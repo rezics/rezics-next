@@ -38,6 +38,8 @@ const request: AgentVerificationRequest = {
   accountId,
   accountKind: 'actor',
   requestedBy: accountId,
+  relationship: 'self' as const,
+  visibility: 'public' as const,
   catalogueSubjectId: subjectId,
   statement: 'Official domain challenge supplied for independent review.',
   links: [{ label: 'Official site', url: 'https://example.org' }],
@@ -156,7 +158,7 @@ test('approval never proves publication; status uses the current public contract
     if (url.pathname.endsWith('/verification'))
       return privateDenied
         ? Response.json({ code: 'forbidden', verificationRequest: request }, { status: 403 })
-        : Response.json({ verificationRequest: { ...request, state: 'approved' } });
+        : Response.json({ verificationRequest: { ...request, state: 'approved' }, viewerActions: [] });
     if (url.pathname === '/v1/openapi.json') return Response.json({ paths: {} });
     if (url.pathname === '/v1/accounts') {
       const byHandle = url.searchParams.has('handle');
@@ -257,7 +259,7 @@ test('all remaining operations use the declared account/request methods with no 
     const input = await incoming.json();
     if (path.endsWith(':reject')) return Response.json({ verificationRequest: { ...request, state: 'rejected' } });
     if (path.endsWith(':withdrawVerification')) {
-      expect(input).toEqual({});
+      expect(input).toEqual({ requestId });
       return Response.json({ verificationRequest: { ...request, state: 'withdrawn' } });
     }
     return Response.json({ reversal: { kind: path.endsWith(':revokeVerification') ? 'revoked' : 'released' } });
@@ -266,6 +268,7 @@ test('all remaining operations use the declared account/request methods with no 
     const result = await performOperation(client, 'Bearer current', {
       action,
       targetId: action === 'reject' ? requestId : accountId,
+      ...(action === 'withdraw' ? { requestId } : {}),
       reason: action === 'reject' || action === 'revoke' ? 'Confirmed loss of representation.' : '',
       key: crypto.randomUUID(),
     });
@@ -332,7 +335,7 @@ test('an applicant reads current status, keeps original operands through uncerta
         return requestVerification(client, currentAccountId, 'Bearer applicant', input);
       },
       withdraw: async (currentAccountId, input) =>
-        withdrawVerification(client, currentAccountId, 'Bearer applicant', input.idempotencyKey),
+        withdrawVerification(client, currentAccountId, 'Bearer applicant', input.idempotencyKey, input.requestId),
     },
     settingsAmbient,
   );
@@ -441,7 +444,7 @@ test('signed-in safety destinations, admitted subject request, revisit, withdraw
       return Response.json({ verificationRequest: request }, { status: 201 });
     }
     if (url.pathname === `/v1/accounts/${accountId}:withdrawVerification`) {
-      expect(await incoming.json()).toEqual({});
+      expect(await incoming.json()).toEqual({ requestId });
       current = { ...request, state: 'withdrawn' };
       return Response.json({ verificationRequest: current });
     }
@@ -475,7 +478,7 @@ test('signed-in safety destinations, admitted subject request, revisit, withdraw
         return requestVerification(client, currentAccountId, 'Bearer applicant', input);
       },
       withdraw: async (currentAccountId, input) =>
-        withdrawVerification(client, currentAccountId, 'Bearer applicant', input.idempotencyKey),
+        withdrawVerification(client, currentAccountId, 'Bearer applicant', input.idempotencyKey, input.requestId),
     },
     settingsAmbient,
   );

@@ -115,7 +115,14 @@ type Origin = 'resource' | 'picker';
 type SurfacePage =
   | { type: 'online'; instanceId?: string; reviewAgent?: true }
   | { type: 'downloads' }
-  | { type: 'game'; instance: Instance; navigation?: GameNavigation; origin?: Origin; returnId?: string };
+  | {
+      type: 'game';
+      instance: Instance;
+      railGroup?: string;
+      navigation?: GameNavigation;
+      origin?: Origin;
+      returnId?: string;
+    };
 type View =
   | SurfacePage
   | { type: 'library'; returnId?: string; restore?: string }
@@ -333,8 +340,8 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
     setView({ type: 'game', instance });
   }
 
-  function openFromShelf(instance: Instance) {
-    setView({ type: 'game', instance }, () => {
+  function openFromShelf(instance: Instance, railGroup?: string) {
+    setView({ type: 'game', instance, ...(railGroup && { railGroup }) }, () => {
       if (library.current && !library.current.members.has(instance.id)) shelf.browse();
     });
   }
@@ -673,6 +680,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
             filter={library.filter}
             change={library.change}
             active={game?.id}
+            activeGroup={view.type === 'game' ? view.railGroup : undefined}
             playing={session?.instanceId}
             groupId={inCollection ? library.current?.id : undefined}
             home={resetWorkspace}

@@ -6,7 +6,7 @@ Distinguish the account-derived Subject, the verified catalogue agent and the cr
 
 ## Account agents
 
-Each account has one graph agent. `accountAgentId(account)` derives a stable v8 subject id from the account id and puts it in the account's route. `ensureAccountAgent(pool, ...)` runs in that partition as platform work, creates a person, organization or software application, and synchronizes the single display-name label. Missing language is stored as `und`. Birth uses the native unlabeled-node writer followed by that same label projection, rather than the authored catalogue writer. The label is replaced in place without history; `name: null` erases it, including any prior label values. A first ensure with `name: null` creates an unlabeled node. No revision or event payload retains the name. A later ensure with a name restores the label. Changes emit the ordinary subject identity revision event so search drops the old name. Once verification redirects the derived id, ensure returns the linked catalogue subject without editing it, including for `name: null`: the survivor's labels are catalogue facts.
+Each account has one primary graph agent. `accountAgentId(account)` derives a stable v8 subject id from the account id and puts it in the account's route. `ensureAccountAgent(pool, ...)` runs in that partition as platform work, creates a person, organization or software application, and synchronizes the single display-name label. Missing language is stored as `und`. Birth uses the native unlabeled-node writer followed by that same label projection, rather than the authored catalogue writer. The label is replaced in place without history; `name: null` erases it, including any prior label values. A first ensure with `name: null` creates an unlabeled node. No revision or event payload retains the name. A later ensure with a name restores the label. Changes emit the ordinary subject identity revision event so search drops the old name. Once verification redirects the derived id, ensure returns the linked catalogue subject without editing it, including for `name: null`: the survivor's labels are catalogue facts.
 
 One `semantic.account_agent_subject` row is the back link: it follows the visible subject into that subject's partition and maps the subject to its account. Unique account and derived-agent keys enforce one link per account and one account per catalogue subject. Subject reads expose `account: { id } | null`. A label edit through the ordinary identity writer is refused for an unverified account node. Statement creation and proposal resolve target types and account-agent ownership in the same batched read; only the owning account or platform work can state facts about or pointing to an unverified node. The primary target of a `sourceOrConsent` property is the exception: a reference permits a public assertion pointing at the node, and an unsourced assertion requires that target account. Account-authored statements use the account agent as their source.
 
@@ -15,6 +15,17 @@ One `semantic.account_agent_subject` row is the back link: it follows the visibl
 `unverifyAccountAgent(pool, { account, receipt })` is platform work for account revocation. It records the revocation receipt on a new merge revision, removes the catalogue back link and account-node redirect, unregisters the node as a member of the catalogue survivor, and restores the account node's own statements and only the inbound links recorded by that verification, in pages. Statements the account made on the catalogue subject while verified stay there with the account as their source. It emits the existing `SUBJECT_REVISED` event at the returned revision with kind `merge`, plus the ordinary change event when needed. Each subsequently projected inbound link row, including its Context and filter identity, is recorded in `semantic.account_agent_moved_link` for exact future reversal paging. A later verification is allowed. Ordinary merges refuse account nodes and linked catalogue subjects. Reversal uses the same durable epoch job and waits for its publication before successful return.
 
 ## Pen names and collective names
+
+A writer can choose an independent byline on their first original book. The
+[Access claim](../../access/agent-verification-contract.md#secondary-relationships) and fresh
+Person share one native home. The Semantic producer in [account-agents.ts](../account-agents.ts)
+uses an exact new ID, the active definitions and a single public label. It installs the Subject's
+own identity mapping and page without inserting an account backlink, public creator credit or
+an ordinary catalogue edit grant. Reviewed names remain on their existing IDs. A hidden,
+redirected or incompatible Subject requires another choice before new publication.
+
+Management and a public declaration of the relationship have separate lifecycles. A claim
+never proposes a catalogue statement. A statement never delegates control of a byline.
 
 A pen name or collective name is a separate person or organization agent with its own page and credits. `rezics:penNameOf` links it to each person or organization behind it; its inverse is “pen names”. Credits never move or copy across that link.
 

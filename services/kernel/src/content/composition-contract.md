@@ -182,3 +182,34 @@ current vote through the existing own-vote GET. An absent, cleared or unavailabl
 disclosure and revision rules. Content stores the private draft, the current public excerpt and
 Subject role edges. [Knowledge](../../../../docs/capabilities/knowledge/README.md) and
 [Favorites](private-favorites.md) recheck the publication through Content at read time.
+
+## Claim a pre-registration discussion post
+
+A [configured Telegram publisher](../../../bot/README.md) can submit
+`externalContribution: {provider:'telegram', userId}` instead of a publishing grant on a new public discussion
+opening or explicit reply. Content admits only the configured automated Actor and operator, checks ordinary
+public discussion and text constraints, and records an opaque source beside the exact Post in its creation
+transaction. A later request cannot attach a source to an existing Post. Neither public responses nor events
+carry the Telegram ID or group. A changed revision or erasure permanently closes the source.
+
+[External identities](../access/external-identities.ts) require a separate personal session and provider
+proof. The linked account reads a private page at
+`GET /v1/accounts/:accountId/external-identities/:linkId/contributions`. Pass the returned `next` as
+`before` even for an empty page. One indexed seek returns six raw Post IDs, at most five exact anonymous
+Post disclosures and native source checks, and a final live link check. The first omitted Post starts the
+next page. No group scan or total count is needed. The private locator follows the existing durable author
+projection. Pending, withdrawn and inaccessible Posts do not authorize a transfer.
+
+`POST .../contributions/:postId/claim` with `{threadId,revisionId}` and a fresh idempotency key accepts one
+reviewed contribution. The command checks the current personal account, link generation, public ancestry,
+Realm participation and applicable publication permission. In one Post-home transaction it consumes the
+source, changes the current author, advances the security revision and moves the exact initial owner grant.
+An opening includes its Thread and both grants. A reply includes only itself. Stored creation transaction,
+publisher, creation time, content, revisions and reply addresses survive. The claim event transfers the
+author locator using the original creation time and existing account-erasure fence. It does not redeliver
+creation notices. Each projection performs a bounded source read and at most two locator changes per home.
+
+The original publisher and claimant IDs remain private provenance on the same retention terms as native
+author IDs. Claim, author erasure, Post erasure and replacement of a pending revision clear the private
+source. The corresponding projection retires its lookup row. Unlinking invalidates outstanding link versions.
+Already claimed authorship and independent publishing grants are unchanged.

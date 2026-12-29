@@ -3344,6 +3344,42 @@ CREATE TABLE access.account_preferences (
 
 
 --
+-- Name: agent_claim; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.agent_claim (
+    route integer NOT NULL,
+    claim_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    relationship text NOT NULL,
+    origin text NOT NULL,
+    visibility text NOT NULL,
+    visibility_revision bigint DEFAULT 1 NOT NULL,
+    created_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
+    ended_at timestamp with time zone,
+    end_kind text,
+    transaction_id uuid NOT NULL,
+    CONSTRAINT agent_claim_check CHECK ((route = ((get_byte(uuid_send(claim_id), 10) * 256) + get_byte(uuid_send(claim_id), 11)))),
+    CONSTRAINT agent_claim_check1 CHECK (
+CASE
+    WHEN (origin = 'reviewed'::text) THEN (route = 0)
+    ELSE ((relationship = 'pen_name'::text) AND (route = ((get_byte(uuid_send(subject_id), 10) * 256) + get_byte(uuid_send(subject_id), 11))))
+END),
+    CONSTRAINT agent_claim_check2 CHECK (((ended_at IS NULL) = (end_kind IS NULL))),
+    CONSTRAINT agent_claim_check3 CHECK (((ended_at IS NULL) OR (visibility = 'private'::text))),
+    CONSTRAINT agent_claim_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT agent_claim_end_kind_check CHECK ((end_kind = ANY (ARRAY['released'::text, 'revoked'::text]))),
+    CONSTRAINT agent_claim_ended_at_check CHECK (isfinite(ended_at)),
+    CONSTRAINT agent_claim_origin_check CHECK ((origin = ANY (ARRAY['created'::text, 'reviewed'::text]))),
+    CONSTRAINT agent_claim_relationship_check CHECK ((relationship = ANY (ARRAY['pen_name'::text, 'representative'::text]))),
+    CONSTRAINT agent_claim_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT agent_claim_visibility_check CHECK ((visibility = ANY (ARRAY['private'::text, 'public'::text]))),
+    CONSTRAINT agent_claim_visibility_revision_check CHECK ((visibility_revision > 0))
+);
+
+
+--
 -- Name: agent_identity_recovery; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -3501,6 +3537,8 @@ CREATE TABLE access.agent_verification_request (
     account_kind text NOT NULL,
     requested_by uuid,
     catalogue_subject_id uuid NOT NULL,
+    relationship text NOT NULL,
+    visibility text NOT NULL,
     statement text NOT NULL,
     links jsonb DEFAULT '[]'::jsonb NOT NULL,
     state text NOT NULL,
@@ -3513,18 +3551,23 @@ CREATE TABLE access.agent_verification_request (
     updated_at timestamp with time zone DEFAULT statement_timestamp() NOT NULL,
     transaction_id uuid NOT NULL,
     CONSTRAINT agent_verification_request_account_kind_check CHECK ((account_kind = ANY (ARRAY['actor'::text, 'organization'::text]))),
+    CONSTRAINT agent_verification_request_approval_check CHECK (((relationship = 'self'::text) OR (state <> 'approving'::text))),
     CONSTRAINT agent_verification_request_check CHECK ((route = ((get_byte(uuid_send(request_id), 10) * 256) + get_byte(uuid_send(request_id), 11)))),
     CONSTRAINT agent_verification_request_check1 CHECK (((state = ANY (ARRAY['approving'::text, 'approved'::text, 'rejected'::text, 'failed'::text])) = (decision_receipt_id IS NOT NULL))),
     CONSTRAINT agent_verification_request_check3 CHECK (((problem_type IS NULL) = (problem_detail IS NULL))),
     CONSTRAINT agent_verification_request_created_at_check CHECK (isfinite(created_at)),
     CONSTRAINT agent_verification_request_links_check CHECK (((jsonb_typeof(links) = 'array'::text) AND (jsonb_array_length(links) <= 5))),
+    CONSTRAINT agent_verification_request_pen_holder_check CHECK (((relationship <> 'pen_name'::text) OR (account_kind = 'actor'::text))),
     CONSTRAINT agent_verification_request_problem_detail_check CHECK (((problem_detail IS NULL) OR (char_length(problem_detail) <= 512))),
     CONSTRAINT agent_verification_request_problem_type_check CHECK (((problem_type IS NULL) OR ((char_length(problem_type) >= 1) AND (char_length(problem_type) <= 128)))),
     CONSTRAINT agent_verification_request_reason_check CHECK (((reason IS NULL) OR (char_length(reason) <= 500))),
+    CONSTRAINT agent_verification_request_relationship_check CHECK ((relationship = ANY (ARRAY['self'::text, 'pen_name'::text, 'representative'::text]))),
     CONSTRAINT agent_verification_request_route_check CHECK ((route = 0)),
+    CONSTRAINT agent_verification_request_self_visibility_check CHECK (((relationship <> 'self'::text) OR (visibility = 'public'::text))),
     CONSTRAINT agent_verification_request_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'approving'::text, 'approved'::text, 'rejected'::text, 'withdrawn'::text, 'failed'::text]))),
     CONSTRAINT agent_verification_request_statement_check CHECK (((char_length(statement) >= 1) AND (char_length(statement) <= 2000))),
-    CONSTRAINT agent_verification_request_updated_at_check CHECK (isfinite(updated_at))
+    CONSTRAINT agent_verification_request_updated_at_check CHECK (isfinite(updated_at)),
+    CONSTRAINT agent_verification_request_visibility_check CHECK ((visibility = ANY (ARRAY['private'::text, 'public'::text])))
 );
 
 
@@ -4182,6 +4225,23 @@ CREATE TABLE access.exposure_opening (
     CONSTRAINT exposure_opening_group_check CHECK (("group" ~ '^[a-z][a-z_-]{0,62}$'::text)),
     CONSTRAINT exposure_opening_route_check CHECK ((route = 0)),
     CONSTRAINT exposure_opening_valid_check CHECK (((NOT isempty(valid)) AND (NOT lower_inf(valid)) AND lower_inc(valid) AND (NOT upper_inc(valid))))
+);
+
+
+--
+-- Name: external_identity; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.external_identity (
+    route integer NOT NULL,
+    provider text NOT NULL,
+    account_id uuid NOT NULL,
+    version uuid NOT NULL,
+    source_id uuid,
+    linked_at timestamp with time zone,
+    CONSTRAINT external_identity_check CHECK (((source_id IS NULL) = (linked_at IS NULL))),
+    CONSTRAINT external_identity_provider_check CHECK ((provider ~ '^[a-z][a-z0-9_]{0,31}$'::text)),
+    CONSTRAINT external_identity_route_check CHECK ((route = 0))
 );
 
 
@@ -5226,6 +5286,14 @@ ALTER TABLE ONLY access.account_preferences
 
 
 --
+-- Name: agent_claim agent_claim_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.agent_claim
+    ADD CONSTRAINT agent_claim_pkey PRIMARY KEY (route, claim_id);
+
+
+--
 -- Name: agent_identity_intent agent_identity_intent_pkey; Type: CONSTRAINT; Schema: access; Owner: -
 --
 
@@ -5623,6 +5691,22 @@ ALTER TABLE ONLY access.erasure_progress
 
 ALTER TABLE ONLY access.exposure_opening
     ADD CONSTRAINT exposure_opening_pkey PRIMARY KEY (route, "group", valid WITHOUT OVERLAPS);
+
+
+--
+-- Name: external_identity external_identity_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.external_identity
+    ADD CONSTRAINT external_identity_pkey PRIMARY KEY (route, account_id, provider);
+
+
+--
+-- Name: external_identity external_identity_route_provider_source_id_key; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.external_identity
+    ADD CONSTRAINT external_identity_route_provider_source_id_key UNIQUE (route, provider, source_id);
 
 
 --
@@ -6115,6 +6199,48 @@ CREATE INDEX account_discovery_registration_head ON access.account USING btree (
 
 
 --
+-- Name: agent_claim_account_page; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX agent_claim_account_page ON access.agent_claim USING btree (route, account_id, claim_id) WHERE (ended_at IS NULL);
+
+
+--
+-- Name: agent_claim_account_public; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX agent_claim_account_public ON access.agent_claim USING btree (route, account_id, claim_id) WHERE ((ended_at IS NULL) AND (visibility = 'public'::text));
+
+
+--
+-- Name: agent_claim_byline_page; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX agent_claim_byline_page ON access.agent_claim USING btree (route, account_id, claim_id) WHERE ((ended_at IS NULL) AND (relationship = 'pen_name'::text));
+
+
+--
+-- Name: agent_claim_pen_holder; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE UNIQUE INDEX agent_claim_pen_holder ON access.agent_claim USING btree (route, subject_id) WHERE ((relationship = 'pen_name'::text) AND (ended_at IS NULL));
+
+
+--
+-- Name: agent_claim_relationship; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE UNIQUE INDEX agent_claim_relationship ON access.agent_claim USING btree (route, account_id, subject_id, relationship) WHERE (ended_at IS NULL);
+
+
+--
+-- Name: agent_claim_subject_public; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX agent_claim_subject_public ON access.agent_claim USING btree (route, subject_id, claim_id) WHERE ((ended_at IS NULL) AND (visibility = 'public'::text));
+
+
+--
 -- Name: agent_identity_decision_original; Type: INDEX; Schema: access; Owner: -
 --
 
@@ -6133,6 +6259,13 @@ CREATE INDEX agent_verification_account_latest_idx ON access.agent_verification_
 --
 
 CREATE UNIQUE INDEX agent_verification_active_account_idx ON access.agent_verification_request USING btree (route, account_id) WHERE (state = ANY (ARRAY['pending'::text, 'approving'::text]));
+
+
+--
+-- Name: agent_verification_approving_self; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE UNIQUE INDEX agent_verification_approving_self ON access.agent_verification_request USING btree (route, catalogue_subject_id) WHERE ((relationship = 'self'::text) AND (state = 'approving'::text));
 
 
 --
@@ -6273,6 +6406,13 @@ CREATE INDEX erasure_account_operator_account_id ON access.account USING btree (
 --
 
 CREATE INDEX erasure_account_preferences_account_id ON access.account_preferences USING btree (account_id, route);
+
+
+--
+-- Name: erasure_agent_claim_account; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX erasure_agent_claim_account ON access.agent_claim USING btree (account_id, route, claim_id);
 
 
 --

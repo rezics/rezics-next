@@ -19,6 +19,7 @@ import { readAccount, type Account } from '../../src/access/account-data.ts';
 import type { Actor } from '../../src/request/access.ts';
 import { checkGrowth, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import { seedDiscussionPlaces } from './support/discussion-place-seed.ts';
+import { changeRealmFixture } from '../community/support/realm-state.ts';
 
 const databaseUrl = process.env.DATABASE_URL;
 if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -118,22 +119,6 @@ async function reply(thread: string, parent: string, author: string) {
   }
   return { post, revision };
 }
-async function realmVisibility(realmId: string, visibility: 'public' | 'protected') {
-  const route = routeOf(realmId)!;
-  const result = await database.admin.query(
-    `WITH revision AS (
-       INSERT INTO community.realm_revision
-         (route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author)
-       SELECT route,realm_id,$3,head_revision_id,'Discussion Realm','',$4,context_id,transaction_timestamp(),creator
-       FROM community.realm WHERE route=$1 AND realm_id=$2
-       RETURNING revision_id,visibility
-     )
-     UPDATE community.realm SET head_revision_id=revision.revision_id,visibility=revision.visibility
-     FROM revision WHERE route=$1 AND realm_id=$2`,
-    [route, realmId, newId(route), visibility],
-  );
-  expect(result.rowCount).toBe(1);
-}
 async function visibility(table: 'thread' | 'post', id: string, state: string) {
   await database.admin.query(
     `UPDATE content.${table} SET visibility=$3,security_revision=security_revision+1 WHERE route=$1 AND ${table}_id=$2`,
@@ -209,7 +194,7 @@ test('every reply ancestor and independently anchored Realm is checked at final 
   expect((await readPost(deps(), f.thread, child.post, ctx(), child.revision)).value).toBeNull();
   expect((await readThread(deps(), f.thread, ctx())).value?.firstPost.id).toBe(f.post);
   expect((await listThreadPosts(deps(), f.thread, ctx())).entries.map(({ id }) => id)).toEqual([f.post]);
-  await realmVisibility(realmId, 'protected');
+  await changeRealmFixture(database.admin, realmId, 'protected');
   try {
     expect((await readThread(deps(), f.thread, ctx())).value).toBeNull();
     expect((await discloseThreads(deps(), [f.thread], ctx()))[0]?.value).toBeNull();
@@ -220,7 +205,7 @@ test('every reply ancestor and independently anchored Realm is checked at final 
     expect((await readThread(deps(), f.thread, ctx(viewer(f.author)))).value).toBeNull();
     expect((await readThread(deps(), f.thread, ctx(scoped))).value?.id).toBe(f.thread);
   } finally {
-    await realmVisibility(realmId, 'public');
+    await changeRealmFixture(database.admin, realmId, 'public');
   }
 });
 

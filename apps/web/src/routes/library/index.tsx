@@ -113,6 +113,9 @@ const readTrackedShelf = createServerFn({ method: 'GET' })
   });
 
 export const Route = createFileRoute('/library/')({
+  // A returning reader needs this visit's preferences and rows before a command can be offered.
+  preload: false,
+  gcTime: 0,
   staticData: { readingWindowSearch: /^(page|cursor|orderBy|direction|layout|columns|size)$/ },
   server: {
     handlers: {

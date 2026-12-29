@@ -13,7 +13,9 @@ Decision: window history identity is the installed router history key (`state.ke
 Absent optional window fields are omitted rather than assigned `undefined`.
 
 Each current window costs one native list read and the existing bounded presentation. The discovery page asks for 20
-rows. The Subject-only read retains its existing FULL request. An empty filtered page with an exact selected Subject
+rows. The Subject-only read requests `view=FULL` for Subject summaries and `presentation=FULL` for the
+saved units on the same page. Only the accepted historical presentation can label a saved amount. It does
+not authorize a new recording. An empty filtered page with an exact selected Subject
 may use one Subject point read. A stale non-first cursor adds one cursorless native page read with the same filter and
 restarts the path at its first coordinate. A session return costs one fresh list read at the saved coordinate, plus
 the same bounded presentation and conditional Subject point read. No per-session list hydration is needed.

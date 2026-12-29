@@ -206,6 +206,62 @@ test.serial('a claimed address obeys current Realm read authority', async () => 
   });
 });
 
+test.serial('reviewed membership survives address edits and narrows only the immediate join operation', async () => {
+  const bearer = owner.bearer;
+  const policy = {
+    visibility: 'public',
+    discoverability: 'unlisted',
+    joinPolicy: 'approval_required',
+    publicDescription: 'Tell us which edition you are reading.',
+  };
+  const created = await call('POST', '/v1/realms', {
+    bearer,
+    key: crypto.randomUUID(),
+    body: { title: 'Reading group', ...policy },
+  });
+  expect(created.response.status).toBe(201);
+  const { realmId, headRevisionId } = created.value.realm as Realm;
+  const path = `/v1/realms/${realmId}`;
+  const claimed = await call('PUT', `${path}/address`, {
+    bearer,
+    key: crypto.randomUUID(),
+    headers: { 'if-match': JSON.stringify(headRevisionId) },
+    body: { address: 'reviewed-readers' },
+  });
+  expect(claimed.value.realm).toMatchObject(policy);
+  const current = claimed.value.realm as Realm;
+  expect((await call('GET', `${path}/settings`, { bearer })).value.snapshot).toMatchObject({
+    ...policy,
+    head: current.headRevisionId,
+  });
+  const operations = async () => {
+    const actions = await call('POST', '/v1/viewerActions', {
+      bearer: unrelated.bearer,
+      body: { resources: [{ type: 'community.realm', id: realmId }] },
+    });
+    expect(actions.response.status).toBe(200);
+    const [resource] = actions.value.resources as { viewerActions: { action: string; operations: string[] }[] }[];
+    return resource!.viewerActions.find(({ action }) => action === 'realm:join')!.operations;
+  };
+  const reviewed = await operations();
+  expect(reviewed).toContain('realm.leave');
+  expect(reviewed).not.toContain('realm.join');
+
+  const key = crypto.randomUUID();
+  const patch = (body: unknown) =>
+    call('PATCH', path, {
+      bearer,
+      key,
+      headers: { 'if-match': JSON.stringify(current.headRevisionId) },
+      body,
+    });
+  const opened = await patch({ joinPolicy: 'open' });
+  expect(opened.value.realm).toMatchObject({ ...policy, joinPolicy: 'open' });
+  expect(await operations()).toContain('realm.join');
+  expect((await patch({ joinPolicy: 'open', discoverability: 'listed' })).value.code).toBe('idempotency_conflict');
+  expect((await patch({ joinPolicy: 'open', publicDescription: '' })).value.code).toBe('idempotency_conflict');
+});
+
 test.serial('non-owner updates, an unknown Context and stale-head updates are denied without writes', async () => {
   let before = await snapshot();
   const unauthorized = await call('PATCH', `/v1/realms/${protectedRealm.realmId}`, {

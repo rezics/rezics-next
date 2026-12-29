@@ -126,6 +126,8 @@ function prepareSidebarFixture() {
               address: realm.address,
               name: realm.title,
               description: realm.summary,
+              visibility: 'public',
+              joinPolicy: 'open',
               avatar: null,
             },
           ],

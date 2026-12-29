@@ -108,7 +108,17 @@ retry.
 
 ### Requesting representation
 
-Start with a person or organization and a statement. Add supporting links on demand. Keep the
+[Accounts](../account-verification/README.md) and Settings share one applicant. Settings
+always targets the signed-in actor. Accounts can target a managed organization while retaining
+the current viewer as the session owner. A viewer or target change retires the previous read
+and draft. The request gate controls evidence submission. Local pen names and external
+identities retain their own entry points when reviewed applications are unavailable.
+
+Choose a catalogue person or organization, the relationship and a statement. Only the
+account identity uses public self-verification. A personal account may request a private pen
+name for a Person. A representative link also starts privately. Include the relationship
+and audience in the frozen request and receipt comparison. Withdrawal sends the original
+request ID even on retry. Add supporting links on demand. Keep the
 owner-bound chooser mounted after submission. Once the current application matches, show the
 receipt and shared evidence disclosure. Keep later changes editable, and distinguish the original
-command from those edits throughout recovery. Approval links to the separate public identity read.
+command from those edits throughout recovery. Review the result in Accounts, where the public identity and independent links have separate reads.

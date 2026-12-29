@@ -2,6 +2,8 @@
  * Full History composition extends the same command guards used by Account.
  * Foreign modules see only the application facades.
  */
+import { WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
+import { isWebsiteProgressRecordReceipt } from '../library/progress-record-receipt.ts';
 import * as commandHistory from '../history/adapters/command-history.ts';
 import {
   addNativeWork,
@@ -95,7 +97,7 @@ import {
 } from '../history/adapters/index.ts';
 import { installHistoryComposition } from '../history/application/index.ts';
 import { type HistoryComposition } from '../history/contract/index.ts';
-import { bindNativeRecordSourceSetProducer } from '../history/adapters/index.ts';
+import { bindNativeRecordSourceSetProducer, bindProgressRecordOwner } from '../history/adapters/index.ts';
 import {
   appendSemanticRecordSourceSet,
   beginSemanticRecordSourceSet,
@@ -210,6 +212,7 @@ export function nativeHistoryComposition(): HistoryComposition {
 
 /** Process composition installs the native History before requests are served or Work runs. */
 export function installNativeHistory(): void {
+  bindProgressRecordOwner(WEBSITE_CLIENT_ID, isWebsiteProgressRecordReceipt);
   bindNativeRecordSourceSetProducer({
     appendSemanticRecordSourceSet,
     beginSemanticRecordSourceSet,

@@ -28,7 +28,11 @@ import { MAX_JOURNAL_REFLECTION_CHARACTERS } from './progress-journal.ts';
 import { createConsumptionStatisticsReads, type ConsumptionSummary } from './consumption-statistics.ts';
 import { createReportedYearSummaryReads, type ReportedYearSummary } from './reported-year-summary.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
-import { presentProgressDiscovery } from './progress-discovery-presentation.ts';
+import {
+  presentProgressDiscovery,
+  PROGRESS_DISCOVERY_BATCH,
+  type ProgressDiscoveryPresentation,
+} from './progress-discovery-presentation.ts';
 import { progressPresentationSchema, sessionSchema } from './transport-contract.ts';
 import { hostedChapterAddressSchema } from './hosted-reading-schema.ts';
 
@@ -373,6 +377,16 @@ function sessionView(session: ProgressSession, presentations?: ReadonlyMap<strin
   };
 }
 
+function discoverySessionView(session: ProgressSession, meaning?: ProgressDiscoveryPresentation) {
+  const measures = meaning?.measures.length
+    ? new Map(meaning.measures.map(({ unit, presentation }) => [unit, presentation]))
+    : undefined;
+  return {
+    ...sessionView(session, measures),
+    ...(meaning && { presentation: meaning.presentation }),
+  };
+}
+
 function changeView(change: { sessionId: string; changeNo: number; intent: unknown; recordedAt: string }) {
   return {
     id: `${change.sessionId}:${change.changeNo}`,
@@ -686,6 +700,7 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
         query: t.Object(
           {
             subjectId: t.String(),
+            presentation: t.Optional(t.Literal('FULL')),
             checkHistory: t.Optional(
               t.Literal('VERSION', {
                 description:
@@ -699,7 +714,7 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
         response: {
           200: t.Object(
             {
-              progressSessions: t.Array(embedded(sessionSchema(), sessionFields())),
+              progressSessions: t.Array(embedded(sessionSchema(), presentationFields())),
               next: nullableString,
               hasVersionHistory: t.Optional(t.Boolean()),
             },
@@ -714,7 +729,7 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
         },
         detail: detail('progress_session.list', 'progress_session:list'),
       },
-      async ({ query, actor, admission, job, set }) => {
+      async ({ query, actor, admission, job, request, set }) => {
         requireAccount(actor);
         set.headers['cache-control'] = 'private, no-store';
         return admission.run('normal', job, () =>
@@ -723,11 +738,31 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
             const page = basicQuery(query);
             const options = query.view === 'FULL' ? { ...page, limit: Math.min(page.limit ?? 20, 99) } : page;
             const result = await sessionCommands().listSessions(actor, query.subjectId, options);
-            return fullView(config(), actor, query.view, {
-              progressSessions: result.sessions.map((session) => sessionView(session)),
+            const { discovery } = result;
+            let progressSessions: ReturnType<typeof discoverySessionView>[];
+            if (discovery) {
+              set.headers['vary'] = 'Authorization, Accept-Language';
+              const languages = languageRanges(request.headers.get('accept-language'));
+              progressSessions = [];
+              job.signal?.throwIfAborted();
+              for (let offset = 0; offset < discovery.facts.length; offset += PROGRESS_DISCOVERY_BATCH) {
+                const batch = discovery.facts.slice(offset, offset + PROGRESS_DISCOVERY_BATCH);
+                const meanings = await presentProgressDiscovery(pool, batch, job.deadline, languages);
+                job.signal?.throwIfAborted();
+                for (const { session } of batch)
+                  progressSessions.push(discoverySessionView(session, meanings.get(session.id)));
+              }
+            } else progressSessions = result.sessions.map((session) => sessionView(session));
+            const body = {
+              progressSessions,
               next: result.next,
               ...(result.hasVersionHistory !== undefined && { hasVersionHistory: result.hasVersionHistory }),
-            });
+            };
+            if (!discovery) return fullView(config(), actor, query.view, body);
+            const response = await fullView(config(), actor, query.view, body, { deadline: job.deadline });
+            job.signal?.throwIfAborted();
+            await sessionCommands().verifyOwnerDiscoveryCurrent(actor, discovery.generation, discovery.partitionEpoch);
+            return response;
           }),
         );
       },
@@ -821,18 +856,7 @@ export function progressRoutes(app: ReturnType<typeof createApp>, dependencies: 
                   reason,
                 });
                 return {
-                  ...sessionView(
-                    session,
-                    new Map(
-                      (presentations.get(session.id)?.measures ?? []).map(({ unit, presentation }) => [
-                        unit,
-                        presentation,
-                      ]),
-                    ),
-                  ),
-                  ...(presentations.has(session.id)
-                    ? { presentation: presentations.get(session.id)!.presentation }
-                    : {}),
+                  ...discoverySessionView(session, presentations.get(session.id)),
                   subject: subjects.summaries.get(session.subjectId) ?? null,
                   versionSubject: session.versionSubjectId
                     ? (subjects.summaries.get(session.versionSubjectId) ?? null)

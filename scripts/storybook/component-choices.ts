@@ -160,7 +160,7 @@ export const decisions: Decision[] = [
     choices: [
       {
         name: 'NativeDisclosure',
-        use: 'Reveal supporting details when the closed control already owns the whole local row.',
+        use: 'Open each section independently when its closed control owns the full local row.',
         example: 'layout-inline-disclosure--nested-panel',
         caller: 'apps/web/src/features/pages/overview.tsx',
       },

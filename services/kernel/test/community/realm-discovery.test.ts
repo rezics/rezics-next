@@ -381,6 +381,24 @@ test('Realm bootstrap has exact native positions, sparse bounded pages and curre
     expect(summary.avatar).toEqual(nativeAvatar.avatar.value);
     expect(Object.keys(summary).sort()).toEqual(['address', 'avatar', 'description', 'id', 'name', 'title']);
     expect(summary).toMatchObject({ address: null, title: 'Edited native name' });
+    await patch({
+      visibility: 'protected',
+      discoverability: 'listed',
+      joinPolicy: 'approval_required',
+      publicDescription: 'Compare two translations.',
+    });
+    const listed = await source.read(partition, [realm.realmId]);
+    expect(listed.realms).toMatchObject([{ id: realm.realmId, description: 'Compare two translations.' }]);
+    expect((await hydrate([realm.realmId])).get(realm.realmId)).toEqual({
+      ...summary,
+      description: 'Compare two translations.',
+      avatar: null,
+    });
+    await patch({ discoverability: 'unlisted' });
+    expect(await hydrate([realm.realmId])).toEqual(new Map());
+    await patch({ visibility: 'public', discoverability: 'unlisted' });
+    expect((await source.read(partition, [realm.realmId])).realms).toEqual([]);
+    await patch({ discoverability: 'listed' });
     let boundary: 'failure' | 'edit' | 'cycle' = 'failure';
     let calls = 0;
     const duringMedia: Access = {

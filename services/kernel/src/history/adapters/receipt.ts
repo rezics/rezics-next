@@ -1,3 +1,4 @@
+import { PROGRESS_ORIGINAL_UNAVAILABLE, PROGRESS_RECORD, selectedProgressRecord } from './library-progress-record.ts';
 import { lockRecordHistoryCopy, type RecordHistoryLocalJob } from './record-source-lock.ts';
 import type { Pool } from 'pg';
 import { withConnection } from '../../database/pool.ts';
@@ -90,6 +91,8 @@ export async function minimizeHistoryReceipt(
       ? LIBRARY_BULK_TARGET_COMMAND_KIND
       : commandHistoryKind(key.commandKindId);
   if (!kind) return 'receipt-owner-unregistered';
+  if (!record && kind === PROGRESS_RECORD && (!barrier || !selectedProgressRecord(tx, barrier, locator)))
+    return PROGRESS_ORIGINAL_UNAVAILABLE;
   const identityGap = await agentIdentityCopyRetentionGap(tx, job.partition_no, 'command-receipt/v1', locator);
   if (identityGap) return identityGap;
   const storageKey = `rk1.${key.keyVersion}.${Buffer.from(key.keyToken, 'hex').toString('base64url')}`;
@@ -141,6 +144,7 @@ export async function minimizeHistoryReceipt(
     params,
   );
   if (source.rows.length !== 1) throw new TypeError('Receipt source proof unavailable');
+  if (kind === PROGRESS_RECORD && source.rows[0].payload_state !== 'present') return PROGRESS_ORIGINAL_UNAVAILABLE;
   if (source.rows[0].payload_state === 'present') {
     const changed = await minimize.run(tx, {
       partition_no: key.partitionNo,

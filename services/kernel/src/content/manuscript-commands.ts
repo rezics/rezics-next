@@ -21,7 +21,13 @@ import {
   manuscriptCreateAuthorization,
 } from './manuscript-authority.ts';
 import { claimManuscriptMedia, collectManuscriptMediaIds } from './manuscript-media.ts';
-import type { ManuscriptInput, ManuscriptRevisionInput, ManuscriptVisibility } from './manuscript-model.ts';
+import { currentByline } from './manuscript-byline.ts';
+import type {
+  ManuscriptBookInput,
+  ManuscriptInput,
+  ManuscriptRevisionInput,
+  ManuscriptVisibility,
+} from './manuscript-model.ts';
 import {
   copyManuscriptOpening,
   lockManuscript,
@@ -32,7 +38,7 @@ import {
 import { ContentNotFoundError } from './reads.ts';
 
 type Operation =
-  | { kind: 'create_book'; input: ManuscriptInput }
+  | { kind: 'create_book'; input: ManuscriptBookInput }
   | { kind: 'create_document'; catalogueId: string; input: ManuscriptInput }
   | {
       kind: 'revise_document';
@@ -46,7 +52,7 @@ type Operation =
 export function createManuscriptBook(
   deps: HostedCommandDependencies,
   actor: Actor,
-  input: ManuscriptInput,
+  input: ManuscriptBookInput,
   context: HostedCommandContext,
 ) {
   return mutate(deps, actor, { kind: 'create_book', input }, context);
@@ -87,7 +93,7 @@ export function setManuscriptVisibility(
 
 function manuscriptSnapshot(input: ManuscriptInput, chapter: boolean): ManuscriptSnapshot {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new InvalidDocumentError();
-  const { title, ...content } = input;
+  const { title, byline: _byline, ...content } = input as ManuscriptBookInput;
   if (
     typeof title !== 'string' ||
     title.length > 512 ||
@@ -176,7 +182,21 @@ async function mutate(
     };
     change.input = draft;
   }
+  const byline = change.kind === 'set_visibility' ? undefined : (change.input as ManuscriptBookInput)?.byline;
+  if (byline !== undefined) {
+    if (
+      documentId !== catalogueId ||
+      actor.requestedBy !== null ||
+      (byline !== null &&
+        (typeof byline !== 'object' ||
+          typeof byline.claimId !== 'string' ||
+          typeof byline.subjectId !== 'string' ||
+          typeof byline.label !== 'string'))
+    )
+      throw new InvalidDocumentError();
+  }
   const write: ManuscriptWrite = {
+    ...(byline !== undefined ? { byline } : {}),
     ...origin,
     route,
     authorId,
@@ -195,6 +215,7 @@ async function mutate(
     async authorize(tx, attempt, evidence) {
       const mode = await base.authorize(tx, attempt, evidence);
       const existing = await lockManuscript(tx, write);
+      if (byline && !(await currentByline(tx, authorId, byline))) throw new ContentNotFoundError();
       return existing && write.expectedRevisionId === null ? 'receipt-only' : mode;
     },
   };

@@ -85,7 +85,8 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
   const previousIds = useRef<string[] | undefined>(undefined);
   const [kept, keep] = useState<{ id: string; revision: number }>();
   const restoreFocus = useRef<string | undefined>(undefined);
-  const [expanded, expand] = useState<{ key: string; id: string }>();
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [second, compareWith] = useState<string>();
   const choices = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (page?.key === key && restoreFocus.current) {
@@ -97,12 +98,13 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
         choices.current?.querySelector<HTMLElement>('button:enabled')
       )?.focus();
     }
-  }, [key, page, expanded, kept]);
+  }, [key, page, kept]);
   function navigate(next: number, target?: string) {
     if (!active()) return;
     if (page?.state === 'ready') previousIds.current = page.ids;
     restoreFocus.current = target ? '[data-edition="' + target + '"]' : 'li :is(a,button)';
-    expand(undefined);
+    setExpanded([]);
+    compareWith(undefined);
     if (next === start) retry(attempt + 1);
     else setStart(next);
   }
@@ -116,7 +118,8 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
     previousIds.current = undefined;
     restoreFocus.current = 'button:enabled';
     keep(undefined);
-    expand(undefined);
+    setExpanded([]);
+    compareWith(undefined);
     setPage({ key, ids: [], records: new Map(), state });
   }
   const reset = useEffectEvent(retire);
@@ -164,18 +167,18 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
     else return true;
     return false;
   };
-  if (kept && expanded?.key === key && expanded.id !== kept.id) {
+  if (kept && second) {
     return (
       <ReplyPrintingPair
         first={kept}
         originSubject={originSubject}
-        second={expanded.id}
+        second={second}
         reply={reply}
         excerpt={excerpt}
         reader={reader}
         current={active}
         onCheck={checkChoices}
-        back={() => navigate(start, expanded.id)}
+        back={() => navigate(start, second)}
       />
     );
   }
@@ -217,7 +220,7 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
             className="ui-control"
             onClick={() => {
               restoreFocus.current = 'li :is(a,button)';
-              expand(undefined);
+              setExpanded([]);
               keep(undefined);
             }}
           >
@@ -236,7 +239,8 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
                 if (!subject) return null;
                 const path = subjectHref({ id, label: subject.title }, locale).href;
                 const edition = subject.types[0] === 'bf:Instance';
-                const opened = expanded?.key === key && expanded.id === id;
+                const opened = expanded.includes(id);
+                const comparing = kept && kept.id !== id;
                 const rowClass =
                   'group flex min-h-11 w-full items-center justify-between gap-3 py-3 text-start wrap-anywhere focus-visible:outline-ring';
                 const label = (
@@ -245,7 +249,7 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
                     {subject.description && <span className="line-clamp-2 text-sm">{subject.description}</span>}
                     <span className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
                       {edition
-                        ? kept && kept.id !== id
+                        ? comparing
                           ? m.literary_reader_editions()
                           : m.content_edition_details()
                         : subject.typeLabel || subject.types[0]}
@@ -263,11 +267,18 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
                         type="button"
                         className={rowClass}
                         data-edition={id}
-                        aria-expanded={kept && kept.id !== id ? undefined : opened}
-                        onClick={() => active() && expand(opened ? undefined : { key, id })}
+                        aria-expanded={comparing ? undefined : opened}
+                        onClick={(event) => {
+                          if (!active()) return;
+                          if (comparing) return compareWith(id);
+                          event.currentTarget.focus({ preventScroll: true });
+                          setExpanded((rows) =>
+                            rows.includes(id) ? rows.filter((other) => other !== id) : [...rows, id],
+                          );
+                        }}
                       >
                         {label}
-                        {kept && kept.id !== id ? (
+                        {comparing ? (
                           <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
                         ) : (
                           <ChevronDown
@@ -299,7 +310,7 @@ function ReplyPicker({ reply, excerpt, current, originSubject }: Entry) {
                           !kept && page.ids.length > 1
                             ? (revision) => {
                                 restoreFocus.current = '[data-edition="' + id + '"]';
-                                expand(undefined);
+                                setExpanded([]);
                                 keep({ id, revision });
                               }
                             : undefined

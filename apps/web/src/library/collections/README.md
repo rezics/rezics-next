@@ -67,8 +67,9 @@ same fictional works. A downloaded episode plan can be checked again in the List
 ## Expand a Collection in the Library
 
 The [Library rail](../workspace/collection-rail.tsx) and phone chooser separate two actions. The title
-opens the ordinary Collection reader. The disclosure shows members in place and leaves the main pane
-alone. Keep only one group expanded. Resizing or reopening the chooser uses the same admitted page.
+opens the ordinary Collection reader. The arrow previews members in a temporary popover and leaves
+the main pane alone. Opening another preview replaces the popover. The inline lists of additional pins
+and Collections expand independently. Resizing or reopening the chooser uses the same admitted page.
 Browser Back from a title [returns focus](../workspace/rail-return.ts) to that same destination on
 desktop or to the closed chooser on a phone. Require the original history entry, session and viewer.
 Respect a newer focus choice while the rail is loading.
@@ -414,6 +415,10 @@ When signed in, choose **Save to my readings** on a guide. In Lists, open
 **My saved readings** to return. **Club readings** shows sync status.
 This account’s shelf syncs by default. Pausing leaves it available for
 reading, saving and editing.
+
+Expand [saved readings](reader/collection-public-reading/saved-readings.tsx) independently to compare
+questions. Checking the current assignment reads only that occurrence. Forgetting one reading leaves
+the other questions and checks open. Closing the shelf or switching accounts clears the open rows.
 
 The shared shelf stays available to everyone using this browser, including
 after sign-out. Signing in and resuming sync never import shared readings. To bring over one reading, expand its browser entry and choose

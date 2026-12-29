@@ -40,6 +40,8 @@ import createOperation from './membership-operation-create.sql';
 import currentBan from './ban-current.sql';
 import { assertRealmBanTarget } from './ban-protection.ts';
 import { resolveRealmMemberRemoval } from './member-page.ts';
+import { admissionAuthorization, admissionEvent, writeManagedAdmission } from './admission-write.ts';
+import type { AdmissionDependencies, PositiveDecision } from './admission-source.ts';
 
 export const REALM_JOIN_WORKFLOW = 'community.join';
 export const REALM_LEAVE_WORKFLOW = 'community.leave';
@@ -104,7 +106,11 @@ export type MembershipDependencies = Readonly<{
   tokens: KeyRing;
   client: WorkClient;
 }>;
-type Acceptance = Readonly<{ deadline: number; roster?: { episode: string; authority: string } }>;
+type Acceptance = Readonly<{
+  deadline: number;
+  roster?: { episode: string; authority: string };
+  admission?: PositiveDecision;
+}>;
 
 function referenceFor(tokens: KeyRing, kind: MembershipOperationKind, operationId: string, intent: JoinIntent): string {
   return seal(tokens, REALM_MEMBERSHIP_SEAL_SCOPE, {
@@ -123,13 +129,13 @@ function referenceFor(tokens: KeyRing, kind: MembershipOperationKind, operationI
  * workflow step can restore that initiator later. A retry replays the receipt and its operation.
  */
 async function acceptOperation(
-  deps: MembershipDependencies,
+  deps: Omit<MembershipDependencies, 'client'>,
   actor: AccountActor,
   kind: MembershipOperationKind,
   commandKey: string,
   intent: JoinIntent,
   context: Acceptance,
-): Promise<{ operationId: string; reservationId?: string }> {
+): Promise<{ operationId: string; reservationId?: string; admissionId?: string }> {
   const route = routeOf(intent.realmId);
   if (route === null) throw new GrantDeniedError();
   const { pool } = deps;
@@ -143,7 +149,15 @@ async function acceptOperation(
     banId: intent.removal ?? null,
   };
   const requestDigest = createHash('sha256')
-    .update(canonicalize([identity, commandKind, request, ...(context.roster ? [context.roster] : [])])!)
+    .update(
+      canonicalize([
+        identity,
+        commandKind,
+        request,
+        ...(context.roster ? [context.roster] : []),
+        ...(context.admission ? [context.admission] : []),
+      ])!,
+    )
     .digest();
   // Copy only verified identity fields; never serialize a bearer or caller extras.
   const snapshot = {
@@ -163,12 +177,17 @@ async function acceptOperation(
     { pool, deadline: context.deadline },
     () => new GrantDeniedError(),
   );
+  if (context.admission && (kind !== 'join' || action !== 'realm:manage')) throw new GrantDeniedError();
+  const gate = context.admission
+    ? admissionAuthorization(deps, actor, intent.memberAccountId, context.admission, context.deadline, base)
+    : null;
+  const initial = gate?.authorization ?? base;
   let captured: Awaited<ReturnType<typeof captureDurableInitiator>> | undefined;
   const authorization: CommandAuthorization = {
-    ...base,
+    ...initial,
     async prepare(attempt) {
       captured = undefined;
-      const proof = await base.prepare!(attempt);
+      const proof = await initial.prepare!(attempt);
       try {
         // After admission at this live T and before any write; Access without admission refuses.
         captured = await captureDurableInitiator(
@@ -197,10 +216,11 @@ async function acceptOperation(
     async (tx, command) => {
       if (!captured) throw new GrantDeniedError();
       const at = authoritativeTimeValue(command.time);
-      const realm = await readActiveRealm.run(tx, { route, realm_id: intent.realmId, at });
+      const realm = gate?.observed().realm ?? (await readActiveRealm.run(tx, { route, realm_id: intent.realmId, at }));
       if (
         !realm ||
-        (kind === 'join' && !realmJoinAllowedByVisibility(realm.visibility, actor.accountId, intent.memberAccountId))
+        (kind === 'join' &&
+          !realmJoinAllowedByVisibility(realm.visibility, actor.accountId, intent.memberAccountId, realm.join_policy))
       )
         throw new GrantDeniedError();
       let facts = request;
@@ -237,6 +257,10 @@ async function acceptOperation(
         (await currentBan.run(tx, { route, realm_id: intent.realmId, account_id: intent.memberAccountId, at }))
       )
         throw new GrantDeniedError();
+      if (gate && context.admission) {
+        const admissionId = await writeManagedAdmission(tx, gate.observed(), context.admission, operationId);
+        facts = { ...facts, admissionId };
+      }
       const sourceDigest = membershipSourceDigest(operation, target, facts);
       const record: DurableInitiatorRecord = {
         operation,
@@ -260,6 +284,7 @@ async function acceptOperation(
         member_account_id: intent.memberAccountId,
         reservation_id: facts.reservationId,
         ban_id: facts.banId,
+        admission_id: facts.admissionId ?? null,
         initiator_id: snapshot.accountId,
         client_id: snapshot.clientId,
         scopes: snapshot.scopes,
@@ -282,6 +307,7 @@ async function acceptOperation(
         value: {
           operationId,
           durableInitiator: durableInitiatorCommitment(record),
+          ...(facts.admissionId ? { admissionId: facts.admissionId } : {}),
           ...(kind === 'manager_removal' && facts.reservationId ? { reservationId: facts.reservationId } : {}),
         },
         events: [
@@ -297,6 +323,7 @@ async function acceptOperation(
               transactionId: command.transactionId,
             },
           },
+          ...(facts.admissionId ? [admissionEvent(intent.realmId, facts.admissionId)] : []),
         ],
       };
     },
@@ -313,8 +340,19 @@ async function enqueue(
   intent: JoinIntent,
   context: Acceptance,
 ): Promise<{ workflowId: string }> {
-  const { client, tokens } = deps;
   const accepted = await acceptOperation(deps, actor, kind, id, intent, context);
+  return dispatchAccepted(deps, workflowName, id, kind, intent, accepted.operationId);
+}
+
+async function dispatchAccepted(
+  deps: MembershipDependencies,
+  workflowName: string,
+  id: string,
+  kind: 'join' | 'leave',
+  intent: JoinIntent,
+  operationId: string,
+) {
+  const { client, tokens } = deps;
   const stored = await client.getWorkflow(id);
   if (stored) {
     if (stored.workflowName !== workflowName || !sameIntent(stored.input, intent))
@@ -323,7 +361,7 @@ async function enqueue(
   }
   const body: RealmMembershipWorkInput = {
     ...intent,
-    authorization: referenceFor(tokens, kind, accepted.operationId, intent),
+    authorization: referenceFor(tokens, kind, operationId, intent),
   };
   await client.enqueue<(input: RealmMembershipWorkInput) => Promise<void>>(
     {
@@ -338,6 +376,45 @@ async function enqueue(
   if (written?.workflowName !== workflowName || canonicalize(written.input) !== canonicalize([body]))
     throw new RealmMembershipConflictError();
   return { workflowId: id };
+}
+
+/** The manager supplies the durable join authority. Only approval starts
+ * immediately. An issued invitation remains inert until its recipient accepts. */
+export async function prepareRealmAdmission(
+  deps: AdmissionDependencies,
+  actor: AccountActor,
+  input: { realmId: string; accountId: string; decision: PositiveDecision },
+  context: { deadline: number; idempotencyKey: string },
+) {
+  if (actor.accountId === input.accountId || routeOf(input.accountId) === null) throw new GrantDeniedError();
+  const id = workflowId(REALM_JOIN_WORKFLOW, [actor.accountId, input.realmId, context.idempotencyKey]);
+  const intent = { realmId: input.realmId, memberAccountId: input.accountId, role: 'member' as const };
+  const accepted = await acceptOperation(deps, actor, 'join', id, intent, {
+    deadline: context.deadline,
+    admission: input.decision,
+  });
+  if (!accepted.admissionId) throw new RealmMembershipConflictError();
+  if (input.decision.action === 'invite')
+    return { id: accepted.admissionId, state: 'pending' as const, workflowId: null };
+  await dispatchAccepted(
+    { ...deps, client: await deps.workClient() },
+    REALM_JOIN_WORKFLOW,
+    id,
+    'join',
+    intent,
+    accepted.operationId,
+  );
+  return { id: accepted.admissionId, state: 'approved' as const, workflowId: id };
+}
+
+/** The trusted acceptance receipt names the original manager operation. No
+ * client-supplied account, operation, workflow or manager identity is used. */
+export async function dispatchAcceptedInvitation(
+  deps: MembershipDependencies,
+  input: { realmId: string; accountId: string; operationId: string; workflowId: string },
+) {
+  const intent = { realmId: input.realmId, memberAccountId: input.accountId, role: 'member' as const };
+  return dispatchAccepted(deps, REALM_JOIN_WORKFLOW, input.workflowId, 'join', intent, input.operationId);
 }
 
 /** Accept and enqueue the durable self-join or add-member workflow. A repeated key returns the same id. */
@@ -364,7 +441,7 @@ export async function enqueueRealmJoin(
     input.actor,
     'join',
     intent,
-    input,
+    { deadline: input.deadline },
   );
 }
 

@@ -139,6 +139,7 @@ export const SpoilerChoice: Story = {
       next: null,
       entries: [
         { ...orderedEntries[1]!, statement: assertion(orderedEntries[1]!.membershipId, parentId, 'SP 1', true) },
+        orderedEntries[2]!,
       ],
     },
   },
@@ -188,12 +189,13 @@ export const ReturnedSpecial: Story = {
     await expect(
       within(special).getByRole('heading', { name: `${reason} · SP 1 · The Observatory Special` }),
     ).toBeVisible();
+    const other = within(last).getByRole('button', { name: m.screen_episode_reader_inspect() });
+    await userEvent.click(other);
+    await expect(selected).toHaveAttribute('aria-expanded', 'true');
     selected.focus();
     await userEvent.keyboard('{Enter}');
     await expect(selected).toHaveFocus();
     await expect(selected).toHaveAttribute('aria-expanded', 'false');
-    const other = within(last).getByRole('button', { name: m.screen_episode_reader_inspect() });
-    await userEvent.click(other);
     await expect(other).toHaveAttribute('aria-expanded', 'true');
     await expect(within(last).getByRole('heading', { name: `${reason} · ${epilogue}` })).toBeVisible();
     await expect(special).toHaveAttribute('aria-current', 'true');

@@ -203,9 +203,9 @@ Even the same body digest must fail that check. **Interrupted recovery** fails t
 ### Live document backlinks
 
 From **Saved revisions**, [live links](../../../../docs/capabilities/knowledge/references.md#live-links-to-this-page)
-can be read without loading the revision list. Switching between that panel and a revision’s backlinks
-starts a new search. Both reuse notebook selection, the twenty-source page, local filters and the
-occurrence reader. Live results require the explicit live discriminator and an observed head. Reject
+open in a separate dialog without loading the revision list. Reopening the dialog starts a fresh search.
+Both modes reuse notebook selection, the twenty-source page, local filters and the occurrence reader.
+Live results require the explicit live discriminator and an observed head. Reject
 a copy result in that mode. Compare the saved source identity, reference ID, role, attachment and
 document locator again on open. A changed source retires the context and closing it refreshes the list.
 
@@ -221,8 +221,15 @@ A saved history row lets the owner find current saved documents that cite or cop
 the current notebook or explicitly select one from the existing owned notebook inventory. The saved row supplies the
 revision ID and immutable digest. One explicit action reads at most twenty matches from the native operation. A sparse
 page keeps More, a failed read can retry the same cursor, and stale pagination restarts with the same target and notebook.
-The selected history row, source notebook, matches and cursor live within the editor visit and clear on owner, exposure,
-address or locale replacement. The draft stays in the existing editor throughout.
+
+Several saved rows can stay open together. Expanding a row reads nothing. **Find backlinks** starts a search for that
+row alone. Each row keeps its own source notebook, filters, results, request and cursor. Closing one discards its
+search and ignores late results without moving focus out of another row. Replacing the history page, entering comparison,
+closing history or changing owner, access, document or locale clears all these searches. The draft stays in the editor.
+
+In [IndependentBacklinks](../stories/content/knowledge/knowledge-history.stories.tsx#IndependentBacklinks), filter the
+earlier revision by source title. Continue past an empty source page on the newer revision. Check that the title
+filter survives and that closing the earlier search leaves the newer result in place.
 
 Each result shows the reference role or copy provenance and identifies the matched saved source revision in its details.
 The source link opens the source document's current editor and obtains fresh access through the ordinary private route.

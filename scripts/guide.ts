@@ -38,6 +38,9 @@ export function handbookLinks(root: string, source: string, text: string, caller
   }
   const result = new Set<string>();
   for (const { section, address } of references) if (related.has(section.block)) result.add(address);
+  // New scenarios also need the API agreement that the README links beside the existing owner.
+  if (caller.endsWith('.stories.tsx'))
+    for (const { address } of references) if (address.endsWith('#component-api-ownership')) result.add(address);
   for (const { section, address } of references) if (section.intro) result.add(address);
   return [...result];
 }
@@ -88,13 +91,15 @@ function ownerContext(path: string, all: boolean) {
   try {
     const references = directory ? [] : acceptanceReferences(root, [file]);
     if (references.length)
-      referencedBy = references.map(({ inventory, line, rows, stories, via }) => ({
+      referencedBy = references.map(({ inventory, line, rows, stories, outcomes, via }) => ({
         via,
         inventory,
         line,
         rows,
         stories: all ? stories : stories?.slice(0, 12),
+        outcomes: all ? outcomes : outcomes?.slice(0, 12),
         ...(!all && stories && stories.length > 12 && { more: 'Use --all for every cited story export.' }),
+        ...(!all && outcomes && outcomes.length > 12 && { more: 'Use --all for every mapped route outcome.' }),
       }));
   } catch {
     referencedBy = 'Unavailable outside a readable Git checkout.';

@@ -18,13 +18,7 @@ import {
 } from '@rezics/document';
 import { editorLabels } from '../editor/labels';
 import { DocumentBody } from '../document-body';
-import type {
-  EditorEditPositionRestorer,
-  ReplyEditorMode,
-  RichTextEditorProps,
-  UploadState,
-  UploadAttachment,
-} from '@rezics/editor';
+import type { EditorEditPositionRestorer, ReplyEditorMode, UploadState, UploadAttachment } from '@rezics/editor';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -42,6 +36,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type FormEvent,
   type ReactNode,
   type RefObject,
@@ -87,7 +82,7 @@ const PreferredRichTextEditor = lazy(() =>
 function RichTextEditor({
   fallback = null,
   ...props
-}: RichTextEditorProps & { fallback?: ReactNode; groupInserts?: boolean }) {
+}: ComponentProps<typeof PreferredRichTextEditor> & { fallback?: ReactNode }) {
   return (
     <Suspense fallback={fallback}>
       <PreferredRichTextEditor {...props} />
@@ -750,6 +745,7 @@ type PostComposerProps<T, Context> = {
   localDraft?: boolean;
   canSubmit?: boolean;
   suspendedReply?: boolean;
+  accountPreferencesActive?: boolean;
   /** Current advice gates new drafts without retiring an immutable uncertain command. */
   canStart?: boolean;
   containerId?: string;
@@ -821,6 +817,7 @@ function PostComposerContent<T, Context = undefined>({
   localDraft = true,
   canSubmit = true,
   suspendedReply = false,
+  accountPreferencesActive = true,
   canStart = true,
   containerId,
   boardId,
@@ -1734,6 +1731,7 @@ function PostComposerContent<T, Context = undefined>({
           ) : null}
           <RichTextEditor
             groupInserts={!!opening}
+            accountPreferencesActive={accountPreferencesActive}
             key={editorGeneration}
             appendBlocksRef={appendBlocks}
             editPositionRef={revealCaret}

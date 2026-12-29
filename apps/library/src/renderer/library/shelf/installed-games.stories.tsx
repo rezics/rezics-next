@@ -90,6 +90,28 @@ export const FindAndFavorite: Story = {
   },
 };
 
+export const SharedGameInTwoCollections: Story = {
+  tags: ['!dev', 'interaction'],
+  beforeEach: withDesktop('large'),
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('heading', { name: 'All games 68' });
+    const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
+    if (sidebar) await userEvent.click(sidebar);
+    const rail = within(canvas.getByRole('navigation', { name: 'Library shortcuts' }));
+    const group = rail.getByRole('button', { name: 'Open Visual novels collection' });
+    await userEvent.click(group);
+    if (sidebar) await userEvent.click(sidebar);
+    await userEvent.click(rail.getByRole('button', { name: 'Expand Visual novels' }));
+    const [favorite, novel] = rail.getAllByRole('button', { name: 'Night Train' });
+    await userEvent.click(novel!);
+    if (sidebar) await userEvent.click(sidebar);
+    await expect(rail.getByRole('button', { current: 'page' })).toBe(novel);
+    await userEvent.click(rail.getByRole('button', { name: 'Collapse Visual novels' }));
+    await expect(favorite).toBeVisible();
+    await expect(favorite).not.toHaveAttribute('aria-current');
+  },
+};
+
 export const ReturnFromLastPage: Story = {
   tags: ['!dev', 'interaction'],
   beforeEach: withDesktop('large'),
@@ -114,20 +136,27 @@ export const BrowseCollectionInPlace: Story = {
     await canvas.findByRole('heading', { name: 'All games 68' });
     const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
     if (sidebar) await userEvent.click(sidebar);
-    const rail = within(canvas.getByRole('navigation', { name: 'Library shortcuts' }));
+    const list = canvas.getByRole('navigation', { name: 'Library shortcuts' });
+    const rail = within(list);
     const favorites = rail.getByRole('button', { name: 'Collapse Favorites' });
     const collection = rail.getByRole('button', { name: 'Expand Minecraft' });
     await userEvent.click(collection);
-    await expect(favorites).toHaveAttribute('aria-expanded', 'false');
+    await expect(favorites).toHaveAttribute('aria-expanded', 'true');
     await expect(collection).toHaveFocus();
     await expect(rail.queryByRole('dialog')).toBeNull();
-    await expect(rail.getByRole('button', { name: 'Cabin build' })).toBeVisible();
+    const first = rail.getByRole('button', { name: 'Cabin build' });
+    await expect(first.getBoundingClientRect().bottom).toBeLessThanOrEqual(list.getBoundingClientRect().bottom + 1);
     await userEvent.keyboard('{Enter}');
     await expect(rail.queryByRole('button', { name: 'Cabin build' })).toBeNull();
+    await expect(rail.getByRole('button', { name: 'Harbor Pilot' })).toBeVisible();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('heading', { name: 'All games 68' })).toBeVisible();
     await userEvent.click(rail.getByRole('button', { name: 'Show more (50)' }));
-    await expect(rail.getByRole('button', { name: 'Expedition · Canyon · Day 8' })).toBeVisible();
+    const ninth = rail.getByRole('button', { name: 'Expedition · Canyon · Day 8' });
+    await userEvent.click(favorites);
+    await expect(favorites).toHaveFocus();
+    await expect(rail.queryByRole('button', { name: 'Harbor Pilot' })).toBeNull();
+    await expect(ninth).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Show more games (8)' })).toBeVisible();
     await userEvent.click(rail.getByRole('button', { name: 'Open Minecraft collection' }));
     await expect(await canvas.findByRole('heading', { name: 'Minecraft 58' })).toBeVisible();

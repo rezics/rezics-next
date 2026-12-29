@@ -143,13 +143,13 @@ export function prepareCommunityPresentationRound(
             includeJoin && context.actor.kind === 'account' ? (member ? 'member' : 'nonmember') : 'unknown';
           const action =
             context.actor.kind === 'anonymous'
-              ? includeJoin && realm.visibility === 'public'
+              ? includeJoin && realm.visibility === 'public' && realm.join_policy === 'open'
                 ? 'sign-in'
                 : null
               : admission[realm.realm_id]?.allowed && !isBanned(realm.realm_id)
                 ? member
                   ? 'leave'
-                  : realm.visibility === 'public'
+                  : realm.visibility === 'public' && realm.join_policy === 'open'
                     ? 'join'
                     : null
                 : null;

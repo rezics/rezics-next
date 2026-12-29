@@ -127,6 +127,7 @@ export async function offlineBookOfferResponse(
               canonicalBytes: document.canonicalBytes,
               sha256: document.sha256,
               authorId: document.authorId,
+              ...(document.byline ? { byline: document.byline } : {}),
               licence: document.licence,
             },
           },

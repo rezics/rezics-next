@@ -76,6 +76,7 @@ import { releasePublicationReading } from './release-publication/model';
 import { agentPublicationReading } from './agent-publication/model';
 import { gamePublicationReading } from './game-publication/model';
 import { publicationOverlayKind, publicPublicationStatements, type PublicationDefinitions } from './subject-metadata';
+import { PublicClaims } from '../../account-verification/public-claims';
 import { PeopleProfileEntry } from '../catalogue/people-profile-entry';
 import { personCreditOrigin } from '../catalogue/person-reader/credit-origin';
 import { PersonOverview } from '../catalogue/person-reader/reader';
@@ -163,7 +164,7 @@ import {
   SubjectCommunityRefreshContext,
   SubjectCommunityVerificationContext,
 } from './subject-community-view';
-import type { VerificationConfig } from '../../report/turnstile';
+import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import { subjectUrlForView } from '../../subject/subject-href';
 import { ContextNavigation, contextHref } from './context-navigation';
 import { isShelfRow, subjectShelfReturn } from '../../community/realm-reading-return';
@@ -2038,6 +2039,7 @@ export function SubjectPage({
     () => (read ? composedSubjectRead(read) : undefined),
     [page, read?.subject, read?.related, read?.account, read?.summary],
   );
+  const claimable = peopleFamily === 'person' || peopleFamily === 'organization';
   const peopleProfiles = (
     <>
       {overview && read && profilePublic && !page.account && read.subject.type === 'schema:Organization' ? (
@@ -2207,6 +2209,17 @@ export function SubjectPage({
               placement="detail-lead"
               bookActions={bookActions}
               showFollow={!peopleFamily}
+              extraEntries={
+                claimable
+                  ? [
+                      {
+                        type: 'link',
+                        label: m.agentclaim_claim({}, { locale: locale as never }),
+                        href: `/${locale}/accounts?claimSubject=${encodeURIComponent(read.subject.id)}`,
+                      },
+                    ]
+                  : []
+              }
               id={read.subject.id}
               canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
               verification={verification}
@@ -2222,6 +2235,9 @@ export function SubjectPage({
             />
           ) : peopleFamily ? (
             <PeopleProfileContext locale={locale} detailsHref={profileDetails}>
+              {claimable && (
+                <PublicClaims key={read.subject.id} scope={{ subjectId: read.subject.id }} locale={locale} />
+              )}
               {peopleProfiles}
             </PeopleProfileContext>
           ) : (
@@ -3065,6 +3081,17 @@ export function SubjectPage({
                   {!detailTop && <PeopleProfileContext descriptions={read!.subject.descriptions} locale={locale} />}
                   {!detailTop && factLinks}
                   <CharacterAssociationBridge source={page}>
+                    {!detailTop && claimable && read && (
+                      <>
+                        <PublicClaims key={read.subject.id} scope={{ subjectId: read.subject.id }} locale={locale} />
+                        <a
+                          className="ui-control inline-flex items-center text-sm underline"
+                          href={`/${locale}/accounts?claimSubject=${encodeURIComponent(read.subject.id)}`}
+                        >
+                          {m.agentclaim_claim({}, { locale: locale as never })}
+                        </a>
+                      </>
+                    )}
                     {!detailTop && peopleProfiles}
                     <CompositionRender
                       document={peopleParts.exploration}

@@ -27,6 +27,7 @@ import {
 } from './thread-read-frontier.ts';
 import { threadReadFrontierSchemas } from './thread-read-frontier-schemas.ts';
 import { editionRoutes } from './edition-routes.ts';
+import { listContributions } from './external-contribution.ts';
 import { listAuthorThreads, listAuthorPosts } from './author-item-reads.ts';
 import { discussionSearchInputs, searchBoardReplies, searchSubjectReplies } from './discussion-search-sources.ts';
 import { readAuthorContributionActions } from './author-contribution-actions.ts';
@@ -111,6 +112,7 @@ import {
   ContentForbiddenError,
   ContentNotFoundError as CommandNotFoundError,
   ContentUndisclosedError,
+  claimContribution,
   createPost,
   createThread,
   ReviewConflictError,
@@ -2241,6 +2243,112 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
               next: page.nextCursor,
               ...(page.actionSelection ? { actionSelection: page.actionSelection } : {}),
             };
+          }),
+        );
+      },
+    )
+    .get(
+      '/v1/accounts/:accountId/external-identities/:linkId/contributions',
+      {
+        params: strictContentSchema(
+          t.Object({ accountId: ContentIdSchema, linkId: ContentIdSchema }, { additionalProperties: false }),
+        ),
+        query: strictContentSchema(t.Object({ before: t.Optional(ContentIdSchema) }, { additionalProperties: false })),
+        response: {
+          200: t.Object(
+            {
+              items: t.Array(
+                t.Object(
+                  {
+                    postId: ContentIdSchema,
+                    threadId: ContentIdSchema,
+                    revisionId: ContentIdSchema,
+                    title: t.String(),
+                    text: t.String(),
+                    createdAt: t.String({ format: 'date-time' }),
+                  },
+                  { additionalProperties: false },
+                ),
+                { maxItems: 5 },
+              ),
+              next: t.Union([ContentIdSchema, t.Null()]),
+            },
+            { additionalProperties: false },
+          ),
+          ...readFailures(),
+          403: problemSchema('forbidden'),
+        },
+        detail: {
+          operationId: 'external_contribution.list',
+          'x-action': 'account:read',
+          'x-account-authority': 'self',
+          'x-authority-resource-types': ['access.account'],
+          'x-exposure': 'public',
+          'x-private-response': true,
+          security: [{ bearerAuth: [] }],
+        },
+      },
+      ({ params, query, actor, job, admission, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, () =>
+            listContributions(
+              dependencies,
+              { actor, deadline: job.deadline },
+              params.accountId,
+              params.linkId,
+              query.before,
+            ),
+          ),
+        );
+      },
+    )
+    .post(
+      '/v1/accounts/:accountId/external-identities/:linkId/contributions/:postId/claim',
+      {
+        params: strictContentSchema(
+          t.Object(
+            { accountId: ContentIdSchema, linkId: ContentIdSchema, postId: ContentIdSchema },
+            { additionalProperties: false },
+          ),
+        ),
+        headers: commandHeaders(),
+        body: strictContentSchema(
+          t.Object({ threadId: ContentIdSchema, revisionId: ContentIdSchema }, { additionalProperties: false }),
+        ),
+        response: {
+          200: withHeaders(
+            t.Object({ postId: ContentIdSchema, threadId: ContentIdSchema }, { additionalProperties: false }),
+            sessionHeader(),
+          ),
+          ...writeFailures(),
+          410: problemSchema('command_result_erased'),
+        },
+        detail: {
+          operationId: 'external_contribution.claim',
+          'x-action': 'account:update',
+          'x-account-authority': 'self',
+          'x-authority-resource-types': ['access.account'],
+          'x-exposure': 'public',
+          'x-private-response': true,
+          security: [{ bearerAuth: [] }],
+          'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+          'x-body-limit': 1024,
+        },
+      },
+      ({ params, body, actor, job, request, admission, set, session }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation((applied) =>
+          admission.run('normal', job, async () => {
+            const result = await claimContribution(
+              dependencies,
+              actor,
+              { ...params, ...body },
+              requestContext(request, job.deadline, dependencies),
+            );
+            applied();
+            session.record(result);
+            return result.value;
           }),
         );
       },

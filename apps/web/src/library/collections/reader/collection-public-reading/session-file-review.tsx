@@ -1,7 +1,7 @@
 import { sameReadingLocation } from '@rezics/operations/resource';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { ImportFileField } from '../../../../features/import-review/file-field';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
@@ -109,7 +109,7 @@ function Download({ row, earlier }: DownloadProps) {
 }
 
 type IntakeProps = { collectionId?: string | undefined; owner: string | null };
-export function PreparationIntake(props: IntakeProps) {
+export function PreparationIntake({ ref, ...props }: IntakeProps & { ref: Ref<HTMLElement> }) {
   const [open, setOpen] = useState(false);
   return (
     <details
@@ -117,7 +117,7 @@ export function PreparationIntake(props: IntakeProps) {
       data-session-intake
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <LibraryDisclosureSummary>{m.collection_transfer_open()}</LibraryDisclosureSummary>
+      <LibraryDisclosureSummary ref={ref}>{m.collection_transfer_open()}</LibraryDisclosureSummary>
       {open && <ChooseFile {...props} />}
     </details>
   );

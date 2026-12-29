@@ -54,6 +54,8 @@ const card = (name: string): RealmDiscoveryEntry => ({
   address: null,
   name,
   description: '',
+  visibility: 'public',
+  joinPolicy: 'open',
   avatar: null,
 });
 const ready = (name: string, next: string | null): Page => ({ kind: 'ready', realms: [card(name)], next });

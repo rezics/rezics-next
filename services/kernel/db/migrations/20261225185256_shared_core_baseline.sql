@@ -1146,7 +1146,7 @@ CREATE FUNCTION core.staff_audit_target(command text, result jsonb) RETURNS text
     WHEN command IN ('access.exposure.open', 'access.exposure.close') THEN result->>'group'
     WHEN command IN ('access.account.suspend', 'access.account.reinstate', 'access.account.set_rate_tier',
                      'access.agent-verification.approve', 'access.agent-verification.reject',
-                     'access.agent-verification.revoked') THEN result->>'accountId'
+                     'access.agent-verification.revoked', 'access.agent-claim.revoke') THEN result->>'accountId'
     WHEN command IN ('access.grant.create', 'access.grant.change', 'access.grant.revoke',
                      'access.role-grant.create', 'access.role-grant.change', 'access.role-grant.revoke')
          AND result#>>'{resource,id}' = '00000000-0000-8000-8000-000000000000'
@@ -1766,7 +1766,7 @@ CREATE TABLE core.local_history_work (
     receiver text NOT NULL,
     selected_original_id uuid,
     partition_epoch integer,
-    CONSTRAINT local_history_work_shape CHECK ((((receiver = 'semantic-link'::text) AND (selected_original_id IS NULL) AND (partition_epoch IS NULL) AND (octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text))) OR ((receiver = 'library-resource'::text) AND (selected_original_id IS NOT NULL) AND (partition_epoch IS NOT NULL) AND (partition_epoch > 0) AND (((octet_length(locator) = 59) AND (substr(locator, 1, 2) = decode('0101'::text, 'hex'::text)) AND (get_byte(locator, 4) = 1) AND (substr(locator, 22, 4) = decode('00000fa4'::text, 'hex'::text))) OR ((octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text))))))),
+    CONSTRAINT local_history_work_shape CHECK ((((receiver = 'semantic-link'::text) AND (selected_original_id IS NULL) AND (partition_epoch IS NULL) AND (octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text))) OR ((receiver = 'library-resource'::text) AND (selected_original_id IS NOT NULL) AND (partition_epoch IS NOT NULL) AND (partition_epoch > 0) AND (((octet_length(locator) = 59) AND (substr(locator, 1, 2) = decode('0101'::text, 'hex'::text)) AND (get_byte(locator, 4) = 1) AND ((substr(locator, 22, 4) = decode('00000fa4'::text, 'hex'::text)) OR (substr(locator, 22, 4) = decode('00000fa5'::text, 'hex'::text)))) OR ((octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text))))))),
     CONSTRAINT local_history_work_pkey PRIMARY KEY (job_id, locator)
 );
 
