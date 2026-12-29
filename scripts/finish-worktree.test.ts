@@ -149,6 +149,23 @@ test('an Auth startup trigger alone requires fresh workflow evidence', () => {
   expect(result.message).not.toContain('Auth migration');
 });
 
+test('a message-only edit identifies an unchanged Web case still quoting the old label', () => {
+  const f = fixture();
+  const file = 'apps/web/messages/zh-Hant.json';
+  const canvas = 'apps/web/tests/book-canvas.test.tsx';
+  mkdirSync(join(f.work, 'apps/web/messages'), { recursive: true });
+  mkdirSync(join(f.work, 'apps/web/tests'), { recursive: true });
+  f.commit(f.work, canvas, "expect(label).toBe('繪本主題清單');");
+  f.commit(f.work, 'apps/web/tests/reader.test.ts', "expect(title).toBe('書籍動態');");
+  f.commit(f.work, file, JSON.stringify({ collections: '繪本主題清單', feed: '書籍動態' }));
+  git(f.work, 'push', 'origin', 'HEAD:dev');
+  f.commit(f.work, file, JSON.stringify({ collections: '主題繪本集', activity: '書籍動態' }));
+  const result = f.finish();
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain(`Review ${canvas}:1 — still quotes the former text of zh-Hant collections`);
+  expect(result.message).not.toContain('reader.test.ts');
+});
+
 test('a moved story identifies the still-cited path at publication without changing the reviewed tip', () => {
   const f = fixture();
   const old = 'apps/web/src/old.stories.tsx';

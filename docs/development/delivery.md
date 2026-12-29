@@ -32,9 +32,9 @@ rows in [areas](../areas/README.md), the [journey map](native-journey-map.md) an
 `via` names a cited file that imports it directly. Follow the caller for new files.
 For UI try `bun run guide pagination`.
 
-Closeout flags changed inputs, removed files and lost story exports. Compare affected steps before
-reusing a [receipt](checks/evidence.md#evidence-and-repair), even when case names stay the same.
-Update callers, references and fixtures together. Remove retired examples, assertions and exceptions.
+Closeout flags changed inputs, removed files, lost story exports and Web cases quoting retired labels.
+Compare affected steps before [reusing evidence](checks/evidence.md#evidence-and-repair).
+Update callers, references and fixtures together. Remove obsolete assertions and exceptions.
 
 Read the rule and state what makes it apply. Resolve contradictions with the owner. When a
 mistake recurs, try the brief's wording without hints. Observe a fresh owner's first approach
