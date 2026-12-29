@@ -44,6 +44,7 @@ bun services/auth/scripts/production.ts serve
 | `KERNEL_SESSION_KEYS`, `KERNEL_RECEIPT_KEYS` | Independent comma-separated rings of `version:base64url` entries. Use 1–4 versions numbered 0–255, current first, with at least 32 random bytes each. Retain receipt key versions until their receipts are re-keyed. Keep these settings consistent across consumers of the same Platform store. |
 | `AUTH_ISSUER` | Canonical HTTPS origin, for example `https://auth.rezics.com`. Omit the trailing slash on every origin. |
 | `AUTH_AUDIENCE` | Canonical HTTPS API origin. This is the stable audience even if the API is offline. |
+| `AUTH_EXECUTOR_ID` | Optional name of this replica. The single origin defaults to `account-origin`. Use 1–128 ASCII letters, digits, colons, underscores or hyphens. |
 | `AUTH_SECRET` | Dedicated, persistent, high-entropy secret of at least 32 characters. |
 | `AUTH_STAGING_KEY` | Separate persistent 32-byte random key in unpadded base64url. |
 | `AUTH_SIGNING_JWK` | One private P-256 JWK as JSON with `kty=EC`, `crv=P-256`, `alg=ES256`, unique `kid`, `x`, `y` and `d`. Native signing generations are durable. Never replace key material under an existing ID. |
@@ -63,6 +64,13 @@ The recovery adapter sends one plain-text message to the exact verified destinat
 five-minute Auth recovery link. Disable link rewriting and tracking so the fragment reaches the browser
 intact. A 4.5-second request timeout fits inside the Auth delivery deadline. Resend uses the delivery identity as the idempotency key. Cloudflare must confirm the intended recipient as queued or delivered. A successful send leaves external copy custody unresolved under the
 [delivery contract](src/external-custody-contract.md). This adapter covers password recovery only.
+
+### Restart a replica
+
+Stop the old process before starting its replacement. Keep its executor ID, database and persistent
+keys across provisioning, serving, upgrades and rollback. [Workflow recovery](workflows.md) uses this
+ID to resume pending work. Assign a distinct, persistent ID to each concurrent replica. If replacing a
+host that generated its own ID, retain that ID in `AUTH_EXECUTOR_ID` to recover its pending work.
 
 ## Private provisioning
 
