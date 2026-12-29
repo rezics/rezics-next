@@ -1,6 +1,6 @@
 ---
 name: rezics-subjects
-description: Find REZICS Subjects by name, tag or relation. Read selected About articles, inspect files and package plans, create a reviewed identity or propose a sourced Wiki fact.
+description: Discover tags and related Subjects, trace exact revisions, read About articles, inspect files and package plans, create a reviewed identity or propose a sourced Wiki fact.
 ---
 
 # Find the right Subject
@@ -25,19 +25,43 @@ An alias, a page slug or a vendor identifier alone cannot establish identity.
 ### Find a Subject by its properties
 
 A query can start with a Type, a native `filter`, or text. Use `typeId` as a shortcut for a single
-Type. When combining conditions, put the Type inside `filter`. Text is optional. Find the exact
-tag or related Subject UUID first. On `subject_describe`, `filterable` admits a condition,
-`cardFact` admits a result preview, and `relation` allows full forward reading. These flags answer
-different questions. Use `subject_inspect` for source URLs and other non-card fields.
+Type. When combining conditions, put the Type inside `filter`. Text is optional. On
+`subject_describe`, `filterable` admits a condition, `cardFact` admits a result preview, and
+`relation` allows full forward reading. Use `subject_inspect` for source URLs and other non-card fields.
 
-For example, find assets carrying a Concept, then packages for a particular environment.
-Replace each placeholder with a UUID from the preceding reads.
+For an unfamiliar tag, ask `subject_facets` which values match the current search. This request
+finds tags used on UI assets.
+
+```json
+{
+  "propertyId": "schema:keywords",
+  "language": "en",
+  "filter": {
+    "and": [
+      { "type": { "in": ["rezics:CreativeAsset"] } },
+      { "statement": { "property": "rezics:assetKind", "in": ["ui"] } }
+    ]
+  }
+}
+```
+
+Choose by `values[].value`. Use the label for display and inspect a Concept's UUID if the
+label is ambiguous. Keep text, filter, language and limit fixed when passing `nextCursor` as
+`cursor`. A null cursor ends that list. The page carries `asOf` and gives no counts. For other
+fields use `subject_facets` when `filterOperator` is `in`, or use `propertyId: "type"` to
+discover matching Types. A `range` filter uses dates or quantities with the released units.
+Preserve a required Collection or one top-level Realm in the filter. Private owner conditions
+cannot supply public facet choices. If a scoped read fails, keep its scope on retry.
+
+Add the selected Concept to the same query in `subject_search`. Then look for packages for a
+particular environment. Replace each placeholder with a UUID from the preceding reads.
 
 ```json
 {
   "filter": {
     "and": [
       { "type": { "in": ["rezics:CreativeAsset"] } },
+      { "statement": { "property": "rezics:assetKind", "in": ["ui"] } },
       { "statement": { "property": "schema:keywords", "in": ["<concept>"] } }
     ]
   },
@@ -64,7 +88,26 @@ For an inverse condition set `inverse: true` on an item statement and put source
 Private owner conditions need the Library topic and account. Keep `spoilerThreshold`, `sort`,
 `limit`, language and the selected properties unchanged on continuation. A preview returns
 up to three values per requested property. Check `freshness` before concluding anything is absent.
-If the index is preparing, follow the retry advice with the same input.
+If the index is preparing, follow the retry advice with the same input. On
+`search_restart_required`, restart the affected query from its first page.
+
+### Explain a recorded change
+
+Call `subject_history` with `subjectId`. Each `items` row gives the revision and change kind.
+An optional `terms` hint pairs each changed field with its data languages. Continue with
+`nextCursor` as `cursor` even after an empty page. A statement's `rezics.revision` can also
+take you straight to `subject_revision`.
+
+```json
+{ "subjectId": "018fa200-7f71-7000-8000-000000000042", "revision": 7 }
+```
+
+Use the actual Subject and revision. Check the returned `release` when explaining a statement.
+In `change`, a recorded decision can differ from the current `reading.decision` in that Context.
+An adoption's `selection` belongs to that adoption only. A `record` supplies limited metadata.
+No change supplies the old value or a text diff. If the exact read is unavailable, discard its
+earlier hints and leave the change unexplained. For a saved submission use
+[`subject_proposal_status`](#check-a-saved-proposal).
 
 ### Read incoming evidence and the selected About article
 

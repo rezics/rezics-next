@@ -1,11 +1,8 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
 import type { KernelClient } from './index.ts';
+import { exactSubjectRevision } from './subject-revisions.ts';
 
 type ProposalAddress = { subjectId: string; candidate: string; revision: number };
-
-function positive(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= 2147483647;
-}
 
 /** The host owns the viewer. A saved receipt identifies one proposal, never its current disposition. */
 export async function readSubjectProposalStatus(
@@ -21,32 +18,19 @@ export async function readSubjectProposalStatus(
         fetch: { cache: 'no-store', redirect: 'manual' },
       });
     if (result.status !== 200 || !result.data) return { ...unavailable, status: result.status };
-    const data = result.data;
+    const data = exactSubjectRevision(result.data, subjectId, revision);
+    if (!data) return unavailable;
     const change = data.change;
     if (
-      data.subject !== subjectId ||
-      data.revision.revision !== revision ||
       data.revision.kind !== 'propose' ||
       change.kind !== 'candidate' ||
       change.context !== PAGE_GLOBAL_CONTEXT ||
       change.candidate !== candidate ||
-      typeof change.property !== 'string' ||
-      !change.property ||
-      change.property.length > 256 ||
-      typeof data.revision.release !== 'string' ||
-      !data.revision.release
+      change.property.length > 256
     )
       return unavailable;
     const { decision, selected, rank } = change.reading;
-    if (
-      typeof selected !== 'boolean' ||
-      (selected ? !rank || !['normal', 'preferred', 'deprecated'].includes(rank) : rank !== null) ||
-      (decision !== null &&
-        (!positive(decision.head) ||
-          !positive(decision.revision) ||
-          !['accept', 'reject', 'abstain'].includes(decision.verdict)))
-    )
-      return unavailable;
+    if (selected !== (rank !== null) || (decision && decision.head > 2147483647)) return unavailable;
     return {
       kind: 'proposal-status' as const,
       subjectId,

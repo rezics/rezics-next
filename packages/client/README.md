@@ -99,6 +99,19 @@ up to ten rows between two exact Subject reads. The inspectors reject a changed 
 or release and preserve the native cursor and freshness even when the page is empty. Neither host
 retains earlier pages or walks the prefix again.
 
+For [tag discovery](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#find-a-subject-by-its-properties),
+`subject_facets` and Web use [one page validator](src/subject-facets.ts) for the exact requested
+properties, sizes and cursors. Keep the same predicate in `subject_search` when adding a returned
+ID or code. Public property choices have [no counts](../../docs/search/facets.md).
+`subject_history` and `subject_revision` share the [revision summaries and exact detail checks](src/subject-revisions.ts)
+with Web. A receipt remains necessary for `subject_proposal_status`.
+
+`conversation_resolve` and `conversation_inspect` declare the Subject operations they call for
+model attribution. Other tools can use Subject data indirectly. For example, `reading_choices`
+resolves a [selected source](src/reading-sources.ts) and the Library shelf verifies
+[book identities](src/reading-book-identity.ts). Choose those topics for their own tasks and keep
+the host's account and private grants separate from public Subject discovery.
+
 Openings is [outside the first public release](../../docs/scope.md#what-a-release-promises) and closed by default.
 For [private requests and proposals](../../examples/agents/README.md#review-an-opening)
 explicitly select `topics: ['openings']`, an origin and one account with its own token. Kernel requires

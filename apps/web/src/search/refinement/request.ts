@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { isSubjectFacetPage, type SubjectFacetPage } from '@rezics/client';
 import type { FilterDocument } from '@rezics/filter';
 import type { SearchResourceScope } from '../advanced-scope';
 import { parseRetryAfterDeadline } from '../../kernel/retry-after';
@@ -29,10 +30,7 @@ export function facetProblem(input: unknown): v.InferOutput<typeof problem> | un
   const parsed = v.safeParse(problem, body);
   return parsed.success ? parsed.output : undefined;
 }
-const value = v.strictObject({ value: v.string(), labels: v.record(v.string(), v.string()) });
-const facet = v.strictObject({ property: v.string(), values: v.array(value), next: v.nullable(v.string()) });
-const page = v.strictObject({ facets: v.array(facet), as_of: v.pipe(v.string(), v.isoTimestamp()) });
-export type FacetPage = v.InferOutput<typeof page>;
+export type FacetPage = SubjectFacetPage;
 export type FacetState =
   | { status: 'ready'; page: FacetPage }
   | {
@@ -106,23 +104,8 @@ export async function readFacetPage(
       ...(code ? { code } : {}),
       problem: facetProblem(response.error ?? response.data),
     };
-  const parsed = v.safeParse(page, response.data);
-  if (!parsed.success || parsed.output.facets.length !== request.facets.length)
-    return { status: 'invalid', code: 'invalid_facet_response' };
-  for (const [index, result] of parsed.output.facets.entries()) {
-    const asked = request.facets[index]!;
-    const size = asked.size ?? 10;
-    if (
-      result.property !== asked.property ||
-      result.values.length > size ||
-      new Set(result.values.map((entry) => entry.value)).size !== result.values.length ||
-      (result.next !== null &&
-        (result.next.length === 0 || result.next === asked.cursor || result.values.length !== size)) ||
-      (asked.cursor && result.values.length === 0)
-    )
-      return { status: 'invalid', code: 'invalid_facet_response' };
-  }
-  return { status: 'ready', page: parsed.output };
+  if (!isSubjectFacetPage(request.facets, response.data)) return { status: 'invalid', code: 'invalid_facet_response' };
+  return { status: 'ready', page: response.data };
 }
 
 /** Scope component state by actual reader, languages, meaning and effective source/predicate. Tokens stay out. */
