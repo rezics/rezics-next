@@ -42,6 +42,8 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | Find a work and set the rights for a private video draft. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#Intake |
 | Inspect the confirmed parts of an interrupted transfer. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#InterruptedTransfer |
 | Recover an approval response without making a second decision. | reviewer | apps/web/src/stories/content/studio/studio-video.stories.tsx#LostReview (interaction) |
+| Suspend a work that has only external viewing links, without upload access. | moderator | apps/web/src/stories/content/studio/studio-video.stories.tsx#ExternalOnly |
+| Retry a lost restriction decision, erase the last package and restore the work by title. | moderator | apps/web/src/stories/content/studio/studio-video.stories.tsx#AfterErasure (interaction) |
 | Verify that a public release in the Cinema Context needs the matching Realm. | publisher | apps/web/src/stories/content/studio/studio-video.stories.tsx#RealmScope |
 | Compare the old release with its proposed replacement and check the audience before confirming. | publisher | apps/web/src/stories/content/studio/studio-video.stories.tsx#Replace |
 | Write a chapter from the outline of The Last Ferry. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#PlacedChapter |

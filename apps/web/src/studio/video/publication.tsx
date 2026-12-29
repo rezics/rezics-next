@@ -142,7 +142,7 @@ export function Publication({
   const label = copy[intent.kind];
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!digest) return;
+    if (!digest || !subjectId) return;
     const data = new FormData(event.currentTarget);
     const dates = dateRange(data, record.rights);
     if (incomplete || (realm && realm.viewer !== accountId)) return fail(true);
@@ -155,6 +155,7 @@ export function Publication({
       id,
       revision,
       digest,
+      subjectId,
       context,
       audience: scope,
       ...(realmId ? { realmId } : {}),

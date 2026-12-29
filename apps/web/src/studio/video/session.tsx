@@ -114,14 +114,14 @@ export function Reading({ read }: { read: Pick<ReturnType<typeof useRead>, 'load
   );
 }
 
-type Receipt = VideoSubmission | VideoResponse['erase'];
+type Receipt = VideoSubmission | VideoResponse['erase'] | VideoResponse['restrict'];
 type Intent = {
   write: (options: VideoCallOptions) => Promise<Receipt>;
   applied?: (record: VideoSubmission) => void;
   idempotencyKey: string;
 };
 
-export function useCommand(apply: (record: VideoSubmission) => void, reload: () => void) {
+export function useCommand(reload: () => void, apply?: (record: VideoSubmission) => void) {
   const { current, copy, dirty, go } = useStudio();
   const active = useRef<AbortController | null>(null);
   const [pending, busy] = useState(false);
@@ -165,8 +165,9 @@ export function useCommand(apply: (record: VideoSubmission) => void, reload: () 
     if (request.signal.aborted || !current()) return;
     dirty.current = false;
     saved(true);
-    if (!('packageRevisionId' in updated)) go({}, true);
-    else (intent.applied ?? apply)(updated);
+    if ('packageRevisionId' in updated) (intent.applied ?? apply ?? reload)(updated);
+    else if ('workRevision' in updated) reload();
+    else go({}, true);
   }
   const notice = (
     <div ref={alert} tabIndex={-1} className="video-notice" role={problem ? 'alert' : 'status'}>

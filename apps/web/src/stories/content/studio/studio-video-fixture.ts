@@ -1,7 +1,14 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
 import type { RealmPickerSource } from '../../../community/realm-picker';
 import type { VideoServices } from '../../../studio/video/session';
-import type { VideoClient, VideoPart, VideoPublication, VideoQueue, VideoSubmission } from '@rezics/definitions/video';
+import type {
+  VideoClient,
+  VideoPart,
+  VideoPublication,
+  VideoQueue,
+  VideoSubmission,
+  VideoWorkPolicy,
+} from '@rezics/definitions/video';
 
 export const videoId = (i: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(i).padStart(12, '0');
 const work = {
@@ -13,11 +20,15 @@ const work = {
   cover: null,
   year: 2026,
 };
+const external = { ...work, id: videoId(57), title: 'Offshore Wind' };
+export const lastSubmission = { ...work, id: videoId(58), title: 'The last ferry' };
+const works = [work, external, lastSubmission];
 async function lookup(text: string, _signal: AbortSignal, type?: string) {
-  return (!type || type === work.type) &&
-    (work.title.toLowerCase().includes(text.toLowerCase()) || text.includes(work.id))
-    ? [work]
-    : [];
+  return works.filter(
+    (item) =>
+      (!type || type === item.type) &&
+      (item.title.toLowerCase().includes(text.toLowerCase()) || text.includes(item.id)),
+  );
 }
 export const searchWorks = Object.assign(lookup, {
   page: async (text: string, signal: AbortSignal, _cursor?: string, type?: string) => ({
@@ -94,8 +105,8 @@ const unavailable = async (): Promise<never> => {
   throw Object.assign(new Error('Unavailable in this example'), { status: 503 });
 };
 
-/** Only story-local records change. A lost approval response replays its original receipt. */
-export function videoExample(interrupt = false): VideoClient {
+/** Work policy persists independently of this visit’s example submissions. */
+export function videoExample(interrupt = false, moderatorOnly = false): VideoClient {
   const items = Array.from({ length: 14 }, (_, i) => fixture(i + 1));
   const first = items[0]!;
   first.review = 'approved';
@@ -123,6 +134,8 @@ export function videoExample(interrupt = false): VideoClient {
   scoped.actions = ['publish'];
   const transfer = items[3]!;
   const rejected = items[4]!;
+  rejected.subjectId = lastSubmission.id;
+  rejected.title = lastSubmission.title;
   rejected.review = 'rejected';
   rejected.reason = 'The soundtrack licence needs confirmation.';
   rejected.actions = ['appeal', 'erase'];
@@ -142,22 +155,68 @@ export function videoExample(interrupt = false): VideoClient {
       byteCount: 512000,
     })),
   );
-  const drafts = new Map(items.map((item) => [item.id, item]));
+  const drafts = new Map((moderatorOnly ? [] : items).map((item) => [item.id, item]));
   function get(id: string) {
     const value = drafts.get(id);
     if (!value) throw Object.assign(new Error('Absent'), { status: 404 });
     return value;
   }
+  const policies = new Map<string, VideoWorkPolicy>(
+    works.map(({ id }) => [id, { subjectId: id, workRevision: 0, workSuspended: false }]),
+  );
+  function policy(subjectId: string) {
+    const value = policies.get(subjectId);
+    if (!value) throw Object.assign(new Error('Absent work'), { status: 404 });
+    return value;
+  }
+  function present(value: VideoSubmission): VideoSubmission {
+    const { workRevision, workSuspended } = value.subjectId
+      ? policy(value.subjectId)
+      : { workRevision: 0, workSuspended: false };
+    const actions =
+      workSuspended || value.suspended
+        ? value.actions.filter((action) => !['publish', 'review', 'preview', 'master'].includes(action))
+        : value.actions;
+    return { ...value, workRevision, workSuspended, actions };
+  }
+  function changed(): never {
+    throw Object.assign(new Error('Changed video'), { status: 409 });
+  }
+  function ready({ id, revision, subjectId }: { id: string; revision: number; subjectId: string }) {
+    const record = get(id);
+    if (record.state !== 'ready' || record.revision !== revision || record.subjectId !== subjectId) changed();
+    return record;
+  }
   const update = (id: string, partial: Partial<VideoSubmission>) => {
     const value = get(id);
     const next = { ...value, ...partial, revision: value.revision + 1 };
     drafts.set(id, next);
-    return next;
+    return present(next);
   };
-  const queues: VideoQueue[] = ['mine', 'review', 'managed'];
+  const queues: VideoQueue[] = moderatorOnly ? ['managed'] : ['mine', 'review', 'managed'];
   const receipts = new Map<string, VideoSubmission>();
+  const restrictions = new Map<string, VideoWorkPolicy>();
   return {
-    capabilities: async () => ({ accountId: videoId(56), actions: ['create'], queues }),
+    capabilities: async () => ({
+      accountId: videoId(56),
+      actions: moderatorOnly ? ['moderate'] : ['create', 'moderate'],
+      queues,
+    }),
+    policy: async ({ subjectId }) => policy(subjectId),
+    restrict: async ({ subjectId, workRevision, suspended, reason }, options) => {
+      const key = options?.idempotencyKey;
+      if (key && restrictions.has(key)) return restrictions.get(key)!;
+      const current = policy(subjectId);
+      if (!reason.trim() || current.workRevision !== workRevision || current.workSuspended === suspended) changed();
+      const value = { subjectId, workRevision: workRevision + 1, workSuspended: suspended };
+      policies.set(subjectId, value);
+      if (key) restrictions.set(key, value);
+      if (interrupt) {
+        interrupt = false;
+        return unavailable();
+      }
+      return value;
+    },
     list: async ({ queue, cursor, subjectId }) => {
       const rows = [...drafts.values()].filter(
         (item) =>
@@ -166,11 +225,11 @@ export function videoExample(interrupt = false): VideoClient {
       );
       const offset = Number(cursor ?? 0);
       return {
-        items: rows.slice(offset, offset + 12),
+        items: rows.slice(offset, offset + 12).map(present),
         nextCursor: rows.length > offset + 12 ? String(offset + 12) : null,
       };
     },
-    read: async ({ id }) => get(id),
+    read: async ({ id }) => present(get(id)),
     create: async (draft) => {
       const id = videoId(101 + drafts.size);
       const value: VideoSubmission = {
@@ -194,12 +253,11 @@ export function videoExample(interrupt = false): VideoClient {
         publications: [],
       };
       drafts.set(id, value);
-      return value;
+      return present(value);
     },
     edit: async ({ id, draft }) => {
-      const result = update(id, draft);
-      if (!draft.subjectId) delete result.subjectId;
-      return result;
+      if (!draft.subjectId) delete get(id).subjectId;
+      return update(id, draft);
     },
     cancel: async ({ id }) => update(id, { actions: [], state: 'cancelled' }),
     review: async ({ id, revision, digest, reason, decision }, options) => {
@@ -222,11 +280,12 @@ export function videoExample(interrupt = false): VideoClient {
       return record;
     },
     publish: async (request) => {
-      const record = get(request.id);
+      const record = ready(request);
+      if (record.digest !== request.digest || !present(record).actions.includes('publish')) changed();
       const release: VideoPublication = {
         id: videoId(270 + record.publications.length),
         revision: 1,
-        subjectId: record.subjectId!,
+        subjectId: request.subjectId,
         context: request.context,
         packageRevisionId: record.id,
         timelineId: record.timelineId,
@@ -252,17 +311,28 @@ export function videoExample(interrupt = false): VideoClient {
         actions: ['publish', 'withdraw', 'moderate'],
       });
     },
-    withdraw: async ({ id, publicationId }) =>
-      update(id, {
-        publications: get(id).publications.map((p) =>
-          p.id === publicationId ? { ...p, state: 'withdrawn', revision: p.revision + 1 } : p,
+    withdraw: async (request) => {
+      const record = ready(request);
+      const release = record.publications.find((item) => item.id === request.publicationId);
+      if (!release || release.revision !== request.publicationRevision) changed();
+      return update(record.id, {
+        publications: record.publications.map((p) =>
+          p === release ? { ...p, state: 'withdrawn', revision: p.revision + 1 } : p,
         ),
-      }),
-    moderate: async ({ id, scope, suspended }) =>
-      update(
-        id,
-        scope === 'work' ? { workSuspended: suspended, workRevision: get(id).workRevision + 1 } : { suspended },
-      ),
+      });
+    },
+    moderate: async (request) => {
+      const record = ready(request);
+      if (record.suspended === request.suspended || !request.reason.trim()) changed();
+      return update(record.id, {
+        suspended: request.suspended,
+        publications: record.publications.map((p) =>
+          request.suspended && (p.state === 'active' || p.state === 'scheduled')
+            ? { ...p, state: 'withdrawn', revision: p.revision + 1 }
+            : p,
+        ),
+      });
+    },
     appeal: async ({ id, reason }) => update(id, { appeal: reason, review: 'appealed', actions: ['review'] }),
     inventory: async ({ id, cursor }) => {
       const parts = inventory.get(id) ?? [];
@@ -297,6 +367,8 @@ export function videoExample(interrupt = false): VideoClient {
     preview: unavailable,
     reserve: unavailable,
     master: unavailable,
+    appearances: unavailable,
+    summaries: unavailable,
     resolve: unavailable,
     begin: unavailable,
   };

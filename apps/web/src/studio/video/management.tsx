@@ -1,14 +1,14 @@
 import type { VideoPublication, VideoSubmission } from '@rezics/definitions/video';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { Publication, Release, isReleaseIntent, type ReleaseIntent } from './publication';
+import { Reason, WorkRestriction, useWorkPolicy } from './restriction';
 import { Reading, useRead, useStudio, type Command } from './session';
 
 type Decision =
   | { kind: 'approve' | 'reject' | 'appeal' | 'cancelUpload' | 'delete' }
-  | { kind: 'suspend' | 'restoreDelivery'; scope: 'work' | 'package' }
+  | { kind: 'suspend' | 'restoreDelivery' }
   | { kind: 'withdraw'; release: VideoPublication };
 
 function ReviewPlayer({ record, digest }: { record: VideoSubmission; digest: string }) {
@@ -61,16 +61,16 @@ function DecisionForm({
   command: Command;
   close: () => void;
 }) {
-  const { copy, client, dirty, producer, accountId } = useStudio();
-  const { id, revision, digest } = record;
+  const { copy, client, producer, accountId } = useStudio();
+  const { id, revision, digest, subjectId } = record;
   const { kind } = intent;
   const change = { id, revision };
   const reasonRequired = kind !== 'cancelUpload' && kind !== 'delete';
   const action = kind === 'restoreDelivery' ? copy.restore : copy[kind];
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const reason = String(new FormData(event.currentTarget).get('reason') ?? '').trim();
-    if (reasonRequired && !reason) return;
+    const reason = String(new FormData(event.currentTarget).get('reason') ?? '');
+    if (reasonRequired && !reason.trim()) return;
     switch (intent.kind) {
       case 'approve':
       case 'reject':
@@ -82,9 +82,16 @@ function DecisionForm({
           ),
         );
       case 'withdraw':
+        if (!subjectId || record.state !== 'ready' || intent.release.subjectId !== subjectId) return;
         return command.run((options) =>
           client.withdraw(
-            { ...change, reason, publicationId: intent.release.id, publicationRevision: intent.release.revision },
+            {
+              ...change,
+              subjectId,
+              reason,
+              publicationId: intent.release.id,
+              publicationRevision: intent.release.revision,
+            },
             options,
           ),
         );
@@ -92,17 +99,9 @@ function DecisionForm({
         return command.run((options) => client.appeal({ ...change, reason }, options));
       case 'suspend':
       case 'restoreDelivery':
+        if (!subjectId || record.state !== 'ready') return;
         return command.run((options) =>
-          client.moderate(
-            {
-              ...change,
-              reason,
-              scope: intent.scope,
-              suspended: intent.kind === 'suspend',
-              ...(intent.scope === 'work' ? { workRevision: record.workRevision } : {}),
-            },
-            options,
-          ),
+          client.moderate({ ...change, subjectId, reason, suspended: intent.kind === 'suspend' }, options),
         );
       case 'delete':
       case 'cancelUpload':
@@ -122,37 +121,15 @@ function DecisionForm({
         <h2>
           {action} · <bdi>{record.title}</bdi>
         </h2>
-        {intent.kind === 'suspend' && intent.scope === 'package' && (
-          <p className="video-warning">{copy.suspendPackage}</p>
-        )}
+        {intent.kind === 'suspend' && <p className="video-warning">{copy.suspendPackage}</p>}
         {kind === 'delete' && <p className="video-warning">{copy.eraseWarning}</p>}
         {intent.kind === 'withdraw' && <Release release={intent.release} />}
-        {'scope' in intent && intent.scope === 'work' && record.subjectId ? (
-          <p className="video-row">
-            {copy.work}
-            <ResourceIdentifier full label={copy.work} value={record.subjectId} />
-          </p>
-        ) : (
-          <p className="video-row">
-            {copy.package}
-            <ResourceIdentifier full label={copy.package} value={record.packageRevisionId} />
-          </p>
-        )}
+        <p className="video-row">
+          {copy.package}
+          <ResourceIdentifier full label={copy.package} value={record.packageRevisionId} />
+        </p>
         {digest && <code>{digest}</code>}
-        {reasonRequired && (
-          <label>
-            {copy.reason}
-            <Textarea
-              required
-              maxLength={2000}
-              name="reason"
-              onChange={(event) => {
-                dirty.current = true;
-                event.currentTarget.setCustomValidity(event.currentTarget.value.trim() ? '' : copy.invalid);
-              }}
-            />
-          </label>
-        )}
+        {reasonRequired && <Reason />}
         <div className="video-row">
           <Button
             type="submit"
@@ -170,17 +147,26 @@ function DecisionForm({
   );
 }
 
+type ManagementIntent = Decision | ReleaseIntent | { kind: 'work' };
+
 export function Management({
   record,
   command,
   managed,
+  canModerate,
 }: {
   record: VideoSubmission;
   command: Command;
   managed: boolean;
+  canModerate: boolean;
 }) {
   const { copy, locale, dirty } = useStudio();
-  const [intent, show] = useState<Decision | ReleaseIntent>();
+  const [intent, show] = useState<ManagementIntent>();
+  const work = useWorkPolicy(
+    canModerate && intent?.kind === 'work' && record.subjectId
+      ? { subjectId: record.subjectId, context: record.context }
+      : undefined,
+  );
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -192,7 +178,7 @@ export function Management({
     show(undefined);
     requestAnimationFrame(() => opener.current?.focus());
   }
-  function action(item: Decision | ReleaseIntent, label: string) {
+  function action(item: ManagementIntent, label: string) {
     return (
       <Button
         type="button"
@@ -210,14 +196,10 @@ export function Management({
     );
   }
   const allowed = record.actions;
-  const approved =
-    allowed.includes('publish') &&
-    record.review === 'approved' &&
-    record.digest &&
-    record.subjectId &&
-    !record.workSuspended &&
-    !record.suspended;
   const ready = record.state === 'ready' && !!record.digest;
+  const linked = ready && !!record.subjectId;
+  const approved =
+    linked && allowed.includes('publish') && record.review === 'approved' && !record.workSuspended && !record.suspended;
   return (
     <div className="video-stack">
       {ready && (
@@ -275,28 +257,24 @@ export function Management({
           {record.publications.map((release) => (
             <div key={release.id} className="video-group border-t pt-3">
               <Release release={release} />
-              {release.state === 'active' || release.state === 'scheduled'
-                ? allowed.includes('withdraw') && action({ kind: 'withdraw', release }, copy.withdraw)
-                : approved && action({ kind: 'restore', release }, copy.restore)}
+              {linked &&
+                record.subjectId === release.subjectId &&
+                (release.state === 'active' || release.state === 'scheduled'
+                  ? allowed.includes('withdraw') && action({ kind: 'withdraw', release }, copy.withdraw)
+                  : approved && action({ kind: 'restore', release }, copy.restore))}
             </div>
           ))}
         </section>
       )}
       <div className="video-row empty:hidden">
         {allowed.includes('cancel') && action({ kind: 'cancelUpload' }, copy.cancelUpload)}
-        {allowed.includes('moderate') && (
-          <>
-            {action(
-              { kind: record.suspended ? 'restoreDelivery' : 'suspend', scope: 'package' },
-              (record.suspended ? copy.restore : copy.suspend) + ' · ' + copy.package,
-            )}
-            {record.subjectId &&
-              action(
-                { kind: record.workSuspended ? 'restoreDelivery' : 'suspend', scope: 'work' },
-                (record.workSuspended ? copy.restore : copy.suspend) + ' · ' + copy.work,
-              )}
-          </>
-        )}
+        {linked &&
+          allowed.includes('moderate') &&
+          action(
+            { kind: record.suspended ? 'restoreDelivery' : 'suspend' },
+            (record.suspended ? copy.restore : copy.suspend) + ' · ' + copy.package,
+          )}
+        {canModerate && linked && action({ kind: 'work' }, copy.workRestrictions)}
         {allowed.includes('erase') && action({ kind: 'delete' }, copy.delete)}
       </div>
       {intent && (
@@ -311,7 +289,9 @@ export function Management({
             }
           }}
         >
-          {isReleaseIntent(intent) ? (
+          {intent.kind === 'work' ? (
+            <WorkRestriction read={work} command={command} close={close} />
+          ) : isReleaseIntent(intent) ? (
             <Publication intent={intent} record={record} command={command} close={close} />
           ) : (
             <DecisionForm intent={intent} record={record} command={command} close={close} />

@@ -6,7 +6,8 @@ import { useEffect, useState } from 'react';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { PageHeading } from '../../shell/page-heading';
 import { videoCopy } from './copy';
-import { DraftForm, Rights, WorkLink } from './draft';
+import { DraftForm, Rights, WorkLink, WorkPicker } from './draft';
+import { SelectedWork } from './restriction';
 import { elapsed } from './format';
 import { first, Pages } from './pages';
 import { Management } from './management';
@@ -38,7 +39,7 @@ function Workspace({ address }: { address: VideoAddress }) {
   const queue = address.queue ?? grants?.queues[0];
   const back = () => go(queue ? { queue } : {});
   const detail = address.submissionId;
-  const create = !!address.subjectId || !!address.create;
+
   if (!grants)
     return (
       <>
@@ -46,7 +47,9 @@ function Workspace({ address }: { address: VideoAddress }) {
         <Reading read={access} />
       </>
     );
-  if (detail || create)
+  const canCreate = grants.actions.includes('create');
+  const canModerate = grants.actions.includes('moderate');
+  if (detail || address.create || address.subjectId)
     return (
       <div key={detail ?? address.subjectId ?? 'new'} className="video-stack">
         <Button type="button" className="ui-control w-fit" variant="ghost" onClick={back}>
@@ -55,14 +58,15 @@ function Workspace({ address }: { address: VideoAddress }) {
         </Button>
         {detail ? (
           <Submission id={detail} grants={grants} />
-        ) : grants.actions.includes('create') ? (
+        ) : canModerate && address.subjectId && !address.create ? (
+          <SelectedWork subjectId={address.subjectId} queue={queue} canCreate={canCreate} back={back} />
+        ) : canCreate ? (
           <NewDraft address={address} master={grants.actions.includes('master')} back={back} />
         ) : (
           <p role="alert">{copy.noAccess}</p>
         )}
       </div>
     );
-  const canCreate = grants.actions.includes('create');
   return (
     <div className="video-stack">
       <header className="video-row justify-between">
@@ -74,6 +78,12 @@ function Workspace({ address }: { address: VideoAddress }) {
           </Button>
         )}
       </header>
+      {canModerate && (
+        <details>
+          <summary>{copy.workRestrictions}</summary>
+          <WorkPicker choose={({ id }) => go({ subjectId: id, ...(queue ? { queue } : {}) })} />
+        </details>
+      )}
       {grants.queues.length > 1 && (
         <nav aria-label={copy.title} className="video-queues">
           {grants.queues.map((key) => (
@@ -103,7 +113,7 @@ function Workspace({ address }: { address: VideoAddress }) {
         >
           {(page) => <Queue queue={queue} items={page.items} />}
         </Pages>
-      ) : !canCreate || queue ? (
+      ) : (!canCreate && !canModerate) || queue ? (
         <p role="alert">{copy.noAccess}</p>
       ) : null}
     </div>
@@ -120,7 +130,13 @@ function Status({ record }: { record: VideoSubmission }) {
         : record.state === 'ready'
           ? copy[record.review]
           : copy[record.state];
-  return <span className="video-state">{state}</span>;
+  return (
+    <span className="video-state">
+      <span>{state}</span>
+      {record.workSuspended && <> · {copy.work}</>}
+      {record.suspended && <> · {copy.package}</>}
+    </span>
+  );
 }
 
 function Queue({ items, queue }: { items: VideoSubmission[]; queue: VideoQueue }) {
@@ -166,9 +182,8 @@ function Queue({ items, queue }: { items: VideoSubmission[]; queue: VideoQueue }
 
 function NewDraft({ address, master, back }: { address: VideoAddress; master: boolean; back: () => void }) {
   const { go, copy } = useStudio();
-  const command = useCommand(
-    (record) => go({ submissionId: record.id, ...(address.queue ? { queue: address.queue } : {}) }, true),
-    back,
+  const command = useCommand(back, (record) =>
+    go({ submissionId: record.id, ...(address.queue ? { queue: address.queue } : {}) }, true),
   );
   return (
     <>
@@ -193,10 +208,10 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
     if (next.id !== id || next.packageRevisionId !== id) read.refresh();
     else read.replace(next);
   }
-  const command = useCommand(apply, () => {
+  const command = useCommand(() => {
     edit(false);
     read.refresh();
-  });
+  }, apply);
   const transfer = useTransfer(id, command, apply);
   useEffect(() => {
     if (record?.state !== 'verifying' || command.locked || editing) return;
@@ -326,6 +341,7 @@ function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
               record={record}
               command={command}
               managed={grants.queues.includes('managed')}
+              canModerate={grants.actions.includes('moderate')}
             />
           )}
         </>
