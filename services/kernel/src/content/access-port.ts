@@ -51,6 +51,10 @@ export interface ContentAccessPort {
   readonly readAssignment: typeof NativeAccess.readAssignment;
   readonly readErasureStatus: typeof NativeAccess.readErasureStatus;
   readonly readKnowledgeCollaborationRolePage: typeof NativeAccess.readKnowledgeCollaborationRolePage;
+  readonly requireLinkedContributionSource: typeof NativeAccess.requireLinkedContributionSource;
+  readonly resolveExternalContributionSource: typeof NativeAccess.resolveExternalContributionSource;
+  readonly moveContributionOwner: typeof NativeAccess.moveContributionOwner;
+  readonly readManuscriptByline: typeof NativeAccess.readManuscriptByline;
   readonly readManuscriptEditor: typeof NativeAccess.readManuscriptEditor;
   readonly readNativeAccessTime: typeof NativeAccess.readNativeAccessTime;
   readonly readPublicViews: typeof NativeAccess.readPublicViews;
@@ -136,6 +140,10 @@ export const readAccountDiscoverySummaries = forward('readAccountDiscoverySummar
 export const readAssignment = forward('readAssignment');
 export const readErasureStatus = forward('readErasureStatus');
 export const readKnowledgeCollaborationRolePage = forward('readKnowledgeCollaborationRolePage');
+export const requireLinkedContributionSource = forward('requireLinkedContributionSource');
+export const resolveExternalContributionSource = forward('resolveExternalContributionSource');
+export const moveContributionOwner = forward('moveContributionOwner');
+export const readManuscriptByline = forward('readManuscriptByline');
 export const readManuscriptEditor = forward('readManuscriptEditor');
 export const readNativeAccessTime = forward('readNativeAccessTime');
 export const readPublicViews = forward('readPublicViews');

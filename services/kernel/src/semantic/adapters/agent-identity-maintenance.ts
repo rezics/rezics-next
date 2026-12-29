@@ -6,7 +6,13 @@ import type { AgentIdentityMaintenancePort } from '../../access/adapters/index.t
 import { readOriginalAccountAgentIdentity } from '../account-agent-identity-recovery.ts';
 import { accountAgentId } from '../agents.ts';
 import { activeRelease } from '../definition-release-read.ts';
-import { verifyAccountAgent, unverifyAccountAgent } from '../account-agents.ts';
+import {
+  verifyAccountAgent,
+  unverifyAccountAgent,
+  readClaimSubjects,
+  penNameProducer,
+  createPenNameSubject,
+} from '../account-agents.ts';
 import { withReadTransaction } from '../read.ts';
 import { identityEpochStore } from '../identity-adapters/index.ts';
 import { identityJobPartition } from '../identity-adapters/identity-epoch-contract.ts';
@@ -29,6 +35,7 @@ import {
 } from '../identity-source-consumer-maintenance.ts';
 import retainedReference from '../identity-source-consumer-custody-select.sql';
 
+export type { readClaimSubjects, penNameProducer, createPenNameSubject } from '../account-agents.ts';
 export type IdentityTerminalCommand = typeof runIdentityTerminalCommand;
 
 /** Constructing this adapter dispatches no work. Opaque proof validation, native
@@ -43,6 +50,9 @@ export function createAgentIdentityMaintenance(): AgentIdentityMaintenancePort {
     withReadTransaction,
     verifyAccountAgent,
     unverifyAccountAgent,
+    readClaimSubjects,
+    penNameProducer,
+    createPenNameSubject,
     store: identityEpochStore,
     jobPartition: identityJobPartition,
     resume: resumeIdentityEpochJob,

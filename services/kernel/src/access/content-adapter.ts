@@ -106,6 +106,12 @@ import {
   readKnowledgeCollaborationRolePage,
   replaceKnowledgeCollaborationRole,
 } from './knowledge-collaboration-grants.ts';
+import { requireLinkedContributionSource, resolveExternalContributionSource } from './external-identities.ts';
+export type { requireLinkedContributionSource, resolveExternalContributionSource } from './external-identities.ts';
+import { moveContributionOwner } from './contribution-owner.ts';
+export type { moveContributionOwner } from './contribution-owner.ts';
+import { readManuscriptByline } from './agent-claim-store.ts';
+export type { readManuscriptByline } from './agent-claim-store.ts';
 import { lockKnowledgeRevisionAccounts } from './knowledge-contribution-admission.ts';
 export type { lockKnowledgeRevisionAccounts } from './knowledge-contribution-admission.ts';
 import {
@@ -200,6 +206,10 @@ export function createNativeContentAccess(): ContentAccessPort {
     readAssignment,
     readErasureStatus,
     readKnowledgeCollaborationRolePage,
+    requireLinkedContributionSource,
+    resolveExternalContributionSource,
+    moveContributionOwner,
+    readManuscriptByline,
     readManuscriptEditor,
     readNativeAccessTime,
     readPublicViews,

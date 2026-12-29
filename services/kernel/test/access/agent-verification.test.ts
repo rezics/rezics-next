@@ -252,7 +252,7 @@ test('verification and reversal gates deny anonymous and ungranted callers while
   const closed = [
     { path: sampleRequest, method: 'POST', body: { subject: personCatalogue, statement: 'I am this person', links } },
     { path: `/v1/accounts/${person.id}/verification`, method: 'GET' },
-    { path: `/v1/accounts/${person.id}:withdrawVerification`, method: 'POST', body: {} },
+    { path: `/v1/accounts/${person.id}:withdrawVerification`, method: 'POST', body: { requestId: newId(0) } },
     { path: `/v1/accounts/${person.id}:releaseVerification`, method: 'POST' },
     { path: `/v1/accounts/${person.id}:revokeVerification`, method: 'POST', body: {} },
     { path: '/v1/verification-requests?state=pending', method: 'GET' },
@@ -316,7 +316,9 @@ test('person and organization manager requests, withdrawal, pending page, reject
     { action: 'account:update', operations: ['account.withdraw_verification'] },
   ]);
 
-  const withdrawn = await post(`/v1/accounts/${person.id}:withdrawVerification`, personBearer, {});
+  const withdrawn = await post(`/v1/accounts/${person.id}:withdrawVerification`, personBearer, {
+    requestId: created.body.verificationRequest.id,
+  });
   expect(withdrawn.response.status).toBe(200);
   expect(withdrawn.body.verificationRequest.state).toBe('withdrawn');
   const organizationRequest = await request(organization, organizationCatalogue, managerBearer);
@@ -674,7 +676,9 @@ test('private verification status projects request and withdraw advice across un
   const managerBearer = await bearer(orgManager);
   const orgCreated = await request(org, orgSubject, managerBearer);
   expect(orgCreated.response.status).toBe(201);
-  const withdrawn = await post(`/v1/accounts/${org.id}:withdrawVerification`, managerBearer, {});
+  const withdrawn = await post(`/v1/accounts/${org.id}:withdrawVerification`, managerBearer, {
+    requestId: orgCreated.body.verificationRequest.id,
+  });
   expect(withdrawn.response.status).toBe(200);
   const terminal = await get(`/v1/accounts/${org.id}/verification`, managerBearer);
   expect(terminal.body.verificationRequest.state).toBe('withdrawn');

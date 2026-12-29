@@ -34,6 +34,8 @@ const { sweepWorkflowApprovals } = await import('../../src/access/workflow-appro
 const { createOrganizationCloseRunner } = await import('../../src/access/organization-close-work.ts');
 const { createAgentVerificationCommands, failAgentVerification, readLatestAgentVerificationRequest } =
   await import('../../src/access/agent-verification.ts');
+const { createPenName } = await import('../../src/access/agent-claim-commands.ts');
+const { changeExternalIdentity } = await import('../../src/access/external-identities.ts');
 const { ensureAccountAgent } = await import('../../src/semantic/account-agents.ts');
 const { bootstrapRelease } = await import('../../src/semantic/definitions.ts');
 const { runAccountIdentityReversal, runAccountIdentityVerification } =
@@ -691,7 +693,7 @@ test('real access commands cover every registered event and the log reader accep
     f.bindings.grants.create(await grantContext(), {
       resource: PLATFORM_RESOURCE,
       subject: { kind: 'account', id: reinstater.accountId },
-      actions: ['account:reinstate'],
+      actions: ['account:reinstate', 'account:verify_agent'],
       valid: '(,)',
       key: key(),
     }),
@@ -819,6 +821,32 @@ test('real access commands cover every registered event and the log reader accep
       labels: { en: 'Catalogue Person' },
     }),
   );
+  const reviewer = async () => {
+    const deadline = Date.now() + 20_000;
+    const actor = await f.access.authenticate(reinstaterToken, { pool, deadline });
+    return { actor, pool, deadline };
+  };
+  await step('create an independent private byline', async () =>
+    createPenName({ pool, access: f.access, clock: () => new Date() }, await grantContext(), {
+      accountId: governor.accountId,
+      name: 'Other Name',
+      key: key(),
+    }),
+  );
+  await step('unlink sender identity without a provider call', async () => {
+    const linkId = newId(0);
+    await pool.query(
+      `INSERT INTO access.external_identity (route, provider, account_id, version, source_id, linked_at)
+       VALUES (0, 'telegram', $1, $2, $3, now())`,
+      [governor.accountId, linkId, newId(0)],
+    );
+    return changeExternalIdentity(
+      { pool, access: () => f.access, clock: () => new Date() },
+      { ...(await grantContext()), accountId: governor.accountId },
+      { linkId },
+      key(),
+    );
+  });
   const verification = createAgentVerificationCommands({ pool, access: f.access, clock: () => new Date() });
   const verificationRequest = async (label: string) =>
     verification.request(await grantContext(), {
@@ -829,8 +857,12 @@ test('real access commands cover every registered event and the log reader accep
       key: key(),
     });
   await step('verification request and withdraw', async () => {
-    await verificationRequest('withdrawn');
-    await verification.withdraw(await grantContext(), { accountId: governor.accountId, key: key() });
+    const pending = await verificationRequest('withdrawn');
+    await verification.withdraw(await grantContext(), {
+      accountId: governor.accountId,
+      requestId: pending.value.id,
+      key: key(),
+    });
   });
   await step('verification reject', async () => {
     const pending = await verificationRequest('rejected');
@@ -838,7 +870,7 @@ test('real access commands cover every registered event and the log reader accep
   });
   await step('verification failed workflow', async () => {
     const pending = await verificationRequest('failed');
-    const decision = await verification.approve(await grantContext(), { requestId: pending.value.id, key: key() });
+    const decision = await verification.approve(await reviewer(), { requestId: pending.value.id, key: key() });
     return failAgentVerification(
       pool,
       {
@@ -854,7 +886,7 @@ test('real access commands cover every registered event and the log reader accep
   const { workClient } = publication!;
   await step('verification approve and complete', async () => {
     const pending = await verificationRequest('verified');
-    const decision = await verification.approve(await grantContext(), { requestId: pending.value.id, key: key() });
+    const decision = await verification.approve(await reviewer(), { requestId: pending.value.id, key: key() });
     await runAccountIdentityVerification(pool, workClient, pending.value.id, decision.value.decisionReceiptId!);
     const settled = await readLatestAgentVerificationRequest(pool, f.access, await grantContext(), governor.accountId);
     expect(settled).toMatchObject({

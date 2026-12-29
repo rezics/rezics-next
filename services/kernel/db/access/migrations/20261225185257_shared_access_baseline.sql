@@ -2070,6 +2070,60 @@ CREATE TABLE access.agent_page (
     CONSTRAINT agent_page_pkey PRIMARY KEY (route, subject_id)
 );
 
+-- Active and ended secondary relationships. Fresh personas live with their owner
+-- and Subject. Reviewed relationships live with the decision on Global.
+CREATE TABLE access.agent_claim (
+    route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
+    claim_id uuid NOT NULL,
+    account_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    relationship text NOT NULL CHECK (relationship IN ('pen_name', 'representative')),
+    origin text NOT NULL CHECK (origin IN ('created', 'reviewed')),
+    visibility text NOT NULL CHECK (visibility IN ('private', 'public')),
+    created_at timestamptz NOT NULL DEFAULT statement_timestamp() CHECK (isfinite(created_at)),
+    ended_at timestamptz CHECK (isfinite(ended_at)),
+    end_kind text CHECK (end_kind IN ('released', 'revoked')),
+    end_reason text CHECK (char_length(end_reason) BETWEEN 1 AND 500),
+    transaction_id uuid NOT NULL,
+    PRIMARY KEY (route, claim_id),
+    CHECK (route = get_byte(uuid_send(claim_id), 10) * 256 + get_byte(uuid_send(claim_id), 11)),
+    CHECK (CASE WHEN origin = 'reviewed' THEN route = 0 ELSE
+        relationship = 'pen_name'
+        AND route = get_byte(uuid_send(account_id), 10) * 256 + get_byte(uuid_send(account_id), 11)
+        AND route = get_byte(uuid_send(subject_id), 10) * 256 + get_byte(uuid_send(subject_id), 11)
+    END),
+    CHECK ((ended_at IS NULL) = (end_kind IS NULL)),
+    CHECK ((end_reason IS NOT NULL) = (end_kind IS NOT DISTINCT FROM 'revoked'))
+);
+
+CREATE UNIQUE INDEX agent_claim_pen_holder ON access.agent_claim (route, subject_id)
+    WHERE relationship = 'pen_name' AND ended_at IS NULL;
+CREATE UNIQUE INDEX agent_claim_relationship ON access.agent_claim (route, account_id, subject_id, relationship)
+    WHERE ended_at IS NULL;
+CREATE INDEX agent_claim_account_page ON access.agent_claim (route, account_id, claim_id)
+    WHERE ended_at IS NULL;
+CREATE INDEX agent_claim_byline_page ON access.agent_claim (route, account_id, claim_id)
+    WHERE ended_at IS NULL AND relationship = 'pen_name';
+CREATE INDEX agent_claim_account_public ON access.agent_claim (route, account_id, claim_id)
+    WHERE ended_at IS NULL AND visibility = 'public';
+CREATE INDEX agent_claim_subject_public ON access.agent_claim (route, subject_id, claim_id)
+    WHERE ended_at IS NULL AND visibility = 'public';
+CREATE INDEX erasure_agent_claim_account ON access.agent_claim (account_id, route, claim_id);
+
+-- One directory per issuer. A single source can belong to at most one live account.
+-- A disconnected row retains only the last random challenge generation until account erasure.
+CREATE TABLE access.external_identity (
+  route integer NOT NULL CHECK (route = 0),
+  provider text NOT NULL CHECK (provider ~ '^[a-z][a-z0-9_]{0,31}$'),
+  account_id uuid NOT NULL,
+  version uuid NOT NULL,
+  source_id uuid,
+  linked_at timestamptz,
+  PRIMARY KEY (route, account_id, provider),
+  UNIQUE (route, provider, source_id),
+  CHECK ((source_id IS NULL) = (linked_at IS NULL))
+);
+
 CREATE TABLE access.agent_verification_request (
     route integer NOT NULL,
     request_id uuid NOT NULL,
@@ -2077,6 +2131,11 @@ CREATE TABLE access.agent_verification_request (
     account_kind text NOT NULL,
     requested_by uuid,
     catalogue_subject_id uuid NOT NULL,
+    relationship text NOT NULL CHECK (relationship IN ('self', 'pen_name', 'representative')),
+    visibility text NOT NULL CHECK (visibility IN ('private', 'public')),
+    CHECK (relationship <> 'self' OR visibility = 'public'),
+    CHECK (relationship <> 'pen_name' OR account_kind = 'actor'),
+    CHECK (relationship = 'self' OR state <> 'approving'),
     statement text NOT NULL,
     links jsonb DEFAULT '[]'::jsonb NOT NULL,
     state text NOT NULL,
@@ -3429,6 +3488,9 @@ CREATE UNIQUE INDEX agent_identity_decision_original ON access.agent_verificatio
 CREATE INDEX agent_verification_account_latest_idx ON access.agent_verification_request (route, account_id, created_at DESC, request_id DESC);
 
 CREATE UNIQUE INDEX agent_verification_active_account_idx ON access.agent_verification_request (route, account_id) WHERE (state = ANY (ARRAY['pending'::text, 'approving'::text]));
+
+CREATE UNIQUE INDEX agent_verification_approving_self ON access.agent_verification_request (route, catalogue_subject_id)
+    WHERE relationship = 'self' AND state = 'approving';
 
 CREATE INDEX agent_verification_pending_page_idx ON access.agent_verification_request (route, created_at, request_id) WHERE (state = 'pending'::text);
 
