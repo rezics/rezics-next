@@ -420,6 +420,7 @@ export function SubjectFrame({
           <SubjectExploreSlot
             subjectId={frame.id}
             subjectTypes={frame.summary?.types}
+            quotationSource={frame.quotationSource && observedContext === frame.context}
             subjectType={frame.type}
             label={title}
             locale={locale}

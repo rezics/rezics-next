@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { quotationSource } from '@rezics/definitions/contract';
 import {
   planReads,
   platformRegistry,
@@ -10,6 +11,7 @@ import {
 import type { SubjectSummary } from '../../media/summary';
 import { subjectIdentityFrame, type SubjectFrameData } from './subject-identity-frame';
 import { subjectRead } from './subject-read';
+import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
 import { assertSamePageContext } from './context-subject';
 import { pageContext, type SubjectPageData } from './page-model';
 import { assertSubjectPageReadActive, type SubjectPageReadLifetime } from './subject-page-read-lifetime';
@@ -21,10 +23,17 @@ export function subjectFrame(overview: SubjectPageData, locale: string): Subject
   const read = subjectRead(overview);
   if (!read) return;
   const summary = isRecord(read.body.summary) ? (read.body.summary as unknown as SubjectSummary) : null;
+  const context = overview.context?.id ?? read.subject.context;
+  const catalogueSubject = !overview.account && !read.body.account;
+  const vocabulary =
+    catalogueSubject &&
+    context === read.subject.context &&
+    subjectCatalogueTagDefinitions(read.subject, overview.catalogue);
   return {
     ...subjectIdentityFrame(read.subject, summary, locale),
-    allowLike: !overview.account && !read.body.account,
-    context: overview.context?.id ?? read.subject.context,
+    allowLike: catalogueSubject,
+    context,
+    ...(vocabulary && quotationSource(vocabulary, read.subject.type) ? { quotationSource: true as const } : {}),
   };
 }
 

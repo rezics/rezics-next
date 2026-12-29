@@ -127,6 +127,7 @@ export function SubjectBenchmarkEntry({
 /** Independent destinations for this Subject share the Explore section. */
 export function SubjectExploreSlot({
   subjectTypes,
+  quotationSource,
   subjectId,
   subjectType,
   label,
@@ -149,6 +150,7 @@ export function SubjectExploreSlot({
   publicReturnHref?: string | undefined;
   musicReturnTo?: string | undefined;
   subjectTypes?: readonly string[] | undefined;
+  quotationSource?: boolean | undefined;
 }) {
   const unsupportedId = useId();
   const address = { id: subjectId, label, locale };
@@ -172,6 +174,7 @@ export function SubjectExploreSlot({
     },
   });
   const quotations =
+    quotationSource ||
     subjectType === 'wd:Q95074' ||
     subjectType.startsWith('schema:') ||
     subjectType === 'bf:Instance' ||
