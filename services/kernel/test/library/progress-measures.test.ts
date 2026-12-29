@@ -213,6 +213,29 @@ test('uncertain native measure receipts survive profile replacement and retireme
         amount: '5',
         presentation: { meaning: 'known', unitLabel: 'volume', recording: { state: 'unsupported' } },
       });
+      const list = `/v1/progressSessions?subjectId=${occurrence.subjectId}&view=FULL`;
+      const [plain] = (await send('GET', list)).progressSessions;
+      expect(plain).not.toHaveProperty('presentation');
+      expect(plain.measures[1]).not.toHaveProperty('presentation');
+      const localized = await native.sendWithHeaders('owner', 'GET', `${list}&presentation=FULL`, undefined, {
+        'accept-language': 'de',
+      });
+      expect(localized.status).toBe(200);
+      const meaning = { meaning: 'known', unitLabelLanguage: 'de', recording: { state: 'unavailable' } };
+      const chapter = { ...meaning, unitLabel: 'Kapitel' };
+      const volume = { ...meaning, unitLabel: 'Band', unitCountForms: { other: 'Bände' } };
+      expect(await localized.json()).toMatchObject({
+        progressSessions: [
+          {
+            id: occurrence.id,
+            presentation: chapter,
+            measures: [
+              { unit: 'chapter', amount: '0', presentation: chapter },
+              { unit: 'volume', amount: '5', presentation: volume },
+            ],
+          },
+        ],
+      });
     }
     admitted = false;
     loseAcknowledgement = false;
