@@ -8,19 +8,23 @@ import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/accounts/$accountId/verification')({
   beforeLoad: requireSignedIn,
-  validateSearch: (query: Record<string, unknown>) =>
-    typeof query.claimSubject === 'string' && referenceId.test(query.claimSubject)
+  validateSearch: (query: Record<string, unknown>): { claimSubject?: string; claim?: 'pen_name' } => ({
+    ...(typeof query.claimSubject === 'string' && referenceId.test(query.claimSubject)
       ? { claimSubject: query.claimSubject }
-      : {},
+      : {}),
+    ...(query.claim === 'pen_name' ? { claim: 'pen_name' } : {}),
+  }),
   head: ({ match }) =>
     pageHead({ title: m.agentclaim_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: AccountVerificationRoute,
 });
 function AccountVerificationRoute() {
+  const { claimSubject, claim } = Route.useSearch();
   return (
     <AccountVerificationJourney
       accountId={Route.useParams().accountId}
-      initialSubject={Route.useSearch().claimSubject}
+      initialSubject={claimSubject}
+      requestPenName={claim === 'pen_name'}
     />
   );
 }

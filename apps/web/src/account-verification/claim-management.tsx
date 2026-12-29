@@ -23,10 +23,12 @@ export function ClaimApplication({
   viewerId,
   selfVerified,
   initialSubject,
+  requestPenName,
   onClose,
 }: Omit<Props, 'operations'> & {
   selfVerified: boolean;
   initialSubject?: string | undefined;
+  requestPenName: boolean;
   onClose: () => void;
 }) {
   const [ambient] = useState(createBrowserSettingsAmbient);
@@ -49,6 +51,7 @@ export function ClaimApplication({
         viewerId={viewerId}
         csrfToken={csrfToken}
         initialSubject={initialSubject}
+        requestPenName={requestPenName}
         selfVerified={selfVerified}
         onDraft={setDraft}
       />

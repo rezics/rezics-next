@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogDescription } 
 import { Input } from '@rezics/ui/shadcn/input';
 import { Check, ChevronDown, ExternalLink, Plus } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
-import { verificationHref } from '../account-verification/links';
+import { penNameApplicationHref } from '../account-verification/links';
 import { m } from '../paraglide/messages.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { readMenuIdentity } from '../shell/account-menu-identity';
@@ -265,7 +265,7 @@ export function ManuscriptBylinePicker({ binding, accountLabel, value, current, 
                 {copy.create}
               </Button>
               <a
-                href={verificationHref(viewer.accountId)}
+                href={penNameApplicationHref(viewer.accountId)}
                 className="studio-skip min-h-11 gap-1"
                 target="_blank"
                 rel="noopener noreferrer"

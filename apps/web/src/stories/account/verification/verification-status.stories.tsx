@@ -160,3 +160,12 @@ export const CatalogueClaim: Story = {
     />
   ),
 };
+
+/** A writer arrives from Studio without a chosen entry. No public self merge is preselected. */
+export const StudioRequest: Story = {
+  parameters: { admitted: ['search', 'agent_verification'] },
+  beforeEach: () => selectVerificationStory('applicant'),
+  render: () => (
+    <PageStory visitor="Signed In" accountId={accountId} path={`/accounts/${accountId}/verification?claim=pen_name`} />
+  ),
+};

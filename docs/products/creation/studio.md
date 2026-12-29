@@ -32,8 +32,8 @@ and pick a pen name. Check the short record reference if two names look alike.
 - **New pen name** creates a public name you can use immediately. You can have several.
   The link to your account stays private unless you share it.
 - If the name already has an entry, choose **Claim an existing name**. The request opens
-  separately so you can keep writing. Request it as a pen name and reopen the list after
-  approval. Representing someone gives you no right to publish under their name.
+  in a separate tab with **Pen name** selected. Choose the exact catalogue entry and
+  submit your evidence. Reopen the list after approval. Representing someone gives you no right to publish under their name.
 
 Your account keeps control of the book. Saving a draft keeps the choice private until
 you publish the opening. Publishing a different name updates the credit on the opening

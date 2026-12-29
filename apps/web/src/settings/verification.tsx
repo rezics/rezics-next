@@ -397,6 +397,7 @@ export function ViewerVerification({
   viewerId,
   csrfToken,
   initialSubject,
+  requestPenName = false,
   onDraft,
   selfVerified = false,
 }: {
@@ -404,6 +405,7 @@ export function ViewerVerification({
   viewerId: string;
   csrfToken: string | null;
   initialSubject?: string | undefined;
+  requestPenName?: boolean;
   selfVerified?: boolean;
   onDraft?: DraftObserver | undefined;
 }) {
@@ -431,6 +433,7 @@ export function ViewerVerification({
       viewerId={viewerId}
       organization={accountId !== viewerId}
       initialSubject={initialSubject}
+      requestPenName={requestPenName}
       onDraft={onDraft}
       selfVerified={selfVerified}
       csrfToken={csrfToken}
@@ -463,6 +466,7 @@ export function VerificationCard({
   csrfToken,
   initialDraft,
   initialSubject,
+  requestPenName = false,
   onDraft,
   organization = false,
   selfVerified = false,
@@ -472,6 +476,7 @@ export function VerificationCard({
   publicIdentityLink?: ReactNode;
   onDraft?: DraftObserver | undefined;
   initialSubject?: string | undefined;
+  requestPenName?: boolean;
   organization?: boolean;
   selfVerified?: boolean;
   controller: VerificationRecovery;
@@ -482,7 +487,9 @@ export function VerificationCard({
   const id = useId();
   const [selected, setSelected] = useState<VerificationDraft['selected']>(initialDraft?.selected ?? null);
   const [statement, setStatement] = useState(initialDraft?.statement ?? '');
-  const [relationship, setRelationship] = useState<Relationship>(selfVerified ? 'representative' : 'self');
+  const [relationship, setRelationship] = useState<Relationship>(
+    requestPenName && !organization ? 'pen_name' : selfVerified ? 'representative' : 'self',
+  );
   const [links, setLinks] = useState<VerificationLinkRow[]>(() =>
     (initialDraft?.links ?? []).map((link, key) => ({ ...link, key })),
   );
@@ -528,6 +535,14 @@ export function VerificationCard({
   const observation = verificationWithdrawalObservation(state.current);
   const canRequest =
     canRequestVerification(state.current) && !state.attempt && !pending && !commandWaiting && !!csrfToken;
+  // An accepted relationship is already shown on the account status page.
+  // Its earlier public choice must never look like the visibility of this new request.
+  const previousApproval =
+    !!onDraft &&
+    !action &&
+    !state.attempt &&
+    verification?.state === 'approved' &&
+    canRequestVerification(state.current);
   const canWithdraw =
     canWithdrawVerification(state.current) &&
     !!verification &&
@@ -763,13 +778,14 @@ export function VerificationCard({
     <ContentSection className="min-w-0">
       <ContentSectionHeader>
         <ContentSectionTitle>
-          <h2>{m.settings_verification_heading()}</h2>
+          <h2>{onDraft ? m.agentclaim_claim() : m.settings_verification_heading()}</h2>
         </ContentSectionTitle>
         {canRequest && <ContentSectionDescription>{m.settings_verification_intro()}</ContentSectionDescription>}
       </ContentSectionHeader>
       <ContentSectionBody className="min-w-0 space-y-4">
         <div
           ref={currentOutcome}
+          hidden={previousApproval}
           id={`${id}-verification-current-outcome`}
           tabIndex={-1}
           className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -785,7 +801,7 @@ export function VerificationCard({
             <VerificationState viewerId={viewerId} verification={verification} subjectTitle={subjectTitle} />
           )}
         </div>
-        {verification && state.readStatus === 'success' ? (
+        {!previousApproval && verification && state.readStatus === 'success' ? (
           <>
             {!onDraft && verification.state === 'approved' && publicIdentityLink}
             <p className="text-sm">{claimDescription(verification)}</p>

@@ -415,6 +415,7 @@ export function AccountVerificationPageView(props: Parameters<typeof AccountVeri
 
 function AccountVerificationPageViewContent({
   initialSubject,
+  requestPenName = false,
   page,
   accountId,
   viewerId,
@@ -423,6 +424,7 @@ function AccountVerificationPageViewContent({
   canWrite = true,
 }: {
   initialSubject?: string | undefined;
+  requestPenName?: boolean;
   page: ReadState<AccountPage> | { state: 'loading' };
   accountId: string;
   viewerId: string | null;
@@ -430,7 +432,7 @@ function AccountVerificationPageViewContent({
   refresh: () => void;
   canWrite?: boolean;
 }) {
-  const [applying, setApplying] = useState(!!initialSubject);
+  const [applying, setApplying] = useState(!!initialSubject || (requestPenName && accountId === viewerId));
   const [managing, setManaging] = useState(false);
   const [editingClaim, setEditingClaim] = useState(false);
   const value = page.state === 'ready' ? page.value : null;
@@ -504,6 +506,7 @@ function AccountVerificationPageViewContent({
           <ClaimApplication
             accountId={accountId}
             initialSubject={initialSubject}
+            requestPenName={requestPenName && viewerId === accountId}
             viewerId={viewerId}
             selfVerified={!!publicSubject}
             onClose={() => {
