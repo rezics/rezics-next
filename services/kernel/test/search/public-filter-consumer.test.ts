@@ -1,4 +1,6 @@
 import { createPublicFilterSourceBinding } from '../../src/semantic/public-filter-source-binding.ts';
+import { CATALOGUE_TEXT_SCOPE, publicFilterCoverageKey } from '../../src/semantic/public-filter-coverage-keys.ts';
+import { maintainPublicFilterCoverageHome } from '../../src/semantic/public-filter-coverage-maintenance.ts';
 import { expect, test } from 'bun:test';
 import { systemClock } from '../../src/clock.ts';
 import { releaseDigest } from '@rezics/definitions';
@@ -15,6 +17,10 @@ import { admitFilter, type FilterDocument } from '@rezics/filter';
 import { parseText } from '../../src/search/text.ts';
 import { compileFilter } from '../../src/search/filter.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
+import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
+import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
+import { subjectListingSource } from '../../src/library/listing-counts.ts';
 import type {
   PublicFilterConsumerCaptureInput,
   PublicFilterConsumerJob,
@@ -25,6 +31,7 @@ import type {
 import { capture, costOf, isControlStatement, withoutCatalogStatements, type Capture } from '../support/growth.ts';
 import {
   assertPageCapture,
+  capturedConsumer,
   complete,
   capturedStep,
   fixture,
@@ -912,16 +919,44 @@ test('native foreign repair visibility failure version race late registration an
 
 test('native irrelevant key narrowing never suppresses own-row or excluded negative and order protection', async () => {
   const n = await setup();
+  const capturePit = (plan: PublicFilterConsumerCaptureInput) => capturedConsumer(n.f, n.consumer, plan);
+  // No relay runs in this fixture. Deliver the committed intervals without granting an ACK.
+  async function deliver(subject: string) {
+    for (let turn = 0; turn < 16; turn++) {
+      const result = await maintainPublicFilterCoverageHome(n.f.db.pool, home(subject), context(), 100);
+      if (!result.more) return;
+    }
+    throw new Error('Fixture did not finish native home delivery');
+  }
   try {
+    // A fresh PIT can only see writes completed before it opened.
+    const { physicalTarget, transport } = n.consumer;
+    const target = /^(.*)subjects-g([1-9][0-9]*)$/.exec(physicalTarget)!;
+    const writer = createSearchWriterGuard({
+      pool: n.f.db.pool,
+      search: transport,
+      index: physicalTarget,
+      consumer: subjectConsumer(target[1]!, Number(target[2])),
+      source: createRatedSubjectSource(n.f.db.pool, n.f.config.routeKey).source,
+      listing: subjectListingSource(n.f.db.pool),
+    });
+    async function index(id: string) {
+      const partition = home(id);
+      const { rows } = await n.f.db.pool.query('SELECT position FROM core.partition WHERE partition_no=$1', [
+        partition,
+      ]);
+      await writer.write(partition, [id], BigInt(rows[0].position));
+    }
     const author = await n.f.create();
     const book = await n.f.create('schema:Book', {
       'schema:author': [statement('schema:author', author)],
       'schema:inLanguage': [statement('schema:inLanguage', 'ja')],
     });
+    await index(book);
     const projected = await complete(n.f, n.source, book);
     const language = projected.records.find((row) => row.statement.property.id === 'schema:inLanguage')!.candidate;
-    const own = await captured(n, positive(author));
-    const excluded = await captured(n, negative(author));
+    const own = await capturePit(positive(author));
+    const excluded = await capturePit(negative(author));
     const ownStart = await execute(n, own.queried);
     const excludedStart = await execute(n, excluded.queried);
     expect(ownStart.result.hits.map((hit) => hit.id)).toEqual([book]);
@@ -934,12 +969,77 @@ test('native irrelevant key narrowing never suppresses own-row or excluded negat
       ),
     ).toBe(true);
     await n.f.post(`/v1/subjects/${book}:hide`, { reason: 'Subject-wide reduction affects every query key' });
+    await deliver(book);
     expect(
       (await status(n.operations, excludedStart.queried, excludedStart.execution)).blocking.some(
         (entry) => entry.scope === 'filter_or_order',
       ),
     ).toBe(true);
     expect((await status(n.operations, ownStart.queried, ownStart.execution)).blocking.length).toBeGreaterThan(0);
+
+    // Each Series is excluded solely by one selected statement. Its own row cannot protect an omitted hit.
+    const marker = `series${randomUUID().replaceAll('-', '')}`;
+    const names = [];
+    for (const [property, field] of [
+      ['schema:name', 'labels'],
+      ['schema:alternateName', 'aliases'],
+    ] as const) {
+      const created = await n.f.post('/v1/subjects', {
+        type: 'schema:BookSeries',
+        labels: { en: marker },
+        statements: { [property]: [statement(property, { language: 'en', text: 'unpublished' })] },
+      });
+      const id = created.subject.id as string;
+      const { records } = await complete(n.f, n.source, id);
+      const candidate = records.find((row) => row.statement.property.id === property)!.candidate;
+      await index(id);
+      expect((await liveDocument(n, id))._source.statements).toContain(`${property}=unpublished`);
+      names.push({ id, candidate, property, field });
+    }
+    const plan: PublicFilterConsumerCaptureInput = {
+      filterDocument: { type: { in: ['schema:BookSeries'] } },
+      text: parseText(`${marker} -unpublished`),
+      sort: 'id',
+      size: 20,
+    };
+    async function search() {
+      const page = await execute(n, (await capturePit(plan)).queried);
+      expect((await status(n.operations, page.queried, page.execution)).blocking).toEqual([]);
+      return page;
+    }
+    let page = await search();
+    expect(page.result.hits).toEqual([]);
+    const included: string[] = [];
+    for (const { id, candidate, property, field } of names) {
+      await n.f.post(`/v1/subjects/${id}/candidates/${candidate}:hide`, { reason: 'Remove selected name' });
+      const reduction = await head(n.source, home(id));
+      const keys = [
+        publicFilterCoverageKey({ kind: 'property', property }),
+        publicFilterCoverageKey({ kind: 'field', field }),
+        CATALOGUE_TEXT_SCOPE,
+      ];
+      const pending = await n.f.db.pool.query(
+        `SELECT FROM semantic.public_filter_privacy_pending
+         WHERE partition_no=$1 AND input_key=ANY($2::text[]) AND live AND owner_epoch=$3 AND through_position=$4`,
+        [reduction.partition, keys, reduction.epoch, reduction.position.toString()],
+      );
+      expect(pending.rowCount).toBe(keys.length);
+      const { queried, execution } = page;
+      expect(await n.operations.readStatus({ queried, execution }, context())).toMatchObject({
+        status: 'unavailable',
+        reason: 'source_pending',
+      });
+      await deliver(id);
+      expect((await status(n.operations, queried, execution)).blocking).toContainEqual({
+        head: reduction,
+        phase: 'pending',
+        scope: 'filter_or_order',
+      });
+      await index(id);
+      page = await search();
+      included.push(id);
+      expect(page.result.hits.map((hit) => hit.id)).toEqual(included.sort());
+    }
   } finally {
     await n.close();
   }
