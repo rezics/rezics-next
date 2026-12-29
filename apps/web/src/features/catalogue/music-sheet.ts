@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useState } from 'react';
 import * as v from 'valibot';
 import type { WorkConnectionsProps } from '../pages/semantic-render-port';
 import { isRecord, spoilerLevel } from '../pages/shared';
-import type { ConnectionRead } from '../pages/subject-connections-window';
+import type { RelationReview } from '../pages/subject-relation-window';
 import { connectionWindowFragment } from '../pages/subject-visit-navigation';
 import { musicUsed, sceneUses } from './music-scenes';
 import { recordingType } from './contract/media-types';
@@ -113,7 +113,7 @@ export function useCueSheet(scope: CueScope, active: boolean) {
       return false;
     }
   }
-  async function relocate(saved: CuePoint, point: CuePoint, read: ConnectionRead, signal: AbortSignal) {
+  async function relocate(saved: CuePoint, point: CuePoint, read: RelationReview, signal: AbortSignal) {
     const index = points.indexOf(saved);
     if (index < 0 || !sameCue(saved, point) || !validPoint(point)) return;
     const checked = await reviewCues([point], scope, read, signal);
@@ -151,7 +151,7 @@ export function useCueSheet(scope: CueScope, active: boolean) {
 }
 
 // One current read per distinct saved window. A cursor is never transferred to the other end of a credit.
-export async function reviewCues(points: CuePoint[], scope: CueScope, read: ConnectionRead, signal: AbortSignal) {
+export async function reviewCues(points: CuePoint[], scope: CueScope, read: RelationReview, signal: AbortSignal) {
   const { locale, context, realm, viewer, digest, spoiler = 0 } = scope;
   const windows = new Map<string, CuePoint[]>();
   for (const point of points) {
