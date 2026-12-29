@@ -18348,6 +18348,7 @@
   "search_book_access": "這些篩選條件需要進階搜尋權限。",
   "search_book_add_tag": "新增標籤",
   "search_book_back_to_tags": "返回標籤結果",
+  "search_book_advanced_choices": "自訂範圍與標籤",
   "search_book_band_any": "不限",
   "search_book_band_chip": "{range}字",
   "search_book_band_help": "可複選，20 萬整計入 20–50 萬。",

@@ -1,4 +1,4 @@
-import { ChoiceHint, searchPrefixes } from './references';
+import { ChoiceHint, type ChoiceHintProps, searchPrefixes } from './references';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronRight, GitMerge, KeyRound, Users } from 'lucide-react';
 import type { Entry, State, View } from '@rezics/vault';
@@ -121,16 +121,22 @@ function library(vaults: View[], profile: string, exceptions?: readonly string[]
       ];
     });
   });
-  const itemPrefixes = searchPrefixes(
-    rows.filter((row) => row.labels.some((label) => (occurrences.get(label.key) ?? 0) > 1)).map((row) => row.item),
-  );
-  const vaultPrefixes = searchPrefixes(vaults.map((view) => view.directory.id));
+  const hints = new Map<string, ChoiceHintProps>();
+  const duplicates = rows.filter((row) => row.labels.some((label) => (occurrences.get(label.key) ?? 0) > 1));
+  if (duplicates.length) {
+    // A reference copied from a narrowed choice must still identify it across all readable vaults.
+    const itemPrefixes = searchPrefixes(rows.map((row) => row.item));
+    const vaultPrefixes = searchPrefixes(vaults.map((view) => view.directory.id));
+    for (const row of duplicates) {
+      hints.set(row.vault + '/' + row.item, {
+        item: itemPrefixes.get(row.item),
+        vault: (sources.get(row.name) ?? 0) > 1 ? vaultPrefixes.get(row.vault) : undefined,
+      });
+    }
+  }
   return {
     rows,
-    occurrences,
-    sources,
-    itemPrefixes,
-    vaultPrefixes,
+    hints,
     incompleteCount: rows.filter((row) => row.missing).length,
   };
 }
@@ -205,7 +211,7 @@ export function LoginLibrary({
   const list = useItemList(24);
   const [review, setReview] = useState(false);
   const { sort, direction, sortMenu } = useItemOrder(list.first);
-  const { rows, occurrences, sources, itemPrefixes, vaultPrefixes, incompleteCount } = useMemo(
+  const { rows, hints, incompleteCount } = useMemo(
     () => library(state.vaults, profile, exceptions),
     [state.vaults, profile, exceptions],
   );
@@ -339,8 +345,10 @@ export function LoginLibrary({
             <ul className="grid min-w-0 divide-y">
               {list.slice(results).map((row) => {
                 const Icon = row.conflict ? GitMerge : row.readers ? Users : KeyRound;
+                const key = row.vault + '/' + row.item;
+                const hint = hints.get(key);
                 return (
-                  <ListRow key={row.vault + '/' + row.item} className="min-w-0">
+                  <ListRow key={key} className="min-w-0">
                     <Button
                       variant="ghost"
                       className="list-row-overlay h-auto w-full min-w-0 justify-start gap-3 rounded-lg px-2 py-4 text-left whitespace-normal"
@@ -380,12 +388,7 @@ export function LoginLibrary({
                             {access.readers(row.readers)}
                             {!!row.methods.length && ' · ' + row.methods.join(' · ')}
                           </span>
-                          {(occurrences.get(row.key) ?? 0) > 1 && (
-                            <ChoiceHint
-                              item={itemPrefixes.get(row.item)}
-                              vault={(sources.get(row.name) ?? 0) > 1 ? vaultPrefixes.get(row.vault) : undefined}
-                            />
-                          )}
+                          {hint && <ChoiceHint {...hint} />}
                         </span>
                       </span>
                       <ChevronRight className="text-muted-foreground" aria-hidden />
@@ -483,6 +486,7 @@ export function LoginLibrary({
           )}
           <ItemDetails
             key={selected.vault + '/' + selected.item}
+            hint={hints.get(selected.vault + '/' + selected.item)}
             view={view}
             profile={profile}
             groups={groups}

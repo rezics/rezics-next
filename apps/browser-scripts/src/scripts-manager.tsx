@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CircleCheck, FileUp, Plus, RefreshCw } from 'lucide-react';
 import type { Request } from '@rezics/browser-sdk';
 import { LoadingFeedbackProvider, useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -53,9 +53,14 @@ function catalogue(state: ManagerState, installedOnly: boolean, filter: string, 
         release = latest(matching, id);
       }
       if (!release) return [];
-      const sites = entry?.sites ?? [];
-      const host = sites.find((site) => terms.some((term) => site.includes(term))) ?? sites[0];
-      return [{ release, current, status, update, newest, host: host?.slice(8, -2), siteCount: sites.length }];
+      // Catalogue matches belong to one release. Installed matches use only the sites the person saved.
+      const sites = installedOnly ? (entry?.sites ?? []) : release.sites;
+      const matchesSite = (site: string) => terms.some((term) => site.includes(term));
+      const hosts = sites
+        .toSorted((a, b) => Number(matchesSite(b)) - Number(matchesSite(a)))
+        .slice(0, 2)
+        .map((site) => site.slice(8, -2));
+      return [{ release, current, status, update, newest, hosts, moreSites: sites.length - hosts.length }];
     })
     .sort(
       (a, b) => a.release.name.localeCompare(b.release.name) || a.release.namespace.localeCompare(b.release.namespace),
@@ -237,7 +242,7 @@ function App({ mark }: { mark: string }) {
   // Keep a completed change visible even when it removes the script from the filtered list.
   const inScope = !installedOnly || state?.book.installed.some((item) => item.packageId === exact?.packageId);
   const chosen = detail ? (inScope ? exact : undefined) : (saved ?? rows[0]?.release);
-  const outside = chosen && !rows.some((row) => row.release.packageId === chosen.packageId);
+  const outside = chosen && !rows.some((row) => sameRelease(row.release, chosen));
   const list = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
@@ -271,6 +276,7 @@ function App({ mark }: { mark: string }) {
     }
   }
   const title = installedOnly ? 'Installed' : 'Catalogue';
+  const rowId = useId();
   return (
     <>
       <header className="mast">
@@ -422,14 +428,16 @@ function App({ mark }: { mark: string }) {
                   }
                 />
                 <ul>
-                  {rows.map(({ release, current, status, update, newest, host, siteCount }) => {
-                    const active = detail && release.packageId === chosen?.packageId;
+                  {rows.map(({ release, current, status, update, newest, hosts, moreSites }, index) => {
+                    const active = detail && !!chosen && sameRelease(release, chosen);
+                    const description = `${rowId}-${index}`;
                     return (
                       <ListRow key={release.packageId} forceOverlay={active}>
                         <ListRowLink
                           data-package={encodeURIComponent(release.packageId)}
                           href={href(page, release)}
                           aria-current={active ? 'true' : undefined}
+                          aria-describedby={description}
                         >
                           {release.name} · {release.namespace} · {release.version}
                         </ListRowLink>
@@ -442,24 +450,26 @@ function App({ mark }: { mark: string }) {
                             {release.namespace}
                             {release.namespace === bundledNamespace && ' · Bundled'}
                           </p>
-                          {installedOnly && host && (
-                            <p>
-                              {host}
-                              {siteCount > 1 && ' + ' + (siteCount - 1)}
-                            </p>
-                          )}
-                          {current && (
-                            <p>
-                              {!installedOnly &&
-                                (release === current ? 'Installed · ' : `Installed ${current.version} · `)}
-                              {status?.label}
-                            </p>
-                          )}
-                          {update && release === current && <strong>Update to {update.version} available</strong>}
-                          {update && release === update && <strong>Update available</strong>}
-                          {release !== current && newest && release !== newest && (
-                            <strong>Latest {newest.version}</strong>
-                          )}
+                          <div id={description}>
+                            {hosts.length > 0 && (
+                              <p>
+                                {installedOnly ? 'Saved sites' : 'Requested sites'} · {hosts.join(', ')}
+                                {moreSites > 0 && ' + ' + moreSites}
+                              </p>
+                            )}
+                            {current && (
+                              <p>
+                                {!installedOnly &&
+                                  (release === current ? 'Installed · ' : `Installed ${current.version} · `)}
+                                {status?.label}
+                              </p>
+                            )}
+                            {update && release === current && <strong>Update to {update.version} available</strong>}
+                            {update && release === update && <strong>Update available</strong>}
+                            {release !== current && newest && release !== newest && (
+                              <strong>Latest {newest.version}</strong>
+                            )}
+                          </div>
                         </div>
                       </ListRow>
                     );

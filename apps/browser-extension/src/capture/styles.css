@@ -528,9 +528,13 @@
 .clipper .clip-inbox-notice p {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+.clipper .clip-inbox-notice bdi {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 @container connect (width < 590px) {
   .clipper .clip-inbox-action {

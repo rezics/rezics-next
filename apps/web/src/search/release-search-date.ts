@@ -1,4 +1,13 @@
-import { isCalendarDate, type CalendarDate } from '@rezics/filter';
+import { isCalendarDate, walkDiscoveryFilter, type CalendarDate, type DiscoveryFilterDocument } from '@rezics/filter';
+
+/** Keep publication evidence on the row when the reader is comparing dates. */
+export function hasPublicationRange(condition: DiscoveryFilterDocument | undefined) {
+  if (!condition) return false;
+  for (const node of walkDiscoveryFilter(condition))
+    if ('statement' in node && node.statement.property === 'schema:datePublished' && 'range' in node.statement)
+      return true;
+  return false;
+}
 
 /** Localize only recorded components, keeping the source's astronomical year. */
 export function releaseDateText(value: CalendarDate, locale: string): string | undefined {

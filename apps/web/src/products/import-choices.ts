@@ -11,6 +11,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import { productName, productPaths } from '../shell/product-navigation';
 import { directoryCopy } from './copy';
 import { directoryMatcher } from './find';
+import { readingPlanNames } from './story-terms';
 
 export type ImportChoice = {
   id: string;
@@ -175,7 +176,7 @@ function sources(locale: Locale, guest: boolean): ImportChoice[] {
       search: { view: 'plan' },
       next: productName('lists', locale) + ' · ' + planCopy[locale].importPlan,
       format: 'JSON',
-      terms: 'rezics-reading-plan.json',
+      terms: 'rezics-reading-plan.json ' + readingPlanNames(locale),
     },
     {
       id: 'fic',

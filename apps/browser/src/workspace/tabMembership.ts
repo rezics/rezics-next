@@ -40,18 +40,31 @@ export function assertWorkspaceTab(spaceId: string, tab: chrome.tabs.Tab) {
   });
 }
 
-export async function currentWorkspaceTab(spaceId: string, reviewed: chrome.tabs.Tab & { id: number }) {
+export function sameWorkspaceTab(
+  current: chrome.tabs.Tab,
+  reviewed: chrome.tabs.Tab,
+): current is chrome.tabs.Tab & { id: number } {
+  return (
+    current.id != null &&
+    current.id === reviewed.id &&
+    !current.incognito &&
+    current.windowId === reviewed.windowId &&
+    current.url === reviewed.url &&
+    current.pendingUrl === reviewed.pendingUrl
+  );
+}
+
+export async function currentWorkspaceTab(spaceId: string, reviewed: chrome.tabs.Tab) {
+  if (reviewed.id == null) throw new Error('This tab closed. Choose another tab.');
   await assertWorkspaceTab(spaceId, reviewed);
   const current = await chrome.tabs.get(reviewed.id).catch(() => undefined);
-  if (
-    !current ||
-    current.incognito ||
-    current.windowId !== reviewed.windowId ||
-    current.url !== reviewed.url ||
-    current.pendingUrl !== reviewed.pendingUrl
-  )
-    throw new Error('This tab changed or closed. Choose it again.');
+  if (!current || !sameWorkspaceTab(current, reviewed)) throw new Error('This tab changed or closed. Choose it again.');
   return current;
+}
+
+export async function returnToTab(spaceId: string, reviewed: chrome.tabs.Tab) {
+  const current = await currentWorkspaceTab(spaceId, reviewed);
+  return chrome.tabs.update(current.id, { active: true });
 }
 
 export function moveWorkspaceTab(tab: chrome.tabs.Tab, from: string, to: string, currentSpace: string) {

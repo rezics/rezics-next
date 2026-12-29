@@ -187,6 +187,15 @@ export class LocalSession {
     });
   }
 
+  async saveBeforeLeaving() {
+    if (this.#pending || !this.dirty) return false;
+    const visit = this.#visit;
+    if (this.#conflict) await this.saveAs();
+    else await this.save();
+    // A save acknowledges its own snapshot. Typing can continue while the host writes it.
+    return this.#visit === visit && !!this.#file && !this.#failure && !this.#conflict && !this.#pending && !this.dirty;
+  }
+
   // A proof uses a new destination without accepting a save of the draft.
   // Keep the visit, active file, baseline and any unresolved conflict intact.
   async saveProof(proof: ChapterProof) {

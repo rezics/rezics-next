@@ -1,15 +1,20 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useRouter, useRouterState, type AnyRouter } from '@tanstack/react-router';
-import { ArrowRight } from 'lucide-react';
-import { useState, useSyncExternalStore } from 'react';
+import { ArrowRight, Pin } from 'lucide-react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { usePageFind } from '../search/header-search/page-find';
 import { productIds, productName, type ProductId } from '../shell/product-navigation';
 import { browserSessionOwner } from '../session/browser-state';
 import { directoryCopy } from './copy';
+import { shortcutCopy } from './shortcut-copy';
 import { actionTerms, storyTerms } from './story-terms';
+
+export function startAddress(path: `/${string}`, search?: Record<string, string>) {
+  return search ? path + '?' + new URLSearchParams(search) : path;
+}
 
 const limit = 80;
 const empty = { query: '', source: '' };
@@ -132,21 +137,39 @@ export function matchingProducts(locale: Locale, matches: ReturnType<typeof dire
   });
 }
 
+export function Pinned({ locale }: { locale: Locale }) {
+  const label = shortcutCopy[locale].pinned;
+  return (
+    <span className="ms-1.5 inline-flex items-center gap-1 align-middle text-xs font-normal text-muted-foreground">
+      <Pin aria-hidden className="size-3.5" />
+      {label}
+    </span>
+  );
+}
+
 export function DirectoryFind({
   locale,
   query,
   find,
   found,
   showAll,
+  shortcuts,
 }: {
   locale: Locale;
   query: string;
   find: (query: string) => void;
   found: boolean;
   showAll: () => void;
+  shortcuts?: ReactNode;
 }) {
   const copy = directoryCopy[locale];
-  const inHeader = usePageFind({ label: copy.find, query, maxLength: limit, onSubmit: find });
+  const inHeader = usePageFind({
+    label: copy.find,
+    compactPlaceholder: copy.findTool,
+    query,
+    maxLength: limit,
+    onSubmit: find,
+  });
   return (
     <>
       {!inHeader && (
@@ -181,9 +204,12 @@ export function DirectoryFind({
             <bdi className="font-semibold">{query}</bdi>
             {!found && <span className="mt-1 block text-muted-foreground">{copy.noMatch}</span>}
           </div>
-          <Button type="button" className="ui-control" variant="outline" onClick={showAll}>
-            {copy.showAll}
-          </Button>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {shortcuts}
+            <Button type="button" className="ui-control" variant="outline" onClick={showAll}>
+              {copy.showAll}
+            </Button>
+          </div>
         </div>
       )}
     </>

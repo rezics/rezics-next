@@ -6,7 +6,7 @@ import { RemoteView } from '../../../browser/src/remote/RemoteTab';
 import { isServer, type Workspace } from '../../../browser/src/workspace/library';
 import { FilePreview } from '../../../browser/src/workspace/LocalTab';
 import { NoteTab } from '../../../browser/src/workspace/NoteTab';
-import { useTabs } from '../../../browser/src/workspace/Tabs';
+import { tabLabels, useTabs } from '../../../browser/src/workspace/Tabs';
 import { workspacePage } from '../../../../packages/browser-contract/src/workspace';
 
 const journal = new File(
@@ -115,6 +115,7 @@ export function WindowSession({
   children: ReactNode;
 }) {
   const { tabs, allTabs } = useTabs(space, spaces);
+  const labels = tabLabels(tabs);
   const selected = tabs.find((t) => t.id === active);
   const split = (selected?.splitViewId ?? -1) >= 0;
   const visible = tabs.filter(
@@ -156,11 +157,11 @@ export function WindowSession({
             aria-label="Choose preview tab"
             className="min-h-11 flex-1 md:hidden"
             value={String(active ?? '')}
-            items={tabs.map((tab) => ({ value: String(tab.id), label: tab.title }))}
+            items={labels.map(({ tab, title }) => ({ value: String(tab.id), label: title }))}
             onValueChange={(id) => void chrome.tabs.update(Number(id), { active: true })}
           />
           <div className="hidden min-w-0 gap-1 overflow-x-auto md:flex">
-            {tabs.map((tab) => (
+            {labels.map(({ tab, title }) => (
               <Button
                 key={tab.id}
                 variant={visible.includes(tab) ? 'secondary' : 'ghost'}
@@ -170,7 +171,7 @@ export function WindowSession({
                 onClick={() => void chrome.tabs.update(tab.id, { active: true })}
               >
                 {(tab.splitViewId ?? -1) >= 0 && <Columns2 />}
-                <bdi className="truncate">{tab.title}</bdi>
+                <bdi className="truncate">{title}</bdi>
               </Button>
             ))}
           </div>

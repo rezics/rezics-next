@@ -2,6 +2,7 @@ import type { Locale } from '../paraglide/runtime.js';
 
 type Copy = {
   title: string;
+  pinned: string;
   scope: string;
   guest: string;
   repair: string;
@@ -13,6 +14,7 @@ type Copy = {
 
 export const shortcutCopy: Record<Locale, Copy> = {
   en: {
+    pinned: 'In your shortcuts',
     title: 'Shortcuts',
     guest: 'Choose up to six links for this page and the Products menu in this browser.',
     scope: 'Choose up to six links for this page and the Products menu.',
@@ -23,6 +25,7 @@ export const shortcutCopy: Record<Locale, Copy> = {
     full: 'Remove a shortcut to add another.',
   },
   'zh-Hant': {
+    pinned: '已加入捷徑',
     title: '捷徑',
     guest: '最多選六個常用連結，顯示在此瀏覽器的本頁和「產品」選單中。',
     scope: '最多選六個連結，顯示在本頁和「產品」選單中。',
@@ -33,6 +36,7 @@ export const shortcutCopy: Record<Locale, Copy> = {
     full: '移除一個捷徑後即可新增。',
   },
   'zh-Hans': {
+    pinned: '已加入快捷入口',
     title: '快捷入口',
     guest: '最多选择六个常用链接，显示在此浏览器的本页和“产品”菜单中。',
     scope: '最多选择六个链接，显示在本页和“产品”菜单中。',
@@ -43,6 +47,7 @@ export const shortcutCopy: Record<Locale, Copy> = {
     full: '移除一个快捷入口后即可添加。',
   },
   ja: {
+    pinned: 'ショートカットに追加済み',
     title: 'ショートカット',
     guest: 'このブラウザーで、このページと製品メニューに表示するリンクを6件まで選べます。',
     scope: 'このページと製品メニューに表示するリンクを6件まで選べます。',
@@ -53,6 +58,7 @@ export const shortcutCopy: Record<Locale, Copy> = {
     full: '追加するにはショートカットを1件削除してください。',
   },
   ko: {
+    pinned: '바로가기에 추가됨',
     title: '바로가기',
     guest: '이 브라우저에서 이 페이지와 제품 메뉴에 표시할 링크를 최대 6개까지 선택하세요.',
     scope: '이 페이지와 제품 메뉴에 표시할 링크를 최대 6개까지 선택하세요.',
@@ -63,6 +69,7 @@ export const shortcutCopy: Record<Locale, Copy> = {
     full: '바로가기를 하나 삭제하면 더 추가할 수 있습니다.',
   },
   de: {
+    pinned: 'In deinen Kurzbefehlen',
     title: 'Kurzbefehle',
     guest: 'Wähle bis zu sechs Links für diese Seite und das Produktmenü in diesem Browser.',
     scope: 'Wähle bis zu sechs Links für diese Seite und das Produktmenü.',
@@ -73,6 +80,7 @@ export const shortcutCopy: Record<Locale, Copy> = {
     full: 'Entferne einen Kurzbefehl, um einen weiteren hinzuzufügen.',
   },
   es: {
+    pinned: 'En tus accesos directos',
     title: 'Accesos directos',
     guest: 'Elige hasta seis enlaces para esta página y el menú de productos en este navegador.',
     scope: 'Elige hasta seis enlaces para esta página y el menú de productos.',
@@ -83,6 +91,7 @@ export const shortcutCopy: Record<Locale, Copy> = {
     full: 'Quita un acceso directo para añadir otro.',
   },
   fr: {
+    pinned: 'Dans vos raccourcis',
     title: 'Raccourcis',
     guest: 'Choisissez jusqu’à six liens pour cette page et le menu des produits dans ce navigateur.',
     scope: 'Choisissez jusqu’à six liens pour cette page et le menu des produits.',

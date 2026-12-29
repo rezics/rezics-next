@@ -43,7 +43,7 @@ test('conflict and canceled Save As retain dirty bytes and original visit until 
   expect(session.isCurrent(initial)).toBe(false);
   expect(session.comparison()?.edits).toBe(mine + 'After Save');
   session.edit(mine);
-  await session.saveAs();
+  expect(await session.saveBeforeLeaving()).toBe(false);
   expect(session.isCurrent(initial)).toBe(true);
   expect(session.source).toBe(mine);
   expect(session.dirty).toBe(true);
@@ -139,13 +139,13 @@ test('a save result acknowledges only the bytes submitted to the host', async ()
   });
   expect(session.dirty).toBe(true);
   expect(reads).toBe(0);
-  const pending = session.save();
+  const pending = session.saveBeforeLeaving();
   expect(reads).toBe(1);
   await session.newManuscript(true);
   expect(session.pending).toBe('save');
   session.edit({ length: 16, read: () => 'Typed after Save' });
   written.resolve({ status: 'saved', file });
-  await pending;
+  expect(await pending).toBe(false);
   expect(session.source).toBe('Typed after Save');
   expect(session.dirty).toBe(true);
   session.edit({ length: 9, read: () => 'submitted' });
@@ -203,7 +203,7 @@ test('New releases the selected file only after discard and starts a separate un
   expect(session.conflict).toBeNull();
   expect(session.failure).toBeNull();
   session.edit('Second');
-  await session.save();
+  expect(await session.saveBeforeLeaving()).toBe(true);
   expect(copies).toEqual([['Untitled.md', 'Second']]);
   expect(session.name).toBe('第二章.md');
 });

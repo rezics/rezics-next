@@ -91,7 +91,9 @@ Put aliases after the identifying facts. A named scope can supply the repeated t
 Use the [facts in this result](work-context/facts.ts), including a genre when supplied for
 display. Never request extra data per row. Keep a routine publication date on the
 Subject and in [page analysis](#page-analysis). Show it in the row when comparing repeated
-titles or applying a publication date range. Keep its recorded precision. A missing author
+titles or applying a [publication date range](https://storybook.rezics.com/?path=/story/discover-search-book-results--publication-window).
+Read the executed bounds, including a condition or a retained expression from a link.
+Keep the date's recorded precision. A missing author
 or length leaves the remaining information and the original destination intact.
 
 **Choose an Edition.** Keep the date with the printing. Emphasize a repeated Edition's

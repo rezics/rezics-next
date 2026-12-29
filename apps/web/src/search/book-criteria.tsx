@@ -421,10 +421,12 @@ export function BookCriteria({
 }) {
   const { options, tagOnly } = tagProps;
   const precise = useRef<HTMLDetailsElement>(null);
+  const grouped = !!lengths && tags && accessHint && counts.length > 0;
   const multiple = lengths && lengths.selected.length > 1;
   const single = lengths?.selected.length === 1 ? bookCharacterRange(lengths.selected[0]!) : undefined;
   const reveal =
     !!lengths?.custom ||
+    (grouped && (tagProps.tagDraft.active || !!bookConditions(tagProps.condition).tags.length)) ||
     counts.some((property) => {
       const input = drafts.properties[property];
       if (input && (!input.removed || input.invalid)) return true;
@@ -517,21 +519,34 @@ export function BookCriteria({
             <BookCharacterChoices locale={options.locale} {...lengths} />
           ))}
         {choices}
-        {counts.length > 0 && (
-          <details ref={precise} className="min-w-0">
-            <NativeDisclosureSummary className="ui-touch-target cursor-pointer content-center text-sm font-medium">
-              {m.search_book_precision({}, options)}
-            </NativeDisclosureSummary>
-            <div className="space-y-2 pt-1">{fields}</div>
-          </details>
-        )}
-        {accessHint && (
-          <p className="text-xs text-muted-foreground">
-            {lengths ? m.search_book_range_access({}, options) : m.search_book_access({}, options)}
-          </p>
-        )}
       </div>
-      {tags && <BookTagCriteria {...tagProps} />}
+      {counts.length > 0 && (
+        <details ref={precise} hidden={tagOnly && !grouped} className="min-w-0">
+          <NativeDisclosureSummary
+            hidden={tagOnly}
+            className="ui-touch-target cursor-pointer content-center text-sm font-medium"
+          >
+            {grouped ? m.search_book_advanced_choices({}, options) : m.search_book_precision({}, options)}
+          </NativeDisclosureSummary>
+          <div hidden={tagOnly} className="space-y-2 pt-1">
+            {accessHint && (grouped || !tags) && (
+              <p className="text-xs text-muted-foreground">
+                {lengths ? m.search_book_range_access({}, options) : m.search_book_access({}, options)}
+              </p>
+            )}
+            {fields}
+          </div>
+          {grouped && <BookTagCriteria {...tagProps} />}
+        </details>
+      )}
+      {tags && !grouped && (
+        <>
+          {accessHint && !tagOnly && (
+            <p className="text-xs text-muted-foreground">{m.search_book_access({}, options)}</p>
+          )}
+          <BookTagCriteria {...tagProps} />
+        </>
+      )}
     </section>
   );
 }

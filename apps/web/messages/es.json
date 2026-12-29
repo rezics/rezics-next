@@ -18348,6 +18348,7 @@
   "search_book_access": "Estos filtros requieren acceso a la búsqueda avanzada.",
   "search_book_add_tag": "Añadir etiqueta",
   "search_book_back_to_tags": "Volver a los resultados de etiquetas",
+  "search_book_advanced_choices": "Intervalos y etiquetas personalizados",
   "search_book_band_any": "Cualquiera",
   "search_book_band_chip": "{range} caracteres",
   "search_book_band_help": "Puedes elegir varios intervalos. El límite superior abre el siguiente.",

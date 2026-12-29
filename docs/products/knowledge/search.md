@@ -103,6 +103,10 @@ share an author with one result and a genre with another. The groups can overlap
 in these results** means the search returned no usable date for that entry. An ordinary
 Book row can leave out a year that appears here. Open the entry to check its publication details.
 
+When the year matters, [compare books published from 2014 to 2018](https://storybook.rezics.com/?path=/story/discover-search-book-results--publication-window).
+The list shows each publication year beside its book. Remove the date range to see
+*War and Peace* again. You can still compare years in the analysis.
+
 [Compare records and evidence](analytics.md) · [Check a citation](sources.md)
 
 ## Look up a copy

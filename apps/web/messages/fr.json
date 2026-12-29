@@ -18348,6 +18348,7 @@
   "search_book_access": "Ces filtres nécessitent un accès à la recherche avancée.",
   "search_book_add_tag": "Ajouter un tag",
   "search_book_back_to_tags": "Retour aux résultats des tags",
+  "search_book_advanced_choices": "Plages et étiquettes personnalisées",
   "search_book_band_any": "Sans limite",
   "search_book_band_chip": "{range} car.",
   "search_book_band_help": "Plusieurs choix possibles. La limite haute ouvre la tranche suivante.",

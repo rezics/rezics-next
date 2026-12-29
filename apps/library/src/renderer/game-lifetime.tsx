@@ -57,7 +57,15 @@ const status = {
   interrupted: 'REZICS Library restarted during play. Check that the game and its helpers have closed.',
 };
 
-export function LifetimeStatus({ session, api }: { session: Session; api: Pick<LauncherApi, 'confirmGameClosed'> }) {
+export function LifetimeStatus({
+  session,
+  name,
+  api,
+}: {
+  session: Session;
+  name: string;
+  api: Pick<LauncherApi, 'confirmGameClosed'>;
+}) {
   const action = useAction();
   if (!session.lifetime) return null;
   if (session.protection) {
@@ -91,7 +99,7 @@ export function LifetimeStatus({ session, api }: { session: Session; api: Pick<L
       {!session.pid && (
         <ConfirmAction
           label={cleanup ? 'Retry finish' : 'Game is closed'}
-          title={cleanup ? `Finish tracking ${session.title}?` : `Finished playing ${session.title}?`}
+          title={cleanup ? `Finish tracking ${name}?` : `Finished playing ${name}?`}
           description={
             cleanup
               ? 'Retry clearing the session record so Launcher can finish the automatic backup and record measured play time if enabled.'

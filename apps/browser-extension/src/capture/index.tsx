@@ -37,7 +37,6 @@ const choices = [
   { mode: 'citation', icon: Quote, label: 'Citation only', hint: 'Keep the source details without the text.' },
   { mode: 'template', icon: PanelsTopLeft, label: 'Site template', hint: 'Choose which parts of a site to capture.' },
   { mode: 'fic', icon: Link2, label: ficLabels.title, hint: ficLabels.hint },
-  { mode: 'template', icon: PanelsTopLeft, label: 'Site template', hint: 'Choose which parts of a site to capture.' },
 ] as const;
 
 export function Capture({

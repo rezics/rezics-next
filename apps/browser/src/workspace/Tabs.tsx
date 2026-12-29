@@ -2,6 +2,7 @@ import { trustedPage, workspacePage } from '@rezics/browser-contract/workspace';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { readableTab } from '../agent/page';
 import { ListRow } from '@rezics/ui/list-row';
+import { identityPeers } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -33,6 +34,7 @@ import {
   membershipKey,
   moveWorkspaceTab,
   readMembership,
+  returnToTab,
 } from './tabMembership';
 
 type Group = chrome.tabGroups.TabGroup;
@@ -193,6 +195,23 @@ function tabName(tab: Tab) {
   return tab.title || 'Tab ' + (tab.index + 1);
 }
 
+// Distinguish copies of a page without exposing search parameters, fragments or private schemes.
+export function tabLabels(tabs: readonly Tab[]) {
+  const rows = tabs.map((tab) => {
+    const url = tabSite(tab);
+    return { tab, title: tabName(tab), url, site: url ? siteLabel(url) : '' };
+  });
+  const peers = identityPeers(
+    rows,
+    ({ tab }) => String(tab.id),
+    ({ title, site }) => [title, site],
+  );
+  return rows.map(({ tab, title, url, site }) => {
+    const position = peers.has(String(tab.id)) ? 'Tab ' + (tab.index + 1) : '';
+    return { tab, title: position ? `${title} (${position})` : title, url, detail: site, position };
+  });
+}
+
 function isSplit(tab: Tab) {
   return (tab.splitViewId ?? -1) >= 0;
 }
@@ -270,6 +289,7 @@ function BringTab({
 export function Tabs({
   space,
   spaces,
+  home,
   split,
   state,
   run,
@@ -278,6 +298,7 @@ export function Tabs({
 }: {
   space: Workspace;
   spaces: Workspace[];
+  home: boolean;
   split?: (tab: chrome.tabs.Tab) => void;
   ask: (tab: Tab) => void;
   state: ReturnType<typeof useTabs>;
@@ -286,7 +307,9 @@ export function Tabs({
 }) {
   const [editing, setEditing] = useState<{ group: Group } | { tab: Tab }>();
   const [bringing, bring] = useState(false);
-  const [sleeping, reviewSleep] = useState<Tab>();
+  const [filter, setFilter] = useState('');
+  const [sleepReview, reviewSleep] = useState<{ tab: Tab; title: string; detail: string }>();
+  const sleeping = sleepReview?.tab;
   const [discarding, setDiscarding] = useState(false);
   const [moved, setMoved] = useState<Move>();
   const receipt = useRef<HTMLDivElement>(null);
@@ -312,16 +335,24 @@ export function Tabs({
   });
   const reviewed = sleeping && tabs.find((tab) => tab.id === sleeping.id);
   const changed = sleeping && !discarding && (!reviewed || !canSleep(reviewed) || reviewed.url !== sleeping.url);
-  const recent = tabs.length > 1 && tabs.reduce((a, b) => (a.lastAccessed > b.lastAccessed ? a : b));
+  const recent = tabs.length > 1 && tabs.reduce((a, b) => (a.lastAccessed >= b.lastAccessed ? a : b));
   async function move(choice: Move) {
     await moveWorkspaceTab(choice.tab, choice.from.id, choice.to.id, space.id);
     setMoved(choice);
   }
   if (error) return <p role="alert">{error}</p>;
-  const sections = new Map<number, Tab[]>();
-  for (const tab of tabs) {
+  const needle = home ? '' : filter.trim().toLowerCase();
+  const labels = tabLabels(tabs);
+  const shown = home
+    ? labels.toSorted((a, b) => b.tab.lastAccessed - a.tab.lastAccessed).slice(0, 5)
+    : needle
+      ? labels.filter(({ title, detail }) => [title, detail].some((value) => value.toLowerCase().includes(needle)))
+      : labels;
+  const sections = new Map<number, typeof labels>();
+  for (const row of shown) {
+    const { tab } = row;
     if (!sections.has(tab.groupId)) sections.set(tab.groupId, []);
-    sections.get(tab.groupId)!.push(tab);
+    sections.get(tab.groupId)!.push(row);
   }
   return (
     <>
@@ -365,6 +396,28 @@ export function Tabs({
           </Button>
         </div>
       )}
+      {!home && (tabs.length > 5 || filter) && (
+        <div className="my-3 flex flex-wrap items-center gap-2">
+          <Input
+            className="max-w-md"
+            type="search"
+            id="filter-open-tabs"
+            aria-label="Filter open tabs"
+            placeholder="Filter open tabs by title or address"
+            value={filter}
+            autoComplete="off"
+            onChange={(event) => setFilter(event.target.value)}
+            onKeyDown={(event) => {
+              if (!event.nativeEvent.isComposing && event.key === 'Escape') setFilter('');
+            }}
+          />
+          {needle && (
+            <small role="status">
+              {shown.length ? `${shown.length} of ${tabs.length} open tabs` : 'No matching tabs in this workspace.'}
+            </small>
+          )}
+        </div>
+      )}
       {!chrome.storage.session && spaces.length > 1 ? (
         <p className="empty">
           This browser lists all live tabs in <bdi>{spaces[0]!.name}</bdi>.
@@ -395,10 +448,7 @@ export function Tabs({
               </div>
             )}
             <ul className="rows">
-              {members.map((tab) => {
-                const url = tabSite(tab);
-                const name = tabName(tab);
-                const path = url && siteLabel(url);
+              {members.map(({ tab, url, title: name, detail: path, position }) => {
                 const destination = path ? name + ' · ' + path : name;
                 const Icon = tabIcon(tab);
                 const pin = tab.pinned ? 'Unpin tab' : 'Pin tab';
@@ -443,14 +493,18 @@ export function Tabs({
                     type: 'item',
                     label: 'Sleep tab',
                     icon: <Moon />,
-                    onSelect: () => reviewSleep(tab),
+                    onSelect: () => reviewSleep({ tab, title: name, detail: path }),
                   });
                 entries.push(
                   {
                     type: 'item',
                     label: pin,
                     icon: tab.pinned ? <PinOff /> : <Pin />,
-                    onSelect: () => run(() => chrome.tabs.update(tab.id, { pinned: !tab.pinned })),
+                    onSelect: () =>
+                      run(async () => {
+                        await currentWorkspaceTab(space.id, tab);
+                        await chrome.tabs.update(tab.id, { pinned: !tab.pinned });
+                      }),
                   },
                   { type: 'separator' },
                   {
@@ -470,12 +524,12 @@ export function Tabs({
                       variant="ghost"
                       id={'workspace-tab-' + tab.id}
                       className="row-main ui-touch-target"
-                      onClick={() => run(() => chrome.tabs.update(tab.id, { active: true }))}
+                      onClick={() => run(() => returnToTab(space.id, tab))}
                     >
                       <Icon />
                       <span className="row-label">
-                        <bdi>{name}</bdi>
-                        {url && <small className="destination">{path}</small>}
+                        <bdi className={position ? 'local-name' : undefined}>{name}</bdi>
+                        {path && <small className="destination">{path}</small>}
                       </span>
                       {tab.discarded ? (
                         <small className="ms-auto shrink-0 font-medium">Sleeping</small>
@@ -544,10 +598,10 @@ export function Tabs({
           }}
         >
           <div>
-            <bdi className="font-medium">{tabName(sleeping)}</bdi>
-            {tabSite(sleeping) && (
+            <bdi className="font-medium">{sleepReview.title}</bdi>
+            {sleepReview?.detail && (
               <p>
-                <bdi dir="ltr">{siteLabel(tabSite(sleeping))}</bdi>
+                <bdi dir="ltr">{sleepReview.detail}</bdi>
               </p>
             )}
           </div>

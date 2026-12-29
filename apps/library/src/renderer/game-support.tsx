@@ -20,7 +20,7 @@ import { describeExtension, extensionStatus } from './marketplace-model';
 import { choiceProvider, readChoice, surfaceKey } from './surface-choice';
 import { Failure, Pending, useRemote } from './actions';
 import type { LibraryState } from './library/model/library-state';
-import { libraryPageSize, type LibraryGroup } from './library/model/library-model';
+import { installationLabel, libraryPageSize, type LibraryGroup } from './library/model/library-model';
 import { type ContributionsApi, useContributions } from './workbench-library';
 
 type Props = {
@@ -203,7 +203,7 @@ export function GameSupport({ api, library, initialId, open, create, extensions,
   const instance = id ? index.byId.get(id) : undefined;
   const options = index.all.map(({ id, name }) => ({
     value: id,
-    label: index.editionLabels.has(id) ? name + ' · ' + index.editionLabels.get(id) : name,
+    label: installationLabel(name, index.editionLabels.get(id)),
   }));
   const current = options.find((item) => item.value === instance?.id);
   const { data: state, pending, error, reload } = useRemote(api.listWorkbenchExtensions);
