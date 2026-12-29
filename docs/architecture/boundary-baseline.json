@@ -1096,11 +1096,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
-          "edge": "value import \"../accounts/public-profile/reader-presentation/adapter\" #1 => apps/web/src/accounts/public-profile/reader-presentation/adapter.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
           "edge": "value import \"../features/pages/agent-page\" #1 => apps/web/src/features/pages/agent-page.ts"
         },
         {
@@ -1117,11 +1112,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
           "edge": "value import \"../media/share-card-page\" #1 => apps/web/src/media/share-card-page.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}.tsx",
-          "edge": "value import \"../accounts/public-profile/reader-presentation/adapter\" #1 => apps/web/src/accounts/public-profile/reader-presentation/adapter.ts"
         },
         {
           "rule": "rule 2",
@@ -1180,18 +1170,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/creator/statements/$id.tsx",
-          "edge": "value import \"../../../checkout/creator-statements\" #1 => apps/web/src/checkout/creator-statements.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/creator/statements/index.tsx",
           "edge": "value import \"../../../checkout/creator-statements-page\" #1 => apps/web/src/checkout/creator-statements-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/creator/statements/index.tsx",
-          "edge": "value import \"../../../checkout/creator-statements\" #1 => apps/web/src/checkout/creator-statements.ts"
         },
         {
           "rule": "rule 2",
@@ -1235,18 +1215,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/entitlements/$id.tsx",
-          "edge": "value import \"../../checkout/entitlements\" #1 => apps/web/src/checkout/entitlements.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/entitlements/index.tsx",
           "edge": "value import \"../../checkout/entitlements-page\" #1 => apps/web/src/checkout/entitlements-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/entitlements/index.tsx",
-          "edge": "value import \"../../checkout/entitlements\" #1 => apps/web/src/checkout/entitlements.ts"
         },
         {
           "rule": "rule 2",
