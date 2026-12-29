@@ -1660,7 +1660,8 @@
         "services/kernel/src/semantic/identity-subject-scope.ts",
         "services/kernel/src/semantic/adopted-contribution-evidence.ts",
         "services/kernel/src/semantic/identity-library-serving.ts",
-        "services/kernel/src/semantic/identity-pending-library-directory.ts"
+        "services/kernel/src/semantic/identity-pending-library-directory.ts",
+        "services/kernel/src/semantic/search-public-book-inputs.ts"
       ],
       "allowedDependencies": [
         "bounds",
