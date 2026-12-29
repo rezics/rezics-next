@@ -50,9 +50,11 @@ edited production sources with the previous Origin tip. It reports newly written
 entries and forbidden dependencies, including type imports. Follow the source line with
 `bun run guide --path <target>` for the owning contract. Advice uses the published source paths,
 aliases and package exports, even when the primary checkout has local edits.
-Withdrawing an exact source entry also rechecks its relative callers, even if neither file changed.
-Restricting an entry to composition preserves eligible roots. Review package aliases and wildcards with
-the captured-base comparison.
+When `modules.json` withdraws an exact entry, closeout also rechecks unchanged production callers using
+relative imports or exact workspace package exports. For each package name with one declared code target
+in the previous tip, closeout checks access at the published tip and reports imports that lost their target.
+Restricting an entry to composition preserves eligible roots. Use the captured-base comparison for
+wildcards, conditional exports with different targets and aliases declared only in TypeScript paths.
 
 When a JSON or WebP file moves or disappears, closeout identifies callers that still import the
 old path. It checks the published files and declared generated entries first. Editing a recording,

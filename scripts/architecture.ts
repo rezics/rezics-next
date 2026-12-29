@@ -1822,7 +1822,10 @@ function directImportReview(
     for (const edge of entries) {
       const resolved = resolveSpecifier(root, file, edge.specifier, packages, targets);
       if (!resolved.length) {
-        for (const path of resolveSpecifier(root, file, edge.specifier, packages, files)) {
+        const otherTargets = resolveSpecifier(root, file, edge.specifier, packages, files);
+        if (!otherTargets.length && options.visibilityChanges?.has(edge))
+          issues.push(`${file}:${edge.line} — ${edge.specifier} has no published target after entry withdrawal`);
+        for (const path of otherTargets) {
           if (targets.has(path)) continue;
           const extension = extname(path);
           if (CODE_EXTENSIONS.has(extension))
@@ -2025,6 +2028,13 @@ function relativeProvider(
   if (found.every((target) => target === provider)) return provider;
 }
 
+type EntryScope = 'public' | 'composition';
+type WithdrawnEntries = {
+  paths: ReadonlyMap<string, EntryScope>;
+  aliases: ReadonlyMap<string, EntryScope>;
+  manifest: ArchitectureManifest;
+};
+
 // Keep the pre-edit guide and the published check on the same literal path rules.
 function callerCandidates(
   root: string,
@@ -2034,8 +2044,16 @@ function callerCandidates(
   maxFiles: number,
   tip?: string,
   deleted?: ReadonlySet<string>,
+  withdrawn?: WithdrawnEntries,
 ) {
   const needles = new Set<string>();
+  for (const name of withdrawn?.aliases.keys() ?? []) {
+    for (const quote of ["'", '"']) {
+      needles.add(quote + name + quote);
+      needles.add(quote + name + '?');
+      needles.add(quote + name + '#');
+    }
+  }
   for (const file of providers) {
     const ext = extname(file);
     if (DATA_EXTENSIONS.has(ext)) {
@@ -2049,6 +2067,7 @@ function callerCandidates(
     if (stem === 'index') forms.push(basename(dirname(file)));
     for (const form of forms) for (const quote of ["'", '"']) needles.add('/' + form + quote);
   }
+  if (!needles.size) return [];
   const grep = spawnSync(
     'git',
     [
@@ -2081,6 +2100,12 @@ function callerCandidates(
     const [key, line] = record.split('\0');
     if (!key || !line) continue;
     const file = tip ? key.slice(tip.length + 1) : key;
+    if (withdrawn?.aliases.size) {
+      for (const match of line.matchAll(/(['"])([^'"\r\n]+)\1/g)) {
+        if (withdrawn.aliases.has(resourcePath(match[2]!)) && isProductionPath(file, withdrawn.manifest))
+          callers.add(key);
+      }
+    }
     for (const match of line.matchAll(/['"](\.\.?\/[^'"\r\n]+)['"]/g)) {
       // Skip unrelated directories before probing each resolution against the working tree.
       if (!tip && !relativeProvider(root, file, match[1]!, providers)) continue;
@@ -2200,19 +2225,74 @@ function addedBindingAdvice(
   return [...notices].sort();
 }
 
-// Only exact entries can be checked by following local literals. A public entry
-// restricted to composition still needs its application callers reviewed.
+// A public entry restricted to composition still needs its application callers reviewed.
 function narrowedEntries(previous: ArchitectureManifest, current: ArchitectureManifest) {
   const visible = new Set(current.modules.flatMap((module) => module.publicEntries));
   const composition = new Set(current.modules.flatMap((module) => module.compositionEntries ?? []));
-  const lost = new Map<string, 'public' | 'composition'>();
+  const lost = new Map<string, EntryScope>();
   for (const module of previous.modules) {
     for (const path of module.compositionEntries ?? [])
       if (!visible.has(path) && !composition.has(path)) lost.set(path, 'composition');
     for (const path of module.publicEntries)
-      if (!visible.has(path) && CODE_EXTENSIONS.has(extname(path)) && !path.includes('*')) lost.set(path, 'public');
+      if (!visible.has(path) && !path.includes('*') && (path.startsWith('@') || CODE_EXTENSIONS.has(extname(path))))
+        lost.set(path, 'public');
   }
   return lost;
+}
+
+// An exported name and its file can disappear together. Look up exact declarations
+// in the base, then let the ordinary tip resolver decide what each caller can still use.
+function withdrawnProviders(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  base: string,
+  previous: ArchitectureManifest | undefined,
+  lost: ReadonlyMap<string, EntryScope>,
+  exceptions: string[],
+) {
+  const paths = new Map([...lost].filter(([entry]) => !entry.startsWith('@')));
+  const aliases = new Map<string, EntryScope>();
+  if (!previous || !lost.size) return { paths, aliases };
+  const inputs = [...architectureEnvironmentPaths(previous)].filter((path) => path.endsWith('/package.json'));
+  if (!inputs.length) return { paths, aliases };
+  let config: Map<string, string>;
+  try {
+    config = publicationBlobs(
+      root,
+      env,
+      inputs.map((path) => base + ':' + path),
+    );
+  } catch {
+    exceptions.unshift('Review withdrawn package entries with a captured base. Package metadata was unavailable.');
+    return { paths, aliases };
+  }
+  const exports = withSnapshot(
+    (file) => config.get(base + ':' + slash(relative(root, file))) ?? null,
+    () => packageExportTargetMap(root, previous),
+  );
+  // Conditional exports with different providers need a captured-base comparison.
+  const providers = new Map<string, string | undefined>();
+  for (const [file, names] of exports) {
+    for (const name of names) {
+      if (/[*\s'"?#]/.test(name)) continue;
+      providers.set(name, providers.has(name) ? undefined : file);
+    }
+  }
+  for (const [name, file] of providers) {
+    if (
+      file &&
+      lost.has(name) &&
+      !file.includes('*') &&
+      CODE_EXTENSIONS.has(extname(file)) &&
+      isProductionPath(file, previous)
+    )
+      paths.set(file, 'public');
+  }
+  for (const [name, file] of providers) {
+    const scope = file && paths.get(file);
+    if (scope) aliases.set(name, scope);
+  }
+  return { paths, aliases };
 }
 
 // A moved export can leave an unchanged caller outside production roots.
@@ -2226,26 +2306,31 @@ function movedProviderAdvice(
   tracked: KnownFiles,
   maxFiles: number,
   incomplete: Set<string>,
-  withdrawn: ReadonlyMap<string, 'public' | 'composition'>,
+  withdrawn: WithdrawnEntries,
   formerLeaves: ReadonlySet<string>,
-  revisit: (file: string, edge: ImportEdge, scope: 'public' | 'composition' | 'initializer') => void,
+  revisit: (file: string, edge: ImportEdge, scope: EntryScope | 'initializer') => void,
 ) {
-  const providers = new Set([...removed.keys(), ...deleted, ...withdrawn.keys(), ...formerLeaves]);
-  const selected = callerCandidates(root, env, providers, tracked, maxFiles, tip, deleted);
+  const providers = new Set([...removed.keys(), ...deleted, ...withdrawn.paths.keys(), ...formerLeaves]);
+  const selected = callerCandidates(root, env, providers, tracked, maxFiles, tip, deleted, withdrawn);
   const notices = new Set<string>();
   for (let i = 0; i < selected.length; i += 64) {
     for (const [key, text] of publicationBlobs(root, env, selected.slice(i, i + 64))) {
       const file = key.slice(tip.length + 1);
-      if (deleted.size || withdrawn.size || formerLeaves.size) {
+      if (deleted.size || withdrawn.paths.size || formerLeaves.size) {
         const { imports, errors } = collectImports(text, file);
         if (errors.length) {
           incomplete.add(file);
           continue;
         }
         for (const edge of imports) {
+          const alias = withdrawn.aliases.get(resourcePath(edge.specifier));
+          if (alias) {
+            revisit(file, edge, alias);
+            continue;
+          }
           const provider = relativeProvider(root, file, edge.specifier, tracked, deleted);
           if (!provider) continue;
-          const scope = withdrawn.get(provider);
+          const scope = withdrawn.paths.get(provider);
           if (scope && !deleted.has(provider)) revisit(file, edge, scope);
           if (formerLeaves.has(provider)) revisit(file, edge, 'initializer');
           if (deleted.has(provider))
@@ -2345,7 +2430,7 @@ export function reviewPublishedImports(
   }
   let exceptions: string[];
   let previous: ArchitectureManifest | undefined;
-  let withdrawn = new Map<string, 'public' | 'composition'>();
+  let withdrawn = new Map<string, EntryScope>();
   try {
     if (paths.includes(MANIFEST_PATH)) {
       const name = base + ':' + MANIFEST_PATH;
@@ -2428,7 +2513,7 @@ export function reviewPublishedImports(
   if (removedExports.size || deleted.size || withdrawn.size || formerLeaves.size) {
     try {
       const edited = new Set(files);
-      const revisit = (file: string, edge: ImportEdge, scope: 'public' | 'composition' | 'initializer') => {
+      const revisit = (file: string, edge: ImportEdge, scope: EntryScope | 'initializer') => {
         if (!isProductionPath(file, manifest)) return;
         if (scope === 'initializer') {
           // Edited callers already include all imports. Revisit only affected edges in unchanged callers.
@@ -2456,7 +2541,7 @@ export function reviewPublishedImports(
           supplied,
           maxFiles,
           incomplete,
-          withdrawn,
+          { ...withdrawnProviders(root, env, base, previous, withdrawn, exceptions), manifest },
           formerLeaves,
           revisit,
         ),

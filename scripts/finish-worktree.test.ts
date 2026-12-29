@@ -426,6 +426,96 @@ test('a manifest-only restriction reaches unchanged callers without revoking com
   expect(result.message).not.toContain(root + ':1 —');
 });
 
+test('publication follows withdrawn package names across deletion, restriction and replacement', () => {
+  const f = fixture();
+  const pkg = 'packages/distribution';
+  const src = 'apps/web/src';
+  const page = src + '/plan.ts';
+  const reader = src + '/reader.ts';
+  const root = src + '/root.ts';
+  const support = 'apps/web/tests/plan.ts';
+  const config = 'apps/web/tsconfig.json';
+  const provider = pkg + '/src/provider.ts';
+  const view = pkg + '/src/view.ts';
+  const replacement = pkg + '/src/current.ts';
+  const manifest = (before: boolean) =>
+    JSON.stringify({
+      version: 1,
+      sourceRoots: [src, pkg + '/src'].map((path) => ({ path, extensions: ['.ts'] })),
+      modules: [
+        {
+          id: 'web',
+          kind: 'application',
+          paths: [page, reader],
+          publicEntries: [],
+          allowedDependencies: ['distribution'],
+        },
+        {
+          id: 'routes',
+          kind: 'composition root',
+          paths: [root],
+          publicEntries: [],
+          allowedDependencies: ['distribution'],
+        },
+        {
+          id: 'distribution',
+          kind: 'core',
+          paths: [pkg + '/src/**'],
+          publicEntries: before
+            ? ['@fixture/dist/kernel', '@fixture/dist/read', '@fixture/dist/moved', '@fixture/dist/conditional']
+            : [replacement],
+          compositionEntries: before ? [] : [view],
+          allowedDependencies: [],
+        },
+      ],
+    });
+  const metadata = (before: boolean) =>
+    JSON.stringify({
+      name: '@fixture/dist',
+      exports: {
+        ...(before
+          ? {
+              './kernel': './src/provider.ts',
+              './conditional': { types: './src/view.ts', default: './src/provider.ts' },
+            }
+          : {}),
+        './read': './src/view.ts',
+        './moved': before ? './src/provider.ts' : './src/current.ts',
+      },
+    });
+  for (const dir of ['docs/architecture', src, 'apps/web/tests', pkg + '/src'])
+    mkdirSync(join(f.work, dir), { recursive: true });
+  for (const file of [provider, view, replacement]) writeFileSync(join(f.work, file), 'export type Plan = string;');
+  writeFileSync(join(f.work, page), "import type { Plan } from '@fixture/dist/kernel';");
+  writeFileSync(join(f.work, reader), 'export type { Plan } from "@fixture/dist/read";');
+  writeFileSync(
+    join(f.work, root),
+    "import '@fixture/dist/read';\nimport '@fixture/dist/moved';\nimport '@fixture/dist/conditional';",
+  );
+  writeFileSync(join(f.work, support), "import '@fixture/dist/kernel';\nimport '@fixture/dist/read';");
+  writeFileSync(join(f.work, pkg, 'package.json'), metadata(true));
+  writeFileSync(join(f.work, config), '{}');
+  git(f.work, 'add', 'apps', pkg);
+  const base = f.commit(f.work, 'docs/architecture/modules.json', manifest(true));
+  git(f.work, 'push', 'origin', 'HEAD:dev');
+  git(f.root, 'merge', '--ff-only', base);
+  // A local mapping would make the retired name resolve to a public file.
+  writeFileSync(
+    join(f.root, config),
+    JSON.stringify({ compilerOptions: { paths: { '@fixture/dist/kernel': ['../../' + replacement] } } }),
+  );
+  git(f.work, 'rm', provider);
+  writeFileSync(join(f.work, pkg, 'package.json'), metadata(false));
+  git(f.work, 'add', pkg);
+  f.commit(f.work, 'docs/architecture/modules.json', manifest(false));
+  const result = f.finish(branch, f.work);
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain(page + ':1 — @fixture/dist/kernel has no published target after entry withdrawal');
+  expect(result.message).toContain(reader + ':1 — web -> distribution via ' + view + ' (private entry)');
+  expect(result.message).not.toContain(root + ':');
+  expect(result.message).not.toContain(support + ':');
+});
+
 function kernelSources(f: ReturnType<typeof fixture>) {
   const { work } = f;
   const dir = 'services/kernel/src';
