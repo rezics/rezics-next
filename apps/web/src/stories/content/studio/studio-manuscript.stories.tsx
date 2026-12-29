@@ -1,7 +1,10 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { markerCopy } from '../../../features/catalogue/cite/marker-copy';
+import { projectFile } from '../../../features/catalogue/cite/project';
 import { returnLiteraryReceipt } from '../../../features/catalogue/literary-return';
+import { bookEditions } from '../../../kernel/fixtures/book-showcase';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -13,6 +16,8 @@ import { discoverySettings } from '../../../studio/manuscript-discovery';
 import { manuscriptDiscoveryCopy } from '../../../studio/manuscript-discovery-copy';
 import { manuscriptNative } from '../../../studio/manuscript-actions';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
+import { findCopy } from '../../../studio/manuscript-find-copy';
+import { passCopy } from '../../../studio/manuscript-find-pass-copy';
 import { PageStory } from '../../page';
 import {
   author,
@@ -289,6 +294,78 @@ export const ManyChapters: Story = {
 export const PastedCitations: Story = {
   name: 'Find pasted citations after two printings trade numbers',
   render: () => <ManuscriptPage scenario="citations" />,
+};
+
+export const CorrectOnePastedCitation: Story = {
+  ...PastedCitations,
+  name: 'Correct one pasted citation',
+  tags: ['!dev'],
+  play: async ({ canvasElement }) => {
+    const workspace = await manuscript(canvasElement);
+    const locale = getLocale();
+    const find = findCopy[locale];
+    const pass = passCopy[locale];
+    const hardback = bookEditions[2]!;
+    const pocket = bookEditions[3]!;
+    const rows = [hardback, pocket, hardback].map(({ id, revision }, index) => ({
+      id,
+      revision,
+      location: index === 2 ? 'p. 45' : 'p. 10',
+    }));
+    async function choose(name: string, passages: number[]) {
+      const button = await workspace.findByRole('button', { name }, { timeout: 5000 });
+      const input = button.parentElement!.querySelector<HTMLInputElement>('input[type=file]')!;
+      const project = projectFile(rows, true, [{ title: 'Crossings', passages }]);
+      await userEvent.upload(input, new File([project], name + '.json', { type: 'application/json' }));
+    }
+
+    await click(workspace, find.title);
+    await click(workspace, markerCopy[locale].title);
+    // Both projects cite hardback page 10 twice. The revised order gives the pocket edition number 1.
+    await choose(m.collection_review_before(), [1, 2, 3, 1]);
+    await choose(m.collection_review_after(), [2, 1, 3, 1]);
+    const earlier = '[1, p. 10]';
+    const revised = '[2, p. 10]';
+    await click(workspace, `${find.title} · ${earlier} · ${hardback.id}`);
+    const results = within(await workspace.findByRole('region', { name: find.title }));
+    await expect(results.getByRole('searchbox', { name: find.prompt })).toHaveValue(earlier);
+    await expect(results.getByText(hardback.id)).toBeVisible();
+    await expect(results.getByText(revised)).toBeVisible();
+    await expect(results.getByText(pocket.id)).toBeVisible();
+    await results.findByRole('button', { name: pass.start });
+    await expect(results.getAllByText(earlier, { selector: 'mark' })).toHaveLength(3);
+
+    async function selected(context: string) {
+      await waitFor(
+        async () => {
+          const selection = canvasElement.ownerDocument.getSelection();
+          await expect(workspace.getByRole('textbox', { name: copy().chapterText })).toHaveFocus();
+          await expect(selection?.toString()).toBe(earlier);
+          await expect(selection?.anchorNode?.parentElement?.closest('p')).toHaveTextContent(context);
+        },
+        { timeout: 5000 },
+      );
+    }
+    await click(results, pass.start);
+    await selected('different first crossing');
+    await click(workspace, pass.keep);
+    await selected('overnight crossing');
+    await userEvent.paste(revised);
+    await click(workspace, m.studio_workspace_save());
+    await click(workspace, pass.resume);
+    await selected('footbridge appears twice');
+    const editor = workspace.getByRole('textbox', { name: copy().chapterText });
+    await expect(editor).toHaveTextContent('overnight crossing ' + revised);
+    await expect(editor).toHaveTextContent('south bank [1, p. 45]');
+
+    await click(workspace, find.title);
+    await click(workspace, m.book_chapter_search_restart());
+    const saved = within(await workspace.findByRole('region', { name: find.title }));
+    await saved.findByRole('button', { name: pass.start });
+    await expect(saved.getAllByText(earlier, { selector: 'mark' })).toHaveLength(2);
+    await expect(saved.getByRole('button', { name: /different first crossing/ })).toBeVisible();
+    await expect(saved.getByRole('button', { name: /footbridge appears twice/ })).toBeVisible();
+  },
 };
 
 const parallelChapter = prepareManuscript('parallel');
