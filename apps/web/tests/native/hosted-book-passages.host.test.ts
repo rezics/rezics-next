@@ -1,10 +1,10 @@
 import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import type { Locator } from 'playwright';
+import type { Locator, Page } from 'playwright';
 import { hostedBookHref } from '../../src/books/reader/address';
 import { SESSION_COOKIE } from '../../src/session/cookies';
 import { startAuthStack, type NativeAuthStack } from './auth-stack';
-import { createPrepublishedReaderControl } from './hosted-book-journey-fixture';
+import { createPrepublishedReaderControl, type HostedReaderControl } from './hosted-book-journey-fixture';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle';
 import { startNativeBookStack } from './book-stack.ts';
 import { bundledWebFixtureTimeoutMs, type NativeWebStack } from './stack';
@@ -27,6 +27,132 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
 });
 nativeAfterAll(lifecycle, 180_000);
 
+type SavedPassage = { name: string; blockId: string };
+
+async function checkPassageReport(
+  page: Page,
+  fixture: HostedReaderControl,
+  chapterPath: string,
+  stored: SavedPassage[],
+  privateSources: string[],
+) {
+  const library = stack.web + '/en/library/continue?section=bookmarks';
+  await page.goto(library, { waitUntil: 'domcontentloaded' });
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  const directory = page.locator('#account-bookmarks');
+  const report = page.getByRole('dialog', { name: /^Reading report/ });
+  const included = 'The return trip takes place at dusk.';
+  const omitted = 'Check the tide before sharing this observation.';
+  const title = 'Harbor crossings in reverse order';
+
+  async function add(passage: SavedPassage, ordinal: number, comment: string) {
+    await directory.getByRole('button', { name: passage.name }).click();
+    await directory.getByText(fixture.chapterTitle, { exact: true }).waitFor();
+    await directory.getByRole('button', { name: 'Add to report', exact: true }).click();
+    const entry = report.locator('[data-entry]').nth(ordinal - 1);
+    await entry.getByText(passage.name, { exact: true }).waitFor();
+    const include = entry.getByRole('checkbox');
+    await include.click();
+    await entry.getByRole('textbox').fill(comment);
+    return include;
+  }
+
+  // Reverse the save order. Both paragraphs contain the same quotation.
+  await add(stored[1]!, 1, included);
+  await report.getByRole('button', { name: 'Add more' }).click();
+  const second = await add(stored[0]!, 2, omitted);
+  await second.click();
+  await report.getByText(omitted, { exact: true }).waitFor();
+  await report.getByRole('button', { name: 'Preview report' }).click();
+  await report.getByRole('textbox', { name: 'Memo title' }).fill(title);
+  const lines = await report.locator('ol > li > p').allTextContents();
+  expect(lines.length).toBe(3);
+  expect(lines[0]!.startsWith('1. ') && lines[0]!.endsWith('Visible passage 26 / 40')).toBe(true);
+  expect(lines[1] === included).toBe(true);
+  expect(lines[2]!.startsWith('2. ') && lines[2]!.endsWith('Visible passage 12 / 40')).toBe(true);
+  await report.getByRole('button', { name: 'Save as private memo' }).click();
+  await report.getByRole('button', { name: 'Open in Notes' }).click();
+
+  const notes = stack.web + '/en/knowledge';
+  const sources = page.getByRole('button', { name: /^Open in Reader · / });
+  async function checkMemo() {
+    await page.waitForURL(notes);
+    await sources.nth(1).waitFor();
+    expect(await sources.count()).toBe(2);
+    for (const [index, position] of ['26 / 40', '12 / 40'].entries()) {
+      await sources
+        .nth(index)
+        .getByText(String(index + 1), { exact: true })
+        .waitFor();
+      await sources.nth(index).getByText(position, { exact: true }).waitFor();
+    }
+    const editor = page.locator('.ProseMirror');
+    await editor.getByText(title, { exact: true }).waitFor();
+    await editor.getByText(included, { exact: true }).waitFor();
+    expect(await editor.getByText(omitted).count()).toBe(0);
+  }
+
+  await checkMemo();
+  const entry = await page.evaluate(() => history.state.__TSR_key);
+  expect(entry).toBeTruthy();
+  await sources.first().click();
+  await page.waitForFunction((id) => document.activeElement?.getAttribute('data-block-id') === id, stored[1]!.blockId);
+  expect(page.url() === stack.web + chapterPath, 'Only the published chapter pins travel to Reader').toBe(true);
+  await page.getByRole('button', { name: 'Back to memos', exact: true }).click();
+  await checkMemo();
+  expect(await page.evaluate(() => history.state.__TSR_key)).toBe(entry);
+
+  // The Reader visit ended the direct return to the unsaved Library draft.
+  await page.goBack({ waitUntil: 'domcontentloaded' });
+  await page.waitForURL(library);
+  await directory.getByRole('button', { name: stored[1]!.name }).waitFor();
+  expect(await directory.getByRole('button', { name: /^Reading report/ }).count()).toBe(0);
+  await page.goForward({ waitUntil: 'domcontentloaded' });
+  await page.waitForURL(notes);
+  const timeline = page.getByRole('button', { name: title });
+  await timeline.waitFor();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await timeline.click();
+  await checkMemo();
+
+  const owner = { accountId: fixture.memberAccountId };
+  const memos = fixture.member.accounts(owner).knowledge.memos;
+  const list = await memos.get({ query: { limit: 2 } });
+  expect(list.status).toBe(200);
+  expect(list.data?.items.length).toBe(1);
+  const memoId = list.data!.items[0]!.memoId;
+  const saved = await memos({ memoId }).get({ query: {} });
+  expect(saved.status).toBe(200);
+  const content = saved.data!.body.doc.content!;
+  const expected = [title, ...lines];
+  expect(content.length).toBe(expected.length);
+  expect(content[0]!.type).toBe('heading');
+  expect(
+    content.every((node, i) => node.content?.length === 1 && node.content[0]!.text === expected[i]),
+    'Saved memo matches the reviewed references and included comment in order',
+  ).toBe(true);
+  const origin = await page.evaluate(
+    () => new URL(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ?? location.href).origin,
+  );
+  for (const index of [1, 3]) {
+    const link = content[index]!.content![0]!.marks?.[0];
+    expect(link?.type === 'link' && link.attrs?.href === origin + chapterPath).toBe(true);
+  }
+  const privateValues = [omitted, ...privateSources, ...stored.flatMap(({ name, blockId }) => [name, blockId])];
+  const body = JSON.stringify(saved.data!.body);
+  expect(
+    privateValues.some((value) => body.includes(value)),
+    'Private source data stayed out of the memo',
+  ).toBe(false);
+  const alice = fixture.author.accounts({ accountId: fixture.authorAccountId }).knowledge.memos;
+  const own = await alice.get({ query: { limit: 1 } });
+  expect(own.status).toBe(200);
+  expect(own.data?.items.length).toBe(0);
+  const crossAccount = await fixture.author.accounts(owner).knowledge.memos({ memoId }).get({ query: {} });
+  expect(crossAccount.status).toBe(404);
+}
+
 nativeTest(
   'signed-in Book reader reopens two account passages and a deliberately selected device quotation',
   240_000,
@@ -45,13 +171,17 @@ nativeTest(
       targetRevisionId: fixture.chapter.revisionId,
       targetSha256: fixture.chapter.sha256,
     };
-    const href = hostedBookHref(exact.catalogueId, 'en', {
-      view: 'chapter',
+    const chapter = {
+      view: 'chapter' as const,
       release: exact.publicationRevisionId,
       occurrence: exact.occurrenceId,
       bodyPost: exact.targetPostId,
       bodyRevision: exact.targetRevisionId,
       bodySha256: exact.targetSha256,
+    };
+    const href = hostedBookHref(exact.catalogueId, 'en', {
+      view: 'contents',
+      release: exact.publicationRevisionId,
       subject: fixture.subjectId,
     });
     const journey = await auth.signIn('bob', { returnTo: href });
@@ -59,6 +189,15 @@ nativeTest(
     page.setDefaultTimeout(24_000);
     await page.setViewportSize({ width: 960, height: 1000 });
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+    await page
+      .locator(`[data-occurrence="${exact.occurrenceId}"]`)
+      .getByRole('link', { name: `Read chapter · ${fixture.chapterTitle}`, exact: true })
+      .click();
+    await page.waitForURL((url) => url.searchParams.get('bodyRevision') === chapter.bodyRevision);
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+      ...chapter,
+      subject: fixture.subjectId,
+    });
     const article = page.locator('article.book-reading-display');
     const panel = page.locator('[data-slot="reading-position"]');
     const selectedBlock = await article
@@ -111,7 +250,7 @@ nativeTest(
     const summary = account.locator('summary').first();
     const name = account.getByRole('textbox', { name: 'Bookmark name' });
     const save = account.getByRole('button', { name: 'Save this passage' });
-    const stored: { name: string; blockId: string }[] = [];
+    const stored: SavedPassage[] = [];
 
     async function openAccount() {
       if (!(await tools.evaluate((element) => element.parentElement?.hasAttribute('open')))) await tools.click();
@@ -185,7 +324,8 @@ nativeTest(
     const owner = await stack.kernel(path, {}, 'bob');
     const other = await stack.kernel(path, {}, 'alice');
     expect(owner.status).toBe(200);
-    expect(await owner.json()).toMatchObject({
+    const bookmarks = (await owner.json()) as { state: string; rows: { id: string }[] };
+    expect(bookmarks).toMatchObject({
       state: 'ready',
       rows: expect.arrayContaining(
         stored.map(({ name: entryName, blockId }) =>
@@ -208,6 +348,10 @@ nativeTest(
       );
       expect(new URL(page.url()).searchParams.get('bodyRevision')).toBe(exact.targetRevisionId);
     }
+    await checkPassageReport(page, fixture, hostedBookHref(exact.catalogueId, 'en', chapter), stored, [
+      quotation,
+      ...bookmarks.rows.map(({ id }) => id),
+    ]);
   },
 );
 
