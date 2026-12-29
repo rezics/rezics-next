@@ -1842,17 +1842,54 @@ except (OSError,ValueError,KeyError,TypeError,AttributeError,IndexError): sys.ex
 `)} ${directory}`;
 }
 
-function releasedLeaseCheckScript(directory: string, host: string): string {
+function releasedLeaseCheckScript(directory: string, host: string, terminalExit?: number): string {
   return `python3 -c ${quote(leaseCustodyProgram + String.raw`
+root,host,terminal=Path(sys.argv[1]),sys.argv[2],sys.argv[3]
+def present(pid,start):
+    try: fields=lease_fields(pid)
+    except FileNotFoundError: return False
+    return fields[19]==start and fields[0] not in ['Z','X']
+
+reason='original lease identity unavailable'
 try:
-    record=lease_record(Path(sys.argv[1]))
-    if record['host']!=sys.argv[2]: raise ValueError('foreign lease host')
+    record=lease_record(root)
+    if record['host']!=host: raise ValueError()
     holder=record['holder']
-    try: fields=lease_fields(holder['pid'])
-    except FileNotFoundError: pass
-    else:
-        if fields[19]==holder['start'] and fields[0] not in ['Z','X']:
-            raise ValueError('original lease holder remains live')
+    pid=holder['pid']
+    # The server end of a lost SSH channel may still be holding the lease input open.
+    if terminal!='-' and present(pid,holder['start']):
+        reason='original terminal evidence unavailable'
+        native=lease_json(lease_record_path(root).with_name('physical-run-status.json'),8192)
+        status=lease_json(root/'exit-status',16)
+        if (type(native.get('schema')) is not int or type(native.get('exitCode')) is not int or
+                type(status) is not int or not 0<=status<=255 or str(status)!=terminal or
+                native!={'schema':1,'host':host,'run':root.name,'exitCode':status}): raise ValueError()
+        owner=lease_supervisor(root,host,False)
+        marker=owner['marker']
+        if (not re.fullmatch('[0-9]+',marker['started']) or present(marker['pid'],marker['started']) or
+                not lease_group_empty(owner)):
+            raise ValueError()
+        reason='original lease holder identity unavailable'
+        descriptor=os.pidfd_open(pid)
+        try:
+            # Bind the live interpreter to this run independently of the retained slot record.
+            with (Path('/proc')/str(pid)/'cmdline').open('rb') as source: args=source.read(131073)
+            argv=args.split(b'\0')
+            if (len(args)>131072 or len(argv)!=9 or argv[1]!=b'-c' or
+                    not argv[2].endswith(b'sys.exit(hold_lease())\n') or
+                    argv[3:5]!=[os.fsencode(root),os.fsencode(host)] or
+                    argv[5].split()!=[os.fsencode(slot['name']) for slot in record['slots']]):
+                raise ValueError()
+            if verified_lease(root)!=record: raise ValueError()
+            signal.pidfd_send_signal(descriptor,signal.SIGTERM)
+            poll=select.poll();poll.register(descriptor,select.POLLIN)
+            poll.poll(1000)
+        finally: os.close(descriptor)
+        if lease_record(root)!=record: raise ValueError()
+    # A stop request is never evidence of release.
+    reason='original lease holder remains live'
+    if present(pid,holder['start']): raise ValueError()
+    reason='original byte reservation remains unverified'
     for slot in record['slots']:
         memory=LEASE_ROOT/'slots'/(slot['name']+'.memory')
         try: info=memory.lstat()
@@ -1860,8 +1897,9 @@ try:
         if (info.st_dev,info.st_ino)==(slot['memoryDevice'],slot['memoryInode']):
             raise ValueError('original byte reservation remains')
 except (OSError,ValueError,KeyError,TypeError,AttributeError,IndexError):
+    lease_note(reason)
     sys.exit(1)
-`)} ${directory} ${quote(host)}`;
+`)} ${directory} ${quote(host)} ${quote(String(terminalExit ?? '-'))}`;
 }
 
 /** Replaces the existing holder in place; inherited flock open descriptions never move or close. */
@@ -2635,10 +2673,12 @@ function cleanupCommands(
   reason: 'lease-orphan' | 'stale-run' | 'controller-cleanup' = 'controller-cleanup',
   ownedHolder = false,
   unacknowledgedLeaseHost?: string,
+  terminalExit?: number,
 ): string {
   let reservationGuard = '';
   if (unacknowledgedLeaseHost !== undefined) {
-    reservationGuard = `${releasedLeaseCheckScript('"$run_directory"', unacknowledgedLeaseHost)} || { echo 'cleanup: original lease release remains unverified' >&2; exit 75; }`;
+    const check = releasedLeaseCheckScript('"$run_directory"', unacknowledgedLeaseHost, terminalExit);
+    reservationGuard = `${check} || { echo 'cleanup: original lease release remains unverified' >&2; exit 75; }`;
   } else if (!ownedHolder) {
     reservationGuard = `if ${leaseCustodyCheckScript('"$run_directory"')}; then echo 'cleanup: live reservation remains owned by its lease holder' >&2; exit 75; fi`;
   }
@@ -2672,9 +2712,9 @@ function cleanupCommands(
   if (removeDirectory) {
     return `set -eu
 ${stopOwnedCheckUnitShell()}
+[ "$run_directory" = ${quote(`${ROOT}/runs/`)}"$run_id" ] || exit 1
 ${reservationGuard}
 if [ -e "$run_directory/command-started" ] && [ ! -f "$run_directory/.remote-check-supervisor" ]; then echo 'cleanup: started run supervisor custody unavailable' >&2; exit 1; fi
-[ "$run_directory" = ${quote(`${ROOT}/runs/`)}"$run_id" ] || exit 1
 ${stopSupervisor('"$run_directory"', reason)} || exit 1
 stop_owned_check_unit "rezics-check-$run_id.scope" || exit $?
 command -v docker >/dev/null 2>&1 || { echo 'cleanup: Docker control is unavailable' >&2; exit 1; }
@@ -5898,11 +5938,16 @@ export function remoteLaunch(script: string): { command: string; stdin: Blob } {
   };
 }
 
-export function cleanupScript(id: string, directory: string, unacknowledgedLeaseHost?: string): string {
+export function cleanupScript(
+  id: string,
+  directory: string,
+  unacknowledgedLeaseHost?: string,
+  terminalExit?: number,
+): string {
   return `run_id=${quote(id)}
 run_slice=${runSlice(id)}
 run_directory=${quote(directory)}
-${cleanupCommands(true, 'controller-cleanup', false, unacknowledgedLeaseHost)}
+${cleanupCommands(true, 'controller-cleanup', false, unacknowledgedLeaseHost, terminalExit)}
 if [ -d ${quote(`${ROOT}/bases`)} ]; then
   ${retireExpiredBasesShell()} </dev/null >/dev/null 2>&1 || true
 fi`;
@@ -7236,6 +7281,8 @@ async function selectPlacement(
               : ordinaryCapacity >= requestedSlots,
         );
         if (viable.length > 0) {
+          const selectionSeconds = (performance.now() - waitStarted) / 1000;
+          console.error(`remote-check: upload target selection ${selectionSeconds.toFixed(3)} s`);
           const untried = viable.filter(({ host }) => !transportFailedHosts.has(host.name));
           const preferred = untried.length > 0 ? untried : viable;
           const immediatelyStartable = preferred.filter(({ freeSlots }) => freeSlots >= requestedSlots);
@@ -8720,7 +8767,11 @@ async function uploadRun(
   }
 }
 
-async function cleanupPreparedRun(prepared: PreparedRun, unacknowledgedLease = false): Promise<RemoteCleanupReceipt> {
+async function cleanupPreparedRun(
+  prepared: PreparedRun,
+  unacknowledgedLease = false,
+  terminalExit?: number,
+): Promise<RemoteCleanupReceipt> {
   let lastFailure: unknown;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
@@ -8729,7 +8780,12 @@ async function cleanupPreparedRun(prepared: PreparedRun, unacknowledgedLease = f
           sshExecutable(),
           ...sshOptions(prepared.host, prepared.connectionId),
           prepared.host.address,
-          cleanupScript(prepared.id, prepared.directory, unacknowledgedLease ? prepared.host.name : undefined),
+          cleanupScript(
+            prepared.id,
+            prepared.directory,
+            unacknowledgedLease ? prepared.host.name : undefined,
+            attempt === 0 ? terminalExit : undefined,
+          ),
         ],
         { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', env: process.env },
       );
@@ -8761,6 +8817,8 @@ async function cleanupPreparedRun(prepared: PreparedRun, unacknowledgedLease = f
         failures: [],
       };
     } catch (error) {
+      if (attempt === 0 && terminalExit !== undefined && error instanceof RemoteTransportError)
+        console.error(`remote-check: lease release observation for ${prepared.id} failed: ${error.message}`);
       lastFailure = error;
       if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 100 * (attempt + 1)));
     }
@@ -8827,11 +8885,16 @@ if [ -r "$file" ]; then printf '%s' ${quote(RUN_LIFETIME_FAILURE_MARKER)}; head 
   return null;
 }
 
+const RESOURCE_RECEIPT_TIMEOUT_MS = 1_000;
+const PREPARED_INPUTS_TIMEOUT_MS = 5_000;
+
 async function recoverResources(
   prepared: PreparedRun,
   workspace: string,
   code: number,
-): Promise<PhysicalResourceReceipt | null> {
+  retry?: { deadline: number; options: RemoteCheck; signal: AbortSignal },
+): Promise<PhysicalResourceReceipt | null | 'reaped-timeout'> {
+  const step = 'physical resource receipt';
   const reader = `import json,sys
 from pathlib import Path
 path=Path(${JSON.stringify(`${ROOT}/receipts/${prepared.id}/physical-resources.json`)})
@@ -8843,8 +8906,17 @@ assert value['supervisor']=={'pid':owner['pid'],'start':owner['started'],'group'
 print(json.dumps(value))`;
   const script = `# REMOTE_CHECK_PHYSICAL_RESOURCES\npython3 -c ${quote(reader)}`;
   try {
-    const result = await boundedSsh(prepared.host, prepared.connectionId, script, 'physical resource receipt', 1000);
+    if (retry) assertExecutionAllowed(retry.options, retry.signal);
+    const timeoutMs = retry
+      ? Math.min(4_000, Math.floor(retry.deadline - performance.now()))
+      : RESOURCE_RECEIPT_TIMEOUT_MS;
+    if (timeoutMs <= 0) return null;
+    const result = await boundedSsh(prepared.host, prepared.connectionId, script, step, timeoutMs);
     if (result.code !== 0 || !result.stdout.trim()) return null;
+    if (retry) {
+      assertExecutionAllowed(retry.options, retry.signal);
+      if (performance.now() >= retry.deadline) return null;
+    }
     const resources = JSON.parse(result.stdout);
     const receipt = parseRemotePhysicalRunReceipt({
       schema: 1,
@@ -8859,7 +8931,17 @@ print(json.dumps(value))`;
     mkdirSync(path, { recursive: true });
     writeFileSync(join(path, 'physical-resources.json'), JSON.stringify(resources) + '\n');
     return receipt.resources;
-  } catch {
+  } catch (error) {
+    // boundedSsh marks only an exit timeout with verified transport cleanup retryable.
+    if (
+      !retry &&
+      error instanceof RemoteTransportError &&
+      error.host === prepared.host.name &&
+      error.step === step &&
+      error.code === REMOTE_TRANSPORT_FAILURE &&
+      error.retryable
+    )
+      return 'reaped-timeout';
     return null;
   } // Sampling cannot change native exits, fallback, capacity or cleanup.
 }
@@ -8868,7 +8950,13 @@ async function recoverPreparedInputs(prepared: PreparedRun): Promise<RemotePrepa
   const file = `${ROOT}/receipts/${prepared.id}/prepared-inputs.json`;
   const script = `# REMOTE_CHECK_PREPARED_INPUTS\nfile=${quote(file)}; if [ -r "$file" ]; then head -c 4096 "$file"; else exit 4; fi`;
   try {
-    const result = await boundedSsh(prepared.host, prepared.connectionId, script, 'prepared input evidence', 5_000);
+    const result = await boundedSsh(
+      prepared.host,
+      prepared.connectionId,
+      script,
+      'prepared input evidence',
+      PREPARED_INPUTS_TIMEOUT_MS,
+    );
     if (result.code !== 0 || Buffer.byteLength(result.stdout) > 4096) return null;
     const value: unknown = JSON.parse(result.stdout);
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -9649,6 +9737,8 @@ async function runLeased(
           );
         }
       }
+      // Only the optional second read can spend unused time from the two ordinary reads.
+      const readDeadline = performance.now() + RESOURCE_RECEIPT_TIMEOUT_MS + PREPARED_INPUTS_TIMEOUT_MS;
       const resources = await recoverResources(prepared, options.workspace, code);
       const physical: RemotePhysicalRunReceipt = {
         schema: 1,
@@ -9656,12 +9746,31 @@ async function runLeased(
         run: id,
         exitCode: code,
         lifetimeFailure,
-        resources,
+        resources: resources === 'reaped-timeout' ? null : resources,
       };
       native = physical;
       preparedInputs = options.expectedSourceSha256 === undefined ? null : await recoverPreparedInputs(prepared);
       if (options.expectedSourceSha256 !== undefined && !preparedInputs) {
         primaryFailure ??= new Error('remote-check: prepared source/generated input evidence is unavailable');
+      } else if (
+        resources === 'reaped-timeout' &&
+        code === 0 &&
+        commandTerminal &&
+        transportChildReaped &&
+        leaseReleased &&
+        !stoppedWithRetainedLease &&
+        !leaseReleaseFailure &&
+        primaryFailure === undefined &&
+        options.expectedSourceSha256 !== undefined &&
+        prepared.expectedSourceSha256 === options.expectedSourceSha256 &&
+        preparedInputs?.sourceSha256 === options.expectedSourceSha256
+      ) {
+        const recovered = await recoverResources(prepared, options.workspace, code, {
+          deadline: readDeadline,
+          options,
+          signal,
+        });
+        if (recovered !== 'reaped-timeout') physical.resources = recovered;
       }
       try {
         await options.completed?.(physical);
@@ -9701,7 +9810,8 @@ async function runLeased(
   } catch (error) {
     primaryFailure ??= error;
   } finally {
-    if (signal.aborted || executionCancellation(options.cancellation)) {
+    const cancelled = signal.aborted || executionCancellation(options.cancellation);
+    if (cancelled) {
       try { await stopPreparedRun(prepared); }
       catch (error) { preserveRemoteRun = true; cleanupFailures.push('cancelled run stop remains unverified'); primaryFailure ??= error; }
     }
@@ -9727,7 +9837,21 @@ async function runLeased(
             failures: ['started remote run retained for stale-run cleanup after transport loss'],
           };
         } else {
-          cleanup = await cleanupPreparedRun(prepared, leaseReleaseFailure !== undefined);
+          const lost = leaseReleaseFailure?.error;
+          const terminalExit =
+            lost instanceof RemoteTransportError &&
+            lost.host === host.name &&
+            lost.step === 'slot lease cleanup' &&
+            lost.code === 255 &&
+            transportChildReaped &&
+            native?.host === host.name &&
+            native.run === id &&
+            native.exitCode === code &&
+            !cancelled &&
+            !signal.aborted
+              ? code
+              : undefined;
+          cleanup = await cleanupPreparedRun(prepared, leaseReleaseFailure !== undefined, terminalExit);
         }
       } catch (error) {
         const reason = error instanceof Error ? error.message.slice(0, 512) : 'remote cleanup could not be verified';
@@ -9736,11 +9860,16 @@ async function runLeased(
       }
     }
   }
-  if (leaseReleaseFailure && cleanup.status !== 'verified') {
+  if (leaseReleaseFailure) {
     const { error } = leaseReleaseFailure;
-    const reason = `slot lease release failed: ${error instanceof Error ? error.message.slice(0, 512) : 'unknown error'}`;
-    cleanup = { ...cleanup, failures: [...cleanup.failures, reason] };
-    primaryFailure ??= error;
+    const detail = error instanceof Error ? scrubSshDiagnostic(host, error.message).slice(0, 512) : 'unknown error';
+    const reason = `slot lease release failed: ${detail}`;
+    if (cleanup.status === 'verified') {
+      console.error(`remote-check: ${reason}; independently verified cleanup on ${host.name} run=${id}`);
+    } else {
+      cleanup = { ...cleanup, failures: [...cleanup.failures, reason] };
+      primaryFailure ??= error;
+    }
   }
   if (!transportChildReaped) {
     cleanupFailures.push('local SSH transport child terminality is unknown');
