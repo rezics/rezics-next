@@ -34,12 +34,18 @@ const OBJECT_FORMATS = ['sha1', 'sha256'] as const;
 // Leave room for the fixed metadata in the existing 4 KiB cache manifest limit, including SHA-256 repositories.
 const MAX_ADDITIONAL_SHALLOW_COMMITS = 48;
 export const CHECK_GIT_PACK_SHALLOW_COMMITS = 1;
+export const CHECK_GIT_PACK_BASE_PARENTS = 1;
 // Dozens of workers pack concurrently on a loaded host; two minutes was too short at load 70.
 const GIT_OPERATION_TIMEOUT_MS = 600_000;
 export const CHECK_GIT_FETCH_FAILED_BEFORE_PUBLICATION = 'check-git: preparation failed before publication';
 export const CHECK_GIT_RUN_IDENTITY_IN_USE_EXIT = 73;
 
 type ObjectFormat = (typeof OBJECT_FORMATS)[number];
+type PackHistory = {
+  additionalShallowCommits?: string[];
+  // The selected merge base is still the comparison identity, but is not itself a cut.
+  keepBaseParents?: true;
+};
 type Manifest = {
   format: typeof FORMAT;
   objectFormat: ObjectFormat;
@@ -47,7 +53,7 @@ type Manifest = {
   indexTree: string;
   dev: string | null;
   shallow: string;
-  pack: { file: typeof PACK_FILE; bytes: number; sha256: string; additionalShallowCommits?: string[] };
+  pack: PackHistory & { file: typeof PACK_FILE; bytes: number; sha256: string };
 };
 
 export type CheckGitPublication = Omit<Manifest, 'pack'> & { remote: { ref: string; commit: string } };
@@ -795,15 +801,53 @@ function alternateObjectPath(path: string): string {
   return /[:\\"]/.test(path) ? `"${path.replace(/[\\":]/g, '\\$&')}"` : path;
 }
 
-function shallowFile(shallow: string, additional: readonly string[] = []): string {
-  return `${[shallow, ...additional].join('\n')}\n`;
+function shallowFile(shallow: string, { additionalShallowCommits = [], keepBaseParents }: PackHistory = {}): string {
+  const roots = keepBaseParents ? additionalShallowCommits : [shallow, ...additionalShallowCommits];
+  return roots.join('\n') + '\n';
+}
+
+function candidateMarker(workspace: string, marker: string): boolean {
+  const script = join(workspace, 'scripts', 'check-git.ts');
+  return isRegularFile(script) && readFileSync(script, 'utf8').split('\n').includes(marker);
 }
 
 /** Remote restore uses the candidate's uploaded script, which can predate the driving tool. */
 export function candidateSupportsAdditionalShallowCommits(workspace: string): boolean {
-  const script = join(workspace, 'scripts', 'check-git.ts');
-  const marker = `export const CHECK_GIT_PACK_SHALLOW_COMMITS = ${CHECK_GIT_PACK_SHALLOW_COMMITS};`;
-  return isRegularFile(script) && readFileSync(script, 'utf8').split('\n').includes(marker);
+  return candidateMarker(workspace, `export const CHECK_GIT_PACK_SHALLOW_COMMITS = ${CHECK_GIT_PACK_SHALLOW_COMMITS};`);
+}
+
+// Each parent points back through the first commit that reached it from a real base.
+// Open only those links. A sibling outside the link must still stop the pack.
+function linkBaseParents(
+  rows: string,
+  original: Set<string>,
+  shallow: string,
+  adjusted: Set<string>,
+  forks: string[],
+): PackHistory | undefined {
+  const via = new Map<string, { child: string; parents: string[] }>();
+  for (const row of rows.split('\n')) {
+    const [child, ...parents] = row.split(' ');
+    for (const id of parents) if (!via.has(id)) via.set(id, { child: child!, parents });
+  }
+  const roots = new Set([...adjusted, ...original]);
+  const opened = new Set<string>();
+  for (let id of forks) {
+    while (!original.has(id)) {
+      const link = via.get(id);
+      if (!link) return;
+      if (opened.has(link.child)) break;
+      opened.add(link.child);
+      for (const parent of link.parents) roots.add(parent);
+      id = link.child;
+    }
+  }
+  for (const id of opened) roots.delete(id);
+  roots.delete(shallow);
+  if (!roots.size || roots.size > MAX_ADDITIONAL_SHALLOW_COMMITS) return;
+  const history: PackHistory = { additionalShallowCommits: [...roots].sort() };
+  if (opened.has(shallow)) history.keepBaseParents = true;
+  return history;
 }
 
 function boundPackHistory(
@@ -811,7 +855,7 @@ function boundPackHistory(
   bare: string,
   isolatedGit: Record<string, string>,
   { head, dev, shallow, objectFormat }: Omit<Manifest, 'pack' | 'format'>,
-): string[] | undefined {
+): PackHistory | undefined {
   if (dev === null) return;
   // Independent integrations can have several real merge bases. Every one
   // bounds shared history, even though Git selects just one for a diff.
@@ -833,14 +877,16 @@ function boundPackHistory(
     throw new Error('check-git: invalid history boundary');
 
   const path = join(bare, 'shallow');
-  writeFileSync(path, shallowFile(shallow, stops));
+  const apply = (history: PackHistory) => writeFileSync(path, shallowFile(shallow, history));
+  const initial = { additionalShallowCommits: stops };
+  apply(initial);
   const mergeBases = () => new Set(git(bare, ['merge-base', '--all', head, dev], isolatedGit).split('\n'));
   const unchanged = (current: Set<string>) =>
     current.size === original.size &&
     [...original].every((id) => current.has(id)) &&
     (original.size === 1 || git(bare, ['merge-base', head, dev], isolatedGit) === shallow);
   const bases = mergeBases();
-  if (unchanged(bases)) return stops;
+  if (unchanged(bases)) return initial;
 
   // Independent side branches can reach the same old fork on both sides of
   // the real base. Cutting the base makes that fork look like a second base.
@@ -860,9 +906,28 @@ function boundPackHistory(
       }
     }
     if (adjusted.size && adjusted.size <= MAX_ADDITIONAL_SHALLOW_COMMITS) {
-      const revised = [...adjusted].sort();
-      writeFileSync(path, shallowFile(shallow, revised));
-      if (unchanged(mergeBases())) return revised;
+      const revised = { additionalShallowCommits: [...adjusted].sort() };
+      apply(revised);
+      const current = mergeBases();
+      if (unchanged(current)) return revised;
+
+      // Both sides may need a merge whose other parent is still in the comparison.
+      // Keep those merges intact and let the real bases reach the older shared forks.
+      const forks = [...current].filter((id) => !original.has(id));
+      if (
+        forks.length &&
+        forks.every((id) => adjusted.has(id)) &&
+        candidateMarker(source, `export const CHECK_GIT_PACK_BASE_PARENTS = ${CHECK_GIT_PACK_BASE_PARENTS};`)
+      ) {
+        apply({ additionalShallowCommits: [...adjusted].filter((id) => !original.has(id)), keepBaseParents: true });
+        // Only probe nearby commits. A base can also lead into unrelated, much older history.
+        const rows = git(bare, ['rev-list', '--parents', '--max-count=48', ...original], isolatedGit);
+        const linked = linkBaseParents(rows, original, shallow, adjusted, forks);
+        if (linked) {
+          apply(linked);
+          if (unchanged(mergeBases())) return linked;
+        }
+      }
     }
   }
   writeFileSync(path, shallowFile(shallow));
@@ -872,7 +937,7 @@ function verifySnapshotRepository(
   repository: string,
   packPath: string,
   manifest: Omit<Manifest, 'pack'>,
-  additionalShallowCommits?: string[],
+  history?: PackHistory,
 ): void {
   mkdirSync(repository, { recursive: true });
   const template = join(repository, 'template');
@@ -886,7 +951,7 @@ function verifySnapshotRepository(
     `--template=${template}`,
     gitDirectory,
   ]);
-  writeFileSync(join(gitDirectory, 'shallow'), shallowFile(manifest.shallow, additionalShallowCommits), {
+  writeFileSync(join(gitDirectory, 'shallow'), shallowFile(manifest.shallow, history), {
     mode: 0o600,
     flag: 'wx',
   });
@@ -932,9 +997,10 @@ function reusableCacheRoot(source: string): string | undefined {
 
 function reusableSnapshotKey(
   { objectFormat, head, indexTree, dev }: Pick<Manifest, 'objectFormat' | 'head' | 'indexTree' | 'dev'>,
-  additionalShallowCommits?: string[],
+  history?: PackHistory,
 ) {
-  return `${objectFormat}-${head}-${indexTree}-${dev ?? 'unscoped'}${additionalShallowCommits ? '-bounded' : ''}`;
+  const suffix = history?.keepBaseParents ? '-linked' : history?.additionalShallowCommits ? '-bounded' : '';
+  return `${objectFormat}-${head}-${indexTree}-${dev ?? 'unscoped'}${suffix}`;
 }
 
 /** Release the immutable cache leaves of an already released and covered task worktree. */
@@ -963,10 +1029,7 @@ export function prepareCheckGitCacheForWorktreeRemoval(source: string): void {
     )
       throw new Error(`check-git: unexpected snapshot cache contents: ${path}`);
     const manifest = parseManifest(readFileSync(manifestPath, 'utf8'));
-    if (
-      key !== reusableSnapshotKey(manifest, manifest.pack.additionalShallowCommits) ||
-      packStat.size !== manifest.pack.bytes
-    )
+    if (key !== reusableSnapshotKey(manifest, manifest.pack) || packStat.size !== manifest.pack.bytes)
       throw new Error(`check-git: snapshot cache identity does not match its path: ${path}`);
     entries.push({ path, stat });
   }
@@ -986,7 +1049,7 @@ export function prepareCheckGitCacheForWorktreeRemoval(source: string): void {
 async function readReusableSnapshot(
   directory: string,
   identity: Pick<Manifest, 'objectFormat' | 'head' | 'indexTree' | 'dev' | 'shallow'>,
-  additionalShallowCommits?: string[],
+  history?: PackHistory,
 ): Promise<{ manifestPath: string; packPath: string }> {
   const manifestPath = join(directory, MANIFEST_FILE);
   const packPath = join(directory, PACK_FILE);
@@ -1005,7 +1068,9 @@ async function readReusableSnapshot(
     manifest.indexTree !== identity.indexTree ||
     manifest.dev !== identity.dev ||
     manifest.shallow !== identity.shallow ||
-    (manifest.pack.additionalShallowCommits ?? []).join('\n') !== (additionalShallowCommits ?? []).join('\n') ||
+    manifest.pack.keepBaseParents !== history?.keepBaseParents ||
+    (manifest.pack.additionalShallowCommits ?? []).join('\n') !==
+      (history?.additionalShallowCommits ?? []).join('\n') ||
     statSync(packPath).size !== manifest.pack.bytes ||
     (await sha256File(packPath)) !== manifest.pack.sha256
   ) {
@@ -1020,12 +1085,12 @@ async function publishReusableSnapshot(
   manifestPath: string,
   packPath: string,
   identity: Pick<Manifest, 'objectFormat' | 'head' | 'indexTree' | 'dev' | 'shallow'>,
-  additionalShallowCommits?: string[],
+  history?: PackHistory,
 ): Promise<void> {
   mkdirSync(cacheRoot, { recursive: true, mode: 0o700 });
   if (!isDirectory(cacheRoot)) throw new Error('check-git: native Git snapshot cache directory is unsafe');
   if (existsSync(cacheDirectory)) {
-    await readReusableSnapshot(cacheDirectory, identity, additionalShallowCommits);
+    await readReusableSnapshot(cacheDirectory, identity, history);
     return;
   }
   const pending = mkdtempSync(join(cacheRoot, `.pending-${identity.head.slice(0, 12)}-`));
@@ -1043,7 +1108,7 @@ async function publishReusableSnapshot(
       pendingExists = false;
     } catch (error) {
       if (!existsSync(cacheDirectory)) throw error;
-      await readReusableSnapshot(cacheDirectory, identity, additionalShallowCommits);
+      await readReusableSnapshot(cacheDirectory, identity, history);
     }
   } finally {
     if (pendingExists) {
@@ -1051,7 +1116,7 @@ async function publishReusableSnapshot(
       rmSync(pending, { recursive: true, force: true });
     }
   }
-  await readReusableSnapshot(cacheDirectory, identity, additionalShallowCommits);
+  await readReusableSnapshot(cacheDirectory, identity, history);
 }
 
 /** Stages the source HEAD and staged index tree into an independent, self-contained native Git pack. */
@@ -1220,16 +1285,14 @@ export async function stageCheckGit(
         if (intentRecorded) void releaseCheckGit(source, recordPath);
       }
     }
-    const additionalShallowCommits = allowAdditionalShallowCommits
-      ? boundPackHistory(source, bare, isolatedGit, identity)
-      : undefined;
+    const history = allowAdditionalShallowCommits ? boundPackHistory(source, bare, isolatedGit, identity) : undefined;
     const cacheRoot = reuseCache ? reusableCacheRoot(source) : undefined;
     if (cacheRoot !== undefined) {
       mkdirSync(cacheRoot, { recursive: true, mode: 0o700 });
       if (!isDirectory(cacheRoot)) throw new Error('check-git: native Git snapshot cache directory is unsafe');
-      const cacheDirectory = join(cacheRoot, reusableSnapshotKey(identity, additionalShallowCommits));
+      const cacheDirectory = join(cacheRoot, reusableSnapshotKey(identity, history));
       if (existsSync(cacheDirectory)) {
-        const cached = await readReusableSnapshot(cacheDirectory, identity, additionalShallowCommits);
+        const cached = await readReusableSnapshot(cacheDirectory, identity, history);
         copyFileSync(cached.manifestPath, manifestPath);
         copyFileSync(cached.packPath, packPath);
         return manifestPath;
@@ -1270,7 +1333,7 @@ export async function stageCheckGit(
       shallow,
     };
     const validation = join(build, 'validation');
-    verifySnapshotRepository(validation, packPath, manifestWithoutPack, additionalShallowCommits);
+    verifySnapshotRepository(validation, packPath, manifestWithoutPack, history);
     const packBytes = statSync(packPath).size;
     if (!Number.isSafeInteger(packBytes) || packBytes < 1) throw new Error('check-git: native Git pack is empty');
     const manifest: Manifest = {
@@ -1279,18 +1342,18 @@ export async function stageCheckGit(
         file: PACK_FILE,
         bytes: packBytes,
         sha256: await sha256File(packPath),
-        ...(additionalShallowCommits ? { additionalShallowCommits } : {}),
+        ...history,
       },
     };
     writeFileSync(manifestPath, `${JSON.stringify(manifest)}\n`, { mode: 0o600, flag: 'wx' });
     if (cacheRoot !== undefined) {
       await publishReusableSnapshot(
         cacheRoot,
-        join(cacheRoot, reusableSnapshotKey(identity, additionalShallowCommits)),
+        join(cacheRoot, reusableSnapshotKey(identity, history)),
         manifestPath,
         packPath,
         identity,
-        additionalShallowCommits,
+        history,
       );
     }
     return manifestPath;
@@ -1323,6 +1386,8 @@ function parseManifest(contents: string): Manifest {
     !validObjectId(candidate.shallow, candidate.objectFormat as ObjectFormat) ||
     (candidate.dev === null && candidate.shallow !== candidate.head) ||
     !candidate.pack ||
+    (candidate.pack.keepBaseParents !== undefined &&
+      (candidate.pack.keepBaseParents !== true || additional === undefined)) ||
     candidate.pack.file !== PACK_FILE ||
     !Number.isSafeInteger(candidate.pack.bytes) ||
     candidate.pack.bytes < 1 ||
@@ -1375,7 +1440,7 @@ export async function restoreCheckGit(manifestPath: string, checkout: string): P
       `--template=${template}`,
       metadata,
     ]);
-    writeFileSync(join(metadata, 'shallow'), shallowFile(manifest.shallow, manifest.pack.additionalShallowCommits), {
+    writeFileSync(join(metadata, 'shallow'), shallowFile(manifest.shallow, manifest.pack), {
       mode: 0o600,
       flag: 'wx',
     });
@@ -1429,7 +1494,7 @@ export async function restoreCheckGit(manifestPath: string, checkout: string): P
     if (cacheRoot !== undefined) {
       await publishReusableSnapshot(
         cacheRoot,
-        join(cacheRoot, reusableSnapshotKey(manifest, manifest.pack.additionalShallowCommits)),
+        join(cacheRoot, reusableSnapshotKey(manifest, manifest.pack)),
         manifestFile,
         packPath,
         {
@@ -1439,7 +1504,7 @@ export async function restoreCheckGit(manifestPath: string, checkout: string): P
           dev: manifest.dev,
           shallow: manifest.shallow,
         },
-        manifest.pack.additionalShallowCommits,
+        manifest.pack,
       );
     }
   } catch (error) {
