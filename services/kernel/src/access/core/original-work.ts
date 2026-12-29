@@ -131,6 +131,8 @@ export const HISTORY_SELECTED_LOCAL_CONTROL = Object.freeze({
   localArtifactProgress: originalControlWork(2, 2, 2, 256),
   // One personal role, optional exact proof and one slot including both FK checks.
   resourceHistoryHandoff: originalControlWork(8, 8, 3, 4096, 8),
+  // Two locked roles, identity exclusion, five source points and at most 128 flat jsonb pairs.
+  progressRecordSelection: originalControlWork(136, 8, 2, 24576, 8),
   linkHistoryHandoff: originalControlWork(3, 3, 1, 256, 2),
   linkHistoryProgressCheck: originalControlWork(2, 2, 1, 128, 1),
   unavailableHome: originalControlWork(2, 2, 2, 0),

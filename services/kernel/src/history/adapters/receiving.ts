@@ -1,5 +1,5 @@
 import { memoizedValue } from '../../memoized.ts';
-import { IDENTITY_HISTORY_ACCOUNTS_LOCAL_WORK } from './agent-identity-inventory-work.ts';
+import { accountHistoryWork, IDENTITY_HISTORY_ACCOUNTS_LOCAL_WORK } from './agent-identity-inventory-work.ts';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import {
@@ -16,6 +16,12 @@ import { withConnection } from '../../database/pool.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
 import { LINKS_CHANGED } from '../../semantic/events.ts';
 import { agentIdentityCopyRetentionGap } from './agent-identity-source.ts';
+import {
+  checkProgressRecord,
+  isProgressRecord,
+  PROGRESS_ORIGINAL_UNAVAILABLE,
+  selectedProgressRecord,
+} from './library-progress-record.ts';
 import { semanticLinkReceivingGap } from './semantic-link-consumer.ts';
 import { lockNativeFamilyCoverage, type NativeFamilyCoverage } from './family-coverage-state.ts';
 import zoneSource from './zone-consumers.sql';
@@ -371,6 +377,8 @@ export async function recordHistoryReceivingProof(
   pool?: Pool,
   context?: HistoryReceivingContext,
 ): Promise<string | null> {
+  if (isProgressRecord(locator) && !selectedProgressRecord(tx, barrier, Buffer.from(encodeLocator(locator))))
+    return PROGRESS_ORIGINAL_UNAVAILABLE;
   const remoteLibraryBulkReceipt =
     locator.artifactType === 'command-receipt/v1' &&
     locator.commandKindId === LIBRARY_BULK_TARGET_COMMAND_KIND_ID &&
@@ -726,7 +734,9 @@ async function nativeReceipt(
   if (
     !proof ||
     !Buffer.from(proof.role_digest).equals(digest) ||
-    !(await historyPhysicalProof(tx, artifact.partition, artifact.locator))
+    !(isProgressRecord(artifact.locator)
+      ? await checkProgressRecord(tx, artifact, barrier, { epoch: native.epoch, roleDigest: digest, association: own })
+      : await historyPhysicalProof(tx, artifact.partition, artifact.locator))
   )
     return null;
   return {
@@ -737,6 +747,11 @@ async function nativeReceipt(
     roleDigest: digest,
     epoch: native.epoch,
   };
+}
+
+// Reserve the full header and current-proof join even where it replaces a physical-only read.
+function progressRecordReplayWork() {
+  return accountHistoryWork(5, 5, 1, 1024, 5);
 }
 
 export async function readHistoryReceivingReceipt(
@@ -770,6 +785,7 @@ export async function readHistoryReceivingReceipt(
             AGENT_IDENTITY_HISTORY_ABSENCE_COST,
           )
         : nativeWork(76, 75, 8, 24448),
+      ...(isProgressRecord(fixedArtifact.locator) ? [progressRecordReplayWork()] : []),
     ),
     context,
   );
@@ -833,6 +849,10 @@ export async function verifyHistoryReceivingReceipt(
       ),
       { deadline },
     );
+  } else if (isProgressRecord(artifact.locator)) {
+    const { pool, deadline } = currentCommandResources(tx);
+    const { reserveIdentityHistoryWork } = await import('./agent-identity-inventory-work.ts');
+    await reserveIdentityHistoryWork(pool, progressRecordReplayWork(), context ?? { deadline });
   }
   const { pool } = currentCommandResources(tx);
   const current = await nativeReceipt(tx, barrier, artifact, pool, context);
