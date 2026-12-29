@@ -1369,7 +1369,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
       '/v1/realms/:realmId/preview',
       {
         params: realmParams,
-        response: { 200: strict(RealmPreviewSchema), ...readFailures() },
+        response: { 200: strict(RealmPreviewSchema()), ...readFailures() },
         detail: {
           operationId: 'realm.preview',
           summary: 'Read just the public introduction of a listed or unlisted Realm by ID',
@@ -1392,7 +1392,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
       '/v1/realmAddresses/:address/preview',
       {
         params: addressParams,
-        response: { 200: strict(RealmPreviewSchema), ...readFailures() },
+        response: { 200: strict(RealmPreviewSchema()), ...readFailures() },
         detail: {
           operationId: 'realm_address.preview',
           summary: 'Read just the public introduction of a listed or unlisted Realm by address',

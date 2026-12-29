@@ -40,7 +40,7 @@ export function admissionRoutes(
       '/v1/realms/:realmId/admissions/me',
       {
         params,
-        response: { 200: strict(ownAdmissionSchema), ...readFailures(), 403: problemSchema('forbidden') },
+        response: { 200: strict(ownAdmissionSchema()), ...readFailures(), 403: problemSchema('forbidden') },
         detail: {
           operationId: 'realm.own_admission',
           summary: 'Check your request, invitation and membership',
@@ -104,7 +104,7 @@ export function admissionRoutes(
         params,
         query: queueQuery,
         response: {
-          200: strict(admissionPageSchema),
+          200: strict(admissionPageSchema()),
           ...readFailures(),
           400: problemSchema('invalid_request', 'invalid_cursor'),
           403: problemSchema('forbidden'),

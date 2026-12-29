@@ -32,3 +32,4 @@ export type RealmDiscoverySectionProps = Readonly<{
 }>;
 
 export { RealmDiscoverySection } from './RealmDiscoverySection';
+export { RealmListingStatus } from './listing-status';

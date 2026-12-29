@@ -18,7 +18,7 @@ function realmSummary() {
   return memoizedValue(realmSummary, () =>
     t.Object(
       {
-        presentation: t.Optional(RealmEntryPresentationSchema),
+        presentation: t.Optional(RealmEntryPresentationSchema()),
         id,
         title: t.String({ minLength: 1 }),
         address: t.Union([t.String({ minLength: 1, maxLength: 64 }), t.Null()]),

@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import { RealmVisibilitySchema, RealmJoinPolicySchema } from './realm-policy.ts';
@@ -18,22 +19,26 @@ export const RealmEntryAvatarSchema = t.Union([
   ),
   t.Object({ state: t.Union([t.Literal('none'), t.Literal('withheld'), t.Literal('unavailable')]) }, closed),
 ]);
-export const RealmEntryPresentationSchema = t.Object(
-  {
-    identity: t.Object(
+export function RealmEntryPresentationSchema() {
+  return memoizedValue(RealmEntryPresentationSchema, () =>
+    t.Object(
       {
-        kind: t.Literal('realm'),
-        id,
-        name: t.String({ minLength: 1, maxLength: 1024 }),
+        identity: t.Object(
+          {
+            kind: t.Literal('realm'),
+            id,
+            name: t.String({ minLength: 1, maxLength: 1024 }),
+          },
+          closed,
+        ),
+        visibility: RealmVisibilitySchema,
+        joinPolicy: RealmJoinPolicySchema,
+        avatar: RealmEntryAvatarSchema,
       },
       closed,
     ),
-    visibility: RealmVisibilitySchema,
-    joinPolicy: RealmJoinPolicySchema,
-    avatar: RealmEntryAvatarSchema,
-  },
-  closed,
-);
+  );
+}
 const advice = t.Union([t.Literal('allowed'), t.Literal('disabled'), t.Literal('unavailable'), t.Literal('sign-in')]);
 export const RealmEntryFollowSchema = t.Union([
   t.Object({ state: t.Literal('current'), following: t.Boolean(), action: advice }, closed),
@@ -63,7 +68,7 @@ export const RealmEntryPageSchema = t.Object(
   },
   closed,
 );
-export type RealmEntryPresentation = Static<typeof RealmEntryPresentationSchema>;
+export type RealmEntryPresentation = Static<ReturnType<typeof RealmEntryPresentationSchema>>;
 export type RealmEntryFollow = Static<typeof RealmEntryFollowSchema>;
 export type RealmEntryRow = Static<typeof RealmEntryRowSchema>;
 export type RealmEntryPage = Static<typeof RealmEntryPageSchema>;

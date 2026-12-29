@@ -1,5 +1,6 @@
 import * as v from 'valibot';
-import { realmPolicyFields } from '../../community/realm-policy';
+import { realmListingFields } from '../../community/realm-discovery/source';
+
 const id = v.pipe(v.string(), v.uuid());
 const advice = v.picklist(['allowed', 'disabled', 'unavailable', 'sign-in']);
 export const realmEntryPresentation = v.strictObject({
@@ -8,8 +9,7 @@ export const realmEntryPresentation = v.strictObject({
     id,
     name: v.pipe(v.string(), v.minLength(1), v.maxLength(1024)),
   }),
-  visibility: realmPolicyFields.visibility,
-  joinPolicy: realmPolicyFields.joinPolicy,
+  ...realmListingFields,
   avatar: v.variant('state', [
     v.strictObject({
       state: v.literal('available'),
