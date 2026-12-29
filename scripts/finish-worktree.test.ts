@@ -176,10 +176,13 @@ test('a moved story identifies the still-cited path at publication without chang
   mkdirSync(join(f.work, 'services/kernel/db/access/migrations'), { recursive: true });
   mkdirSync(join(f.work, 'services/platform/db'), { recursive: true });
   f.commit(f.work, 'services/platform/db/shared.txt', shared);
+  const previous = 'services/kernel/db/access/migrations/20261025140000_local.sql';
+  writeFileSync(join(f.work, previous), '-- migrate:up\nselect 3;');
   writeFileSync(join(f.work, mainDump), '-- access schema');
-  git(f.work, 'add', mainDump);
+  git(f.work, 'add', mainDump, previous);
   f.commit(f.work, sql, '-- migrate:up\nselect 1;');
   git(f.work, 'push', 'origin', 'HEAD:dev');
+  git(f.work, 'mv', previous, previous.replace('20261025140000', '20261025120000'));
   f.commit(f.work, edited, shelf(2));
   f.commit(f.work, input, "export type Label = string; export const title = 'New books';");
   git(f.work, 'rm', mainDump);
@@ -214,6 +217,8 @@ test('a moved story identifies the still-cited path at publication without chang
   expect(result.message).toContain(
     `Review Main, Platform migration inputs at ${tip}. 1 edited in place (20261025100000).`,
   );
+  expect(result.message).toContain('same SQL under a new version (20261025140000 → 20261025120000)');
+  expect(result.message).toContain('earlier pre-release histories in Main, Platform, use separate empty databases');
   expect(result.message).toContain(
     'before reusing data. Recheck Auth and Main schema.sql changes against captured dumps.',
   );
