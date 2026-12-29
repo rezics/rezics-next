@@ -7,9 +7,10 @@ workflow. The Web workspace and a trusted host use the same [project checks](pro
 ## Video passages
 
 A citation row can include `video`, a [video reference](../../../../../../packages/document/README.md#video-references)
-whose `subjectId` equals the row ID and whose `timelineId` is required. Omit it to follow the work.
-The row retains its free-text `location`. Project admission, merging and ordering distinguish the
-timeline, optional package and millisecond interval alongside that location. The public reader checks
+whose `subjectId` equals the row ID. Set a `sourceId` for a fixed publication or watch statement,
+a `timelineId` for a cut, or both. Times and an exact package require a timeline.
+Omit `video` to follow the work. Project admission, merging and ordering distinguish source,
+timeline, package and millisecond interval alongside the free-text `location`. The public reader checks
 each distinct work once. An unavailable work or a change to an ineligible type requires review.
 Exports do not fetch delivery metadata. The player checks the selected cut at the destination.
 
@@ -40,7 +41,7 @@ if (result.state === 'ready') {
 A `CiteSelection` contains `numbered` and 1–12 ordered `citations`. Each row has
 an `id`, observed `revision` and `location`. Repeat the same ordered `authors` on
 every row for that book. Preserve `review` flags and previous `source` values
-when passing the selection back. An ID and location pair can appear only once.
+when passing the selection back. A work, location and video reference can appear together only once.
 
 Optional `chapters` gives the order of actual citations. With three saved
 passages, this example cites passage 3 first, repeats passage 1 and leaves

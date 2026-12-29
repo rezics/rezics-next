@@ -1,15 +1,17 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { videoTime } from '@rezics/document/snapshot';
+import { videoTime, type VideoReference } from '@rezics/document/snapshot';
 import type { VideoResolution, VideoTarget } from '@rezics/definitions/video';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
+import { browserSessionOwner } from '../reader/lifetime/index';
 import { videoClient } from './client';
 import { externalPassages, passageReference, selectedPassage, type Passage } from './passage';
 import { watchDestinations } from './resolve';
+import { passageTiming, timingTarget } from './passage-timing';
 
 type Fields = {
   subjectId: string;
@@ -111,12 +113,92 @@ function Cuts({ subjectId, use, change, value }: Fields) {
   );
 }
 
+function CheckTiming({
+  reference,
+  value,
+  use,
+  change,
+}: {
+  reference: VideoReference;
+  value: Passage;
+  use: Fields['use'];
+  change: (value: Passage) => void;
+}) {
+  const [status, show] = useState<'pending' | 'failed' | 'unavailable' | 'whole' | { cursor: string }>();
+  const request = useRef<AbortController | null>(null);
+  const current = useRef(change);
+  useLayoutEffect(() => {
+    current.current = change;
+  });
+  useLayoutEffect(() => () => request.current?.abort(), []);
+  async function check() {
+    request.current?.abort();
+    const owner = browserSessionOwner.getSnapshot();
+    const controller = new AbortController();
+    request.current = controller;
+    const page = typeof status === 'object' ? status : {};
+    show('pending');
+    try {
+      const delivery = await videoClient.resolve(
+        { reference, use, context: PAGE_GLOBAL_CONTEXT, ...page },
+        { signal: controller.signal },
+      );
+      if (controller.signal.aborted) return;
+      if (owner !== browserSessionOwner.getSnapshot()) return show('failed');
+      const result = passageTiming(reference, value, delivery);
+      if (typeof result === 'string' || 'cursor' in result) show(result);
+      else current.current(result);
+    } catch {
+      if (!controller.signal.aborted) show('failed');
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {status !== 'whole' && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ui-control-sm h-auto max-w-full whitespace-normal"
+          aria-busy={status === 'pending'}
+          disabled={status === 'pending'}
+          onClick={() => void check()}
+        >
+          {status === 'pending'
+            ? m.candidate_loading()
+            : typeof status === 'object'
+              ? m.document_video_more()
+              : m.document_video_check_time()}
+        </Button>
+      )}
+      <span role="status" className="text-muted-foreground empty:hidden">
+        {status === 'whole'
+          ? m.document_video_whole_cut_only()
+          : status === 'unavailable'
+            ? m.video_player_cut_missing()
+            : status === 'failed'
+              ? m.document_video_read_failed()
+              : typeof status === 'object'
+                ? m.video_player_no_match()
+                : null}
+      </span>
+    </div>
+  );
+}
+
 export function PassageFields({ subjectId, use, value, change }: Fields) {
   const [choosing, choose] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const error = useId();
   const valid = !!passageReference(subjectId, value);
   const wholeOnly = !!value && (!value.timelineId || value.externalTiming === 'whole');
+  const target = value && timingTarget(subjectId, value);
+  const start = useRef<HTMLInputElement>(null);
+  const editing = useRef(false);
+  useLayoutEffect(() => {
+    if (editing.current && document.activeElement === document.body) start.current?.focus();
+    editing.current = false;
+  }, [value]);
   function select(next?: Passage) {
     change(next);
     choose(false);
@@ -181,13 +263,47 @@ export function PassageFields({ subjectId, use, value, change }: Fields) {
       </div>
       {choosing && <Cuts subjectId={subjectId} use={use} value={value} change={select} />}
       {wholeOnly && <p className="text-muted-foreground">{m.document_video_whole_cut_only()}</p>}
-      {value && !wholeOnly && (
+      {value && target && (
+        <>
+          {value.start && (
+            <div className="flex flex-wrap items-center gap-2">
+              <bdi dir="ltr" className="tabular-nums">
+                {value.start}
+                {value.end && '–' + value.end}
+              </bdi>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="ui-control-sm"
+                onClick={() => select({ ...value, start: '', end: '' })}
+              >
+                {m.document_video_remove_time()}
+              </Button>
+            </div>
+          )}
+          {!choosing && (
+            <CheckTiming
+              key={JSON.stringify([target, use, value.start, value.end])}
+              reference={target}
+              value={value}
+              use={use}
+              change={(next) => {
+                editing.current = true;
+                change(next);
+              }}
+            />
+          )}
+        </>
+      )}
+      {value && !wholeOnly && !target && (
         <>
           <div className={value.start.length > 13 || value.end.length > 13 ? 'grid gap-2' : 'grid grid-cols-2 gap-2'}>
             {(['start', 'end'] as const).map((key) => (
               <label key={key} className="grid min-w-0 gap-1 font-medium">
                 {key === 'start' ? m.document_video_start() : m.document_video_end()}
                 <Input
+                  ref={key === 'start' ? start : undefined}
                   dir="ltr"
                   autoComplete="off"
                   maxLength={20}
@@ -208,19 +324,19 @@ export function PassageFields({ subjectId, use, value, change }: Fields) {
           {value.externalTiming === 'approximate' && (value.start || value.end) && (
             <p className="text-muted-foreground">{m.document_video_provider_time()}</p>
           )}
-          {value.packageRevisionId && (
-            <label className="ui-touch-target flex items-center gap-2">
-              <NativeCheckbox
-                checked={value.exact}
-                onChange={(event) => change({ ...value, exact: event.currentTarget.checked })}
-              />
-              <span>
-                {m.document_video_package()} ·{' '}
-                <bdi className="font-mono text-xs">{shortenIdentifier(value.packageRevisionId)}</bdi>
-              </span>
-            </label>
-          )}
         </>
+      )}
+      {value?.packageRevisionId && (
+        <label className="ui-touch-target flex items-center gap-2">
+          <NativeCheckbox
+            checked={value.exact}
+            onChange={(event) => change({ ...value, exact: event.currentTarget.checked })}
+          />
+          <span>
+            {m.document_video_package()} ·{' '}
+            <bdi className="font-mono text-xs">{shortenIdentifier(value.packageRevisionId)}</bdi>
+          </span>
+        </label>
       )}
     </div>
   );

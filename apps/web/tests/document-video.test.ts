@@ -3,6 +3,7 @@ import { openProject, projectFile } from '../src/features/catalogue/cite/project
 import { inlineMarkers } from '../src/features/catalogue/cite/render';
 import { readVideoLink, videoHref } from '../src/video/links';
 import { externalPassages, passageReference, savedPassage } from '../src/video/passage';
+import { passageTiming, timingTarget } from '../src/video/passage-timing';
 import { pastedVideoLink, videoLinkChoice } from '../src/video/pasted-link';
 
 test('video authoring drops transient cut metadata and requires a valid half-open interval', () => {
@@ -112,4 +113,55 @@ test('an external source without a verified cut survives paste and project reope
   expect(opened.citations).toEqual(rows);
   const markers = inlineMarkers(opened.citations);
   expect(markers[0]!.text).not.toBe(markers[1]!.text);
+});
+
+test('a reopened link-only pin cannot borrow a seekable destination on the same cut', () => {
+  const subjectId = '0193b000-0000-7000-8000-000000000102';
+  const timelineId = '0193b000-0000-7000-8000-000000000103';
+  const sourceId = '0193b000-0000-7000-8000-000000000104';
+  const pin = { subjectId, sourceId, timelineId };
+  const edit = savedPassage(pin)!;
+  const watch = [
+    { statementId: sourceId, timelineId, url: 'https://archive.example.org/recording' },
+    { statementId: '0193b000-0000-7000-8000-000000000105', timelineId, url: 'https://youtu.be/M7lc1UVf-VE' },
+  ];
+  const page = { blocked: false, nextCursor: null, sources: [], watch };
+  expect(passageTiming(timingTarget(subjectId, edit)!, edit, page)).toBe('whole');
+  expect(passageTiming(pin, edit, { ...page, watch: watch.slice(1) })).toBe('unavailable');
+  expect(passageReference(subjectId, edit)).toEqual(pin);
+  const cut = savedPassage({ subjectId, timelineId })!;
+  expect(passageTiming(timingTarget(subjectId, cut)!, cut, page)).toEqual({ ...cut, externalTiming: 'approximate' });
+  const released = { ...cut, packageRevisionId: sourceId };
+  expect(passageTiming(timingTarget(subjectId, released)!, released, page)).toEqual({
+    ...cut,
+    externalTiming: 'approximate',
+  });
+});
+
+test('checking a saved encode for editing keeps draft times local and restores the hosted duration', () => {
+  const subjectId = '0193b000-0000-7000-8000-000000000102';
+  const timelineId = '0193b000-0000-7000-8000-000000000103';
+  const sourceId = '0193b000-0000-7000-8000-000000000104';
+  const packageRevisionId = '0193b000-0000-7000-8000-000000000105';
+  const pin = { subjectId, timelineId, sourceId, packageRevisionId };
+  const reference = { ...pin, startMs: 42000, endMs: 49000 };
+  const edit = savedPassage(reference)!;
+  const target = timingTarget(subjectId, edit)!;
+  expect(target).toEqual(pin);
+  const source = {
+    subjectId,
+    timelineId,
+    publicationId: sourceId,
+    packageRevisionId,
+    revision: 1,
+    durationMs: 49000,
+    featured: false,
+    tracks: [],
+    label: 'Festival cut',
+  };
+  const page = { blocked: false, nextCursor: null, sources: [source], watch: [] };
+  expect(passageTiming(target, edit, page)).toEqual({ ...edit, durationMs: 49000 });
+  expect(passageTiming(target, edit, { ...page, blocked: true })).toBe('unavailable');
+  expect(passageTiming(target, edit, { ...page, sources: [{ ...source, durationMs: 48000 }] })).toBe('unavailable');
+  expect(passageReference(subjectId, edit)).toEqual(reference);
 });
