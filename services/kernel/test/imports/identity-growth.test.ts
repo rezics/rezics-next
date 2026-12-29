@@ -11,8 +11,8 @@ test('fixed public bulk grant changes and reduced-scope native Auth/Access remai
   try {
     const f = await driver.open({ clock: () => new Date() });
     const native = identitySupport(f);
-    // Stay beyond the planner's small-table crossover at the first scale. All
-    // baseline accounts, keys, openings, sessions and receipts are native effects.
+    // Fixed, set-based history keeps the first scale beyond the planner's small-table
+    // crossover. Each growth batch adds real registrations, key effects, grants and issuance.
     await native.seedBaseline(256);
     const authSamplesByScale = new Map<number, GrowthSample>();
     const bounds = { statements: 'constant', rows: 'constant', blocks: 'logarithmic' } as const;
@@ -24,8 +24,7 @@ test('fixed public bulk grant changes and reduced-scope native Auth/Access remai
       bounds,
       repetitions: 1,
       grow: async (_db, scale, previous) => {
-        for (let i = previous; i < scale; i++) await native.grow(256 + i);
-        await native.host.workflows.close();
+        await native.grow(256 + previous, 256 + scale);
         for (const table of [
           'access.account',
           'access.resource_grant',
