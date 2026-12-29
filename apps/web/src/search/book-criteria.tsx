@@ -396,6 +396,7 @@ export function BookTagCriteria({
 export function BookCriteria({
   counts,
   lengths,
+  choices,
   tags,
   ranges,
   drafts,
@@ -404,6 +405,7 @@ export function BookCriteria({
   ...tagProps
 }: BookTagCriteriaProps & {
   counts: readonly BookCount[];
+  choices?: ReactNode;
   lengths?:
     | {
         selected: BookCharacterBand[];
@@ -497,37 +499,32 @@ export function BookCriteria({
   return (
     <section className="min-w-0 space-y-3" data-book-criteria aria-label={m.books_catalogue_title({}, options)}>
       <div hidden={tagOnly} className="min-w-0 space-y-3">
-        {lengths ? (
-          <>
-            {lengths.custom ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-touch-target h-auto max-w-full whitespace-normal"
-                onClick={() => lengths.onChange([])}
-              >
-                {m.search_book_range_presets({}, options)}
-              </Button>
-            ) : (
-              <BookCharacterChoices locale={options.locale} {...lengths} />
-            )}
-            <details ref={precise} open={reveal} className="min-w-0">
-              <NativeDisclosureSummary className="ui-touch-target cursor-pointer content-center text-sm font-medium">
-                {m.search_book_precision({}, options)}
-              </NativeDisclosureSummary>
-              <div className="space-y-2 pt-1">
-                {fields}
-                {accessHint && (
-                  <p className="text-xs text-muted-foreground">{m.search_book_range_access({}, options)}</p>
-                )}
-              </div>
-            </details>
-          </>
-        ) : (
-          <>
-            {fields}
-            {accessHint && <p className="text-xs text-muted-foreground">{m.search_book_access({}, options)}</p>}
-          </>
+        {lengths &&
+          (lengths.custom ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-touch-target h-auto max-w-full whitespace-normal"
+              onClick={() => lengths.onChange([])}
+            >
+              {m.search_book_range_presets({}, options)}
+            </Button>
+          ) : (
+            <BookCharacterChoices locale={options.locale} {...lengths} />
+          ))}
+        {choices}
+        {counts.length > 0 && (
+          <details ref={precise} open={reveal} className="min-w-0">
+            <NativeDisclosureSummary className="ui-touch-target cursor-pointer content-center text-sm font-medium">
+              {m.search_book_precision({}, options)}
+            </NativeDisclosureSummary>
+            <div className="space-y-2 pt-1">{fields}</div>
+          </details>
+        )}
+        {accessHint && (
+          <p className="text-xs text-muted-foreground">
+            {lengths ? m.search_book_range_access({}, options) : m.search_book_access({}, options)}
+          </p>
         )}
       </div>
       {tags && <BookTagCriteria {...tagProps} />}

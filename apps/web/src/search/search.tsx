@@ -188,6 +188,8 @@ import {
   excludedCollectionTag,
   isBookCountRange,
   plainBookSearch,
+  readingChoices,
+  readingPageChoices,
 } from './book-criteria-model';
 import { conditionTreeCanSubmit } from './condition-tree-edit';
 import { useConditionComposition } from './condition-composition';
@@ -735,7 +737,8 @@ export function SearchPage({
     () => (readyCollectionBook && result && release ? collectionResultTags(result, release) : undefined),
     [readyCollectionBook, result, release],
   );
-  const draftBookType = bookCriteriaType({ type: draft.type, facets: draftFacets, kinds: draft.kinds });
+  const readingScope = { type: draft.type, facets: draftFacets, kinds: draft.kinds };
+  const draftBookType = bookCriteriaType(readingScope);
   const excludedTag = collection ? excludedCollectionTag(draft.condition) : undefined;
   const exactTags =
     collection &&
@@ -803,7 +806,17 @@ export function SearchPage({
     !editingResource &&
     conditionTreeCanSubmit(draft.condition) &&
     !conditionEditorHasRawEdits(conditionDraftState.current);
-  const compactBooks = !!(fields?.tags || counts.length);
+  const preferredReading =
+    publicCatalogue &&
+    statementRefinementAvailable &&
+    data?.recovery?.status === 'ready' &&
+    !initialOptionsPending &&
+    !assets &&
+    !editingResource &&
+    (advancedSearch || data.refinement?.initial?.status === 'ready')
+      ? readingChoices(readingScope, release, data.refinement?.properties ?? [])
+      : [];
+  const compactBooks = !!(fields?.tags || counts.length || preferredReading.length);
   const compact = compactBooks || !!assets?.choices;
   // The facet owns this one bare NOT. Don't start a scoped entity lookup just to show it again.
   const manualAdvanced = compact || (exactTags && !!excludedTag);
@@ -1066,7 +1079,9 @@ export function SearchPage({
       property === RESOURCE_LANGUAGE_PROPERTY
         ? selectedLanguage?.needsRepair
           ? m.search_resource_language_repair({ value }, options)
-          : (selectedLanguage?.canonical ?? value)
+          : selectedLanguage?.canonical
+            ? languageDisplayName(selectedLanguage.canonical, locale)
+            : value
         : initialOptionsPending || data?.recovery?.status === 'loading'
           ? m.candidate_loading({}, options)
           : preparingCollection ||
@@ -1163,7 +1178,10 @@ export function SearchPage({
       const remaining = appliedBook.bands!.filter((key) => key !== band);
       add(
         'book-length:' + band,
-        m.search_book_characters({}, options) + ' ' + bookCharacterBandLabel(band, options.locale),
+        {
+          text: m.search_book_characters({}, options) + ' ' + bookCharacterBandLabel(band, options.locale),
+          chip: m.search_book_band_chip({ range: bookCharacterBandLabel(band, options.locale) }, options),
+        },
         { ...committedState, condition: appliedBook.withBands(remaining) },
         bookCharacterFilter([band]),
       );
@@ -2123,13 +2141,19 @@ export function SearchPage({
     });
 
   const refinement = !initialOptionsPending && filterRefinementProperties.length ? data?.refinement : undefined;
+  const featuredKeys = assets?.choices
+    ? [assetFormat, assetLicence]
+    : preferredReading.filter((key) => filterRefinementProperties.some((entry) => entry.property === key));
   const refinementFields = (surface: 'desktop' | 'mobile', featured = false) => {
     if (!data || !refinement) return null;
     const fields = featured
-      ? refinement.properties.filter((field) => field.property === assetFormat || field.property === assetLicence)
-      : filterRefinementProperties;
+      ? featuredKeys.flatMap((key) =>
+          (assets ? refinement.properties : filterRefinementProperties).filter((field) => field.property === key),
+        )
+      : filterRefinementProperties.filter((field) => !featuredKeys.includes(field.property));
+    if (!fields.length) return null;
     const properties = fields.map((field) => {
-      if (!featured && !pageValues?.has(field.property)) return field;
+      if (!assets || (!featured && !pageValues?.has(field.property))) return field;
       const licence = field.property === assetLicence;
       const hasValues =
         draftFacets[field.property]?.length ||
@@ -2142,17 +2166,25 @@ export function SearchPage({
         ...(licence && hasValues && { help: m.asset_search_terms({}, options) }),
       };
     });
-    const facetValues = assets?.choices
-      ? Object.fromEntries(
-          Object.entries(draftFacets).filter(([key]) => featured === (key === assetFormat || key === assetLicence)),
-        )
+    const facetValues = featuredKeys.length
+      ? Object.fromEntries(Object.entries(draftFacets).filter(([key]) => featured === featuredKeys.includes(key)))
       : draftFacets;
+    const reading = featured && !assets;
+    const pageExamples =
+      reading && release && result && !refinement.initial && !refinement.deferred
+        ? readingPageChoices(readingScope, release, result, featuredKeys)
+        : undefined;
     const windowKey = collectionBook ? JSON.stringify([refinement.key, committedState.cursor]) : refinement.key;
     return (
-      <section aria-label={m.refinement_property({}, options)} className="min-w-0 border-t border-border/60 pt-5">
+      <section
+        aria-label={m.refinement_property({}, options)}
+        className={cn('min-w-0', !reading && 'border-t border-border/60 pt-5')}
+      >
         <Refinement
-          key={`${surface}-${featured}-${!!assets?.choices}-${!featured && !!grid}-${windowKey}`}
+          key={`${surface}-${featured}-${featuredKeys.join(',')}-${!featured && !!grid}-${windowKey}`}
           fixedProperties={featured}
+          readingChoices={reading}
+          pageExamples={pageExamples}
           rangeDraftKey={stateKey}
           rangeDraftState={rangeDraftState}
           onRangeDraftChange={(property: string, draft: RangeDraft) =>
@@ -2193,7 +2225,7 @@ export function SearchPage({
           onConditionsChange={(next) =>
             setDraft((previous) => ({
               ...previous,
-              facets: assets?.choices ? { ...previous.facets, ...next.facetValues } : next.facetValues,
+              facets: featuredKeys.length ? { ...previous.facets, ...next.facetValues } : next.facetValues,
             }))
           }
           onNavigate={navigate}
@@ -2206,6 +2238,7 @@ export function SearchPage({
           preserveSelectedWhenUnavailable={[RESOURCE_LANGUAGE_PROPERTY]}
           resultChoices={offerPageValues ? pageValues : undefined}
           selectionLimits={{
+            ...Object.fromEntries(preferredReading.map((key) => [key, FILTER_LIMITS.in])),
             [RESOURCE_LANGUAGE_PROPERTY]: RESOURCE_LANGUAGE_SELECTION_LIMIT,
             [assetFormat]: FILTER_LIMITS.in,
             [assetLicence]: FILTER_LIMITS.in,
@@ -2585,6 +2618,7 @@ export function SearchPage({
           key={bookDraftOwner}
           counts={counts}
           lengths={lengths}
+          choices={preferredReading.length ? refinementFields(surface, true) : undefined}
           tags={showBookTags}
           tagOnly={editingBookTag}
           tagDraft={tagDraft}
@@ -2596,7 +2630,7 @@ export function SearchPage({
             draft.tagNames?.owner === conditionDraftOwner ? new Map([...tagNames, ...draft.tagNames.values]) : tagNames
           }
           options={options}
-          accessHint={isBookCatalogueSearch(committedState)}
+          accessHint={!advancedSearch && isBookCatalogueSearch(committedState)}
           preventImplicitSubmit={composition.preventImplicitSubmit}
           onRange={(property, value) => {
             if (property === bookCharacters && lengths && draftBook.bands)

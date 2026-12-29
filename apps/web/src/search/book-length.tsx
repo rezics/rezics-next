@@ -13,10 +13,11 @@ export function bookCountNumber(property: string, digits: string, locale: string
   if (
     property === bookCharacters &&
     digits.length > 4 &&
-    digits.endsWith('0000') &&
+    digits.endsWith('00') &&
     (locale === 'zh-Hans' || locale === 'zh-Hant')
   ) {
-    return digits.slice(0, -4) + (locale === 'zh-Hans' ? '万' : '萬');
+    const fraction = digits.slice(-4).replace(/0+$/, '');
+    return digits.slice(0, -4) + (fraction ? '.' + fraction : '') + (locale === 'zh-Hans' ? '万' : '萬');
   }
   return BigInt(digits).toLocaleString(locale);
 }

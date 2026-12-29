@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useCallback, useRef } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
+import { bookCharacterFilter } from '@rezics/filter';
 import { bookReviewCursor, selectBookListReview } from '../../../kernel/fake/a-collection-review';
 import { fantasyBookCondition } from '../../../kernel/fake/search-link';
 import { prepareTideArchive } from '../../../kernel/fake/book-catalogue-stress';
@@ -46,6 +48,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const bookSearchPath = '/search?type=schema%3ABook';
+const searchExamples = { admitted: [...defaultStoryAdmissions, 'search', 'search_advanced'] };
 
 // Keep the classics unmeasured. Invented titles give each band a match, including one beyond the first page.
 const browseBooks = {
@@ -62,9 +65,36 @@ const browseBooks = {
 
 export const CompleteBookList: Story = {
   name: 'Book Results',
+  parameters: searchExamples,
   render: () => <BookListVisit key={getLocale()} path={bookSearchPath} scenario={browseBooks} />,
 };
+export const CharacterBands: Story = {
+  name: 'Read a short novel or a long one',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Start with two separate character ranges. Remove 100K–200K to keep two longer books. Clear the character filter to include works with no count. The four classics have no recorded count in this example.',
+      },
+    },
+  },
+  render: () => (
+    <BookListVisit
+      key={getLocale()}
+      path={
+        '/search?' +
+        new URLSearchParams({
+          condition: JSON.stringify({
+            and: [{ type: { in: ['schema:Book'] } }, bookCharacterFilter(['100k-200k', '500k-1m'])],
+          }),
+        })
+      }
+      scenario={browseBooks}
+    />
+  ),
+};
 export const MemberCriteria: Story = {
+  parameters: searchExamples,
   name: 'Review a book search with a selected genre',
   render: () => (
     <BookListVisit
@@ -316,6 +346,7 @@ export const GlassAlmanac: Story = {
 };
 
 export const LengthAndTags: Story = {
+  parameters: searchExamples,
   name: 'Add an exclusion to a book search',
   render: () => <BookResultsReturn path={almanacPath(false)} prepare={prepareAlmanacs} />,
   play: async ({ canvasElement, userEvent }) => {
@@ -326,6 +357,7 @@ export const LengthAndTags: Story = {
 };
 
 export const MatchingAlmanac: Story = {
+  parameters: searchExamples,
   name: 'Remove just Warfare from the filtered matches',
   render: () => <BookResultsReturn path={almanacPath(true)} prepare={prepareAlmanacs} />,
   play: async ({ canvasElement }) => {
@@ -334,6 +366,7 @@ export const MatchingAlmanac: Story = {
 };
 
 export const GlassAlmanacReturn: Story = {
+  parameters: searchExamples,
   tags: ['!dev', '!autodocs', 'interaction'],
   globals: { locale: 'en' },
   render: () => <BookResultsReturn path="/books?view=catalogue" prepare={prepareAlmanacs} />,
@@ -472,6 +505,15 @@ const winterPrintings = [
   color: index === 7 ? '#5e3741' : winter.color,
   description,
   year: Math.min(2011 + index, 2017),
+  language: index === 2 || index === 3 ? 'fr' : 'en',
+  translator:
+    index === 2 || index === 3
+      ? { id: reviewId(1890), label: 'Ana Fossey' }
+      : { id: reviewId(1891), label: 'Ellis Rivera' },
+  publisher:
+    index === 0 || index === 2
+      ? { id: reviewId(1892), label: 'Slate Press' }
+      : { id: reviewId(1893), label: 'North Wind Books' },
   exampleOfWork: { id: sourceWork.id, labels: sourceWork.labels },
 }));
 
@@ -499,7 +541,14 @@ function prepareWinter() {
   return () => selectBookListReview(undefined, false);
 }
 
+export const EditionFilters: Story = {
+  name: 'Choose a translation of The Mapmaker’s Winter',
+  parameters: searchExamples,
+  render: () => <BookResultsReturn path="/search?q=Winter&type=bf%3AInstance" prepare={prepareWinter} />,
+};
+
 export const WinterCatalogue: Story = {
+  parameters: searchExamples,
   name: 'Find a printing among works, series and editions',
   render: () => (
     <BookResultsReturn

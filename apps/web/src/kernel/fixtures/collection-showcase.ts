@@ -28,6 +28,8 @@ export type ReviewItem = {
   labels: Record<string, string>;
   description: string;
   creator?: Reference;
+  translator?: Reference;
+  publisher?: Reference;
   creatorProperty?: 'schema:author' | 'schema:director';
   year?: number;
   words?: number;
@@ -311,6 +313,10 @@ export function reviewFacts(entry: ReviewItem): Facts {
   if (entry.exampleOfWork)
     facts['schema:exampleOfWork'] = [{ kind: 'item', id: entry.exampleOfWork.id, labels: entry.exampleOfWork.labels }];
   if (entry.language) facts['schema:inLanguage'] = [{ kind: 'code', value: entry.language }];
+  for (const property of ['translator', 'publisher'] as const) {
+    const party = entry[property];
+    if (party) facts['schema:' + property] = [{ kind: 'item', id: party.id, labels: { en: party.label } }];
+  }
   if (entry.genre) facts['schema:genre'] = [{ kind: 'item', id: entry.genre.id, labels: { en: entry.genre.label } }];
   return facts;
 }

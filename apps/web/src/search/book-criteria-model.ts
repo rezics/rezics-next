@@ -11,6 +11,8 @@ import {
 import { catalogueIsbn } from '../books/catalogue/isbn-intake';
 import type { ConditionMetadata } from './contracts/condition-metadata';
 import type { CatalogueSearchPage } from './discovery';
+import type { RefinementProperty } from './refinement/model';
+import type { FacetPage } from './refinement/request';
 import { conditionConceptProperty } from './condition-targets';
 import { usesQueryTextOperators } from './query-text-operators';
 import { isBookCatalogueSearch } from './search-request';
@@ -51,12 +53,71 @@ export function excludedCollectionTag(condition: FilterDocument | undefined) {
     return field.in[0];
 }
 
-export function bookCriteriaType(state: Pick<SearchLoaderDeps, 'type' | 'facets' | 'kinds'>) {
+type Scope = Pick<SearchLoaderDeps, 'type' | 'facets' | 'kinds'>;
+
+function readingType(state: Scope) {
   const types = state.type ? [state.type] : (state.facets.type ?? state.kinds);
   const type = types?.length === 1 ? types[0] : undefined;
-  if (type !== 'schema:Book' && type !== 'bf:Instance') return;
+  if (type !== 'schema:Book' && type !== 'bf:Instance' && type !== 'schema:BookSeries') return;
+  if (state.type && state.facets.type?.length && !state.facets.type.includes(type)) return;
   if (state.kinds?.length && !state.kinds.includes(type)) return;
   return type;
+}
+
+export function bookCriteriaType(state: Scope) {
+  const type = readingType(state);
+  if (type !== 'schema:BookSeries') return type;
+}
+
+const preferredFields = {
+  'schema:Book': ['schema:genre'],
+  'schema:BookSeries': ['schema:genre', 'schema:publisher'],
+  'bf:Instance': ['schema:inLanguage', 'schema:translator', 'schema:publisher'],
+};
+
+/** Rank only choices supported by this operation and the current released Type. */
+export function readingChoices(
+  state: Scope,
+  metadata: ConditionMetadata | undefined,
+  fields: readonly RefinementProperty[],
+) {
+  const type = readingType(state);
+  if (!type || !metadata?.digest) return [];
+  return preferredFields[type].filter(
+    (key) =>
+      metadata.types[type]?.facets?.includes(key) &&
+      fields.some((field) => field.property === key && field.mode === 'values'),
+  );
+}
+
+/** Suggestions before an explicit facet read are examples from the visible page, never facet totals. */
+export function readingPageChoices(
+  state: Scope,
+  metadata: ConditionMetadata,
+  page: CatalogueSearchPage,
+  fields: readonly string[],
+) {
+  const type = readingType(state);
+  const options = new Map<string, FacetPage['facets'][number]['values']>();
+  if (!type || !fields.length) return options;
+  const construction = createFilterConstruction(metadata);
+  for (const property of fields) {
+    const seen = new Set<string>();
+    const choices = [];
+    for (const hit of page.subjects) {
+      if (hit.type !== type) continue;
+      for (const fact of hit.facts?.[property] ?? []) {
+        const value = fact.kind === 'item' ? fact.id : fact.kind === 'code' ? fact.value : undefined;
+        if (!value || seen.has(value)) continue;
+        if (fact.kind === 'item' && !Object.values(fact.labels).some((label) => label.trim())) continue;
+        if (construction.validateFilter({ statement: { property, in: [value] } }).length) continue;
+        seen.add(value);
+        choices.push({ value, labels: fact.kind === 'item' ? fact.labels : {} });
+      }
+    }
+    if (choices.length) options.set(property, choices.slice(0, 6));
+  }
+  return options;
 }
 
 /** Offer only fields released on the selected record. An Edition never borrows its Work's facts. */
