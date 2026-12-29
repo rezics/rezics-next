@@ -21,7 +21,9 @@ import {
   type SubjectPageData,
 } from '../features/pages/subject';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
-import { RoutePage, withSubjectVisitReturn, type PageLink, type RoutePageData } from '../features/pages/showcase-work';
+import { withSubjectVisitReturn } from '../features/pages/subject-visit-navigation';
+import { RoutePage, type RoutePageData } from '../features/pages/route';
+import type { PageLink } from '../features/pages/shared';
 import { subjectHref } from '../subject/subject-href';
 import { SubjectHeaderActions, SubjectMoreActions } from '../features/pages/subject-reactions-view';
 import { useSubjectReactionReader } from '../features/pages/subject-reaction-reader';
@@ -47,7 +49,8 @@ import {
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import type { HeaderSearchPreset } from '../search/header-search/types';
 import { continueZonePageRequest, zoneReturnHref, type ZonePageInput, type ZonePageRouteOutcome } from './zone-read';
-import { zoneAppearanceAttributes, zoneImageSrc, zonePageDocument, type ZonePublic } from './appearance';
+import { zoneImageSrc, zonePageDocument, type ZonePublic } from './appearance';
+import { ZonePageSurface } from './zone-page-surface';
 import { advanceZoneCallback, type ZoneCallbackIdentity } from './callback';
 import {
   disclosedZoneListReturn,
@@ -628,23 +631,6 @@ export function ZoneReadBoundary({
       onRetry={retry}
       retrying={current.retrying}
     />,
-  );
-}
-
-export function ZonePageSurface({
-  zone,
-  document,
-  children,
-}: {
-  zone: ZonePublic;
-  document: CompositionDocument;
-  children: (document: CompositionDocument) => ReactNode;
-}) {
-  const merged = useMemo(() => zonePageDocument(zone.appearance, document), [zone.appearance, document]);
-  return (
-    <div data-zone-page {...zoneAppearanceAttributes(zone.appearance, document)}>
-      {children(merged)}
-    </div>
   );
 }
 

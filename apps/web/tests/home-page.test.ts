@@ -7,7 +7,7 @@ import home from '../src/kernel/recorded/home-page-ja.json';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake.ts');
-const { loadRoutePage } = await import('../src/features/pages/route.tsx');
+const { loadRoutePage } = await import('../src/features/pages/route-page-load.ts');
 const { HomeCatalogue } = await import('../src/features/pages/home-catalogue');
 const { m } = await import('../src/paraglide/messages.js');
 

@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { loadRoutePage } from '../src/features/pages/route.tsx';
+import { loadRoutePage } from '../src/features/pages/route-page-load.ts';
 import { isPlatformClosedError, withPlatformClosedRecognition } from '../src/kernel/platform-closed.ts';
 import { readSessionIdentity } from '../src/session/state.ts';
 import type { SessionEnv } from '../src/session/client.ts';

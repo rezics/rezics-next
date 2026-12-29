@@ -2657,11 +2657,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/zones/editor/preview.tsx",
-          "edge": "value import \"../../pages/route\" #1 => apps/web/src/features/pages/route.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/zones/manage/starters.ts",
           "edge": "value import \"../../../../../../packages/definitions/presentation/character/zone.json\" #1 => packages/definitions/presentation/character/zone.json"
         },

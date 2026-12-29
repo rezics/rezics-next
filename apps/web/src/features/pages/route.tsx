@@ -1,12 +1,10 @@
-import { Link } from '@tanstack/react-router';
-import { useContext, type ComponentProps, type ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { dataComponents, PageData } from './data';
 import type { PageMessages } from './page-context';
 import { homeJsonLd, serializeJsonLd } from './jsonld';
 import { layoutComponents, PageHost, PageRoot, pageDefinitions } from './layout';
 import { CompositionRender } from './render';
-import { isRecord, PlainLink, type LinkProps } from './shared';
-import { ZoneDestinationsContext, ZoneTypeList, type ZoneDestinations } from './type-list';
+import { isRecord } from './shared';
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
 type RouteDocument = {
@@ -30,15 +28,13 @@ export type RoutePageLoad =
   | { kind: 'rejected'; status: number; code: string; retryAfter?: string }
   | { kind: 'unavailable'; status?: number; code: string; retryAfter?: string };
 
-export function routePageJsonLd(
+function routePageJsonLd(
   page: RoutePageData,
   locale: string,
   origin = 'https://rezics.com',
 ): string | undefined {
   return page.route === '/' ? serializeJsonLd(homeJsonLd({ origin, locale })) : undefined;
 }
-
-export { loadRoutePage } from './route-page-load';
 
 const slotsByType = new Map(pageDefinitions.map(({ type, slots }) => [type, slots]));
 
@@ -117,87 +113,4 @@ export function RoutePage({
       )}
     </>
   );
-}
-
-const zoneSubject = /^\/([^/]+)\/zones\/([^/]+)\/subjects\/([^/?#]+)(?:\/([^/?#]+))?$/;
-
-function zoneSubjectHref(locale: string, zoneId: string, subjectId: string, view?: string): string {
-  const base = `/${encodeURIComponent(locale)}/zones/${encodeURIComponent(zoneId)}/subjects/${encodeURIComponent(subjectId)}`;
-  return view && view !== 'overview' ? `${base}/${encodeURIComponent(view)}` : base;
-}
-
-export function ZoneSubjectLink({ href, ...props }: LinkProps) {
-  const destinations = useContext(ZoneDestinationsContext);
-  const match = zoneSubject.exec(href);
-  if (match) {
-    try {
-      const locale = decodeURIComponent(match[1]!);
-      const zoneId = decodeURIComponent(match[2]!);
-      const subjectId = decodeURIComponent(match[3]!);
-      const view = match[4] ? decodeURIComponent(match[4]) : undefined;
-      const target = zoneSubjectHref(locale, zoneId, subjectId, view);
-      return <Link to={target} {...props} />;
-    } catch {
-      /* Fall through to a plain localized address. */
-    }
-  }
-  if (destinations && href.startsWith(`/${destinations.locale}/zones/${destinations.zoneId}`))
-    return <a href={href} {...props} />;
-  return <PlainLink href={href} {...props} />;
-}
-
-/** Configured Zone pages keep TypeList continuation and subject cards on the Zone route. */
-export function ZoneRoutePage({
-  page,
-  locale,
-  heading,
-  messages,
-  destinations,
-}: {
-  page: RoutePageData;
-  locale: string;
-  heading: string;
-  messages: PageMessages;
-  destinations: ZoneDestinations;
-  nonce?: string;
-}) {
-  return (
-    <ZoneDestinationsContext.Provider value={destinations}>
-      <PageHost>
-        {!hasPageHeading(page.document.content) && <h1 className="sr-only">{heading}</h1>}
-        <PageData
-          appendCoverSources
-          locale={locale}
-          subject={page.subject ?? null}
-          pageLabel={heading}
-          document={page.document}
-          reads={page.reads}
-          messages={messages}
-          link={ZoneSubjectLink}
-        >
-          <CompositionRender
-            document={page.document}
-            definitions={pageDefinitions}
-            components={{ ...layoutComponents, ...dataComponents, TypeList: ZoneTypeList }}
-            root={PageRoot}
-          />
-        </PageData>
-      </PageHost>
-    </ZoneDestinationsContext.Provider>
-  );
-}
-
-export function zonePageDestinations(
-  zoneId: string,
-  locale: string,
-  route: string,
-  search: { cursor?: string; list?: string } = {},
-): ZoneDestinations {
-  return {
-    zoneId,
-    locale,
-    route,
-    ...(search.list ? { list: search.list } : {}),
-    ...(search.cursor ? { cursor: search.cursor } : {}),
-  };
 }
