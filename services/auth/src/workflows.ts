@@ -765,13 +765,15 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       return (await acceptErasure(accountId, request, operationKey)) ?? (await recoverErasure(accountId));
     };
     const expired = step('registration-terminal', async (id: string) => {
+      // An automation still owes its operator release and the child erasure.
+      // Keep it on the due index until the native consumer has the actual results.
       await database.query(
-        'UPDATE auth_registration_stage SET expired_at=$2,ciphertext=NULL WHERE registration_id=$1 AND completed_at IS NULL',
+        `UPDATE auth_registration_stage SET ciphertext=NULL,
+           expired_at=CASE WHEN creation_binding IS NULL AND erasure_operator_id IS NULL THEN $2 ELSE expired_at END
+         WHERE registration_id=$1 AND completed_at IS NULL`,
         [id, now()],
       );
     });
-    // The running registration records its own expiry before erasure.
-    // An interrupted automation has a separate cleanup-only due consumer.
     const finishExpiredRegistration = async (claim: Reservation, id: string, accountId: string) => {
       await expire(claim);
       await release(claim);

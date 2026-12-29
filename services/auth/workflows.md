@@ -146,7 +146,12 @@ executor is running. Only the generation that initiated launch may stop its
 executor, including when launch rejects after initialization. Isolated
 system-store hosts still persist `auth_workflow_request` on the Auth database so
 resume can read the original operation. They still have no copy custody.
-A running registration records expiry and handle release before `erase-auth-owner`.
+A public registration records expiry and handle release before `erase-auth-owner`.
+After approval, automation saves the handle reservation and deadline before
+dispatching `createPending`. A lost reply still leaves an indexed due stage.
+The reservation alone proves neither account creation nor expiry. The running
+workflow clears ciphertext on expiry but keeps that stage due until the native
+consumer proves release and the subject's erasure obligation is accepted.
 Access proves pending-registration cleanup with a deleted, fenced account and Auth
 checks its incomplete stage. Native operations require the original creation context,
 actor roles and approval bindings. `authorizeOperation`
