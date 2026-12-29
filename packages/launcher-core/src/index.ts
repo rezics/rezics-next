@@ -133,6 +133,7 @@ type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFai
 
 export type Launcher = LauncherApi & {
   library: GameLibraryStore;
+  gameServers: ReturnType<typeof createBuiltinPlugins>['game-servers'];
   creativeTools: CreativeTools;
   steamShortcuts: SteamShortcuts;
   manualMods: ManualModAcquisition;
@@ -326,6 +327,15 @@ export function createLauncher(options: LauncherOptions): Launcher {
     packages,
     modrinth,
     localGames: { instances, dataDir: root },
+    servers: {
+      endpoint: options.catalogUrl,
+      locale: options.locale,
+      website: web,
+      fetch: options.fetch,
+      open: options.openExternal,
+      sources: () => workbench.serverSources(),
+      start: (instanceId, address) => launchGame(instanceId, undefined, undefined, address),
+    },
     visualNovels: {
       instances,
       endpoint: options.catalogUrl,
@@ -450,7 +460,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     options.linuxRenameDirectory,
     (id) => session?.instanceId === id || automaticBackups.has(id),
   );
-  const workbench = new Workbench({
+  const workbench: Workbench = new Workbench({
     catalogUrl: options.catalogUrl,
     profile: root,
     playSignal: () => loaderScripts.signal,
@@ -1200,6 +1210,239 @@ export function createLauncher(options: LauncherOptions): Launcher {
     );
   }
 
+  function launchGame(
+    id: string,
+    mode?: 'handoff' | 'confirm',
+    setupRevision?: string | null,
+    serverAddress?: string,
+  ): Promise<Session> {
+    if (mode !== undefined && mode !== 'handoff' && mode !== 'confirm') {
+      return Promise.reject(new Error('Choose a supported game tracking mode.'));
+    }
+    return startGame(id, async (instance) => {
+      if (serverAddress !== undefined && (instance.kind !== 'minecraft' || !instance.installation)) {
+        throw new Error('Choose a prepared Minecraft Java instance to join a server.');
+      }
+      if (
+        setupRevision !== undefined &&
+        (instance.kind === 'minecraft' || instance.openSource || (setupRevision === null && instance.kind !== 'local'))
+      )
+        throw new Error('Choose an imported game for this launch setup.');
+      if (mode && (instance.kind === 'minecraft' || instance.openSource)) {
+        throw new Error('Choose an imported local game or visual novel for launcher tracking.');
+      }
+      if (instance.kind === 'minecraft' && preparation.hasActiveJobs()) throw new Error(preparationInProgress);
+      const startupIssue =
+        instance.kind === 'minecraft'
+          ? launchIssues.java
+          : instance.kind === 'visual-novel'
+            ? visualNovelExecutableIssue
+            : instance.openSource
+              ? launchIssues['open-source-game']
+              : launchIssues.executable;
+      const recording = diagnostics.begin(id, instance.kind === 'minecraft', startupIssue);
+      const completeSession = await prepareGameSession(plugins, instance.subjectId);
+      const sessionId = randomUUID();
+      let gameDestinations: Session['destinations'] = [];
+      const snapshot = (pid: number, startedAt: number): Session => ({
+        sessionId,
+        instanceId: id,
+        pid,
+        title: instance.name,
+        startedAt,
+        destinations: [
+          { id: 'info', label: 'Game info' },
+          { id: 'guide', label: 'Find guides' },
+          { id: 'community', label: 'Community' },
+          ...gameDestinations,
+        ],
+        panels: [...latestEditedPanels, ...contributedPanels].slice(0, overlayPanelLimit),
+      });
+      const loadPanels = async () => {
+        const atlas = await atlases.read(id).catch(() => null);
+        sessionAtlasVersion = atlas?.version ?? null;
+        gameDestinations = atlasDestinations(atlas);
+        // Use the latest committed edit if one completed during the startup ledger read.
+        const previousPanels = latestEditedPanels;
+        contributedPanels = await workbench.panels(instance);
+        const storedPanels = await extensions
+          .readCommitted()
+          .then(selectOverlayPanels)
+          .catch(() => []);
+        if (latestEditedPanels === previousPanels) latestEditedPanels = storedPanels;
+      };
+      let child: ChildProcess;
+      let novelSession: Snapshot['visualNovelSession'];
+      try {
+        await savesFor(instance)
+          .recoverRestore()
+          .catch(() => {
+            throw new LaunchFailure(launchIssues.saves);
+          });
+        await profiles.recover(instance).catch(() => {
+          throw new LaunchFailure(launchIssues.thunderstore);
+        });
+        await workbench.recoverModsForPlay(instance, () => instances.localGameLocations());
+        if (instance.kind === 'minecraft' && !instance.installation) {
+          throw new LaunchFailure({
+            ...launchIssues.installation,
+            summary: 'Prepare this Minecraft instance before launching.',
+          });
+        }
+        if (instance.kind === 'minecraft') {
+          const damaged = await modrinthPacks
+            .firstDamagedDownload(instances.directory(id), instances.gamePath(id))
+            .catch(() => {
+              throw new LaunchFailure(launchIssues.modpack);
+            });
+          if (damaged) {
+            throw new LaunchFailure({
+              ...launchIssues.modpack,
+              summary: `An installed Modrinth pack file is missing or damaged (${damaged}). Open Packs to repair it.`,
+            });
+          }
+        }
+        const installedMods = modStore(id);
+        let problem: Awaited<ReturnType<InstalledStore['firstEnabledFileIssue']>>;
+        try {
+          if (instance.kind === 'minecraft' && instance.minecraft.loader !== 'vanilla') {
+            problem = await installedMods.firstEnabledFileIssue();
+          } else {
+            await installedMods.recover();
+          }
+        } catch (error) {
+          if (instance.kind === 'minecraft') {
+            throw new LaunchFailure({
+              ...launchIssues.mods,
+              summary: 'Launcher could not recover the instance’s installed mods. Check Mods for details.',
+            });
+          }
+          throw error;
+        }
+        if (problem?.fileIssue) {
+          const title = problem.title.replace(/[\x00-\x1f\x7f]/gu, ' ').slice(0, 100);
+          throw new LaunchFailure({
+            ...launchIssues.mods,
+            summary: `${title}: its installed file is ${problem.fileIssue}. Open Mods to resolve it.`,
+          });
+        }
+        // Resolve overlay content before spawning. Even a short-lived game needs its session
+        // published before the process exits so diagnostics own the outcome.
+        await loadPanels();
+        if (instance.kind === 'minecraft') {
+          if (preparation.hasActiveJobs()) {
+            throw new LaunchFailure({ ...launchIssues.unknown, summary: preparationInProgress });
+          }
+          child = await locks.run('minecraft-resources', async () => {
+            const gamePath = instances.gamePath(id);
+            await recording.prepareMinecraftCrashReports(gamePath);
+            const result = await minecraft.start(
+              gamePath,
+              instance.installation!,
+              instance.minecraft,
+              (process, secret, cleanup) => {
+                trackGameWork(recording.watch(process, secret, serverAddress !== undefined));
+                trackGameWork(cleanup);
+              },
+              serverAddress,
+            );
+            if (result.child.exitCode === null && result.child.signalCode === null) {
+              const running = result.child;
+              minecraftProcess = running;
+              const ended = () => {
+                if (minecraftProcess === running) minecraftProcess = undefined;
+                running.removeListener('exit', ended);
+                running.removeListener('close', ended);
+              };
+              running.once('exit', ended);
+              running.once('close', ended);
+            }
+            return result.child;
+          });
+        } else {
+          try {
+            if (instance.openSource) await openSource.verify(instance);
+            const preset =
+              instance.kind === 'visual-novel'
+                ? await novelPresets.launch(instance, setupRevision ?? undefined)
+                : undefined;
+            const args =
+              preset?.args ??
+              (instance.kind === 'local' && !instance.openSource ? await localGames.launchArguments(instance) : []);
+            if (instance.kind === 'visual-novel') novelSession = preset?.session ?? { kind: 'direct' };
+            const executable = preset?.executable ?? instance.executable;
+            const cwd = preset?.workingDirectory ?? instance.workingDirectory;
+            await profiles.beforePlay(instance, setupRevision);
+            await runningLease?.verify();
+            if (mode) {
+              const observation = await handoff.start(
+                instance,
+                sessionId,
+                { executable, cwd, args },
+                mode === 'handoff' ? options.gameObserver : undefined,
+              );
+              return trackHandoff(observation, snapshot, recording, completeSession, novelSession);
+            }
+            if (instance.kind === 'visual-novel')
+              recording.visualNovelSetup(preset?.session.id ?? null, args.length > 0);
+            child = spawn(executable, args, {
+              shell: false,
+              cwd,
+              stdio: args.length ? 'ignore' : ['ignore', 'pipe', 'pipe'],
+              windowsHide: false,
+            });
+          } catch (error) {
+            if (error instanceof LaunchFailure) throw error;
+            throw new LaunchFailure(recording.startupIssue);
+          }
+          trackGameWork(recording.watch(child));
+        }
+      } catch (error) {
+        const failure = safeLaunchFailure(error);
+        await recording.fail(failure).catch(() => {});
+        throw failure;
+      }
+      let recordExit: ((end: number) => Promise<unknown>) | undefined;
+      let exited = child.exitCode !== null || child.signalCode !== null;
+      child.on('error', () => {});
+      child.once('exit', () => {
+        exited = true;
+        if (activeProcess?.sessionId === sessionId) activeProcess = undefined;
+        const recorded = recordExit?.(performance.now());
+        if (session?.sessionId !== sessionId) return;
+        const backup = automaticBackup(id, undefined, novelSession);
+        trackGameWork(
+          Promise.allSettled([recorded, backup]).then(() => {
+            if (!session) notify(null);
+          }),
+        );
+        notify(null);
+      });
+      const pid = await spawned(child).catch(async () => {
+        const failure = new LaunchFailure(recording.startupIssue);
+        await recording.fail(failure).catch(() => {});
+        throw failure;
+      });
+      const startedAt = Date.now();
+      if (completeSession.length) {
+        const monotonicStart = performance.now();
+        recordExit = (monotonicEnd) => {
+          const completed = { sessionId, startedAt, elapsedMs: monotonicEnd - monotonicStart };
+          return Promise.allSettled(completeSession.map(async (complete) => complete(completed)));
+        };
+      }
+      const current = snapshot(pid, startedAt);
+      if (exited) {
+        void automaticBackup(id, undefined, novelSession).catch(() => {});
+        throw new Error('The game exited during startup.');
+      }
+      activeProcess = { sessionId, child, stopped: recording.stopped };
+      trackGameWork(library.recordLaunch(id, startedAt).catch(() => {}));
+      notify(current);
+      return current;
+    });
+  }
+
   return {
     subscribe(listener) {
       subscriptions.add(listener);
@@ -1217,6 +1460,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
     },
     library,
     creativeTools: new CreativeTools(root),
+    gameServers: plugins['game-servers'],
     steamShortcuts: new SteamShortcuts(root, (id, work) =>
       locks.run(instanceLock(id), async () => work(await instances.find(id))),
     ),
@@ -1654,231 +1898,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       await auth.forget(id);
     },
     signOutMinecraft: () => auth.signOut(),
-    launch(id, mode, setupRevision) {
-      if (mode !== undefined && mode !== 'handoff' && mode !== 'confirm') {
-        return Promise.reject(new Error('Choose a supported game tracking mode.'));
-      }
-      return startGame(id, async (instance) => {
-        if (
-          setupRevision !== undefined &&
-          (instance.kind === 'minecraft' ||
-            instance.openSource ||
-            (setupRevision === null && instance.kind !== 'local'))
-        )
-          throw new Error('Choose an imported game for this launch setup.');
-        if (mode && (instance.kind === 'minecraft' || instance.openSource)) {
-          throw new Error('Choose an imported local game or visual novel for launcher tracking.');
-        }
-        if (instance.kind === 'minecraft' && preparation.hasActiveJobs()) throw new Error(preparationInProgress);
-        const startupIssue =
-          instance.kind === 'minecraft'
-            ? launchIssues.java
-            : instance.kind === 'visual-novel'
-              ? visualNovelExecutableIssue
-              : instance.openSource
-                ? launchIssues['open-source-game']
-                : launchIssues.executable;
-        const recording = diagnostics.begin(id, instance.kind === 'minecraft', startupIssue);
-        const completeSession = await prepareGameSession(plugins, instance.subjectId);
-        const sessionId = randomUUID();
-        let gameDestinations: Session['destinations'] = [];
-        const snapshot = (pid: number, startedAt: number): Session => ({
-          sessionId,
-          instanceId: id,
-          pid,
-          title: instance.name,
-          startedAt,
-          destinations: [
-            { id: 'info', label: 'Game info' },
-            { id: 'guide', label: 'Find guides' },
-            { id: 'community', label: 'Community' },
-            ...gameDestinations,
-          ],
-          panels: [...latestEditedPanels, ...contributedPanels].slice(0, overlayPanelLimit),
-        });
-        const loadPanels = async () => {
-          const atlas = await atlases.read(id).catch(() => null);
-          sessionAtlasVersion = atlas?.version ?? null;
-          gameDestinations = atlasDestinations(atlas);
-          // Use the latest committed edit if one completed during the startup ledger read.
-          const previousPanels = latestEditedPanels;
-          contributedPanels = await workbench.panels(instance);
-          const storedPanels = await extensions
-            .readCommitted()
-            .then(selectOverlayPanels)
-            .catch(() => []);
-          if (latestEditedPanels === previousPanels) latestEditedPanels = storedPanels;
-        };
-        let child: ChildProcess;
-        let novelSession: Snapshot['visualNovelSession'];
-        try {
-          await savesFor(instance)
-            .recoverRestore()
-            .catch(() => {
-              throw new LaunchFailure(launchIssues.saves);
-            });
-          await profiles.recover(instance).catch(() => {
-            throw new LaunchFailure(launchIssues.thunderstore);
-          });
-          await workbench.recoverModsForPlay(instance, () => instances.localGameLocations());
-          if (instance.kind === 'minecraft' && !instance.installation) {
-            throw new LaunchFailure({
-              ...launchIssues.installation,
-              summary: 'Prepare this Minecraft instance before launching.',
-            });
-          }
-          if (instance.kind === 'minecraft') {
-            const damaged = await modrinthPacks
-              .firstDamagedDownload(instances.directory(id), instances.gamePath(id))
-              .catch(() => {
-                throw new LaunchFailure(launchIssues.modpack);
-              });
-            if (damaged) {
-              throw new LaunchFailure({
-                ...launchIssues.modpack,
-                summary: `An installed Modrinth pack file is missing or damaged (${damaged}). Open Packs to repair it.`,
-              });
-            }
-          }
-          const installedMods = modStore(id);
-          let problem: Awaited<ReturnType<InstalledStore['firstEnabledFileIssue']>>;
-          try {
-            if (instance.kind === 'minecraft' && instance.minecraft.loader !== 'vanilla') {
-              problem = await installedMods.firstEnabledFileIssue();
-            } else {
-              await installedMods.recover();
-            }
-          } catch (error) {
-            if (instance.kind === 'minecraft') {
-              throw new LaunchFailure({
-                ...launchIssues.mods,
-                summary: 'Launcher could not recover the instance’s installed mods. Check Mods for details.',
-              });
-            }
-            throw error;
-          }
-          if (problem?.fileIssue) {
-            const title = problem.title.replace(/[\x00-\x1f\x7f]/gu, ' ').slice(0, 100);
-            throw new LaunchFailure({
-              ...launchIssues.mods,
-              summary: `${title}: its installed file is ${problem.fileIssue}. Open Mods to resolve it.`,
-            });
-          }
-          // Resolve overlay content before spawning. Even a short-lived game needs its session
-          // published before the process exits so diagnostics own the outcome.
-          await loadPanels();
-          if (instance.kind === 'minecraft') {
-            if (preparation.hasActiveJobs()) {
-              throw new LaunchFailure({ ...launchIssues.unknown, summary: preparationInProgress });
-            }
-            child = await locks.run('minecraft-resources', async () => {
-              const gamePath = instances.gamePath(id);
-              await recording.prepareMinecraftCrashReports(gamePath);
-              const result = await minecraft.start(
-                gamePath,
-                instance.installation!,
-                instance.minecraft,
-                (process, secret, cleanup) => {
-                  trackGameWork(recording.watch(process, secret));
-                  trackGameWork(cleanup);
-                },
-              );
-              if (result.child.exitCode === null && result.child.signalCode === null) {
-                const running = result.child;
-                minecraftProcess = running;
-                const ended = () => {
-                  if (minecraftProcess === running) minecraftProcess = undefined;
-                  running.removeListener('exit', ended);
-                  running.removeListener('close', ended);
-                };
-                running.once('exit', ended);
-                running.once('close', ended);
-              }
-              return result.child;
-            });
-          } else {
-            try {
-              if (instance.openSource) await openSource.verify(instance);
-              const preset =
-                instance.kind === 'visual-novel'
-                  ? await novelPresets.launch(instance, setupRevision ?? undefined)
-                  : undefined;
-              const args =
-                preset?.args ??
-                (instance.kind === 'local' && !instance.openSource ? await localGames.launchArguments(instance) : []);
-              if (instance.kind === 'visual-novel') novelSession = preset?.session ?? { kind: 'direct' };
-              const executable = preset?.executable ?? instance.executable;
-              const cwd = preset?.workingDirectory ?? instance.workingDirectory;
-              await profiles.beforePlay(instance, setupRevision);
-              await runningLease?.verify();
-              if (mode) {
-                const observation = await handoff.start(
-                  instance,
-                  sessionId,
-                  { executable, cwd, args },
-                  mode === 'handoff' ? options.gameObserver : undefined,
-                );
-                return trackHandoff(observation, snapshot, recording, completeSession, novelSession);
-              }
-              if (instance.kind === 'visual-novel')
-                recording.visualNovelSetup(preset?.session.id ?? null, args.length > 0);
-              child = spawn(executable, args, {
-                shell: false,
-                cwd,
-                stdio: args.length ? 'ignore' : ['ignore', 'pipe', 'pipe'],
-                windowsHide: false,
-              });
-            } catch (error) {
-              if (error instanceof LaunchFailure) throw error;
-              throw new LaunchFailure(recording.startupIssue);
-            }
-            trackGameWork(recording.watch(child));
-          }
-        } catch (error) {
-          const failure = safeLaunchFailure(error);
-          await recording.fail(failure).catch(() => {});
-          throw failure;
-        }
-        let recordExit: ((end: number) => Promise<unknown>) | undefined;
-        let exited = child.exitCode !== null || child.signalCode !== null;
-        child.on('error', () => {});
-        child.once('exit', () => {
-          exited = true;
-          if (activeProcess?.sessionId === sessionId) activeProcess = undefined;
-          const recorded = recordExit?.(performance.now());
-          if (session?.sessionId !== sessionId) return;
-          const backup = automaticBackup(id, undefined, novelSession);
-          trackGameWork(
-            Promise.allSettled([recorded, backup]).then(() => {
-              if (!session) notify(null);
-            }),
-          );
-          notify(null);
-        });
-        const pid = await spawned(child).catch(async () => {
-          const failure = new LaunchFailure(recording.startupIssue);
-          await recording.fail(failure).catch(() => {});
-          throw failure;
-        });
-        const startedAt = Date.now();
-        if (completeSession.length) {
-          const monotonicStart = performance.now();
-          recordExit = (monotonicEnd) => {
-            const completed = { sessionId, startedAt, elapsedMs: monotonicEnd - monotonicStart };
-            return Promise.allSettled(completeSession.map(async (complete) => complete(completed)));
-          };
-        }
-        const current = snapshot(pid, startedAt);
-        if (exited) {
-          void automaticBackup(id, undefined, novelSession).catch(() => {});
-          throw new Error('The game exited during startup.');
-        }
-        activeProcess = { sessionId, child, stopped: recording.stopped };
-        trackGameWork(library.recordLaunch(id, startedAt).catch(() => {}));
-        notify(current);
-        return current;
-      });
-    },
+    launch: (id, mode, setupRevision) => launchGame(id, mode, setupRevision),
     reviewProtectedGame(id, signal) {
       return withLaunchLocks(
         id,

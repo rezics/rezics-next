@@ -24,6 +24,8 @@ $public = @(
     'examples/launcher/agent-sdk/diorama/fixture.json',
     'examples/launcher/agent-sdk/diorama/pack.json',
     'examples/launcher/extensions/README.md',
+    'examples/launcher/extensions/sunday/manifest.json',
+    'examples/launcher/extensions/sunday/fixture.json',
     'examples/launcher/github/publish-extension.yml'
 )
 foreach ($name in @('minecraft-info','minecraft-workspace','novel-workspace','shelves','starlight','starlight-folders','starlight-loader','starlight-workspace')) {

@@ -73,7 +73,9 @@ The search matches all words in the operation ID or path. Continue with `nextOff
 A linked `tools` list names enabled workflows using this operation. Inspect each with
 `rezics_capabilities` and its `tool` argument to read the input schema and linked `operations`.
 Links describe the portion a workflow uses. The installed operation and the selected target
-still require authorization. Coverage links currently include the Subjects workflows.
+still require authorization. Links include Subjects workflows and the model lookup and inspection
+tools in Conversations. Use `subject_facets` to discover selectable tags and `subject_history`
+to find an edit for `subject_revision`.
 Call `rezics_operations({"query":"subject.","linked":false})` to find visible operations without
 a declared link on this host. Check the enabled topics, grants and actual task before reporting a gap.
 Use `linked:true` to focus on operations with a linked tool.

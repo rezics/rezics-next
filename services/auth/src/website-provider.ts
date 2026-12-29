@@ -1,4 +1,5 @@
 import { oauthProvider } from '@better-auth/oauth-provider';
+import { isHttpLoopback } from './issuer.ts';
 
 /** Native models resolve to the existing, single client and consent authority. */
 export const websiteSchema = {
@@ -17,7 +18,7 @@ export const websiteSchema = {
  * The API resource row and its client link are written by website registration,
  * so the provider seeds no resources at startup.
  */
-export function websiteProvider(scopes: string[], claims?: () => Promise<Record<string, unknown>>) {
+export function websiteProvider(issuer: URL, scopes: string[], claims?: () => Promise<Record<string, unknown>>) {
   const provider = oauthProvider({
     schema: websiteSchema,
     loginPage: '/login',
@@ -38,6 +39,8 @@ export function websiteProvider(scopes: string[], claims?: () => Promise<Record<
     allowClientKeyRotation: false,
     clientPrivileges: () => false,
     resourcePrivileges: () => false,
+    // The provider checks transport before matching the registered URI, even for local development.
+    ...(isHttpLoopback(issuer) && { allowInsecureRedirectUri: isHttpLoopback }),
     validateRedirectUri: (uri, registeredUris) => registeredUris.includes(uri),
     ...(claims ? { customAccessTokenClaims: claims } : {}),
     authenticationContext: {

@@ -34,6 +34,12 @@ selection; no substitute Search Source or observation is introduced.
 
 ## Count-free facet pages
 
+An unscoped statement facet owns an independent prepared population, even when the same properties
+are eligible for [catalogue hit coverage](../../semantic/docs/baseline-serving.md). One durable value
+generation must serve every allowed page size. Its direct home baselines leave room to check the
+contributors, targets and terminal seal on small pages. During initial preparation a retry resumes the
+same generation. Changing the page size never grants additional serving work to an in-flight page.
+
 The approved [public facet discovery contract](../../../../../docs/search/facets.md) is the single owner of the
 count-free continuation wire, with types in `facet-discovery-contract.ts`. The public service consumes
 `facet-discovery-runtime.ts`: it admits the entire request, authenticates per-property confidential cursors,

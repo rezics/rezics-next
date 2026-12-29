@@ -7,9 +7,10 @@ import { searchFactKind } from '@rezics/filter';
 import { curie, reviewDigest, statementPreview } from './subject-preview.ts';
 import { subjectReaderTools } from './subject-readers.ts';
 import { subjectDistributionTools } from './subject-distribution.ts';
-import { search, searchInput } from './subject-search.ts';
+import { facetInput, facets, search, searchInput } from './subject-search.ts';
 import type { KernelClient } from '../index.ts';
 import { readSubjectProposalStatus } from '../proposal-status.ts';
+import { revisionNumber } from '../subject-revisions.ts';
 import { inspectSubject, inspectionFields } from './subject-inspection.ts';
 import { AgentError, closed, command, id, language, result, tool, type AgentContext } from './runtime.ts';
 
@@ -21,7 +22,7 @@ const proposalReceipt = t.Object(
   {
     subjectId: id,
     candidate: id,
-    revision: t.Integer({ minimum: 1, maximum: 2147483647 }),
+    revision: revisionNumber,
     state: t.Literal('proposed'),
   },
   closed,
@@ -143,7 +144,7 @@ export function subjectTools(context: AgentContext, library = false) {
     ),
     tool(
       'subject_describe',
-      'Read current Type properties and their relation, filterable and cardFact flags. Use propertyId for value rules or offset for the next 20 properties.',
+      'Read current Type properties, filter operators, relation and cardFact flags. Use propertyId for value rules or offset for the next 20 properties.',
       t.Object({ typeId: curie, propertyId: t.Optional(curie), offset }, closed),
       async ({ typeId, propertyId, offset = 0 }) => {
         const current = await descriptor(context.kernel(), typeId);
@@ -156,13 +157,16 @@ export function subjectTools(context: AgentContext, library = false) {
           const field = current.properties[id];
           if (!field) throw new AgentError('Incomplete Type descriptor.');
           const { datatype, multivalued, targets, qualifiers, labels, disclosure, value } = field;
+          const fact = searchFactKind(field);
+          const filterable = facets.has(id);
           return {
             id,
             label: pickText(labels, 'en').text,
             datatype,
             multivalued,
-            filterable: facets.has(id),
-            cardFact: !!searchFactKind(field),
+            filterable,
+            ...(filterable && fact && { filterOperator: fact === 'item' || fact === 'code' ? 'in' : 'range' }),
+            cardFact: !!fact,
             relation: relationHasTargetSlot(id, field.relation),
             ...(propertyId ? { targets, qualifiers, disclosure, value, units: field.units } : {}),
           };
@@ -185,6 +189,15 @@ export function subjectTools(context: AgentContext, library = false) {
       searchInput,
       (input) => search(context.kernel(), input, requireLibrary),
       { access: 'read', operations: ['subject.search'] },
+    ),
+    tool(
+      'subject_facets',
+      'Discover IDs or codes for a property such as schema:keywords when subject_describe reports filterOperator "in". Use "type" for matching Types. ' +
+        'Keep the subject_search text, typeId or filter and language. Reuse nextCursor as cursor with the same input. ' +
+        'Choose by value. Labels are for display and counts are unavailable.',
+      facetInput,
+      (input) => facets(context.kernel(), input),
+      { access: 'read', operations: ['subject.facets'] },
     ),
     ...subjectReaderTools(context),
     ...subjectDistributionTools(context),

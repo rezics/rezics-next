@@ -12,6 +12,27 @@ by game kind and a compact reverse-alphabetical list. Install the manifest and s
 local library. The host presents the existing installations. This contribution receives no file access
 and executes no scripts.
 
+## Contribute a server list
+
+Start with [Sunday servers](../../examples/launcher/extensions/sunday/manifest.json) or the
+[`servers` template](agent-sdk.md#create-and-run-a-project). Replace the example addresses with
+public game servers you can share. Leave out private servers, invitation links and credentials.
+
+Each active extension supplies one source in **Servers**. Its manifest `id` identifies the source
+and `name` labels it. Put 1 to 32 entries in `contributes.servers`.
+
+- Give each entry a unique local `id`, a `title` of up to 96 characters and an `address` of up to
+  128 characters. Use a hostname, IPv4 address or bracketed IPv6 address. An optional port follows
+  a colon and must be between 1 and 65535.
+- Use `gameTitle` for a display name of up to 96 characters and `gameId` for a REZICS game Subject UUID.
+  Optional `version` and `region` labels take up to 64 characters each.
+
+Run `extension-context` with `{}` to inspect active addresses by contribution ID. Run
+`game-server-sources` to see the complete lists as the browser receives them. Listing a server
+grants no network access. Players decide when to contact a server.
+To change a destination, publish an update. [Review](extension-trust.md) shows the old and new addresses.
+Disabling the extension, losing a required dependency or entering safe mode hides the list.
+
 ## Compose a panel
 
 Start with one entry in `contributes.surfaces`. This example lets a player choose a smaller Mods

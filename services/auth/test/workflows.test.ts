@@ -577,6 +577,20 @@ test('operator fencing delegates fanout to a committed continuation and resumes 
   beforeRevoke = undefined;
 }, 30000);
 
+test('a failed native reservation reports its first actual failure as the registration cause', async () => {
+  failReserve = true;
+  try {
+    const failure = await workflows.beginRegistration({ key: 'reserve-failure', handle: 'Reserve_Failure' }).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    const cause = (failure as { cause?: unknown } | undefined)?.cause;
+    expect(cause instanceof Error ? cause.message : undefined).toBe('Injected handle reservation failure');
+  } finally {
+    failReserve = false;
+  }
+}, 60_000);
+
 // The installed native host shares its database with copy custody. Exercise
 // that lane as well as the historical separate-system-store restart above.
 test('native copy registrations publish pending events across close/relaunch and concurrent callers', async () => {
@@ -605,8 +619,11 @@ test('native copy registrations publish pending events across close/relaunch and
 test('failed launch keeps the first error through cleanup failure and a later host recovers', async () => {
   await workflows.close();
   const shutdown = DBOS.shutdown.bind(DBOS);
+  let clearedBeforeLaunch = false;
   DBOS.shutdown = (async (config) => {
+    const beforeLaunch = !DBOS.isInitialized();
     await shutdown(config);
+    clearedBeforeLaunch = beforeLaunch && config?.deregister === true;
     throw new Error('cleanup failed');
   }) as typeof DBOS.shutdown;
   try {
@@ -620,21 +637,36 @@ test('failed launch keeps the first error through cleanup failure and a later ho
   } finally {
     DBOS.shutdown = shutdown;
   }
-  const recovered = createAccountWorkflows(options);
-  await recovered.start();
-  const opened = await recovered.beginRegistration({
+  expect(clearedBeforeLaunch).toBe(true);
+  workflows = createAccountWorkflows(options);
+  await workflows.start();
+  const opened = await workflows.beginRegistration({
     key: 'lifecycle-failed-launch',
     handle: 'Lifecycle_Failed',
   });
   expect(opened.accountId).toBe('workflow-account-lifecycle-failed-launch');
-  await recovered.close();
-  workflows = recovered;
+}, 60_000);
+
+test('a failed SDK launch releases its already initialized executor', async () => {
+  await workflows.close();
+  const launch = DBOS.launch;
+  DBOS.launch = async (input) => {
+    await launch.call(DBOS, input);
+    expect(DBOS.isInitialized()).toBe(true);
+    throw new Error('injected failure after executor initialization');
+  };
+  try {
+    const failing = createAccountWorkflows(options);
+    await expect(failing.start()).rejects.toThrow('injected failure after executor initialization');
+    expect(DBOS.isInitialized()).toBe(false);
+  } finally {
+    DBOS.launch = launch;
+    if (DBOS.isInitialized()) await DBOS.shutdown({ deregister: true });
+  }
 }, 60_000);
 
 test('a second host does not shut down a healthy owner', async () => {
-  await workflows.close();
-  workflows = createAccountWorkflows(options);
-  await workflows.start();
+  await restart();
   const other = createAccountWorkflows(options);
   await expect(other.start()).rejects.toThrow('Another Auth workflow host owns DBOS in this process');
   const opened = await workflows.beginRegistration({
@@ -646,41 +678,25 @@ test('a second host does not shut down a healthy owner', async () => {
 
 test('close during launch settles that generation before a sequential host starts', async () => {
   await workflows.close();
-  let releaseLaunch = () => {};
-  const gate = new Promise<void>((resolve) => {
-    releaseLaunch = resolve;
-  });
+  const registering = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
   const launching = createAccountWorkflows({
     ...options,
-    registerWorkflows: () => gate,
+    registerWorkflows: () => {
+      registering.resolve();
+      return gate.promise;
+    },
   });
   const start = launching.start();
+  await Promise.race([registering.promise, start]);
   const closed = launching.close();
-  releaseLaunch();
-  await closed;
-  await expect(start).rejects.toThrow('Auth workflow host is stopped');
-  const next = createAccountWorkflows(options);
-  await next.start();
-  await start.catch(() => {});
-  const opened = await next.beginRegistration({
+  gate.resolve();
+  await Promise.all([closed, expect(start).rejects.toThrow('Auth workflow host is stopped')]);
+  workflows = createAccountWorkflows(options);
+  await workflows.start();
+  const opened = await workflows.beginRegistration({
     key: 'lifecycle-close-during-launch',
     handle: 'Lifecycle_Close',
   });
   expect(opened.accountId).toBe('workflow-account-lifecycle-close-during-launch');
-  await next.close();
-  workflows = next;
-}, 60_000);
-
-test('a failed native reservation reports its first actual failure as the registration cause', async () => {
-  failReserve = true;
-  try {
-    const failure = await workflows.beginRegistration({ key: 'reserve-failure', handle: 'Reserve_Failure' }).then(
-      () => undefined,
-      (error: unknown) => error,
-    );
-    const cause = (failure as { cause?: unknown } | undefined)?.cause;
-    expect(cause instanceof Error ? cause.message : undefined).toBe('Injected handle reservation failure');
-  } finally {
-    failReserve = false;
-  }
 }, 60_000);

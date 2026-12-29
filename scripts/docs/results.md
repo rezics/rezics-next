@@ -14,7 +14,8 @@ run. A lost SSH connection by itself says nothing about the command outcome.
 | `.command-result` | The root command completed. Keep its status while descendants and resources settle. |
 | `.owned-cleanup-incomplete.json` | Processes remain after bounded cleanup. Keep the active cgroup visible to admission. |
 | `.owned-resources-incomplete.json` | Docker listing or resource cleanup is unresolved. Retain the underlying diagnostic. |
-| `CLEANING` | A disconnected probe sees a root result, lifetime receipt or incomplete cleanup without `exit-status`. |
+| `CLEANING` | A disconnected probe sees a root result, lifetime receipt or unconfirmed cleanup marker. Keep waiting for the supervisor. |
+| `CLEANUP_INCOMPLETE` | The run and its durable store agree on an incomplete cleanup receipt. End the reconnect wait and retain the physical run for reconciliation. |
 | `exit-status` | Only this terminal file exposes the root result to the reconnect probe. |
 | `physical-run-status.json` | Native verdict after exit resolution. Reconciliation still verifies cleanup independently. |
 

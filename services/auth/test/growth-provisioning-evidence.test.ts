@@ -1,4 +1,5 @@
 import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
+import { publicRegistrationStage } from './support/public-registration-stage.ts';
 import { trustedAccessPorts } from './support/trusted-access.ts';
 import { consumableGrowth } from './support/consumable-growth.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
@@ -16,6 +17,7 @@ import {
   assertGrowthAccessPaths,
   capture,
   checkGrowth,
+  seed,
   type GrowthDatabase,
 } from '../../kernel/test/support/growth.ts';
 
@@ -95,12 +97,26 @@ async function seedDecoys(database: GrowthDatabase, from: number, to: number) {
       timestamptz '2000-01-01','decoy-'||i,CASE WHEN i%2=0 THEN $3 ELSE 'decoy-'||i END,'password' FROM generate_series($1::int,$2::int) i`,
     [from, to, reference.credentialId],
   );
-  await database.admin.query(
-    `INSERT INTO auth_registration_stage
-    (registration_id,request_key,handle,account_id,reservation_id,request_digest,ciphertext,expires_at)
-    SELECT 'decoy-'||i,'decoy-'||i,'hot','decoy-'||i,'hot-reservation','digest'::bytea,'ciphertext'::bytea,
-      timestamptz '2000-01-01' FROM generate_series($1::int,$2::int) i`,
-    [from, to],
+  // Keep the generic receipts above unstaged. Independent public subjects can
+  // share their stale reservation label without supplying a receipt source.
+  await seed(
+    database,
+    {
+      name: 'stale public registration stages',
+      hotPartition: 0,
+      rows: ({ ordinal }) => ({
+        'public.auth_registration_stage': [
+          {
+            ...publicRegistrationStage(`decoy-${ordinal}`, { handle: 'hot', accountId: `stage-decoy-${ordinal}` }),
+            reservation_id: 'hot-reservation',
+            ciphertext: Buffer.from('ciphertext'),
+            expires_at: new Date('2000-01-01T00:00:00.000Z'),
+          },
+        ],
+      }),
+    },
+    { from, to: to + 1 },
+    { maintenance: false },
   );
 }
 

@@ -189,6 +189,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
           nextCursor: page.next,
         };
       },
+      { access: 'read', operations: ['subject.search'] },
     ),
     tool(
       'conversation_inspect',
@@ -210,6 +211,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
         }));
         return { id, type, labels, descriptions, revision, evidence, ...page };
       },
+      { access: 'read', operations: ['subject.get', 'subject.relations'] },
     ),
     tool(
       'conversation_search',

@@ -5,6 +5,35 @@
 Use the [terminal host](host.md) and choose an explicit Launcher profile. Start with `list-installed`.
 Use existing instance IDs for changes. For games installed from a REZICS release, see [packages](packages.md).
 
+## Multiplayer servers
+
+The [server browser](../../docs/launcher/game-servers.md) and the host share the same profile.
+Pass a JSON file or `-` for standard input when the command takes an object.
+
+| Command | Request |
+| --- | --- |
+| `read-game-servers` | No argument. Returns the local revision, saved IDs and entries, and remembered launches. |
+| `game-server-sources` | No argument. Lists active extension IDs, names and server entries. |
+| `search-game-servers` | `{}` for the first public page. Optional `text`, `gameId`, `region` and `version`. Repeat the same input with `cursor` set to `next` until it is null, including after a sparse page. |
+| `change-game-servers` | Use the reviewed `revision`. For `action: "save"` supply `server` and optionally a saved `id` to edit. For `"remove"` supply the saved `id`. For `"clear-recent"` supply only the revision and action. |
+| `join-game-server` | Supply a prepared Minecraft Java `instanceId`, `server` and a boolean `remember`. Requires the running host. Check the result for `historyError` before reporting that the launch was remembered. |
+
+A search result's `id` identifies the public Subject. Its `server` field is present only for a
+usable address. Pass that field alone as the server value. A saved row has a separate local ID.
+For example, after reading an empty profile, the request below creates one local entry.
+
+```json
+{
+  "revision": "empty",
+  "action": "save",
+  "server": { "name": "North", "address": "north.example:25565", "game": "Minecraft Java", "version": "1.21.1" }
+}
+```
+
+Use the returned revision for the next edit. After a conflict read the list again and review
+the specific change. A successful join command means the game started. Confirm the in-game
+connection separately. Use `remember: false` unless the player wants this launch in Recent.
+
 ## Discover and link a visual novel
 
 `discover-vn` scans a chosen folder for candidate `.exe`, `.sh` and `.py` files. It skips linked paths and

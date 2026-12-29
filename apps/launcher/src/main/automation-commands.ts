@@ -19,6 +19,7 @@ import { agentCommands } from './agent-commands';
 import { catalogCommands } from './catalog-automation';
 import { workbenchCommands } from './workbench-automation';
 import type { OverlayBridge } from './overlay-bridge';
+import { serverCommands } from './plugins/game-servers';
 import { gameFootprintsCommands } from './plugins/game-footprints';
 import { launchDiagnosticsCommands } from './plugins/launch-diagnostics-automation';
 import { thunderstoreCommands } from './plugins/thunderstore-automation';
@@ -82,6 +83,7 @@ const pluginCommands = {
   'visual-novel': visualNovelCommands,
   'launch-diagnostics': launchDiagnosticsCommands,
   'game-footprints': gameFootprintsCommands,
+  'game-servers': serverCommands,
   'local-game': thunderstoreCommands,
 } satisfies { [Id in BundledPluginId]: PluginAutomationHandlers<Id> };
 

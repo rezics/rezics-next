@@ -11,6 +11,8 @@ import { originalOpeningSql, positionedOriginalCopy } from './public-filter-orig
 import { routeOf } from '../route/route.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import {
+  CATALOGUE_PROPERTY_PROOF_POINTS,
+  cataloguePropertyProofPoints,
   PUBLIC_FILTER_ACCOUNT_DOMAIN,
   PUBLIC_FILTER_CATALOGUE_TEXT_KEYS,
   publicFilterCoverageKeys,
@@ -1148,6 +1150,14 @@ async function readPopulations(
         }
       : retention?.statement(sql, values);
     const shared = costs[0]!;
+    // A miss can follow all eight property checks. Keep the reservation on
+    // refusal and settle only against the immutable definition we observed.
+    const reserveProperties = !discovery && !publication && !facet && !receipt;
+    if (reserveProperties) {
+      shared.inputKeys += CATALOGUE_PROPERTY_PROOF_POINTS;
+      shared.dependencyPoints += CATALOGUE_PROPERTY_PROOF_POINTS;
+      shared.rows += CATALOGUE_PROPERTY_PROOF_POINTS;
+    }
     shared.statements++;
     if (composed && !facet) shared.resultWrites++;
     shared.bytes = Buffer.byteLength(composed?.text ?? sql) + search.encodedStateByteLength(composed?.values ?? values);
@@ -1216,6 +1226,14 @@ async function readPopulations(
       return unready();
     }
     if (rows.length !== 1 || rows[0]!.slot !== 0) throw new TypeError('Incomplete native population binding');
+    if (reserveProperties) {
+      const row = rows[0]!;
+      const points = row.coverage_bootstrap !== row.bootstrap ? cataloguePropertyProofPoints(row.dependency_keys) : 0;
+      const unused = CATALOGUE_PROPERTY_PROOF_POINTS - points;
+      shared.inputKeys -= unused;
+      shared.dependencyPoints -= unused;
+      shared.rows -= unused;
+    }
     const observations = rows.map((row, slot) => {
       const member = members[slot]!;
       const observed = populationResult(

@@ -83,6 +83,36 @@ query with `--cursor "$NEXT"` while `next` is present, even on a sparse page. Re
 partial results. A refused or unavailable read exits with an error. A failed image lookup leaves the
 Subject readable with `galleryStatus` set to `unavailable`.
 
+## Find a material variant
+
+After [reviewing the imported model](../../packages/distribution/INTAKE.md#review-material-variants),
+set `VERSION` to its published model version UUID. List named choices and keep one UUID as
+`CHOICE`. Follow its material links and save a material version UUID as `MATERIAL`.
+
+```sh
+bun examples/assets/catalogue.ts --api "$API" --id "$VERSION" --incoming rezics:variantOf
+bun examples/assets/catalogue.ts --api "$API" --id "$CHOICE" --outgoing rezics:usesMaterial
+bun examples/assets/catalogue.ts --api "$API" --id "$MATERIAL" --incoming rezics:usesMaterial
+bun examples/assets/catalogue.ts --api "$API" --id "$MATERIAL" --outgoing rezics:usesTexture
+```
+
+To find which choices explicitly assign this material on the first primitive of the first
+mesh, require the base version and the material assignment together. Keep the primitive
+qualifier on the same statement as the material.
+
+```sh
+bun examples/assets/catalogue.ts --api "$API" --kind model --condition '{
+  "and": [
+    {"statement":{"property":"rezics:variantOf","in":["'"$VERSION"'"]}},
+    {"statement":{"property":"rezics:usesMaterial","in":["'"$MATERIAL"'"],
+      "qualifiers":[{"property":"rezics:meshPrimitive","in":["0/0"]}]}}
+  ]
+}'
+```
+
+For a primitive with no override, inspect the model version’s own `rezics:usesMaterial` links.
+The version owns the file and its checksum evidence stays with the linked MediaObject.
+
 ## Inspect the lighting kit offline
 
 Run the following from the workspace root with dependencies installed. It prints 23 JSON Lines records

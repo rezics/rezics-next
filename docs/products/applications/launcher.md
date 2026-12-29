@@ -13,6 +13,8 @@ can still require its own downloads, licence or sign-in.
   save folders. If you have two versions, select the right installation before you
   play or restore a backup. For Minecraft Java, check the game version, loader, mods
   and pack dependencies together. Microsoft authorization is separate.
+- In **Games → Servers**, add an address or find a server in REZICS or an extension list.
+  Select **View** to copy the address or [join with Minecraft Java](../../launcher/game-servers.md#check-or-join).
 - For a visual novel, open **Reading journal** to record routes, notes and a rating.
   Each installation keeps its own journal. Anyone with access to the local profile
   can read the files.

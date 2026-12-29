@@ -66,7 +66,12 @@ import beginBootstrap from './public-filter-source-binding-begin.sql';
 import readBootstrap from './public-filter-source-binding-bootstrap.sql';
 import adoptBootstrap from './public-filter-source-binding-adopt.sql';
 import abortBootstrap from './public-filter-source-binding-abort.sql';
-import { publicFilterCoverageKeys, PUBLIC_FILTER_CATALOGUE_TEXT_KEYS } from './public-filter-coverage-pending.ts';
+import {
+  cataloguePropertyProofPoints,
+  publicFilterCoverageKey,
+  publicFilterCoverageKeys,
+  PUBLIC_FILTER_CATALOGUE_TEXT_KEYS,
+} from './public-filter-coverage-keys.ts';
 import { PUBLIC_FILTER_ACCOUNT_DOMAIN } from './public-filter-coverage-maintenance.ts';
 import {
   beginPublicFilterCoverageBaseline,
@@ -1684,6 +1689,7 @@ export function createNativePublicFilterSourceBinding(
     if (!publication) return requirePopulationBaseline(cut.row);
     const consumer = cut.bootstrap.consumer;
     const mixed = 'representation' in cut.definition.capture;
+    const supplement = mixed ? 0 : cataloguePropertyProofPoints(cut.definition.dependencyKeys);
     const withdrawals = mixed && cut.row.withdrawal_digest !== null;
     const points = withdrawals ? DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS + 1 : 0;
     const coverage = mixed
@@ -1695,10 +1701,12 @@ export function createNativePublicFilterSourceBinding(
         ? 'semantic_serving_discovery_book_withdrawals_v4'
         : mixed
           ? 'semantic_serving_mixed_coverage_v1'
-          : 'semantic_serving_published_coverage_v1',
+          : supplement
+            ? `semantic_serving_property_coverage_v1_${supplement}`
+            : 'semantic_serving_published_coverage_v1',
       text: withdrawals
         ? `/* semantic.native-keyed:${points}:${points} */\n${currentDiscoveryBookCoverage}`
-        : `/* semantic.native-keyed:15:20 */
+        : `/* semantic.native-keyed:${15 + supplement}:${20 + supplement} */
        SELECT 1 FROM ${coverage}
        WHERE generation >= $6::bigint`,
       values: [
@@ -3222,6 +3230,7 @@ export function createNativePublicFilterSourceBinding(
     )
       return { status: 'progress', repairs: [], frontier: step, cost };
     let next = structuredClone(state);
+    const unindexed = new Set<string>();
     let repairs: PublicSourceRepair[] = [],
       output: RepairRecord['output'] = null,
       account: AccountDiscoveryRepairObservation | undefined,
@@ -3536,6 +3545,21 @@ export function createNativePublicFilterSourceBinding(
           )
             throw new BindingError('binding_mismatch');
           await currentRepairHome(bootstrap.id, request.execution, project, page.source, db);
+          // A complete Source page may contain an exact statement that the
+          // scalar matcher cannot represent, even without a repair locator.
+          if (originalSubject && !old) {
+            for (const row of page.records) {
+              const facet = row.indexed?.facet;
+              if (
+                facet?.kind === 'item' ||
+                facet?.kind === 'code' ||
+                facet?.kind === 'time' ||
+                (facet?.kind === 'quantity' && facet.indexedAmount !== undefined)
+              )
+                continue;
+              unindexed.add(publicFilterCoverageKey({ kind: 'property', property: row.statement.property.id }));
+            }
+          }
           const digest = projectionDigest(page);
           if (
             retainedLocatorDigests &&
@@ -3612,7 +3636,12 @@ export function createNativePublicFilterSourceBinding(
     };
     if (replay && encode(record) !== encode(replay)) throw new BindingError('binding_mismatch');
     if (!old) {
+      cost.inputKeys += unindexed.size;
+      cost.frontierWrites += unindexed.size;
+      cost.dependencyPoints += unindexed.size;
+      cost.rows += unindexed.size;
       const saved = await nativeSourceQuery(db, repairSave, {
+        unindexed_keys: [...unindexed].sort(),
         bootstrap: id,
         execution: request.execution,
         step,
@@ -4373,6 +4402,7 @@ export function createNativePublicFilterSourceBinding(
         throw new BindingError('binding_mismatch');
       if (usePublishedCoverage && !existing && !displaced) {
         const mixed = 'representation' in capture;
+        const supplement = mixed ? 0 : cataloguePropertyProofPoints(resolved.definition.dependencyKeys);
         const assets = request.assetRegistration !== undefined;
         const assetEnrollment = assets && usePublishedCoverage === 'reconcile';
         if (
@@ -4524,7 +4554,9 @@ export function createNativePublicFilterSourceBinding(
                     : 'semantic_discovery_book_clean_page_handoff_v1'
                   : scopedWithdrawal
                     ? 'semantic_discovery_book_withdrawal_pit_handoff_v6'
-                    : 'semantic_fresh_serving_pit_handoff_v5',
+                    : supplement
+                      ? `semantic_fresh_property_pit_handoff_v1_${supplement}`
+                      : 'semantic_fresh_serving_pit_handoff_v5',
                 text: scopedWithdrawal
                   ? (page ? handoffDiscoveryBookPitForPage : handoffDiscoveryBookPit).replace(
                       '25:47:3',
@@ -4532,7 +4564,9 @@ export function createNativePublicFilterSourceBinding(
                     )
                   : page
                     ? handoffCleanDiscoveryBookPitForPage
-                    : handoffServingPit,
+                    : supplement
+                      ? handoffServingPit.replace('25:47:3', `${25 + supplement}:${47 + supplement}:3`)
+                      : handoffServingPit,
                 values: [
                   id,
                   registration.registration.id,
@@ -4954,12 +4988,12 @@ export function createNativePublicFilterSourceBinding(
             : independent
               ? ordinaryOpening
                 ? '23:32:2'
-                : '21:30:2'
+                : `${21 + supplement}:${30 + supplement}:2`
               : bookList
                 ? ordinaryOpening
                   ? '38:54:1'
                   : '36:52:1'
-                : '18:24:1';
+                : `${18 + supplement}:${24 + supplement}:1`;
           const statement = {
             name: workParts
               ? 'semantic_attach_ranked_discovery_book_pit_v2'
@@ -4972,14 +5006,18 @@ export function createNativePublicFilterSourceBinding(
                       : ordinaryOpening
                         ? 'semantic_attach_mixed_opening_v1'
                         : 'semantic_attach_mixed_request_pit_v1'
-                    : 'semantic_attach_request_pit_v3'
+                    : supplement
+                      ? `semantic_attach_property_request_pit_v1_${supplement}`
+                      : 'semantic_attach_request_pit_v3'
                   : mixed
                     ? 'semantic_attach_mixed_coverage_v1'
                     : bookList
                       ? ordinaryOpening
                         ? 'semantic_attach_book_opening_v1'
                         : 'semantic_attach_book_coverage_v1'
-                      : 'semantic_attach_subject_coverage_v1',
+                      : supplement
+                        ? `semantic_attach_property_coverage_v1_${supplement}`
+                        : 'semantic_attach_subject_coverage_v1',
             text: attachment
               ? `/* semantic.native-keyed:${workParts ? `${bookAttachPoints + scopedBookRankClaimPoints}:${bookAttachKeys + scopedBookRankClaimKeys}:3` : `${bookAttachPoints}:${bookAttachKeys}:2`} */\n${attachment.text}`
               : `/* semantic.native-keyed:${footprint} */
@@ -5134,6 +5172,11 @@ export function createNativePublicFilterSourceBinding(
         }
       }
       const open = async (client: CommandTransaction) => {
+        if ('catalogueCoverage' in capture && capture.catalogueCoverage) {
+          cost.inputKeys += 4;
+          cost.dependencyPoints += 4;
+          cost.rows += 4;
+        }
         const [inserted] = await nativeSourceQuery(client, beginBootstrap, {
           bootstrap: randomUUID(),
           read_definition: resolved.definition.readDefinition,

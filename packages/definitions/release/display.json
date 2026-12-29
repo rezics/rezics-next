@@ -555,6 +555,16 @@
       "zh-Hans": "可独立引用的游戏追加作品，包括资料片和 DLC；没有独立作品身份的补丁、下载文件或附带素材不算。",
       "zh-Hant": "可獨立參照的遊戲追加作品，包括資料片和 DLC；沒有獨立作品身分的修補程式、下載檔案或附帶素材不算。"
     },
+    "schema:GameServer": {
+      "de": "Ein Mehrspielerserver, der bei einem Wechsel der Adresse oder der Spielversion denselben Eintrag behält.",
+      "en": "A multiplayer server that players can return to even when its address or game version changes.",
+      "es": "Servidor multijugador que conserva su ficha aunque cambie la dirección o la versión del juego.",
+      "fr": "Serveur multijoueur qui conserve sa fiche même si son adresse ou la version du jeu change.",
+      "ja": "アドレスやゲームのバージョンが変わっても同じサーバーとして扱う、マルチプレイ用のサーバー。",
+      "ko": "주소나 게임 버전이 바뀌어도 같은 서버로 식별할 수 있는 멀티플레이어 게임 서버입니다.",
+      "zh-Hans": "玩家可以反复访问的多人游戏服务器。地址或游戏版本变化后仍沿用同一条目。",
+      "zh-Hant": "玩家可重複造訪的多人遊戲伺服器。位址或遊戲版本變更後仍沿用同一筆紀錄。"
+    },
     "wd:Q20631656": {
       "de": "Eine eigenständig identifizierte Softwareveröffentlichung für ein oder mehrere Werke; Plattform- und Sprachlisten allein erzeugen keine weiteren Veröffentlichungen.",
       "en": "An independently identified software release representing one or more works; platform and language lists alone do not create separate releases.",

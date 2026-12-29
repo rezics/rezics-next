@@ -231,5 +231,5 @@
       }
     }
   ],
-  "scope": ["game/all", "game/releases", "game/add-ons", "game/before-2000"]
+  "scope": ["game/all", "game/releases", "game/add-ons", "game/servers", "game/before-2000"]
 }

@@ -301,6 +301,8 @@ export async function nativeFixture(
     phase = 'Auth host construction';
     const secret = randomBytes(48).toString('hex');
     const stagingKey = randomBytes(32);
+    // DBOS recovers this replica's pending maintenance under the same executor.
+    const executorId = `erasure-${randomUUID()}`;
     const createHost = () =>
       createAuthHost({
         database: pool,
@@ -320,7 +322,7 @@ export async function nativeFixture(
         },
         ...(options.turnstile ? { turnstile: options.turnstile } : {}),
         stagingKey,
-        executorId: `erasure-${randomUUID()}`,
+        executorId,
         maintenanceSchedule: '* * * * * *',
       });
     const ownHost = (generation: typeof host) => resources.own('Auth workflow host', () => generation.stop());
@@ -347,13 +349,14 @@ export async function nativeFixture(
       get host() {
         return host;
       },
-      async restart() {
+      async restart(beforeStart?: (replacement: typeof host) => void) {
         if (!options.restartable) throw new Error('Restart requires independent fixture proof bindings');
         await hostRelease.release();
         pool = await openPool();
         poolRelease = ownNativePool(pool, resources, 'Auth pool');
         host = await createHost();
         hostRelease = ownHost(host);
+        beforeStart?.(host);
         await host.start();
       },
       key,

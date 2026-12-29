@@ -40,6 +40,7 @@ properties:
   rezics:triangleCount: "Triangles"
   rezics:vertexCount: "Sommets"
   rezics:meshCount: "Maillages"
+  rezics:meshPrimitive: "Primitive du maillage"
   rezics:materialCount: "Matériaux"
   rezics:boneCount: "Os"
   rezics:morphTargetCount: "Cibles de morphing"

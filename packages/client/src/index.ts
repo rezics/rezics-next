@@ -313,6 +313,11 @@ export type KernelSubjectsClient = Omit<SubjectsClient, keyof Function> &
 type MountedSubjectRead = SubjectRoutes[':id']['get']['response'][200];
 export type SubjectReadQuery = SubjectRoutes[':id']['get']['query'];
 export type SubjectRead = MountedSubjectRead;
+export type SubjectRevisionDetail = SubjectRoutes[':id']['revisions'][':revision']['get']['response'][200];
+export { exactSubjectRevision, subjectRevisionSummary } from './subject-revisions.ts';
+export type SubjectFacetRequest = SubjectRoutes['$facets']['post']['body'];
+export type SubjectFacetPage = SubjectRoutes['$facets']['post']['response'][200];
+export { isSubjectFacetPage } from './subject-facets.ts';
 export type SubjectMembersQuery = SubjectRoutes[':id']['members']['get']['query'];
 export type SubjectMembersResponse = SubjectRoutes[':id']['members']['get']['response'][200];
 export type SubjectMember = SubjectMembersResponse['members'][number];

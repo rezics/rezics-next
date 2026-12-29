@@ -40,6 +40,20 @@ add-ons:
     type:
       in:
         - wd:Q209163
+servers:
+  labels:
+    en: Game servers
+    zh-Hant: 遊戲伺服器
+    zh-Hans: 游戏服务器
+    ja: ゲームサーバー
+    ko: 게임 서버
+    de: Spielserver
+    fr: Serveurs de jeu
+    es: Servidores de juego
+  filter:
+    type:
+      in:
+        - schema:GameServer
 before-2000:
   labels:
     en: Games released before 2000

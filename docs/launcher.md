@@ -12,6 +12,9 @@ An unfamiliar game can gain support through the [extension marketplace](launcher
 The desktop target is Windows x64. Overlay is a separately startable Rust host with a bundled React panel
 for windowed and borderless games.
 
+Use [Servers](launcher/game-servers.md) to browse saved addresses, recent launches, the REZICS index
+and extension lists. Players can copy a destination or join with a prepared Minecraft Java installation.
+
 Launcher can export completed process periods for [REZICS Footprints](library/footprint.md#local-game-capture).
 
 Use [Steam import](launcher/library-import.md) to bring an existing installation into Launcher.

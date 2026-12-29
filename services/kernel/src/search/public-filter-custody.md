@@ -78,9 +78,10 @@ is part of the canonical definition and registration. It keeps the ordinary hit 
 text PIT, scoped facets and old unmarked registrations do not carry this purpose. Facet storage
 matches the purpose and read definition before consuming the prepared observation.
 
-Independent statement and Type facets can repair the same Subject. Each keeps its own verified Source
-steps, writer receipt and covered cut. A different settled repair can establish the current physical
-winner only for an identical indexed document on the same consumer, incarnation, alias and home epoch.
+Prepared Subject hits with a statement predicate, statement facets and Type facets can independently
+repair the same Subject. Each keeps its own verified Source steps, writer receipt and covered cut.
+A different settled repair can establish the current physical winner only for an identical indexed
+document on the same consumer, incarnation, alias and home epoch.
 The later Source version must reach the original completion, with a later enrollment and completion.
 Custody checks both writes and their recorded winners, locks the current writer and reads back the
 current indexed version and complete body. Absence cannot prove equivalence for a delete. Other

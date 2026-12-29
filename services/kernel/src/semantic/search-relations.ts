@@ -209,7 +209,7 @@ function rowsByHome<T extends { route: number | null }>(rows: T[]) {
 }
 
 function relationCursor(row: RelationCursorRow): RelationCursor | undefined {
-  const { route, subject_id, property, value, revision, book_topic_at_end, after_slot, after_candidate } = row;
+  const { route, subject_id, property, value, revision, at_end, after_slot, after_candidate } = row;
   if (route === null || subject_id === null || property === null || value === null || revision === null) return;
   return {
     route,
@@ -217,9 +217,9 @@ function relationCursor(row: RelationCursorRow): RelationCursor | undefined {
     property,
     value,
     revision,
-    // Restored evidence can lie behind the retained cursor at the end of an exact Book topic range.
-    after_slot: book_topic_at_end ? ZERO : after_slot,
-    after_candidate: book_topic_at_end ? ZERO : after_candidate,
+    // A failed qualifier or withheld witness may have exhausted this shared tuple. Start the next probe at the head.
+    after_slot: at_end ? ZERO : after_slot,
+    after_candidate: at_end ? ZERO : after_candidate,
     previous_slot: after_slot,
     previous_candidate: after_candidate,
   };
@@ -490,8 +490,8 @@ async function readBookKeywordOpeningPacket(
         SELECT route / 16 AS partition_no,
           least(${MAX_RELATION_FACET_VALUES}, greatest(1, 1000 / count(*)::integer)) AS property_limit,
           jsonb_agg(jsonb_build_object('route',route,'subject_id',subject_id,'property',property,'value',value,
-            'after_slot',CASE WHEN book_topic_at_end THEN '${ZERO}' ELSE after_slot END,
-            'after_candidate',CASE WHEN book_topic_at_end THEN '${ZERO}' ELSE after_candidate END)) AS requests
+            'after_slot',CASE WHEN at_end THEN '${ZERO}' ELSE after_slot END,
+            'after_candidate',CASE WHEN at_end THEN '${ZERO}' ELSE after_candidate END)) AS requests
         FROM cursors GROUP BY route / 16 HAVING NOT bool_and(book_topic_absent)
       ), selected AS (
         SELECT witness.* FROM homes prefetch CROSS JOIN LATERAL (${probeRowsForHome()}) witness ${selectionBound}

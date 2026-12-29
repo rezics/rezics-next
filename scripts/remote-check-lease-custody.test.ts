@@ -58,7 +58,7 @@ async function fixture(actualSlot = false, bound = 10_000, slots = ['0', 'expres
     writeFileSync(systemctl, `#!/usr/bin/env python3\nimport sys\nfrom pathlib import Path\ngroup=Path(${JSON.stringify(group)})\nlive='populated 1' in (group/'cgroup.events').read_text()\nargs=sys.argv[1:]\nif 'is-active' in args:sys.exit(0 if live else 1)\nif 'show' in args and any('TasksCurrent' in x for x in args):print(1 if live else 0)\n`); chmodSync(systemctl, 0o755);
     script = slotScript({ name: 'a', address: 'fixture', identity: 'fixture', slots: 3, memoryMaxGiB: 24, cpuQuotaPercent: 600, processorsPerSlot: 2 }, 1, 3, 2, 2, false, undefined, false)
       .replaceAll('/srv/rezics-check', hostRoot).replaceAll('/sys/fs/cgroup', cgroups)
-      .replaceAll('update_host_pressure(sys.argv[1])[0]', 'False');
+      .replaceAll('update_host_pressure(sys.argv[1])[0]', '"clear"');
     // The actual SSH transport still carries slotScript as one argv string.
     expect(Buffer.byteLength(script)).toBeLessThan(120_000);
     writeFileSync(join(hostRoot, 'actual-slot-script.sh'), script);

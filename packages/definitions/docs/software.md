@@ -190,5 +190,14 @@ Link the consumer to its component with `rezics:usesRig`, `rezics:usesMaterial`,
 with `rezics:elementCharacter` or a larger element with `rezics:partOfElement`. The same released
 properties supply direct facts, inverse discovery and native filters for interactive and programmatic clients.
 
+For [material variants in a model](../../distribution/INTAKE.md#review-material-variants), put
+the default `rezics:usesMaterial` links on the model version. A named in-file choice is a
+`rezics:CreativeAsset` of kind `model`. Its `rezics:variantOf` targets that exact version and
+can carry the one-based `schema:position` in the published choice list. Keep the choice’s
+explicit assignments on its own `rezics:usesMaterial` statements. Each `rezics:meshPrimitive`
+qualifier pairs a zero-based mesh index with a zero-based primitive index within that mesh,
+such as `0/1`. Repeat the whole pair when one material applies to several primitives.
+Search matches direct assignments. Follow the base version for defaults and file evidence.
+
 For file-wide facts, URL-specific attributes and the limits of a checksum match, see
 [Catalogue files and release groups](works.md#catalogue-files-and-release-groups).

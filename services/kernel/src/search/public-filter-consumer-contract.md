@@ -99,6 +99,12 @@ The matching reader takes ownership after the registration pointer clears.
 
 ## Attached catalogue preparation
 
+If a worker completes an attached Subject build after the opening request returns,
+keep its adopted observation on the original registration. Close the materializing PIT
+once the prepared rows are durable. The next matching request claims the same observation
+before serving, with the ordinary Source, execution and disclosure checks. Releasing
+the registration in the worker would discard progress for readers observing Retry-After.
+
 For attached ID order [batch identities](prepared-catalogue.ts) only with a mandatory literal
 tag and a positive type bound per alternative. Union mandatory tags at AND, intersect at OR.
 Prefer the first direct conjunct. NOT contributes neither bound. Reject text, inverse, Concept

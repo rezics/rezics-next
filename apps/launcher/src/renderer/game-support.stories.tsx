@@ -1,5 +1,6 @@
 import {
   bundledSurfaces,
+  extensionServerSources,
   surfaceSource,
   reviewExtensionPermissions,
   type ExtensionManifest,
@@ -77,6 +78,7 @@ const meta = {
         };
       },
       listWorkbenchExtensions: async () => state,
+      gameServerSources: async () => extensionServerSources(state),
       previewMarketplaceExample: async (id) => preview(marketplaceExamples.find((example) => example.id === id)!),
       chooseWorkbenchExtension: async () => preview(manifest),
       installWorkbenchExtension: async (revision) => {
@@ -156,6 +158,18 @@ export const LocalProvider: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Extensions' }));
     await expect(await canvas.findByRole('button', { name: 'Game support' })).toBeVisible();
+  },
+};
+
+export const ServerList: Story = {
+  play: async (context) => {
+    await LocalProvider.play!(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(await canvas.findByRole('button', { name: 'Servers extension filter' }));
+    await userEvent.type(await canvas.findByRole('searchbox', { name: 'Search extensions' }), 'lantern.example Europe');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review Sunday servers' }));
+    await expect(await canvas.findByText('lantern.example:25565')).toBeVisible();
+    await expect(canvas.getByText('cedar.example:25566')).toBeVisible();
   },
 };
 

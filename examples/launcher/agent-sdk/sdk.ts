@@ -49,6 +49,7 @@ export type ExtensionResource = {
 
 export type Check =
   | { kind: 'games' | 'views' | 'surfaces' | 'libraries'; id: string }
+  | { kind: 'servers'; id: string; expect: string }
   | { kind: 'resources'; id: string; expect: Pick<ExtensionResource, 'modId' | 'folder' | 'format'> }
   | { kind: 'commands'; id: string; argument?: string; expect: string }
   | { kind: 'loaders'; id: string; files: string[]; state?: string; expect: Mod[] };

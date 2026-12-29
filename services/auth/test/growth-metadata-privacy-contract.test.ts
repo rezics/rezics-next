@@ -1,10 +1,12 @@
 import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
+import { publicRegistrationStage } from './support/public-registration-stage.ts';
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { nativeErasurePage } from '../src/erasure-native.ts';
+import { installNativeRoleProducer } from '../src/erasure-coverage.ts';
 import { failNativeQueries, nativeFixture, scopes } from './support/erasure-native.ts';
 import { consumableGrowth } from './support/consumable-growth.ts';
-import { checkGrowth, type GrowthDatabase } from '../../kernel/test/support/growth.ts';
+import { checkGrowth, seed, type GrowthDatabase } from '../../kernel/test/support/growth.ts';
 
 type Selected = { obligationId: string; clientId: string; ownerId: string };
 
@@ -51,6 +53,7 @@ for (const axis of ['clients', 'resource-links', 'encrypted-stages'] as const) {
       await f.host.workflows.close();
       restore();
       db = await openAuthGrowthDatabase(f.fixture.url);
+      installNativeRoleProducer(db.pool);
       let cursor = 0;
       const physical = consumableGrowth({
         name: `metadata-${axis}`,
@@ -124,14 +127,24 @@ for (const axis of ['clients', 'resource-links', 'encrypted-stages'] as const) {
               [prefix, previous + 1, scale],
             );
           } else {
-            await current.admin.query(
-              `INSERT INTO auth_registration_stage
-                (registration_id,request_key,handle,account_id,request_digest,ciphertext,credential_digest,creation_binding)
-               SELECT $1||i,$1||i,$1||i,$1||i,decode(repeat('01',32),'hex'),
-                 decode(repeat('02',256),'hex'),decode(repeat('03',32),'hex'),
-                 '{"historical":"unclassified encrypted creation"}'::jsonb
-               FROM generate_series($2::int,$3::int) i`,
-              [prefix, previous + 1, scale],
+            await seed(
+              current,
+              {
+                name: 'unrelated encrypted registration stages',
+                hotPartition: 0,
+                rows: ({ ordinal }) => ({
+                  'public.auth_registration_stage': [
+                    {
+                      ...publicRegistrationStage(prefix + ordinal),
+                      ciphertext: Buffer.alloc(256, 2),
+                      credential_digest: Buffer.alloc(32, 3),
+                      creation_binding: { historical: 'unclassified encrypted creation' },
+                    },
+                  ],
+                }),
+              },
+              { from: previous + 1, to: scale + 1 },
+              { maintenance: false },
             );
           }
         },

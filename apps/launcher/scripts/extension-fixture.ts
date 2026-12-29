@@ -3,6 +3,7 @@ import {
   isPortableFilename,
   isProviderPath,
   loaderDestination,
+  normalizeServerAddress,
   isMinecraftModelScope,
   type ExtensionDependencyPlan,
   type ExtensionManifest,
@@ -37,6 +38,12 @@ function parseCheck(value: unknown): Check {
     case 'libraries':
       fields(value, ['kind', 'id']);
       break;
+    case 'servers': {
+      const { expect } = fields(value, ['kind', 'id', 'expect']);
+      if (typeof expect !== 'string' || normalizeServerAddress(expect) !== expect)
+        throw new Error('Set expect to the normalized server address.');
+      break;
+    }
     case 'resources': {
       const { expect } = fields(value, ['kind', 'id', 'expect']);
       const { modId, folder, format } = fields(expect, ['modId', 'folder', 'format']);
@@ -71,7 +78,7 @@ function parseCheck(value: unknown): Check {
     }
     default:
       throw new Error(
-        'Choose games, views, surfaces, libraries, resources, commands or loaders for each fixture check.',
+        'Choose games, servers, views, surfaces, libraries, resources, commands or loaders for each fixture check.',
       );
   }
   return value as Check;
@@ -293,7 +300,9 @@ export async function runFixture(root: string, file: string, fixture: Fixture, d
     let error: string | undefined;
     if (blocked) error = blocked;
     else if (!active) error = inactiveReason(manifest, check, !!instanceId);
-    else if (check.kind === 'resources' && instanceId) {
+    else if (check.kind === 'servers') {
+      actual = context.servers?.find((server) => server.id === contribution)?.address;
+    } else if (check.kind === 'resources' && instanceId) {
       try {
         // A matching context entry alone cannot prove the grant is usable. The service also rejects overlapping folders.
         const { provider } = await core.minecraftModels.read(instanceId, contribution);

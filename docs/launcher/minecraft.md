@@ -205,6 +205,26 @@ Minecraft determines which copied worlds its target version can open.
 A portable export carries the exact versions, pack references and original client overrides. Exports keep
 the user's local changes and saves outside the archive.
 
+## Join a multiplayer server
+
+In [Servers](game-servers.md#check-or-join), choose **View** on a listing and select a prepared
+Java instance. If the instance uses an offline player, switch to a
+[Microsoft player](minecraft-accounts.md#choose-a-player) before joining.
+The server address applies to this launch only. The next ordinary **Play** opens the
+instance with its usual settings. The game handles connection, server rules and player access.
+Starting Java cannot confirm a successful join.
+
+[Minecraft Java 1.20 introduced Quick Play](https://www.minecraft.net/en-us/article/trails-tales-update-out-today-java).
+Launcher checks the installed game's and loader's combined launch arguments for multiplayer support.
+Compare the launch profiles for [1.19.4](https://piston-meta.mojang.com/v1/packages/0b276990dc2fe4c1af284f05ad14aa6edb6272a1/1.19.4.json)
+and [1.20](https://piston-meta.mojang.com/v1/packages/2802f60f4db5b8ff4914564aaab2a5b3eb53cbbc/1.20.json).
+An unsupported profile or a conflicting destination stops the launch. Choose a compatible instance
+or use the address in Minecraft's multiplayer menu.
+
+During Quick Play the Launcher report keeps the exit status and diagnosis. It omits process output
+and crash excerpts because either can contain private server details. Minecraft can keep its own logs.
+[Launch argument and privacy case](../../packages/launcher-core/test/minecraft-quick-play.test.ts)
+
 ## Use BMCLAPI for Minecraft downloads
 
 Open an instance’s **Overview → Installation → Download source**. Choose **Official sources** (the default)

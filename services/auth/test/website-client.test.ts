@@ -123,6 +123,10 @@ test('website first authorization materializes standing consent before code issu
       const registration = { publicJwks, redirectUris: [callback], postLogoutRedirectUris: [`${issuer}/`] };
       try {
         await registerUsageReviewers(service, mounted);
+        const installedScopes = async () => {
+          const registered = await pool.query('SELECT scopes FROM auth_client WHERE client_id=$1', [clientId]);
+          return [...registered.rows[0].scopes].sort();
+        };
         for (const purpose of ['inference', 'benchmark']) {
           const scope = purpose + ':reconcile';
           const client = await pool.query('SELECT scopes FROM auth_client WHERE client_id=$1', [
@@ -131,12 +135,12 @@ test('website first authorization materializes standing consent before code issu
           expect(client.rows[0].scopes).toEqual([scope]);
           await expect(
             service.internal.registerWebsiteClient({ ...registration, scopes: [...full.scopes, scope] }),
-          ).rejects.toThrow('Authentication denied');
+          ).rejects.toMatchObject({ code: 'invalid_request' });
+          expect(await installedScopes()).toEqual([...scopes].sort());
         }
         await registerWebsiteDeployment(service, mounted, registration, file);
         expect(websiteWorkerScopes({ WEBSITE_CONFIGURATION_FILE: file })).toBe(full.WEBSITE_SCOPES);
-        const registered = await pool.query('SELECT scopes FROM auth_client WHERE client_id=$1', [clientId]);
-        expect([...registered.rows[0].scopes].sort()).toEqual([...full.scopes].sort());
+        expect(await installedScopes()).toEqual([...full.scopes].sort());
         await expect(
           registerWebsiteDeployment(
             service,
@@ -144,7 +148,8 @@ test('website first authorization materializes standing consent before code issu
             registration,
             file,
           ),
-        ).rejects.toThrow('Authentication denied');
+        ).rejects.toMatchObject({ code: 'invalid_request' });
+        expect(await installedScopes()).toEqual([...full.scopes].sort());
         expect(JSON.parse(await readFile(file, 'utf8')).WEBSITE_SCOPES).toBe(full.WEBSITE_SCOPES);
       } finally {
         await rm(dir, { recursive: true, force: true });
@@ -240,4 +245,16 @@ test('deployment receiving refuses noncanonical origins and retired callback des
   const refused = await fetch(authorization, { redirect: 'manual' });
   expect(refused.status).toBe(400);
   expect(refused.headers.has('location')).toBe(false);
+
+  // The registered HTTP loopback destination must still reach sign-in without a session.
+  const destination = `${issuer}/auth/callback`;
+  authorization.searchParams.set('redirect_uri', destination);
+  const accepted = await fetch(authorization, { redirect: 'manual' });
+  expect([302, 303]).toContain(accepted.status);
+  const login = new URL(accepted.headers.get('location') ?? '', issuer);
+  expect(login.origin).toBe(issuer);
+  expect(login.pathname).toBe('/login');
+  expect(login.searchParams.getAll('redirect_uri')).toEqual([destination]);
+  expect(login.searchParams.getAll('state')).toEqual(['original-callback-state']);
+  expect(login.searchParams.has('code')).toBe(false);
 });

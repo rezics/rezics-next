@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { catalogueChangesFixture, changesCursor, changesLastCursor } from '../src/kernel/fake/catalogue-changes';
-import { readRevisionTerms } from '../src/features/catalogue/subject-changes-detail';
+import { subjectRevisionSummary } from '@rezics/client';
 import { subjectHref, subjectViewHref } from '../src/subject/subject-href';
 import {
   changesState,
@@ -248,12 +248,11 @@ test('revision hints preserve field and language pairs only on complete term met
     { field: 'labels', languages: ['fr'] },
     { field: 'descriptions', languages: ['en'] },
   ];
-  expect(readRevisionTerms({ kind: 'terms', terms })).toEqual(terms);
-  expect(readRevisionTerms({ kind: 'propose', terms })).toBeUndefined();
-  expect(
-    readRevisionTerms({ kind: 'terms', terms: [terms[0], { field: 'descriptions', languages: [] }] }),
-  ).toBeUndefined();
-  expect(readRevisionTerms({ kind: 'terms', terms: [{ ...terms[0], text: 'Earlier title' }] })).toBeUndefined();
+  const row = { revision: 4, kind: 'terms' };
+  expect(subjectRevisionSummary({ ...row, terms })).toEqual({ ...row, terms });
+  expect(subjectRevisionSummary({ ...row, kind: 'propose', terms })).toEqual({ ...row, kind: 'propose' });
+  expect(subjectRevisionSummary({ ...row, terms: [terms[0], { field: 'descriptions', languages: [] }] })).toEqual(row);
+  expect(subjectRevisionSummary({ ...row, terms: [{ ...terms[0], text: 'Earlier title' }] })).toEqual(row);
 });
 
 test('failed detail reads keep list and selection but discard prior detail; current subject concealment clears the page', async () => {
@@ -532,7 +531,10 @@ test('native record, abstention and recorded adoption keep their actual readings
       context: fixture.read.subject.context,
       head: 12,
       mode: 'replace',
-      selection: [{ candidate: fixture.selected.id, rank: 'preferred' }],
+      selection: [
+        { candidate: fixture.selected.id, rank: 'preferred' },
+        { candidate: crypto.randomUUID(), rank: 'deprecated' },
+      ],
     },
   ];
   for (const change of changes) {
@@ -555,6 +557,7 @@ test('native record, abstention and recorded adoption keep their actual readings
       expect(html).toContain(m.changes_adopted_detail());
       expect(html).toContain(m.context_replace());
       expect(html).toContain(m.candidate_rank_preferred());
+      expect(html).toContain(m.changes_rank_deprecated());
     }
     expect(html).not.toContain(m.changes_proposal_selected());
   }

@@ -737,11 +737,12 @@ if (script.includes('/proc/loadavg')) {
   const landingOpportunityActive = Boolean(landingMarkers[0] && Date.now() - Number(landingMarkers[0].arrivalOrder) < landingOpportunityMs);
   const probeScriptFile = dir + '/' + hostKey + '.probe-script-recorded';
   const pinnedProbe = script.includes('Keep this uploaded placement alive');
-  if (config.pressurePausedOnPinnedProbe && pinnedProbe) {
-    updateConfig({ pressurePaused: true });
-    config.pressurePaused = true;
+  const pressureFile = dir + '/' + hostKey + '.pressure';
+  if (pinnedProbe && config.pinnedPressure) {
+    const observation = config.pinnedPressure[count('pinned-pressure')];
+    if (observation) writeFileSync(pressureFile, observation);
   }
-  const pressurePaused = Boolean(config.pressurePaused);
+  const pressure = existsSync(pressureFile) ? readFileSync(pressureFile, 'utf8') : config.pressure ?? 'clear';
   const probeEvent = {
     kind: 'probe',
     uploadedPlacement: pinnedProbe,
@@ -749,7 +750,7 @@ if (script.includes('/proc/loadavg')) {
     processors,
     sliceProcessors,
     load,
-    pressurePaused,
+    pressure,
     tmpBytes: config.tmpBytes ?? 16 * 2 ** 30,
     tmpInodes: config.tmpInodes ?? 1_000_000,
     diskFree: config.diskFree ?? 512 * 2 ** 30,
@@ -783,7 +784,7 @@ if (script.includes('/proc/loadavg')) {
   console.log('PROCESSORS ' + processors);
   console.log('SLICE_PROCESSORS ' + sliceProcessors);
   console.log('LOAD ' + load);
-  console.log('PRESSURE_PAUSED ' + (pressurePaused ? 1 : 0));
+  console.log('HOST_PRESSURE ' + pressure);
   console.log('AVAILABLE ' + available);
   if (!config.omitTmpBytes) console.log('TMP_BYTES ' + (config.tmpBytes ?? 16 * 2 ** 30));
   if (!config.omitTmpInodes) console.log('TMP_INODES ' + (config.tmpInodes ?? 1_000_000));
@@ -1028,7 +1029,9 @@ if (script.includes('/proc/loadavg')) {
   }
   // Recorded exit is hostKey.status; this counter must not share that file.
   const attempt = count('status-probe') + 1;
-  log({ kind: 'status', attempt });
+  // The live start observer shares this channel. Only a reconnect asks for retained output.
+  const reconnect = script.includes('/disconnected-output');
+  log({ kind: 'status', attempt, reconnect });
   if (config.statusWarning) console.error(config.statusWarning);
   if (config.statusAlwaysFails || config.statusFailureProbes?.includes(attempt)) process.exit(255);
   const statusFile = dir + '/' + hostKey + '.status';
@@ -1039,6 +1042,7 @@ if (script.includes('/proc/loadavg')) {
     const runCount = Number(existsSync(dir + '/' + hostKey + '.run') ? readFileSync(dir + '/' + hostKey + '.run', 'utf8') : '0');
     if (runCount > 0 && runCount <= (config.preCommandFailures ?? 0)) console.log('NOT_STARTED');
     else if (config.statusCleaningProbes?.includes(attempt)) console.log('CLEANING');
+    else if (config.statusCleanupIncomplete && reconnect) console.log('CLEANUP_INCOMPLETE');
     else if (config.statusCompleteAfter !== undefined && attempt >= config.statusCompleteAfter) {
       const result = config.exit ?? 0;
       writeFileSync(statusFile, String(result));
@@ -1376,8 +1380,8 @@ type HostConfig = {
   memoryHeadroomOnHang?: number;
   memoryHeadroomAfterHang?: number;
   load?: number;
-  pressurePaused?: boolean;
-  pressurePausedOnPinnedProbe?: boolean;
+  pressure?: string;
+  pinnedPressure?: string[];
   cpuQuotaPercent?: number;
   memoryMaxGiB?: number;
   memoryPerRunGiB?: number;
@@ -1404,6 +1408,7 @@ type HostConfig = {
   statusPreparingProbes?: number[];
   statusUnknownProbes?: number[];
   statusCleaningProbes?: number[];
+  statusCleanupIncomplete?: boolean;
   statusCompleteAfter?: number;
   statusWarning?: string;
   recoveredOutput?: string;
@@ -3403,30 +3408,64 @@ test('non-gate runs prefer any startable non-fallback host over a fallback host'
   }
 });
 
-test('placement probes exclude pressure-paused hosts before upload', async () => {
+test('only an explicit clear pressure observation allows upload', async () => {
   const { env, events } = scenario({
-    a: { pressurePaused: true },
-    b: { pressurePaused: true },
-    c: { available: 8e9, slots: 3 },
+    a: { pressure: 'paused' },
+    b: { pressure: 'state-lock' },
+    c: { pressure: 'unavailable' },
+    d: { pressure: 'unknown' },
+    e: { fallback: true },
   });
   const directory = workspace();
   try {
     const result = await remote(env, directory, ['echo', 'pressure-aware placement']);
     expect(result.code).toBe(0);
     const upload = events().find((event) => event.kind === 'rsync' && event.step === 'workspace upload');
-    expect(String(upload?.destination)).toStartWith('ops@c.test:');
-    const pausedProbe = events().find((event) => event.kind === 'probe' && event.address === 'ops@a.test');
-    expect(pausedProbe?.pressurePaused).toBe(true);
-    expect(String(pausedProbe?.script)).toContain('update_host_pressure');
+    expect(String(upload?.destination)).toStartWith('ops@e.test:');
+    expect(result.stderr).toContain('skipped a: host pressure paused');
+    expect(result.stderr).toContain('skipped b: host pressure state lock busy');
+    expect(result.stderr).toContain('skipped c: host pressure observation unavailable');
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
 });
 
+for (const second of ['clear', 'state-lock']) {
+  test(`a pinned pressure lock collision allows one poll before a ${second} observation`, async () => {
+    const { env, events } = scenario({
+      a: { slots: 3, pinnedPressure: ['state-lock', second, 'clear'] },
+      b: { slots: 2 },
+    });
+    const directory = workspace();
+    try {
+      const result = await remote(env, directory, ['echo', 'pressure lock']);
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.stderr).toContain('waiting for pressure admission');
+      const log = events();
+      const destination = second === 'clear' ? 'ops@a.test' : 'ops@b.test';
+      expect(
+        log
+          .filter((event) => event.kind === 'rsync' && event.step === 'workspace upload')
+          .map((event) => String(event.destination).split(':')[0]),
+      ).toEqual(second === 'clear' ? ['ops@a.test'] : ['ops@a.test', 'ops@b.test']);
+      expect(
+        log
+          .filter((event) => event.kind === 'probe' && event.address === 'ops@a.test' && event.uploadedPlacement)
+          .map((event) => event.pressure),
+      ).toEqual(['state-lock', second]);
+      expect(
+        log.filter((event) => event.kind === 'slot' || event.kind === 'run').map((event) => event.address),
+      ).toEqual([destination, destination]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+}
+
 test('a pinned placement rehomes only after a healthy alternative can take its pre-command request', async () => {
   const { env, events } = scenario({
-    a: { pressurePaused: true },
-    b: { pressurePausedOnPinnedProbe: true, slots: 2 },
+    a: { pressure: 'paused' },
+    b: { pinnedPressure: ['paused'], slots: 2 },
     c: { slots: 2, ordinaryBusy: 1 },
   });
   const directory = workspace();
@@ -3454,7 +3493,7 @@ test('a pinned placement rehomes only after a healthy alternative can take its p
           event.kind === 'probe' &&
           event.address === 'ops@b.test' &&
           event.uploadedPlacement === true &&
-          event.pressurePaused === true,
+          event.pressure === 'paused',
       ),
     );
     await Bun.sleep(60);
@@ -3833,6 +3872,53 @@ test('the reconnect status script hides retained root and lifetime results until
   }
 });
 
+test('a reconnect reports incomplete cleanup only for a matching durable receipt and never exposes the root exit', () => {
+  const root = mkdtempSync(join(tmpdir(), 'remote-check-incomplete-status-'));
+  const run = 'cleanup-incomplete';
+  const directory = join(root, 'runs', run);
+  const receipts = join(root, 'receipts', run);
+  const identity = { schema: 1, host: 'a', run };
+  const receipt = { ...identity, status: 'incomplete', rootExitCode: 0 };
+  const probe = () => {
+    const result = spawnSync('sh', ['-c', statusScript(directory, 'a', run, false)], { encoding: 'utf8' });
+    expect(result.status).toBe(0);
+    return result.stdout.trim();
+  };
+  try {
+    mkdirSync(directory, { recursive: true });
+    mkdirSync(receipts, { recursive: true });
+    writeFileSync(join(directory, '.remote-check-supervisor'), JSON.stringify(identity));
+    writeFileSync(join(directory, '.command-result'), '0\n');
+    for (const name of ['.owned-cleanup-incomplete.json', '.owned-resources-incomplete.json']) {
+      const local = join(directory, name);
+      const retained = join(receipts, name);
+      const foreign = JSON.stringify({ ...receipt, host: 'b' });
+      writeFileSync(local, foreign);
+      writeFileSync(retained, foreign);
+      expect(probe()).toBe('CLEANING');
+      writeFileSync(local, JSON.stringify(receipt));
+      expect(probe()).toBe('CLEANING');
+      writeFileSync(retained, JSON.stringify(receipt));
+      expect(probe()).toBe('CLEANUP_INCOMPLETE');
+      rmSync(local);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a reconnect ends the wait on incomplete cleanup without stopping, retrying or copying the run', async () => {
+  const { env, events } = scenario({
+    a: { available: 8e9, transportFailures: 1, statusCleanupIncomplete: true, present: ['.temp/output'] },
+  });
+  const result = await remote(env, workspace(), ['true'], ['--max-ms', '3000', '--returns', '.temp/output']);
+  expect(result.code, result.stderr).toBe(75);
+  expect(result.stderr).toContain('the host reported incomplete cleanup');
+  expect(events().filter((event) => event.kind === 'status' && event.reconnect)).toHaveLength(1);
+  expect(events().filter((event) => event.kind === 'run')).toHaveLength(1);
+  expect(events().filter((event) => ['stop', 'cleanup', 'returns'].includes(event.kind))).toHaveLength(0);
+});
+
 test('unknown or mismatched run identity cannot return a foreign status or diagnostic tail', () => {
   const directory = mkdtempSync(join(tmpdir(), 'remote-check-status-identity-'));
   try {
@@ -3906,9 +3992,9 @@ test('rsync connection errors retry on another host before the command runs', as
 
 test('transport retries reconsider recovered hosts when the last untried host is pressure-paused', async () => {
   const { env, events } = scenario({
-    a: { available: 9e9, rsyncFailures: 1, rsyncFailureCode: 30, pressurePausedOnPinnedProbe: true },
+    a: { available: 9e9, rsyncFailures: 1, rsyncFailureCode: 30, pinnedPressure: ['paused'] },
     b: { available: 8e9, rsyncFailures: 1, rsyncFailureCode: 255 },
-    c: { pressurePaused: true },
+    c: { pressure: 'paused' },
   });
   env.REMOTE_CHECK_POLL_MS = '100';
   env.REMOTE_CHECK_RETRY_BACKOFF_MS = '1';
@@ -3919,7 +4005,10 @@ test('transport retries reconsider recovered hosts when the last untried host is
     expect(await run.child.exited, stderr).toBe(0);
     expect(stderr).toContain('retrying transport failure on a with code 30');
     expect(stderr).toContain('retrying transport failure on b with code 255');
-    expect(stderr).toContain('rehoming before command start from a to b');
+    expect(stderr).toContain('rehoming before command start from a to b; host pressure paused');
+    expect(
+      events().filter((event) => event.kind === 'probe' && event.address === 'ops@a.test' && event.uploadedPlacement),
+    ).toHaveLength(1);
     expect(stderr.match(/retrying transport failure/g)).toHaveLength(2);
     expect(
       events()
@@ -8685,7 +8774,7 @@ test('a retained preparation timeout distinguishes a completed postinstall from 
     `PREPARATION_PRESSURE_SECONDS = {}
 def update_host_pressure(directory, ordinary=False):
     paused = PREPARATION_IO_PHASE in ('postinstall-inventory', 'host-pressure-wait')
-    return paused, False, {'memoryFull': 0, 'ioFull': 10}`,
+    return 'paused' if paused else 'clear', False, {'memoryFull': 0, 'ioFull': 10}`,
   );
   const run = fixture.create({ program, delay: '0.5', bound: 4_000, timeout: 15_000 });
   const result = run.execute();
@@ -9020,7 +9109,7 @@ test('scheduled cache maintenance defers before scanning while host pressure is 
     'def maintain(cache, service=False):',
     `
 def update_host_pressure(_):
-    return True, False, None
+    return 'paused', False, {'memoryFull': 0, 'ioFull': 10}
 def observe_garbage(_):
     raise RuntimeError('paused maintenance must not scan')
 def maintain(cache, service=False):`,

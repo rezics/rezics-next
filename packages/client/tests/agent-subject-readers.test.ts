@@ -21,6 +21,41 @@ function host(...responses: unknown[]) {
   return { agent, requests };
 }
 
+test('history reaches an exact decision without a proposal receipt and keeps its later reading separate', async () => {
+  const cursor = 'before/+?=';
+  const item = { revision: 7, kind: 'accept' };
+  const change = {
+    kind: 'decision',
+    candidate: Bun.randomUUIDv7(),
+    property: 'schema:translator',
+    context: PAGE_GLOBAL_CONTEXT,
+    head: 1,
+    verdict: 'accept',
+    reading: { decision: { head: 2, revision: 9, verdict: 'reject' }, selected: false, rank: null },
+  };
+  const detail = { subject: subjectId, revision: { ...item, release }, change };
+  const { agent, requests } = host(
+    { revisions: [], next: cursor },
+    { revisions: [{ ...item, source: { external_id: 'undisclosed' }, release }], next: null },
+    detail,
+    { ...detail, revision: { ...item, revision: 9, release } },
+  );
+  const query = { subjectId, limit: 2 };
+  expect(await agent.call('subject_history', query)).toEqual({ subjectId, items: [], nextCursor: cursor });
+  expect(await agent.call('subject_history', { ...query, cursor })).toEqual({
+    subjectId,
+    items: [item],
+    nextCursor: null,
+  });
+  const selected = { subjectId, revision: item.revision };
+  expect(await agent.call('subject_revision', selected)).toEqual({ subjectId, ...item, release, change });
+  await expect(agent.call('subject_revision', selected)).rejects.toThrow('unavailable');
+  expect(requests[1]!.searchParams.get('cursor')).toBe(cursor);
+  expect(requests.slice(2).map(({ pathname }) => pathname)).toEqual(
+    Array(2).fill('/v1/subjects/' + subjectId + '/revisions/7'),
+  );
+});
+
 test('incoming translator credits survive an empty page and are discarded if the person changes mid-read', async () => {
   const propertyId = 'schema:translator';
   const typeId = 'bf:Instance';

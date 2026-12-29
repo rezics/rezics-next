@@ -84,11 +84,32 @@ the same visit. The reader can still edit the reminder or open the book they sav
 | apps/web/src/routes/favorites.tsx | Save from the menu, find and reopen the exact list beside a namesake, then return after withdrawal | Signed-in non-curator | apps/web/src/stories/lists/collections/collection-exact-share.stories.tsx#SaveAndFindCollection |
 | apps/web/src/routes/favorites.tsx | Browse mixed saves including a Collection owned by this account | Signed-in curator | apps/web/src/stories/library/reading-activity/saved-links.stories.tsx#SavedItems |
 | apps/web/src/routes/favorites.tsx | Make an unavailable public save private and keep its note | Owner of the save | apps/web/src/stories/community/favorites/private-favorites.stories.tsx#HideUnavailableLink |
-| apps/web/src/routes/library/records.tsx | Manage audiences of saved links | Owner of the saves | apps/web/src/stories/library/reading-activity/saved-links.stories.tsx#ManageFavorites |
-| apps/web/src/routes/library/records.tsx | See only the account’s disclosed public links | Guest | apps/web/src/stories/library/reading-activity/saved-links.stories.tsx#SharedLinks |
 
 The [Favorites contract](../../../../services/kernel/src/content/private-favorites.md) keeps the reader’s
 note private even when they share a link. The new save and the change in order use one simulated account visit.
+
+## Public Library activity
+
+Compare [record visibility](../../src/library/records.md#record-visibility) across two visits.
+In `ManageFavorites` the owner’s save of **Books I come back to** is private. `SharedLinks` omits
+that save even though the Collection itself is public.
+
+| Route | Decision | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/library/records.tsx | Review save audiences and check the link to the Collection | Owner of the saves | apps/web/src/stories/library/reading-activity/saved-links.stories.tsx#ManageFavorites |
+| apps/web/src/routes/library/records.tsx | Read shared Favorites without private notes or audience controls | Guest | apps/web/src/stories/library/reading-activity/saved-links.stories.tsx#SharedLinks |
+| apps/web/src/routes/library/records.tsx | Check the localized `@mira` link on Tracked entries and confirm the Following link keeps Mira’s account | Signed-in visitor | apps/web/src/stories/library/reading-activity/records.stories.tsx#PublicProfile |
+| apps/web/src/routes/library/records.tsx | From Mira’s profile, open Rowan’s public Following list, make the follow private and revisit the empty list | Signed-in follower | apps/web/src/stories/account/profile/public-profile.stories.tsx#FollowAsVisitor |
+
+`PublicProfile` checks the link without opening it. Use `SignedIn` for the [profile overview](accounts.md#profile-by-handle).
+In `FollowReadback`, Rowan’s Collections switch is off, so **View as a visitor** is absent.
+
+[`WithdrawnCollections` and `WithdrawnCollectionsAsMember`](accounts.md#profile-views) start from an old
+profile link after the owner hides the listing. Both return to the overview without the cursor.
+In the [native withdrawal case](../../tests/native/README.md#18c-public-profile-collection-withdrawal),
+the guest opens the list before the owner hides it, then uses Back, revisits the old cursor and opens
+the still-public Collection directly.
+[Persisted Back](../../tests/native/README.md#persisted-back-observation) requires separate browser evidence.
 
 ## Share a particular occurrence
 

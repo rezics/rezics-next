@@ -186,7 +186,10 @@ binding AS MATERIALIZED (
 ), population AS MATERIALIZED (
   SELECT scope.* FROM scopes scope WHERE (SELECT count(*) FROM scopes)=1
     AND (SELECT count(*) FROM binding)=(SELECT plans FROM width)
-    AND (scope.pending_verified OR 64+cardinality(scope.pending_keys)<=1000)
+    AND (scope.pending_verified OR 64+cardinality(scope.pending_keys)+
+      CASE WHEN EXISTS (SELECT FROM binding b WHERE b.physical_target ~ 'subjects-g[1-9][0-9]*$'
+        AND b.coverage_bootstrap<>b.bootstrap AND b.dependency_keys @> '[{"kind":"property"}]'::jsonb)
+        THEN 20 ELSE 0 END<=1000)
     -- Book PIT plans retain min(600,6*slots+3), whose integer quotient by six is slots.
     AND ((SELECT plans FROM width)=1 OR (SELECT sum(page_ceiling/6) FROM binding)<=$6::integer)
     -- A withdrawn ID can be completely absent from the PIT. Its original home
@@ -326,6 +329,10 @@ binding AS MATERIALIZED (
       -- native control relation is dispatched. No accepted prefix of an oversized
       -- window can become authority. The raw window itself remains fully charged.
       SELECT member.*,64 /* semantic.discovery-withdrawal-cost */
+          +CASE WHEN member.physical_target ~ 'subjects-g[1-9][0-9]*$'
+            AND member.coverage_bootstrap<>member.bootstrap AND member.dependency_keys @> '[{"kind":"property"}]'::jsonb
+            THEN 4 + 2*least(8,jsonb_array_length(jsonb_path_query_array(
+              member.dependency_keys,'$[*] ? (@.kind == "property")'))) ELSE 0 END
           +CASE WHEN withdrawal_verified THEN 0 ELSE 4*coalesce(jsonb_array_length(book_withdrawals),0) END
           +CASE WHEN pending_verified THEN 0 ELSE cardinality(pending_keys) END
           +(SELECT CASE WHEN count(*)=0 THEN 0 WHEN member.physical_target ~ 'discovery-g[1-9][0-9]*$'

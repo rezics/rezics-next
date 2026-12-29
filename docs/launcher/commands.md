@@ -14,7 +14,7 @@ and MCP client configuration. Project tools run locally and use the host's publi
 
 | Command              | Argument                                                                            | Result                                                                                                      |
 | -------------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `extension-init`     | `{"directory":"greeter","id":"nova.greeter","template":"command"}`                  | Creates a new command, library, game or loader project. Optional `name` controls the display name.          |
+| `extension-init`     | `{"directory":"greeter","id":"nova.greeter","template":"command"}`                  | Choose `command`, `library`, `servers`, `game`, `resource` or `loader`. Optional `name` sets the display name. |
 | `extension-test`     | `greeter/fixture.json`                                                              | Checks activation and expected results in a disposable offline workbench. A failed check exits with code 1. |
 | `extension-debug`    | Same fixture                                                                        | Adds resolved context, expected and actual results.                                                         |
 | `extension-prepare`  | `{"fixture":"greeter/fixture.json","repository":"nova/greeter","directory":"dist"}` | Tests the packed asset and returns a GitHub tag, digest and pinned preview request. No upload.              |

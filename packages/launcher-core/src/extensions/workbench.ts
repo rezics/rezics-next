@@ -7,6 +7,8 @@ import {
   overlayPanelLimit,
   surfaceWidgets,
   extensionActivation,
+  extensionServerEntry,
+  extensionServerSources,
   surfaceSource,
   type SurfaceWidget,
   type SurfaceSlot,
@@ -14,6 +16,7 @@ import {
   type ExtensionCommand,
   type ExtensionEdit,
   type ExtensionLoader,
+  type GameServerSource,
   type MinecraftModelProvider,
   type ExtensionReview,
   type ExtensionSource,
@@ -107,6 +110,10 @@ async function resolveContributions(state: WorkbenchState, profile: string, inst
       }
     }
     if (!instance) {
+      for (const server of contributes.servers ?? []) {
+        const { address, name: title } = extensionServerEntry(server);
+        (context.servers ??= []).push({ id: extension + '/' + server.id, extension, title, address });
+      }
       for (const library of contributes.libraries ?? []) {
         context.libraries.push({ ...library, id: extension + '/' + library.id, extension });
       }
@@ -241,6 +248,10 @@ export class Workbench {
   async context(instanceId?: string) {
     const instance = instanceId === undefined ? undefined : await this.ports.find(instanceId);
     return (await resolveContributions(await this.list(), this.ports.profile, instance)).context;
+  }
+
+  async serverSources(): Promise<GameServerSource[]> {
+    return extensionServerSources(await this.list());
   }
 
   async resourceProvider(instanceId: string, id: string): Promise<MinecraftModelProvider | undefined> {

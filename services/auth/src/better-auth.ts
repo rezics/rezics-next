@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { passkeyPlugin } from './passkeys.ts';
 import { jwt } from 'better-auth/plugins';
 import { websiteProvider } from './website-provider.ts';
+import { issuerOrigin } from './issuer.ts';
 import { nativeAttemptOptions } from './rate-limit.ts';
 import { nativeSessionLimits } from './session-limits.ts';
 import { nativeVerificationPlugin } from './verification-maintenance.ts';
@@ -55,5 +56,8 @@ export function betterAuthOptions(database: Pool, issuer: string, secret: string
  */
 export function betterAuthSchemaOptions(database: Pool, issuer: string, secret: string) {
   const options = betterAuthOptions(database, issuer, secret);
-  return { ...options, plugins: [...options.plugins, jwt(), websiteProvider(['openid', 'offline_access'])] };
+  return {
+    ...options,
+    plugins: [...options.plugins, jwt(), websiteProvider(issuerOrigin(issuer), ['openid', 'offline_access'])],
+  };
 }

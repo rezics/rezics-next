@@ -40,6 +40,7 @@ properties:
   rezics:triangleCount: "三角形数"
   rezics:vertexCount: "頂点数"
   rezics:meshCount: "メッシュ数"
+  rezics:meshPrimitive: "メッシュのプリミティブ"
   rezics:materialCount: "マテリアル数"
   rezics:boneCount: "ボーン数"
   rezics:morphTargetCount: "モーフターゲット数"

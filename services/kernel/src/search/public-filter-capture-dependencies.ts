@@ -7,7 +7,7 @@ import type {
 } from './public-filter-consumer-contract.ts';
 import type { CustodyRetainedDefinition } from './public-filter-custody-contract.ts';
 import type { compileFilter } from './filter.ts';
-import type { FilterRelease } from '@rezics/filter';
+import { walkFilter, type FilterRelease } from '@rezics/filter';
 import { admitFacets, codeFacet } from './facets.ts';
 import { publishedCatalogueProperties } from './catalogue-properties.ts';
 
@@ -40,6 +40,26 @@ export function publicFilterCaptureDependencies(
     ...[...properties].map((property): PublicFilterDependencyKey => ({ kind: 'property', property })),
     ...[...orders].map((order): PublicFilterDependencyKey => ({ kind: 'order', order })),
   ];
+}
+
+// A property dependency alone can come from overflow or a facet. Only a
+// submitted statement predicate on a Subject hit page binds a hit repair.
+export function hasStatementHitFilter(plan: PublicCanonicalCaptureInput, keys: readonly PublicFilterDependencyKey[]) {
+  if (
+    'representation' in plan ||
+    'purpose' in plan ||
+    'scope' in plan ||
+    plan.typeFacet ||
+    plan.facetPopulation !== undefined ||
+    plan.pageSize === undefined ||
+    !plan.filterDocument
+  )
+    return false;
+  for (const node of walkFilter(plan.filterDocument)) {
+    if ('statement' in node && keys.some((key) => key.kind === 'property' && key.property === node.statement.property))
+      return true;
+  }
+  return false;
 }
 
 /** Type is also a dependency of ordinary hits. Only the explicit facet marker binds this purpose. */

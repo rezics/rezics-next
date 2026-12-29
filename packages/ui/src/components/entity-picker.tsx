@@ -47,7 +47,7 @@ export type EntityPickerPageSearch = (
   cursor?: string,
 ) => Promise<{ items: readonly EntityPickerSubject[]; next: string | null }>;
 
-/** Suggest as the person types. Either read may throw an Error with an absolute retryAt in milliseconds. */
+/** Either read can report resultsPending on an Error. An absolute retryAt in ms controls retry independently. */
 export type EntityPickerSearch = {
   (text: string, signal: AbortSignal): Promise<readonly EntityPickerSubject[]>;
   page?: EntityPickerPageSearch;
@@ -96,6 +96,7 @@ type Phase = 'idle' | 'searching' | 'done' | 'failed';
 interface Results {
   phase: Phase;
   retryAt?: number;
+  resultsPending?: boolean;
   /** The text the results answer, trimmed. */
   query: string;
   items: readonly EntityPickerSubject[];
@@ -358,17 +359,23 @@ export function EntityPicker({
         phase: 'done' | 'failed',
         items: readonly EntityPickerSubject[],
         next?: string | null,
-        retryAt?: number,
+        error?: unknown,
       ) => {
         if (pending.current !== invocation || request.signal.aborted) return;
         pending.current = null;
         if (listRef.current) listRef.current.scrollTop = 0;
+        const retryAt = error instanceof Error && 'retryAt' in error ? error.retryAt : undefined;
         setResults({
           phase,
           query,
           items,
           ...(page && { page, next: next ?? null }),
-          ...(retryAt !== undefined && { retryAt }),
+          ...(typeof retryAt === 'number' && Number.isFinite(new Date(retryAt).getTime()) && { retryAt }),
+          ...(error instanceof Error &&
+            'resultsPending' in error &&
+            error.resultsPending === true && {
+              resultsPending: true,
+            }),
           multiple: invocation.multiple,
           selectionKey: invocation.selectionKey,
         });
@@ -381,15 +388,7 @@ export function EntityPicker({
         if (next !== null && (!next || page.cursors.includes(next))) throw new Error('Invalid continuation.');
         complete('done', items, next);
       };
-      void read().catch((error: unknown) => {
-        const at = error instanceof Error && 'retryAt' in error ? error.retryAt : undefined;
-        complete(
-          'failed',
-          [],
-          undefined,
-          typeof at === 'number' && Number.isFinite(new Date(at).getTime()) ? at : undefined,
-        );
-      });
+      void read().catch((error: unknown) => complete('failed', [], undefined, error));
     }, wait);
   };
 
@@ -439,11 +438,14 @@ export function EntityPicker({
     !!currentResults.query &&
     ((canSearchAll ?? search.canSearchAll)?.(currentResults.query) ?? true);
   const invalid = currentResults.phase === 'done' && !currentResults.items.length && !paged && !!validationMessage;
+  const resultsPending = currentResults.phase === 'failed' && currentResults.resultsPending;
   const status =
     currentResults.phase === 'idle'
       ? t.hint
       : currentResults.phase === 'failed'
-        ? t.failed
+        ? resultsPending
+          ? t.notReady
+          : t.failed
         : busy
           ? t.searching
           : currentResults.items.length === 0
@@ -673,7 +675,7 @@ export function EntityPicker({
             )}
           >
             {busy ? <Spinner role="presentation" aria-hidden="true" aria-label={undefined} /> : null}
-            <span id={statusId} role="status" className="min-w-0">
+            <span id={statusId} role="status" className={cn('min-w-0', resultsPending && 'basis-full')}>
               {status}
               {page && paged && !busy && <span className="block">{t.page.replace('{page}', String(page.number))}</span>}
             </span>

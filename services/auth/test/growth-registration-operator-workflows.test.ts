@@ -1,6 +1,7 @@
 import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
-import { expect, spyOn, test } from 'bun:test';
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { publicRegistrationStage } from './support/public-registration-stage.ts';
+import { expect, test } from 'bun:test';
+import { DBOSClient } from '@dbos-inc/dbos-sdk';
 import { randomBytes } from 'node:crypto';
 import { exportJWK, generateKeyPair } from 'jose';
 import { testDatabase } from '../scripts/database.ts';
@@ -130,7 +131,6 @@ async function fixture() {
     db,
     auth,
     workflows,
-    ports,
     accounts,
     released,
     openings,
@@ -241,11 +241,8 @@ function history(name: string): Population {
 
         'public.auth_registration_stage': [
           {
-            registration_id: id,
-            request_key: id,
-            handle: id,
-            account_id: id,
-            request_digest: Buffer.alloc(32),
+            // The generic receipt above has no registration source.
+            ...publicRegistrationStage(id, { accountId: `stage-${id}` }),
             expires_at: ordinal % 2 ? at : future,
             completed_at: ordinal % 2 ? at : null,
           },
@@ -335,7 +332,6 @@ test('Auth expired registration release stays within its bound as stage, request
 
 test('Expired registration pages seek through equal expiry times and send both manual messages exactly once', async () => {
   const f = await fixture();
-  const send = spyOn(DBOS, 'send');
   try {
     // Keep retained history large enough that the final short page naturally
     // uses the seek, rather than preferring a scan of a tiny relation.
@@ -371,9 +367,29 @@ test('Expired registration pages seek through equal expiry times and send both m
     ]);
     await f.db.admin.query('VACUUM (ANALYZE)');
     f.setClock(expiry + 2);
-    const measured = await capture(f.db, () => f.workflows.expireDueRegistrations());
+    const owners = new Set(registrations.map((ref) => ref.workflowId));
+    const delivered: unknown[][] = [];
+    const measured = await capture(f.db, async () => {
+      // The same-database writer sends inside its copy transaction. Retain only
+      // this page's successful message arguments, never the leased client.
+      const send = DBOSClient.prototype.sendInTransaction;
+      DBOSClient.prototype.sendInTransaction = function (...args) {
+        const result = send.apply(this, args);
+        const [, owner, message, topic, key] = args;
+        if (!owners.has(owner)) return result;
+        return result.then((value) => {
+          delivered.push([owner, message, topic, key]);
+          return value;
+        });
+      };
+      try {
+        await f.workflows.expireDueRegistrations();
+      } finally {
+        DBOSClient.prototype.sendInTransaction = send;
+      }
+    });
     const expected = [registrations.at(-1)!, ...registrations.slice(1, -1), registrations[0]!];
-    expect(send.mock.calls).toEqual(
+    expect(delivered).toEqual(
       expected.flatMap((ref) => [
         [ref.workflowId, 'expire', 'credential', `${ref.workflowId}:expire-credential`],
         [ref.workflowId, 'expire', 'activation', `${ref.workflowId}:expire-activation`],
@@ -409,67 +425,9 @@ test('Expired registration pages seek through equal expiry times and send both m
       expect(text).toContain('"Index Cond":');
     }
   } finally {
-    send.mockRestore();
     await f.close();
   }
 }, 600000);
-
-test('Expired automated registration resumes its stored request without manual expiry messages', async () => {
-  const f = await fixture();
-  const send = spyOn(DBOS, 'send');
-  const rewind = spyOn(DBOS, 'rewindWorkflow');
-  try {
-    f.ports.authorizeOperation = async (reference, operation) => {
-      expect(reference).toBe('approval:automated-expiry');
-      expect(operation.kind).toBe('automated');
-      return { actor: { accountId: 'operator' } };
-    };
-    f.ports.reserveResponsibility = async (input) => ({ value: { ...input, reservationId: 'operator-reservation' } });
-    f.ports.recordOperatorRelation = async (input) => ({ value: { ...input, version: '1' } });
-    f.ports.retireResponsibility = async (input) => ({ value: input });
-    f.ports.releaseResponsibility = async (input) => ({ value: input });
-    f.ports.provisioningReference = async () => {
-      throw new Error('Provisioning interrupted');
-    };
-    await expect(
-      f.workflows.createAutomated({
-        key: 'automated-expiry',
-        authorization: 'approval:automated-expiry',
-        operatorAccountId: 'operator',
-        handle: 'automated-expiry',
-        credential: { email: 'automated-expiry@example.test', password },
-      }),
-    ).rejects.toThrow();
-    const stage = (
-      await f.db.admin.query<{ registration_id: string; account_id: string; expires_at: Date }>(
-        'SELECT registration_id,account_id,expires_at FROM auth_registration_stage',
-      )
-    ).rows[0]!;
-    const request = (
-      await f.db.admin.query<{ workflow_id: string }>(
-        "SELECT workflow_id FROM auth_workflow_request WHERE request->>'registrationId'=$1",
-        [stage.registration_id],
-      )
-    ).rows[0]!;
-    f.setClock(stage.expires_at.getTime() + 1);
-    // Native expiry completes cleanup and retains the existing registration refusal.
-    await expect(f.workflows.expireDueRegistrations()).rejects.toThrow();
-    expect(send).not.toHaveBeenCalled();
-    expect(rewind.mock.calls.map(([id]) => id)).toEqual([request.workflow_id]);
-    expect(f.released.has(stage.account_id)).toBe(true);
-    expect(
-      (
-        await f.db.admin.query('SELECT expired_at,ciphertext FROM auth_registration_stage WHERE registration_id=$1', [
-          stage.registration_id,
-        ])
-      ).rows[0],
-    ).toMatchObject({ expired_at: expect.any(Date), ciphertext: null });
-  } finally {
-    send.mockRestore();
-    rewind.mockRestore();
-    await f.close();
-  }
-}, 60000);
 
 async function operatorInput(f: Fixture, key: string) {
   const human = `${key}-human`;

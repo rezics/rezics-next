@@ -10,9 +10,11 @@ WITH input AS (
 ), inserted AS (
   INSERT INTO semantic.public_filter_bootstrap
     (partition_no,bootstrap,read_definition,request_key,consumer,snapshot_kind,native_snapshot,
-     owner_epoch,source_position,state,account_after)
+     owner_epoch,source_position,state,account_after,catalogue_lineage)
   SELECT s.partition_no,:bootstrap::uuid,d.read_definition,i.request_key,i.consumer,i.snapshot_kind,
-    pg_current_snapshot(),p.epoch,p.position,'capturing',0
+    pg_current_snapshot(),p.epoch,p.position,'capturing',0,
+    CASE WHEN NOT i.mixed AND '["scope","catalogue-text"]'=ANY(d.coverage_keys)
+      THEN semantic.catalogue_property_lineage() END
   FROM input i JOIN semantic.public_filter_read_definition d ON (d.partition_no,d.read_definition)=(0,i.definition)
   JOIN semantic.public_filter_source s ON (s.partition_no,s.source_id,s.configuration)=(d.partition_no,d.source_id,d.configuration)
   JOIN core.partition p ON p.partition_no=s.partition_no AND s.owner_epoch=p.epoch AND p.write_state='active'

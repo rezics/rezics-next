@@ -1,8 +1,13 @@
 types:
+  schema:GameServer: "Spielserver"
   schema:VideoGame: Computerspiel
   wd:Q20631656: 'Release'
   wd:Q209163: 'Add-on'
 properties:
+  schema:game: "Spiel"
+  rezics:serverAddress: "Serveradresse"
+  rezics:serverRegion: "Serverregion"
+  rezics:serverVersion: "Spielversion"
   rezics:gamePlayUrl: 'URL zum Spielen im Browser'
   schema:downloadUrl: 'Download-URL'
   rezics:gameStoreUrl: 'Shop-URL'
@@ -26,6 +31,7 @@ properties:
   schema:minValue: Mindestwert
   wdt:P8646: Erweiterung von
 inverseProperties:
+  schema:game: "Server für dieses Spiel"
   schema:gamePlatform: 'Spiele auf dieser Plattform'
   wdt:P31: 'Veröffentlichungen dieses Typs'
   wdt:P437: 'Veröffentlichungen in diesem Format'
@@ -34,6 +40,7 @@ inverseProperties:
   wdt:P408: 'Spiele mit dieser Engine'
   wdt:P8646: 'Erweiterungen'
 typeDescriptions:
+  schema:GameServer: "Ein Mehrspielerserver, der bei einem Wechsel der Adresse oder der Spielversion denselben Eintrag behält."
   schema:VideoGame: 'Ein Videospiel als Werk mit zusammengefassten Plattformangaben; getrennt von einer bestimmten Softwareveröffentlichung und einem persönlichen Exemplar.'
   wd:Q20631656: 'Eine eigenständig identifizierte Softwareveröffentlichung für ein oder mehrere Werke; Plattform- und Sprachlisten allein erzeugen keine weiteren Veröffentlichungen.'
   wd:Q209163: 'Ein eigenständig benennbares Zusatzwerk zu einem Spiel, einschließlich Erweiterungen und DLC; Patch, Download oder gebündelte Datei allein begründen kein Werk.'
@@ -108,6 +115,10 @@ libraryProfiles:
       digital:
         owned: 'Im Besitz'
 propertyDescriptions:
+  schema:game: "Das Spiel, das auf diesem Server gespielt wird."
+  rezics:serverAddress: "Öffentlicher Hostname oder IP-Adresse mit optionalem Port. IPv6-Adressen in eckige Klammern setzen. Keine privaten Adressen, Einladungen oder Zugangsdaten eintragen."
+  rezics:serverRegion: "Vom Betreiber angegebene Serverregion."
+  rezics:serverVersion: "Vom Betreiber angegebene Spielversion oder Spanne unterstützter Versionen."
   rezics:gamePlayUrl: 'HTTPS-Seite, auf der dieses Spiel im Browser gespielt werden kann.'
   schema:downloadUrl: 'HTTPS-Link zum Bezug dieses Spiels oder genau dieser Ausgabe.'
   rezics:gameStoreUrl: 'HTTPS-Angebotsseite für dieses Spiel oder genau diese Ausgabe.'
