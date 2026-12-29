@@ -4,7 +4,6 @@ import { preparedStatementClient } from '../database/native-source-query.ts';
 import advanceReady from './advance-ready-checkpoint.sql';
 import advance from './advance-scheduled-checkpoints.sql';
 import { isScheduledRelay } from './relay-context.ts';
-export { isScheduledRelay, withScheduledRelay } from './relay-context.ts';
 
 type Home = { partition: number; consumer: string };
 type Checkpoint = Home & {

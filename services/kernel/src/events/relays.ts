@@ -5,7 +5,7 @@ import { createRelayDiscovery } from './relay-discovery.ts';
 import { CHANGE_SCAN_LIMIT, settleReadyChanges, type Opening, type ProjectionPage } from './change-page.ts';
 import type { BatchResult, ProjectionTrace } from './log.ts';
 import { type RelayTransportPhase, withRelayTransportParking } from './relay-transport.ts';
-import { withScheduledRelay } from './scheduled-checkpoints.ts';
+import { withScheduledRelay } from './relay-context.ts';
 
 type RelayHome = { partition_no: number; position: string | bigint };
 type QueuedRelayHome = RelayHome & { checkpoint?: bigint };

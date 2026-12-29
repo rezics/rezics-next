@@ -6,7 +6,8 @@ import ensureCheckpoint from '../src/events/ensure-checkpoint.sql';
 import { projectBatch, readBatch, type Envelope } from '../src/events/log.ts';
 import { relayConcurrencyForPool, startRelays, type Relay } from '../src/events/relays.ts';
 import scanPartitions from '../src/events/scan-partitions.sql';
-import { advanceScheduledCheckpoint, withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
+import { advanceScheduledCheckpoint } from '../src/events/scheduled-checkpoints.ts';
+import { withScheduledRelay } from '../src/events/relay-context.ts';
 import { readWorkerConfig } from '../src/worker.ts';
 import { workerTestEnv } from './support/worker-env.ts';
 

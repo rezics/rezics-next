@@ -10,7 +10,7 @@ import { createPool, withQueryAccounting } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
 import type { RelayProjectionObservation, RelayScheduleObservation } from '../../src/events/relays.ts';
 import { startRelays } from '../../src/events/relays.ts';
-import { withScheduledRelay } from '../../src/events/scheduled-checkpoints.ts';
+import { withScheduledRelay } from '../../src/events/relay-context.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';

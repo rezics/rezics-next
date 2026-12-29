@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import { awaitRelayTransport } from '../events/relay-transport.ts';
+import { awaitRelayTransport } from '../events/relay-inputs.ts';
 import { projectCreditSearch, type CreditSearchIndexProjection } from './credit-search.ts';
 import { SearchUnavailableError } from './operation-outcomes.ts';
 import { ownsBookListingReader, readBookListingCohort } from '../library/listing-counts.ts';
