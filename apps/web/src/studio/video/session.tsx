@@ -56,7 +56,13 @@ export function failureStatus(error: unknown) {
   return error && typeof error === 'object' && 'status' in error && typeof error.status === 'number' ? error.status : 0;
 }
 
+function commandEffect(error: unknown) {
+  return error && typeof error === 'object' && 'effectStatus' in error ? error.effectStatus : undefined;
+}
+
 function message(copy: VideoCopy, error: unknown, writing: boolean) {
+  if (writing && commandEffect(error) === 'applied') return copy.savedReadFailed;
+  if (writing && commandEffect(error) === 'unknown') return copy.uncertain;
   const status = failureStatus(error);
   if (status === 401 || status === 403) return copy.noAccess;
   if (status === 404) return copy.missing;
@@ -127,6 +133,8 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
   const [pending, busy] = useState(false);
   const [problem, fail] = useState<{ error: unknown; retry?: Intent }>();
   const [receipt, saved] = useState(false);
+  const needsRead = commandEffect(problem?.error) === 'applied';
+  const locked = pending || !!problem?.retry || needsRead;
   const alert = useRef<HTMLDivElement>(null);
   useLayoutEffect(
     () => () => {
@@ -153,7 +161,11 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
     } catch (error) {
       if (request.signal.aborted || !current()) return;
       const status = failureStatus(error);
-      const uncertain = !status || status >= 500 || status === 408 || status === 429;
+      const effect = commandEffect(error);
+      const uncertain =
+        effect === 'unknown' ||
+        (effect !== 'applied' && (!status || status >= 500 || status === 408 || status === 429));
+      if (effect === 'applied') dirty.current = false;
       fail({ error, ...(uncertain ? { retry: intent } : {}) });
       return;
     } finally {
@@ -178,7 +190,7 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
             <Button type="button" onClick={() => problem.retry && void execute(problem.retry)}>
               {copy.retryWrite}
             </Button>
-          ) : [401, 403, 404, 409, 412].includes(failureStatus(problem.error)) ? (
+          ) : needsRead || [401, 403, 404, 409, 412].includes(failureStatus(problem.error)) ? (
             <Button
               type="button"
               variant="outline"
@@ -201,13 +213,14 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
   );
   return {
     notice,
-    locked: pending || !!problem?.retry,
+    locked,
     clear() {
+      if (locked) return;
       fail(undefined);
       saved(false);
     },
     run(write: Intent['write'], applied?: Intent['applied']) {
-      if (pending || problem?.retry) return;
+      if (locked) return;
       void execute({ write, ...(applied ? { applied } : {}), idempotencyKey: crypto.randomUUID() });
     },
   };

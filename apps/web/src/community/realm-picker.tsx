@@ -63,6 +63,22 @@ export const nativeRealms: RealmPickerSource = {
   find: findRealmChoice,
 };
 
+/** Reopen the exact choice for the same signed-in reader before proposing a release. */
+export async function readRealmPublicationScope(realmId: string, accountId: string, signal: AbortSignal) {
+  const { readRealmSetup } = await import('./realm-actions');
+  signal.throwIfAborted();
+  const result = await readRealmSetup({ data: { realmId }, signal });
+  if (
+    result.kind !== 'ready' ||
+    result.reader.kind !== 'session' ||
+    result.reader.subject !== accountId ||
+    result.realm?.id !== realmId
+  )
+    throw new Error('Realm unavailable');
+  const { title, address, contextId, visibility } = result.realm;
+  return { realmId, title, address, contextId, visibility, viewer: accountId };
+}
+
 function reference(realm: Realm) {
   return { id: realm.realmId, detail: realm.address };
 }

@@ -1,3 +1,4 @@
+import { readRealmPublicationScope } from '../../community/realm-picker';
 import { lazy, Suspense, useContext, useRef } from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -13,27 +14,12 @@ import { VideoStudio, type VideoVisitProps } from './workspace';
 const Review = lazy(() => import('../../video/view').then(({ VideoReview }) => ({ default: VideoReview })));
 const producer = () => import('../../video/producer');
 
-async function releaseRealm(realmId: string, accountId: string, signal: AbortSignal) {
-  const { readRealmSetup } = await import('../../community/realm-actions');
-  signal.throwIfAborted();
-  const result = await readRealmSetup({ data: { realmId }, signal });
-  if (
-    result.kind !== 'ready' ||
-    result.reader.kind !== 'session' ||
-    result.reader.subject !== accountId ||
-    result.realm?.id !== realmId
-  )
-    throw new Error('Realm unavailable');
-  const { title, address, contextId, visibility } = result.realm;
-  return { realmId, title, address, contextId, visibility, viewer: accountId };
-}
-
 export default function VideoVisit(props: VideoVisitProps) {
   const visit = useReaderVisit(JSON.stringify(props.address), props.locale, getLocale);
   const services = useContext(VideoServicesContext) ?? {
     client: videoClient,
     searchWorks: searchSubjectChoices,
-    releaseRealm,
+    releaseRealm: readRealmPublicationScope,
   };
   const dirty = useRef(false);
   const current = () => visit.current() && props.current();
