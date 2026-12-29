@@ -118,7 +118,6 @@ export function SoftwareOverview({
                 locale={locale}
                 reader={reader}
                 messages={galleryCopy(locale)}
-                imagesOnly
                 previewSelectedImage
                 carousel
               />

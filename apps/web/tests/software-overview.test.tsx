@@ -102,7 +102,8 @@ test('the application projects three screenshots, the exact current edition and 
   expect(html).toContain('Show artwork');
   expect(html).not.toContain(`src="/media/${fieldnotesIllustration}`);
   expect(html.indexOf('data-slot="gallery"')).toBeLessThan(html.indexOf('About'));
-  expect(html).not.toContain('Fieldnotes desktop walkthrough');
+  expect(html).toContain('Fieldnotes desktop walkthrough');
+  expect(html).not.toContain('<iframe');
   expect(html.indexOf('About')).toBeLessThan(html.indexOf('Links'));
   expect(html).not.toContain('Install');
 });

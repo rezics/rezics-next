@@ -63,10 +63,8 @@ export function softwareOverviewReading(
   // If labels are unavailable, the exact base type still has the existing standard image and URL projections.
   const baseField = (property: string, datatype: string) =>
     allowed(property, datatype) || (!type && subject.type === softwareApplicationType);
-  const galleryImages = projectSubjectGallery({ subject, related, definitions, reader, locale }).filter(
-    (entry) => entry.kind === 'image' || entry.medium === 'artwork',
-  );
-  const mediaIds = new Set(galleryImages.flatMap((entry) => (entry.kind === 'image' ? [entry.mediaId] : [])));
+  const entries = projectSubjectGallery({ subject, related, definitions, reader, locale });
+  const mediaIds = new Set(entries.flatMap((entry) => (entry.kind === 'image' ? [entry.mediaId] : [])));
   const media = baseField(image, 'media')
     ? bestRank(subject.statements[image] ?? []).filter(
         (statement) =>
@@ -129,7 +127,7 @@ export function softwareOverviewReading(
     title: pageText(subject.labels, locale, original),
     description: pageText(subject.descriptions, locale, original),
     artwork: { property: image, label: label(image), statements: media },
-    ...(galleryImages.length ? { gallery: { subject, related, definitions } } : {}),
+    ...(entries.length ? { gallery: { subject, related, definitions } } : {}),
     quickFacts,
     links: [...websites, ...field(sameAs)],
     website:

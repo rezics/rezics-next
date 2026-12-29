@@ -1,17 +1,19 @@
 import type { Release } from '@rezics/definitions';
+import { relationHasTargetSlot, statementRelationSlot } from '@rezics/definitions/contract';
 import { readNativeSpoilerLevel } from '@rezics/filter';
 import type { GalleryEntry } from '@rezics/ui/gallery';
 import type { Related, Subject } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
 import { isRecord, pageText, type Stmt } from '../../pages/shared';
+import { roleOptions } from '../role-options';
 import { canonicalMediaId } from '../subject-artwork/read';
 
 const imageProperty = 'rezics:galleryImage';
-const videoProperty = 'rezics:galleryVideo';
+export const videoProperty = 'rezics:galleryVideo';
 const artworkProperty = 'rezics:galleryArtwork';
 const spoiler = 'rezics:spoilerLevel';
 
-const videoPurposes = ['trailer', 'mv', 'opening', 'ending', 'promo', 'clip'] as const;
+const videoPurposes = roleOptions('rezics:galleryVideoPurpose')!;
 type VideoPurpose = (typeof videoPurposes)[number];
 export type GalleryPurpose = 'image' | 'screenshot' | 'video' | 'artwork' | VideoPurpose;
 export const videoType = 'rezics:VideoWork';
@@ -29,10 +31,21 @@ export type SubjectGalleryEntry = (
   | (Omit<Extract<GalleryEntry, { kind: 'image' }>, 'title'> & { statement: Stmt; mediaId: string })
   | (Omit<Extract<GalleryEntry, { kind: 'work' }>, 'title'> & {
       target: GalleryTarget;
+      placement?: { target: string; key?: string };
       purpose?: VideoPurpose;
       credit?: string;
     })
-) & { title?: string };
+) & { title?: string; featured?: boolean };
+
+export function admitsVideoPlacement(definitions: GalleryDefinitions | undefined, type: string) {
+  const property = definitions?.properties[videoProperty];
+  return !!(
+    definitions?.types[type]?.properties.includes(videoProperty) &&
+    property?.datatype === 'wikibase-item' &&
+    property.targets?.includes(videoType) &&
+    relationHasTargetSlot(videoProperty, property.relation)
+  );
+}
 
 function text(value: unknown) {
   return typeof value === 'string' ? value.trim().slice(0, 512) : '';
@@ -99,7 +112,11 @@ export function projectSubjectGallery({
       )
         continue;
       const content = statement.value.content;
-      const base = { id: statement.id, ...caption(statement, locale) };
+      const base = {
+        id: statement.id,
+        ...caption(statement, locale),
+        ...(statement.rank === 'preferred' && { featured: true }),
+      };
       const order = { ordinal: position(statement), priority: statement.rank === 'preferred' ? 0 : 1 };
       if (property === imageProperty) {
         const purposes = qualifiers(statement, 'rezics:galleryImagePurpose');
@@ -133,6 +150,10 @@ export function projectSubjectGallery({
         (type !== videoType || purposes.length !== 1 || !videoPurposes.some((value) => value === purpose))
       )
         continue;
+      const placement =
+        type === videoType && definition.relation
+          ? statementRelationSlot(property, definition.relation, statement, canonicalMediaId)
+          : undefined;
       const [creditValue] = qualifiers(statement, 'rezics:galleryCredit');
       const credit = type === videoType && creditValue?.value.type === 'value' ? text(creditValue.value.content) : '';
       candidates.push({
@@ -142,6 +163,7 @@ export function projectSubjectGallery({
           kind: 'work',
           medium: type === videoType ? 'video' : 'artwork',
           target: { id: content, type, label },
+          ...(placement?.target && (!placement.key || canonicalMediaId(placement.key)) && { placement }),
           ...(purpose ? { purpose: purpose as VideoPurpose } : {}),
           ...(credit ? { credit } : {}),
         },

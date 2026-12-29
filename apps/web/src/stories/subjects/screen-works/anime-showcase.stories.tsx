@@ -392,11 +392,13 @@ export const FilmInteractions: Story = {
       return section;
     });
     const preview = within(gallery);
-    const pick = preview.getByRole('combobox', { name: m.subject_gallery_choose() });
-    await userEvent.click(pick);
-    const list = within(await within(canvasElement.ownerDocument.body).findByRole('listbox'));
-    await expect(list.getAllByRole('option')).toHaveLength(filmStills.length + filmClips.length);
-    await userEvent.click(list.getByRole('option', { name: filmClips[0]!.title }));
+    const strip = within(preview.getByRole('group', { name: m.subject_gallery_choose() }));
+    await expect(strip.getAllByRole('button')).toHaveLength(filmStills.length + filmClips.length);
+    await userEvent.click(strip.getByRole('button', { name: filmClips[0]!.title }));
+    await userEvent.click(await preview.findByRole('button', { name: m.video_player_show() }));
+    await userEvent.click(
+      await preview.findByRole('button', { name: m.video_player_check({ host: 'developer.mozilla.org' }) }),
+    );
     await expect(
       await preview.findByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),
     ).toHaveAttribute('href', filmClips[0]!.href);
@@ -424,6 +426,10 @@ export const FilmInteractions: Story = {
     await chooseSelectOptionByName(
       page.getByRole('combobox', { name: m.subject_gallery_choose() }),
       filmClips[0]!.title,
+    );
+    await userEvent.click(await page.findByRole('button', { name: m.video_player_show() }));
+    await userEvent.click(
+      await page.findByRole('button', { name: m.video_player_check({ host: 'developer.mozilla.org' }) }),
     );
     await expect(
       await page.findByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),

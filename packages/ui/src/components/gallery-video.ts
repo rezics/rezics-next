@@ -35,7 +35,6 @@ export function galleryVideoAddresses(source: YouTubeGalleryVideo, origin?: stri
   if (origin) {
     embed.searchParams.set('enablejsapi', '1');
     embed.searchParams.set('origin', origin);
-    embed.searchParams.set('controls', '0');
     embed.searchParams.set('playsinline', '1');
   }
   return { watch: watch.href, embed: embed.href };

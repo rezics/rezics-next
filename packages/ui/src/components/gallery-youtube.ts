@@ -1,18 +1,9 @@
 import { youtubeEmbedOrigin } from './gallery-video';
 
-/** The public IFrame Player API methods used by our controls. */
-export type YouTubePlayback = {
-  playVideo(): void;
-  pauseVideo(): void;
+type YouTubePlayback = {
   getCurrentTime(): number;
-  getDuration(): number;
   getPlayerState(): number;
-  seekTo(seconds: number, allowSeekAhead: boolean): void;
-  isMuted(): boolean;
-  mute(): void;
-  unMute(): void;
-  getVolume(): number;
-  setVolume(volume: number): void;
+  pauseVideo(): void;
   destroy(): void;
 };
 type YouTubeApi = {
@@ -66,33 +57,29 @@ function loadPlayerApi() {
   return pending;
 }
 
-export type VideoStatus = 'loading' | 'native' | 'failed' | 'ready';
-
-/** The API owns the iframe's lifetime. The surrounding React tree owns only its empty host. */
+/** Native controls keep provider captions, playback settings and accessibility available,
+ * including when the optional API script fails. An autoplay block still leaves a Play button. */
 export function mountYouTube(
   host: HTMLElement,
   src: string,
   title: string,
-  cue: { seconds: number } | undefined,
-  onStatus: (status: VideoStatus, player?: YouTubePlayback) => void,
-  onChange: () => void,
+  ready: () => void,
+  fault: () => void,
+  position: (seconds: number) => void,
 ) {
   let retired = false;
   let player: YouTubePlayback | undefined;
-  let ready = false;
   const frame = document.createElement('iframe');
-  const embed = new URL(src);
-  if (cue && cue.seconds > 0) embed.searchParams.set('start', String(cue.seconds));
-  frame.src = embed.href;
+  frame.src = src;
   frame.title = title;
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
   frame.sandbox.add('allow-scripts', 'allow-same-origin', 'allow-presentation');
-  frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture';
+  frame.allow = 'encrypted-media; fullscreen; picture-in-picture';
   frame.allowFullscreen = true;
   frame.className = 'size-full border-0';
-  const fail = () => {
-    if (!retired) onStatus('failed');
-  };
+  function fail() {
+    if (!retired) fault();
+  }
   const blocked = (event: SecurityPolicyViolationEvent) => {
     if (
       event.effectiveDirective === 'frame-src' &&
@@ -101,7 +88,22 @@ export function mountYouTube(
       fail();
   };
   const deadline = window.setTimeout(fail, 12_000);
-  frame.addEventListener('error', fail);
+  const loaded = () => {
+    if (retired) return;
+    window.clearTimeout(deadline);
+    ready();
+  };
+  let frameReady = false;
+  let native = false;
+  frame.onload = () => {
+    frameReady = true;
+    if (native) loaded();
+  };
+  frame.onerror = fail;
+  const pause = () => {
+    if (document.hidden) player?.pauseVideo?.();
+  };
+  document.addEventListener('visibilitychange', pause);
   window.addEventListener('securitypolicyviolation', blocked);
   host.replaceChildren(frame);
   void loadPlayerApi()
@@ -109,45 +111,24 @@ export function mountYouTube(
       if (retired) return;
       player = new api.Player(frame, {
         events: {
-          onReady({ target }) {
-            if (retired) return;
-            window.clearTimeout(deadline);
-            ready = true;
-            onStatus('ready', target);
-          },
+          onReady: loaded,
           onError: fail,
           onStateChange() {
-            if (!retired) onChange();
+            if (!retired && player) position(player.getPlayerState() === 0 ? 0 : player.getCurrentTime());
           },
         },
       });
     })
     .catch(() => {
-      if (retired) return;
-      // A blocked API script should leave an operable native player.
-      const native = new URL(embed.href);
-      native.searchParams.delete('controls');
-      native.searchParams.delete('enablejsapi');
-      frame.addEventListener(
-        'load',
-        () => {
-          window.clearTimeout(deadline);
-          if (!retired) onStatus('native');
-        },
-        { once: true },
-      );
-      frame.src = native.href;
+      native = true;
+      if (frameReady) loaded();
     });
   return () => {
     retired = true;
     window.clearTimeout(deadline);
     window.removeEventListener('securitypolicyviolation', blocked);
-    frame.removeEventListener('error', fail);
-    if (cue && ready && player) {
-      const state = player.getPlayerState();
-      if (state === 0) cue.seconds = 0;
-      else if (state > 0 && state !== 5) cue.seconds = Math.floor(player.getCurrentTime() || 0);
-    }
+    document.removeEventListener('visibilitychange', pause);
+    frame.onerror = frame.onload = null;
     player?.destroy();
     frame.remove();
   };

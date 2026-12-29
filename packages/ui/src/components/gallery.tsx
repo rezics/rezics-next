@@ -1,21 +1,21 @@
 'use client';
 
 import { ChevronLeft, ChevronRight, Maximize } from 'lucide-react';
-import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { cn } from '../utils';
 import { ChoiceField } from '../patterns/choice-field';
 import { Dialog, DialogTrigger } from '../shadcn/dialog';
 import { MediaButton, MediaStage, MediaViewerDialog, type MediaPosition } from './media-viewer';
 import { GalleryArrow, GalleryFilmstrip } from './gallery-filmstrip';
-import { GalleryVideoPlayer, type GalleryVideoMessages } from './gallery-video-player';
-import { galleryVideoKey, type GalleryVideoSource } from './gallery-video';
+import { YouTubePlayer } from './gallery-video-player';
 
 /** An admitted image can use the gallery's DialogTrigger and portal its own inspection UI here. */
 export type GalleryInspection = MediaPosition & { panel: HTMLDivElement | null };
 
 export type GalleryOptions = {
   /** An independently catalogued work can be opened even when no image or playback is available. */
-  renderWork?: (entry: Extract<GalleryEntry, { kind: 'work' }>, stage: boolean, cue: { seconds: number }) => ReactNode;
+  renderWork?: (entry: Extract<GalleryEntry, { kind: 'work' }>, stage: boolean) => ReactNode;
   /** Render only admitted thumbnails. A numbered tile remains if its image is unavailable. */
   renderThumbnail?: (entry: Extract<GalleryEntry, { kind: 'image' }>) => ReactNode;
   captionAction?: ReactNode;
@@ -25,7 +25,7 @@ export type GalleryOptions = {
   closeInspector?: string;
   expandVideo?: string;
 };
-export { GalleryVideoPlayer };
+export { YouTubePlayer };
 export { galleryVideoAddresses, galleryVideoKey, parseGalleryVideo } from './gallery-video';
 
 type MediaEntry = {
@@ -36,10 +36,9 @@ type MediaEntry = {
 
 export type GalleryEntry =
   | (MediaEntry & { kind: 'image'; purpose?: 'screenshot' })
-  | (MediaEntry & { kind: 'work'; medium: 'video' | 'artwork' })
-  | (MediaEntry & { kind: 'video'; purpose?: 'trailer'; source: GalleryVideoSource; credit?: string });
+  | (MediaEntry & { kind: 'work'; medium: 'video' | 'artwork' });
 
-export type GalleryMessages = GalleryVideoMessages & {
+export type GalleryMessages = {
   label: string;
   choose: string;
   previous: string;
@@ -48,6 +47,30 @@ export type GalleryMessages = GalleryVideoMessages & {
   fullscreen: string;
   exitFullscreen: string;
 };
+
+/** Keep one React tree, media element and track selection when expanding the current work.
+ * A state-preserving move also keeps a consenting provider iframe connected in supporting browsers. */
+function WorkStage({ children, panel }: { children: ReactNode; panel: HTMLElement | null }) {
+  const inline = useRef<HTMLDivElement>(null);
+  const [host, setHost] = useState<HTMLDivElement>();
+  useLayoutEffect(() => {
+    const node = inline.current!.ownerDocument.createElement('div');
+    node.className = 'min-w-0';
+    setHost(node);
+    return () => node.remove();
+  }, []);
+  useLayoutEffect(() => {
+    const parent = panel ?? inline.current;
+    if (!host || !parent || host.parentNode === parent) return;
+    if (parent.moveBefore && host.isConnected && parent.isConnected) parent.moveBefore(host, null);
+    else parent.append(host);
+  }, [host, panel]);
+  return (
+    <div ref={inline} className="min-w-0">
+      {host ? createPortal(children, host) : children}
+    </div>
+  );
+}
 
 export function Gallery({
   entries,
@@ -79,8 +102,6 @@ export function Gallery({
     entries.findIndex((entry) => entry.id === selected),
   );
   const entry = entries[index];
-  // Share a playback cue only while the same trailer moves between the page and the dialog.
-  const cue = useMemo(() => ({ seconds: 0 }), [entry?.id]);
 
   if (!entry) return <p className="text-sm text-muted-foreground">{messages.empty}</p>;
   const open = expanded && !!options.closeInspector;
@@ -94,35 +115,21 @@ export function Gallery({
   const position = { count, index, onSelect };
   const labels = { ...messages, label: entry.title };
   const inspection = options.closeInspector ? { ...position, panel: open ? panel : null } : undefined;
-  // Keep the admitted image reader alive while its inspection surface moves into the dialog.
-  // A selected trailer has exactly one mounted player.
-  const video =
-    entry.kind === 'work' ? (
-      options.renderWork?.(entry, staged || open, cue)
-    ) : entry.kind === 'video' ? (
-      <GalleryVideoPlayer
-        key={galleryVideoKey(entry.source)}
-        stage={staged || open}
-        cue={cue}
-        source={entry.source}
-        title={entry.title}
-        messages={messages}
-        credit={entry.credit}
-      />
-    ) : null;
+  const work = entry.kind === 'work' && options.renderWork?.(entry, staged || open);
   const media = (
     <div
       key={entry.id}
-      className={cn(staged && 'size-full', navigation === 'carousel' && 'mx-auto max-w-[1400px] p-4')}
+      className={cn(staged && !work && 'size-full', navigation === 'carousel' && 'mx-auto max-w-[1400px] p-4')}
     >
-      {entry.kind === 'image' ? renderImage(entry, inspection) : open ? null : video}
+      {entry.kind === 'image' ? (
+        renderImage(entry, inspection)
+      ) : (
+        <WorkStage panel={open ? panel : null}>{work}</WorkStage>
+      )}
     </div>
   );
   const expandVideo =
-    ((entry.kind === 'video' && entry.source.provider === 'youtube') ||
-      (entry.kind === 'work' && entry.medium === 'video')) &&
-    options.closeInspector &&
-    options.expandVideo ? (
+    entry.kind === 'work' && entry.medium === 'video' && options.closeInspector && options.expandVideo ? (
       <DialogTrigger aria-label={options.expandVideo} render={<MediaButton type="button" className="shrink-0" />}>
         <Maximize aria-hidden />
       </DialogTrigger>
@@ -138,35 +145,43 @@ export function Gallery({
       renderThumbnail={options.renderThumbnail}
     />
   );
+  const heading = (
+    <div className="flex min-w-0 items-center gap-3 text-sm">
+      <h2
+        lang={entry.lang}
+        aria-live="polite"
+        className="min-w-0 flex-1 truncate text-muted-foreground"
+        title={entry.title}
+      >
+        {entry.title}
+      </h2>
+      {expandVideo}
+      {options.captionAction}
+    </div>
+  );
   const stage = staged && (
     <section data-slot="gallery" aria-label={messages.label} className="min-w-0">
+      {work && navigation === 'filmstrip' && heading}
       <div
         data-slot="gallery-stage"
         className={cn(
-          'relative aspect-video w-full min-w-0 rounded-xl',
+          'relative w-full min-w-0 rounded-xl',
+          !work && 'aspect-video',
           navigation === 'filmstrip' ? 'bg-muted' : 'max-h-[500px]',
-          video && (navigation === 'filmstrip' ? 'min-h-72' : 'min-h-80'),
         )}
       >
-        <MediaStage {...position} labels={labels}>
-          {media}
-        </MediaStage>
+        {work ? (
+          media
+        ) : (
+          <MediaStage {...position} labels={labels}>
+            {media}
+          </MediaStage>
+        )}
       </div>
       {navigation === 'filmstrip' ? (
         <>
           {strip}
-          <div className="flex min-w-0 items-center gap-3 pt-1 text-sm">
-            <h2
-              lang={entry.lang}
-              aria-live="polite"
-              className="min-w-0 flex-1 truncate text-muted-foreground"
-              title={entry.title}
-            >
-              {entry.title}
-            </h2>
-            {expandVideo}
-            {options.captionAction}
-          </div>
+          {!work && heading}
         </>
       ) : (
         <div className="flex min-h-14 items-center justify-center gap-2">
@@ -309,16 +324,18 @@ export function Gallery({
               options.entryAction && 'md:row-end-3',
             )}
           >
-            <h2
-              id={headingId}
-              lang={entry.lang}
-              aria-live="polite"
-              className={browse && count > 1 ? 'sr-only' : 'font-medium [overflow-wrap:anywhere]'}
-            >
-              {entry.title}
-            </h2>
+            <div className="flex min-w-0 items-center justify-between gap-3 empty:hidden">
+              <h2
+                id={headingId}
+                lang={entry.lang}
+                aria-live="polite"
+                className={browse && count > 1 && !expandVideo ? 'sr-only' : 'font-medium [overflow-wrap:anywhere]'}
+              >
+                {entry.title}
+              </h2>
+              {expandVideo}
+            </div>
             {media}
-            {expandVideo}
             {browse && strip}
           </div>
           {(numbered || browse) && controls}
@@ -329,22 +346,19 @@ export function Gallery({
         <MediaViewerDialog
           {...position}
           title={entry.title}
-          video={!!video}
+          video={!!work}
           lang={entry.lang}
           labels={{ ...messages, close: options.closeInspector }}
           returnFocus={() => (opener.current?.isConnected ? opener.current : (control.current ?? false))}
         >
-          {video ? (
-            <MediaStage {...position} labels={labels}>
-              <div className="mx-auto grid size-full max-w-[100rem] grid-rows-[minmax(0,1fr)] place-items-center">
-                <div className="aspect-video max-h-full min-h-[288px] w-full min-w-0 overflow-auto bg-black text-white">
-                  {video}
-                </div>
-              </div>
-            </MediaStage>
-          ) : (
-            <div ref={setPanel} className="grid min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-auto" />
-          )}
+          <div
+            ref={setPanel}
+            data-slot={work ? 'media-stage' : undefined}
+            className={cn(
+              'min-h-0 min-w-0 overflow-auto',
+              work ? 'mx-auto w-full max-w-[100rem]' : 'grid grid-rows-[minmax(0,1fr)]',
+            )}
+          />
         </MediaViewerDialog>
       )}
     </Dialog>
