@@ -476,6 +476,12 @@ test('own-contribution family preserves independent panels, exact recovery and r
         candidate === 'available' ? m.contribution_withdraw() : m.contribution_restore(),
       );
       expect(panel('recovery').textContent).not.toContain(m.contribution_refresh());
+      for (const previous of [
+        m.contribution_candidate_available(),
+        m.contribution_deleted(),
+        m.contribution_tombstone(),
+      ])
+        expect(panel('recovery').textContent).not.toContain(previous);
       expect(panel('recovery').querySelector('a')).toBeNull();
       expect(panel('recovery').textContent).not.toContain(shortenIdentifier(first.address.candidate));
       await act(async () => oldRefresh());

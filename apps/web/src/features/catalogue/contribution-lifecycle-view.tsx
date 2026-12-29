@@ -1,6 +1,6 @@
 import { fallbackFieldName } from './field-name';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useContributionResultFocus } from './contribution-result-focus';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -30,16 +30,21 @@ import type {
   ContributionTransport,
 } from './contribution-lifecycle';
 
-/** Mounted only for the exact candidate returned by this session's successful native proposal.
- * The affordance is not authorization: both native operations recheck the original author and current grants.
- */
+/** Both native operations recheck the exact candidate's original author and current grants. */
 export const ContributionLifecycle = catalogueEditor(ContributionLifecycleWorkspace);
+
+// The review may request departure. Only this holder owns and can retry the sealed command.
+export type ContributionActivity = 'sending' | ((proceed: () => void) => void) | null;
 
 const contributionAddress = (location: AuthoringLocation) => JSON.stringify([location.pathname, location.search]);
 
 function ContributionLifecycleWorkspace(props: Parameters<typeof ContributionLifecycleLive>[0]) {
   return (
-    <AuthoringDepartureBoundary sessionBound={false} navigationContext={contributionAddress}>
+    <AuthoringDepartureBoundary
+      sessionBound={false}
+      navigationContext={contributionAddress}
+      fallbackFocus={props.localReview?.fallbackFocus}
+    >
       <ContributionLifecycleLive {...props} />
     </AuthoringDepartureBoundary>
   );
@@ -57,6 +62,7 @@ function ContributionLifecycleLive({
   candidatePeers,
   recoveryLinks,
   onClose,
+  localReview,
 }: {
   address: ContributionAddress;
   locale: string;
@@ -69,6 +75,12 @@ function ContributionLifecycleLive({
   candidatePeers?: readonly string[];
   recoveryLinks?: ReactNode;
   onClose?: () => void;
+  localReview?: {
+    report: (activity: ContributionActivity) => void;
+    canChange: () => boolean;
+    blocked: boolean;
+    fallbackFocus: () => HTMLElement | null;
+  };
 }) {
   const lifetime = useEditorLifetime();
   const resultFocus = useContributionResultFocus();
@@ -90,11 +102,14 @@ function ContributionLifecycleLive({
   const operation = pending.current?.operation ?? (current ? availableOperation(current) : null);
   // Only a current restore operation can offer the author a recovery handoff.
   const recoverable = state === 'deleted' && !busy && !failure && !pending.current && operation === 'restore';
-  const restoring = restoreOnly && pending.current?.operation === 'restore';
+  // An unconfirmed change may already have invalidated the last observation.
+  const unsettled = pending.current !== null;
   const withdrawalSummary = restoreOnly && state === 'deleted' && !current?.selected;
   // Captured controls must consult the latest observation, including a retired confirmation.
   const controls = useRef({ operation, confirmation });
   controls.current = { operation, confirmation };
+  const report = localReview?.report;
+  useLayoutEffect(() => () => report?.(null), [report]);
   // Reads and open confirmations carry no unresolved mutation. The sealed command alone owns recovery.
   const unresolved = () => lifetime.active() && pending.current !== null;
   const departure = useAuthoringDeparture(
@@ -109,12 +124,21 @@ function ContributionLifecycleLive({
       controls.current.confirmation = null;
     },
     undefined,
-    undefined,
+    localReview
+      ? {
+          title: m.container_lifecycle_leave_title({}, o),
+          pending: m.container_lifecycle_leave_pending({}, o),
+          unsaved: m.container_lifecycle_leave_unsaved({}, o),
+        }
+      : undefined,
     contributionAddress,
   );
   function settle() {
     pending.current = null;
     departure.release();
+  }
+  function requestReplacement(proceed: () => void) {
+    if (unresolved() && !running.current) departure.requestNavigation(proceed);
   }
   function clearConfirmation(expected?: { operation: ContributionCommand['operation'] }) {
     if (expected && controls.current.confirmation !== expected) return;
@@ -152,7 +176,7 @@ function ContributionLifecycleLive({
   ) {
     if (!lifetime.active()) return;
     const latest = controls.current;
-    if (running.current || terminal.current) return;
+    if (running.current || terminal.current || (localReview && !localReview.canChange())) return;
     let command: ContributionCommand;
     if (admission.kind === 'retry') {
       if (pending.current !== admission.command) return;
@@ -177,6 +201,7 @@ function ContributionLifecycleLive({
     const focusIntent = resultFocus.start(event, lifetime.active);
     if (admission.kind === 'confirm') resultFocus.suppressCloseFocus.current = focusIntent !== null;
     running.current = true;
+    report?.('sending');
     onVisibilityChange?.(false);
     setBusy(true);
     setFailure(undefined);
@@ -216,6 +241,7 @@ function ContributionLifecycleLive({
       if (!lifetime.active()) return;
       running.current = false;
       setBusy(false);
+      report?.(pending.current ? requestReplacement : null);
     }
   }
 
@@ -266,7 +292,7 @@ function ContributionLifecycleLive({
             {m.contribution_loading({}, o)}
           </p>
         )}
-        {!restoring && state !== 'active' && (
+        {!unsettled && state !== 'active' && (
           <p
             ref={failure ? undefined : resultFocus.boundaryRef}
             tabIndex={-1}
@@ -280,7 +306,7 @@ function ContributionLifecycleLive({
                 : m.contribution_restored({}, o)}
           </p>
         )}
-        {current && !restoring && !withdrawalSummary && (
+        {current && !unsettled && !withdrawalSummary && (
           <div data-content-item-slot="state" className="grid min-w-0 gap-4 sm:grid-cols-2">
             <ContentItemHeading level={3} className="min-w-0 text-sm font-medium leading-relaxed">
               {current.subject === 'available'
@@ -306,7 +332,7 @@ function ContributionLifecycleLive({
             )}
           </div>
         )}
-        {restoreOnly && !restoring && recoveryLinks}
+        {restoreOnly && !unsettled && recoveryLinks}
         <div data-content-item-slot="actions" className="flex min-w-0 flex-col gap-3">
           {recoverable && (
             <p className="text-sm leading-relaxed text-muted-foreground">{m.contribution_window({}, o)}</p>
@@ -341,11 +367,12 @@ function ContributionLifecycleLive({
                 className="ui-control text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 variant={operation === 'delete' ? 'destructive' : 'default'}
                 data-contribution-action={pending.current ? 'retry' : operation}
-                disabled={busy}
+                disabled={busy || !!localReview?.blocked}
                 onClick={(event) => {
                   const expectedOperation = operation;
                   const retryCommand = pending.current;
                   if (!lifetime.active() || running.current || !expectedOperation || terminal.current) return;
+                  if (localReview && !localReview.canChange()) return;
                   if (retryCommand) {
                     if (pending.current === retryCommand) void change(event, { kind: 'retry', command: retryCommand });
                   } else if (controls.current.operation === expectedOperation) {
@@ -464,7 +491,7 @@ function ContributionLifecycleLive({
               <AlertDialogAction
                 className="ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 variant={confirmation?.operation === 'delete' ? 'destructive' : 'default'}
-                disabled={busy}
+                disabled={busy || !!localReview?.blocked}
                 onClick={(event) => confirmation && void change(event, { kind: 'confirm', confirmation })}
               >
                 {m.contribution_confirm({}, o)}

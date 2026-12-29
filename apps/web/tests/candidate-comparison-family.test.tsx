@@ -12,6 +12,7 @@ import { relationDescriptorReader } from '../src/kernel/fake/relation-descriptor
 import { readRelationEditor } from '../src/subject/relation-candidates';
 import { candidateContext, selectCandidate } from '../src/subject/candidates';
 import type { CandidateCommand, CandidateRead, CandidateResult, CandidateTransport } from '../src/subject/candidates';
+import type { ContributionCommand, ContributionTransport } from '../src/features/catalogue/contribution-lifecycle';
 
 // Base UI binds its layout effects during the Web preload, before the test callback.
 const { Window } = await import('happy-dom');
@@ -29,6 +30,7 @@ const restoreDomGlobals = installLayoutGlobals(window, {
   KeyboardEvent: window.KeyboardEvent,
   PointerEvent: window.PointerEvent,
   FocusEvent: window.FocusEvent,
+  CSS: window.CSS,
 });
 afterAll(async () => {
   await window.happyDOM.close();
@@ -383,6 +385,70 @@ test('candidate family preserves comparison, private whole selection, independen
     expect(button(host, m.candidate_adopt()).disabled).toBe(true);
     await toggle(host, unresolved.candidate.id);
     expect(button(host, m.candidate_adopt()).disabled).toBe(false);
+
+    // Local navigation must not discard the contribution holder's only exact retry.
+    await render(null);
+    const review = candidateFixture('multiple');
+    const withdrawals: ContributionCommand[] = [];
+    let deliver!: () => void;
+    const reply = new Promise<void>((resolve) => {
+      deliver = resolve;
+    });
+    const lifecycle: ContributionTransport = {
+      read: async () => ({
+        subject: 'available',
+        candidate: 'available',
+        selected: false,
+        actions: { state: 'available', operations: ['delete'] },
+      }),
+      change: async (command) => {
+        withdrawals.push(command);
+        await reply;
+        return { ok: false, reason: 'unavailable' };
+      },
+    };
+    const dialog = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+    const choose = async (answer: string) => {
+      await until(() => !!dialog());
+      await click(dialog()!, answer);
+      await until(() => !dialog());
+    };
+    await render(view(review, { lifecycle }));
+    await open(review);
+    await compare();
+    await click(host, m.contribution_withdraw());
+    await choose(m.contribution_confirm());
+    expect(withdrawals).toHaveLength(1);
+    expect(Object.isFrozen(withdrawals[0])).toBe(true);
+    expect(button(host, m.candidate_close()).disabled).toBe(true);
+    expect(button(host, m.candidate_more()).disabled).toBe(true);
+    await act(async () => deliver());
+    await until(() => !!buttons(host, m.contribution_retry()).length);
+    expect(button(host, m.candidate_adopt()).disabled).toBe(true);
+    const beforeDeparture = review.calls.length;
+    await click(host, m.candidate_close());
+    await choose(m.thread_authoring_stay());
+    const field = host.querySelector<HTMLButtonElement>('#candidate-field')!;
+    await chooseSelect(field, m.candidate_choose_field());
+    await choose(m.thread_authoring_stay());
+    expect(selectValue(field)).toBe(review.property);
+    await click(host, m.candidate_back());
+    const [other, original] = buttons(host, m.candidate_review());
+    expect(document.activeElement).toBe(original!);
+    await act(async () => other!.click());
+    await choose(m.thread_authoring_stay());
+    await compare();
+    expect(withdrawals).toHaveLength(1);
+    expect(review.calls).toHaveLength(beforeDeparture);
+    await click(host, m.contribution_retry());
+    expect(withdrawals[1]).toBe(withdrawals[0]);
+    await click(host, m.candidate_more());
+    expect(review.calls).toHaveLength(beforeDeparture);
+    await choose(m.thread_authoring_leave());
+    await until(() => host.querySelectorAll('[data-candidate-item]').length === 3);
+    expect(withdrawals).toHaveLength(2);
+    expect(buttons(host, m.contribution_retry())).toHaveLength(0);
+    expect(review.calls.filter((call) => call.path.endsWith('/candidates'))).toHaveLength(2);
 
     // Retraction and exact-target absence never produce an actionable comparison.
     for (const kind of ['retracted', 'missing'] as const) {

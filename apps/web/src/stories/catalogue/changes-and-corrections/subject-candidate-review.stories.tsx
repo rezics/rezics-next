@@ -26,6 +26,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const UnconfirmedWithdrawal: Story = {
+  args: { scenario: 'unconfirmed-withdrawal' },
+  play: async ({ canvasElement }) => {
+    const canvas = await candidates(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.candidate_review() }));
+    const withdraw = await canvas.findByRole('button', { name: m.contribution_withdraw() });
+    await waitFor(() => expect(withdraw).toBeEnabled());
+    await userEvent.click(withdraw);
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: m.contribution_confirm() }));
+    const retry = await canvas.findByRole('button', { name: m.contribution_retry() });
+    await waitFor(() => expect(retry).toBeEnabled());
+    await expect(canvas.getByRole('alert')).toHaveTextContent(m.contribution_unavailable());
+  },
+};
+
 type CandidateProperty = keyof typeof definitions.release.properties;
 
 function candidateFieldLabel(property: CandidateProperty) {
