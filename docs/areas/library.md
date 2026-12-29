@@ -15,6 +15,14 @@ or either placement. They decide which individual records or selections to publi
 
 ## Cross-device acceptance
 
+Start at the desktop Library grid. Place an installation, a tool and a team project
+in the same workspace. Switch to the list, search and choose the exact component.
+Return from a linked installation to that component, then to the original result.
+Try another workspace, a disconnected account and a new device. Local games must
+remain playable without reading a public catalogue or choosing a second home.
+Check a private game whose name and public Subject also match two installations.
+The player can still distinguish and manage both copies.
+
 Follow [a portable resource](../architecture/library.md) from an offline folder to a private
 account and a separate team project. Reopen a Web component from a second device, bind only
 a subdirectory, then look up both projects using that folder. A second worktree after a

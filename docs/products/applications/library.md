@@ -8,11 +8,24 @@ their own checkout and keep a separate review worktree. On a phone the same refe
 lead to the repository online. Moving a folder changes one local choice. Everyone keeps
 the same project.
 
-Library is the product. The desktop application hosts [Launcher](launcher.md) for games,
-tools and installation management. Web also offers [personal shelves](../personal/library.md).
-You can start on the desktop without an account and keep local resources indefinitely.
-Connected access adds the selected account's records and accessible team resources.
-These are development journeys. See [release scope](../scope.md) for availability.
+## One desktop library
+
+Open **Library** to see the cover grid or list. Choose **All** to put a project next to a
+game and an installed tool. Switch to **Games**, **Work** or your own [workspace](../../capabilities/launcher/workspaces.md)
+to change the selection. Search, sort and switch layouts here. The same shelf works offline.
+Connecting an account adds personal items and lets you choose a team.
+
+Choose the action on a card to play, open a folder, visit a game online or link a copy on
+this device. Open the card itself for details. A game keeps its versions, mods, reading journal
+and saves. A project keeps its repositories, components and choice of worktree. Returning
+restores the same shelf. [Launcher](launcher.md) supplies installation and execution inside
+these actions. It has no separate destination.
+
+**Add to library** offers a new definition or a search for a game. Browse private shelves,
+owned copies, Collections and the public Catalogue there. Only a deliberate save adds a
+definition. Importing a local installation needs neither a public match nor an account.
+Web also offers [personal shelves](../personal/library.md). See [release scope](../scope.md)
+for availability.
 
 ## Start with a name or folder
 
@@ -21,7 +34,7 @@ A public Catalogue match is optional. Choose a personal or team destination befo
 sharing a definition. Keep a private project independent even when it links to a public
 work. Saving the link publishes nothing.
 
-In **Library → Resources** on the desktop, use **New resource** to start with a name.
+In **Library** on the desktop, use **Add to library → New resource** to start with a name.
 Use **Find by → Folder** to start from a checkout. Pick a location once to see what uses
 it. If you find the right project, open its target. Otherwise, keep the folder offered
 while you choose an existing project or create one. Review the device link separately.
@@ -39,7 +52,7 @@ member in charge of their own folders, tools and worktree selection.
 ## Share a destination
 
 1. On the Web, open **My Library → Resources**. On the desktop, choose the personal or
-   team library in **Resources**. Team members can read a project and choose their own
+   team source in **Library**. Team members can read a project and choose their own
    folders. A team owner can change its definition.
 2. To share a personal project with a team, review the project and select the team.
    Choose each repository in the team library or detach the component. The copy has
@@ -72,9 +85,8 @@ separately. Another computer may have a suitable instance but lack the world. Ch
 chosen [instance](../../capabilities/launcher/minecraft.md) and [save](../../capabilities/launcher/saves.md)
 before continuing. A matching mod pack alone cannot select a world.
 
-Choose the action on the resource. Use [Launcher](launcher.md) for version selection,
-installation, play, mods and recovery. Keep the shelf, history and other copies when
-one installation goes away.
+Choose the exact installation for version selection, play, mods or recovery. Keep the
+saved game, history and other copies when one installation goes away.
 
 [Resource identity and device bindings](../../architecture/library.md) ·
 [Agent operations](../../architecture/agent-native.md) · [Acceptance](../../areas/library.md)

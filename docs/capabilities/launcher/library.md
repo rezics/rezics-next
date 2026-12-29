@@ -40,16 +40,16 @@ Each filter can include up to 64 distinct sources.
 
 ## Navigation
 
-Choose the **Games** [workspace](workspaces.md) to open Launcher with its game controls.
+Choose the **Games** [workspace](workspaces.md) to focus Library on games.
 Use a game's options menu to pin it in the current
 workspace or choose **Workspaces** to change where that installation appears. **Add existing** brings
 an installed game or tool into this workspace. Adding a tool keeps the game list and its controls.
-The workspace search finds both games and tools. Game filters apply only to games.
+The workspace search finds games, tools and saved items. Installation filters apply to installations.
 
-Each workspace remembers its search, selected game collection, shelf order and shelf grouping while Launcher is open.
+Each workspace remembers its search, selected game collection, shelf order and shelf grouping while Library is open.
 The sidebar can group by collection or game type, or show a single alphabetical list. Sidebar grouping, grid or list
 view and extension layouts are saved per workspace. **All** and other mixed libraries share the workspace
-search and layout across sections. Open a collection there to use its game controls.
+search and layout across item types. Open a collection there to use its game controls.
 
 Select a collection name to open its games on the shelf. Use its arrow to show or hide games
 directly below the name in the sidebar. Expanding a group collapses the previous one and leaves
