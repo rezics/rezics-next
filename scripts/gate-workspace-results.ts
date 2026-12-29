@@ -79,7 +79,15 @@ const crossWorkspaceInputs: Record<string, string[]> = {
   // UI and the service suites include repository-wide source or placement assertions.
   'packages/ui': ['apps', 'services', 'packages'],
   'services/kernel': ['apps', 'services', 'packages', 'docs', 'tools', '.reference'],
-  'services/auth': ['apps/auth', 'apps/web', 'services/importer', 'services/kernel', 'docs', 'Taskfile.yml'],
+  'services/auth': [
+    'apps/auth',
+    'apps/web',
+    'services/importer',
+    'services/kernel',
+    'services/platform/db',
+    'docs',
+    'Taskfile.yml',
+  ],
   'packages/definitions': [
     'services/kernel',
     'apps/web/src/kernel/recorded/definitions-active.json',

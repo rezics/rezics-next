@@ -18,8 +18,8 @@ import {
 
 function GameRows({
   editionLabels,
-  expanded: inline,
-  onExpandedChange: setInline,
+  expanded,
+  onExpandedChange,
   row,
   active,
   playing,
@@ -39,10 +39,6 @@ function GameRows({
   groupId?: string | undefined;
   renderActions?: ((game: Instance) => ReactNode) | undefined;
 }) {
-  // A collection opens over the list. Keep the user's inline group and its scroll position.
-  const [browsing, browse] = useState(false);
-  const expanded = row.collection ? browsing : inline;
-  const onExpandedChange = row.collection ? browse : setInline;
   const [more, setMore] = useState(0);
   const [earlier, setEarlier] = useState(0);
   const { from, to } = libraryWindow(
@@ -71,10 +67,7 @@ function GameRows({
                 aria-label={'Open ' + row.title + ' collection'}
                 aria-current={row.id === groupId ? 'page' : undefined}
                 title={row.title}
-                onClick={() => {
-                  browse(false);
-                  openGroup(row.id);
-                }}
+                onClick={() => openGroup(row.id)}
               >
                 {content}
               </button>
@@ -109,10 +102,7 @@ function GameRows({
                           type="button"
                           className="rail-game"
                           aria-current={game.id === active ? 'page' : undefined}
-                          onClick={() => {
-                            browse(false);
-                            open(game);
-                          }}
+                          onClick={() => open(game)}
                           title={label}
                         >
                           {content}

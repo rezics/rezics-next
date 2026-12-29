@@ -79,12 +79,15 @@ See [expanding in place](../../docs/design/components.md#expanding-in-place),
 
 ### Library navigation
 
-[LibraryRailGroup and LibraryRailItem](src/components/library-rail/index.tsx) keep a destination, its
-disclosure and optional row actions independent. Compare the [Web shelf](../../apps/web/src/library/workspace/collection-rail.tsx)
-and [Launcher](../../docs/capabilities/launcher/library-sources.md). Supply ordinary links or buttons, localized names,
-and counts only when known. The caller owns access, data windows and the selected occurrence.
-With a link or row action, members open in a popup inside the rail. A single full-row trigger can
-[expand in place](../../docs/design/components.md#expanding-in-place).
+[LibraryRailGroup and LibraryRailItem](src/components/library-rail/index.tsx) keep navigation and disclosure
+independent. Supply links or buttons, localized names and known counts. The caller owns access, data windows
+and the selected occurrence.
+
+A dedicated navigation group [expands in place](../../docs/design/components.md#expanding-in-place)
+even when `render` makes the name a link or button. The
+[Launcher sidebar](../../apps/launcher/src/renderer/library/sidebar/library-sidebar.tsx) keeps one group open
+at a time and lets the player close it. The [Web shelf](../../apps/web/src/library/workspace/collection-rail.tsx)
+sets `membersInPopover` for a compact preview. Extra row actions such as Pin also put members in a popover.
 [Try both controls](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-library-rail--browse-collection)
 with the keyboard or by touch.
 

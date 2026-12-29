@@ -261,6 +261,7 @@ function RailView({
       return (
         <div key={entry.id} data-library-destination={entry.id} data-library-pin={entry.pin?.collectionId}>
           <LibraryRailGroup
+            membersInPopover
             current={entry.current}
             icon={<Icon />}
             label={entry.label}

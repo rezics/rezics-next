@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as browserExpect } from 'playwright/test';
+import en from '../../messages/en.json';
 import { subjectHref } from '../../scripts/semantic-first-public-native.ts';
 import { prepareNativeAuthMessages, startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { prepareLibraryContinue } from './library-directory-readiness.ts';
@@ -91,9 +92,11 @@ function subjectAddress(book: Book) {
 }
 
 async function openHomeBook(page: Page, book: Book) {
-  const link = continueCard(page, book).getByRole('link', { name: book.label, exact: true });
-  await check(link).toHaveAttribute('href', subjectHref(book.id, book.label));
+  const name = `${en.book_subject_read} · ${book.label}`;
+  const link = continueCard(page, book).getByRole('link', { name, exact: true });
+  await check(link).toHaveAttribute('href', `${subjectHref(book.id, book.label)}?open=read`);
   await link.click({ position: { x: 8, y: 8 } });
+  // These Books have no hosted release, so activation consumes the read intent and opens the exact Work.
   await check(page).toHaveURL(subjectAddress(book));
   await check(page.getByRole('heading', { level: 1, name: book.label, exact: true })).toBeVisible();
 }

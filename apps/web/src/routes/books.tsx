@@ -1,12 +1,11 @@
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { BookCataloguePage, readBookIsbn } from '../books/catalogue/route';
 import { normalizeBookIsbn } from '../books/catalogue/isbn-intake';
-import { loadSiteZone } from '../zones/directory/server';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
 export const Route = createFileRoute('/books')({
-  // Keep the blocking loader inline. Only a built-in Books visit needs the catalogue read.
+  // Keep the blocking loader inline and load the Books server function only on a visit.
   codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
   preload: false,
   shouldReload: true,
@@ -17,8 +16,12 @@ export const Route = createFileRoute('/books')({
   loaderDeps: ({ search }) => ({ lookup: !!search.isbn }),
   loader: {
     staleReloadMode: 'blocking',
-    handler: async ({ deps, location }) => {
-      const host = await loadSiteZone({ data: 'books' });
+    handler: async ({ deps, location, abortController }) => {
+      const { signal } = abortController;
+      const { loadBookCatalogue } = await import('../books/catalogue/server');
+      signal.throwIfAborted();
+      const { host, catalogue } = await loadBookCatalogue({ signal });
+      signal.throwIfAborted();
       if (host.kind === 'zone' && !deps.lookup)
         throw redirect({
           to: '/zones/$id',
@@ -28,9 +31,8 @@ export const Route = createFileRoute('/books')({
           headers: { 'cache-control': 'private, no-store' },
         });
       // A direct ISBN address is an explicit identifier lookup. Never display global shelves under a Zone.
-      if (host.kind !== 'builtin') return { locale: getLocale(), choices: [], host };
-      const { loadBookCatalogue } = await import('../books/catalogue/server');
-      return { ...(await loadBookCatalogue()), host };
+      if (host.kind !== 'builtin' || !catalogue) return { locale: getLocale(), choices: [], host };
+      return { ...catalogue, host };
     },
   },
   head: ({ loaderData }) => ({
