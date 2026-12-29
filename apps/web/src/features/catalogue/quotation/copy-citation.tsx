@@ -5,7 +5,7 @@ import { Copy } from 'lucide-react';
 import { useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { copyPostReferenceDestination } from '../../../threads/post-reference-copy';
-import { valueExplanationHref } from '../value-explanation';
+import { valueExplanationHref } from '../value-explanation-href';
 import type { QuotationText } from './index';
 
 /** Copy only a disclosed, plain-text passage and its exact assertion address. */

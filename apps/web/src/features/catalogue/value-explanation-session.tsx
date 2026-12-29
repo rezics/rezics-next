@@ -1,7 +1,8 @@
 import { useMemo, useRef } from 'react';
 import { candidateSession, useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { useSession } from '../../session/query';
-import type { ValueAddress, ValueRead } from './value-explanation';
+import type { ValueAddress } from './value-address';
+import type { ValueRead } from './value-explanation';
 import { loadValueExplanation } from './value-explanation-actions';
 import type { PageLink } from '../pages/shared';
 import { ValueExplanation, ValueExplanationPage } from './value-explanation-page';

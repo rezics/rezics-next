@@ -11,8 +11,8 @@ import {
   type PresentationProfile,
 } from '@rezics/composition';
 import recorded from '../src/kernel/recorded/subject.json';
+import { anonymousPreviewFetch } from '../src/kernel/anonymous-preview-fetch';
 import {
-  anonymousPreviewFetch,
   loadPresentationPreview,
   matchesPinnedTemplate,
   presentationPreviewClient,

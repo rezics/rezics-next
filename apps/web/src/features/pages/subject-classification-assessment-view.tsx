@@ -21,7 +21,7 @@ import { ConceptMeaningDialog } from '../catalogue/source-concept-explorer/meani
 import { ClassificationMeaning, type MeaningRead } from './subject-classification-meaning';
 import { useClassificationBrowser } from './subject-classification-browser';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
-import { valueExplanationHref } from '../catalogue/value-explanation';
+import { valueExplanationHref } from '../catalogue/value-explanation-href';
 import { bestRank, fieldLabel, pageText, type Stmt } from './shared';
 import type { WorkTagReadingProps, WorkTagAssessment } from './semantic-render-port';
 import { useClassificationAssessmentVisit, type ClassificationReader } from './subject-classification-assessment-live';
