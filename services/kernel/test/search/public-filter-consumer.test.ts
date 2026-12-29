@@ -954,14 +954,22 @@ test('native irrelevant key narrowing never suppresses own-row or excluded negat
     });
     await index(book);
     const projected = await complete(n.f, n.source, book);
-    const language = projected.records.find((row) => row.statement.property.id === 'schema:inLanguage')!.candidate;
-    const own = await capturePit(positive(author));
-    const excluded = await capturePit(negative(author));
+    const credit = projected.records.find((row) => row.statement.property.id === 'schema:author')!.candidate;
+    // A negated relation still supplies raw candidates for native overflow checks.
+    // Use a scalar for a real exclusion and hide the unrelated credit on the same row.
+    const language: FilterDocument = { statement: { property: 'schema:inLanguage', in: ['ja'] } };
+    const own = await capturePit({ sort: 'id', size: 20, text: undefined, filterDocument: language });
+    const excluded = await capturePit({
+      sort: 'name',
+      size: 20,
+      text: undefined,
+      filterDocument: { and: [{ type: { in: ['schema:Book'] } }, { not: language }] },
+    });
     const ownStart = await execute(n, own.queried);
     const excludedStart = await execute(n, excluded.queried);
     expect(ownStart.result.hits.map((hit) => hit.id)).toEqual([book]);
     expect(excludedStart.result.hits).toEqual([]);
-    await n.f.post(`/v1/subjects/${book}/candidates/${language}:hide`, { reason: 'Unrelated filter property' });
+    await n.f.post(`/v1/subjects/${book}/candidates/${credit}:hide`, { reason: 'Unrelated filter property' });
     expect((await status(n.operations, excludedStart.queried, excludedStart.execution)).blocking).toEqual([]);
     expect(
       (await status(n.operations, ownStart.queried, ownStart.execution)).blocking.some(
