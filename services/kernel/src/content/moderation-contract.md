@@ -41,19 +41,22 @@ keyset. Exact native Access still authorizes each queue and parent disclosure.
 
 ### Assembly and final disclosure
 
-The mounted composition binds `createModerationDirectoryReaders` to the ordinary Kernel Access factory. The
-frontier covers candidate and negative proofs. Each observation must share its epoch and provide the minimum
-exclusive kernel-clock horizon, including scheduled grants, organization replacement, source topology and verified
-bearer expiry. Callers without the native composition retain the unavailable implementation.
+The [mounted readers](../http/moderation-directory-composition.ts) observe partition coverage and the
+[Realm visibility epoch](../community/realm-visibility-epoch.ts) together. They release that snapshot
+before each [Access candidate read](../access/moderation-access-candidates.ts) and repeat the observation
+on a fresh snapshot after a successful read. Both observations must agree.
+The directory epoch binds that pair to the Access frontier for the full range, including absent grants.
+Content checks its own inventory generation separately. Without a complete initial proof the directory
+cannot return a ready page.
 
-Raw native reference inspection is separately capped at 20 plus one fixed Global check; visible output is capped at the
-requested limit. The initial page reserves one slot for catalogue. A sparse page retains its next frontier; there is no
-denial refill. Cursors bind actor, client, credential/session digest, authentication epoch, requested principal, scope
-ceiling, filters, limit, coverage generation, authority epoch and the original exclusive horizon. They never renew the
-original horizon. The opaque source carries no grants or raw frontier. Current exact Access and native Board/Realm
-parent disclosure precede and follow foreign work; final assembly compares original witnesses and reobserves coverage
-and authority. Revoked, concealed, renamed, deleted or replaced sources withhold labels and controls. Requests never
-repair any source, grant or membership history.
+The first unfiltered page reserves one slot for catalogue. A sparse page advances past examined references
+without refilling denied rows. Cursors bind the actor, client, credential digest, authentication epoch,
+requested principal, scopes, filters, limit, generation, authority epoch and source mode. The exclusive
+horizon is the earliest of three minutes from page start, the incoming cursor horizon and every Access
+expiry, including scheduled transitions and bearer expiry. A continuation against a changed epoch or
+at or after its horizon returns `stale` with no items or continuation. Each retained scope must
+reproduce its original disclosure witness.
+The opaque page source carries no grants or raw frontier. Requests never repair source or grant history.
 
 ### Late Board revocation for point and page reads
 
@@ -88,20 +91,25 @@ its own deadline. An inner `deadlineFor` can inherit but never extend that deadl
 
 ### Cost native directory assembly
 
-Touches: shared HTTP authentication/admission; initial and final installation point reads; one bounded candidate index
-range; three authority-currentness callbacks; initial and final native scope observations. Each Board observation uses
-two existing `readRealmBoard` calls and one exact moderation Access preparation/evaluation in a released resource snapshot.
-Charge all nested native Access/Accounts/Realm work, preparations, evaluations, partition reads, controls, pool checkouts,
-community presentation/rules/media/member-count work and retained bodies inside those existing readers, both disclosure
-observations, cursor encryption, copies and response serialization. Directory assembly reads scope references only.
+**Touches** include HTTP authentication and admission, initial and final installation reads and three
+authority reads with limit one. They run at opening, after selection and after final disclosure. Inventory
+mode adds one Content range with its coverage check. Grants mode adds one bounded candidate page through
+the same mounted reader. Charge every snapshot, checkout, transaction control, time sample, Access
+preparation and evaluation, including account checks, per-operand grant keysets and denial frontiers.
+Include nested reads, retained bodies, copies, cursor encryption and response encoding.
 
-Bound: at most 20 raw Board references and one Global scope, 20 visible scopes, three supported queues each, 128-character
-IDs, two labels of at most 1024 characters, a 256-character opaque source and a 4096-character cursor. Reference queries
-seek `(route,board_id)` or `(realm_id,route,board_id)` before LIMIT, retaining IDs only. The Access callback uses the
-fixed admitted operand limit and bounded per-operand keysets. Existing disclosure readers retain their operation-local
-Cost. Sparse pages advance by the examined references.
+**Bound** the first pass to 20 raw references and one possible catalogue check. Repeat the
+[exact observation](moderation-directory-source.ts) for at most 20 selected scopes. Each successful
+observation checks the partition and evaluates `moderation:read_reports` on the exact place or Global
+Context in its own resource snapshot. A publication also reads its discussion policy twice. For a Realm
+publication, charge two [`readRealm`](../community/realm-read.ts) calls with their Access and presentation work.
+Global scopes validate the Global Context. Inventory seeks by `(route,board_id)` or
+`(realm_id,route,board_id)`. Each of at most 20 results carries up to three queues, 128-character IDs
+and two labels of at most 1024 characters. The source and cursor allow 256 and 4096 characters respectively.
 
-Growth check: independently grow populations to 256/1024/4096 for Boards, grants, actor candidates,
+**Growth check**
+
+Independently grow populations to 256/1024/4096 for Boards, grants, actor candidates,
 memberships and repair backlog. Measure authentication and every nested reader and callback.
 The focused journey includes mounted native cursor retirement after Realm concealment or exact grant revocation.
 The separate Staff Board discovery host test covers the Web receiver.

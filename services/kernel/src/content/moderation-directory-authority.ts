@@ -1,9 +1,9 @@
 import type { AccountActor } from '../request/access.ts';
 import type { ModerationDirectoryScope } from './moderation-directory-source.ts';
 
-/** Local composition seam for absent foreign authority CURRENTNESS, not a
- * second permission evaluator. Access still evaluates every scope exactly.
- * A future installed owner supplies both rounds from its native frontier.
+/** The mounted reader binds the Access frontier to partition coverage and
+ * Realm visibility across the whole candidate range. Content checks its
+ * own inventory generation and authorizes each disclosed scope separately.
  */
 export type ModerationDirectoryAuthority = Readonly<{
   epoch: string;
@@ -39,8 +39,5 @@ export type ModerationDirectoryCandidateReader = (
   | null
 >;
 
-/** Accounts has no admitted complete actor/principal-resource source on this
- * base; membership inverses and Access known-resource roles are insufficient.
- * No scans, repairs or permission flags manufacture its replacement.
- */
+/** Callers without the mounted authority reader cannot certify a directory page. */
 export const nativeModerationAuthorityUnavailable: ModerationDirectoryAuthorityReader = async () => null;

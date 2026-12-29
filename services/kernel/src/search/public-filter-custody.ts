@@ -2820,6 +2820,7 @@ export function createPublicFilterCustody(
           ? { observation: q.snapshot.observation, token: randomUUID() }
           : undefined;
         let attemptedRetention = false;
+        let scalarCommitPossible = false;
         try {
           const shards = opened._shards;
           // The comparison already checked the one local primary and the exact live PIT.
@@ -3058,11 +3059,24 @@ export function createPublicFilterCustody(
           }
           return await transaction(meter, async (client) => {
             await admitPreparationWrite(client, meter, { registration: input.registration, consumer });
-            return retain(input.registration, q, input.covered, openedAt + input.keepAliveMs, null, meter, client);
+            const retained = await retain(
+              input.registration,
+              q,
+              input.covered,
+              openedAt + input.keepAliveMs,
+              null,
+              meter,
+              client,
+            );
+            // From here COMMIT can make this reader discoverable by the next worker.
+            scalarCommitPossible = true;
+            return retained;
           });
         } catch (error) {
           if (!input.claim) {
-            await deletePit(opened.pit_id, search, context, meter);
+            // A lost COMMIT reply can retire the step's only connection. The
+            // original cut keeps any committed PIT. An unretained one expires.
+            if (!scalarCommitPossible) await deletePit(opened.pit_id, search, context, meter);
           } else {
             // Only the sole physical opener can supply this exact deletion receipt.
             // A late response can settle an uncertain slot even after the caller timed out.

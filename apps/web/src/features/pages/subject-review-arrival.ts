@@ -2,13 +2,9 @@ import { useLocation } from '@tanstack/react-router';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { subjectVisitReturn } from './subject-visit-navigation';
 
-export function subjectReviewRequested(href: string, id: string, locale: string): boolean {
-  return href?.endsWith('#candidate-review') && href.startsWith(`/${locale}/subjects/${id}/`);
-}
-
 /** Only the Global Details reader owns this fragment. Keep the public Sources handoff through sign-in. */
 export function subjectReviewArrival(href: string, id: string, locale: string) {
-  if (!subjectReviewRequested(href, id, locale)) return;
+  if (!href?.endsWith('#candidate-review') || !href.startsWith(`/${locale}/subjects/${id}/`)) return;
   const url = new URL(href, 'https://rezics.invalid');
   const parts = url.pathname.split('/');
   const params = url.searchParams;
@@ -93,5 +89,8 @@ export function useSubjectReviewArrival(id: string, locale: string) {
       });
     return dispose;
   }, [control, visit]);
-  return arrival ? { ...arrival, setControl } : undefined;
+  return {
+    address: publicHref?.split('#', 1)[0] ?? '',
+    arrival: arrival ? { ...arrival, setControl } : undefined,
+  };
 }

@@ -9,7 +9,8 @@ import type { DiscoveryPage } from '../../src/search/discovery.ts';
 import { isBookViewRequest } from '../../src/search/discovery-request.ts';
 import { authoritativeTimeValue, type AuthoritativeTime } from '../../src/command/command.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { BOOK_DETAIL_ADMISSION_HEADER } from '../../src/http/book-detail-admission.ts';
+import { issueBookDetailAdmission } from '../../src/http/book-detail-admission.ts';
+import { BOOK_DETAIL_ADMISSION_HEADER } from '../../src/http/headers.ts';
 import type { FacetRequest } from '../../src/search/facets.ts';
 
 function fixture(options: { allowed?: boolean; lateCheckout?: boolean; stalledCheck?: boolean } = {}) {
@@ -70,6 +71,7 @@ function fixture(options: { allowed?: boolean; lateCheckout?: boolean; stalledCh
     access,
     tokens,
     routeKey: new Uint8Array(32),
+    issueBookDetailAdmission,
     search,
   });
   app.compile();
@@ -161,6 +163,7 @@ test('a mounted Search facet preview opens the current facet gate after Search a
     access,
     tokens,
     routeKey: new Uint8Array(32),
+    issueBookDetailAdmission,
     async discovery(_principal, request) {
       expect(request).not.toHaveProperty('facetPreview');
       trace.push('search');
@@ -321,6 +324,7 @@ test('the mounted anonymous Book result closes both gates and current subject ac
     access,
     tokens,
     routeKey: new Uint8Array(32),
+    issueBookDetailAdmission,
     clock,
     search: {
       async suggest(prefix: string) {

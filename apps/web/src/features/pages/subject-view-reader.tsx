@@ -23,7 +23,6 @@ import { SubjectDiscussionView } from './subject-discussion-view';
 import { SubjectLibraryLeaf } from './subject-library-leaf';
 import { subjectHref } from '../../subject/subject-href';
 import { useSession } from '../../session/query';
-import { subjectReviewRequested } from './subject-review-arrival';
 import { SubjectCandidateCuration } from './subject-candidate-curation';
 
 const Route = getRouteApi('/subjects/$id_/$slug_/$view');
@@ -217,9 +216,7 @@ export function ComposedSubjectViewReader({
       {...(search.via ? { returnTo: search.via } : {})}
       subjectLabel={frame.title.text}
       curation={
-        view === 'details' && !realm && subjectReviewRequested(location.publicHref, page.subject!, locale) ? (
-          <SubjectCandidateCuration id={page.subject!} locale={locale} />
-        ) : undefined
+        view === 'details' && !realm ? <SubjectCandidateCuration id={page.subject!} locale={locale} /> : undefined
       }
       locale={locale}
       messages={subjectPageMessages()}

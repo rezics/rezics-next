@@ -8,8 +8,10 @@ import { explainPlanEntries, walkPlanTree } from '../support/growth-plan-walk.ts
 import { createPool, type NativeReadQueryConfig } from '../../src/database/pool.ts';
 import { claimDuePublicClose, readPublicClose, retainPublicClose } from '../../src/search/public-preparation-store.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 import {
   createPublicFilterCustody,
+  readGenerationPublicationCustody,
   readPublicFilterConsumerCustody,
   stepRetainedTargetErasure,
   withDiscoveryRepairCustody,
@@ -120,6 +122,106 @@ async function append(
   }
   return execution;
 }
+
+async function checkOrdinaryPitCommit(fault: 'before' | 'after' | 'deadline') {
+  const f = await setup(undefined, 0);
+  const covered = cut();
+  const trace = observeSql(pool);
+  let opened: string | undefined;
+  let deleted = 0;
+  const observed: typeof search = {
+    ...search,
+    async request<T>(...args: Parameters<typeof search.request>) {
+      const [method, path] = args;
+      const response = await search.request<T>(...args);
+      if (method === 'POST' && path.includes('/_search/point_in_time')) {
+        opened = (response.body as { pit_id: string }).pit_id;
+      }
+      if (method === 'DELETE') {
+        const { pits } = response.body as { pits: { pit_id: string; successful: boolean }[] };
+        expect(pits.length === 1 && pits[0]!.pit_id === opened && pits[0]!.successful).toBe(true);
+        deleted++;
+      }
+      return response;
+    },
+  };
+  try {
+    const commit = { statement: 'COMMIT' };
+    if (fault === 'deadline') trace.hold(commit, 'after');
+    else trace.armFault({ match: commit, boundary: fault, error: new Error('Lost retention COMMIT') });
+    const result = await registry.openPit(
+      { registration: f.registration, covered, keepAliveMs: 60_000 },
+      observed,
+      fault === 'deadline' ? { deadline: Date.now() + 2_000 } : context(),
+    );
+    // Release any late reply before recovering through the independent native owner.
+    await trace.close();
+    expect(result.status).toBe('unavailable');
+    expect('reason' in result && result.reason).toBe(fault === 'deadline' ? 'deadline' : 'owner_unavailable');
+    // A transport failure also spends the attempted rollback on the retired checkout.
+    expect(new Set(trace.records.map((record) => record.connectionId)).size).toBe(1);
+    expect(trace.records.length).toBe(7);
+    expect(result.cost).toMatchObject({ statements: fault === 'deadline' ? 7 : 8, engineRequests: 3 });
+    const recovered = await readGenerationPublicationCustody(pool, f.consumer, 0, context(), undefined, {
+      bootstrap: covered,
+      snapshot: 'pit',
+    });
+    if (!('queried' in recovered)) throw new Error('Missing original registration');
+    const q = recovered.queried;
+    if (fault === 'before') {
+      // Only the injector knows COMMIT never reached PostgreSQL. The opener must
+      // treat the lost reply exactly as it treats a successful but unseen commit.
+      if (!opened || q !== null) throw new Error('Expected one unretained physical PIT');
+      expect(deleted).toBe(0);
+      await observed.request('DELETE', '/_search/point_in_time', { pit_id: [opened] });
+      return;
+    }
+    if (q?.snapshot.kind !== 'pit') throw new Error('Missing committed observation');
+    try {
+      expect(q.snapshot.pit === opened).toBe(true);
+      const acquired = await registry.acquire(q, context());
+      if (acquired.status !== 'acquired') throw new Error('Missing retained use');
+      try {
+        // Recovery and acquisition alone cannot detect a deleted engine reader.
+        const probe = await search
+          .request<{ _shards: { failed: number }; timed_out: boolean }>(
+            'POST',
+            '/_search',
+            { size: 0, pit: { id: q.snapshot.pit } },
+            { query: { allow_partial_search_results: false } },
+          )
+          .catch(() => undefined);
+        expect(probe?.body._shards.failed).toBe(0);
+        expect(probe?.body.timed_out).toBe(false);
+        expect(deleted).toBe(0);
+      } finally {
+        expect((await registry.release(acquired.use, context())).status).toBe('released');
+      }
+    } finally {
+      expect((await registry.closeObservation(q, observed, context())).status).toBe('closed');
+    }
+    expect(deleted).toBe(1);
+  } finally {
+    await trace.close();
+    await registry.closeObservation(f.queried, search, context());
+  }
+}
+
+test(
+  'ordinary PIT retention preserves the committed reader after a lost COMMIT reply',
+  () => checkOrdinaryPitCommit('after'),
+  120_000,
+);
+test(
+  'ordinary PIT retention treats a transport failure before COMMIT reaches PostgreSQL as uncertain',
+  () => checkOrdinaryPitCommit('before'),
+  120_000,
+);
+test(
+  'ordinary PIT retention cannot delete a reader when COMMIT outlives the deadline',
+  () => checkOrdinaryPitCommit('deadline'),
+  120_000,
+);
 
 test('a lost opening can recover only its unique expired unclaimed receipt at this exact cut', async () => {
   const f = await setup(undefined, 0);
@@ -686,7 +788,7 @@ test('native PIT lifecycle concurrent execution close and rollback retain exact 
   const reached = new Promise<void>((resolve) => {
     both = resolve;
   });
-  const cleanup: unknown[] = [];
+  const cleanup: boolean[] = [];
   const concurrentSearch: typeof search = {
     ...search,
     async request<T>(
@@ -700,7 +802,10 @@ test('native PIT lifecycle concurrent execution close and rollback retain exact 
         await reached;
       }
       const result = await search.request<T>(method, path, body, options);
-      if (method === 'DELETE') cleanup.push(result.body);
+      if (method === 'DELETE') {
+        const { pits } = result.body as { pits: { successful: boolean }[] };
+        cleanup.push(pits.length === 1 && pits[0]!.successful);
+      }
       return result;
     },
   };
@@ -737,7 +842,8 @@ test('native PIT lifecycle concurrent execution close and rollback retain exact 
       context(),
     );
     expect(failed.status).toBe('unavailable');
-    expect(cleanup).toMatchObject([{ pits: [{ successful: true }] }]);
+    expect(failed.cost).toMatchObject({ statements: 7, engineRequests: 4 });
+    expect(cleanup).toEqual([true]);
   } finally {
     await pool.query('ALTER TABLE search.public_filter_observation DROP CONSTRAINT custody_test_rollback');
   }
