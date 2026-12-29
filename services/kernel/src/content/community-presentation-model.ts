@@ -82,17 +82,3 @@ export function CommunityPresentationSchema() {
     ),
   );
 }
-
-/** Materialize readonly derivative collections for the HTTP schema's JSON DTO. */
-export function communityPresentationResponse(
-  value: CommunityPresentation,
-): import('typebox').Static<ReturnType<typeof CommunityPresentationSchema>> {
-  const imageResponse = (image: RealmPresentationOptional<RealmPresentationImage>) =>
-    image.state === 'available'
-      ? {
-          state: image.state,
-          value: { ...image.value, variants: image.value.variants.map((variant) => ({ ...variant })) },
-        }
-      : image;
-  return { ...value, avatar: imageResponse(value.avatar), banner: imageResponse(value.banner) };
-}

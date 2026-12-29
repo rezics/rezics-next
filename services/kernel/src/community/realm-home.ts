@@ -16,18 +16,15 @@ import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { routeOf } from '../route/route.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { ReadContext } from '../content/reads.ts';
-import {
-  CommunityPresentationSchema,
-  communityPresentationResponse,
-  type CommunityPresentation,
-} from '../content/community-presentation-model.ts';
+import type { CommunityPresentation } from '../content/community-presentation.ts';
 import { RealmCommunityRecentSchema, type RealmCommunityRecent } from '../content/realm-community.ts';
+import { CommunityPresentationSchema } from '../content/schemas.ts';
 import { readContainerBinding, revalidateContainerBinding } from './container-lifecycle.ts';
 import { readRealm } from './realm-read.ts';
 import { type RealmDependencies, type RealmView } from './realm.ts';
 import { createRealmParticipationCheck } from './participation.ts';
 import { createRealmViewerObservation, type RealmViewerObservation } from './own-realms-viewer.ts';
-import { readRealmHomePresentation } from './realm-home-presentation.ts';
+import { communityPresentationResponse, readRealmHomePresentation } from './realm-home-presentation.ts';
 import { realmViewerActionsSchema, RealmSchema } from './schemas.ts';
 import {
   createRealmHomePublicationObservationReader,
