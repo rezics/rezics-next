@@ -3058,6 +3058,7 @@
         "apps/web/src/features/pages/screen-reading-boundary.tsx",
         "apps/web/src/features/pages/subject-head.ts",
         "apps/web/src/features/pages/subject-overview.tsx",
+        "apps/web/src/features/pages/subject-relations.tsx",
         "apps/web/src/features/pages/subject-save-review.tsx",
         "apps/web/src/features/pages/type-list-page.tsx",
         "apps/web/src/features/pages/type-list-query.ts",

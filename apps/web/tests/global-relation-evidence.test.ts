@@ -3,9 +3,9 @@ import type { KernelClient } from '@rezics/client';
 import {
   readRelationEvidence,
   relationEvidenceHref,
-  relationEvidenceSlot,
   selectedRelationEvidence,
 } from '../src/features/pages/relation-evidence';
+import { relationEvidenceSlot } from '../src/features/pages/relation-evidence-address';
 
 const subject = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
 const target = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02';

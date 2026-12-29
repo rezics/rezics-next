@@ -1,8 +1,8 @@
 import type { KernelClient } from '@rezics/client';
 import { createContext } from 'react';
 import { candidateHasPayload, type Candidate } from '../../subject/candidates';
+import { relationEvidenceSlot, type RelationEvidenceSlot } from './relation-evidence-address';
 
-export type RelationEvidenceSlot = { property: string; target: string; key?: string };
 export type RelationEvidenceAddress = RelationEvidenceSlot & { subject: string; cursor?: string };
 
 type EvidenceCandidate = Pick<Candidate, 'id' | 'revision' | 'decision' | 'rank' | 'statement'> & {
@@ -13,28 +13,6 @@ export type RelationEvidenceRead =
   | { kind: 'denied' | 'stale' | 'unavailable' };
 
 export const RelationEvidenceLink = createContext<typeof relationEvidenceHref | undefined>(undefined);
-
-export const relationEvidenceUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const propertyPattern = /^[A-Za-z][A-Za-z0-9_-]*:[A-Za-z0-9_.-]+$/;
-
-/** Undefined denotes an absent slot. Null denotes an invalid or incomplete address. */
-export function relationEvidenceSlot(
-  property: unknown,
-  target: unknown,
-  key: unknown,
-): RelationEvidenceSlot | null | undefined {
-  if (property === undefined && target === undefined && key === undefined) return;
-  if (
-    typeof property !== 'string' ||
-    property.length > 128 ||
-    !propertyPattern.test(property) ||
-    typeof target !== 'string' ||
-    !relationEvidenceUuid.test(target) ||
-    (key !== undefined && (typeof key !== 'string' || !relationEvidenceUuid.test(key)))
-  )
-    return null;
-  return { property, target, ...(typeof key === 'string' ? { key } : {}) };
-}
 
 export function selectedRelationEvidence(
   property: string | undefined,
