@@ -577,5 +577,3 @@ export function LiteraryReaderEntry({
     </LiteraryReader>
   );
 }
-
-export { literaryWorkIdentity, literaryAuthorityKey, literaryReaderRetired } from './model';

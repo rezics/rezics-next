@@ -89,6 +89,7 @@ navigation and access checks. A starter, translated title or Subject type cannot
 | `/realms/directory` | `REALMS_DIRECTORY_ZONE_ID` | Realm directory | Public Realm directory |
 | `/discover` | `CATALOGUE_ZONE_ID` | Browse by type | Browse by type |
 | `/books` | `BOOKS_ZONE_ID` | [Books discovery and catalogue](../catalogue/book-discovery.md#visiting-the-books-zone) | The site's authored Home |
+| `/assets` | `ASSETS_ZONE_ID` | Search creative assets, asset versions, packages and releases | The site's [authored Home](../../products/guides/creative-assets.md) |
 
 Leave a setting absent to use the built-in destination. An empty value is invalid. Each configured
 shortcut requires a distinct current public Zone UUID. A malformed value, a conflict between
@@ -100,7 +101,8 @@ To feature a games guide and a reading room, publish each site independently and
 to `GUEST_SIDEBAR_ZONE_IDS` in the intended order. Neither needs a new Web route. Each opens its own
 `/zones/{id}`. Use [Paths](../accounts/paths.md#how-names-resolve) for a name such as `z/reading-room`.
 The [guest sidebar](../../../apps/web/src/shell/README.md#global-sidebar) starts with the Zone directory,
-Realm directory and Books. It appends distinct configured homes up to twelve places in total.
+Realm directory and Books. An admitted `ASSETS_ZONE_ID` adds its own public Home next.
+Extra configured homes follow, up to twelve places in total.
 A failed, conflicting or unnamed public target supplies no row. Signed-in readers see their
 [followed Zones](../community/feeds.md#sidebar-source-groups) instead. **All Zones** opens their full list
 in My Library. A shortcut never adds a follow or [saves a list as a feed](../community/feeds.md#save-a-zone-list).

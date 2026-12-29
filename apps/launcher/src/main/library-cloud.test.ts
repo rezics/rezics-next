@@ -1,5 +1,10 @@
 import { fixtureAccess } from '../../scripts/device-access-fixture';
 import { expect, mock, test } from 'bun:test';
+import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { readProject } from '@rezics/distribution/project';
 import { searchPublicGames, searchPublicPlatforms } from './library-source-reader';
 import { createCloud } from './library-cloud';
 import type { CloudContext } from './cloud-context';
@@ -60,7 +65,18 @@ function fixture(sources: LibrarySource[], replies: (Response | Promise<Response
     sync,
   } as unknown as CloudContext;
   const { handlers: api, abandonRendererRequests } = createCloud(context, fetcher);
-  return { api, sync, requests, boundary, authorize, base, abandonRendererRequests, started: started.promise, fetcher };
+  return {
+    api,
+    context,
+    sync,
+    requests,
+    boundary,
+    authorize,
+    base,
+    abandonRendererRequests,
+    started: started.promise,
+    fetcher,
+  };
 }
 
 test('the picker reads only owner metadata, restricts selection and never enumerates unselected members', async () => {
@@ -385,4 +401,110 @@ test('owned games use one private platform and status query, redact copy details
   expect(sync.enqueue).not.toHaveBeenCalled();
   boundary.abort();
   await expect(api.readOwnedGames(handle, manual)).rejects.toThrow('Reopen');
+});
+
+const everything = {
+  ...directory,
+  collections: [{ ...header(dynamic, 'Everything'), builtinKind: 'everything' }],
+};
+const version = { id: subjectId, type: 'rezics:AssetVersion', label: { value: 'Beacon' } };
+const savedAsset = { kind: 'dynamic', subjectId, subject: version };
+
+test('asset pages continue through a concealed row and recheck the owner’s Everything Collection', async () => {
+  const { api, authorize, requests } = fixture(
+    [],
+    [
+      response(everything),
+      response({ members: [{ ...savedAsset, subject: null }], next: 'private-position' }),
+      response(everything),
+      response({ members: [savedAsset], next: 'later' }),
+      response({ ...everything, ownerAccountId: manual }),
+    ],
+  );
+  const { handle } = await api.openLibrarySources(accountId, false, crypto.randomUUID());
+  const page = await api.readLibraryAssets(handle);
+  expect(authorize).toHaveBeenCalledWith(['collection:read', 'subject:read']);
+  const members = requests[1]!.url;
+  expect(members.pathname).toBe('/v1/collections/' + dynamic + '/members');
+  expect(JSON.parse(members.searchParams.get('filter')!)).toEqual({
+    type: { in: ['rezics:CreativeAsset', 'rezics:AssetVersion', 'rezics:Package', 'rezics:PackageRelease'] },
+  });
+  if (page.status !== 'ready' || !page.next) throw new Error('Missing asset continuation.');
+  expect(page.entries).toEqual([]);
+  expect(page.next).not.toBe('private-position');
+  const later = await api.readLibraryAssets(handle, page.next);
+  expect(requests[3]!.url.searchParams.get('cursor')).toBe('private-position');
+  if (later.status !== 'ready' || !later.next) throw new Error('Missing asset result.');
+  expect(later.entries).toEqual([{ subjectId, type: version.type, title: 'Beacon' }]);
+  expect(await api.readLibraryAssets(handle, later.next)).toEqual({ status: 'unavailable' });
+  await expect(api.reviewLibraryAsset(handle, subjectId)).rejects.toThrow('Choose a saved version');
+  expect(requests).toHaveLength(5);
+});
+
+test('a project receives exactly the reviewed file for the selected version, or no copy if its bytes change', async () => {
+  const scratch = resolve(import.meta.dir, '../../.temp');
+  await mkdir(scratch, { recursive: true });
+  const root = await mkdtemp(join(scratch, 'project-'));
+  try {
+    const folder = join(root, 'source');
+    const project = join(root, 'project');
+    const path = join(folder, 'beacon.obj');
+    await mkdir(folder);
+    await mkdir(project);
+    const model = 'v 0 0 0\n';
+    await writeFile(path, model);
+    const hash = createHash('sha256').update(model).digest('hex');
+    const record = {
+      ...version,
+      revision: 3,
+      release: 'fixture',
+      context: PAGE_GLOBAL_CONTEXT,
+      labels: { en: 'Beacon' },
+      statements: {
+        'schema:contentUrl': [
+          {
+            id: 'file',
+            rank: 'normal',
+            rezics: { release: 'fixture' },
+            property: { id: 'schema:contentUrl', data_type: 'url' },
+            value: { type: 'value', content: 'https://files.example.org/model.obj' },
+            qualifiers: [{ property: { id: 'schema:sha256' }, value: { type: 'value', content: hash } }],
+          },
+        ],
+      },
+    };
+    const review = () => [
+      response({ subject: record }),
+      response({ relations: [], next: null }),
+      response({ subject: record }),
+    ];
+    const { api, context } = fixture(
+      [],
+      [response(everything), response({ members: [savedAsset], next: null }), ...review(), ...review(), ...review()],
+    );
+    context.pickAssetPath = async (kind) => (kind === 'file' ? path : project);
+    const { handle } = await api.openLibrarySources(accountId, false, crypto.randomUUID());
+    await api.readLibraryAssets(handle);
+    const original = await api.reviewLibraryAsset(handle, subjectId);
+    expect(original?.evidence).toBe('matched');
+    await writeFile(path, 'v 1 1 1\n');
+    await expect(api.addAssetToProject(handle, original!.ticket)).rejects.toThrow('Could not copy');
+    expect(await readdir(project)).toEqual([]);
+    await expect(api.reviewLibraryAsset(handle, subjectId)).rejects.toThrow('checksums');
+    await writeFile(path, model);
+    const confirmed = await api.reviewLibraryAsset(handle, subjectId);
+    const output = await api.addAssetToProject(handle, confirmed!.ticket);
+    if (!output) throw new Error('Missing project copy.');
+    const snapshot = await readProject(await Bun.file(join(output, 'project.json')).json());
+    expect(snapshot.local).toEqual([{ path: 'files/beacon.obj', size: model.length, sha256: hash }]);
+    expect(await Bun.file(join(output, 'source.json')).json()).toMatchObject({
+      subjectId,
+      project: snapshot.sha256,
+      match: { id: subjectId, revision: 3 },
+    });
+    expect(await Bun.file(join(output, 'files/beacon.obj')).text()).toBe(model);
+    await expect(api.addAssetToProject(handle, confirmed!.ticket)).rejects.toThrow('Choose the local file again');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

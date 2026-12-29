@@ -13,6 +13,7 @@ import {
   admitIdentityRatingEffect,
   withReadTransaction,
   activeRelease,
+  readShelfWriteAvailability,
   readSubjectSummaryObservation,
   type SubjectSummary,
 } from './dependencies.ts';
@@ -22,7 +23,6 @@ import type { KernelClock } from '../clock.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
 
-import commandGate from '../library/shelf-maintenance-gate-read.sql';
 import { ProblemError } from '../http/problem-error.ts';
 
 import type { Access, AccountActor, Actor } from '../request/access.ts';
@@ -183,12 +183,6 @@ export async function observeVoteSummaries(
       return observation.current();
     },
   };
-}
-
-export async function voteWritesOpen(client: PoolClient, state: Partition, accountId: string) {
-  // An absent Library gate is initialized on entry. An installed closed gate cannot execute.
-  const gate = await commandGate.run(client, { route: routeOf(accountId)!, account_id: accountId });
-  return state.writeState === 'active' && (!gate || gate.mode === 'open');
 }
 
 async function commandPreparation(deps: Dependencies, actor: Actor, slot: Key, deadline: number) {
@@ -400,7 +394,7 @@ export function createOwnVotesReader(deps: Dependencies) {
         })),
       });
       if (!owner) return { current, admitted, writable: false };
-      return { current, admitted, writable: await voteWritesOpen(client, state, accountId) };
+      return { current, admitted, writable: await readShelfWriteAvailability(client, state, accountId) };
     });
     const byKey = new Map(current.map((row) => [key(row), row]));
     const votes: OwnVoteEntry[] = [];

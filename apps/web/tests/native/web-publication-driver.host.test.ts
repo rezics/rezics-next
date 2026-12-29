@@ -159,8 +159,7 @@ describe('native web publication driver host', () => {
       const response = await driver.request('/robots.txt', 'anonymous', { 'x-driver-probe': 'preserved' });
       expect(response).toBeInstanceOf(Response);
       expect(response.status).toBe(200);
-      // Record the native request cost even while publication/search owners are
-      // still delivering these served surfaces. Their outcome cases stay separate.
+      // Observe request costs here. The publication outcomes check the served search page and sitemap.
       const searchPage = await driver.request(fixture.searchZhHans);
       console.info(`web-publication-driver-growth: search-page-status=${searchPage.status}`);
       await searchPage.body?.cancel();
@@ -184,17 +183,9 @@ describe('native web publication driver host', () => {
   );
 
   nativeTest(
-    'later methods name their delivery task and close is safe to repeat',
+    'close is safe to repeat',
     600_000,
     async () => {
-      for (const [method, call] of [
-        ['interrupt', () => driver.interrupt('owner-read')],
-        ['revokeAlice', () => driver.revokeAlice()],
-        ['proposeCompetingDate', () => driver.proposeCompetingDate()],
-        ['nativeSearch', () => driver.nativeSearch()],
-      ] as const) {
-        await expect(call()).rejects.toThrow(method);
-      }
       await driver.close();
       await expect(driver.close()).resolves.toBeUndefined();
     },

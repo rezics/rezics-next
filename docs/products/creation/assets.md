@@ -8,6 +8,22 @@ its own [Catalogue](../knowledge/catalogue.md) entry, versions, creators and ter
 can bring them together. Asset tools are in development, with no confirmed first public
 release for the full asset workflow. The [Shop](../economy/shop.md) requires private test access.
 
+## Browse an Assets Zone
+
+With access to live Zone sources, open [Creative assets](../guides/creative-assets.md#browse-and-keep-an-exact-version).
+Choose **3D models** on Home to find a lantern. Open **Asset versions** and choose **GLB**
+to see versions recorded as `GLB` or `model/gltf-binary`. A model can have both GLB and FBX
+versions with the same title. Open the version to check its details. Back returns to the
+selected list and page. If a tab is empty, try **All versions** to include other formats.
+
+**Packages** groups items distributed together. Open **Package releases** to check a specific
+release. After signing in, **My assets** shows entries from your Library that are also readable
+in this Zone. [Your Library](../personal/library.md) keeps the entries across sites.
+
+To [make a site](../knowledge/zones.md#make-a-site), choose **Assets** in **Create Zone**.
+You can edit the pages and sidebar. Each live source still needs
+[separate access](../../capabilities/zones/README.md#public-exposure-boundary).
+
 ## Find a model or sprite sheet
 
 In **Browse by type**, choose **3D model** or **Sprite sheets**. Search covers creative

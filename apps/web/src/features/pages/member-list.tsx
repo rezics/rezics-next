@@ -1,5 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../../kernel/query';
+import { assetShelfFilter, assetShelfHref } from '../../library/asset-shelf';
+import { AccountActionDialog } from '../../session/account-action-dialog';
 import { AnonymousSessionContext, useSession } from '../../session/query';
 import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -7,6 +9,7 @@ import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import type { SubjectSummary } from '../../media/summary';
 import type { Fact } from '../../search/results';
+import { addAssetCues, assetLinkLabel } from './catalogue-list-context/assets';
 import { CoverList } from './cover-list';
 import { OverviewContext, pageRepresentation, type Item, type OverviewValue, type Section } from './overview-context';
 import { isRecord, pageText } from './shared';
@@ -81,7 +84,7 @@ export function memberItems(section: Section, value: OverviewValue): Item[] {
 function projectMemberItems(section: Extract<Section, { ok: true }>, value: OverviewValue): Item[] {
   const body = section.body;
   const rows = section.read.kind === 'search' ? body.subjects : body.members;
-  return (rows as Record<string, unknown>[]).map((record) => {
+  const items: Item[] = (rows as Record<string, unknown>[]).map((record) => {
     const id = String(section.read.kind === 'search' ? record.id : record.subjectId);
     const summary = boundSummary(record, id);
     const nativeLabel = summary?.label;
@@ -104,6 +107,8 @@ function projectMemberItems(section: Extract<Section, { ok: true }>, value: Over
       gated: false,
     };
   });
+  if (value.memberHref) addAssetCues(items, value);
+  return items;
 }
 
 type MemberReading = {
@@ -297,6 +302,49 @@ function MemberReader({
       admission.canRead &&
       viewer.state === 'signed-in' &&
       viewer.subject === value.cacheReader);
+  // A Zone reads its own route with the current account. A global Members retry would
+  // lose the Zone restriction. Keep a concealed Collection silent, even on a mixed page.
+  const personalZone =
+    !target &&
+    value.memberHref &&
+    value.currentHref &&
+    isRecord(props.source) &&
+    (props.source.kind === 'everything' || props.source.kind === 'state');
+  const title = pageText(props.title, value.locale).text;
+  if (personalZone && value.currentHref) {
+    if (viewer.state === 'signed-out')
+      return (
+        <section className="space-y-3">
+          <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+          <p className="text-sm text-muted-foreground">{m.library_sign_in()}</p>
+          <AccountActionDialog
+            returnTo={value.currentHref}
+            action={{ label: m.account_sign_in(), target: title }}
+            trigger={<Button type="button">{m.account_sign_in()}</Button>}
+          />
+        </section>
+      );
+    if (viewer.state === 'unknown') return <p role="status">{m.library_collections_preparing()}</p>;
+    if (
+      !value.cacheReader ||
+      viewer.state !== 'signed-in' ||
+      viewer.subject !== value.cacheReader ||
+      !initialAllowed ||
+      !initial.ok
+    )
+      return (
+        <div className="space-y-3">
+          <p role="status">
+            {!initial.ok && [401, 403, 404].includes(initial.status ?? 0) && value.cacheReader
+              ? m.library_collections_denied()
+              : m.library_collections_unavailable()}
+          </p>
+          <a href={value.currentHref} className={buttonVariants({ variant: 'outline' })}>
+            {m.library_collections_retry()}
+          </a>
+        </div>
+      );
+  }
   if (viewerRecovery && !needsViewer && !initialAllowed) return null;
   // An anonymous public page has no viewer provenance by design. A known private page cannot outlive its reader.
   if (value.cacheReader && !initialAllowed && !needsFreshPrivate)
@@ -306,7 +354,8 @@ function MemberReader({
       value={value}
       section={section}
       node={node}
-      title={pageText(props.title, value.locale).text}
+      title={title}
+      assetShelf={!!personalZone && assetShelfFilter(props.filter)}
       target={target}
       expectedReader={recoveryReader}
       admission={admission}
@@ -325,6 +374,7 @@ export function MemberList({
   target,
   expectedReader,
   admission,
+  assetShelf = false,
   continuationEnabled = true,
   paged = true,
 }: {
@@ -336,6 +386,7 @@ export function MemberList({
   expectedReader?: string | null | undefined;
   admission: ReturnType<typeof useListReaderAdmission>;
   continuationEnabled?: boolean;
+  assetShelf?: boolean;
   paged?: boolean;
 }) {
   const queryClient = useQueryClient();
@@ -522,6 +573,14 @@ export function MemberList({
       <h2 ref={heading} id={`${instance}-title`} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
         {title}
       </h2>
+      {assetShelf && (
+        <a
+          className="ui-control-sm inline-flex items-center font-medium text-destination hover:underline"
+          href={assetShelfHref(value.locale)}
+        >
+          {m.library_asset_library({}, options)}
+        </a>
+      )}
       {visibleItems.length > 0 && (
         <CoverList
           items={visibleItems}
@@ -529,7 +588,15 @@ export function MemberList({
           label={title}
           memberFacts={reading.facts}
           {...(value.memberHref
-            ? { itemVisit: (item: Item) => ({ href: value.memberHref!({ id: item.id, label: item.label.text }) }) }
+            ? {
+                itemVisit: (item: Item) => {
+                  const linkLabel = assetLinkLabel(item, value);
+                  return {
+                    href: value.memberHref!({ id: item.id, label: item.label.text }),
+                    ...(linkLabel ? { linkLabel } : {}),
+                  };
+                },
+              }
             : {})}
         />
       )}
@@ -545,7 +612,13 @@ export function MemberList({
         !failed &&
         !restart &&
         reading.items.length === 0 && (
-          <p role="status">{cursor ? m.public_read_sparse({}, options) : m.public_read_empty({}, options)}</p>
+          <p role="status">
+            {cursor
+              ? m.public_read_sparse({}, options)
+              : assetShelf
+                ? m.library_asset_empty({}, options)
+                : m.public_read_empty({}, options)}
+          </p>
         )
       )}
       {restart && <p role="alert">{m.member_window_cycle({}, options)}</p>}
@@ -602,10 +675,7 @@ export function MemberList({
       ) : value.listHref && paged && cursor && !failed && !restart ? (
         <a
           href={value.listHref(node, cursor)}
-          className={cn(
-            buttonVariants({ variant: 'outline' }),
-            'ui-control text-center',
-          )}
+          className={cn(buttonVariants({ variant: 'outline' }), 'ui-control text-center')}
         >
           {m.subject_section_more({ label: title }, options)}
         </a>

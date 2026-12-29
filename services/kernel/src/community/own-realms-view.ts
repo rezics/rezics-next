@@ -1,5 +1,5 @@
 import { readCommunityPresentations } from './domain-ports.ts';
-import { communityPresentationResponse } from '../content/community-presentation-model.ts';
+import { communityPresentationResponse } from './realm-home-presentation.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccountActor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';

@@ -431945,6 +431945,9 @@
                             "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                             "type": "string"
                           },
+                          "sidebar": {
+                            "type": "boolean"
+                          },
                           "visibility": {
                             "enum": [
                               "private",
@@ -432404,6 +432407,9 @@
                         },
                         "maxItems": 16,
                         "type": "array"
+                      },
+                      "sidebar": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -432759,6 +432765,9 @@
                         "revision": {
                           "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                           "type": "string"
+                        },
+                        "sidebar": {
+                          "type": "boolean"
                         },
                         "visibility": {
                           "enum": [
@@ -433613,6 +433622,9 @@
                           "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                           "type": "string"
                         },
+                        "sidebar": {
+                          "type": "boolean"
+                        },
                         "visibility": {
                           "enum": [
                             "private",
@@ -434001,6 +434013,9 @@
                         "revision": {
                           "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                           "type": "string"
+                        },
+                        "sidebar": {
+                          "type": "boolean"
                         },
                         "visibility": {
                           "enum": [
@@ -435380,6 +435395,9 @@
                           },
                           "maxItems": 16,
                           "type": "array"
+                        },
+                        "sidebar": {
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -435708,6 +435726,9 @@
                         "revision": {
                           "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                           "type": "string"
+                        },
+                        "sidebar": {
+                          "type": "boolean"
                         },
                         "visibility": {
                           "enum": [
@@ -436184,6 +436205,9 @@
                         },
                         "maxItems": 16,
                         "type": "array"
+                      },
+                      "sidebar": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -436530,6 +436554,9 @@
                         "revision": {
                           "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                           "type": "string"
+                        },
+                        "sidebar": {
+                          "type": "boolean"
                         },
                         "visibility": {
                           "enum": [
@@ -437749,6 +437776,9 @@
                           "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                           "type": "string"
                         },
+                        "sidebar": {
+                          "type": "boolean"
+                        },
                         "visibility": {
                           "enum": [
                             "private",
@@ -438201,6 +438231,9 @@
                         "revision": {
                           "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                           "type": "string"
+                        },
+                        "sidebar": {
+                          "type": "boolean"
                         },
                         "visibility": {
                           "enum": [
@@ -439441,6 +439474,9 @@
                             "revision": {
                               "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                               "type": "string"
+                            },
+                            "sidebar": {
+                              "type": "boolean"
                             },
                             "visibility": {
                               "enum": [
@@ -440981,6 +441017,9 @@
                           "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                           "type": "string"
                         },
+                        "sidebar": {
+                          "type": "boolean"
+                        },
                         "visibility": {
                           "enum": [
                             "private",
@@ -441422,6 +441461,9 @@
                         "revision": {
                           "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                           "type": "string"
+                        },
+                        "sidebar": {
+                          "type": "boolean"
                         },
                         "visibility": {
                           "enum": [
@@ -441878,6 +441920,9 @@
                         "revision": {
                           "pattern": "^[1-9][0-9]*(?![\\s\\S])",
                           "type": "string"
+                        },
+                        "sidebar": {
+                          "type": "boolean"
                         },
                         "visibility": {
                           "enum": [

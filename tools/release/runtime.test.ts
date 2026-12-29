@@ -66,6 +66,7 @@ test('Main Web prepares only current Zone settings for a candidate or rollback a
       CATALOGUE_ZONE_ID: zone(2),
       ZONES_DIRECTORY_ZONE_ID: zone(3),
       REALMS_DIRECTORY_ZONE_ID: zone(4),
+      ASSETS_ZONE_ID: zone(6),
       GUEST_SIDEBAR_ZONE_IDS: [zone(2), zone(5)].join(','),
     };
     const config = prepare(selected);
@@ -88,6 +89,7 @@ test('Main Web prepares only current Zone settings for a candidate or rollback a
       { ZONES_DIRECTORY_ZONE_ID: zone(1), REALMS_DIRECTORY_ZONE_ID: zone(1).toUpperCase() },
       { GUEST_SIDEBAR_ZONE_IDS: zone(1) + ',invalid' },
       { BOOKS_ZONE_ID: zone(1), GUEST_SIDEBAR_ZONE_IDS: zone(1) },
+      { ASSETS_ZONE_ID: zone(11), GUEST_SIDEBAR_ZONE_IDS: Array.from({ length: 9 }, (_, i) => zone(i)).join(',') },
       { GUEST_SIDEBAR_ZONE_IDS: Array.from({ length: 10 }, (_, i) => zone(i)).join(',') },
     ]) {
       expect(() => prepare(invalid)).toThrow(/Zone IDs|GUEST_SIDEBAR_ZONE_IDS/);

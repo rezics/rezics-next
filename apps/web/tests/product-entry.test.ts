@@ -174,6 +174,7 @@ test('the Worker omits unused entries and preserves explicit blanks for Zone adm
   const supplied = {
     PRODUCT_ENTRIES: bindings.PRODUCT_ENTRIES,
     BOOKS_ZONE_ID: '',
+    ASSETS_ZONE_ID: zoneId,
     CATALOGUE_ZONE_ID: zoneId,
     ZONES_DIRECTORY_ZONE_ID: '',
     REALMS_DIRECTORY_ZONE_ID: '',

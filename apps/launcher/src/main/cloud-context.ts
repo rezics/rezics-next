@@ -7,6 +7,7 @@ export type CloudAccount = { accountId: string; signal: AbortSignal };
 
 export type CloudContext = Pick<LauncherHost, 'core' | 'overlay' | 'tasks'> & {
   prepareAgentRepair?: ReturnType<typeof localGameDesktop>['prepareAgentRepair'];
+  pickAssetPath(kind: 'file' | 'project'): Promise<string | null>;
   dataDir: string;
   catalogUrl: string;
   locale: string;

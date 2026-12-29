@@ -1,8 +1,12 @@
 import { createKernelClient } from '@rezics/client';
-import { localeChain, pickText } from '@rezics/composition';
+import { assetShelfTypes, isAssetShelf, kernelCatalogue } from '@rezics/client/distribution';
+import { readCatalogueFiles } from '@rezics/distribution/catalogue';
+import { localeChain, PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { rezicsSubjectIdPattern, validPlatformTitle } from '@rezics/launcher-contract';
 import { createRezicsLibraryReader, searchCatalogueSubjects } from '@rezics/launcher-core';
 import type {
+  AssetEntry,
+  AssetPage,
   LibrarySource,
   OwnedPage,
   CataloguePage,
@@ -216,6 +220,85 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
     return { client, grant, token: grant.token, request: { signal, cache: 'no-store', redirect: 'error' } as const };
   }
 
+  async function assets(collectionId?: string, cursor?: string): Promise<AssetPage & { collectionId?: string }> {
+    try {
+      const auth = await access(['collection:read', 'subject:read']);
+      if (!auth) return { status: 'denied' };
+      // Like Web, bind each page to the owner's current built-in Everything identity.
+      const directory = await auth.client.collections.get({
+        query: { curatorAccountId: session.accountId, ownerManagement: true, view: 'FULL', limit: 1 },
+        fetch: auth.request,
+      });
+      auth.request.signal.throwIfAborted();
+      if (directory.status !== 200) return { status: problem(directory.status) };
+      const owner = directory.data;
+      if (
+        !owner ||
+        !('collections' in owner) ||
+        owner.ownerManagement !== 'owner' ||
+        owner.ownerAccountId !== session.accountId ||
+        owner.collections.length !== 1
+      )
+        return { status: 'unavailable' };
+      const source = owner.collections[0];
+      if (
+        !source ||
+        source.curatorAccountId !== session.accountId ||
+        source.membershipKind !== 'dynamic' ||
+        !('builtinKind' in source) ||
+        source.builtinKind !== 'everything' ||
+        !rezicsSubjectIdPattern.test(source.id)
+      )
+        return { status: 'unavailable' };
+      if (collectionId && source.id !== collectionId) return { status: 'stale' };
+      const filter = JSON.stringify({ type: { in: assetShelfTypes } });
+      const result = await auth.client.collections({ collectionId: source.id }).members.get({
+        query: { view: 'FULL', limit, filter, ...(cursor && { cursor }) },
+        fetch: auth.request,
+      });
+      auth.request.signal.throwIfAborted();
+      if (result.status !== 200) return { status: problem(result.status) };
+      const page = result.data;
+      if (!page || !('members' in page) || !Array.isArray(page.members) || page.members.length > limit)
+        return { status: 'unavailable' };
+      const entries = new Map<string, AssetEntry>();
+      for (const member of page.members) {
+        const subject = member.subject;
+        if (!subject || !isAssetShelf(subject.type) || member.subjectId !== subject.id) continue;
+        const description =
+          'description' in subject ? label(subject.description?.value, auth.token)?.slice(0, 160) : undefined;
+        entries.set(subject.id, {
+          ...entry(member, auth.token),
+          type: subject.type,
+          ...(description && { description }),
+        });
+      }
+      return {
+        status: 'ready',
+        collectionId: source.id,
+        entries: [...entries.values()],
+        next: nextCursor(page.next, auth.token),
+      };
+    } catch {
+      return { status: 'unavailable' };
+    }
+  }
+
+  async function assetEvidence(asset: AssetEntry) {
+    const auth = await access(['subject:read']);
+    if (!auth) throw new Error();
+    const reader = kernelCatalogue(auth.client, {
+      context: PAGE_GLOBAL_CONTEXT,
+      language: ctx.locale,
+      signal: auth.request.signal,
+    });
+    const record = await reader.get(asset.subjectId, 'files');
+    if (!record || record.type !== asset.type) throw new Error();
+    const result = await readCatalogueFiles(reader, record);
+    auth.request.signal.throwIfAborted();
+    return { revision: record.revision, ...result };
+  }
+
   async function owned(platformId: string, cursor?: string): Promise<OwnedPage> {
     try {
       const auth = await access(['copy:list', 'subject:read']);
@@ -374,6 +457,8 @@ export function sourceReader(ctx: CloudContext, session: Session, fetcher: typeo
   }
 
   return {
+    assets,
+    assetEvidence,
     directory,
     describe,
     page,

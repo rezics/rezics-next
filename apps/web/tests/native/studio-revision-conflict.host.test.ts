@@ -6,6 +6,7 @@ import { nativeKernelClient, readNativePost } from './hosted-book-journey-fixtur
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settledWithin } from './lifecycle.ts';
 import { createPublishAttachmentWorkPlace } from './publish-attachment-reply-fixture.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { studioDraftSaved } from './studio-details.ts';
 
 const lifecycle = new NativeTestLifecycle('native Studio revision conflict');
 let stack: NativeWebStack;
@@ -42,10 +43,11 @@ nativeTest(
   async () => {
     const { placeId, conceptId } = await createPublishAttachmentWorkPlace(stack);
     const writer = nativeKernelClient(stack, 'alice');
+    const title = 'Native Studio revision conflict';
     const created = await writer.threads.post(
       {
         placeId,
-        title: 'Native Studio revision conflict',
+        title,
         body: fromPlainText(originalText, 'blocks'),
         licence: 'LicenseRef-rezics-terms',
         subjectIds: [conceptId],
@@ -130,7 +132,7 @@ nativeTest(
       const start = performance.now();
       await visitB.getByRole('button', { name: 'Save draft', exact: true }).click();
       step = 'confirm B';
-      await visitB.getByText(/^Saved privately ·/u).waitFor({ state: 'visible' });
+      await studioDraftSaved(visitB, title).waitFor({ state: 'visible' });
       const visible = performance.now();
       if (received === undefined) throw new Error('Saved draft confirmation lacks the matching response');
       step = 'read back B';

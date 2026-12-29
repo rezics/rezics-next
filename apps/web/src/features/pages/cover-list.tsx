@@ -590,7 +590,13 @@ export function CoverList({
   }
   return (
     <div data-layout="cover-grid" role="list" aria-label={label}>
-      <CoverGrid ratio={ratio} fixedDensity={fixedDensity}>
+      <CoverGrid
+        ratio={ratio}
+        fixedDensity={fixedDensity}
+        {...(memberCatalogue && itemVisit && value.ratio === '4:3' && !fixedDensity
+          ? { density: 'large' as const }
+          : {})}
+      >
         {cards}
       </CoverGrid>
     </div>

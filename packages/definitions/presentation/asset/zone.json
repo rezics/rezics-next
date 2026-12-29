@@ -1,0 +1,748 @@
+{
+  "labels": {
+    "en": "Assets",
+    "zh-Hans": "创作素材",
+    "zh-Hant": "創作素材",
+    "ja": "制作素材",
+    "ko": "창작 에셋",
+    "de": "Kreativmaterial",
+    "fr": "Ressources créatives",
+    "es": "Recursos creativos"
+  },
+  "pages": [
+    {
+      "id": "0df0c4e5-2329-4282-9e0f-5bd0654ec96e",
+      "route": "",
+      "document": {
+        "root": {
+          "props": {
+            "appearance": {
+              "cover": "landscape",
+              "density": "comfortable"
+            }
+          }
+        },
+        "content": [
+          {
+            "type": "ListTabs",
+            "props": {
+              "id": "kinds",
+              "title": {
+                "en": "Asset type",
+                "zh-Hans": "素材类型",
+                "zh-Hant": "素材類型",
+                "ja": "素材の種類",
+                "ko": "소재 유형",
+                "de": "Materialart",
+                "fr": "Type de ressource",
+                "es": "Tipo de recurso"
+              },
+              "active": "all",
+              "children": [
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "all",
+                    "title": {
+                      "en": "All assets",
+                      "zh-Hans": "全部素材",
+                      "zh-Hant": "所有素材",
+                      "ja": "すべての素材",
+                      "ko": "전체 소재",
+                      "de": "Alle Materialien",
+                      "fr": "Toutes les ressources",
+                      "es": "Todos los recursos"
+                    },
+                    "types": ["rezics:CreativeAsset"],
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "models",
+                    "title": {
+                      "en": "3D models",
+                      "zh-Hans": "3D 模型",
+                      "zh-Hant": "3D 模型",
+                      "ja": "3Dモデル",
+                      "ko": "3D 모델",
+                      "de": "3D-Modelle",
+                      "fr": "Modèles 3D",
+                      "es": "Modelos 3D"
+                    },
+                    "types": ["rezics:CreativeAsset"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:assetKind",
+                        "in": ["model"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "surfaces",
+                    "title": {
+                      "en": "Materials & textures",
+                      "zh-Hans": "材质与贴图",
+                      "zh-Hant": "材質與貼圖",
+                      "ja": "マテリアル・テクスチャ",
+                      "ko": "재질 및 텍스처",
+                      "de": "Materialien und Texturen",
+                      "fr": "Matériaux et textures",
+                      "es": "Materiales y texturas"
+                    },
+                    "types": ["rezics:CreativeAsset"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:assetKind",
+                        "in": ["material", "texture", "shader"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "motion",
+                    "title": {
+                      "en": "Animation & VFX",
+                      "zh-Hans": "动画与特效",
+                      "zh-Hant": "動畫與特效",
+                      "ja": "アニメーション・VFX",
+                      "ko": "애니메이션 및 특수 효과",
+                      "de": "Animation und VFX",
+                      "fr": "Animation et effets visuels",
+                      "es": "Animación y efectos"
+                    },
+                    "types": ["rezics:CreativeAsset"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:assetKind",
+                        "in": ["animation", "rig", "vfx"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "sound",
+                    "title": {
+                      "en": "Audio",
+                      "zh-Hans": "音频",
+                      "zh-Hant": "音訊",
+                      "ja": "オーディオ",
+                      "ko": "오디오",
+                      "de": "Audio",
+                      "fr": "Audio",
+                      "es": "Audio"
+                    },
+                    "types": ["rezics:CreativeAsset"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:assetKind",
+                        "in": ["audio", "voice"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "graphics",
+                    "title": {
+                      "en": "2D art",
+                      "zh-Hans": "平面美术",
+                      "zh-Hant": "平面美術",
+                      "ja": "2Dアート",
+                      "ko": "2D 아트",
+                      "de": "2D-Grafik",
+                      "fr": "Illustrations 2D",
+                      "es": "Arte 2D"
+                    },
+                    "types": ["rezics:CreativeAsset"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:assetKind",
+                        "in": ["sprite", "art", "icon"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "interface",
+                    "title": {
+                      "en": "UI & fonts",
+                      "zh-Hans": "界面与字体",
+                      "zh-Hant": "介面與字型",
+                      "ja": "UI・フォント",
+                      "ko": "UI 및 글꼴",
+                      "de": "UI und Schriften",
+                      "fr": "Interfaces et polices",
+                      "es": "Interfaz y fuentes"
+                    },
+                    "types": ["rezics:CreativeAsset"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:assetKind",
+                        "in": ["ui", "font"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "scenes",
+                    "title": {
+                      "en": "Scenes",
+                      "zh-Hans": "场景",
+                      "zh-Hant": "場景",
+                      "ja": "シーン",
+                      "ko": "장면",
+                      "de": "Szenen",
+                      "fr": "Scènes",
+                      "es": "Escenas"
+                    },
+                    "types": ["rezics:CreativeAsset"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:assetKind",
+                        "in": ["scene", "map", "prefab"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "15e441b7-c2f3-40ca-85df-552142fa28df",
+      "route": "asset-versions",
+      "document": {
+        "root": {
+          "props": {}
+        },
+        "content": [
+          {
+            "type": "ListTabs",
+            "props": {
+              "id": "formats",
+              "title": {
+                "en": "File format",
+                "zh-Hans": "文件格式",
+                "zh-Hant": "檔案格式",
+                "ja": "ファイル形式",
+                "ko": "파일 형식",
+                "de": "Dateiformat",
+                "fr": "Format de fichier",
+                "es": "Formato de archivo"
+              },
+              "active": "versions",
+              "children": [
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "versions",
+                    "title": {
+                      "en": "All versions",
+                      "zh-Hans": "全部版本",
+                      "zh-Hant": "所有版本",
+                      "ja": "すべてのバージョン",
+                      "ko": "모든 버전",
+                      "de": "Alle Versionen",
+                      "fr": "Toutes les versions",
+                      "es": "Todas las versiones"
+                    },
+                    "types": ["rezics:AssetVersion"],
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "glb",
+                    "title": {
+                      "en": "GLB",
+                      "zh-Hans": "GLB",
+                      "zh-Hant": "GLB",
+                      "ja": "GLB",
+                      "ko": "GLB",
+                      "de": "GLB",
+                      "fr": "GLB",
+                      "es": "GLB"
+                    },
+                    "types": ["rezics:AssetVersion"],
+                    "filter": {
+                      "statement": {
+                        "property": "schema:encodingFormat",
+                        "in": ["GLB", "model/gltf-binary"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "gltf",
+                    "title": {
+                      "en": "glTF",
+                      "zh-Hans": "glTF",
+                      "zh-Hant": "glTF",
+                      "ja": "glTF",
+                      "ko": "glTF",
+                      "de": "glTF",
+                      "fr": "glTF",
+                      "es": "glTF"
+                    },
+                    "types": ["rezics:AssetVersion"],
+                    "filter": {
+                      "statement": {
+                        "property": "schema:encodingFormat",
+                        "in": ["glTF", "model/gltf+json"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "fbx",
+                    "title": {
+                      "en": "FBX",
+                      "zh-Hans": "FBX",
+                      "zh-Hant": "FBX",
+                      "ja": "FBX",
+                      "ko": "FBX",
+                      "de": "FBX",
+                      "fr": "FBX",
+                      "es": "FBX"
+                    },
+                    "types": ["rezics:AssetVersion"],
+                    "filter": {
+                      "statement": {
+                        "property": "schema:encodingFormat",
+                        "in": ["FBX"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "blend",
+                    "title": {
+                      "en": "Blender (.blend)",
+                      "zh-Hans": "Blender (.blend)",
+                      "zh-Hant": "Blender (.blend)",
+                      "ja": "Blender (.blend)",
+                      "ko": "Blender (.blend)",
+                      "de": "Blender (.blend)",
+                      "fr": "Blender (.blend)",
+                      "es": "Blender (.blend)"
+                    },
+                    "types": ["rezics:AssetVersion"],
+                    "filter": {
+                      "statement": {
+                        "property": "schema:encodingFormat",
+                        "in": ["blend", "BLEND", ".blend"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "png",
+                    "title": {
+                      "en": "PNG",
+                      "zh-Hans": "PNG",
+                      "zh-Hant": "PNG",
+                      "ja": "PNG",
+                      "ko": "PNG",
+                      "de": "PNG",
+                      "fr": "PNG",
+                      "es": "PNG"
+                    },
+                    "types": ["rezics:AssetVersion"],
+                    "filter": {
+                      "statement": {
+                        "property": "schema:encodingFormat",
+                        "in": ["PNG", "image/png"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "wav",
+                    "title": {
+                      "en": "WAV",
+                      "zh-Hans": "WAV",
+                      "zh-Hant": "WAV",
+                      "ja": "WAV",
+                      "ko": "WAV",
+                      "de": "WAV",
+                      "fr": "WAV",
+                      "es": "WAV"
+                    },
+                    "types": ["rezics:AssetVersion"],
+                    "filter": {
+                      "statement": {
+                        "property": "schema:encodingFormat",
+                        "in": ["WAV", "audio/wav"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "74a3c997-7986-4f14-9890-21a07fd67810",
+      "route": "my-assets",
+      "document": {
+        "root": {
+          "props": {}
+        },
+        "content": [
+          {
+            "type": "Members",
+            "props": {
+              "id": "personal-assets",
+              "title": {
+                "en": "My assets",
+                "zh-Hans": "我的素材",
+                "zh-Hant": "我的素材",
+                "ja": "マイアセット",
+                "ko": "내 에셋",
+                "de": "Meine Assets",
+                "fr": "Mes ressources",
+                "es": "Mis recursos"
+              },
+              "source": {
+                "kind": "everything"
+              },
+              "filter": "{\"type\":{\"in\":[\"rezics:CreativeAsset\",\"rezics:AssetVersion\",\"rezics:Package\",\"rezics:PackageRelease\"]}}",
+              "paged": true,
+              "limit": 12
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "159ffce8-dbc1-4a72-b3a6-8bec5ceecb38",
+      "route": "packages",
+      "document": {
+        "root": {
+          "props": {}
+        },
+        "content": [
+          {
+            "type": "ListTabs",
+            "props": {
+              "id": "package-kinds",
+              "title": {
+                "en": "Package type",
+                "zh-Hans": "资源包类型",
+                "zh-Hant": "資源包類型",
+                "ja": "パッケージの種類",
+                "ko": "패키지 유형",
+                "de": "Pakettyp",
+                "fr": "Type de paquet",
+                "es": "Tipo de paquete"
+              },
+              "active": "packages",
+              "children": [
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "packages",
+                    "title": {
+                      "en": "All packages",
+                      "zh-Hans": "全部资源包",
+                      "zh-Hant": "所有資源包",
+                      "ja": "すべてのパッケージ",
+                      "ko": "모든 패키지",
+                      "de": "Alle Pakete",
+                      "fr": "Tous les paquets",
+                      "es": "Todos los paquetes"
+                    },
+                    "types": ["rezics:Package"],
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "packs",
+                    "title": {
+                      "en": "Asset packs",
+                      "zh-Hans": "素材包",
+                      "zh-Hant": "素材包",
+                      "ja": "素材パック",
+                      "ko": "소재 팩",
+                      "de": "Materialpakete",
+                      "fr": "Packs de ressources",
+                      "es": "Paquetes de recursos"
+                    },
+                    "types": ["rezics:Package"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:packageKind",
+                        "in": ["asset-pack", "resource-pack", "shader-pack"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "addons",
+                    "title": {
+                      "en": "Plug-ins",
+                      "zh-Hans": "插件",
+                      "zh-Hant": "外掛程式",
+                      "ja": "プラグイン",
+                      "ko": "플러그인",
+                      "de": "Plug-ins",
+                      "fr": "Extensions",
+                      "es": "Complementos"
+                    },
+                    "types": ["rezics:Package"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:packageKind",
+                        "in": ["plugin"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "mods",
+                    "title": {
+                      "en": "Mods",
+                      "zh-Hans": "模组",
+                      "zh-Hant": "模組",
+                      "ja": "MOD",
+                      "ko": "모드",
+                      "de": "Mods",
+                      "fr": "Mods",
+                      "es": "Mods"
+                    },
+                    "types": ["rezics:Package"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:packageKind",
+                        "in": ["mod", "modpack"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "34dd90d6-c255-40c9-8f12-bd5c3efa9bce",
+      "route": "packages/releases",
+      "document": {
+        "root": {
+          "props": {}
+        },
+        "content": [
+          {
+            "type": "ListTabs",
+            "props": {
+              "id": "release-kinds",
+              "title": {
+                "en": "Package releases",
+                "zh-Hans": "资源包版本",
+                "zh-Hant": "資源包版本",
+                "ja": "パッケージのリリース",
+                "ko": "패키지 릴리스",
+                "de": "Paketversionen",
+                "fr": "Versions des paquets",
+                "es": "Versiones de paquetes"
+              },
+              "active": "releases",
+              "children": [
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "releases",
+                    "title": {
+                      "en": "All releases",
+                      "zh-Hans": "全部发行版",
+                      "zh-Hant": "所有發行版",
+                      "ja": "すべてのリリース",
+                      "ko": "모든 릴리스",
+                      "de": "Alle Versionen",
+                      "fr": "Toutes les versions",
+                      "es": "Todas las versiones"
+                    },
+                    "types": ["rezics:PackageRelease"],
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "packs",
+                    "title": {
+                      "en": "Asset packs",
+                      "zh-Hans": "素材包",
+                      "zh-Hant": "素材包",
+                      "ja": "素材パック",
+                      "ko": "소재 팩",
+                      "de": "Materialpakete",
+                      "fr": "Packs de ressources",
+                      "es": "Paquetes de recursos"
+                    },
+                    "types": ["rezics:PackageRelease"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:packageKind",
+                        "in": ["asset-pack", "resource-pack", "shader-pack"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "addons",
+                    "title": {
+                      "en": "Plug-ins",
+                      "zh-Hans": "插件",
+                      "zh-Hant": "外掛程式",
+                      "ja": "プラグイン",
+                      "ko": "플러그인",
+                      "de": "Plug-ins",
+                      "fr": "Extensions",
+                      "es": "Complementos"
+                    },
+                    "types": ["rezics:PackageRelease"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:packageKind",
+                        "in": ["plugin"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                },
+                {
+                  "type": "TypeList",
+                  "props": {
+                    "id": "mods",
+                    "title": {
+                      "en": "Mods",
+                      "zh-Hans": "模组",
+                      "zh-Hant": "模組",
+                      "ja": "MOD",
+                      "ko": "모드",
+                      "de": "Mods",
+                      "fr": "Mods",
+                      "es": "Mods"
+                    },
+                    "types": ["rezics:PackageRelease"],
+                    "filter": {
+                      "statement": {
+                        "property": "rezics:packageKind",
+                        "in": ["mod", "modpack"]
+                      }
+                    },
+                    "sort": "name",
+                    "paged": true,
+                    "limit": 12
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "scope": ["catalogue/assets", "catalogue/packages"],
+  "sidebar": true
+}

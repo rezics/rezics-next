@@ -10,14 +10,18 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import { ratingCapabilities } from './adapters/ambient.ts';
 import { ratingVoteSemantic } from './adapters/vote-semantic.ts';
-import { identityEpochStore, withReadTransaction, type SubjectSummary } from './dependencies.ts';
+import {
+  identityEpochStore,
+  readShelfWriteAvailability,
+  withReadTransaction,
+  type SubjectSummary,
+} from './dependencies.ts';
 import {
   currentAccount,
   mappingKey,
   observeVoteSummaries,
   ownerOf,
   visibleSources,
-  voteWritesOpen,
   type VoteInventoryDependencies,
 } from './own-votes-page.ts';
 import type { QuestionLifecycleState } from './question-lifecycle.ts';
@@ -198,7 +202,7 @@ export function personalInventory(deps: VoteInventoryDependencies) {
           viewer,
           question,
           answers,
-          canClear: await voteWritesOpen(client, state, page.accountId),
+          canClear: await readShelfWriteAvailability(client, state, page.accountId),
           // Advance even when access withholds the entire window. Never disclose a hidden score in a signed token.
           next: rows.length > 20 ? await page.next(selected[19]!.units!, selected[19]!.targetId) : null,
         };

@@ -7,6 +7,7 @@ const siteZoneEntries = [
   { key: 'zones', binding: 'ZONES_DIRECTORY_ZONE_ID', path: '/zones', home: 'zones', guest: true },
   { key: 'realms', binding: 'REALMS_DIRECTORY_ZONE_ID', path: '/realms/directory', home: 'realms', guest: true },
   { key: 'books', binding: 'BOOKS_ZONE_ID', path: '/books', home: 'authored', guest: true },
+  { key: 'assets', binding: 'ASSETS_ZONE_ID', path: '/assets', home: 'authored', guest: 'configured' },
   { key: 'catalogue', binding: 'CATALOGUE_ZONE_ID', path: '/discover', home: 'catalogue', guest: false },
 ] as const;
 
@@ -58,7 +59,7 @@ export function siteZoneBindings(environment: SiteZoneEnvironment) {
   for (const entry of siteZoneEntries) {
     if (!entry.guest) continue;
     const target = targets.get(entry.key);
-    if (target?.kind === 'builtin') guest.push(entry);
+    if (target?.kind === 'builtin' && entry.guest === true) guest.push(entry);
     if (target?.kind === 'configured') guest.push(target.id);
   }
   const extras = environment.GUEST_SIDEBAR_ZONE_IDS;

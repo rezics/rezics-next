@@ -116,6 +116,8 @@ export function fieldGuidance(issue: FieldIssue, draft: ZoneConfigureInput | und
     return result(m.zone_name_language({}, options), m.zone_recovery_names({}, options), {
       id: 'zone-primary-language',
     });
+  if (field === 'sidebar' && parts.length === 1)
+    return result(m.zone_editor_sidebar({}, options), m.zone_editor_sidebar_hint({}, options), { id: 'zone-sidebar' });
   if (field === 'headerMode' && parts.length === 1)
     return result(m.zone_editor_header_mode({}, options), m.zone_editor_header_mode_hint({}, options), {
       id: 'zone-header-mode',

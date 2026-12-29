@@ -51,6 +51,7 @@ export type ZoneStarter = {
   labels: Record<(typeof UI_LOCALES)[number], string>;
   pages: ZonePage[];
   scope: string[];
+  sidebar?: boolean;
 };
 
 /** Zone settings and authored pages share one versioned configuration. */
@@ -71,7 +72,8 @@ export function validateZoneConfiguration(
   return validateZoneEnvelope(registry, value, options, true);
 }
 
-const STARTER_KEYS = new Set(['labels', 'pages', 'scope']);
+const REQUIRED_KEYS = ['labels', 'pages', 'scope'];
+const STARTER_KEYS = new Set([...REQUIRED_KEYS, 'sidebar']);
 const zoneImageFields = ['avatarMediaId', 'headerArtworkMediaId'] as const;
 const SAVED_KEYS = new Set([...STARTER_KEYS, 'primaryLanguage', 'headerMode', 'introductions', ...zoneImageFields]);
 const LOCALE_KEYS = new Set<string>(UI_LOCALES);
@@ -148,10 +150,11 @@ function validateZoneEnvelope(
     for (const key of Object.keys(value)) {
       if (!allowed.has(key)) add(join('', key), 'invalid');
     }
-    for (const key of STARTER_KEYS) {
+    for (const key of REQUIRED_KEYS) {
       if (!Object.hasOwn(value, key)) add(join('', key), 'invalid');
     }
 
+    if (value.sidebar !== undefined && typeof value.sidebar !== 'boolean') add('/sidebar', 'invalid');
     const pages = value.pages;
     const scope = value.scope;
     const pagesOverLimit = Array.isArray(pages) && pages.length > MAX_ZONE_PAGES;

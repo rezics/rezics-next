@@ -16,11 +16,13 @@ export function ZonePageNavigation({
   route,
   locale,
   compact,
+  pageTurns = true,
 }: {
   zone: ZonePublic;
   route: string;
   locale: string;
   compact: boolean;
+  pageTurns?: boolean;
 }) {
   const pages = zone.navigation;
   const index = pages.findIndex((page) => page.route === route);
@@ -30,7 +32,7 @@ export function ZonePageNavigation({
   const href = (target: string) => zoneRouteHref(locale, zone.id, target);
   const address = href(route);
   const copy = zone.visibility === 'public' && <CopyLink key={address} href={address} />;
-  if (pages.length === 1) return copy ? <div className="mt-6 border-t pt-4">{copy}</div> : null;
+  if (!pageTurns || pages.length === 1) return copy ? <div className="mt-6 border-t pt-4">{copy}</div> : null;
   const name = zoneLabel(zone, locale);
   const home = route && pages.some((page) => page.route === '') && (
     <a

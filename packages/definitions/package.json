@@ -37,6 +37,7 @@
     "./schema/catalogue-node.json": "./schema/catalogue-node.json",
     "./schema/kind.json": "./schema/kind.json",
     "./presentation/anime/zone.json": "./presentation/anime/zone.json",
+    "./presentation/asset/zone.json": "./presentation/asset/zone.json",
     "./presentation/book/zone.json": "./presentation/book/zone.json",
     "./presentation/game/zone.json": "./presentation/game/zone.json",
     "./presentation/manga/zone.json": "./presentation/manga/zone.json",

@@ -28,11 +28,7 @@ export type RoutePageLoad =
   | { kind: 'rejected'; status: number; code: string; retryAfter?: string }
   | { kind: 'unavailable'; status?: number; code: string; retryAfter?: string };
 
-function routePageJsonLd(
-  page: RoutePageData,
-  locale: string,
-  origin = 'https://rezics.com',
-): string | undefined {
+function routePageJsonLd(page: RoutePageData, locale: string, origin = 'https://rezics.com'): string | undefined {
   return page.route === '/' ? serializeJsonLd(homeJsonLd({ origin, locale })) : undefined;
 }
 
@@ -61,6 +57,7 @@ export function RoutePage({
   nonce,
   renderJsonLd = true,
   currentHref,
+  cacheReader,
   listHref,
   memberHref,
   components,
@@ -75,6 +72,7 @@ export function RoutePage({
   nonce?: string;
   renderJsonLd?: boolean;
   currentHref?: string;
+  cacheReader?: string | undefined;
   listHref?: (node: string, cursor?: string) => string | undefined;
   components?: ComponentProps<typeof CompositionRender>['components'];
   root?: ComponentProps<typeof CompositionRender>['root'];
@@ -92,6 +90,7 @@ export function RoutePage({
           pageTarget={page.route.startsWith('/') ? { route: page.route } : undefined}
           subject={page.subject ?? null}
           pageLabel={heading}
+          cacheReader={cacheReader}
           document={page.document}
           reads={page.reads}
           messages={messages}
