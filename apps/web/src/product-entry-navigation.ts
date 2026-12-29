@@ -3,6 +3,8 @@ import { isView } from '@rezics/composition';
 import { atlasPath, atlasView } from '@rezics/document/atlas';
 import type { AnyRouter } from '@tanstack/react-router';
 import { is, safeParse } from 'valibot';
+import { gallerySearch } from './atlas/address';
+import { normalizeBookIsbn } from './books/catalogue/isbn-intake';
 import { exactChapter, hostedBookHref, hostedBookVisitSchema } from './books/reader/address';
 import { messageFragment } from './conversations/citation';
 import { roleFilter, uuid } from './conversations/addresses';
@@ -174,6 +176,20 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
       if (!isWithinGlobalSearchQueryLimit(q)) return;
       target.searchParams.set('q', q);
     }
+  } else if (path === '/books') {
+    const { isbn } = select(url, 'isbn');
+    if (isbn !== undefined) {
+      const normalized = normalizeBookIsbn(isbn);
+      if (!normalized) return;
+      target.searchParams.set('isbn', normalized);
+    }
+  } else if (path === '/studio') {
+    const start = select(url, 'books', 'section');
+    if (start.books === 'new' || start.section === 'create') {
+      // Studio accepts each blank form only when no other fields are present.
+      if (url.searchParams.size !== 1) return;
+      target.search = new URLSearchParams(start).toString();
+    }
   } else if (path === '/collections' && select(url, 'view').view === 'fic') {
     const start = ficAddress(select(url, 'view', 'subject', 'character', 'post', 'realm', 'task'));
     if (!start) return;
@@ -181,7 +197,9 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
   } else if (path === '/collections' && select(url, 'view').view === 'plan') {
     target.searchParams.set('view', 'plan');
   } else if (path === '/atlases' && url.searchParams.get('scope') === 'public' && url.searchParams.has('subjectId')) {
-    const { subjectId, scope } = select(url, 'scope', 'subjectId');
+    const gallery = gallerySearch(select(url, 'scope', 'subjectId', 'realmId', 'invalid'));
+    if ('invalid' in gallery) return;
+    const { subjectId, scope } = gallery;
     if (!subjectId || !routedId.test(subjectId) || scope !== 'public') return;
     target.search = new URLSearchParams({ scope, subjectId }).toString();
   } else if (path === '/catalogue/compare') {
