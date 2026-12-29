@@ -45,19 +45,19 @@ export const SignedOut: Story = {
   parameters: { admitted: [...defaultStoryAdmissions, 'search'] },
   play: async (context) => {
     await pageReady(context);
-    await within(context.canvasElement).findByText(m.knowledge_discovery_empty(), {
+    const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-tools"]')!;
+    await userEvent.click(menu.querySelector('summary')!);
+    const published = await within(menu).findByText(m.knowledge_discovery_empty(), {
       selector: '[data-slot="subject-knowledge"][data-discovery-state="empty-terminal"] [role="status"]',
     });
-    const menu = context.canvasElement.querySelector('[data-slot="subject-tools"]');
+    await expect(published).toBeVisible();
     await expect(menu).not.toHaveTextContent(m.library_rich_entry_source_retired());
+    await expect(menu).not.toHaveTextContent(m.library_rich_entry_signed_out());
+    const quotations = within(menu).getByRole('link', { name: m.quotation_title() });
+    const url = new URL(quotations.getAttribute('href')!, window.location.origin);
+    await expect(url.searchParams.get('returnTo')).toBe('/' + getLocale() + path);
   },
-  render: () => (
-    <PageStory
-      visitor="Signed Out"
-      path={`${path}?node=adaptations#adaptations`}
-      prepareFixture={prepareGuestRelationsDiscovery}
-    />
-  ),
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareGuestRelationsDiscovery} />,
 };
 
 const continuationPath = subjectViewHref(continuationSubject, 'en', 'relations').replace(/^\/en/, '');
