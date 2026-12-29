@@ -124,6 +124,7 @@ type Receipt = VideoSubmission | VideoResponse['erase'] | VideoResponse['restric
 type Intent = {
   write: (options: VideoCallOptions) => Promise<Receipt>;
   applied?: (record: VideoSubmission) => void;
+  savedWithoutRecord?: () => void;
   idempotencyKey: string;
 };
 
@@ -165,7 +166,10 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
       const uncertain =
         effect === 'unknown' ||
         (effect !== 'applied' && (!status || status >= 500 || status === 408 || status === 429));
-      if (effect === 'applied') dirty.current = false;
+      if (effect === 'applied') {
+        dirty.current = false;
+        intent.savedWithoutRecord?.();
+      }
       fail({ error, ...(uncertain ? { retry: intent } : {}) });
       return;
     } finally {
@@ -214,14 +218,20 @@ export function useCommand(reload: () => void, apply?: (record: VideoSubmission)
   return {
     notice,
     locked,
+    needsRead,
     clear() {
       if (locked) return;
       fail(undefined);
       saved(false);
     },
-    run(write: Intent['write'], applied?: Intent['applied']) {
+    run(write: Intent['write'], applied?: Intent['applied'], savedWithoutRecord?: Intent['savedWithoutRecord']) {
       if (locked) return;
-      void execute({ write, ...(applied ? { applied } : {}), idempotencyKey: crypto.randomUUID() });
+      void execute({
+        write,
+        ...(applied ? { applied } : {}),
+        ...(savedWithoutRecord ? { savedWithoutRecord } : {}),
+        idempotencyKey: crypto.randomUUID(),
+      });
     },
   };
 }

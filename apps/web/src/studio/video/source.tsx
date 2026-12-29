@@ -71,7 +71,7 @@ export function Source({
   command: Command;
   start: (session: VideoSubmission, prepared: Prepared) => void;
 }) {
-  const { copy, producer, current, dirty, client, locale } = useStudio();
+  const { copy, producer, current, dirty, locale } = useStudio();
   const [file, setFile] = useState<File>();
   const [inspection, inspected] = useState<VideoInspection>();
   const [captions, setCaptions] = useState<Caption[]>([]);
@@ -341,12 +341,7 @@ export function Source({
               type="button"
               className="ui-control w-fit"
               disabled={command.locked}
-              onClick={() =>
-                command.run(
-                  (options) => client.start({ id: record.id, revision: record.revision, plan: prepared.plan }, options),
-                  (session) => start(session, prepared),
-                )
-              }
+              onClick={() => start(record, prepared)}
             >
               {copy.transfer}
             </Button>

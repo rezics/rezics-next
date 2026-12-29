@@ -1,6 +1,7 @@
 import { videoLanguageKey, type VideoChapter, type VideoRights, type VideoTrack } from '@rezics/definitions/video';
 
 export const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+export const uuidValue = new RegExp('^' + uuid + '$');
 export const language = '[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{1,8})*';
 
 /** The editor and review use UTC, including across repeated local hours at daylight-saving changes. */

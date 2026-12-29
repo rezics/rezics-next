@@ -10,7 +10,9 @@ of the first public release plan.
 ## Submit a video
 
 If your account has access, choose **Videos** → **New video**. Search for the catalogue work
-or save a private draft and link it later. Add rights evidence and credit. Check which tracks
+or save a private draft and link it later. Use **Find existing cuts** to compare a version
+already available on REZICS or from an external provider. Confirm that the edit and timing
+match exactly, or choose **New cut**. Add rights evidence and credit. Check which tracks
 will be included before you start transfer. Keep the original until verification finishes.
 [Video submissions](../../../apps/web/src/studio/video/README.md) explains how to resume a
 transfer, request review, appeal a decision or manage a release.

@@ -94,7 +94,7 @@
   font-size: 0.925rem;
   font-weight: 550;
 }
-.video-studio :is(input:not([type='checkbox']), textarea) {
+.video-studio :is(input:not([type='checkbox'], [type='radio']), textarea) {
   min-height: 2.625rem;
   font-weight: 400;
 }
@@ -102,10 +102,10 @@
   padding-block: 0.575rem;
   height: auto;
 }
-.video-studio :is(input[type='checkbox'], progress) {
+.video-studio :is(input[type='checkbox'], input[type='radio'], progress) {
   accent-color: var(--brand);
 }
-.video-studio input[type='checkbox'] {
+.video-studio input:is([type='checkbox'], [type='radio']) {
   width: 1.125rem;
   height: 1.125rem;
   flex-shrink: 0;
@@ -116,6 +116,7 @@
 }
 .video-option {
   display: flex;
+  min-height: 2.625rem;
   gap: 0.625rem;
   align-items: center;
   min-height: 2.625rem;

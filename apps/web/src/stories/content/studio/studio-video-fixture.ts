@@ -8,6 +8,8 @@ import type {
   VideoQueue,
   VideoSubmission,
   VideoWorkPolicy,
+  VideoSource,
+  VideoWatchSource,
 } from '@rezics/definitions/video';
 
 export const videoId = (i: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(i).padStart(12, '0');
@@ -23,15 +25,15 @@ const work = {
 const external = { ...work, id: videoId(57), title: 'Offshore Wind' };
 export const lastSubmission = { ...work, id: videoId(58), title: 'The last ferry' };
 const works = [work, external, lastSubmission];
-async function lookup(text: string, _signal: AbortSignal, type?: string) {
+async function lookup(text: string, _signal: AbortSignal, type?: string | readonly string[]) {
   return works.filter(
     (item) =>
-      (!type || type === item.type) &&
+      (!type || (typeof type === 'string' ? type === item.type : type.includes(item.type))) &&
       (item.title.toLowerCase().includes(text.toLowerCase()) || text.includes(item.id)),
   );
 }
 export const searchWorks = Object.assign(lookup, {
-  page: async (text: string, signal: AbortSignal, _cursor?: string, type?: string) => ({
+  page: async (text: string, signal: AbortSignal, _cursor?: string, type?: string | readonly string[]) => ({
     items: await lookup(text, signal, type),
     next: null,
   }),
@@ -51,6 +53,7 @@ export const releaseRealm: VideoServices['releaseRealm'] = async (realmId, viewe
   return { ...choice, viewer, visibility: 'public', contextId: choice === cinema ? videoId(96) : PAGE_GLOBAL_CONTEXT };
 };
 
+export const festivalCut = 'cbbe10a1-6834-466b-8d73-fded97232fcb';
 const title = 'Harbour Lights — Launch trailer';
 const now = '2026-12-21T19:36:00Z';
 
@@ -106,7 +109,20 @@ const unavailable = async (): Promise<never> => {
 };
 
 /** Work policy persists independently of this visit’s example submissions. */
-export function videoExample(interrupt = false, moderatorOnly = false): VideoClient {
+export function videoExample({
+  interrupt,
+  moderatorOnly,
+  savedTransfer,
+}: {
+  interrupt: boolean;
+  moderatorOnly: boolean;
+  savedTransfer: boolean;
+}): VideoClient {
+  let freshCut = 340;
+  function transferReply(record: VideoSubmission) {
+    if (savedTransfer) throw Object.assign(new Error('Readback unavailable'), { status: 503, effectStatus: 'applied' });
+    return record;
+  }
   const items = Array.from({ length: 14 }, (_, i) => fixture(i + 1));
   const first = items[0]!;
   first.review = 'approved';
@@ -132,6 +148,13 @@ export function videoExample(interrupt = false, moderatorOnly = false): VideoCli
   scoped.context = videoId(96);
   scoped.review = 'approved';
   scoped.actions = ['publish'];
+  const retained = items[6]!;
+  retained.state = 'draft';
+  retained.actions = ['edit', 'cancel'];
+  retained.rights.retainMaster = true;
+  retained.reservedParts = retained.confirmedParts = retained.confirmedBytes = retained.verifiedParts = 0;
+  delete retained.plan;
+  delete retained.digest;
   const transfer = items[3]!;
   const rejected = items[4]!;
   rejected.subjectId = lastSubmission.id;
@@ -236,7 +259,7 @@ export function videoExample(interrupt = false, moderatorOnly = false): VideoCli
         ...draft,
         id,
         packageRevisionId: id,
-        timelineId: draft.timelineId ?? videoId(44),
+        timelineId: draft.timelineId ?? videoId(freshCut++),
         state: 'draft',
         review: 'pending',
         revision: 1,
@@ -256,8 +279,11 @@ export function videoExample(interrupt = false, moderatorOnly = false): VideoCli
       return present(value);
     },
     edit: async ({ id, draft }) => {
+      if (draft.rights.retainMaster) throw Object.assign(new Error('Retention unavailable'), { status: 403 });
       if (!draft.subjectId) delete get(id).subjectId;
-      return update(id, draft);
+      const changes: Partial<VideoSubmission> = { ...draft, timelineId: draft.timelineId ?? videoId(freshCut++) };
+      if (get(id).state === 'draft') changes.actions = ['start', 'edit', 'cancel'];
+      return update(id, changes);
     },
     cancel: async ({ id }) => update(id, { actions: [], state: 'cancelled' }),
     review: async ({ id, revision, digest, reason, decision }, options) => {
@@ -342,7 +368,10 @@ export function videoExample(interrupt = false, moderatorOnly = false): VideoCli
         nextCursor: parts.length > offset + 128 ? String(offset + 128) : null,
       };
     },
-    start: async ({ id, plan }) => update(id, { state: 'uploading', plan, actions: ['edit', 'upload', 'cancel'] }),
+    start: async ({ id, revision, plan }) => {
+      if (get(id).revision !== revision || get(id).state !== 'draft') changed();
+      return transferReply(update(id, { state: 'uploading', plan, actions: ['edit', 'upload', 'cancel'] }));
+    },
     upload: async (id, part, _bytes, signal) => {
       signal?.throwIfAborted();
       const item = get(id);
@@ -358,7 +387,10 @@ export function videoExample(interrupt = false, moderatorOnly = false): VideoCli
         reservedParts: parts.length,
       });
     },
-    seal: async ({ id, counts }) => update(id, { state: 'verifying', counts, actions: [] }),
+    seal: async ({ id, revision, counts }) => {
+      if (get(id).revision !== revision || get(id).state !== 'uploading') changed();
+      return transferReply(update(id, { state: 'verifying', counts, actions: [] }));
+    },
     erase: async ({ id, revision }) => {
       drafts.delete(id);
       inventory.delete(id);
@@ -369,7 +401,70 @@ export function videoExample(interrupt = false, moderatorOnly = false): VideoCli
     master: unavailable,
     appearances: unavailable,
     summaries: unavailable,
-    resolve: unavailable,
+    resolve: async ({ reference, context, cursor }, options) => {
+      options?.signal?.throwIfAborted();
+      const { subjectId, timelineId } = reference;
+      if (policy(subjectId).workSuspended) return { blocked: true, watch: [], sources: [], nextCursor: null };
+      const global = context === PAGE_GLOBAL_CONTEXT;
+      const watch: VideoWatchSource[] = [
+        {
+          statementId: videoId(241),
+          url: 'https://festival.example.org/film/41',
+          timelineId: festivalCut,
+          official: true,
+          edition: 'Festival edit',
+          audio: ['fr'],
+          subtitles: ['en', 'ja'],
+        },
+        {
+          statementId: videoId(242),
+          url: 'https://distributor.example.org/trailer',
+          timelineId: first.timelineId,
+          edition: 'International trailer',
+          audio: ['en'],
+        },
+        {
+          statementId: videoId(243),
+          url: 'https://youtu.be/harbour6A10',
+          timelineId: videoId(43),
+          edition: 'Disputed A',
+        },
+        {
+          statementId: videoId(244),
+          url: 'https://www.youtube.com/watch?v=harbour6A10',
+          timelineId: videoId(44),
+          edition: 'Disputed B',
+        },
+        { statementId: videoId(245), url: 'https://archive.example.org/film/12', edition: 'No timing evidence' },
+      ];
+      const visible = subjectId === work.id;
+      const hosted: VideoSource = {
+        subjectId,
+        timelineId: !global ? videoId(92) : cursor ? videoId(93) : first.timelineId,
+        label: global ? first.title : 'Cinema edit',
+        featured: !cursor,
+        tracks: first.plan!.tracks,
+        durationMs: first.plan!.durationMs,
+        packageRevisionId: cursor ? videoId(94) : first.id,
+        publicationId: cursor ? videoId(95) : first.publications[0]!.id,
+        revision: 2,
+      };
+      const sources =
+        visible &&
+        (global || context === videoId(96)) &&
+        cursor !== 'empty' &&
+        (!timelineId || hosted.timelineId === timelineId)
+          ? [hosted]
+          : [];
+      const nextCursor =
+        visible && global && !timelineId ? (!cursor ? 'empty' : cursor === 'empty' ? 'archive' : null) : null;
+      return {
+        blocked: false,
+        sources,
+        nextCursor,
+        watch: global && !cursor ? (visible ? watch : subjectId === external.id ? watch.slice(0, 1) : []) : [],
+      };
+    },
     begin: unavailable,
   };
 }
