@@ -11,9 +11,9 @@ import {
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { useId, useMemo, useState } from 'react';
+import { useId, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
-import { bookSourceIds, bookSources, toComposition, type PageEditorData } from '../../pages/editor-config';
+import { hasBookSource, useDraftBookSources } from '../../pages/draft-book-sources';
 import { bookOrderLabels } from '../../pages/book-order-labels';
 
 const useEditor = createUsePuck();
@@ -36,7 +36,7 @@ function existingReleaseGroup(document: CompositionDocument, source: string) {
 
 /** Reuse the exact Work list. Only the new blocks get IDs and translated starting titles. */
 export function planReleaseTabs(document: CompositionDocument, source: string) {
-  if (!bookSourceIds(platformRegistry, document).includes(source)) return { kind: 'missing' } as const;
+  if (!hasBookSource(platformRegistry, document, source)) return { kind: 'missing' } as const;
   const existing = existingReleaseGroup(document, source);
   if (existing) return { kind: 'existing', id: existing } as const;
   const titles = UI_LOCALES.map((locale) => ({ locale, labels: bookOrderLabels(locale) }));
@@ -69,9 +69,7 @@ export function BookReleases({ language, select }: { language: string; select: (
   const options = { locale };
   const id = useId();
   const getPuck = useGetPuck();
-  const data = useEditor((state) => state.appState.data);
-  const document = useMemo(() => toComposition(data as PageEditorData), [data]);
-  const sources = useMemo(() => bookSources(platformRegistry, document, locale), [document, locale]);
+  const { data, document, sources, readDraft } = useDraftBookSources(platformRegistry, locale);
   const [source, setSource] = useState('');
   const [notice, setNotice] = useState<{ message: string; page: typeof data } | null>(null);
   const selected = sources.some((item) => item.value === source);
@@ -87,7 +85,7 @@ export function BookReleases({ language, select }: { language: string; select: (
     if (!editor.getPermissions({ type: 'ListTabs' }).insert || !editor.getPermissions({ type: 'BookFeed' }).insert)
       return;
     const page = editor.appState.data;
-    const plan = planReleaseTabs(toComposition(page as PageEditorData), source);
+    const plan = planReleaseTabs(readDraft(page), source);
     if (plan.kind === 'existing') {
       select(plan.id);
       return;

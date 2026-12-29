@@ -1,17 +1,6 @@
-import type { View } from '@rezics/composition';
 import type { Dictionary } from '@puckeditor/core';
 import { m } from '../../paraglide/messages.js';
-import { isLocale } from '../../paraglide/runtime.js';
-import { viewNames } from './view-labels';
-
-/** Generated-message options for an explicit locale; unsupported values keep the ambient fallback. */
-export function presentationMessageOptions(locale?: string) {
-  return locale !== undefined && isLocale(locale) ? { locale } : undefined;
-}
-
-export function presentationViewNames(locale?: string): Record<View, string> {
-  return viewNames(presentationMessageOptions(locale));
-}
+import { presentationMessageOptions } from './view-labels';
 
 /** Puck interpolates its own tokens; pass those tokens through the shared message catalogue literally. */
 export function presentationEditorDictionary(locale?: string): Dictionary {

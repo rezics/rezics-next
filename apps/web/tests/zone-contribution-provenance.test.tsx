@@ -8,33 +8,34 @@ import {
 const zoneId = '01940000-0000-7000-8000-000000000010';
 const realmId = '01940000-0000-7000-8000-000000000020';
 const subjectId = '01940000-0000-7000-8000-000000000030';
-const boardId = '01940000-0000-7000-8000-000000000040';
+const otherRealmId = '01940000-0000-7000-8000-000000000040';
 const postId = '01940000-0000-7000-8000-000000000050';
 const revisionId = '01940000-0000-7000-8000-000000000060';
 const returnTo = `/en/zones/${zoneId}/guide/meeting`;
-const composerHref = `/en/subjects/${subjectId}/publish/${realmId}/discussion?audienceId=${boardId}`;
-const note = { realmId, boardId, subjectId, postId, revisionId, text: 'Read the final chapter next week.' };
+const composerHref = `/en/subjects/${subjectId}/publish/${realmId}/discussion`;
+const note = { realmId, subjectId, postId, revisionId, text: 'Read the final chapter next week.' };
+const place = { kind: 'realm', id: realmId, title: 'Reading club', visibility: 'protected' } as const;
+const policy = { title: 'Member discussion', revision: '1' };
 const owner: RealmExplanationOwnerView = {
   realmId,
   subjectId,
   manage: 'admitted',
-  board: { id: boardId, purpose: 'discussion', visibility: 'protected' },
+  visibility: 'protected',
   discussion: {
     state: 'ready',
     context: {
       subjectId,
       subjectLabel: null,
-      place: { kind: 'realm', id: realmId, title: 'Reading club', visibility: 'protected' },
+      place,
     },
     request: {
       kind: 'subjectThreads',
       id: subjectId,
       place: realmId,
-      board: boardId,
       threadKind: 'discussion',
       limit: 5,
     },
-    entry: { state: 'current', action: 'allowed', board: { id: boardId, title: 'Member discussion' } },
+    entry: { state: 'current', action: 'allowed', policy },
   },
   note,
 };
@@ -63,26 +64,39 @@ test('a public title correction keeps the exact Realm revision and admits only t
   expect(corrected).toContain(`href="${composerHref}"`);
 });
 
-test('a visitor or another Board cannot receive the private note or revision', () => {
+test('a private explanation requires a current protected discussion in the same Realm', () => {
+  const { discussion } = owner;
   for (const view of [
     undefined,
     { ...owner, manage: 'denied' as const },
-    { ...owner, board: { ...owner.board, id: postId } },
-    { ...owner, note: { ...note, boardId: postId } },
+    { ...owner, visibility: 'public' as const },
+    { ...owner, realmId: otherRealmId },
+    {
+      ...owner,
+      discussion: {
+        ...discussion,
+        context: { ...discussion.context, place: { ...place, visibility: 'public' as const } },
+      },
+    },
   ]) {
     const html = preview('The Lantern Atlas', view);
     expect(html).toContain('>The Lantern Atlas</a>');
     expect(html).not.toContain(note.text);
     expect(html).not.toContain(revisionId);
+    expect(html).not.toContain(composerHref);
   }
+  const unrelated = preview('The Lantern Atlas', { ...owner, note: { ...note, realmId: otherRealmId } });
+  expect(unrelated).not.toContain(note.text);
+  expect(unrelated).not.toContain(revisionId);
+  expect(unrelated).toContain(`href="${composerHref}"`);
 });
 
-test('an independently disclosed note does not grant creation on the protected Board', () => {
+test('an independently disclosed note does not grant creation in the protected Realm', () => {
   const html = preview('The Lantern Atlas', {
     ...owner,
     discussion: {
       ...owner.discussion,
-      entry: { state: 'current', action: 'denied', board: { id: boardId, title: 'Member discussion' } },
+      entry: { state: 'current', action: 'denied', policy },
     },
   });
   expect(html).toContain(note.text);

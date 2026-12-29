@@ -4,6 +4,7 @@ import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { PROFILE_FORMAT, profileDigest, type CompositionDocument, type PresentationProfile } from '@rezics/composition';
 import { presentationEditorDictionary } from '../src/features/pages/curate-view-editor-messages';
+import { presentationViewNames } from '../src/features/pages/view-labels';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 
@@ -64,7 +65,7 @@ test('editor controls, view labels and both departure warnings follow an explici
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
-  const { PresentationViewEditor, presentationViewNames } = await import('../src/features/pages/curate-view-editor');
+  const { PresentationViewEditor } = await import('../src/features/pages/curate-view-editor');
   const runtime = await import('../src/paraglide/runtime.js');
   const originalLocale = runtime.getLocale();
   runtime.setLocale('en', { reload: false });
