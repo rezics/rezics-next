@@ -417,11 +417,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/library/collection-list-facts.ts",
-          "edge": "type import \"../search/hits.ts\" #1 => services/kernel/src/search/hits.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/library/collection-routes.ts",
           "edge": "value import \"../search/http/routes.ts\" #1 => services/kernel/src/search/http/routes.ts"
         },
@@ -439,11 +434,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/library/continue-reads.ts",
           "edge": "value import \"../content/feed-subject-scope.ts\" #1 => services/kernel/src/content/feed-subject-scope.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/copy-list-context.ts",
-          "edge": "type import \"../search/hits.ts\" #1 => services/kernel/src/search/hits.ts"
         },
         {
           "rule": "rule 2",

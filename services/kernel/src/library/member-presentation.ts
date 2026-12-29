@@ -1,8 +1,8 @@
 import { isCatalogueTarget, type CollectionMembership, type CollectionTarget } from '@rezics/operations/resource';
 import { discloseDestinations } from './collection-destinations.ts';
 import type { Actor } from '../request/access.ts';
+import type { CopyWorkListFact } from '../semantic/index.ts';
 import type { SubjectSummary } from '../semantic/summaries.ts';
-import type { Fact } from '../search/hits.ts';
 import { attachCollectionListFacts, type CollectionListFactsDependencies } from './collection-list-facts.ts';
 import { memberResources, memberTarget, readableMemberTargets, type MemberDependencies } from './member-target.ts';
 
@@ -27,7 +27,10 @@ function occurrence(row: Occurrence): CollectionMembership & { target: Collectio
   };
 }
 
-export type PresentedMember = CollectionMembership & { subject?: SubjectSummary; facts?: Record<string, Fact[]> };
+export type PresentedMember = CollectionMembership & {
+  subject?: SubjectSummary;
+  facts?: Record<string, CopyWorkListFact[]>;
+};
 
 /** An unavailable placement and its caption are only for the curator managing their own list. */
 export function canManageUnavailable(viewer: Actor, curatorAccountId: string | null) {

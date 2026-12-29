@@ -4,7 +4,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
 import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
-import { checkInRealmId, checkInSubjectId } from './address';
+import { checkInRealmId, checkInSubjectId } from './scope-address';
 
 export type CheckInScope = { kind: 'global' } | { kind: 'realm'; realmId: string };
 type CheckIn = { day: string; checkedIn: boolean };

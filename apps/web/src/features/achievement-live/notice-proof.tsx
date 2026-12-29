@@ -3,7 +3,7 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
-import type { AchievementNoticeProofTarget } from '../achievements/contracts';
+import type { AchievementNoticeProofTarget } from '../achievements/proof-address';
 import { AchievementNoticeProofPage, type AchievementNoticeProofState } from '../achievements/notice-proof';
 import { useSession } from '../../session';
 import { canReturnFromAchievement } from '../../inbox/achievement-return';

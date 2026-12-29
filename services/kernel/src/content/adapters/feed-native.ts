@@ -28,7 +28,7 @@ import { prepareFeedSubjectReactions } from '../feed-subject-reactions.ts';
 import { feedDiscoveryItem, homeDiscoverySelection, readFeedFocus } from '../feed-discovery.ts';
 import { hitLanguagePreferences } from '../../search/index.ts';
 import { prepareFeedRecommendations, readFeedIntroductionPins } from './feed-recommendations.ts';
-import type { SubjectIntroduction } from '../../semantic/copy-work-reader-port.ts';
+import type { SubjectIntroduction } from '../../semantic/index.ts';
 import { createFollowingCollectionCurators } from './feed-collection-curators.ts';
 import { readFeedViewerFollows } from './feed-follows.ts';
 import { createFeedQuestionSession } from '../feed-question.ts';
