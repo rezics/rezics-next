@@ -1,4 +1,4 @@
-import { recordCommandAssignment } from '../command/assignment.ts';
+import { recordCommandAssignment } from './publishing-assignment.ts';
 import { realmReadEligibility, realmParticipationAnchor } from '../community/access-capabilities.ts';
 import { PLATFORM_RESOURCE } from './bootstrap-governance.ts';
 import { commandAccessContext } from './command-admission.ts';
