@@ -1,6 +1,7 @@
 import { canonicalLanguageKey } from '@rezics/definitions';
 import { ArrowDown, ArrowLeft, RotateCw } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { watchDestinations, watchEvidence } from './watch-evidence';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { useCandidateWork, type CandidateWork } from '../../subject/candidate-lifetime';
 import {
@@ -191,6 +192,7 @@ function DraftReviewCard({
     }
   ).content;
   const documentError = authoredDocumentError(content.document);
+  const watches = watchDestinations(current.public.subject.statements['rezics:watchUrl']);
   const read: StatementFieldsRead = {
     release: current.release,
     source: current.selected,
@@ -232,7 +234,7 @@ function DraftReviewCard({
             references={prepared.statement.references}
             locale={locale}
             label={citationLabels(current, locale)}
-            value={(part) => <PartValue part={part} read={read} locale={locale} />}
+            value={(part) => <PartValue part={part} read={read} locale={locale} watches={watches} />}
             emptyGroup={m.authored_no_citations({}, o)}
           />
         ) : (
@@ -992,6 +994,7 @@ function AuthoredFieldLive({
     <AuthoredFieldNavigation drafts={drafts} pending={!!command || (busy && !reading)} confirmed={!!proposed} />
   );
   if (!visible) return <>{navigation}</>;
+  const watches = watchDestinations(current?.public.subject.statements['rezics:watchUrl']);
   const selectedContent = current?.selected && (
     <>
       <Body body={current.body} locale={locale} />
@@ -1005,7 +1008,9 @@ function AuthoredFieldLive({
               references={current.selected.references}
               locale={locale}
               label={citationLabels(current, locale)}
-              value={(part) => <CandidateValue snak={part} related={current.public.related} locale={locale} />}
+              value={(part) => (
+                <CandidateValue snak={watchEvidence(part, watches)} related={current.public.related} locale={locale} />
+              )}
               emptyGroup={m.authored_no_citations({}, o)}
             />
           ) : (

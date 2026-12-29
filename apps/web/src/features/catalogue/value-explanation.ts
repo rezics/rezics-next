@@ -1,3 +1,4 @@
+import { statementEvidence, watchDestinations } from './watch-evidence';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { candidateContext, candidateHasPayload, type CandidateSlot } from '../../subject/candidates';
 import { relationHasTargetSlot } from '@rezics/definitions/contract';
@@ -186,7 +187,7 @@ export async function readValueExplanation(
       page.absence = 'withheld';
       return { kind: 'ready', page };
     }
-    page.statement = selected;
+    page.statement = statementEvidence(selected, watchDestinations(subject.statements['rezics:watchUrl']));
     if (source) page.related = { ...related, ...source.related };
     // No document point reads or parser: only the current response's authorized representation is eligible.
     page.documents = Reflect.get(current.data, 'documents');

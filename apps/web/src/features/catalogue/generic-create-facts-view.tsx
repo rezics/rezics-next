@@ -5,6 +5,7 @@ import { AssetIntake } from './asset-intake-view';
 import { assetMeasurementUnit } from './asset-measurement';
 import { assetPriority } from './asset-specifications';
 import { ExternalLink } from 'lucide-react';
+import { watchDestinations, type WatchDestinations } from './watch-evidence';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { EntityPicker } from '@rezics/ui/entity-picker';
@@ -233,7 +234,13 @@ function RemoveFact({
   );
 }
 
-function statementValue(part: SnakInput, read: StatementFieldsRead, locale: string, targets: EntityPickerSubject[]) {
+function statementValue(
+  part: SnakInput,
+  read: StatementFieldsRead,
+  locale: string,
+  targets: EntityPickerSubject[],
+  watches: WatchDestinations,
+) {
   const definition = read.release.properties[part.property.id];
   if (definition?.datatype === 'string' && part.value.type === 'value' && typeof part.value.content === 'string') {
     const code = part.value.content;
@@ -265,10 +272,11 @@ function statementValue(part: SnakInput, read: StatementFieldsRead, locale: stri
       </span>
     );
   }
-  return <PartValue part={part} read={read} locale={locale} />;
+  return <PartValue part={part} read={read} locale={locale} watches={watches} />;
 }
 
 function StatementReview({
+  watches,
   statement,
   read,
   locale,
@@ -276,6 +284,7 @@ function StatementReview({
   edit,
 }: {
   edit: ReactNode;
+  watches: WatchDestinations;
   statement: StatementInput;
   read: StatementFieldsRead;
   locale: string;
@@ -285,7 +294,7 @@ function StatementReview({
   return (
     <div className="min-w-0 space-y-3">
       <div className="flex min-w-0 items-start justify-between gap-2 wrap-anywhere">
-        <div className="min-w-0 pt-2">{statementValue(statement, read, locale, targets)}</div>
+        <div className="min-w-0 pt-2">{statementValue(statement, read, locale, targets, watches)}</div>
         {edit}
       </div>
       <p className="text-sm">
@@ -298,7 +307,7 @@ function StatementReview({
               <dt className="text-muted-foreground">
                 {pageText(read.release.properties[part.property.id]?.labels, locale).text || part.property.id}
               </dt>
-              <dd>{statementValue(part, read, locale, targets)}</dd>
+              <dd>{statementValue(part, read, locale, targets, watches)}</dd>
             </div>
           ))}
         </dl>
@@ -307,7 +316,7 @@ function StatementReview({
         references={statement.references}
         locale={locale}
         label={(id) => pageText(read.release.properties[id]?.labels, locale)}
-        value={(part) => statementValue(part, read, locale, targets)}
+        value={(part) => statementValue(part, read, locale, targets, watches)}
       />
     </div>
   );
@@ -355,6 +364,7 @@ export function GenericCreateReview({
     source: null,
     public: { related: {}, subject: { type: item.type } },
   };
+  const watches = watchDestinations(item.statements?.['rezics:watchUrl']);
   const reviewTargets = (holder: string) => facts.find((fact) => fact.holder === holder)?.targets ?? [];
   return (
     <section
@@ -404,6 +414,7 @@ export function GenericCreateReview({
                 return (
                   <div key={targetId || index} className="min-w-0 space-y-2">
                     <StatementReview
+                      watches={watches}
                       statement={statement}
                       read={read}
                       locale={locale}

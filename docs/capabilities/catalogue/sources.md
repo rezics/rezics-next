@@ -21,6 +21,11 @@ Overview and Details each end with one shared Sources section for the current re
 - **Credits and licences** lists image rights and reviewed provider records independently, including when their
   addresses also appear in References. Keep the exact attribution and licence of each occurrence.
 
+A video may cite its own viewing address. Show that URL as text wherever the same address or provider
+video appears in evidence, including a shared bibliography row or an identity link. Keep independent
+sources actionable. The [player](../../../apps/web/src/video/resolve.ts) checks current access and consent
+before offering a provider action. A citation cannot grant playback or supply a public identity link for that video.
+
 In Details, a letter such as `[a]` beside a value leads to its explicit explanatory note. A number such as
 `[1]` beside an authored field’s heading cites the whole passage. Preserve the scope of the supplied citation.
 Keep ordinary structured values free of citation markers. Number references in reading order and link only

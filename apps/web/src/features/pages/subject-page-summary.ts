@@ -7,6 +7,7 @@ import {
   type CompositionDocument,
 } from '@rezics/composition';
 import { catalogueWatchUrl } from '@rezics/definitions/contract';
+import { watchDestinations } from '../catalogue/watch-evidence';
 import { videoType, visible } from '../catalogue/subject-gallery/model';
 import { publicGalleryVideos } from '../catalogue/subject-gallery/publication';
 import type { PublicFigure } from './subject-ratings';
@@ -154,6 +155,7 @@ export function subjectPageJsonLd(
   }
   const graph = subjectJsonLd({
     subject: { ...read.subject, statements },
+    watches: watchDestinations(read.subject.statements['rezics:watchUrl']),
     documents: read.documents,
     related: read.related,
     ...(read.summary === undefined ? {} : { summary: read.summary }),

@@ -5,6 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown } from 'lucide-react';
 import { createContext, useContext, useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { watchDestinations, watchEvidence } from './watch-evidence';
 import { CandidateValue } from '../pages/scalar-value';
 import { FactRow, FactValue } from '../pages/fact-rows';
 import { spoilerLevel, type Snak, type Stmt } from '../pages/shared';
@@ -118,9 +119,10 @@ export function CurrentAssertion(
   const expanded = useContext(SourcesVisible);
   const target = assertionTarget(statement);
   const related = target ? read.related[target] : undefined;
+  const watches = watchDestinations(read.subject.statements['rezics:watchUrl']);
   const value = (part: Snak) => (
     <CandidateValue
-      snak={part}
+      snak={watchEvidence(part, watches)}
       related={read.related}
       subject={read.subject.id}
       documents={'documents' in read ? read.documents : undefined}

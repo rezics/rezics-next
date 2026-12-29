@@ -1,6 +1,7 @@
 import { subjectHref } from '../../subject/subject-href';
 import { AuthorPreview } from './author-preview';
 import { detailSections } from './detail-sections';
+import { watchDestinations, watchEvidence } from '../catalogue/watch-evidence';
 import { sourceFact, type SourceField } from '../catalogue/source-fields';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { subjectPurchaseChannels } from './subject-purchase-channels';
@@ -875,6 +876,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
     pageText(Object.hasOwn(read.related, id) ? read.related[id]?.labels : {}, options.locale);
   const { reader } = options;
   const original = originalLanguage(read.subject);
+  const watches = watchDestinations(read.subject.statements['rezics:watchUrl']);
   const headerMedia = read.summary?.cover?.media;
   let fields: SourceField[] = [];
   const sourcesId = options.encyclopedia?.sourcesId;
@@ -915,7 +917,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         !relatedLabel(content).text.trim() ? (
           <span>{options.messages.unlabelled}</span>
         ) : (
-          inlineValue(qualifier, read.related, { ...options, link })
+          inlineValue(watchEvidence(qualifier, watches), read.related, { ...options, link })
         );
       if (shownValue === null) return [];
       const label = Object.hasOwn(qualifierLabels, id) ? { text: qualifierLabels[id], lang: undefined } : labelFor(id);
@@ -1021,7 +1023,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         </div>
       );
     }
-    return inlineValue(statement, read.related, options);
+    return inlineValue(watchEvidence(statement, watches), read.related, options);
   };
 
   for (const [property, all] of Object.entries(read.subject.statements)) {
@@ -1085,7 +1087,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       if (value === null) return [];
       const gated = spoilerLevel(statement) > reader.spoilerLevel;
       const content = snakValue?.type === 'value' ? snakValue.content : undefined;
-      const fact = snakValue && !gated ? sourceFact(statement, read.related, labelFor, true)[0] : undefined;
+      const fact = snakValue && !gated ? sourceFact(statement, read.related, labelFor, true, watches)[0] : undefined;
       if (fact) {
         evidence.push(fact);
         // Explicit source material has one home. Preserve unknown and withheld states in the fact reader.
@@ -1354,6 +1356,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
         revision: read.subject.revision,
         related: read.related,
         fields,
+        watches,
         labelFor,
         detailSources: readingSources,
       },

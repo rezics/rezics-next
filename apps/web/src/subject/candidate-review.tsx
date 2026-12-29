@@ -17,6 +17,13 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import {
+  isWatchDestination,
+  statementEvidence,
+  watchDestinations,
+  watchEvidence,
+  type WatchDestinations,
+} from '../features/catalogue/watch-evidence';
 import { CandidateValue } from '../features/pages/scalar-value';
 import { pageText, webUrl, type LinkProps, type Snak } from '../features/pages/shared';
 import { m } from '../paraglide/messages.js';
@@ -322,6 +329,10 @@ function CandidateReviewLive({
     : result
       ? result.public
       : current?.public;
+  const watches = watchDestinations([
+    ...(publicRead?.subject.statements['rezics:watchUrl'] ?? []),
+    ...(property === 'rezics:watchUrl' ? (current?.page?.candidates ?? []).map((item) => item.statement) : []),
+  ]);
   const draft = drafts[property];
   const maximum = current?.fields.find((field) => field.id === property)?.multivalued ? MAX_SLOT_SELECTION : 1;
   const locked = reviewBlocked || !!result;
@@ -336,6 +347,9 @@ function CandidateReviewLive({
     : publicRead
       ? publicSlotStatements(publicRead, property, slot)
       : [];
+  const displayedStatements = watches
+    ? publicStatements.map((item) => statementEvidence(item, watches))
+    : publicStatements;
   // Public values outside this page remain choices. No page ever stands in for the whole selection.
   const choices = new Map(publicStatements.map((statement) => [statement.id, { statement, eligible: true }]));
   for (const item of current?.page?.candidates ?? [])
@@ -1204,7 +1218,7 @@ function CandidateReviewLive({
                                   <p className="text-xs font-medium text-muted-foreground">{positionLabel(index)}</p>
                                   <ReviewValue
                                     candidate
-                                    snak={item.statement}
+                                    snak={watchEvidence(item.statement, watches)}
                                     related={(current.contextReview?.reading ?? current.public).related}
                                     locale={locale}
                                     subject={id}
@@ -1227,6 +1241,7 @@ function CandidateReviewLive({
                                 </Button>
                                 <div className="min-w-0 sm:col-span-2">
                                   <CandidateProvenance
+                                    watches={watches}
                                     candidate={item}
                                     read={current}
                                     locale={locale}
@@ -1313,6 +1328,7 @@ function CandidateReviewLive({
                           </ContentItemHeading>
                           {alternative ? (
                             <SuggestionEvidence
+                              watches={watches}
                               item={alternative.item}
                               read={current}
                               locale={locale}
@@ -1323,7 +1339,7 @@ function CandidateReviewLive({
                           ) : !publicRead ? (
                             <p>{m.candidate_public_unconfirmed({}, options)}</p>
                           ) : publicStatements.length ? (
-                            publicStatements.map((statement) => (
+                            displayedStatements.map((statement) => (
                               <div key={statement.id} className="min-w-0 space-y-2 border-b pb-3 last:border-0">
                                 <ReviewValue
                                   snak={statement}
@@ -1369,6 +1385,7 @@ function CandidateReviewLive({
                             {m.candidate_proposed({}, options)}
                           </ContentItemHeading>
                           <SuggestionEvidence
+                            watches={watches}
                             item={candidate}
                             read={current}
                             locale={locale}
@@ -1542,7 +1559,7 @@ function CandidateReviewLive({
                                             <span>{artworkStatementLabel(value.statement, locale)}</span>
                                           ) : value ? (
                                             <CandidateValue
-                                              snak={value.statement}
+                                              snak={watchEvidence(value.statement, watches)}
                                               {...(introductions ? { link: ConfirmationLabel } : {})}
                                               related={(current.contextReview?.reading ?? current.public).related}
                                               locale={locale}
@@ -1903,6 +1920,7 @@ function StatementReferences({ statement, names, related, locale }: EvidenceProp
 }
 
 function SuggestionEvidence({
+  watches,
   item,
   read,
   locale,
@@ -1910,6 +1928,7 @@ function SuggestionEvidence({
   documents,
   status,
 }: {
+  watches: WatchDestinations;
   item: Candidate;
   read: Extract<CandidateRead, { ok: true }>;
   locale: string;
@@ -1918,11 +1937,12 @@ function SuggestionEvidence({
   status: React.ReactNode;
 }) {
   const related = (read.contextReview?.reading ?? read.public).related;
+  const statement = statementEvidence(item.statement, watches);
   return (
     <>
       <ReviewValue
         candidate
-        snak={item.statement}
+        snak={statement}
         related={related}
         locale={locale}
         subject={subject}
@@ -1930,23 +1950,25 @@ function SuggestionEvidence({
       />
       {status}
       <StatementEvidence
-        statement={item.statement}
+        statement={statement}
         selectionRank={item.rank}
         related={related}
         names={read.names}
         locale={locale}
       />
-      <CandidateProvenance candidate={item} read={read} locale={locale} />
+      <CandidateProvenance candidate={item} read={read} locale={locale} watches={watches} />
     </>
   );
 }
 
 function CandidateProvenance({
+  watches,
   candidate,
   read,
   locale,
   compact = false,
 }: {
+  watches: WatchDestinations;
   candidate: Candidate;
   read: Extract<CandidateRead, { ok: true }>;
   locale: string;
@@ -1972,7 +1994,7 @@ function CandidateProvenance({
         </details>
       )}
       <StatementReferences
-        statement={candidate.statement}
+        statement={statementEvidence(candidate.statement, watches)}
         names={read.names}
         related={read.public.related}
         locale={locale}
@@ -1985,7 +2007,7 @@ function CandidateProvenance({
         )
         .map((record, index) => (
           <div key={index}>
-            {record.url && webUrl(record.url) ? (
+            {record.url && webUrl(record.url) && !isWatchDestination(watches, record.url) ? (
               <a className="ui-touch-target underline" href={record.url} rel="noreferrer">
                 {record.name}
               </a>
@@ -1996,7 +2018,9 @@ function CandidateProvenance({
             {record.licence && (
               <p>
                 {m.candidate_licence({}, options)}:{' '}
-                {record.licence.url && webUrl(record.licence.url) ? (
+                {record.licence.url &&
+                webUrl(record.licence.url) &&
+                !isWatchDestination(watches, record.licence.url) ? (
                   <a className="ui-touch-target underline" href={record.licence.url} rel="noreferrer">
                     {record.licence.id}
                   </a>

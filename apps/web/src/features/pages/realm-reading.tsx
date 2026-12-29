@@ -5,6 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { subjectViewHref } from '../../subject/subject-href';
 import type { Subject, Related } from '../../subject/read-contract';
 import { realmSourceChoice } from '../catalogue/realm-source-choice';
+import { watchDestinations } from '../catalogue/watch-evidence';
 import { sourceFact } from '../catalogue/source-fields';
 import { SourceFactValue } from '../catalogue/source-fact-reading';
 import { referencePresentation } from '../catalogue/subject-bibliography';
@@ -63,7 +64,13 @@ function CurrentField({ reading, statement, label }: { reading: Reading; stateme
   const o = { locale: locale as never };
   const href = useSourceAddress(reading, statement);
   const property = statement.property.id;
-  const [fact] = sourceFact(statement, related, (id) => fieldLabel(reading, id), true);
+  const [fact] = sourceFact(
+    statement,
+    related,
+    (id) => fieldLabel(reading, id),
+    true,
+    watchDestinations(subject.statements['rezics:watchUrl']),
+  );
   if (!fact) return null;
   const choice = context?.population.kind === 'realm' && subject.statementSelections?.[statement.id];
   const status =

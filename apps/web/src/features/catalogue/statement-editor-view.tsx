@@ -31,6 +31,7 @@ import { firstStatementControl } from './statement-focus';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { FormActions } from '@rezics/ui/form-layout';
 import { SubjectEditHeading } from './subject-edit-layout';
+import { watchDestinations } from './watch-evidence';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
@@ -1968,6 +1969,7 @@ function StatementEditorLive({
       setBusy(false);
     }
   }
+  const watches = watchDestinations(current?.public.subject.statements['rezics:watchUrl']);
   const evidence = current?.source && (
     <section className="min-w-0 [overflow-wrap:anywhere]">
       <ContentItemFrame as="div" className="min-w-0 space-y-3 border-y border-border py-5 @3xl:border-t-0 @3xl:pt-0">
@@ -1984,7 +1986,7 @@ function StatementEditorLive({
         ) : image ? (
           <ArtworkStatementPreview statement={current.source} locale={locale} />
         ) : (
-          <PartValue part={current.source} read={current} locale={locale} />
+          <PartValue part={current.source} read={current} locale={locale} watches={watches} />
         )}
         {current.source.qualifiers.map((part, index) =>
           image && cropCaptionIncludes(current.source!, part.property.id) ? null : (
@@ -2001,7 +2003,7 @@ function StatementEditorLive({
                 :{' '}
               </span>
               <div className="min-w-0">
-                <PartValue part={part} read={current} locale={locale} />
+                <PartValue part={part} read={current} locale={locale} watches={watches} />
               </div>
             </div>
           ),
@@ -2010,7 +2012,7 @@ function StatementEditorLive({
           references={current.source.references}
           locale={locale}
           label={(id) => pageText(current.release.properties[id]?.labels, locale)}
-          value={(part) => <PartValue part={part} read={current} locale={locale} />}
+          value={(part) => <PartValue part={part} read={current} locale={locale} watches={watches} />}
         />
       </ContentItemFrame>
     </section>
