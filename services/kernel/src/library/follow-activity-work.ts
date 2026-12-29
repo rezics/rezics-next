@@ -4,8 +4,14 @@ import type { WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import { readMembershipWorkConfig } from './access-port.ts';
 import { readAccount } from './access-port.ts';
-import { createFeedActivityStore, feedRoute, type FeedActivityTarget } from '../content/feed-activity.ts';
-import { feedEventSource, FOLLOW_ACTIVITY_PAGE_RETRIES } from '../content/feed-work.ts';
+import { feedRoute, type FeedActivityTarget } from '../content/feed-activity-target.ts';
+import {
+  createFeedBackfillPage,
+  FEED_REFERENCE_CAP,
+  feedEventSource,
+  FOLLOW_ACTIVITY_PAGE_RETRIES,
+  type FeedBackfillInput,
+} from '../content/feed-delivery.ts';
 import { feedSnapshot } from '../content/feed-snapshot.ts';
 import { lookupEventType } from '../events/catalogue.ts';
 import {
@@ -18,12 +24,12 @@ import { readFollow } from './follow-store.ts';
 import { workStepDeadline } from './collection-command-work.ts';
 
 const workflowName = 'library.followActivityBackfill';
-type Input = { accountId: string; target: FeedActivityTarget; cursor?: string; examined: number; root: string };
+type Input = FeedBackfillInput & { root: string };
 
 /** One follow event schedules only its current edge; no follow/partition census or all-history job. */
 export function registerFollowActivityWork(context: WorkContext): void {
   const tokens = readMembershipWorkConfig(context.env).referenceKeys;
-  const activityStore = createFeedActivityStore({ ...context, tokens });
+  const backfillPage = createFeedBackfillPage({ ...context, tokens }, workStepDeadline);
   const enqueue = async (input: Input) => {
     const suffix = input.cursor ? createHash('sha256').update(input.cursor).digest('hex') : 'start';
     await context.client.enqueue(
@@ -47,7 +53,7 @@ export function registerFollowActivityWork(context: WorkContext): void {
   };
   const page = DBOS.registerStep(
     async (input: Input): Promise<Input | null> => {
-      if (input.examined >= 2000) return null;
+      if (input.examined >= FEED_REFERENCE_CAP) return null;
       const follow = await nativeFollow(input.accountId, input.target.id);
       if (!follow || follow.targetType !== input.target.type) return null;
       let target: FeedActivityTarget;
@@ -86,23 +92,9 @@ export function registerFollowActivityWork(context: WorkContext): void {
           ).rows[0]?.eligible === true,
       );
       if (!covered) throw new FollowCountUnavailableError();
-      // Inventory is indexed by the immutable native reason, not a substituted terminal. The
-      // destination above is only the current candidate inverse used to close the fanout race.
-      const inventory = await activityStore.pageTargetActivity(
-        input.target,
-        { limit: 128, ...(input.cursor ? { cursor: input.cursor } : {}) },
-        workStepDeadline(),
-      );
-      for (const activity of inventory.activities.slice(0, 2000 - input.examined)) {
-        // Terminal accounts are fenced again by the viewer-home delivery command. Current follow and
-        // identity are independently checked at disclosure; a delayed/retried positive is only a candidate.
-        await activityStore.applyFollowingActivity(
-          { accountId: input.accountId, reasonTarget: activity.target, activity },
-          workStepDeadline(),
-        );
-      }
-      const examined = input.examined + inventory.activities.length;
-      return inventory.next && examined < 2000 ? { ...input, cursor: inventory.next, examined } : null;
+      // The resolved destination only establishes coverage. Backfill follows the original reason.
+      const next = await backfillPage(input);
+      return next ? { ...input, ...next } : null;
     },
     { name: 'library.followActivityBackfillPage', ...FOLLOW_ACTIVITY_PAGE_RETRIES },
   );

@@ -251,7 +251,7 @@ function sources(locale: Locale, guest: boolean): ImportChoice[] {
     },
     {
       id: 'launcher',
-      name: 'REZICS Launcher',
+      name: 'REZICS Library',
       path: '/my/footprints',
       next: m.footprint_title({}, o) + ' → ' + m.footprint_import_launcher({}, o),
       format: 'JSONL',

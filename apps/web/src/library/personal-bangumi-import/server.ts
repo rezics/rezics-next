@@ -6,7 +6,7 @@ import type { SessionEnv } from '../../session/client';
 import { readSessionIdentity } from '../../session/state';
 import { readSubjectSlotSession } from '../subject-slot';
 import { readSubjectLabelAssignments, searchSubjectLabels } from '../subject-labels.ts';
-import { captureAnnotationCredential, originalAnnotationCredential } from '../rich-private-entry/credential';
+import { captureAnnotationCredential, originalAnnotationCredential } from '../entry-restore-credential';
 import {
   BANGUMI_APPLY,
   BANGUMI_ROW_BYTES,

@@ -56,7 +56,7 @@ async function writeSite(site: string, mode: StorybookBuildMode = 'screenshot-te
 test.each([
   'scripts/paraglide-filesystem.ts',
   'fixtures/literature/classics.json',
-  'apps/launcher/src/renderer/library/shelf/installed-games.stories.tsx',
+  'apps/library/src/renderer/library/shelf/installed-games.stories.tsx',
   'apps/vault/src/stories/sync.stories.tsx',
   'apps/vault/.storybook/main.ts',
   'apps/auth/.storybook/main.ts',
@@ -98,7 +98,7 @@ test.each([
     const changed = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
     expect(changed[0]).not.toBe(initial[0]);
     if (
-      input.startsWith('apps/launcher/') ||
+      input.startsWith('apps/library/') ||
       input.startsWith('apps/vault/') ||
       input.startsWith('apps/auth/') ||
       input.startsWith('apps/browser-') ||
@@ -337,7 +337,7 @@ test('publication keeps local debuggers private and rechecks oversized assets an
     truncateSync(asset, 25 * 1024 * 1024 + 1);
     expect(() => checkStorybookSite(output)).toThrow('large.js');
     rmSync(asset);
-    const shard = join(output, 'launcher/services/core/story-docs/sample.json');
+    const shard = join(output, 'library/services/core/story-docs/sample.json');
     const data = JSON.parse(readFileSync(shard, 'utf8'));
     data.components.sample.stories = { 'sample--other': {} };
     writeFileSync(shard, JSON.stringify(data));

@@ -10,7 +10,7 @@ enabled extensions contribute resource collections, select one in the provider l
    Yes Steve Model build for the selected loader and game version. Return to **Mod resources**
    and choose **Refresh**. The panel checks installed JAR metadata for `yes_steve_model` and shows
    the version and actual file name. A matching filename alone is insufficient.
-2. Choose **Choose model** and select an original `.ysm` file or model ZIP outside Launcher data.
+2. Choose **Choose model** and select an original `.ysm` file or model ZIP outside Library storage.
    Check the destination, size and checksum. In supported ZIPs the review also shows the title
    and authors from the descriptor. Only import a model you have permission to use.
 3. Choose **Import model** to copy the selected file intact. **Cancel** discards the review.
@@ -100,6 +100,6 @@ The [core tests](../../../packages/launcher-core/test/minecraft-models.test.ts) 
 service against local files, generated Fabric metadata, synthetic ZIPs and opaque fixture bytes.
 The [instance lifecycle tests](../../../packages/launcher-core/test/instance-lifecycle.test.ts) cover model
 duplication, mixed-case paths, aliases, both world choices and retained pack originals.
-The [desktop tests](../../../apps/launcher/src/plugins/minecraft/models.test.tsx) cover review, cancellation,
+The [desktop tests](../../../apps/library/src/plugins/minecraft/models.test.tsx) cover review, cancellation,
 filtering, read-only entries and token handling. These checks do not launch Minecraft, verify real
 encrypted models or establish compatibility with a live multiplayer server.

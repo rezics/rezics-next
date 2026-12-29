@@ -9,8 +9,7 @@ import { consumeFollowWork } from './follow-operation-bounds.ts';
 import { decodeCursor, encodeCursor } from '../content/feed-source-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
-import type { FeedActivityStore, FeedActivityTarget } from '../content/feed-activity.ts';
-import { feedPageLimit, feedRoute } from '../content/feed-activity.ts';
+import { feedPageLimit, feedRoute, type FeedActivityTarget } from '../content/feed-activity-target.ts';
 import { followSupportTargetLimit } from './contract/index.ts';
 import { feedSnapshot } from '../content/feed-snapshot.ts';
 import {
@@ -33,7 +32,6 @@ export function createFollowActivitySource(deps: {
   clock?: KernelClock;
   tokens: KeyRing;
   workClient: WorkClient;
-  activityStore: FeedActivityStore;
   semanticObservations?: LibrarySemanticObservationCapability;
 }) {
   const clock = deps.clock ?? systemClock;

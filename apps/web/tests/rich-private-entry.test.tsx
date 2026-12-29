@@ -372,8 +372,8 @@ test('commands: final Save uses captured operands and identity, duplicate guard,
     expect(sent!.headers.get('authorization')).toBe('Bearer captured');
     expect(sent!.headers.get('idempotency-key')).toBe(JSON.stringify(guard.incarnationId));
   }
-  const { captureAnnotationCredential, originalAnnotationCredential } =
-    await import('../src/library/rich-private-entry/credential');
+  const { captureAnnotationCredential, originalAnnotationCredential, originalEntryRestoreCredential } =
+    await import('../src/library/entry-restore-credential');
   const env = { WEBSITE_CLIENT_KEY: 'private-test-key' };
   const request = (session = 'original', origin = 'https://site.test') =>
     new Request(origin + '/entry', { headers: { cookie: '__Host-rezics_session=' + session } });
@@ -382,10 +382,12 @@ test('commands: final Save uses captured operands and identity, duplicate guard,
   const command = { ...identity, subjectId: entry.subjectId, credential };
   const rotated = { ...identity, csrfToken: 'new-csrf', authorization: 'Bearer rotated' };
   expect(await originalAnnotationCredential(request(), env, rotated, command)).toBe(identity.authorization);
+  await expect(originalEntryRestoreCredential(request(), env, credential)).rejects.toThrow();
   for (const [req, actor, input] of [
     [request('new-session'), rotated, command],
     [request('original', 'https://other.test'), rotated, command],
     [request(), { ...rotated, viewer: 'B' }, command],
+    [request(), rotated, { ...command, csrfToken: rotated.csrfToken }],
     [request(), rotated, { ...command, subjectId: 'different' }],
   ] as const)
     expect(await originalAnnotationCredential(req, env, actor, input)).toBeNull();

@@ -5,7 +5,7 @@ import type { Access } from '../../request/access.ts';
 import { problemSchema } from '../../http/problem.ts';
 import type { MountedRoute } from '../../http/request.ts';
 import type { createApp } from '../../http/route-metadata.ts';
-import { authorizeExposureGroup } from './admission.ts';
+import { authorizeExposureGroup, exposureClientScope } from './admission.ts';
 import { studioFeatureGates } from './catalogue.ts';
 import { visibleOperations } from './visibility.ts';
 
@@ -86,7 +86,7 @@ export function admittedGroupsRoutes(
           (action === 'account:read' || action === 'account:update');
         const scopedAccountOperation =
           actor.kind === 'account' &&
-          (requiredActions ?? [action]).every((scope) => actor.scopes.includes(scope)) &&
+          (requiredActions ?? [action]).every((scope) => exposureClientScope(actor, undefined, scope, operationId)) &&
           (scopedKnowledgeOperation ||
             exposure === 'gate:realm_discussion_classification' ||
             exposure === 'gate:realm_book_labels' ||

@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import { providerQueueFixture } from '../src/kernel/fake/provider-review-queue';
-import { readContextChoices, readContextChoice } from '../src/features/contexts/choice-native';
+import { readContextChoices, readContextChoice } from '../src/features/import-review/provider-context-native';
 
 const readerA = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';
 const readerB = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e11';

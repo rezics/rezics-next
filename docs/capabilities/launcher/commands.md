@@ -1,8 +1,8 @@
 # Launcher extension commands
 
-Use the [desktop host](../../../apps/launcher/host.md) from a shell or an agent.
-Each example command follows `rezics-launcher-host.exe --data-dir <profile>`. From the repository root,
-use `bun apps/launcher/scripts/host.ts --data-dir <profile>` instead. Profile operations can reach a running desktop.
+Use the [desktop host](../../../apps/library/host.md) from a shell or an agent.
+Each example command follows `rezics-library-host.exe --data-dir <profile>`. From the repository root,
+use `bun apps/library/scripts/host.ts --data-dir <profile>` instead. Profile operations can reach a running desktop.
 `--commands` lists local and transport commands. `extension-context` lists
 installed contributions. A JSON argument can be a file or `-` for standard input. Relative extension
 paths resolve beside the request file or from the caller's working folder for piped JSON.
@@ -159,7 +159,8 @@ an external agent without reviewing the content first.
 
 Use `--commands` to discover installed operations. These commands use the connected desktop's
 authenticated automation connection. The [player MCP server](agent-sdk.md#use-the-player-mcp-server)
-runs with `agent-mcp` and exposes only the tools below. Use `tools/list` for their schemas.
+runs with `agent-mcp` and exposes the tools below alongside the separately
+[reviewed Library resource tools](../../../apps/library/resources.md#offer-a-scope). Use `tools/list` for their schemas.
 The player offers one resource for up to ten minutes. Check `available` before proposing a plan or
 reading status. The offer is local to this account session and profile.
 

@@ -161,7 +161,8 @@ price a bundle with [Economy promotions](../capabilities/economy/README.md#promo
 [Private file sources](../../packages/distribution/PRIVATE.md) use a separate local account
 approval. [Game packs](../capabilities/launcher/game-packs.md) support reviewed installs from either source.
 
-The [desktop Launcher](../capabilities/launcher/README.md) manages local games, Minecraft instances, mods and saves offline.
+In [REZICS Library](applications/library.md), [Launcher](../capabilities/launcher/README.md) manages local games,
+Minecraft instances, mods and saves offline.
 Players can add support for another game, share the extension through GitHub and optionally link games to
 REZICS Subjects. [Building a game extension](../capabilities/launcher/extension-sdk.md) · [Cloud sync](../capabilities/launcher/cloud-sync.md)
 

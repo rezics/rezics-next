@@ -46,7 +46,7 @@ export function checkSaveLocation(folder: string, profile: string, game: LocalIn
     contains(folder, game.executable) ||
     contains(folder, game.workingDirectory)
   ) {
-    throw new Error('Choose a dedicated save folder separate from the game files and Launcher data.');
+    throw new Error('Choose a dedicated save folder separate from the game files and Library storage.');
   }
 }
 

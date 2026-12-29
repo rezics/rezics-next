@@ -42,7 +42,7 @@ jobs:
           const digest = createHash('sha256').update(bytes).digest('hex')
           writeFileSync(asset, bytes, { flag: 'wx' })
           const url = 'https://github.com/' + repo + '/releases/download/' + tag + '/' + asset
-          const notes = ['Install in REZICS Launcher', url, 'SHA-256 `' + digest + '`'].join('\n\n')
+          const notes = ['Install in REZICS Library', url, 'SHA-256 `' + digest + '`'].join('\n\n')
           execFileSync('gh', [
             'release', 'create', tag, asset, '--repo', repo, '--verify-tag', '--title', tag, '--notes', notes
           ], { stdio: 'inherit' })

@@ -66,6 +66,7 @@ import { economyTestFundingRoutes, type EconomyTestFundingPort } from '../econom
 import { giveawayRoutes, type GiveawayPort } from '../commerce/giveaways/routes.ts';
 import { assetShopRoutes } from '../commerce/asset-shop-routes.ts';
 import { workspaceRoutes } from '../library/workspace-routes.ts';
+import { libraryResourceRoutes } from '../library/resource-routes.ts';
 import type { WorkspacePort } from '../library/workspace.ts';
 import type { AssetShopPort } from '../commerce/asset-shop-contract.ts';
 import { economyPredictionRoutes } from '../economy/prediction-routes.ts';
@@ -1091,15 +1092,16 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     clock,
     routeKey: dependencies.routeKey,
   });
-  const applicationData = {
+  const privateAccountOperations = {
     pool: dependencies.pool,
     clock,
     tokens,
     access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
   };
-  applicationDataRoutes(app, applicationData);
-  atlasExplorationRoutes(app, applicationData);
-  accountSyncRoutes(app, applicationData);
+  libraryResourceRoutes(app, privateAccountOperations);
+  applicationDataRoutes(app, privateAccountOperations);
+  atlasExplorationRoutes(app, privateAccountOperations);
+  accountSyncRoutes(app, privateAccountOperations);
   footprintRoutes(app, {
     pool: dependencies.pool,
     clock,
@@ -1166,6 +1168,7 @@ type KernelComposition = ReturnType<typeof zoneRoutes> &
   ReturnType<typeof openingRoutes> &
   ReturnType<typeof pathRoutes> &
   ReturnType<typeof templateRoutes> &
+  ReturnType<typeof libraryResourceRoutes> &
   ReturnType<typeof applicationDataRoutes> &
   ReturnType<typeof atlasExplorationRoutes> &
   ReturnType<typeof accountSyncRoutes> &

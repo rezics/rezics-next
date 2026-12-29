@@ -1,6 +1,6 @@
 import { createInterface } from 'node:readline/promises';
 
-/** @param {import('@rezics/launcher/host').LauncherHost} host */
+/** @param {import('@rezics/library/host').LibraryHost} host */
 export default async function addSteamShortcut({ core }) {
   const {
     REZICS_INSTANCE_ID: instanceId,
@@ -20,7 +20,7 @@ export default async function addSteamShortcut({ core }) {
     );
     if (answer !== 'ADD') return;
     await core.steamShortcuts.apply(request, { revision: preview.revision, confirmWrite: true, steamStopped: true });
-    console.log('Shortcut saved. For Minecraft, keep a signed-in Launcher open when playing from Steam.');
+    console.log('Shortcut saved. For Minecraft, keep REZICS Library open and signed in when playing from Steam.');
   } finally {
     input.close();
   }

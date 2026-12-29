@@ -34,15 +34,15 @@ away the only copy. Keep them in the game until they make another choice.
 
 ## One visit, two kinds of state
 
-The [journal](../../../apps/launcher/src/plugins/visual-novel/journal.tsx) reads on
+The [journal](../../../apps/library/src/plugins/visual-novel/journal.tsx) reads on
 demand. One installation owns one bounded draft, the original saved revision, any
-reviewed input and the current journal operation. The [game page](../../../apps/launcher/src/renderer/main.tsx)
+reviewed input and the current journal operation. The [game page](../../../apps/library/src/renderer/main.tsx)
 is keyed by installation. A new title or another copy cannot inherit those values.
 Switching panels drops the editor, its revealed text and its private-note opt-ins.
 An extension can change the view without receiving the draft. Overview and Library
 still use only the saved index.
 
-The [departure choice](../../../apps/launcher/src/plugins/visual-novel/journal-departure.tsx)
+The [departure choice](../../../apps/library/src/plugins/visual-novel/journal-departure.tsx)
 uses the same safe initial focus and cancellation of pending departures as
 [Footprints](../../../apps/web/src/footprint/run-departure.tsx). Launcher has local
 view changes, workspace preferences and an archive command. Defer the move and its
@@ -65,7 +65,7 @@ the journal with the second check and notes hidden. After an explicit save,
 Library showed two of three routes only for this copy. Reopening and revealing
 the note showed the same three paragraphs.
 
-In the [interrupted journal example](../../../apps/launcher/src/plugins/visual-novel/workspace.stories.tsx),
+In the [interrupted journal example](../../../apps/library/src/plugins/visual-novel/workspace.stories.tsx),
 try saving a new note, then choosing Overview and Library while the write is
 pending. The first attempt failed and left the game open. The next explicit
 save sent the note with its original revision.

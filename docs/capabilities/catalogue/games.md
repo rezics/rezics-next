@@ -229,7 +229,7 @@ for the June and August Windows releases and a Switch cartridge.
 
 The [Web reader](../../../apps/web/src/features/catalogue/game-reader/README.md#packages-for-one-release)
 owns admission, cost and return. These sources describe other products. This reader uses REZICS
-statements only and never reads an installation or changes a Launcher profile.
+statements only and never reads an installation or changes a Library profile.
 
 ## Game and visual-novel works
 

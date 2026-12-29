@@ -4,7 +4,7 @@
 [Connected apps and security](../../../apps/auth/security.md#security)
 
 An account identifies the actor. A client identifies the application making a request. The website
-and importer use first-party standing consent within their registered ceilings. Each Launcher session
+and importer use first-party standing consent within their registered ceilings. Each REZICS Library session
 requires approval. Third-party clients require explicit, revocable consent. Every resource still needs
 its own [permission](access.md#effective-permission).
 
@@ -94,10 +94,10 @@ This selection grants no member, publishing or automation rights. It sends no Re
 reading history or account identity to the app. Removing a shortcut leaves individual connections
 unchanged. Each person controls their own sign-in and sharing.
 
-## Launcher device authorization
+## Library device authorization
 
-The desktop Launcher and headless CLI share the public first-party client `rezics-launcher`. A trusted operator
-registers the [Launcher ceiling](../../../packages/auth-contract/src/device.ts) and separately grants the human account
+REZICS Library and its headless CLI share the public first-party client `rezics-library`. A trusted operator
+registers the [Library device permissions](../../../packages/auth-contract/src/device.ts) and separately grants the human account
 `gate:device_authorization` directly on Global. The gate starts closed. Auth checks the gate at review, approval,
 redemption, renewal and API use. Normal API scopes, feature gates, grants and resource visibility still apply.
 
@@ -108,12 +108,16 @@ human browser session. Switching accounts or sessions requires another review. A
 sessions cannot approve. The verification URL contains no code.
 
 Each approval binds a new [DPoP key](https://www.rfc-editor.org/rfc/rfc9449.html) before Auth issues the code.
-Launcher proves possession for every poll, renewal, revocation and API call. An access or refresh token alone
+Library proves possession for every poll, renewal, revocation and API call. An access or refresh token alone
 cannot authorize a request. Remembering a device protects its private signing key alongside the refresh token.
 
 - The Library CLI requests only `library_entry:list` and `progress_session:list`. It holds its credential in memory for the
   command and cannot renew. Its session lasts at most five minutes.
-- [Settings sync](../../../apps/launcher/host.md#native-preference-sync) with `--device` uses a named approval
+- [Personal and team resources](../launcher/rezics-shelf.md#connect-a-device) have separate read and
+  edit permissions on a named device. A shelf approval alone cannot open private projects.
+  Looking up team memberships requires a separate `account:read` approval. You can enter a team ID
+  directly with just the appropriate resource permissions.
+- [Settings sync](../../../apps/library/host.md#native-preference-sync) with `--device` uses a named approval
   for that command and requests revocation on exit. Remove the session in Security if the process is interrupted.
 - A named approval creates a separate renewable session, even for the same account, installation or label. The
   application can renew for up to 90 days. After 30 days without renewal the person approves again. The session
@@ -156,7 +160,7 @@ and pending reductions keep their restrictions. Browser leases fence only browse
 preparation and command admission remain authoritative.
 
 [Sign-in and app acceptance](../../areas/accounts.capabilities.md#account-centre-and-developer-connections) ·
-[Launcher acceptance](../../areas/accounts.capabilities.md#launcher-device-authorization) ·
+[Library device acceptance](../../areas/accounts.capabilities.md#library-device-authorization) ·
 [Grant and scope evaluation](access.md#effective-permission)
 
 [importer-credentials]: ../../../services/importer/src/api/credentials.ts

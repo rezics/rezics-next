@@ -10,7 +10,8 @@ import {
   type PostEntry,
   type ThreadView,
 } from '../reads.ts';
-import { createFeedActivityStore, feedRoute, type ActivityRef, type FeedActivityTarget } from '../feed-activity.ts';
+import { createFeedActivityStore, type ActivityRef } from '../feed-activity.ts';
+import { feedRoute, type FeedActivityTarget } from '../feed-activity-target.ts';
 import { createConversationActivityBatch } from '../conversation-activity.ts';
 import {
   feedActivityLanesForThreads,
@@ -167,7 +168,7 @@ export function createNativeFeedPorts(
   capabilities: FeedProducerCapabilities,
 ): FeedApplicationPorts {
   const activities = createFeedActivityStore(deps);
-  const producers = capabilities.create(deps, activities);
+  const producers = capabilities.create(deps);
   const followingCurators = createFollowingCollectionCurators((ids, languages, deadline) =>
     producers.readAccounts({ kind: 'anonymous' }, ids, languages, deadline),
   );

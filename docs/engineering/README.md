@@ -71,7 +71,7 @@ Use [large-data acceptance](../areas/performance.md#large-data-acceptance) for c
 - **Clients.** [Main site](../../apps/web/README.md), [Desktop](../../apps/desktop/README.md),
   [Mobile](../../apps/mobile/README.md), [Browser and Connect](../capabilities/browser.md), [Scripts](../../apps/browser-scripts/README.md)
   and [Vault](../capabilities/vault.md).
-- **Games and packages.** [Launcher](../capabilities/launcher/README.md), [extension SDK](../capabilities/launcher/extension-sdk.md),
+- **Desktop resources, games and packages.** [REZICS Library](../../apps/library/README.md), [Launcher](../capabilities/launcher/README.md), [extension SDK](../capabilities/launcher/extension-sdk.md),
   [game packs](../capabilities/launcher/game-packs.md) and [package resolution](../../packages/distribution/README.md).
 - **Ownership and trading.** [Commerce](../capabilities/economy/commerce.md), [module boundaries](../capabilities/economy/commerce-modules.md),
   [asset library](../capabilities/library/asset-library.md), [inventory](../capabilities/economy/inventory.md), [shop](../capabilities/economy/asset-shop.md) and [economy](../capabilities/economy/README.md).

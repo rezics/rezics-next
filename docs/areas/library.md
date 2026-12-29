@@ -2,12 +2,29 @@
 
 ## Outcome
 
+People and teams can name a project or game once and open the same destination on a
+different device. Each person can link only the part they have. The shared resource
+keeps its identity when a local checkout moves or an installation is removed.
+
 A reader can finish one translation, lend a copy and add the same work twice to a reading list
 with different notes. They can clear **Finished** without losing the loan, other personal facts
 or either placement. They decide which individual records or selections to publish.
 
 [Product behavior](../capabilities/library/README.md) · [Acceptance by task](library.capabilities.md) ·
 [Release scope](../products/scope.md#public-systems)
+
+## Cross-device acceptance
+
+Follow [a portable resource](../architecture/library.md) from an offline folder to a private
+account and a separate team project. Reopen a Web component from a second device, bind only
+a subdirectory, then look up both projects using that folder. A second worktree after a
+full page can change an apparently unique match. Preserve the task selection. Replace the
+original at the same path with an identical clone. No stale action may open the replacement.
+
+Check a concurrent edit, removal, membership withdrawal and account switch during selection.
+No stale device handle can disclose a team record. A local project stays usable. Follow a
+public game link without an installation and distinguish two worlds with the same mod pack.
+Repeat through the authorized agent caller. [Launcher](launcher.md) owns execution checks.
 
 ## Done when
 
@@ -61,6 +78,9 @@ separate from the current Library acceptance criteria.
 
 ## Ownership
 
+- The desktop team owns the [portable contract](../../packages/library-contract/README.md),
+  [device resolution](../../packages/library-core/README.md), [host](../../apps/library/README.md)
+  and [Launcher](launcher.md) execution. A local binding never changes an online definition.
 - Commerce owns [native Library](../../services/kernel/src/library/README.md) and
   [Library pages](../../apps/web/src/library/README.md), including diagnosis and receipt of
   [pin mutations](../capabilities/library/pins.md). Accounts aligns website scopes. Pin and Collection-list

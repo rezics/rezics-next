@@ -9,12 +9,12 @@ and requires separate install confirmation. Discovery and installation work with
 In **Game support**, each collection lists optional examples that declare its game target. Opening
 support from a game puts its collections first. Try **Minecraft field kit** for a local Mods layout
 or **Visual novel checkpoints** for a read-only Saves view. Review the selected package and its permissions,
-then confirm installation for this Launcher profile. Use **Check game support** to open the game panel
+then confirm installation for this Library profile. Use **Check game support** to open the game panel
 and select a layout for that instance. Built-in support stays available independently.
 
 An installed ID leads to its actual local record, even if a different source supplied it. **Manage**
 opens the existing controls for disabled, paused or blocked extensions too. **Enable** and **Disable**
-apply to all compatible game installations in this Launcher profile. Each installation keeps its own
+apply to all compatible game installations in this Library profile. Each installation keeps its own
 view choices. Disabling a provider shows the default view wherever its layout was selected. Enabling
 it again restores those choices once the provider is active. To clear just the current panel's choice,
 use **Restore default**. Removing a package removes its settings and contributions while keeping game files and saves.
@@ -194,7 +194,7 @@ returns a report ID. Changing accounts discards an open draft. No report is queu
 For deterministic checks from the repository root, run
 
 ```sh
-bun test ./apps/launcher/src/main/extension-catalogue.test.ts ./packages/launcher-core/test/marketplace.test.ts ./apps/launcher/src/main/marketplace.test.ts ./apps/launcher/src/renderer/marketplace.test.tsx ./apps/launcher/src/renderer/marketplace-dependencies.test.tsx ./apps/launcher/src/renderer/workbench.test.tsx
+bun test ./apps/library/src/main/extension-catalogue.test.ts ./packages/launcher-core/test/marketplace.test.ts ./apps/library/src/main/marketplace.test.ts ./apps/library/src/renderer/marketplace.test.tsx ./apps/library/src/renderer/marketplace-dependencies.test.tsx ./apps/library/src/renderer/workbench.test.tsx
 ```
 
 The tests use synthetic registry and GitHub responses and a disposable profile. They do not require a live listing.

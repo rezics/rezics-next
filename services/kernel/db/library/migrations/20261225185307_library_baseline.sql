@@ -6141,6 +6141,42 @@ CREATE TABLE library.reported_year_subject (
     CONSTRAINT reported_year_subject_pkey PRIMARY KEY (route, account_id, year, bucket, subject_id)
 );
 
+CREATE TABLE library.resource_head (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    CHECK (route = get_byte(uuid_send(account_id), 10) * 256 + get_byte(uuid_send(account_id), 11)),
+    PRIMARY KEY (route, account_id)
+);
+
+-- A portable UUID is independent of its owner's home. A retired UUID never becomes live again.
+CREATE TABLE library.resource (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    resource_id uuid NOT NULL,
+    revision bigint NOT NULL CHECK (revision BETWEEN 1 AND 9007199254740991),
+    draft jsonb CHECK (jsonb_typeof(draft) = 'object'),
+    FOREIGN KEY (route, account_id) REFERENCES library.resource_head (route, account_id),
+    PRIMARY KEY (route, account_id, resource_id)
+);
+
+CREATE INDEX resource_live ON library.resource (route, account_id, resource_id) WHERE draft IS NOT NULL;
+CREATE INDEX resource_live_kind ON library.resource (route, account_id, (draft ->> 'kind'), resource_id) WHERE draft IS NOT NULL;
+
+-- The key records every target ever allocated. Only current components keep a repository reference.
+CREATE TABLE library.resource_target (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    resource_id uuid NOT NULL,
+    target_id uuid NOT NULL,
+    repository_id uuid,
+    PRIMARY KEY (route, account_id, resource_id, target_id),
+    FOREIGN KEY (route, account_id, resource_id) REFERENCES library.resource (route, account_id, resource_id),
+    FOREIGN KEY (route, account_id, repository_id) REFERENCES library.resource (route, account_id, resource_id)
+);
+
+CREATE INDEX resource_target_repository ON library.resource_target (route, account_id, repository_id, resource_id) WHERE repository_id IS NOT NULL;
+
 CREATE TABLE library.shelf_count (
     route integer NOT NULL,
     account_id uuid NOT NULL,

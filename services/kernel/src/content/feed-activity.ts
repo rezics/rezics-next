@@ -3,12 +3,12 @@ import { readAccount } from './access-port.ts';
 import type { KernelClock } from '../clock.ts';
 import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { partitionOf } from '../route/route.ts';
+import { feedPageLimit, feedRoute, type FeedActivityTarget } from './feed-activity-target.ts';
 import { decodeCursor, encodeCursor } from './feed-source-cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { feedSnapshot } from './feed-snapshot.ts';
 
-export type FeedActivityTarget = Readonly<{ type: 'subject' | 'collection' | 'realm' | 'realm_category'; id: string }>;
 export type FeedActivityObject =
   | Readonly<{ owner: 'content'; kind: 'thread' | 'post'; route: number; id: string; threadId: string }>
   | Readonly<{ owner: 'semantic'; kind: string; route: number; id: string; realmId: string; publicationId: string }>
@@ -23,16 +23,7 @@ export type ActivityRef = Readonly<{
 export type ActivityPage = Readonly<{ activities: readonly ActivityRef[]; next: string | null }>;
 export type ActivityPageQuery = Readonly<{ cursor?: string; limit?: number }>;
 export const FEED_RETENTION_MS = 30 * 24 * 60 * 60_000;
-export const FEED_REFERENCE_CAP = 2000;
-export function feedRoute(id: string): number {
-  const route = routeOf(id);
-  if (route === null) throw new TypeError('Invalid feed locator');
-  return route;
-}
-export function feedPageLimit(limit = 128): number {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 128) throw new RangeError('Feed page limit must be 1..128');
-  return limit;
-}
+
 export function validateActivity(activity: ActivityRef): void {
   const { source, object, target } = activity;
   if (
@@ -213,7 +204,6 @@ export function createFeedActivityStore(deps: { pool: Pool; clock: KernelClock; 
     },
   };
 }
-export type FeedActivityStore = ReturnType<typeof createFeedActivityStore>;
 
 /** Repeated by the existing account erasure phase; never acknowledges foreign or Library stores. */
 export async function eraseFeedInboxPage(pool: Pool, accountId: string, deadline: number): Promise<number> {

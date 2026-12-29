@@ -3,7 +3,7 @@ import { isPlatformClosedError } from '../../session/reading-policy';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../../session/request';
 import { mapSourceAdmissionPort, type SourceAdmissionCustody } from '../rich-private-entry/admission';
-import { captureAnnotationCredential, originalAnnotationCredential } from '../rich-private-entry/credential';
+import { captureAnnotationCredential, originalAnnotationCredential } from '../entry-restore-credential';
 import { admitPrivateSourceObservation } from '../rich-private-entry/native';
 import { libraryFullQuery } from '../read-query';
 import { readSubjectLabelAssignments } from '../subject-labels.ts';

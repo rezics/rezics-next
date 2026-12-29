@@ -5,7 +5,7 @@ The headless command can list worlds and backups, create a checkpoint, and previ
 restore through the host that owns the profile. It can also pin or delete snapshots and export or import
 portable bundles. It uses the same version, destination and game-closed checks as desktop. A successful
 change refreshes Save history for the affected instance in an open desktop window.
-[Backup commands](../../../apps/launcher/backups.md)
+[Backup commands](../../../apps/library/backups.md)
 
 With the game closed, players can preview a Minecraft Java world folder or ZIP and import it under an available
 folder name. When the source name is taken, the preview suggests the next available suffix, including when
@@ -38,7 +38,7 @@ source, inspected revision, destination release and requested folder name. The a
 reviewed source and release without reopening the preview and publishes the world under an available name.
 Imports refresh the world list when the desktop owns the profile. The export command writes the same
 portable ZIP as desktop.
-[Minecraft world commands](../../../apps/launcher/minecraft.md#import-and-move-worlds)
+[Minecraft world commands](../../../apps/library/minecraft.md#import-and-move-worlds)
 
 Game exit schedules an instance backup even when the process reports a failed exit.
 [Child tracking](local-game.md#when-another-program-starts-the-game) waits for the launch tree to
@@ -88,7 +88,7 @@ before confirming another restore. Cancel leaves the saves unchanged.
 A successful `restoreSnapshot` returns `recoverySnapshotId` for the copy it created, or `null` if it
 replaced no save folders. The receipt offers the preview only when the same installation's history
 contains that ID. If the copy is unavailable, another backup with the same name or time cannot take its place.
-The [terminal host](../../../apps/launcher/backups.md#review-an-installation) accepts the saved
+The [terminal host](../../../apps/library/backups.md#review-an-installation) accepts the saved
 `restore-backup` receipt in `preview-replaced-backup` for the same check.
 
 ## Recognize visual novel backups
@@ -97,7 +97,7 @@ The [terminal host](../../../apps/launcher/backups.md#review-an-installation) ac
 **Preview restore** before replacing shared files. A renamed, changed or deleted preset keeps its earlier
 labels in the backup. Restore replaces the selected save folders and keeps your current launch selection.
 To play with a different patch, review **Launch presets** before starting the game.
-For repeated checks, [`backup-setups`](../../../apps/launcher/backups.md#review-an-installation)
+For repeated checks, [`backup-setups`](../../../apps/library/backups.md#review-an-installation)
 compares the historical sessions with the currently selected preset by ID and labels.
 
 These labels describe the session ending at backup time. They cannot prove which program created a
@@ -266,14 +266,14 @@ hashes, and applicable world name, game and loader versions. Launcher omits mach
 pins and mod lists. Save file contents travel verbatim and can contain data written by the game.
 The private file index uses the SHA-256 of the normalized world name within that profile.
 
-[Desktop transfer](../../../apps/launcher/src/main/save-transfer.ts) checks each outgoing chunk against
+[Desktop transfer](../../../apps/library/src/main/save-transfer.ts) checks each outgoing chunk against
 the reviewed bytes. The client verifies incoming chunks. An account- and service-specific cache keeps
 partial downloads across restarts. A torn chunk is retried. A failed whole-file SHA-256 discards the
 partial copy. Only a verified file reaches a fresh staging folder, where the decoder rejects unsafe
 names, conflicting entries and mismatched profiles or worlds. Native import verifies the save roots
 again before publishing the backup. The cache drops successful downloads and retired copies.
 
-[Desktop fixtures](../../../apps/launcher/src/main/saves-cloud.test.ts) exercise interruption, rebinding,
-divergence, deletion and restoring on a second installation. [Desktop interaction fixtures](../../../apps/launcher/src/renderer/saves-cloud.test.tsx)
+[Desktop fixtures](../../../apps/library/src/main/saves-cloud.test.ts) exercise interruption, rebinding,
+divergence, deletion and restoring on a second installation. [Desktop interaction fixtures](../../../apps/library/src/renderer/saves-cloud.test.tsx)
 cover local file confirmation and the separate restore decision. [Archive fixtures](../../../packages/launcher-core/test/cloud-save.test.ts) cover
 missing worlds, sibling isolation, invalid paths, game family mismatches and damaged payloads.

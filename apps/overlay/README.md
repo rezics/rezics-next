@@ -100,11 +100,11 @@ bun run --cwd apps/overlay check
 ```
 
 The native Windows output is `apps/overlay/target/release/rezics-overlay.exe`. The build stages the x64
-`WebView2Loader.dll` beside the executable from the selected Cargo build. Launcher packaging includes the DLL
+`WebView2Loader.dll` beside the executable from the selected Cargo build. Library packaging includes the DLL
 when the executable imports it. Protocol and visibility tests run on the ordinary Rust host.
 
 On a machine with the Rust GNU Windows target and linker, build the Windows distributable files together.
-Use the resulting `target/x86_64-pc-windows-gnu/release/rezics-overlay.exe` as the Launcher packaging override.
+Use the resulting `target/x86_64-pc-windows-gnu/release/rezics-overlay.exe` as the Library packaging override.
 
 ```sh
 bun run --cwd apps/overlay build --target x86_64-pc-windows-gnu
@@ -139,12 +139,12 @@ placement, DPI and focus. It records `mixed-dpi-bounds` when the game crosses be
 Further checks cover a stale timestamp
 for the controlled PID, a session update with eight large panels, and game and pipe closure. Each run writes artifact digests,
 passed observations and process diagnostics under
-`.temp/windows-qualification`. Run the [packaged Launcher fixture](../launcher/README.md#windows-release-qualification)
+`.temp/windows-qualification`. Run the [packaged Library fixture](../library/README.md#windows-release-qualification)
 against the sidecar shipped beside its application archive as well.
 The packaged fixture stops the WebView2 browser for its isolated Overlay profile while the panel is open.
 It checks that the original game gets focus back and that the Launcher opens a replacement Overlay for
 the same running game.
-The same command's [Evidence mode](../launcher/README.md#windows-release-qualification) checks that both
+The same command's [Evidence mode](../library/README.md#windows-release-qualification) checks that both
 fixture reports and the licensed Minecraft record match that candidate's packaged files.
 
 Start a local test window with a visible client area, note the process ID of the window itself and run
@@ -168,7 +168,7 @@ The host registers the selected shortcut before starting WebView2. It reports a 
 Launcher pipe and exits. To check recovery on Windows, reserve Ctrl+Shift+Space in another app, then launch
 the fixture game through Launcher. Select Ctrl+Shift+F9 from the active game panel while the original shortcut
 is still reserved. Check that the selected shortcut opens Overlay over the same game process. Release the
-original shortcut and select it again to test switching back. Restart Launcher and check that the preference
+original shortcut and select it again to test switching back. Restart REZICS Library and check that the preference
 is retained for the next game session.
 
 If the WebView2 builder reports a runtime startup error, the host sends `webview2-unavailable` before exiting.

@@ -9,10 +9,14 @@ For instructions, start with [your Library](../../products/personal/library.md),
 or [Collections](../../products/personal/collections.md). For a change to the model, start with the
 decision below.
 
+[Portable resources and device bindings](../../architecture/library.md) connect the desktop
+application with personal records and team projects. [Product guide](../../products/applications/library.md)
+
 ## Find a Library contract
 
 | Decision | Owner and related contracts |
 | --- | --- |
+| How can people open the same project or game from different machines? | [Portable resources](../../products/applications/library.md), [local links](../../../apps/library/src/renderer/resources/README.md), [Web](../../../apps/web/src/library/README.md#resources) and [agent operations](../../../apps/library/resources.md) |
 | How do I compare translations, keep a plan or reorder my reading queue? | [Books by work and Read next](reading-shelf.md) |
 | What survives a change of state, edition identity or profile? | [Personal records and progress](records.md), [profile meaning](profile-consumers.md), [state history and recovery](entry-state-history.md) |
 | How can I record or share my experience of a book? | [Reader reports and verified author declarations](reading-signals.md) |

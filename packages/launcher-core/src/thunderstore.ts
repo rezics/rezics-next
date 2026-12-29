@@ -236,7 +236,7 @@ async function plan(root: string, queue: ManualModAcquisition, request: Thunders
   };
   const revision = revisionOf('thunderstore-v1', target.identities, detail);
   const review = { ...detail, revision };
-  // Do not include personal archive paths or the Launcher data directory in the saved receipt.
+  // Do not include personal archive paths or the Library data directory in the saved receipt.
   const lock = { ...summary, revision, packages: records.map(({ file: _file, ...pkg }) => pkg) };
   return { target, input, review, lock, output, portable: portable.archive };
 }
@@ -286,7 +286,7 @@ export class ThunderstoreProfiles {
   async export(key: ProfileKey, expected: string, destination: string, operation?: ProfileOperation) {
     const signal = operation?.signal;
     if (destination !== resolve(destination) || !/\.r2z$/iu.test(destination) || pathOverlaps(this.root, destination))
-      throw new Error('Choose a new .r2z file outside Launcher data.');
+      throw new Error('Choose a new .r2z file outside Library storage.');
     const parent = dirname(destination);
     const folder = await directoryId(parent);
     const { directory, portable } = await this.read(key, signal);

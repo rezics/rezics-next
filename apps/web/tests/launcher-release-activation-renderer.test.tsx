@@ -8,7 +8,7 @@ import type {
   LauncherReleaseActivation,
   OpenSourceReleaseReview,
 } from '../../../packages/launcher-contract/src/index';
-import type { ReleaseActivation } from '../../launcher/src/renderer/release-activation';
+import type { ReleaseActivation } from '../../library/src/renderer/release-activation';
 
 const activation: LauncherReleaseActivation = {
   subjectId: '55eb3baf-52a2-4640-941f-ba89103940e4',
@@ -105,7 +105,7 @@ test('reviews a cold activation, preserves warm state and reopens the confirmed 
 
   const text = () => window.document.body.textContent;
   try {
-    const { ReleaseActivation } = await import('../../launcher/src/renderer/release-activation');
+    const { ReleaseActivation } = await import('../../library/src/renderer/release-activation');
     await act(async () => {
       root.render(
         <StrictMode>

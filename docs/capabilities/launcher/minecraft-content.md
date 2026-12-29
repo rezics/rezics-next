@@ -27,7 +27,7 @@ finish before changing files. This panel works offline and manages ZIPs for the 
 2. Choose **Releases** on a project. Select **Review** beside a release, checking its channel,
    runtime tags, date and file size. Results use the selected Minecraft version. A release tagged
    for a shader runtime still needs that runtime and compatible graphics hardware.
-3. Review the exact release publisher and ID, project, destination relative to Launcher data, size,
+3. Review the exact release publisher and ID, project, destination relative to Library storage, size,
    SHA-512 digest and declared dependencies. The project author shown in search and the person who
    published a specific release can differ. Required, optional, embedded and incompatible entries
    use the identifiers supplied by Modrinth. Check your setup before proceeding. Launcher does
@@ -72,7 +72,7 @@ are valid, trustworthy or compatible with the selected game. Compatibility still
 - The manager examines only the top level of the game directory and the selected pack folder, up to 2,048
   entries in each and 512 ZIPs including disabled files. Refresh reads file information without decoding
   every archive. Loose folders are outside the ZIP controls.
-- The [native picker](../../../apps/launcher/src/main/plugins/minecraft-content.ts) keeps the source path in the
+- The [native picker](../../../apps/library/src/main/plugins/minecraft-content.ts) keeps the source path in the
   main process. Import consumes a single review token. Selecting another file or leaving the tab releases
   the earlier review. Changes to the instance, reviewed source or relevant modpack reservations can require
   a new review.
@@ -83,7 +83,7 @@ are valid, trustworthy or compatible with the selected game. Compatibility still
   If another application changes a file during an operation, stop that application and refresh before retrying.
 
 The [filesystem checks](../../../packages/launcher-core/test/minecraft-content.test.ts) use real archives and
-a temporary Launcher profile. The [desktop checks](../../../apps/launcher/src/plugins/minecraft/content.test.tsx)
+a temporary Library profile. The [desktop checks](../../../apps/library/src/plugins/minecraft/content.test.tsx)
 exercise the panel, review lifecycle and picker boundary with fixture calls. Catalog tests use
 synthetic Modrinth responses and generated ZIPs. They cover both pack types, publisher and digest
 changes, unexpected redirects, cancellation and destination conflicts. They do not certify a live

@@ -1,9 +1,27 @@
-# Application library and workspaces
+# Desktop Library and workspaces
 
-Open the workspace selector beside the Launcher mark. On a new device, **Games** opens first. **Work**
-starts with installed desktop tools. **All** always includes every active game installation and tool
-shortcut. The names, icons and colours can change. Look for the full library in **Manage workspaces**
-if All has been renamed.
+On a new device, [REZICS Library](../../products/applications/library.md) opens **Resources** in **All**.
+Choose **Offline mode** to start with local folders and games. **Library → Games** shows games on this
+device and, when connected, games in your account. **Launcher** opens the current workspace's installations
+and desktop tools. Use the workspace selector beside the mark to go directly to **Games** or **Work**.
+**All** keeps every active installation and tool shortcut available even after you customize the presets.
+
+## Keep a project nearby
+
+In **Resources**, select a project and choose **Workspaces** in its menu. Select **Work**, pin the
+project and save. Switch to Work and open the project in the sidebar. The shortcut follows the project's
+current name. Choosing your checkout is a separate step on each device. Adding a resource to a workspace
+leaves its definition, team access and other members' folders alone.
+
+The sidebar lists individual memberships, pins first, with six resources per page. All shows pinned
+resources there. Use **Library → Resources** to browse the full authorized source from any workspace.
+The device remembers local shortcuts. Personal and team shortcuts appear only for the connected account
+that added them. The sidebar reads each visible name again. If a resource is unavailable, reopen it to
+check access or remove the shortcut through **Workspaces**.
+
+Choosing a linked game or tool opens its exact installation or shortcut for inspection. A linked
+Minecraft world opens **Saves** with that world selected. **Back to Library** returns to the selected
+resource. Changing accounts or switching offline clears the selection.
 
 ## Organize an application
 
@@ -20,7 +38,7 @@ The view shows the games in scope. Collection edits still affect the shared coll
 A game keeps its provider, version, mods, journal and saves wherever you open it. A tool keeps its
 [reviewed shortcut](creative-tools.md), even in Games. **Open** starts the selected tool without a game
 session or playtime. Changing workspaces leaves running processes, tasks and account permissions alone.
-A workspace organizes a device's library. Anyone with access to the same Launcher profile can find the
+A workspace organizes a device's library. Anyone with access to the same Library profile can find the
 other applications using All or the [command palette](command-palette.md).
 
 ## Customize a workspace
@@ -31,13 +49,14 @@ the rule. Change individual exceptions in the item's **Workspaces** dialog. Game
 presets. All always stays available, including when a rule or filter would hide every application.
 
 Choose **Manage workspaces** in the selector or Settings to change names, order, visibility, startup or
-appearance. A workspace can inherit the Launcher theme or use the operating system, light or dark mode.
+appearance. A workspace can inherit the Library theme or use the operating system, light or dark mode.
 Choose an accent, icon and grid or list layout. You can hide the Extensions tab and keep using extension
 commands. Work hides it initially. Game workspaces retain game filters and collections when you add tools.
 Mixed workspaces show tools and games side by side when space permits. On narrower windows use the section
 buttons to jump between them.
 
-**Ctrl+F** searches the current sidebar. Use **Ctrl+Shift+P** to switch workspaces or find an application
+**Ctrl+F** searches Resources, the Games shelf or the Launcher sidebar according to the current view.
+Use **Ctrl+Shift+P** to switch workspaces or find an application
 elsewhere. Opening a search result lets you inspect it before starting it. The workspace stays selected.
 The sidebar in All uses device activity. Other mixed and tool workspaces remember up to six recent local
 launches in that workspace. Pins take precedence. Turning off the recent list clears these workspace
@@ -45,14 +64,15 @@ shortcuts. Game workspaces use the game history controls instead.
 
 ## Device preferences
 
-By default Launcher reopens the last workspace. Choose **Open at startup** to fix a destination.
+By default Library reopens the last workspace and its last view among Resources, the Games shelf and
+Launcher. Select a workspace in **Open at startup** to open it in Launcher on each restart.
 Hiding or deleting the active or startup workspace sends that choice back to the full library. Deletion
 forgets the workspace and its pins. It leaves applications, game collections and files intact.
 **Remove shortcut** on a tool forgets the shortcut everywhere. **Locate** retains its identity and memberships.
 Archiving a game hides it until restoration.
 
-The desktop saves workspace preferences on this device. Game and tool IDs occupy separate namespaces.
+The desktop saves workspace preferences on this device. Resource, game and tool IDs occupy separate namespaces.
 The workspace store contains references and preferences. Launch commands, executable paths and credentials
 stay with their owners. Editing a workspace grants no host or network permissions. Search, selection
-and scroll position are transient. If preference storage fails, Launcher warns you and keeps changes
+and scroll position clear on restart. If preference storage fails, Library warns you and keeps changes
 in memory until it closes.

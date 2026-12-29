@@ -1,9 +1,9 @@
 $MinecraftClientFilename = 'minecraft-client-id.txt'
 
-function Get-LauncherArtifacts([string] $Executable) {
+function Get-LibraryArtifacts([string] $Executable) {
     $Resources = Join-Path (Split-Path -Parent $Executable) 'resources'
     $Artifacts = [ordered]@{
-        launcher = (Get-FileHash -LiteralPath $Executable).Hash
+        library = (Get-FileHash -LiteralPath $Executable).Hash
         archive = (Get-FileHash -LiteralPath (Join-Path $Resources 'app.asar')).Hash
         overlay = (Get-FileHash -LiteralPath (Join-Path $Resources 'rezics-overlay.exe')).Hash
     }
@@ -15,9 +15,9 @@ function Get-LauncherArtifacts([string] $Executable) {
     if (Test-Path -LiteralPath $Client -PathType Leaf) {
         $Artifacts['minecraftClient'] = (Get-FileHash -LiteralPath $Client).Hash
     }
-    $HostCommand = Join-Path (Split-Path -Parent $Executable) 'rezics-launcher-host.exe'
+    $HostCommand = Join-Path (Split-Path -Parent $Executable) 'rezics-library-host.exe'
     if (Test-Path -LiteralPath $HostCommand -PathType Leaf) {
-        $Artifacts['launcherHost'] = (Get-FileHash -LiteralPath $HostCommand).Hash
+        $Artifacts['libraryHost'] = (Get-FileHash -LiteralPath $HostCommand).Hash
     }
     return $Artifacts
 }
@@ -44,7 +44,7 @@ $NativeEvidenceChecks = @{
         'interactive-foreground-loss', 'mirrored-game-bounds',
         'stale-session', 'large-panel-snapshot', 'game-and-pipe-close'
     )
-    Launcher = @(
+    Library = @(
         'packaged-window', 'packaged-session', 'shortcut-recovery', 'webview2-process-recovery',
         'packaged-host', 'diagnostics-and-backup', 'restore'
     )
@@ -67,8 +67,8 @@ function Test-EvidenceChecks($Recorded, [string[]] $Required) {
 }
 
 function Get-NativeFixtureEvidence($Reports, [string] $FixtureMode, $Candidate, [bool] $Unreadable) {
-    if ($FixtureMode -eq 'Launcher' -and -not $Candidate.Contains('launcherHost')) {
-        return @{ status = 'missing'; reason = 'The candidate lacks the packaged Launcher host executable.' }
+    if ($FixtureMode -eq 'Library' -and -not $Candidate.Contains('libraryHost')) {
+        return @{ status = 'missing'; reason = 'The candidate lacks the packaged Library host executable.' }
     }
     $Keys = if ($FixtureMode -eq 'Overlay') {
         @('overlay') + @($Candidate.Keys | Where-Object { $_ -eq 'webview2Loader' })
@@ -155,7 +155,7 @@ function Get-LicensedLaneEvidence($Report, [string] $Lane, [string] $Version, $C
 
 function Get-WindowsQualification([string] $Executable, [string] $EvidenceDirectory) {
     $Executable = (Resolve-Path -LiteralPath $Executable).Path
-    $Candidate = Get-LauncherArtifacts $Executable
+    $Candidate = Get-LibraryArtifacts $Executable
     $Client = Join-Path (Split-Path -Parent $Executable) "resources/$MinecraftClientFilename"
     $ClientConfigured = $false
     if ($Candidate.Contains('minecraftClient')) {
@@ -182,7 +182,7 @@ function Get-WindowsQualification([string] $Executable, [string] $EvidenceDirect
     $LicensedReport = if ($HasLicensedReport) { Read-EvidenceReport $LicensedPath }
     $Fixtures = [ordered]@{
         overlay = Get-NativeFixtureEvidence $FixtureReports 'Overlay' $Candidate $Unreadable
-        launcher = Get-NativeFixtureEvidence $FixtureReports 'Launcher' $Candidate $Unreadable
+        library = Get-NativeFixtureEvidence $FixtureReports 'Library' $Candidate $Unreadable
     }
     $Lanes = [ordered]@{
         vanilla = Get-LicensedLaneEvidence $LicensedReport 'vanilla' '' $Candidate $HasLicensedReport $ClientConfigured

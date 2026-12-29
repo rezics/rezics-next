@@ -9,6 +9,8 @@ Follow [bounded operations](scale.md#bounded-operations) across the whole call,
 including work deferred to a producer. Use the [growth scenarios](scale.md#first-release-growth)
 to compare a new service boundary with the existing local operation.
 
+[Cross-device Library](library.md) separates portable resources, local bindings and execution.
+
 ## Changing a boundary
 
 1. Register a production directory or a single entry point in `sourceRoots`. The

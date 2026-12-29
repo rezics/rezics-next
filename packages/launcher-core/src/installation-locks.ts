@@ -13,7 +13,7 @@ import { steamBuild, steamLocation } from './steam-installation.ts';
 import { checkLocalDirectory, fileInfo, isMissing, storagePath, writeJson } from './storage.ts';
 
 const busy =
-  'Close the other Launcher session using this installation, save folder or compatibility prefix. After an interruption, recover it in the original Launcher profile.';
+  'Close the other Launcher session using this installation, save folder or compatibility prefix. After an interruption, recover it in the original Library profile.';
 const changed = 'The installation changed. Check its location and review the game again.';
 const invalid = 'Check access to the Launcher installation reservations in your home directory.';
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');

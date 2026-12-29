@@ -59,7 +59,7 @@ function selection(target: ModelTarget, tree: Tree, input: Input) {
       input.split(/[\\/]/u).some((part) => forbidden.test(part) || /^yes_steve_model$/iu.test(part)) ||
       (process.platform === 'win32' && !/^[a-z]:\\/iu.test(input))
     ) {
-      throw new Error('Choose an original local file outside Launcher data and protected model folders.');
+      throw new Error('Choose an original local file outside Library storage and protected model folders.');
     }
     const name = basename(input).replace(/\.(zip|ysm)$/iu, (ext) => ext.toLowerCase());
     const format = formatOf(name, target.provider);

@@ -39,7 +39,7 @@ never starts ordinary play. Finish [BepInEx recovery](thunderstore.md#files-and-
   can adjust mixer controls. Network access also requires Landlock socket isolation. Close the
   game normally to end its sandbox.
 
-Protected play has no Overlay or force stop. Closing Launcher to the tray leaves the session active.
+Protected play has no Overlay or force stop. Closing REZICS Library to the tray leaves the session active.
 A scheduled quit waits for it. Windows client exit alone never ends the session. If Launcher restarts
 unexpectedly, check the sandbox and all game processes before clearing the interrupted session.
 After an interruption or a reported sandbox error, inspect saves and back up manually. **Retry finish**
@@ -47,7 +47,7 @@ retries cleanup if the local session record could not be removed.
 
 ## Boundaries and recovery
 
-Launcher checks the stored instance and a single dedicated folder against home, Launcher data and
+Launcher checks the stored instance and a single dedicated folder against home, Library storage and
 other registrations, including archived ones. It rejects device and filesystem roots, system locations,
 links and hard-linked files, mounted subtrees, special files, hidden entries and recognized credential
 names. These checks cannot detect secrets in arbitrary files or prove what a native binary does.
@@ -68,7 +68,7 @@ automation and extensions gain no protected operation or new path grant.
 Under the existing session, installation and save locks, the host checks the approved settings and
 tree again, creates missing saves and calls the platform adapter. It checks the tree after preparation
 before starting the approved system program with a clean environment, no shell and no inherited
-streams. Game output, the user's Launcher profile and credentials stay out of the session exchange.
+streams. Game output, the user's Library profile and credentials stay out of the session exchange.
 A pending session record contains local identity and platform, with no launch command. An interrupted
 session never adopts a PID, runs an automatic backup or records play time.
 
@@ -82,8 +82,8 @@ retry. Cleanup errors leave the guard in place. Protected sessions produce no Fo
 ## Acceptance
 
 Use the [host fixtures](../../../packages/launcher-core/test/protected-play.test.ts),
-[desktop approval cases](../../../apps/launcher/src/main/protected-game.test.ts),
-[renderer cases](../../../apps/launcher/src/renderer/protected-play.test.tsx) and **Library / Installed
+[desktop approval cases](../../../apps/library/src/main/protected-game.test.ts),
+[renderer cases](../../../apps/library/src/renderer/protected-play.test.tsx) and **Library / Installed
 Games / Protected Play** story. Exercise ordinary play separately. Check cancellation, superseded reviews,
 replaced files, unsupported systems, lost clients, shutdown, restart, save conflicts, cleanup and
 retries. The platform pages describe the separate native checks for each network choice, graphics,

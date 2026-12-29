@@ -4,6 +4,56 @@
 
 Combine caller and transaction terms for loans, entries, Copies, progress and rebuilds. Each retry consumes its own attempt.
 
+## Portable resources
+
+Website and the Library desktop use [the same routes](resource-routes.ts) under
+`/v1/accounts/{accountId}/library-resources`. The account in the path is always the signed-in actor.
+Require the personal Library gate, an undelegated first-party client and the `library_resource:read`
+or `library_resource:write` scope for the operation. Personal records belong to the actor.
+For `organization:<id>`, active members and owners can read. Only current owners can write.
+[Authority](resource-authority.ts) checks both homes, the account fence and the membership interval
+on reads, writes and retries. An unavailable home fails closed. Responses are private and uncached.
+Use exact operation markers from platform exposure for discovery. Generic account viewer actions
+cannot identify a private resource by scope and ID or grant organization access.
+
+GET by ID uses one owner and resource key. Missing and retired records return a null resource.
+GET on the collection seeks the live owner index, optionally by kind, in ascending ID order.
+Each snapshot reads one generation and at most `limit + 1` records (default 24, maximum 50 plus
+one lookahead). Search checks the name, description, tags and target names of the first `limit`
+records using the [shared matcher](../../../../packages/library-contract/src/portable.ts).
+Follow `next` even after zero matches. For N live records of the requested kind, a stable full visit
+takes `max(1, ceil(N / limit))` requests. Repeat the original query and account with each cursor.
+A changed client, account, membership interval or query invalidates it. A scope edit, partition
+epoch change or expiry requires a restart after 409.
+
+With `repositoryId`, [the repository index](resource-repository-page.sql) seeks only active
+component references in this scope after the last resource ID. One resource can contribute
+up to 64 keys. Group them in ID order and stop at `limit + 1` unique resources before reading
+their drafts by primary key. Apply any kind and text filters to the bounded window. Here N
+counts distinct referring resources before those filters, independent of other projects in
+the scope. The cursor binds the repository ID as well. Removing the last component releases
+the resource from this index, while the allocation table keeps the retired target ID.
+
+PUT by ID carries a quoted command UUID in `Idempotency-Key` and the scope, expected revision
+and draft in the body. Revision zero creates. A matching positive revision replaces the draft or,
+with null, removes it. A replay returns the committed ID and revision. Read again for current
+content. Changed input on a reused key returns 422. Conflicts return 409. Resource kind, target
+kind and repository identity stay fixed for their IDs. A component requires a live repository
+in its own scope. Detach all incoming references before retiring that repository.
+
+[Each write attempt](resource-store.ts) takes one generation lock for the scope, reads and
+compares one record, then writes one revision. A repository deletion probes the reverse index
+for one incoming reference. Two bounded batches release up to 64 old references and allocate
+up to 64 new targets, each with at most one repository lookup. The receipt contains only ID
+and revision. The change event contains no draft. [History](../command/docs/history.md)
+guards at most two accounts and associates each with the receipt and event. Either the writer
+or organization can reach its erasure barrier first. [Owner cleanup](retention-inventory.md)
+removes target IDs, records and generation in that order.
+
+The [search and revocation case](../../test/library/resources.test.ts) forces an empty first
+window and a match on the last. [Terminal cleanup](../../test/library/erasure-owned-graph.test.ts)
+crosses the page boundary for records and targets.
+
 ## Private physical-copy loans
 
 The mounted loan routes expose one whole-request work seam carrying the original request, actor and absolute deadline; the sole manifest owner supplies the original funded frame with zero worker allowance, while Library keeps loan SQL and producer-owned costs at their existing owners.

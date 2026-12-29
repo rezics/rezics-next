@@ -7705,6 +7705,46 @@ CREATE TABLE library.reported_year_subject (
 
 
 --
+-- Name: resource; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.resource (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    resource_id uuid NOT NULL,
+    revision bigint NOT NULL,
+    draft jsonb,
+    CONSTRAINT resource_draft_check CHECK ((jsonb_typeof(draft) = 'object'::text)),
+    CONSTRAINT resource_revision_check CHECK (((revision >= 1) AND (revision <= '9007199254740991'::bigint)))
+);
+
+
+--
+-- Name: resource_head; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.resource_head (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    generation uuid NOT NULL,
+    CONSTRAINT resource_head_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11))))
+);
+
+
+--
+-- Name: resource_target; Type: TABLE; Schema: library; Owner: -
+--
+
+CREATE TABLE library.resource_target (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    resource_id uuid NOT NULL,
+    target_id uuid NOT NULL,
+    repository_id uuid
+);
+
+
+--
 -- Name: shelf_count; Type: TABLE; Schema: library; Owner: -
 --
 
@@ -10282,6 +10322,30 @@ ALTER TABLE ONLY library.reported_year_subject
 
 
 --
+-- Name: resource_head resource_head_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.resource_head
+    ADD CONSTRAINT resource_head_pkey PRIMARY KEY (route, account_id);
+
+
+--
+-- Name: resource resource_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.resource
+    ADD CONSTRAINT resource_pkey PRIMARY KEY (route, account_id, resource_id);
+
+
+--
+-- Name: resource_target resource_target_pkey; Type: CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.resource_target
+    ADD CONSTRAINT resource_target_pkey PRIMARY KEY (route, account_id, resource_id, target_id);
+
+
+--
 -- Name: shelf_count shelf_count_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -12437,6 +12501,27 @@ CREATE INDEX reading_report_possible ON library.progress_session USING btree (ro
 
 
 --
+-- Name: resource_live; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX resource_live ON library.resource USING btree (route, account_id, resource_id) WHERE (draft IS NOT NULL);
+
+
+--
+-- Name: resource_live_kind; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX resource_live_kind ON library.resource USING btree (route, account_id, ((draft ->> 'kind'::text)), resource_id) WHERE (draft IS NOT NULL);
+
+
+--
+-- Name: resource_target_repository; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX resource_target_repository ON library.resource_target USING btree (route, account_id, repository_id, resource_id) WHERE (repository_id IS NOT NULL);
+
+
+--
 -- Name: shelf_count_types; Type: INDEX; Schema: library; Owner: -
 --
 
@@ -14341,6 +14426,30 @@ ALTER TABLE ONLY library.progress_episode
 
 ALTER TABLE ONLY library.progress_unit
     ADD CONSTRAINT progress_unit_route_session_id_fkey FOREIGN KEY (route, session_id) REFERENCES library.progress_session(route, session_id);
+
+
+--
+-- Name: resource resource_route_account_id_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.resource
+    ADD CONSTRAINT resource_route_account_id_fkey FOREIGN KEY (route, account_id) REFERENCES library.resource_head(route, account_id);
+
+
+--
+-- Name: resource_target resource_target_route_account_id_repository_id_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.resource_target
+    ADD CONSTRAINT resource_target_route_account_id_repository_id_fkey FOREIGN KEY (route, account_id, repository_id) REFERENCES library.resource(route, account_id, resource_id);
+
+
+--
+-- Name: resource_target resource_target_route_account_id_resource_id_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
+--
+
+ALTER TABLE ONLY library.resource_target
+    ADD CONSTRAINT resource_target_route_account_id_resource_id_fkey FOREIGN KEY (route, account_id, resource_id) REFERENCES library.resource(route, account_id, resource_id);
 
 
 --

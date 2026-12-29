@@ -22,14 +22,14 @@ owns deployment evidence.
 - [Subject-connected knowledge workspaces](knowledge-workspaces.md) — Content owns the coordinating contract
 - [Commerce](commerce.md) — closed; inactive by default
 - [Economy](economy.md) — later private capability
-- [Library and Collections](library.md) — separate owner documentation
+- [Library and Collections](library.md) · [REZICS Library across devices](library.md#cross-device-acceptance)
 - [Imports](imports.md)
 - [Browser clients](browser.md)
 - [REZICS Browser](rezics-browser.md)
 - [Web and Auth interfaces](web.md)
 - [Complete editor product](editor.md) — shared editor, reading, preferences and host integration
 - [Performance outcomes and workloads](performance.md)
-- [Extensible desktop application workbench](launcher.md) · [Capability acceptance](launcher.capabilities.md)
+- [Launcher in REZICS Library](launcher.md) · [Capability acceptance](launcher.capabilities.md)
 
 ## Maintaining a brief
 

@@ -378,7 +378,7 @@ class GameLogs {
     const report = await this.read(id);
     if (!report) return null;
     const lines = [
-      'REZICS Launcher diagnosis',
+      'REZICS Library · Launcher diagnosis',
       `Status ${report.state}`,
       ...(report.exitCode !== null ? [`Exit code ${report.exitCode}`] : []),
       ...(report.signal ? [`Signal ${report.signal}`] : []),

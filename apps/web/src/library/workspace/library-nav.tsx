@@ -14,7 +14,13 @@ import type { LibraryPinsRead } from './pins-read';
 import { compareCollectionTitles, type CollectionComparison } from '../collections/collection-comparison';
 import { dynamicCollectionTitle } from '../collections/reader/dynamic-collection';
 
-export type LibraryDestination = 'tracked' | 'continue' | 'collections' | 'exploration' | { collectionId: string };
+export type LibraryDestination =
+  | 'tracked'
+  | 'continue'
+  | 'collections'
+  | 'resources'
+  | 'exploration'
+  | { collectionId: string };
 export type LibraryNavigationEntry = {
   id: string;
   label: string;
@@ -81,6 +87,12 @@ export function libraryNavigationEntries(
       label: m.library_continue(),
       href: `/${locale}/library/continue`,
       current: current === 'continue',
+    },
+    {
+      id: 'resources',
+      label: m.library_resources(),
+      href: `/${locale}/library/resources`,
+      current: current === 'resources',
     },
     {
       id: 'collections',

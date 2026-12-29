@@ -4,7 +4,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID as client,
   DEVICE_AUTHORIZATION_SCOPES,
-  LAUNCHER_DEVICE_SCOPES,
+  LIBRARY_DEVICE_SCOPES,
   deviceStatusBinding,
 } from '@rezics/auth-contract';
 import { calculateJwkThumbprint, createLocalJWKSet, decodeJwt, exportJWK, generateKeyPair, jwtVerify } from 'jose';
@@ -111,8 +111,8 @@ beforeAll(async () => {
   await service.internal.registerClient({
     clientId: client,
     firstParty: true,
-    displayName: 'REZICS Launcher',
-    scopes: [...LAUNCHER_DEVICE_SCOPES],
+    displayName: 'REZICS Library',
+    scopes: [...LIBRARY_DEVICE_SCOPES],
   });
 }, 60000);
 afterAll(async () => {
@@ -136,7 +136,7 @@ test('device requests bind the code, selected browser session and account throug
   const review = await (await inspect(first.user_code, alice.cookie)).json();
   expect(review).toMatchObject({
     accountLabel: alice.email,
-    clientName: 'REZICS Launcher',
+    clientName: 'REZICS Library',
     scopes: DEVICE_AUTHORIZATION_SCOPES,
   });
   expect(JSON.stringify(review)).not.toContain(first.device_code);
@@ -241,7 +241,7 @@ test('signing out the approving browser cancels its unredeemed device approval',
   expect(actors.get(actor.id)?.authnEpoch).toBe(1);
 }, 30000);
 
-test('Security lets only the owning browser revoke a Launcher session', async () => {
+test('Security lets only the owning browser revoke a Library session', async () => {
   const owner = await person();
   const other = await person();
   gate.add(owner.id);
@@ -259,7 +259,7 @@ test('Security lets only the owning browser revoke a Launcher session', async ()
   };
   const launcher = sessions.find((session) => session.client_id === client);
   expect(launcher?.current).toBe(false);
-  if (!launcher) throw new Error('Security did not list the Launcher session');
+  if (!launcher) throw new Error('Security did not list the Library session');
 
   await expectError(
     await json('/sessions/revoke', { session_id: launcher.id }, other.cookie),
@@ -328,6 +328,9 @@ async function live(
 test('unnamed requests cannot obtain renewable or write scopes, and invalid labels never enter review', async () => {
   for (const fields of [
     { scope: 'app_data:write' },
+    { scope: 'library_resource:read' },
+    { scope: 'library_resource:write' },
+    { scope: 'account:read' },
     { device_name: 'PC' },
     { device_name: 'PC', scope: 'account:update' },
     { device_name: 'PC', scope: 'game_save:read' },
@@ -406,7 +409,13 @@ test('rotation and reuse revoke one family and its live access token, preserving
 test('named Security permissions are exact, owner-only and narrower across subsequent renewals', async () => {
   const owner = await person();
   const stranger = await person();
-  const grant = await named(owner, 'Studio', [...dataScopes, 'launcher:report']);
+  const grant = await named(owner, 'Studio', [
+    ...dataScopes,
+    'launcher:report',
+    'library_resource:read',
+    'library_resource:write',
+    'account:read',
+  ]);
   const page = await (
     await service.handler(
       new Request(issuer + '/security-page', {
@@ -438,6 +447,7 @@ test('named Security permissions are exact, owner-only and narrower across subse
   expect((await live(grant.access_token)).status).toBe(401);
   const after = await (await renew(grant.refresh_token)).json();
   expect(after.scope).toBe(dataScopes.join(' '));
+  await expectError(await renew(after.refresh_token, { scope: 'library_resource:write' }), 400, 'invalid_scope');
   const readOnly = await (await renew(after.refresh_token, { scope: 'app_data:read' })).json();
   expect(readOnly.scope).toBe('app_data:read');
   expect((await live(after.access_token)).status).toBe(401);
@@ -500,7 +510,7 @@ test('a named approval covers the exact label and scopes shown before the decisi
 
 test('redeemed grants survive browser sign-out, and their credentials stay out of session storage and reviews', async () => {
   const owner = await person();
-  const device = await named(owner, 'Portable', [...LAUNCHER_DEVICE_SCOPES]);
+  const device = await named(owner, 'Portable', [...LIBRARY_DEVICE_SCOPES]);
   const record = await database.query('SELECT * FROM session WHERE device_grant_id=$1', [device.grant_id]);
   expect(record.rowCount).toBe(1);
   for (const secret of [device.refresh_token, device.access_token])

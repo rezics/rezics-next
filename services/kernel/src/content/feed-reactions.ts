@@ -1,5 +1,5 @@
 import type { Actor } from '../request/access.ts';
-import { feedRoute } from './feed-activity.ts';
+import { feedRoute } from './feed-activity-target.ts';
 import type { FeedItem, FeedReactionTarget } from './feed-contract.ts';
 import { withReactionCounts, withViewerReactions } from './reads.ts';
 import type { ContentReadDependencies, ReactionCountFreshness } from './reads.ts';

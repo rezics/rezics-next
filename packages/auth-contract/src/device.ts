@@ -1,10 +1,13 @@
 /** The headless command is always a single short read, without a refresh token. */
-export const DEVICE_AUTHORIZATION_CLIENT_ID = 'rezics-launcher';
+export const DEVICE_AUTHORIZATION_CLIENT_ID = 'rezics-library';
 export const DEVICE_AUTHORIZATION_SCOPES = Object.freeze(['library_entry:list', 'progress_session:list'] as const);
 
-/** Registration is the ceiling. Each named Launcher receives only its explicitly reviewed subset. */
-export const LAUNCHER_DEVICE_SCOPES = Object.freeze([
+/** Registration is the ceiling. Each named Library device receives only its explicitly reviewed subset. */
+export const LIBRARY_DEVICE_SCOPES = Object.freeze([
   ...DEVICE_AUTHORIZATION_SCOPES,
+  'library_resource:read',
+  'library_resource:write',
+  'account:read',
   'app_data:read',
   'app_data:write',
   'private_file:read',
@@ -35,13 +38,13 @@ export function isDeviceName(value: unknown): value is string {
   );
 }
 
-export function isLauncherScopeSet(value: unknown): value is string[] {
+export function isLibraryDeviceScopeSet(value: unknown): value is string[] {
   return (
     Array.isArray(value) &&
     value.length > 0 &&
-    value.length <= LAUNCHER_DEVICE_SCOPES.length &&
+    value.length <= LIBRARY_DEVICE_SCOPES.length &&
     new Set(value).size === value.length &&
-    value.every((scope) => LAUNCHER_DEVICE_SCOPES.includes(scope))
+    value.every((scope) => LIBRARY_DEVICE_SCOPES.includes(scope))
   );
 }
 
@@ -63,5 +66,5 @@ export type NamedDevice = { name: string; scopes: string[] };
 export function isNamedDevice(value: unknown): value is NamedDevice {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const row = value as Record<string, unknown>;
-  return Object.keys(row).length === 2 && isDeviceName(row.name) && isLauncherScopeSet(row.scopes);
+  return Object.keys(row).length === 2 && isDeviceName(row.name) && isLibraryDeviceScopeSet(row.scopes);
 }

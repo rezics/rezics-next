@@ -17,7 +17,7 @@ type Index = Record<string, Entry>;
 let indexes: Record<(typeof catalogueSources)[number]['id'], Index>;
 let web: Index;
 let ui: Index;
-let launcher: Index;
+let library: Index;
 let vault: Index;
 let account: Index;
 let browser: Browser;
@@ -37,7 +37,7 @@ beforeAll(async () => {
   indexes = Object.fromEntries(
     catalogueSources.map(({ id }) => [id, readIndex(id === 'web' ? 'index.json' : `${id}/index.json`)]),
   ) as typeof indexes;
-  ({ web, ui, launcher, vault, account } = indexes);
+  ({ web, ui, library, vault, account } = indexes);
   browser = await chromium.launch({ headless: true });
   server = Bun.serve({
     hostname: '127.0.0.1',
@@ -239,7 +239,7 @@ describe('Storybook catalogue', () => {
     ]);
     expect(first.get('Discover/Browse by Type')?.name).toBe('Home');
     expect(first.get('Zones/Encyclopedia/The Siltglass Meridian')?.id).toBe('zones-work-encyclopedia--home');
-    expect(visibleStories(launcher)[0]?.id).toBe('library-installed-games--returning-player');
+    expect(visibleStories(library)[0]?.id).toBe('library-installed-games--returning-player');
     expect(visibleStories(account)[0]?.id).toBe('account-site-home--signed-in');
     expect(visibleStories(indexes.browser)[0]?.id).toBe('workspace-new-tab--research-desk');
     expect(visibleStories(vault)[0]?.id).toBe('everyday--studio-accounts');
@@ -346,9 +346,9 @@ describe('Storybook catalogue', () => {
         '/story/zones-candidates-anime--admitted-preview-deferred',
         '/story/zones-candidates-anime--index',
         '/story/zones-work-encyclopedia--home',
-        '/docs/launcher_overview--docs',
-        '/story/launcher_library-installed-games--returning-player',
-        '/story/launcher_hosts-launcher-package-install-review--changes-ready',
+        '/docs/library_overview--docs',
+        '/story/library_library-installed-games--returning-player',
+        '/story/library_hosts-launcher-package-install-review--changes-ready',
         '/docs/account_overview--docs',
         '/story/account_account-site-home--signed-in',
         '/story/account_pages-account-consent-permissions--review-unnamed-applications',
@@ -457,22 +457,22 @@ describe('Storybook catalogue', () => {
     });
   }, 120_000);
 
-  test('opens Launcher from Overview and follows the original installation bookmark', async () => {
+  test('opens REZICS Library from Overview and follows the original installation bookmark', async () => {
     await withPage(async (page) => {
       const docs = await overview(page);
       const filter = docs.getByRole('searchbox', { name: 'Filter examples' });
-      await filter.fill('launcher library');
+      await filter.fill('library installed games');
       await filter.press('Tab');
       await page.keyboard.press('Enter');
-      const launcherFrame = page.frameLocator('#storybook-ref-launcher');
-      const search = launcherFrame.getByRole('searchbox', { name: 'Search installed games' });
+      const libraryFrame = page.frameLocator('#storybook-ref-library');
+      const search = libraryFrame.getByRole('searchbox', { name: 'Search installed games' });
       await search.fill('Orchard');
-      await launcherFrame.getByRole('button', { name: /^Apricot Orchard Local game/ }).waitFor();
+      await libraryFrame.getByRole('button', { name: /^Apricot Orchard Local game/ }).waitFor();
 
       const review = 'hosts-launcher-package-install-review--changes-ready';
       await page.goto(`${server.url}index.html?path=/story/${review}`);
-      await page.waitForURL((url) => url.searchParams.get('path') === `/story/launcher_${review}`);
-      await launcherFrame.getByRole('list', { name: 'Package changes' }).waitFor();
+      await page.waitForURL((url) => url.searchParams.get('path') === `/story/library_${review}`);
+      await libraryFrame.getByRole('list', { name: 'Package changes' }).waitFor();
     });
   }, 120_000);
 

@@ -85,7 +85,7 @@ and the selected occurrence.
 
 A dedicated navigation group [expands in place](../../docs/design/components.md#expanding-in-place)
 even when `render` makes the name a link or button. The
-[Launcher sidebar](../../apps/launcher/src/renderer/library/sidebar/library-sidebar.tsx) keeps one group open
+[Library sidebar](../../apps/library/src/renderer/library/sidebar/library-sidebar.tsx) keeps one group open
 at a time and lets the player close it. The [Web shelf](../../apps/web/src/library/workspace/collection-rail.tsx)
 sets `membersInPopover` for a compact preview. Extra row actions such as Pin also put members in a popover.
 [Try both controls](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-library-rail--browse-collection)

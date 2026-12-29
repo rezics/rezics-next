@@ -1,3 +1,4 @@
+import { DEVICE_AUTHORIZATION_CLIENT_ID, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
 import { PlatformClosedError } from '../contract/index.ts';
 import { applicationDataClient } from '../../application-data/access.ts';
 export { PlatformClosedError } from '../contract/index.ts';
@@ -64,6 +65,11 @@ export function exposureClientScope(
 ): boolean {
   if (actor.kind !== 'account' || !actor.scopes.includes(action)) return false;
   if (group === 'application_data') return applicationDataClient(actor, action, operationId);
+  if (action === 'library_resource:read' || action === 'library_resource:write')
+    return (
+      actor.requestedBy === null &&
+      (actor.clientId === WEBSITE_CLIENT_ID || actor.clientId === DEVICE_AUTHORIZATION_CLIENT_ID)
+    );
   if (group === KNOWLEDGE_COLLABORATION_GATE && action === 'knowledge_notebook:revise')
     return actor.scopes.includes('knowledge_notebook:read');
   return true;

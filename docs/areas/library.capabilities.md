@@ -18,6 +18,27 @@ the mounted page. The [area brief](library.md) defines scope and dependencies. U
 | What travels with my archive?              | [Personal Library portability](library/portability.md), provider-specific review, export, recovery and consent                                                                                                 |
 | Does this work on the actual site?         | [Served routes](#real-apis-and-storage-through-reviewed-pages), [visual examples](#review-a-story) and [evidence limits](#evidence-stage)                                                                      |
 
+## Cross-device resources
+
+Use the [cross-device acceptance journey](library.md#cross-device-acceptance) with the
+[desktop stories](../../apps/library/src/renderer/resources/resources.stories.tsx)
+and [Web fixtures](../../apps/web/src/stories/library/workspace/resources.stories.tsx).
+Follow the same target by ID through a name change, an edited definition and a lost response.
+Compare the live link with a pinned link. An offline project may be promoted into the
+personal library once. A team copy must prompt for its own repository choices.
+
+| Boundary | Outcome and evidence |
+| --- | --- |
+| [Portable contract](../../packages/library-contract/test/portable.test.ts) | Reject paths outside the repository and unrelated link fields. Preserve offline identity on personal promotion and isolate a team copy. |
+| [Offline definitions](../../packages/library-core/test/local.test.ts) | Replay the same command, reject stale changes and retire referenced identities safely. |
+| [Device choices](../../packages/library-core/test/bindings.test.ts) | Project a root, bind one missing component, resolve a particular worktree and review a moved object when its old path has been reused. |
+| [Desktop host](../../apps/library/src/main/resource-library.test.ts) | Reject a substituted picker result and a review from another window or account. |
+| [Assistant](../../apps/library/src/main/automation-library.test.ts) | Select through an opaque handle. Withdraw the offer during review. No later action can reuse that handle. |
+| [Kernel](../../services/kernel/test/library/resources.test.ts) | Page through authorized team data, edit as owner, revoke access and check the disposition of personal and shared records separately. |
+
+Story data exercises interaction and layout. Host review needs the real selection, authority
+and dispatch boundaries. Kernel acceptance needs its own native stores.
+
 ## Native acceptance register
 
 Follow [verification](../development/verification.md). Select the relevant suite from the

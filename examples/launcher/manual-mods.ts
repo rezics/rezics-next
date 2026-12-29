@@ -1,4 +1,4 @@
-import type { LauncherHost } from '../../apps/launcher/src/main/host.ts';
+import type { LibraryHost } from '../../apps/library/src/main/host.ts';
 import type { ManualModRequirement } from '../../packages/launcher-core/src/manual-mod-acquisition.ts';
 
 type Input =
@@ -7,7 +7,7 @@ type Input =
   | { action: 'status' | 'cancel'; job: string }
   | { action: 'provide' | 'export'; job: string; id: string; file: string };
 
-async function operation({ core: { manualMods } }: LauncherHost, request: Input) {
+async function operation({ core: { manualMods } }: LibraryHost, request: Input) {
   switch (request.action) {
     case 'list':
       return manualMods.list();
@@ -32,6 +32,6 @@ async function operation({ core: { manualMods } }: LauncherHost, request: Input)
   }
 }
 
-export default async function run(host: LauncherHost) {
+export default async function run(host: LibraryHost) {
   console.log(JSON.stringify(await operation(host, await Bun.stdin.json()), null, 2));
 }

@@ -2,7 +2,7 @@
 
 Import `@rezics/launcher-core` for `createLauncher`, which manages local installations, game sessions and saves.
 The [package entry](src/index.ts) lists its public exports. For a local module that calls the installed host, use the
-[headless Launcher guide](../../apps/launcher/host.md).
+[headless Library guide](../../apps/library/host.md).
 
 Use `launcher.steamShortcuts` to [review and append one Steam shortcut](../../docs/capabilities/launcher/steam-shortcuts.md).
 Use `launcher.thunderstore` to [assemble an offline BepInEx profile](../../docs/capabilities/launcher/thunderstore.md).
@@ -22,6 +22,6 @@ The [script runtime](src/extensions/runtime.ts) exchanges bounded JSON with a se
 records [extension actions](../../docs/capabilities/launcher/extension-trust.md#extension-activity) for the desktop.
 The [preference client](src/preference-sync.ts) keeps account credentials in the calling process.
 
-The [Linux directory move helper](../../apps/launcher/scripts/rename-directory.ts) imports
+The [Linux directory move helper](../../apps/library/scripts/rename-directory.ts) imports
 [`@rezics/launcher-core/directory-move`](src/directory-move.ts). The [Launcher owner contract](../../docs/capabilities/launcher/README.md#desktop-ownership)
 defines the local file and game adapter boundary.

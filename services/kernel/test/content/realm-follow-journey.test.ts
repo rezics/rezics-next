@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import type { Pool } from 'pg';
 import type { FeedPage } from '../../src/content/feed-contract.ts';
-import { FOLLOW_ACTIVITY_PAGE_RETRIES } from '../../src/content/feed-work.ts';
+import { FOLLOW_ACTIVITY_PAGE_RETRIES } from '../../src/content/feed-delivery.ts';
 import { FollowCountUnavailableError, FollowCountTargetAbsentError } from '../../src/library/contract/index.ts';
 import { COMMAND_STEP_RETRIES } from '../../src/work/retries.ts';
 import { withFeedReadConnection } from '../../src/content/feed-read-connection.ts';

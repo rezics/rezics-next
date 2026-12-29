@@ -27,7 +27,7 @@ export async function readContinueOwnerPage(
     cursor?: string;
     view?: 'BASIC' | 'FULL';
     languages?: readonly string[];
-    realmPopulation?: RealmSubjectPopulation;
+    realmPopulation?: Pick<RealmSubjectPopulation, 'observation' | 'contains' | 'finish'>;
     kind?: string;
     deadline: number;
     snapshot: Snapshot;

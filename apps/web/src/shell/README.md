@@ -71,33 +71,28 @@ use the ordinary route retry with its existing session, deadline and refusal che
 
 ## Global sidebar
 
-The desktop rail and phone drawer share Home, Products, Browse by type, Discussions, signed-in Feeds and Library,
-More and the reader’s sections. More includes Lists, admitted Templates, Worlds,
-[Benchmarks](../benchmarks/README.md) and the encyclopedia. Primary contributions default to More so
-visitors can reach them without an account. Search stays in the header. Create and Inbox use the header
-or the phone tabs.
-A current workspace can replace global links and sections together.
+The rail and drawer share Home, Products, Browse by type, Discussions, signed-in Feeds and Library,
+More and custom sections. More lists public contributions by default, Lists, admitted Templates,
+Worlds, [Benchmarks](../benchmarks/README.md) and the encyclopedia. Search stays in the header.
+Create and Inbox use the header or phone tabs. A workspace can replace global links and sections together.
 
 [Feeds owns the source groups and sidebar customization](../../../../docs/capabilities/community/feeds.md#sidebar-source-groups).
-The shell renders the same ordered sections in the desktop rail and phone drawer. Use
-[the placement model](../feeds/sidebar.ts) to project each pin once. An unqualified
-Realm, Subject or Collection preset can use the existing Follow preview and
-[complete list](../library/following-kind-navigation/README.md). A mixed or restricted selection
-uses its own Sources view. Source groups with activity link the heading to the timeline.
-Their disclosure button reveals the shortcuts and the link to all sources. Collapse hides both.
-The Zone heading only toggles its list. Named Home feeds, saved searches and Book selections
-open directly. Private groups only appear for the current admitted reader.
+[Place each pin once](../feeds/sidebar.ts) in the same order on both surfaces. Unrestricted Realm,
+Subject or Collection presets can reuse Follow previews and the
+[complete list](../library/following-kind-navigation/README.md). Mixed or restricted selections use
+their own Sources view. Active groups link their heading to the timeline. The disclosure toggles
+shortcuts and the all-sources link. The Zone heading only toggles its list. Named Home feeds,
+saved searches and Book selections open directly. Only admitted readers see their private groups.
 
-The [section model](sidebar-model.ts) supports Collections and Subjects as additional subscription lists.
-When the signed-in sidebar first needs both settings and previews, it requests settings once.
-Only a confirmed default layout starts the Zone and Realm previews in that same private response.
-The Follow query consumes them once and still owns cancellation and refresh after a Follow change.
-Saved layouts select their own windows. Settings-only reads and retries request no previews.
-Each enabled kind gets one private FULL window of up to 12 rows. A partial failure leaves the
-other sections usable. Confirmed Follow changes refresh the acting reader’s shell. A sparse window or
-no available shortcut says nothing about the complete list. Selected rows beyond these windows use
-current FULL point reads for at most 24 distinct selected subscriptions, four at a time. Unavailable
-targets lose their label and destination. A stored key conveys no access.
+The [section model](sidebar-model.ts) also supports Collections and Subjects. The initial private
+settings response includes Zone and Realm previews only when requested for a confirmed default
+layout. Follow consumes them once, handles cancellation and refreshes the reader’s shell after a
+confirmed change. Saved layouts select their own windows. Retries omit previews.
+
+Each enabled kind reads one private FULL window of up to 12 rows independently. Sparse or empty
+previews cannot establish list completeness. For selections outside those windows, issue current
+FULL point reads for up to 24 distinct subscriptions, four at a time. Hide unavailable labels and
+destinations. Stored keys grant no access.
 
 Choose **Customize sidebar** to show sections, drag them on desktop or use the move buttons.
 Open a section’s options to set an initial

@@ -45,6 +45,9 @@ import purgeCollectionReading from './erasure-owned-collection-reading.sql';
 import purgeFic from './erasure-owned-fic.sql';
 import purgeReadingMatch from './erasure-owned-reading-match.sql';
 import purgeReadingDay from './erasure-owned-reading-day.sql';
+import purgeResourceTarget from './erasure-owned-resource-target.sql';
+import purgeResource from './erasure-owned-resource.sql';
+import purgeResourceHead from './erasure-owned-resource-head.sql';
 import purgeHostedReading from './erasure-owned-hosted-reading.sql';
 import purgePassageBookmarks from './erasure-owned-passage-bookmarks.sql';
 import purgeCollectionListingHistory from './erasure-owned-listing-history.sql';
@@ -98,6 +101,9 @@ export function ownedQueries(): {
   readonly fic: typeof purgeFic;
   readonly reading_match: typeof purgeReadingMatch;
   readonly reading_day: typeof purgeReadingDay;
+  readonly resource_target: typeof purgeResourceTarget;
+  readonly resource: typeof purgeResource;
+  readonly resource_head: typeof purgeResourceHead;
   readonly hosted_reading: typeof purgeHostedReading;
   readonly passage_bookmark_set: typeof purgePassageBookmarks;
   readonly collection_listing_history: typeof purgeCollectionListingHistory;
@@ -154,6 +160,9 @@ export function ownedQueries(): {
         fic: purgeFic,
         reading_match: purgeReadingMatch,
         reading_day: purgeReadingDay,
+        resource_target: purgeResourceTarget,
+        resource: purgeResource,
+        resource_head: purgeResourceHead,
         hosted_reading: purgeHostedReading,
         passage_bookmark_set: purgePassageBookmarks,
         collection_listing_history: purgeCollectionListingHistory,

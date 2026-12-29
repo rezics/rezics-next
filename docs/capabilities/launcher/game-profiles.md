@@ -76,7 +76,7 @@ A manifest contains no executable, device root, Java configuration, save data or
 
 ## Verification sources
 
-[Desktop reviews](../../../apps/launcher/src/main/profiles-cloud.test.ts) cover two editions on two
+[Desktop reviews](../../../apps/library/src/main/profiles-cloud.test.ts) cover two editions on two
 computers, explicit remapping, hidden journal fields, stale copies, cancellation and missing artifacts.
 [Library tests](../../../packages/launcher-core/test/library.test.ts) cover replacement under revision control.
 [Workbench tests](../../../packages/launcher-core/test/workbench.test.ts) cover ordered file fingerprints.
@@ -100,7 +100,7 @@ provider identities and exact file digests, but no file contents, device paths o
 
 ```sh
 echo '{"action":"inventory","instanceId":"game-mc","loader":"fabric"}' |
-  bun apps/launcher/scripts/host.ts --data-dir .temp/player run examples/launcher/portable-mods.ts
+  bun apps/library/scripts/host.ts --data-dir .temp/player run examples/launcher/portable-mods.ts
 ```
 
 On the receiving host, send `{"action":"collect","instanceId":"game-second","manifest":...}`

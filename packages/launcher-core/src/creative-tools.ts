@@ -40,7 +40,7 @@ class ToolProblem extends Error {
   }
 }
 const unavailable =
-  'Choose a local desktop executable outside Launcher storage. Shortcuts, links, scripts and installers are unsupported.';
+  'Choose a local desktop executable outside Library storage. Shortcuts, links, scripts and installers are unsupported.';
 
 async function inspect(file: string, profile: string) {
   if (file !== resolve(file) || !localDesktopBinary(basename(file))) throw new ToolProblem('unavailable', unavailable);
@@ -106,7 +106,7 @@ export class CreativeTools {
       const data = await readJson<unknown>(this.file);
       return data === undefined ? [] : v.parse(v.array(record), data);
     } catch {
-      throw new Error('Cannot read the local tool list. Check Launcher storage before trying again.');
+      throw new Error('Cannot read the local tool list. Check Library storage before trying again.');
     }
   }
   private view({ stamp: _, ...entry }: Saved): CreativeTool {
@@ -215,7 +215,7 @@ export class CreativeTools {
         return remember('failed');
       }
       return remember('opened').catch(() => {
-        throw new Error('The application started but the receipt could not be saved. Check Launcher storage.');
+        throw new Error('The application started but the receipt could not be saved. Check Library storage.');
       });
     });
   }

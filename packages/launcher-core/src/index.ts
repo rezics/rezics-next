@@ -43,7 +43,7 @@ import {
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdir, realpath } from 'node:fs/promises';
+import { lstat, mkdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import {
@@ -132,7 +132,9 @@ export type LauncherOptions = {
 type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFailure: string | null };
 
 export type Launcher = LauncherApi & {
+  installationIdentity(id: string, minecraft: boolean, world?: string): Promise<string | false>;
   openCatalogueSubject(id: string): Promise<void>;
+  catalogueSubjectUrl(id: string): string;
   library: GameLibraryStore;
   gameServers: ReturnType<typeof createBuiltinPlugins>['game-servers'];
   creativeTools: CreativeTools;
@@ -312,6 +314,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   if (!['http:', 'https:'].includes(web.protocol) || web.username || web.password) {
     throw new Error('Invalid REZICS website origin.');
   }
+  const catalogueSubjectUrl = (id: string) => new URL('/subjects/' + parseSubjectId(id), web).href;
   const manualMods = new ManualModAcquisition(root);
   const instances = new Instances(root, options.linuxRenameDirectory);
   const atlases = gameAtlases(instances, web, options.locale);
@@ -1528,6 +1531,18 @@ export function createLauncher(options: LauncherOptions): Launcher {
     }),
     workbench,
     listInstances: () => instances.list(),
+    async installationIdentity(id, minecraft, world) {
+      const active = await instances.findActiveInstallation(id);
+      if (!active || ((minecraft || world !== undefined) && active.kind !== 'minecraft')) return false;
+      // Reusing a directory name after deleting a save must not inherit its previous associations.
+      const directory =
+        world === undefined
+          ? instances.directory(id)
+          : (await minecraftWorldRoot(instances.gamePath(id), { kind: 'world', id: world })).path;
+      const info = await lstat(directory, { bigint: true });
+      if (!info.isDirectory()) return false;
+      return [active.kind, info.dev, info.ino, info.birthtimeNs].join('/');
+    },
     listArchivedInstances: () => instances.listArchivedInstances(),
     setLocalGameArchived: (id, archived) =>
       locks.run(instanceLock(id), () =>
@@ -1943,7 +1958,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
           } catch (error) {
             await plan.cleanup?.().catch(() => {});
             if (error instanceof LaunchFailure) throw error;
-            throw protectedFailure('Could not start the sandbox. Check system support and Launcher profile access.');
+            throw protectedFailure('Could not start the sandbox. Check system support and Library profile access.');
           }
           return trackHandoff(
             observation,
@@ -2054,7 +2069,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
       if (session?.sessionId !== sessionId) throw new Error('This game session has ended.');
       await options.openExternal(openUrl(web, instance, destination));
     },
-    openCatalogueSubject: (id) => options.openExternal(new URL('/subjects/' + parseSubjectId(id), web).href),
+    catalogueSubjectUrl,
+    openCatalogueSubject: (id) => options.openExternal(catalogueSubjectUrl(id)),
     openRezicsLibrary: () => options.openExternal(new URL('/library', web).href),
     readRezicsLibraryPage: createRezicsLibraryReader(
       options.catalogUrl,

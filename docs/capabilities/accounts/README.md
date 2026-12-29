@@ -23,7 +23,7 @@ A later Library change stays private. A request to edit the book would need its 
 | Choose a handle, edit a profile or verify a catalogue identity | [Identity and public disclosure](identity.md) |
 | Manage several accounts or transfer an automated actor | [Account directory and operators](management.md) |
 | Change an organization role, leave a Realm or remove a follow | [Membership, ownership and follows](memberships.md) |
-| Register an app, approve Launcher or withdraw consent | [Clients and sharing](clients.md) |
+| Register an app, approve REZICS Library or withdraw consent | [Clients and sharing](clients.md) |
 | Publish on behalf of an account, grant an action or open a product | [Permissions, gates and limits](access.md) |
 | Change notifications, reset preferences or download data | [Personal settings and exports](preferences.md) |
 

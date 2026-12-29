@@ -8,7 +8,7 @@
 ## Catalogue and ownership
 
 See [sidebar organization](../../apps/web/.storybook/README.md#sidebar-organization) for browsing and display titles
-and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI, Editor, Launcher, Vault and REZICS Browser.
+and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI, Editor, REZICS Library, Vault and REZICS Browser.
 
 Lead with a populated, ordinary visit in the real shell. Reuse recordings and contract-shaped fakes across the
 journey. Vary records, images and relationships, including meaningful personal facts for signed-in readers.

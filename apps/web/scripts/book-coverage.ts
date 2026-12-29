@@ -1,7 +1,7 @@
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import { BOOK_CATALOGUE_TYPES, canonicalLanguageKey } from '@rezics/definitions/contract';
 import type { DocumentNode } from '@rezics/document';
-import { BOOK_ANCESTOR_LIMIT, BOOK_CONTENTS_LIMIT } from '@rezics/reader/source';
+import { BOOK_ANCESTOR_LIMIT, BOOK_CONTENTS_LIMIT, type BookChapterPage } from '@rezics/reader/source';
 import * as v from 'valibot';
 import { catalogueIsbn } from '../src/books/catalogue/isbn-intake.ts';
 import { readCurrentPlacement } from '../src/books/reader/current-placement.ts';
@@ -55,6 +55,7 @@ export const bookCoverageInput = v.pipe(
   v.check((rows) => rows.reduce((count, row) => count + row.chapters.length, 0) <= 100, 'At most 100 chapters'),
 );
 type Sample = v.InferOutput<typeof sample>;
+type VerifiedChapter = (subjectId: string, page: BookChapterPage) => void;
 const catalogueLimit = 4;
 
 function failure(status?: number) {
@@ -156,6 +157,7 @@ async function chapter(
   subject: Awaited<ReturnType<typeof readSubject>>,
   target: Sample['chapters'][number],
   signal: AbortSignal,
+  onRead?: VerifiedChapter,
 ) {
   if (target === 'unmapped') return { stage: 'target', state: 'unmapped' };
   if (!item.id || subject.state !== 'current') return { stage: 'subject', state: subject.state };
@@ -201,10 +203,12 @@ async function chapter(
   if (final.state !== 'linked') return { checked: true, stage: 'recheck', state: final.state };
   if (final.release !== expected.release || final.structure !== expected.structure)
     return { checked: true, stage: 'recheck', state: 'changed' };
+  // Let the local reader continue from the verified page without including it in the coverage report.
+  onRead?.(item.id, opened.page);
   return { checked: true, stage: 'recheck', state: 'readable', bodyLanguage: opened.page.language };
 }
 
-async function observe(client: KernelClient, item: Sample) {
+async function observe(client: KernelClient, item: Sample, onRead?: VerifiedChapter) {
   const signal = AbortSignal.timeout(30_000);
   const subject = await readSubject(client, item, signal);
   const isbn = catalogueIsbn(item.query) ?? undefined;
@@ -216,7 +220,7 @@ async function observe(client: KernelClient, item: Sample) {
   if (subject.state === 'current' && (discovery === 'found' || discovery === 'missing')) found = discovery === 'found';
   const chapters = [];
   for (const target of item.chapters) {
-    const reading = await chapter(client, item, subject, target, signal);
+    const reading = await chapter(client, item, subject, target, signal, onRead);
     chapters.push({
       language: target === 'unmapped' ? null : (target.language ?? null),
       checked: false,
@@ -237,10 +241,10 @@ async function observe(client: KernelClient, item: Sample) {
 }
 
 /** A missing denominator carries no evidence of coverage. Every unresolved request stays in its own denominator. */
-export async function bookCoverage(client: KernelClient, manifest: unknown) {
+export async function bookCoverage(client: KernelClient, manifest: unknown, onRead?: VerifiedChapter) {
   const samples = v.parse(bookCoverageInput, manifest);
   const rows = [];
-  for (const item of samples) rows.push(await observe(client, item));
+  for (const item of samples) rows.push(await observe(client, item, onRead));
   const catalogue = {
     selected: rows.length,
     current: rows.filter((row) => row.subject === 'current').length,

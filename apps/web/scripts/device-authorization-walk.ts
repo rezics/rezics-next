@@ -1,5 +1,5 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { createRezicsDeviceClient } from '../../launcher/scripts/rezics-device-authorization.ts';
+import { createRezicsDeviceClient } from '../../library/scripts/rezics-device-authorization.ts';
 import { createRezicsLibraryReader, type DeviceAccess } from '../../../packages/launcher-core/src/rezics-library.ts';
 import { resolve } from 'node:path';
 import { decodeJwt } from 'jose';
@@ -12,7 +12,7 @@ import { ordinaryOwnerGrantBody } from '../../../services/importer/src/dev-fixtu
 import { fillPasswordSignIn, kernel, origins, parseEnv, signup } from './accounts-journey-walk.ts';
 
 const root = resolve(import.meta.dir, '../../..');
-const client = 'rezics-launcher';
+const client = 'rezics-library';
 const gate = 'gate:device_authorization';
 const libraryPath = '/v1/libraryEntries';
 type Stack = ReturnType<typeof origins>;
@@ -48,11 +48,11 @@ async function inspectDevice(page: Page, stack: Stack, person: Person, userCode:
   requireStep(
     typeof result.review === 'string' &&
       result.accountLabel === person.email &&
-      result.clientName === 'REZICS Launcher' &&
+      result.clientName === 'REZICS Library' &&
       JSON.stringify(result.scopes) === JSON.stringify(['library_entry:list', 'progress_session:list']),
     'issuer review identity, client, or requested scopes differed',
   );
-  await page.getByRole('heading', { name: 'REZICS Launcher requests access' }).waitFor();
+  await page.getByRole('heading', { name: 'REZICS Library requests access' }).waitFor();
   await page.getByText(person.email, { exact: false }).waitFor();
   return result.review as string;
 }
@@ -101,7 +101,7 @@ async function readWithCommand(stack: Stack, page: Page, person: Person, signal:
     const child = Bun.spawn(
       [
         process.execPath,
-        'apps/launcher/scripts/host.ts',
+        'apps/library/scripts/host.ts',
         '--data-dir',
         directory,
         'read-library-device',
@@ -121,13 +121,13 @@ async function readWithCommand(stack: Stack, page: Page, person: Person, signal:
     const stderr = watchPrompt(child.stderr, stack.issuer, code.resolve);
     try {
       const value = await code.promise;
-      requireStep(value, 'Launcher command did not display an issuer code');
+      requireStep(value, 'Library host command did not display an issuer code');
       await page.goto(new URL('/device', stack.issuer).href);
       await inspectDevice(page, stack, person, value);
       await approve(page);
       requireStep(
         (await child.exited) === 0 && JSON.parse(await output).status === 'ready',
-        'Launcher command failed its Library read or revocation',
+        'Library host command failed its shelf read or revocation',
       );
     } finally {
       stop.abort();
@@ -138,14 +138,14 @@ async function readWithCommand(stack: Stack, page: Page, person: Person, signal:
   }
 }
 
-function launchLauncher(stack: Stack, revoke: boolean, signal: AbortSignal) {
-  // Keep the original signing capability in the Launcher client. Forwarding through a different
+function startLibraryClient(stack: Stack, revoke: boolean, signal: AbortSignal) {
+  // Keep the original signing capability in the Library client. Forwarding through a different
   // origin or repeating the first request would invalidate the proof before the live grant check.
   const code = Promise.withResolvers<string>();
   const stop = new AbortController();
   const lifetime = AbortSignal.any([signal, stop.signal, AbortSignal.timeout(120_000)]);
   const access = createRezicsDeviceClient(stack.issuer, stack.kernel).authorize((value, uri) => {
-    requireStep(uri === stack.issuer + '/device', 'Launcher showed another issuer');
+    requireStep(uri === stack.issuer + '/device', 'REZICS Library showed another issuer');
     code.resolve(value);
   }, lifetime);
   void access.catch(code.reject);
@@ -160,7 +160,7 @@ function launchLauncher(stack: Stack, revoke: boolean, signal: AbortSignal) {
           typeof claims.sid === 'string' &&
           claims.sid &&
           claims.cnf,
-        'Launcher received the wrong identity or an unbound session',
+        'REZICS Library received the wrong identity or an unbound session',
       );
       const read = createRezicsLibraryReader(
         stack.kernel,
@@ -170,7 +170,7 @@ function launchLauncher(stack: Stack, revoke: boolean, signal: AbortSignal) {
       );
       requireStep(
         (await read({ kind: 'video-games' }, lifetime)).status === 'ready',
-        'Launcher did not complete a native Library read',
+        'REZICS Library did not complete a native shelf read',
       );
       if (revoke) await grant.revoke();
       return { grant, sessionId: claims.sid };
@@ -212,7 +212,7 @@ async function run() {
       walkAcceptanceId(process.env, 'native') &&
       walkAcceptanceId(process.env, 'browser') &&
       walkStackAdmitted(process.env, root),
-    'use an admitted native and browser walk with Launcher registration enabled',
+    'use an admitted native and browser walk with Library device registration enabled',
   );
   const stack = origins();
   const lifetime = new StackFixtureLifetime(600_000);
@@ -272,13 +272,13 @@ async function run() {
     phase = 'sign in to independent browser contexts';
     await Promise.all([browserSignIn(alicePage, stack, alice), browserSignIn(bobPage, stack, bob)]);
 
-    phase = 'start both Launcher clients';
-    const aliceLauncher = launchLauncher(stack, true, lifetime.signal);
-    cleanup.push(() => aliceLauncher.close());
-    const bobLauncher = launchLauncher(stack, false, lifetime.signal);
-    cleanup.push(() => bobLauncher.close());
-    const [aliceCode, bobCode] = await Promise.all([aliceLauncher.code(), bobLauncher.code()]);
-    requireStep(aliceCode !== bobCode, 'Launcher requests shared a user code');
+    phase = 'start both Library clients';
+    const aliceLibrary = startLibraryClient(stack, true, lifetime.signal);
+    cleanup.push(() => aliceLibrary.close());
+    const bobLibrary = startLibraryClient(stack, false, lifetime.signal);
+    cleanup.push(() => bobLibrary.close());
+    const [aliceCode, bobCode] = await Promise.all([aliceLibrary.code(), bobLibrary.code()]);
+    requireStep(aliceCode !== bobCode, 'Library requests shared a user code');
 
     phase = 'require an explicit platform grant';
     const gateDenied = await bobPage.request.post(new URL('/device/verify/inspect', stack.issuer).href, {
@@ -307,27 +307,27 @@ async function run() {
 
     phase = 'browser approval and proof-bound access';
     await approve(bobPage);
-    const bobRead = await bobLauncher.completed(bob);
+    const bobRead = await bobLibrary.completed(bob);
     const security = await bobPage.request.get(new URL('/sessions', stack.issuer).href);
     requireStep(security.status() === 200, 'browser could not inspect current Auth sessions');
     const { sessions } = await security.json();
     requireStep(
       Array.isArray(sessions) &&
         sessions.some((row) => row.id === bobRead.sessionId && row.client_id === client && row.current === false),
-      'Launcher session was absent from native Auth inventory',
+      'Library session was absent from native Auth inventory',
     );
     await approve(alicePage);
-    const aliceRead = await aliceLauncher.completed(alice);
+    const aliceRead = await aliceLibrary.completed(alice);
 
-    phase = 'read through real Kernel after Launcher revocation';
+    phase = 'read through real Kernel after Library device revocation';
     const [aliceAfter, bobAfter] = await Promise.all([readLibrary(stack, aliceRead), readLibrary(stack, bobRead)]);
     requireStep(
       aliceAfter.status === 401 &&
         aliceAfter.headers.get('www-authenticate') === 'DPoP error="invalid_token"' &&
         (await aliceAfter.json()).code === 'invalid_credentials',
-      'revoked original Launcher credential did not receive the Kernel invalid-token response',
+      'revoked original Library credential did not receive the Kernel invalid-token response',
     );
-    requireStep(bobAfter.status === 200, 'the other account lost its original Launcher credential');
+    requireStep(bobAfter.status === 200, 'the other account lost its original Library credential');
     await bobAfter.body?.cancel();
 
     phase = 'complete a separate approval in the headless command';
@@ -352,7 +352,7 @@ async function run() {
       ungrantedBrowser: 403,
       crossAccountReview: 409,
       originalKernelReads: [200, 200],
-      launcherSessionVisible: true,
+      librarySessionVisible: true,
       kernelReadsAfterAliceRevocation: [401, 200],
     }),
   );
@@ -362,7 +362,7 @@ if (import.meta.main) {
   try {
     await run();
   } catch (error) {
-    // Launcher and the browser may contain user codes, cookies or access tokens in failure context.
+    // REZICS Library and the browser may contain user codes, cookies or access tokens in failure context.
     const reason = error instanceof WalkFailure ? error.message : 'walk did not settle';
     console.error('device-authorization-walk: ' + phase + ': ' + reason);
     process.exitCode = 1;

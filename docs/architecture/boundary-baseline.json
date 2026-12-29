@@ -281,11 +281,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/feed-work.ts",
-          "edge": "value import \"../library/follow-activity.ts\" #1 => services/kernel/src/library/follow-activity.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/media.ts",
           "edge": "value import \"../access/account-read.sql\" #1 => services/kernel/src/access/account-read.sql"
         },
@@ -398,27 +393,7 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/library/follow-activity-work.ts",
-          "edge": "value import \"../content/feed-activity.ts\" #1 => services/kernel/src/content/feed-activity.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/follow-activity-work.ts",
           "edge": "value import \"../content/feed-snapshot.ts\" #1 => services/kernel/src/content/feed-snapshot.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/follow-activity-work.ts",
-          "edge": "value import \"../content/feed-work.ts\" #1 => services/kernel/src/content/feed-work.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/follow-activity.ts",
-          "edge": "type import \"../content/feed-activity.ts\" #1 => services/kernel/src/content/feed-activity.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/library/follow-activity.ts",
-          "edge": "value import \"../content/feed-activity.ts\" #1 => services/kernel/src/content/feed-activity.ts"
         },
         {
           "rule": "rule 2",
@@ -1286,33 +1261,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/accounts/$accountId.tsx",
-          "edge": "value import \"../../accounts/management/actions\" #1 => apps/web/src/accounts/management/actions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/accounts/$accountId.tsx",
-          "edge": "value import \"../../accounts/management/data\" #1 => apps/web/src/accounts/management/data.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/accounts/$accountId.tsx",
-          "edge": "value import \"../../accounts/management/pages\" #1 => apps/web/src/accounts/management/pages.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/accounts/$accountId.verification.tsx",
           "edge": "value import \"../../account-verification/journeys\" #1 => apps/web/src/account-verification/journeys.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/accounts/index.tsx",
-          "edge": "value import \"../../accounts/management/actions\" #1 => apps/web/src/accounts/management/actions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/accounts/index.tsx",
-          "edge": "value import \"../../accounts/management/data\" #1 => apps/web/src/accounts/management/data.ts"
         },
         {
           "rule": "rule 2",
@@ -1576,21 +1526,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/organizations/$organizationId.tsx",
-          "edge": "value import \"../../accounts/management/actions\" #1 => apps/web/src/accounts/management/actions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/organizations/$organizationId.tsx",
-          "edge": "value import \"../../accounts/management/data\" #1 => apps/web/src/accounts/management/data.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/organizations/$organizationId.tsx",
-          "edge": "value import \"../../accounts/management/pages\" #1 => apps/web/src/accounts/management/pages.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/platform/accounts.$accountId.erasure.tsx",
           "edge": "value import \"../../accounts/erasure-progress/page\" #1 => apps/web/src/accounts/erasure-progress/page.tsx"
         },
@@ -1787,27 +1722,6 @@
         }
       ]
     },
-    "web-imports": {
-      "owner": "imports",
-      "reason": "pre-boundary code",
-      "violations": [
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/import-review/provider-context-choice-view.tsx",
-          "edge": "value import \"../contexts/choice-native\" #1 => apps/web/src/features/contexts/choice-native.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/import-review/provider-context-choice.ts",
-          "edge": "type import \"../contexts/choice-native\" #1 => apps/web/src/features/contexts/choice-native.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/import-review/provider-queue-actions.ts",
-          "edge": "value import \"../contexts/choice-native\" #1 => apps/web/src/features/contexts/choice-native.ts"
-        }
-      ]
-    },
     "web-library": {
       "owner": "commerce",
       "reason": "pre-boundary code",
@@ -1841,11 +1755,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/library/labels-read.ts",
           "edge": "value import \"../session/cookies\" #1 => apps/web/src/session/cookies.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/library/rich-private-entry/credential.ts",
-          "edge": "value import \"../../session/cookies\" #1 => apps/web/src/session/cookies.ts"
         },
         {
           "rule": "rule 2",
@@ -2369,16 +2278,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/contexts/actions.ts",
           "edge": "value import \"../../search/suggestions\" #1 => apps/web/src/search/suggestions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/contexts/api.ts",
-          "edge": "value import \"../../community/setup-context-native\" #1 => apps/web/src/community/setup-context-native.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/contexts/choice-native.ts",
-          "edge": "value import \"../../community/setup-context-native\" #1 => apps/web/src/community/setup-context-native.ts"
         },
         {
           "rule": "rule 2",

@@ -31,10 +31,10 @@ action was interrupted after dispatch, check the current cloud copy before makin
 ## Retry and resolve
 
 The [client queue](../../../packages/client/src/offline-queue.ts) accepts a typed payload validator and a
-durable store per application and command family. The [Launcher adapter](../../../apps/launcher/src/main/sync-queue.ts)
+durable store per application and command family. The [Launcher adapter](../../../apps/library/src/main/sync-queue.ts)
 shares the application data queue with game profiles, collections, journals, mod lists and Library
 source selections. Activity and private save files have separate policies. Each device keeps the following
-state in its Launcher data directory.
+state in its Library data directory.
 
 - The local queue holds up to 64 reviewed commands per origin and account, with one pending change per
   record. A write includes a UUID, generation, base revision, record key and complete replacement or
@@ -51,9 +51,9 @@ state in its Launcher data directory.
   cached revision backward. An invalid cursor restarts the listing. A new generation drops previous
   cached records and fences old requests. Downloaded records never change installed games or local
   settings by themselves.
-- The [local store](../../../apps/launcher/src/main/sync-store.ts) checks the API origin, account ID and
+- The [local store](../../../apps/library/src/main/sync-store.ts) checks the API origin, account ID and
   command family on read. Cache and queue files are each bounded to 16 MiB and replaced atomically
-  under the exclusive Launcher host lock. They contain private plaintext records and no session token.
+  under the exclusive Library host lock. They contain private plaintext records and no session token.
   Protect the local operating system account. Use **Clear offline copy** to discard cached records
   and the cursor. Discard each outstanding change separately.
 
@@ -73,8 +73,8 @@ private files.
 ## Behavior evidence
 
 [Queue fixtures](../../../packages/client/tests/offline-queue.test.ts) cover interruption, backoff,
-bounded attempts and independent changes. [Desktop fixtures](../../../apps/launcher/src/main/sync-cloud.test.ts)
+bounded attempts and independent changes. [Desktop fixtures](../../../apps/library/src/main/sync-cloud.test.ts)
 exercise restart, account and origin isolation, generation changes, field-specific transfers and
-the export cursor. [Renderer fixtures](../../../apps/launcher/src/renderer/sync-cloud.test.tsx) exercise
+the export cursor. [Renderer fixtures](../../../apps/library/src/renderer/sync-cloud.test.tsx) exercise
 reconnection and private comparison. Packaged acceptance still needs two admitted devices, revocation,
 a concurrent edit, an interrupted write and a native export dialog.

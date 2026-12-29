@@ -14,6 +14,7 @@ compare [shared ranges](cost-collection-reads.md#shared-collection-ranges), the
 
 | When a person wants to… | Start here | Check before returning a result |
 | --- | --- | --- |
+| Find or edit a project, repository or launch target | [Portable resources](cost-personal.md#portable-resources), [Library ownership](../../../../docs/architecture/library.md) | Use the signed-in account and current scope. Follow empty pages with a continuation. Keep machine bindings on the device. |
 | Change a record, label or score | [Entry identity and Undo](entry-retention.md), [viewer facts](visibility.md) | Match the current account, exact incarnation, release and audience. A private record alone contributes no public signal. |
 | Describe a book or edition | [Reading feedback](../../../../docs/capabilities/library/reading-signals.md), [bounded totals](cost-progress.md#reading-feedback) | Keep the owner answer private by default and recheck author authority at disclosure. |
 | Keep a Fic recommendation | [Private versions](../../../../docs/capabilities/library/fic.md), [page and write costs](cost-progress.md#private-fic-records) | Scope every operation to the reader and resolve a referenced Post through Content on each visit. |

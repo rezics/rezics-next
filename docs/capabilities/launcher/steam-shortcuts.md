@@ -1,9 +1,9 @@
 # Start an installed game from Steam
 
-In the installed Windows Launcher, add a game to one Steam account as a non-Steam shortcut.
-The installed host can start local games and visual novels with Launcher closed. For Minecraft,
-install the instance first and keep Launcher open with a signed-in Minecraft account, or sign in
-on a running [terminal host](../../../apps/launcher/games.md#start-and-stop-a-game).
+In REZICS Library for Windows, add a game to one Steam account as a non-Steam shortcut.
+The installed host can start local games and visual novels with Library closed. For Minecraft,
+install the instance first and keep Library open with a signed-in Minecraft account, or sign in
+on a running [terminal host](../../../apps/library/games.md#start-and-stop-a-game).
 
 For a [BepInEx game](thunderstore.md#choose-what-play-loads), the shortcut follows the setup
 currently approved for the installation. It uses direct process tracking. If the executable hands
@@ -25,13 +25,13 @@ off to another program, start from Launcher with [child tracking or manual confi
 4. In Steam, choose **Steam → Exit**. Close other shortcut editors. Confirm they are closed and
    choose **Add to Steam**. Keep them closed until Launcher confirms the addition.
 5. Start Steam with the selected account and play the new title from its Library. The shortcut
-   records the Launcher profile path and installation ID. It leaves your game files and Launcher
-   title in place and copies no game arguments, account credentials or tokens.
+   records the Library profile path and installation ID. Your game files and the name in
+   REZICS Library stay unchanged. The shortcut copies no game arguments, account credentials or tokens.
 
 If the file or installation changes, review the updated destination and backup before confirming again.
 For a conflicting app ID, choose a different shortcut title. If this account already has the same
 installation, use its existing shortcut or select another account. To replace an old shortcut, remove
-it from Steam, exit Steam and review the new one in Launcher.
+it from Steam, exit Steam and review the new one in REZICS Library.
 
 ## Add from a terminal
 
@@ -41,20 +41,20 @@ The [local host module](../../../examples/launcher/steam-shortcuts.mjs) also sup
    and the profile you use to play.
 
    ```powershell
-   $launcher = 'C:\Path To Launcher\rezics-launcher-host.exe'
-   $profileDir = "$env:APPDATA\REZICS Launcher"
-   & $launcher --data-dir $profileDir list-installed
+   $libraryHost = 'C:\Path To Library\rezics-library-host.exe'
+   $profileDir = "$env:APPDATA\REZICS Library"
+   & $libraryHost --data-dir $profileDir list-installed
    ```
 
-2. Exit Steam completely. Quit Launcher from the tray and close any terminal host using this profile.
-   The [run command](../../../apps/launcher/host.md) needs exclusive access.
+2. Exit Steam completely. Choose **Quit REZICS Library** in the tray and close any terminal host using this profile.
+   The [run command](../../../apps/library/host.md) needs exclusive access.
    Set the instance ID from step 1 and choose the existing config folder for the Steam account you want.
    Run the following from the repository root, replacing both example values.
 
    ```powershell
    $env:REZICS_INSTANCE_ID = 'game-01234567-89ab-4cde-8012-3456789abcde'
    $env:REZICS_STEAM_CONFIG = 'C:\Program Files (x86)\Steam\userdata\12345678\config'
-   & $launcher --data-dir $profileDir run .\examples\launcher\steam-shortcuts.mjs
+   & $libraryHost --data-dir $profileDir run .\examples\launcher\steam-shortcuts.mjs
    ```
 
 3. Review the title, installation, executable, launch options, destination and backup path.
@@ -67,7 +67,7 @@ The [local host module](../../../examples/launcher/steam-shortcuts.mjs) also sup
 ## Who runs the game
 
 The shortcut calls `steam-play <instance-id>` on the installed host with the reviewed `--data-dir`.
-If Launcher or `serve` owns the profile, the command sends `start-game` to that host and returns.
+If REZICS Library or `serve` owns the profile, the command sends `start-game` to that host and returns.
 Steam may then show the shortcut as closed while Launcher is still tracking the game.
 
 With the profile free, the command opens a temporary terminal host, starts the same direct play
@@ -83,7 +83,7 @@ The desktop reads only local account folders and uses
 from `UserLocalConfigStore → friends → PersonaName` in `config/localconfig.vdf` when available.
 Linked, oversized or unreadable metadata leaves the number available. It never uses a friend’s nested
 name or reads Steam login files. The desktop passes a one-use review ticket back to Main. Main keeps the
-selected folder and derives `rezics-launcher-host.exe` from the installed Launcher executable.
+selected folder and derives `rezics-library-host.exe` from the installed Library executable.
 
 Trusted local modules can list local choices with `host.core.steamShortcuts.accounts(folder)` and
 use `host.core.steamShortcuts.preview(request)` with a

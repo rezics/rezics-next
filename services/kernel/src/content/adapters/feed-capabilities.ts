@@ -12,7 +12,6 @@ import type {
 } from '../../library/adapters/index.ts';
 import type { FollowDiscovery, FollowDiscoveryTarget } from '../../library/contract/presentation.ts';
 import type { ReadingPageViewerActionRuntime } from '../reading-page.ts';
-import type { FeedActivityStore } from '../feed-activity.ts';
 import type {
   FeedContentContextComposition,
   FeedContentContextDependencies,
@@ -113,7 +112,7 @@ export type FeedProducerCapabilities = Readonly<{
   prepareListPresentationFacts: typeof import('../../semantic/copy-work-application.ts').prepareListPresentationFacts;
   prepareContentContext: FeedContentContextComposer;
   prepareViewerPersonalActions: FeedViewerPersonalActionsPreparer;
-  create(deps: FeedDependencies, activityStore: FeedActivityStore): FeedNativeSuppliers;
+  create(deps: FeedDependencies): FeedNativeSuppliers;
   isDeadline(error: unknown): boolean;
   isAdmissionFailure(error: unknown): boolean;
 }>;

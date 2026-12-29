@@ -1,10 +1,10 @@
 import browser from '../../brand/browser.svg?url';
-import launcher from '../../brand/launcher.svg?url';
+import library from '../../brand/library.svg?url';
 import reader from '../../brand/reader.svg?url';
 import rezics from '../../brand/rezics.svg?url';
 import vault from '../../brand/vault.svg?url';
 
-const marks = { rezics, browser, launcher, reader, vault };
+const marks = { rezics, browser, library, reader, vault };
 
 /** The surrounding link or product name supplies the accessible label. */
 export function RezicsMark({

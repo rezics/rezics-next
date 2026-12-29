@@ -52,6 +52,7 @@ A saved wish, a licence and the file on disk can all change independently.
 | Where did I leave off? | [Continue](personal/progress.md) |
 | Can I transfer a specific item? | [Inventory](economy/inventory.md) |
 | Can I retrieve the file today? | [Orders and entitlements](economy/orders.md) |
+| Where is our project or game on this computer? | [REZICS Library](applications/library.md) |
 | Which installation and local files do I use? | [Launcher](applications/launcher.md) · [Project snapshots](creation/distribution.md) |
 | What did a seller receive? | [Wallet](economy/wallet.md) |
 

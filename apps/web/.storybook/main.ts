@@ -37,7 +37,7 @@ const componentRefs: Record<string, { title: string; url: string }> =
       );
 
 const preserveStoryLinks = (head = '') => {
-  const attribute = ['launcher', 'account']
+  const attribute = ['library', 'account']
     .map((id) => {
       const url = componentRefs[id]?.url;
       return url ? ` data-${id}="${encodeURIComponent(url)}"` : '';

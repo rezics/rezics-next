@@ -57,7 +57,7 @@ offline. [Permission review and rollback](extension-trust.md) apply to individua
 3. Resolve commands and loaders against that target set, then publish the slots, eligible widget IDs and
    surfaces in `extension-context`. A missing target or loader leaves dependent contributions dormant.
    Installing a dependency later activates them. The application does not need a registration order.
-4. The [renderer](../../../apps/launcher/src/renderer/surface-host.tsx) offers replacements by full ID in
+4. The [renderer](../../../apps/library/src/renderer/surface-host.tsx) offers replacements by full ID in
    the affected panel. The saved choice belongs to the installation and slot. Downloads has one global
    choice. Equal titles are valid. The menu identifies each author and local ID. Extensions marked
    `extend` append in registry order and declaration order, including alongside a selected replacement.
@@ -74,7 +74,7 @@ These [declarations](../../../packages/launcher-contract/src/workbench.ts) are v
 manifest rules. The host adds the `builtin:` prefix at registration. A downloaded ID cannot contain a
 colon or set the built-in flag. Bundled overviews are available while the registry loads or recovers.
 
-The same [host widgets](../../../apps/launcher/src/renderer/surface-widgets.tsx) serve those providers
+The same [host widgets](../../../apps/library/src/renderer/surface-widgets.tsx) serve those providers
 and independently authored packages. A widget renders trusted controls for the selected installation.
 Scripts cannot read its data or invoke its actions. For example, a mod widget can display the active
 folder and let a player toggle a manual file. The widget passes the host's own file revision and respects
@@ -97,7 +97,7 @@ An extension script runs only on the player's explicit command or a supported lo
 Run the focused contract, offline registry and renderer probes from the repository root.
 
 ```sh
-bun test ./packages/launcher-contract/src/workbench-surfaces.test.ts ./packages/launcher-core/test/workbench-surfaces.test.ts ./apps/launcher/src/renderer/surface-host.test.tsx
+bun test ./packages/launcher-contract/src/workbench-surfaces.test.ts ./packages/launcher-core/test/workbench-surfaces.test.ts ./apps/library/src/renderer/surface-host.test.tsx
 ```
 
 For desktop acceptance, install **Minecraft field kit**, choose **Local mod files** on one modded

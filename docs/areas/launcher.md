@@ -1,4 +1,7 @@
-# Extensible desktop application workbench
+# Launcher in REZICS Library
+
+[Library](library.md#cross-device-acceptance) owns the cross-device resource and device
+association. This area owns launching and managing specific installations and tools.
 
 ## Outcome
 
@@ -40,10 +43,10 @@ and Minecraft Java.
   package works through file transfer. REZICS discovery can refer to the external release.
 - An authorized player can transfer explicitly chosen preferences through REZICS. A stale writer must
   review conflicts. A new device cannot inherit credentials, paths or permission to run code.
-- A caller can operate the Launcher host without opening its window. A batch of local visual novels can be
+- A caller can operate the Library host without opening its window. A batch of local visual novels can be
   inspected, selected and imported with stable instance IDs on retry. Local games can link to online
   entries by Subject ID and remain usable when REZICS is unavailable.
-  Agents can combine Launcher host commands with authorized REZICS CLI or MCP operations where provisioned.
+  Agents can combine Library host commands with authorized REZICS CLI or MCP operations where provisioned.
 - Desktop and Overlay use the shared theme and interaction components. Native session, focus and window
   behavior have fixture coverage. Every stock feature remains reachable through the actual packaged entry.
 - Multiple bundled plugins exercise the same contribution contract. A game plugin supplies its instance and
@@ -63,7 +66,7 @@ and Minecraft Java.
 - A curator can publish an exact open-source game release with a source commit and declared licence.
   A player reviews and installs the compatible executable, starts it, then repairs a failed start and
   resumes the same save in the original instance. Reject a same-size invalid artifact before publication.
-- An explicitly admitted Web reader can hand the exact published release to the installed Launcher with the
+- An explicitly admitted Web reader can hand the exact published release to REZICS Library with the
   HTTPS download still available. Cold and warm activation open the existing Review, withdrawal and a wrong
   version block a new install, and confirmation opens the same installed release receipt on replay.
 - Players can browse, retain or delete backups, recover a specific selected Minecraft world or VN save,
@@ -97,10 +100,11 @@ owns portable data classes. [Public scope](../products/scope.md) still governs a
 
 ## Ownership and verification
 
-`apps/launcher`, `apps/overlay`, `packages/launcher-core` and `packages/launcher-contract` own desktop entry
+`apps/library`, `apps/overlay`, `packages/launcher-core` and `packages/launcher-contract` own desktop entry
 points, lifecycle and bundled features. Reuse `packages/ui` and `packages/client` within their existing ownership.
 Auth owns device grants and renewal. Kernel Access owns account preferences, admission and account erasure.
-[Application Data](../../services/kernel/src/application-data/README.md) owns portable records.
+[Application Data](../../services/kernel/src/application-data/README.md) owns portable Launcher preferences.
+[Library](library.md#cross-device-acceptance) owns personal and team resource definitions.
 [Private files](../../services/kernel/src/private-files/README.md) owns snapshot storage and quota.
 The [distribution module](../../services/kernel/src/launcher/README.md) owns publisher admission, catalogue,
 artifact metadata and reports. Each desktop Host owns local task progress and recovery.
@@ -108,7 +112,7 @@ The [acceptance matrix](launcher.capabilities.md) maps player and author journey
 
 Verify the shared UI at desktop widths in both themes. Use a fixture executable and recorded provider
 responses to exercise process output, per-instance recovery, plugin and search paths, and denied or damaged
-artifacts. Verify the Windows target with the packaged Launcher and a native fixture. Record real-game
+artifacts. Verify the Windows target with the packaged Library app and a native fixture. Record real-game
 qualification independently from fixtures.
 
 ## External conditions
@@ -119,6 +123,6 @@ Services and a licensed Java account to verify sign-in, world entry and a second
 follow their own approval and distribution rules.
 
 A connected release also needs an admitted Auth issuer and Kernel. Follow the
-[device flow](../capabilities/accounts/clients.md#launcher-device-authorization), the [two-computer journey](../capabilities/launcher/cloud-sync.md#acceptance)
+[device flow](../capabilities/accounts/clients.md#library-device-authorization), the [two-computer journey](../capabilities/launcher/cloud-sync.md#acceptance)
 and [extension discovery](../capabilities/launcher/marketplace.md) against the installed application. Public service exposure
 and release qualification retain their own decisions.

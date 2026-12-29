@@ -8,7 +8,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldSet, FieldLegend } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ContentItem, ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { contextChoiceInput, type ContextChoices } from '../contexts/choice-native';
+import { contextChoiceInput, type ContextChoices } from './provider-context-contract';
 import {
   providerContextLabel,
   type ProviderContextSource,

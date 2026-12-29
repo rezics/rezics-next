@@ -11,17 +11,17 @@ import {
   type ProviderRequest,
 } from './provider-protocol.ts';
 
-declare const REZICS_PACKAGED_LAUNCHER_HOST: boolean;
+declare const REZICS_PACKAGED_LIBRARY_HOST: boolean;
 type ProviderCommand = { executable: string; args: string[]; node?: boolean };
 let active = 0;
 
 function providerCommand(): ProviderCommand {
   const executable = process.execPath;
-  if (typeof REZICS_PACKAGED_LAUNCHER_HOST !== 'undefined' && REZICS_PACKAGED_LAUNCHER_HOST)
+  if (typeof REZICS_PACKAGED_LIBRARY_HOST !== 'undefined' && REZICS_PACKAGED_LIBRARY_HOST)
     return { executable, args: [providerFlag] };
   if (process.versions.electron) {
     if (!(process as NodeJS.Process & { defaultApp?: boolean }).defaultApp)
-      return { executable: join(dirname(executable), 'rezics-launcher-host.exe'), args: [providerFlag] };
+      return { executable: join(dirname(executable), 'rezics-library-host.exe'), args: [providerFlag] };
     return { executable, args: [fileURLToPath(new URL('./provider-child.cjs', import.meta.url))], node: true };
   }
   const script = fileURLToPath(new URL('./provider-child.ts', import.meta.url));

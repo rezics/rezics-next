@@ -13,6 +13,7 @@ import publicPage from './public-identity-page.sql';
 import publicIdentityObservationRead from './public-identity-observation.sql';
 import organizationRolesRead from './account-organization-roles.sql';
 import organizationRoleRead from './account-organization-role.sql';
+import organizationRoleLock from './account-organization-role-lock.sql';
 import { accessNativeWork, type AccessWorkAccounting } from './work.ts';
 import type {
   AccountLink,
@@ -237,6 +238,39 @@ export async function readOrganizationRoles(
   });
   for (const row of rows) roles.set(row.id, row.role);
   return roles;
+}
+
+/** Bind private continuations to this role interval, including a leave and rejoin at the same role. */
+export async function readOrganizationMembership(
+  client: Queryable,
+  route: number,
+  organizationId: string,
+  memberAccountId: string,
+  at: string,
+) {
+  const row = await organizationRoleRead.run(client, {
+    route,
+    organization_id: organizationId,
+    member_account_id: memberAccountId,
+    at,
+  });
+  return row?.openEnded ? row : null;
+}
+
+export function lockOrganizationOwner(
+  client: Queryable,
+  route: number,
+  organizationId: string,
+  memberAccountId: string,
+  at: string,
+) {
+  return organizationRoleLock.run(client, {
+    route,
+    organization_id: organizationId,
+    member_id: memberAccountId,
+    role: 'owner',
+    at,
+  });
 }
 
 export async function readOrganizationRole(

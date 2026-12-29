@@ -9,7 +9,7 @@ the approved sources in `brand-explore` at `38372ca`. Builds need only this repo
 | browser.svg | BR-H2 | REZICS Browser and its Workspace |
 | reader.svg | RD-H1 | Reader, including its offline entry |
 | vault.svg | VT-G3 | Vault, including the component embedded in Browser |
-| launcher.svg | LA-G3 | Launcher |
+| library.svg | LA-G3 | REZICS Library |
 
 Use `RezicsMark` from `@rezics/ui/rezics-mark` beside an accessible product name. Keep ordinary command
 icons, user avatars, covers and site favicons specific to the content or action they identify.

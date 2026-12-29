@@ -444,7 +444,7 @@ export class MinecraftContent {
       pathOverlaps(this.root, path) ||
       (process.platform === 'win32' && !/^[a-z]:\\/iu.test(path))
     ) {
-      throw new Error('Choose a local ZIP outside the Launcher data folder.');
+      throw new Error('Choose a local ZIP outside the Library data folder.');
     }
   }
 

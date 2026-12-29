@@ -152,7 +152,7 @@ combine two protected sources. Follow a building entrance and an event across Po
 chapter, then revoke each source independently. Compare pinned and current links. Keep notes,
 goals, runs and personal choices out of public views. Include competing edits, offline return,
 lost acknowledgement and deletion across accounts and devices. A served browser alone does
-not cover packaged Launcher and Overlay links.
+not cover packaged Library and Overlay links.
 
 ## Realms and Spaces
 
