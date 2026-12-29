@@ -3974,7 +3974,8 @@
         "apps/web/src/features/catalogue/book-count-estimate.ts",
         "apps/web/src/features/catalogue/type-frame.ts",
         "apps/web/src/features/catalogue/character-work-visit/chapter-link.ts",
-        "apps/web/src/zones/page-choice.ts"
+        "apps/web/src/zones/page-choice.ts",
+        "apps/web/src/features/catalogue/catalogue-file-sources.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -4562,7 +4563,8 @@
         "apps/web/src/features/engagement/progression-settings.tsx",
         "apps/web/src/features/feed/browsing-choice.ts",
         "apps/web/src/kernel/direct-fetch.ts",
-        "apps/web/src/books/book-id-label.ts"
+        "apps/web/src/books/book-id-label.ts",
+        "apps/web/src/economy/subject-shop-entry.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
