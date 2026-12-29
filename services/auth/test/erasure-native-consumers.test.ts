@@ -31,7 +31,7 @@ const originalExpiryOutputs: { source?: unknown; handle?: unknown; retired?: unk
 let expiredInput: Parameters<Awaited<ReturnType<typeof nativeFixture>>['host']['workflows']['createAutomated']>[0];
 let setup: ReturnType<typeof nativeFixture> | undefined;
 beforeAll(async () => {
-  setup = nativeFixture();
+  setup = nativeFixture({ restartable: true });
   f = await setup;
   governor = await f.person('native-consumer-governor');
   await f.bootstrapGovernance(governor.accountId);
@@ -559,8 +559,7 @@ test('a lost activation reply is replayed with its original key, unavailable evi
   }
   // Default maintenance has no live caller and no new approval after restart.
   void deletion.catch(() => {});
-  await f.host.workflows.close();
-  await f.host.workflows.start();
+  await f.restart();
   await eventually(
     async () =>
       !(await f.pool.query('SELECT 1 FROM auth_registration_stage WHERE registration_id=$1', [stage.registration_id]))
@@ -670,8 +669,7 @@ test('real committed credential results win while fenced uncommitted effects can
       ])
     ).rowCount,
   ).toBe(0);
-  await f.host.workflows.close();
-  await f.host.workflows.start();
+  await f.restart();
   await eventually(
     async () =>
       !(
@@ -868,14 +866,20 @@ test('real recovery establishment survives a lost committed source reply and obt
   const ports = f.bindings.workflowPorts;
   const consumerReader = ports.readOriginalLifecycleResult;
   if (!consumerReader) throw new Error('Missing installed native consumer reader');
-  // The host retains the actual completion function. Its first effect-path
-  // source read observes every invocation, including that retained function.
-  const resolve = f.host.service.internal.resolveRecoveryEstablishment;
+  // Observe both generations before maintenance can read the original effect.
   let completionEffectReads = 0;
-  f.host.service.internal.resolveRecoveryEstablishment = async (value) => {
-    completionEffectReads++;
-    return resolve(value);
+  const observeResolver = (host: typeof f.host) => {
+    const internal = host.service.internal;
+    const resolve = internal.resolveRecoveryEstablishment;
+    internal.resolveRecoveryEstablishment = async (value) => {
+      completionEffectReads++;
+      return resolve(value);
+    };
+    return () => {
+      internal.resolveRecoveryEstablishment = resolve;
+    };
   };
+  let restoreResolver = observeResolver(f.host);
   try {
     ports.readOriginalLifecycleResult = async (input) =>
       input.kind === 'recovery' && input.source.establishmentReference === reference ? null : consumerReader(input);
@@ -899,8 +903,10 @@ test('real recovery establishment survives a lost committed source reply and obt
       ports.readOriginalLifecycleResult = consumerReader;
     }
     expect(await consumerReader(request)).toEqual(original);
-    await f.host.workflows.close();
-    await f.host.workflows.start();
+    await f.restart((replacement) => {
+      restoreResolver();
+      restoreResolver = observeResolver(replacement);
+    });
     await eventually(
       async () =>
         !(await f.pool.query('SELECT 1 FROM auth_recovery_establishment WHERE reference=$1', [reference])).rowCount,
@@ -908,7 +914,7 @@ test('real recovery establishment survives a lost committed source reply and obt
     expect(completionCalls).toBe(1);
     expect(completionEffectReads).toBe(0);
   } finally {
-    f.host.service.internal.resolveRecoveryEstablishment = resolve;
+    restoreResolver();
   }
   expect(
     (await f.pool.query('SELECT 1 FROM auth_recovery_establishment WHERE reference=$1', [reference])).rowCount,
@@ -992,8 +998,7 @@ test('an interrupted real reduction finishes through the default consumer using 
   expect(progress.completed_count).toBe(0);
   expect(sourceKey).toBe(`wf:${progress.operation_id}:fence:${subject.accountId}`);
   expect(barrier).toBeDefined();
-  await f.host.workflows.close();
-  await f.host.workflows.start();
+  await f.restart();
   expect((await f.delete(owner)).status).toBe(200);
   expect(
     (await f.pool.query('SELECT 1 FROM auth_client_reduction_progress WHERE operation_id=$1', [progress.operation_id]))

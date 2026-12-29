@@ -347,13 +347,14 @@ export async function nativeFixture(
       get host() {
         return host;
       },
-      async restart() {
+      async restart(beforeStart?: (replacement: typeof host) => void) {
         if (!options.restartable) throw new Error('Restart requires independent fixture proof bindings');
         await hostRelease.release();
         pool = await openPool();
         poolRelease = ownNativePool(pool, resources, 'Auth pool');
         host = await createHost();
         hostRelease = ownHost(host);
+        beforeStart?.(host);
         await host.start();
       },
       key,
