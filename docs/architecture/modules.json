@@ -3129,7 +3129,8 @@
         "apps/web/src/features/pages/subject-candidate-actions.ts",
         "apps/web/src/features/pages/public-subject-admission.ts",
         "apps/web/src/features/pages/subject-return-path.ts",
-        "apps/web/src/features/pages/work-publication-line.tsx"
+        "apps/web/src/features/pages/work-publication-line.tsx",
+        "apps/web/src/search/subject-suggestions.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",

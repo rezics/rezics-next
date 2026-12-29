@@ -280,16 +280,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/content/report-admission.ts",
-          "edge": "value import \"../community/report-targets.ts\" #1 => services/kernel/src/community/report-targets.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/report-outcomes.ts",
-          "edge": "value import \"../community/report-targets.ts\" #1 => services/kernel/src/community/report-targets.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/content/reporter-history-targets.ts",
           "edge": "value import \"../community/report-targets.ts\" #1 => services/kernel/src/community/report-targets.ts"
         },
@@ -1122,16 +1112,6 @@
       "owner": "commerce",
       "reason": "pre-boundary code",
       "violations": [
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/checkout/offer.server.ts",
-          "edge": "value import \"../session/cookies\" #1 => apps/web/src/session/cookies.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/checkout/subject-offers.ts",
-          "edge": "value import \"../session/cookies\" #1 => apps/web/src/session/cookies.ts"
-        },
         {
           "rule": "rule 3",
           "file": "<module:web-commerce>",
@@ -2185,16 +2165,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/identity-intake-server.ts",
-          "edge": "value import \"../../search/suggestions\" #1 => apps/web/src/search/suggestions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/identity-intake-server.ts",
-          "edge": "value import \"../../search/suggestions\" #2 => apps/web/src/search/suggestions.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/music-context-profile/index.ts",
           "edge": "value import \"../../pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
         },
@@ -2202,11 +2172,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/music-reader.ts",
           "edge": "value import \"../../library/profiles\" #1 => apps/web/src/library/profiles.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/relation-editor-search.ts",
-          "edge": "type import \"../../search/suggestions\" #1 => apps/web/src/search/suggestions.ts"
         },
         {
           "rule": "rule 2",
@@ -2225,18 +2190,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/subject-terms-actions.ts",
-          "edge": "value import \"../../session/cookies\" #1 => apps/web/src/session/cookies.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/work-cast/view.tsx",
           "edge": "value import \"../../pages/cover-list\" #1 => apps/web/src/features/pages/cover-list.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/contexts/actions.ts",
-          "edge": "value import \"../../search/suggestions\" #1 => apps/web/src/search/suggestions.ts"
         },
         {
           "rule": "rule 2",
