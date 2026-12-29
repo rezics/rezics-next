@@ -28,6 +28,7 @@ const restoreDomGlobals = installDomGlobals({
   document: window.document,
   navigator: window.navigator,
   location: window.location,
+  history: window.history,
   HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLFormElement: window.HTMLFormElement,
@@ -535,9 +536,12 @@ afterAll(async () => {
   slugReader.mockRestore();
   personalReader.mockRestore();
   notifyManager.setScheduler((callback) => setTimeout(callback, 0));
-  await window.happyDOM.close();
-  restoreDomGlobals();
-  mock.restore();
+  try {
+    await window.happyDOM.close();
+  } finally {
+    restoreDomGlobals();
+    mock.restore();
+  }
 });
 
 test('building a child favorites query does not publish a public thread update during render', async () => {
