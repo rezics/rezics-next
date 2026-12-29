@@ -2,6 +2,7 @@ import { describe, expect, mock, test } from 'bun:test';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createElement, type ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
+import { statementDetailSearch, statementSearch } from '../src/checkout/creator-statement-search';
 import { formatMinorAmount } from '../src/checkout/money';
 import {
   creatorLineFixture,
@@ -14,7 +15,6 @@ mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => new Request('https://site.test'),
   setResponseHeader: () => {},
 }));
-const { statementSearch, statementDetailSearch } = await import('../src/checkout/creator-statements');
 const { CreatorStatementPage } = await import('../src/checkout/creator-statement-page');
 const { CreatorStatementsPage, StatementAmount, StatementPayment } =
   await import('../src/checkout/creator-statements-page');

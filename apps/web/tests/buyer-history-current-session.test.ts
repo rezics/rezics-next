@@ -1,7 +1,7 @@
 import { expect, mock, spyOn, test } from 'bun:test';
 import * as start from '../.storybook/react-start';
 import type { BuyerOrder } from '../src/checkout/orders';
-import type { BuyerEntitlement } from '../src/checkout/entitlements';
+import type { BuyerEntitlement } from '../src/checkout/entitlement-read';
 import {
   activeEntitlement,
   fixedEditionTerms,

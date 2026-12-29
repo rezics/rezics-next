@@ -12,7 +12,7 @@ import type {
   CreatorStatementLine,
   CreatorStatementsData,
   StatementFailure,
-} from './creator-statements';
+} from './creator-statement-admission';
 import { StatementDirectoryFrame } from './creator-statement-workspace';
 import { formatMinorAmount } from './money';
 import { recordedMoneyUnit } from './money-schema';

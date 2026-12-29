@@ -3,7 +3,7 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, type ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { BuyerOrdersCurrentRead } from '../src/checkout/orders';
-import type { BuyerEntitlementCurrentRead, BuyerEntitlementsCurrentRead } from '../src/checkout/entitlements';
+import type { BuyerEntitlementCurrentRead, BuyerEntitlementsCurrentRead } from '../src/checkout/entitlement-read';
 import type { OfferPageData } from '../src/checkout/offer';
 import type { OrderPageData } from '../src/checkout/order';
 import type { ReconciliationIntent, ReconciliationResult } from '../src/checkout/order-reconcile';

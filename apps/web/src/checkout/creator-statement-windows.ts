@@ -1,4 +1,9 @@
-import type { CreatorStatementData, CreatorStatementsAddress, CreatorStatementsData } from './creator-statements';
+import {
+  sameStatementsAddress,
+  type CreatorStatementData,
+  type CreatorStatementsAddress,
+  type CreatorStatementsData,
+} from './creator-statement-admission';
 
 export const CREATOR_STATEMENT_PREDECESSOR_LIMIT = 8;
 type Position = string | null;
@@ -23,15 +28,6 @@ type Pending = {
   focus: boolean;
 };
 type Candidate = { targetId: string; cancel(): void };
-
-function sameStatementsAddress(a: CreatorStatementsAddress, b: CreatorStatementsAddress) {
-  return (
-    a.kind === b.kind &&
-    a.locale === b.locale &&
-    a.cursor === b.cursor &&
-    (a.kind === 'list' || (b.kind === 'detail' && a.id === b.id && a.from === b.from))
-  );
-}
 
 export type StatementWindowControls = {
   previous?: Position;

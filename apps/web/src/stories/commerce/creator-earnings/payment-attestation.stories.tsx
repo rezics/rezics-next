@@ -7,7 +7,7 @@ import {
   type PaymentAttestationInput,
   type PaymentAttestationResult,
 } from '../../../checkout/creator-payment-attestation-state';
-import type { CreatorStatement } from '../../../checkout/creator-statements';
+import type { CreatorStatement } from '../../../checkout/creator-statement-admission';
 import { CreatorStatementPage } from '../../../checkout/creator-statement-page';
 import {
   creatorLineFixture,

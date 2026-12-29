@@ -3,7 +3,7 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
 import type { BuyerOrdersCurrentRead } from '../src/checkout/orders';
-import type { BuyerEntitlementsCurrentRead } from '../src/checkout/entitlements';
+import type { BuyerEntitlementsCurrentRead } from '../src/checkout/entitlement-read';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
