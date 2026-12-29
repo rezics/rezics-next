@@ -2,6 +2,7 @@ import { QueryClientContext, useQuery, useQueryClient } from '@tanstack/react-qu
 import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { browserObservation } from '../../reader/lifetime/index';
 import { useSession } from '../../session/query';
+import { OverviewContext } from './overview-context';
 import type { ReadingDomain } from './reading-overview';
 import type { Figure, RatingQuestion } from './subject-ratings';
 import { readWorkRatingSources } from './work-rating-sources-actions';
@@ -44,6 +45,7 @@ export function WorkRatingSourcesProvider({ children, ...visit }: WorkRatingVisi
 }
 
 function LiveSources({ children, ...visit }: WorkRatingVisit & { children: ReactNode }) {
+  const page = useContext(OverviewContext);
   const session = useSession();
   const owner = browserObservation(useQueryClient());
   const current = useSyncExternalStore(owner.subscribe, owner.getSnapshot, owner.getServerSnapshot);
@@ -53,6 +55,15 @@ function LiveSources({ children, ...visit }: WorkRatingVisit & { children: React
     : session.state === 'signed-out' && current.state === 'signed-out';
   const expectedReader = identity?.subject ?? null;
   const { subjectId, locale, domain, realm } = visit;
+  // Global can only offer a Work prompt. A Realm can still supply its own figure and review link.
+  const globalSeriesOrEdition =
+    domain === 'book' &&
+    page?.subject === subjectId &&
+    !realm &&
+    !page.realm &&
+    page.context?.population.kind !== 'realm' &&
+    (page.subjectType === 'schema:BookSeries' || page.subjectType === 'bf:Instance');
+  const enabled = ready && !globalSeriesOrEdition && typeof window !== 'undefined';
   // One draw per visit. Re-rendering, opening a dialog or refreshing a vote must not roll a new prompt.
   const [draw] = useState(() => Math.random());
   const query = useQuery({
@@ -66,13 +77,13 @@ function LiveSources({ children, ...visit }: WorkRatingVisit & { children: React
       realm ?? null,
       draw,
     ],
-    enabled: ready && typeof window !== 'undefined',
+    enabled,
     queryFn: ({ signal }) => readWorkRatingSources({ data: { ...visit, expectedReader, draw }, signal }),
     gcTime: 0,
     staleTime: Infinity,
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const sources = ready && query.isSuccess && query.data?.subjectId === subjectId ? query.data : undefined;
+  const sources = enabled && query.isSuccess && query.data?.subjectId === subjectId ? query.data : undefined;
   return <WorkRatingSourcesContext.Provider value={sources}>{children}</WorkRatingSourcesContext.Provider>;
 }

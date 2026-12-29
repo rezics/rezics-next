@@ -11,6 +11,7 @@ import realmRecording from '../src/kernel/recorded/realm.json';
 import { GLOBAL, QUESTION, RATING_SOURCES, readRatings } from '../src/features/pages/subject-ratings';
 import { readRatingPopulations, type PopulationInput } from '../src/features/pages/subject-rating-populations';
 import type { SessionEnv } from '../src/session/client';
+import type { OverviewValue } from '../src/features/pages/overview-context';
 
 const window = new Window({ url: `https://site.test/en/subjects/${recorded.subject}/kokoro` });
 const globals = {
@@ -462,6 +463,52 @@ test('one sparse bounded page retains the opaque next, rejects cursor/question/S
   expect(() => validatePopulationInput(input({ selected: [...ids, GLOBAL] }))).toThrow();
   expect(() => validatePopulationInput(input({ selected: [GLOBAL] }))).toThrow();
   expect(() => validatePopulationInput(input({ selected: [ids[0]!, ids[0]!] }))).toThrow();
+});
+
+test('Global Series and editions keep rating details without sampling Work invitations from follows', async () => {
+  const { OverviewContext } = await import('../src/features/pages/overview-context');
+  const { ReadingDomainContext } = await import('../src/features/pages/reading-overview');
+  const { RatingsContext } = await import('../src/features/pages/subject-ratings-view');
+  const { RatingsOnly } = await import('../src/features/pages/review-section');
+  const ratings = await readRatings(native, subjectId);
+  async function visit(subjectType: string, realm?: string) {
+    const page = {
+      locale: 'en',
+      subject: subjectId,
+      subjectType,
+      subjectLabel: 'Kokoro',
+      context: realm
+        ? { id: realm, population: { kind: 'realm', id: realm, title: names.get(realm)! } }
+        : { id: GLOBAL, population: { kind: 'global' } },
+    } as OverviewValue;
+    await act(async () => {
+      root.render(
+        <QueryClientProvider client={cache}>
+          <RouterContextProvider router={router}>
+            <OverviewContext.Provider value={page}>
+              <ReadingDomainContext.Provider value="book">
+                <RatingsContext.Provider value={ratings}>
+                  <RatingsOnly key={subjectType} subjectId={subjectId} locale="en" />
+                </RatingsContext.Provider>
+              </ReadingDomainContext.Provider>
+            </OverviewContext.Provider>
+          </RouterContextProvider>
+        </QueryClientProvider>,
+      );
+    });
+    await until(() => cache.isFetching() === 0);
+  }
+
+  await visit('schema:Book');
+  expect(paths('/follows', true)).toHaveLength(1);
+  for (const type of ['schema:BookSeries', 'bf:Instance']) {
+    await visit(type);
+    expect(host.querySelector('[data-slot="public-rating-figure"]')).not.toBeNull();
+    expect(host.querySelector('[data-slot="work-rating-details"]')).not.toBeNull();
+    expect(paths('/follows', true)).toHaveLength(1);
+  }
+  await visit('bf:Instance', ids[0]!);
+  await until(() => host.querySelector('[data-slot="work-rating-panel"]')?.getAttribute('data-source') === ids[0]);
 });
 
 test('Independent healthy rating sources survive sibling failures with targeted retries and public head isolation', async () => {
