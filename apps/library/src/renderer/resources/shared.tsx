@@ -1,0 +1,360 @@
+import {
+  isLibraryScope,
+  type BindingLocation,
+  type BindingPage,
+  type LibraryDesktopApi,
+  type LibraryRef,
+  type LibraryResource,
+  type LibraryResourceKind,
+  type LibraryScope,
+  type LibraryTargetKind,
+} from '@rezics/library-contract';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { Input } from '@rezics/ui/shadcn/input';
+import {
+  BookOpen,
+  Boxes,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  CodeXml,
+  Earth,
+  File,
+  Folder,
+  FolderKanban,
+  Gamepad2,
+  GitBranch,
+  Globe,
+  Image,
+  Monitor,
+  Package,
+  Search,
+  UserRound,
+  Users,
+  Wrench,
+} from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { Failure, Pending, useCatalogueRead } from '../actions';
+
+export type ResourceLibraryProps = {
+  api: LibraryDesktopApi;
+  accountId: string | null | undefined;
+  selected: LibraryRef | null;
+  onSelect: (ref: LibraryRef | null) => void;
+  onInspect: (location: BindingLocation) => void;
+  renderActions?: ((ref: LibraryRef, resource: LibraryResource) => ReactNode) | undefined;
+};
+
+export const resourceNames: Record<LibraryResourceKind, string> = {
+  project: 'Project',
+  repository: 'Repository',
+  game: 'Game',
+  software: 'Application',
+  asset: 'Asset',
+  book: 'Book',
+  other: 'Other',
+};
+export const targetNames: Record<LibraryTargetKind, string> = {
+  folder: 'Folder',
+  file: 'File',
+  repository: 'Checkout',
+  link: 'Web page',
+  roblox: 'Roblox game',
+  game: 'Installed game',
+  tool: 'Creative tool',
+  minecraft: 'Minecraft instance',
+  world: 'Minecraft world',
+};
+
+const resourceIcons = {
+  project: FolderKanban,
+  repository: GitBranch,
+  software: CodeXml,
+  game: Gamepad2,
+  book: BookOpen,
+  asset: Image,
+  other: Package,
+};
+export const targetIcons = {
+  folder: Folder,
+  file: File,
+  repository: GitBranch,
+  game: Gamepad2,
+  tool: Wrench,
+  minecraft: Boxes,
+  world: Earth,
+  link: Globe,
+  roblox: Gamepad2,
+};
+
+export function targetLabel(kind: LibraryTargetKind) {
+  return kind === 'minecraft' || kind === 'world' ? targetNames[kind] : targetNames[kind].toLowerCase();
+}
+
+export function typeOptions<T extends string>(labels: Record<T, string>) {
+  return (Object.keys(labels) as T[]).map((value) => ({ value, label: labels[value] }));
+}
+
+export function ResourceIcon({ kind }: { kind: LibraryResourceKind }) {
+  const Icon = resourceIcons[kind];
+  return (
+    <span className="resource-icon" data-kind={kind}>
+      <Icon aria-hidden="true" />
+    </span>
+  );
+}
+
+export function scopeName(scope: LibraryScope) {
+  return scope === 'local'
+    ? 'This device'
+    : scope === 'personal'
+      ? 'Personal'
+      : 'Team ' + scope.slice('organization:'.length);
+}
+
+export function Source({ scope }: { scope: LibraryScope }) {
+  const Icon = scope === 'local' ? Monitor : scope === 'personal' ? UserRound : Users;
+  return (
+    <span className="resource-source">
+      <Icon aria-hidden="true" />
+      {scopeName(scope)}
+    </span>
+  );
+}
+
+export function TeamField({ team, onChange }: { team: string; onChange: (value: string) => void }) {
+  const invalid = !!team && !isLibraryScope('organization:' + team);
+  return (
+    <label className="resource-field">
+      Organization ID
+      <Input
+        value={team}
+        aria-invalid={invalid}
+        autoComplete="off"
+        placeholder="Paste the team UUID"
+        onChange={(event) => onChange(event.currentTarget.value.trim())}
+      />
+      {invalid && <span className="muted">Enter the full organization UUID.</span>}
+    </label>
+  );
+}
+
+export function Destination({
+  connected,
+  from,
+  onChoose,
+}: {
+  connected: boolean;
+  from?: LibraryScope | undefined;
+  onChoose: (scope: LibraryScope) => void;
+}) {
+  const [where, setWhere] = useState(from ? '' : 'local');
+  const [team, setTeam] = useState('');
+  const scope = where === 'team' ? 'organization:' + team : where;
+  return (
+    <div className="stack">
+      <ChoiceField
+        label="Destination"
+        value={where}
+        onValueChange={setWhere}
+        items={[
+          ...(from ? [{ value: '', label: 'Choose a destination', disabled: true }] : []),
+          ...(from !== 'local' ? [{ value: 'local', label: 'This device · Private' }] : []),
+          ...(from !== 'personal'
+            ? [{ value: 'personal', label: 'Personal · Your account', disabled: !connected }]
+            : []),
+          { value: 'team', label: 'Team · Organization members', disabled: !connected },
+        ]}
+      />
+      {where === 'team' && <TeamField team={team} onChange={setTeam} />}
+      {scope === from && <p role="alert">Choose a different destination.</p>}
+      {!connected && <p className="muted">Sign in to use your personal library or a team.</p>}
+      <div className="actions">
+        <Button
+          disabled={!isLibraryScope(scope) || scope === from}
+          onClick={() => {
+            if (isLibraryScope(scope)) onChoose(scope);
+          }}
+        >
+          Continue
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+export function ResourceDialog({
+  title,
+  description,
+  children,
+  close,
+  busy = false,
+}: {
+  title: ReactNode;
+  description: ReactNode;
+  children: ReactNode;
+  close: () => void;
+  busy?: boolean;
+}) {
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) close();
+      }}
+    >
+      <DialogContent className="resource-dialog" showCloseButton={!busy}>
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function SearchField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id?: string;
+  label: string;
+  value: string;
+  onChange: (text: string) => void;
+}) {
+  return (
+    <div className="installed-search">
+      <Search aria-hidden="true" />
+      <Input
+        type="search"
+        id={id}
+        aria-label={label}
+        placeholder={label}
+        value={value}
+        maxLength={120}
+        autoComplete="off"
+        onChange={(event) => onChange(event.currentTarget.value)}
+      />
+    </div>
+  );
+}
+
+export function useSearch() {
+  const [text, setText] = useState('');
+  const [query, setQuery] = useState('');
+  useEffect(() => {
+    if (!text.trim()) {
+      setQuery('');
+      return;
+    }
+    const timer = window.setTimeout(() => setQuery(text.trim()), 220);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  return { text, setText, query };
+}
+
+// An account switch or navigation can outlive a picker or a native review.
+export function useCurrentVisit() {
+  const current = useRef(true);
+  useLayoutEffect(() => {
+    current.current = true;
+    return () => {
+      current.current = false;
+    };
+  }, []);
+  return current;
+}
+
+export function PageList<T>({
+  read,
+  name,
+  empty,
+  children,
+}: {
+  read: (cursor?: string) => Promise<BindingPage<T>>;
+  name: string;
+  empty: ReactNode;
+  children: (items: T[]) => ReactNode;
+}) {
+  // Keep recent positions and a way to restart, even over a long or sparse search.
+  const [state, setState] = useState<{ read: typeof read; trail: string[]; page: number }>({
+    read,
+    trail: [],
+    page: 1,
+  });
+  if (state.read !== read) setState({ read, trail: [], page: 1 });
+  const cursor = state.trail.at(-1);
+  const load = useCallback(() => read(cursor), [read, cursor]);
+  const [scope] = useState({});
+  const { data, error, pending, reload } = useCatalogueRead(load, scope);
+  const heading = useRef<HTMLDivElement>(null);
+  function go(trail: string[], page: number) {
+    setState({ read, trail: trail.slice(-24), page });
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'nearest' });
+  }
+  const next = data?.next;
+  return (
+    <div className="resource-page" aria-busy={pending}>
+      <div tabIndex={-1} ref={heading} className="resource-paging">
+        {(cursor || (!error && next)) && (
+          <nav aria-label={name + ' pages'}>
+            <span>Page {state.page}</span>
+            {state.page > 2 && (
+              <Button variant="ghost" size="icon-sm" aria-label="First page" onClick={() => go([], 1)}>
+                <ChevronsLeft />
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Previous page"
+              disabled={!cursor || (state.trail.length === 1 && state.page > 2)}
+              onClick={() => go(state.trail.slice(0, -1), state.page - 1)}
+            >
+              <ChevronLeft />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Next page"
+              disabled={pending || !next || !!error}
+              onClick={() => {
+                if (next) go([...state.trail, next], state.page + 1);
+              }}
+            >
+              <ChevronRight />
+            </Button>
+          </nav>
+        )}
+      </div>
+      {error ? (
+        <Failure error={error} retry={reload} />
+      ) : !data ? (
+        <Pending>Loading {name}…</Pending>
+      ) : (
+        <div inert={pending}>
+          {data.incomplete && (
+            <p role="status" className="resource-warning">
+              Some locations could not be checked. More matches may exist.
+            </p>
+          )}
+          {data.items.length ? (
+            children(data.items)
+          ) : next ? (
+            <p className="muted">No matches on this page. Continue to the next page.</p>
+          ) : cursor || data.incomplete ? (
+            <p className="muted">No more matches in the results checked.</p>
+          ) : (
+            empty
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
