@@ -1,8 +1,10 @@
-/** Each metric has its own yearly target and revision. Audio stays in whole playback seconds. */
-export const YEARLY_COMPLETION_GOAL_METRIC = 'completed_consumption_occurrences' as const;
-export const YEARLY_GOAL_METRICS = [YEARLY_COMPLETION_GOAL_METRIC, 'books', 'pages', 'seconds'] as const;
+import { YEARLY_GOAL_METRICS } from './limits.ts';
+
+export { YEARLY_GOAL_METRICS };
+export const YEARLY_COMPLETION_GOAL_METRIC: 'completed_consumption_occurrences' = YEARLY_GOAL_METRICS[0];
 export type YearlyGoalMetric = (typeof YEARLY_GOAL_METRICS)[number];
 
+/** Audio targets use whole playback seconds. */
 export const YEARLY_GOAL_LIMITS = {
   completed_consumption_occurrences: 1_000,
   books: 1_000,
