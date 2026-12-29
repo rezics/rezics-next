@@ -15,6 +15,43 @@ Local media transport uses Worker-compatible manual redirects; 3xx responses ret
 Media bytes use the `MEDIA` R2 binding for the `rezics-media` bucket. Development simulates this bucket locally.
 `POST /media` reserves a website upload; `GET /media/<id>` reads its state; `PUT /media/<id>` transports the bytes; `GET` and `HEAD /media/<id>/<variant>` ask content for permission on every request.
 
+## Transport an immutable video package
+
+[Video operations](../src/video/transport/kernel.ts) use JSON POSTs to `/media/video/api/<operation>`.
+The Worker forwards only the public operations, the current credential and a quoted
+`Idempotency-Key` for changes. Send `X-CSRF-Token` for all cookie-backed POSTs and PUTs.
+A guest can request a resolution. Access to each hosted object is decided separately.
+
+Upload each finalized part once to the exact `/media/video/upload/<packageRevisionId>/<name>`
+returned by reservation. Send its declared content type and the complete body. The Worker admits
+one exact slot, bounds the stream to the reserved size and asks [R2](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/)
+to check SHA-256 during a create-only write. On a lost response, retry the same reservation.
+An existing object must match the size and measured checksum. Without a measured checksum the
+Worker hashes the pinned object. A failed confirmation leaves custody with
+[Content](../../../services/kernel/docs/content.md#video-object-storage) for reconciliation or cleanup.
+The uploader can never write a playlist.
+
+Every `GET` and `HEAD` under `/media/video/play/<handle>/<name>` requires a fresh Kernel decision.
+The Worker checks country restrictions against trusted request metadata before evaluating validators,
+ranges or the [named byte cache](https://developers.cloudflare.com/workers/runtime-apis/cache/).
+This covers playlist-relative resources, posters, captions, seek previews and reviewer reads.
+Only the separately admitted master handle can retrieve original chunks. Those chunks bypass
+the cache. Public page caching never handles this route. The viewer receives a private, no-store
+response. Withdrawing a release stops the next request, including on a warm cache.
+
+### Video transport cost
+
+- Each public operation costs one credential prelude and one Kernel request with up to 128 KiB of input.
+- Each PUT adds at most two Kernel requests, one conditional object write and, on collision, one HEAD
+  and at most one pinned read. Confirmation separately checks storage metadata. Each part is at most
+  16 MiB. The Worker stops feeding bytes after five minutes. Neither transport loads the complete work.
+- Each playback request adds one Kernel decision, including a 304 or a denied request. HEAD uses one
+  storage metadata read. GET uses at most one conditional object read, with one range for a seek.
+  A named cache hit saves that storage read. Only complete objects up to 4 MiB are duplicated into
+  this cache, for up to five minutes. Its key uses the package, object and verified version.
+- [Transport cases](../tests/video-transport.test.ts) cover lost upload responses, withdrawal,
+  country restrictions and conditional reads. Throughput at audience scale requires separate measurement.
+
 ## Reserve and upload a post image
 
 Use [the reservation route](../src/media/reservation.ts) to `POST /media` with at most 4 KiB of JSON.

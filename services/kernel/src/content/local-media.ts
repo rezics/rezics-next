@@ -34,7 +34,7 @@ function missing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException).code === 'ENOENT';
 }
 
-async function checkDirectory(path: string, create: boolean): Promise<boolean> {
+export async function checkDirectory(path: string, create: boolean): Promise<boolean> {
   if (create) {
     try {
       await mkdir(path, { mode: 0o700 });
@@ -53,7 +53,7 @@ async function checkDirectory(path: string, create: boolean): Promise<boolean> {
   return true;
 }
 
-async function checkLocalRoot(create: boolean): Promise<boolean> {
+export async function checkLocalRoot(create: boolean): Promise<boolean> {
   if ((await realpath(REPOSITORY_ROOT)) !== REPOSITORY_ROOT)
     throw new Error('Local media repository root is not canonical');
   for (const path of [resolve(REPOSITORY_ROOT, '.temp'), LOCAL_STACK_ROOT, LOCAL_MEDIA_ROOT]) {

@@ -15,8 +15,8 @@ const headers = { 'cache-control': 'no-store' };
 
 export default {
   ...worker,
-  async fetch(request: Request): Promise<Response> {
-    if (new URL(request.url).pathname !== sitemapExportPath) return worker.fetch(request);
+  async fetch(request: Request, bindings: unknown, context: ExecutionContext): Promise<Response> {
+    if (new URL(request.url).pathname !== sitemapExportPath) return worker.fetch(request, bindings, context);
     const {
       NATIVE_WEB_SITEMAP_EXPORT_TOKEN: token,
       KERNEL_ORIGIN: kernel,
