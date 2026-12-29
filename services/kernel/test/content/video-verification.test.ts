@@ -80,18 +80,20 @@ function init(kind: VideoTrack['kind'], scale = 1000) {
   ]);
 }
 
-function video(base = 10000, offsets = [0, 1000, -1000, 0], duration = 1000) {
+function video(base = 10000, offsets = [0, 1000, -1000, 0], duration: number | number[] = 1000) {
   const payload = Buffer.alloc(8 * offsets.length);
   words(4, 0x65800000).copy(payload);
   const version = offsets.some((n) => n < 0) ? 1 : 0;
+  const varying = Array.isArray(duration);
+  const entries = varying ? offsets.flatMap((value, i) => [duration[i]!, value]) : offsets;
   return {
     payload,
     traf: (offset: number) =>
       box(
         'traf',
-        box('tfhd', words(0x20038, 1, duration, 8, 0x01010000)),
+        box('tfhd', words(0x20038, 1, varying ? duration[0]! : duration, 8, 0x01010000)),
         box('tfdt', words(1 << 24, 0, base)),
-        box('trun', words((version << 24) | 0x805, offsets.length, offset, 0x02000000, ...offsets)),
+        box('trun', words((version << 24) | (varying ? 0x905 : 0x805), offsets.length, offset, 0x02000000, ...entries)),
       ),
   };
 }
@@ -195,6 +197,58 @@ test('muxed AAC priming extends only the leading media interval and does not dou
   expect(result.durationMs).toBe(4000);
   expect(videoMasterPlaylist(result)).not.toContain('GROUP-ID');
   expect(videoMasterPlaylist(result)).toContain('CODECS="avc1.42001e,mp4a.40.2"');
+});
+
+test('fractional GOP cuts keep each cumulative EXTINF endpoint on the verified video clock', () => {
+  const scale = 57600;
+  // At 24000/1001 the second fragment ends at 461260 ticks but frame 192
+  // starts at 461261. The 119-frame case rounds in the opposite direction.
+  for (const [rate, frames, total] of [
+    [24000, 96, 312],
+    [30000, 119, 595],
+  ] as const) {
+    const tick = (frame: number) => Math.round((frame * 1001 * scale) / rate);
+    const count = Math.ceil(total / frames);
+    const durationMs = Math.round((total * 1001 * 1000) / rate);
+    let state = prepared(count, durationMs, scale);
+    const durations: number[] = [];
+    const endpoints: number[] = [];
+    for (let index = 1; index <= count; index++) {
+      const start = (index - 1) * frames;
+      const length = Math.min(frames, total - start);
+      const base = 577229 + tick(start);
+      const steps = Array.from({ length }, (_, i) =>
+        i === length - 1 ? tick(1) : tick(start + i + 1) - tick(start + i),
+      );
+      if (rate === 24000 && index === 3) {
+        expect(() => step(state, first, index, fragment(video(base + 1, [0], tick(1))))).toThrow(/decode time/);
+        expect(() => step(state, first, index, fragment(video(base, [-1], tick(1))))).toThrow(/decode time/);
+      }
+      const bytes = fragment(video(base, Array<number>(length).fill(0), steps));
+      const verified = verifyVideoPart(state, part(first, index, bytes), bytes);
+      state = verified.state;
+      durations.push(verified.duration!);
+      endpoints.push(tick(start + length - 1) + tick(1));
+    }
+    const result = finishVideoVerification(state);
+    expect(result.durationMs).toBe(durationMs);
+    const playlist = videoMediaPlaylist(result, first.id, durations);
+    let elapsedNs = 0;
+    const actual = Array.from(playlist.matchAll(/#EXTINF:([\d.]+),/g), ([, interval]) => {
+      elapsedNs += Math.round(Number(interval) * 1e9);
+      return elapsedNs;
+    });
+    expect(actual).toEqual(endpoints.map((end) => Math.round((end / scale) * 1e9)));
+  }
+});
+
+test('AAC cannot borrow a rounding tick at a muxed video boundary', () => {
+  const muxed = { id: 1, kind: 'muxed' } as const;
+  const state = startVideoVerification({ tracks: [muxed], durationMs: 5000 }, [{ trackId: 1, count: 2 }]);
+  const initial = step(state, muxed, 0, init('muxed'));
+  const current = step(initial, muxed, 1, fragment(video(), audio(188)));
+  const next = 479040 + 188 * 1024;
+  expect(() => step(current, muxed, 2, fragment(video(14000, [0]), audio(47, next + 1)))).toThrow(/decode time/);
 });
 
 test('a valid fragment prefix cannot hide a lost tail, a shortened seal, or discontinuous clocks', () => {
