@@ -1,4 +1,4 @@
-import type { VideoPostOccurrence, VideoReference, VideoTarget } from '@rezics/definitions/video';
+import type { VideoPostOccurrence, VideoPostAppearance as Appearance, VideoTarget } from '@rezics/definitions/video';
 import { isVideoReference } from '@rezics/document';
 import { nativeSourceQuery } from '../../database/native-source-query.ts';
 import { withBoundedReadOnlyTransaction } from '../../database/pool.ts';
@@ -23,7 +23,6 @@ import nodes from './read-post-videos.sql';
 
 export type VideoPostBoundary = string;
 type Head = Omit<VideoPostOccurrence, 'nodeId'>;
-type Appearance = { post: VideoPostOccurrence; reference: VideoReference };
 type Close = () => Promise<Appearance[]>;
 const limit = 12;
 const timed = { profile: 'search' } as const;
@@ -72,7 +71,7 @@ async function prepareHead(
       readAccountCommandState(client, authorRoute, authorId),
     );
     if (!author || author.fenced || author.state === 'deleted' || author.state === 'pending') return [];
-    const items: Appearance[] = [];
+    const items: Pick<Appearance, 'post' | 'reference'>[] = [];
     const final = await close(async (client) => {
       const rows = await nativeSourceQuery(client, nodes, {
         route,
@@ -91,7 +90,9 @@ async function prepareHead(
         items.push({ post: { threadId, postId, revisionId, nodeId }, reference: row.citation });
       }
     }).catch(missing);
-    return final && published(final.value, head) && final.value.authorId === authorId ? items : [];
+    if (!final || !published(final.value, head) || final.value.authorId !== authorId) return [];
+    const { createdAt, documentKind, title } = final.value;
+    return items.map((item) => ({ ...item, title, createdAt, documentKind }));
   };
 }
 

@@ -169,6 +169,7 @@ CREATE TABLE content.video_job (
 );
 CREATE INDEX video_job_erasure ON content.video_job (erasure_account_id) WHERE erasure_account_id IS NOT NULL;
 CREATE INDEX video_job_due ON content.video_job (available_at,package_id);
+CREATE INDEX video_job_home_due ON content.video_job ((route >> 4),available_at,package_id);
 
 -- Current Post head only. The document node key is JSON-quoted to preserve every
 -- accepted string, including control characters, without Postgres text coercion.

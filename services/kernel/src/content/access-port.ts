@@ -40,6 +40,8 @@ export interface ContentAccessPort {
   readonly lockKnowledgeRevisionAccounts: typeof NativeAccess.lockKnowledgeRevisionAccounts;
   readonly ensureStandingParentGrant: typeof NativeAccess.ensureStandingParentGrant;
   readonly installStandingParentGrant: typeof NativeAccess.installStandingParentGrant;
+  readonly activeContentActors: typeof NativeAccess.activeContentActors;
+  readonly allowsAutomaticMedia: typeof NativeAccess.allowsAutomaticMedia;
   readonly notificationAllowed: typeof NativeAccess.notificationAllowed;
   readonly parentCreationAuthorization: typeof NativeAccess.parentCreationAuthorization;
   readonly permissionEvidenceDeadline: typeof NativeAccess.permissionEvidenceDeadline;
@@ -130,6 +132,8 @@ export const lockAccountAuthority = forward('lockAccountAuthority');
 export const lockKnowledgeRevisionAccounts = forward('lockKnowledgeRevisionAccounts');
 export const ensureStandingParentGrant = forward('ensureStandingParentGrant');
 export const installStandingParentGrant = forward('installStandingParentGrant');
+export const activeContentActors = forward('activeContentActors');
+export const allowsAutomaticMedia = forward('allowsAutomaticMedia');
 export const notificationAllowed = forward('notificationAllowed');
 export const parentCreationAuthorization = forward('parentCreationAuthorization');
 export const permissionEvidenceDeadline = forward('permissionEvidenceDeadline');

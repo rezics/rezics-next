@@ -11605,6 +11605,13 @@ CREATE INDEX video_job_erasure ON content.video_job USING btree (erasure_account
 
 
 --
+-- Name: video_job_home_due; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX video_job_home_due ON content.video_job USING btree (((route >> 4)), available_at, package_id);
+
+
+--
 -- Name: video_part_sequence; Type: INDEX; Schema: content; Owner: -
 --
 

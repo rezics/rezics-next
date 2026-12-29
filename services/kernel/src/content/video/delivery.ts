@@ -32,6 +32,7 @@ import playlist from './playlist.sql';
 
 type Entry = Submission & Policy;
 async function currentRelease(db: CommandTransaction, input: VideoRequest['begin'], now: number) {
+  await epoch(db, input.reference.subjectId);
   const p = (await query<Release>(db)(release, { id: input.publicationId, subject: input.reference.subjectId }))
     .rows[0];
   if (
@@ -96,12 +97,16 @@ async function admitted<T>(
       !(await isActiveKnowledgeAccount(db, s.route, s.owner_id))
     )
       missing();
+    const workEpoch = await epoch(db, point.subjectId);
     if (
       previous &&
-      (previous.packageId !== id || previous.workRevision !== s.work_revision || previous.epoch !== generation)
+      (previous.packageId !== id ||
+        previous.workEpoch !== workEpoch ||
+        previous.workRevision !== s.work_revision ||
+        previous.epoch !== generation)
     )
       missing();
-    const base = { workRevision: s.work_revision, packageId: id, epoch: generation };
+    const base = { workEpoch, workRevision: s.work_revision, packageId: id, epoch: generation };
     const now = deps.clock().getTime();
     if (intent.kind === 'watch') {
       const published = await currentRelease(db, intent.selection, now);

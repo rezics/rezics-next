@@ -9,8 +9,8 @@ import {
 import type { AccountActor, Actor } from '../../request/access.ts';
 import type { CommandTransaction } from '../../command/command.ts';
 import { ProblemError } from '../../http/problem-error.ts';
-import { isActiveKnowledgeAccount } from '../access-port.ts';
-import { canReadVideoTarget, canVideo, requireVideo } from './authority.ts';
+import { activeContentActors } from '../access-port.ts';
+import { canReadVideoTarget, canVideo, requireVideo, showVideoPosters } from './authority.ts';
 import { epoch, query, read, readDirectory } from './database.ts';
 import { continuation, destination } from './locator.ts';
 import { missing, type Policy, type Release, type Submission, type VideoDependencies } from './model.ts';
@@ -59,8 +59,9 @@ function choicesFor(target: VideoTarget) {
   return choices.extend(order, limit(13));
 }
 async function policy(db: CommandTransaction, subject: string) {
-  await epoch(db, subject);
-  return (await query<Policy>(db)(work, { subject })).rows[0] ?? { work_suspended: false, work_revision: 0 };
+  const generation = await epoch(db, subject);
+  const state = (await query<Policy>(db)(work, { subject })).rows[0] ?? { work_suspended: false, work_revision: 0 };
+  return { ...state, generation };
 }
 
 export async function videoWorkPolicy(
@@ -91,7 +92,7 @@ export async function videoAppearances(
 }
 
 export function resolveVideo(deps: VideoDependencies, actor: Actor, input: VideoRequest['resolve'], deadline: number) {
-  return resolvePage(deps, actor, input, deadline, false);
+  return resolvePage(deps, actor, input, deadline, 'full');
 }
 
 async function resolvePage(
@@ -99,7 +100,7 @@ async function resolvePage(
   actor: Actor,
   input: VideoRequest['resolve'],
   deadline: number,
-  summary: boolean,
+  mode: 'full' | 'poster' | 'duration',
 ): Promise<VideoResolution> {
   checkTarget(input);
   if (input.post && !(await canReadVideoPost(deps, actor, input, deadline))) return empty(true);
@@ -109,7 +110,7 @@ async function resolvePage(
   const before = await read(deps.pool, deadline, (db) => policy(db, subject));
   if (before.work_suspended) return empty(true);
   // A closed hosted gate must leave independently admitted catalogue sources available.
-  if (actor.kind !== 'account' || (!summary && !(await canVideo(deps, actor, 'video:view', deadline))))
+  if (actor.kind !== 'account' || (mode === 'full' && !(await canVideo(deps, actor, 'video:view', deadline))))
     return empty(false);
   const scope = targetScope(input);
   const boundary = input.cursor ? destination<Page>(deps, actor, scope, input.cursor) : undefined;
@@ -134,6 +135,8 @@ async function resolvePage(
   }
   return read(deps.pool, deadline, async (db) => {
     const current = await policy(db, subject);
+    if (current.generation !== generation || before.generation !== generation)
+      throw new ProblemError('partition_unavailable');
     if (current.work_suspended || current.work_revision !== before.work_revision) return empty(true);
     const fresh = (
       await query<Release>(db)(choicesFor(input), {
@@ -151,7 +154,8 @@ async function resolvePage(
     const loaded = ids.length ? (await query<Candidate>(db)(candidates, { ids })).rows : [];
     const packages = new Map(loaded.map((s) => [s.id, s]));
     const controls = loaded.length ? await readDirectory(db, loaded) : undefined;
-    const owners = new Map<string, boolean>();
+    const people = [...new Set(loaded.flatMap((s) => (s.owner_id ? [s.owner_id] : [])))];
+    const owners = people.length ? await activeContentActors(db, people) : new Set<string>();
     const sources: VideoResolution['sources'] = [];
     for (const p of eligible) {
       const s = packages.get(p.package_id);
@@ -163,9 +167,8 @@ async function resolvePage(
         !rightsCurrent(s, deps.clock().getTime())
       )
         continue;
-      if (!owners.has(s.owner_id)) owners.set(s.owner_id, await isActiveKnowledgeAccount(db, s.route, s.owner_id));
-      if (!owners.get(s.owner_id)) continue;
-      const poster = s.plan!.tracks.find((t) => t.kind === 'poster');
+      if (!owners.has(s.owner_id)) continue;
+      const poster = mode !== 'duration' && s.plan!.tracks.find((t) => t.kind === 'poster');
       const { cursor: _cursor, ...target } = input;
       const selection = { ...target, publicationId: p.id, revision: p.revision };
       const posterUrl = poster
@@ -174,6 +177,7 @@ async function resolvePage(
             selection,
             packageId: s.id,
             workRevision: current.work_revision,
+            workEpoch: generation,
             epoch: s.epoch,
           }).baseUrl + videoPartName({ trackId: poster.id, kind: 'poster', index: 1 })
         : undefined;
@@ -189,7 +193,7 @@ async function resolvePage(
         tracks: visibleTracks(s),
         label: s.draft.title,
       });
-      if (summary) break;
+      if (mode !== 'full') break;
     }
     const last = fresh[11];
     return {
@@ -212,9 +216,10 @@ export async function videoSummaries(
   deadline: number,
 ): Promise<VideoResponse['summaries']> {
   await requireVideo(deps, actor, 'video:view', deadline);
+  const mode = (await showVideoPosters(deps, actor, deadline)) ? 'poster' : 'duration';
   const items: VideoResponse['summaries']['items'] = [];
   const one = async (target: VideoTarget) => {
-    const { sources, nextCursor } = await resolvePage(deps, actor, target, deadline, true);
+    const { sources, nextCursor } = await resolvePage(deps, actor, target, deadline, mode);
     const first = sources[0];
     if (!first) return { summary: null, nextCursor };
     const { tracks: _tracks, label: _label, featured: _featured, ...summary } = first;

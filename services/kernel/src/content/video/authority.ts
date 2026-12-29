@@ -18,6 +18,7 @@ import { withReadTransaction } from '../../semantic/read.ts';
 import { readVideoSelection, type VideoSelection } from '../../semantic/video.ts';
 import {
   accessCheck,
+  allowsAutomaticMedia,
   authorizeExposureGroup,
   prepareReadDecisions,
   readNativeAccessTime,
@@ -104,6 +105,28 @@ export async function requireVideo(
       deadline,
     );
   });
+}
+
+/** One native reader preference per summary batch. No account read means no passive image. */
+export async function showVideoPosters(deps: VideoAuthorityDependencies, actor: AccountActor, deadline: number) {
+  const { accountId } = actor;
+  const route = routeOf(accountId);
+  if (route === null || !actor.scopes.includes('account:read')) return false;
+  const check = await accessCheck(
+    deps.access,
+    actor,
+    'account:read',
+    { id: accountId, route },
+    { pool: deps.pool, deadline },
+  );
+  return withReadTransaction(
+    deps.pool,
+    async (client) => {
+      await partitionReadClient(client, partitionOf(route));
+      return (await check(client)) && allowsAutomaticMedia(client, accountId);
+    },
+    deadline,
+  );
 }
 
 export async function canVideo(

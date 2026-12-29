@@ -88,7 +88,8 @@ import { creationDeclares, parentCreationAuthorization } from './parent-creation
 export type { creationDeclares, parentCreationAuthorization } from './parent-creation.ts';
 import { permissionEvidenceDeadline } from './permission.ts';
 export type { permissionEvidenceDeadline } from './permission.ts';
-import { notificationAllowed } from './preferences.ts';
+import { readNativeAccountStates } from './account-authority.ts';
+import { notificationAllowed, readAccountPreferences } from './preferences.ts';
 export type { notificationAllowed } from './preferences.ts';
 import { createResourcePublicEligibility } from './public-eligibility.ts';
 export type { createResourcePublicEligibility } from './public-eligibility.ts';
@@ -158,6 +159,22 @@ export async function classificationWatchAdmission(accountId: string, pool: Pool
   });
 }
 
+/** Close a bounded disclosure window without copying private identity fields into Content. */
+export async function activeContentActors(
+  client: Parameters<typeof readNativeAccountStates>[0],
+  ids: readonly string[],
+) {
+  const rows = await readNativeAccountStates(client, ids);
+  return new Set(
+    rows.filter((row) => row.kind === 'actor' && row.state === 'active' && !row.fenced).map((row) => row.id),
+  );
+}
+
+/** Content only needs the reader's decision about automatically displayed media. */
+export async function allowsAutomaticMedia(client: Parameters<typeof readAccountPreferences>[0], accountId: string) {
+  return (await readAccountPreferences(client, accountId)).suitability === 'show';
+}
+
 export function createNativeContentAccess(): ContentAccessPort {
   return {
     accessCheck,
@@ -195,6 +212,8 @@ export function createNativeContentAccess(): ContentAccessPort {
     lockKnowledgeRevisionAccounts,
     ensureStandingParentGrant,
     installStandingParentGrant,
+    activeContentActors,
+    allowsAutomaticMedia,
     notificationAllowed,
     parentCreationAuthorization,
     permissionEvidenceDeadline,

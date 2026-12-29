@@ -8,6 +8,9 @@ import type {
   VideoSubmission,
 } from '@rezics/definitions/video';
 import type { AccountActor } from '../../request/access.ts';
+import { readSnapshotPartitions } from '../../database/read-snapshot.ts';
+import { partitionOf } from '../../route/route.ts';
+import { activeContentActors } from '../access-port.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { canReadVideoTarget, canVideo, type VideoAuthorityAction } from './authority.ts';
 import { epoch, getSubmission, query, read, selectedSubmissions, videoCoverage, type Custody } from './database.ts';
@@ -16,6 +19,7 @@ import {
   CONTRIBUTOR,
   denied,
   missing,
+  route,
   type Grants,
   type Policy,
   type Release,
@@ -24,6 +28,7 @@ import {
 } from './model.ts';
 import { isOpen, releasesFor, releaseValue } from './publication.ts';
 import list from './list.sql';
+import parties from './decision-parties.sql';
 
 const permissions: VideoAuthorityAction[] = [
   'video:upload',
@@ -153,6 +158,48 @@ function present(
   };
 }
 
+type Decision = {
+  package_id: string;
+  operation: 'review' | 'appeal';
+  actor_id: string | null;
+  principal_id: string | null;
+};
+
+/** Erasure fences precede background scrubbing. Close identity and delegated
+ * decision disclosure in the same snapshot as the twelve-row custody page. */
+async function closeDisclosure(db: Parameters<typeof epoch>[0], entries: Entry[]): Promise<Entry[]> {
+  const ids = entries.filter((s) => s.reviewed_by || s.reason || s.appeal).map((s) => s.id);
+  const decisions = ids.length ? (await query<Decision>(db)(parties, { ids })).rows : [];
+  const actors = new Set<string>();
+  for (const s of entries) if (s.owner_id) actors.add(s.owner_id);
+  for (const d of decisions) {
+    if (d.actor_id) actors.add(d.actor_id);
+    if (d.principal_id) actors.add(d.principal_id);
+  }
+  if (!actors.size) return [];
+  await readSnapshotPartitions(
+    db,
+    [...actors].map((id) => partitionOf(route(id))),
+  );
+  const active = await activeContentActors(db, [...actors]);
+  function admitted(s: Entry, kind: Decision['operation'], author: string | null) {
+    const row = decisions.find((d) => d.package_id === s.id && d.operation === kind);
+    return (
+      author !== null &&
+      row?.actor_id === author &&
+      active.has(author) &&
+      (!row.principal_id || active.has(row.principal_id))
+    );
+  }
+  return entries
+    .filter((s) => s.owner_id && active.has(s.owner_id))
+    .map((s) => ({
+      ...s,
+      ...(!admitted(s, 'review', s.reviewed_by) ? { reviewed_by: null, reason: null } : {}),
+      ...(!admitted(s, 'appeal', s.owner_id) ? { appeal: null } : {}),
+    }));
+}
+
 /** Private drafts never enter a staff queue. A hidden work may still be withdrawn by a custodian. */
 async function readable(deps: VideoDependencies, actor: AccountActor, s: Custody, grants: Grants, deadline: number) {
   if (s.state === 'erased') return false;
@@ -173,8 +220,9 @@ export async function readVideoSubmission(deps: VideoDependencies, actor: Accoun
   return read(deps.pool, deadline, async (db) => {
     const latest = await getSubmission(db, s.id);
     if (latest.revision !== s.revision || latest.owner_id !== s.owner_id) missing();
-    const releases = latest.state === 'ready' ? await releasesFor(db, [latest]) : [];
-    return present(deps, latest, actor, grants, releases, deps.clock().getTime());
+    const visible = (await closeDisclosure(db, [latest]))[0] ?? missing();
+    const releases = visible.state === 'ready' ? await releasesFor(db, [visible]) : [];
+    return present(deps, visible, actor, grants, releases, deps.clock().getTime());
   });
 }
 
@@ -232,7 +280,7 @@ export async function listVideos(
       const seen = disclosed.get(s.id);
       return seen && seen.owner_id === s.owner_id && seen.revision === s.revision;
     });
-    const latest = await selectedSubmissions(db, admitted);
+    const latest = await closeDisclosure(db, await selectedSubmissions(db, admitted));
     const records = await releasesFor(
       db,
       latest.filter((s) => s.state === 'ready'),

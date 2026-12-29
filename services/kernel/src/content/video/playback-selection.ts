@@ -3,7 +3,7 @@ import type { AccountActor } from '../../request/access.ts';
 import { locate } from './locator.ts';
 import type { Submission, VideoDependencies } from './model.ts';
 
-export type Handle = { packageId: string; workRevision: number; epoch: number } & (
+export type Handle = { packageId: string; workRevision: number; workEpoch: number; epoch: number } & (
   | { kind: 'watch'; selection: VideoRequest['begin'] }
   | { kind: 'poster'; selection: VideoRequest['begin'] }
   | { kind: 'preview' | 'master'; digest: string }

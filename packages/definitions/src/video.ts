@@ -1,3 +1,5 @@
+import type { VideoReference } from '@rezics/document/snapshot';
+export type { VideoReference } from '@rezics/document/snapshot';
 import { canonicalLanguageKey } from './language.ts';
 export { VideoCaptionError, videoCaptionEnd, VIDEO_MAX_CAPTION_BYTES } from './video-captions.ts';
 
@@ -8,17 +10,15 @@ export function videoLanguageKey(value: unknown): string | null {
   return canonicalLanguageKey(value);
 }
 
-/** A reference identifies a work. Timed references pin one edit in milliseconds. */
-export type VideoReference = {
-  subjectId: string;
-  timelineId?: string;
-  packageRevisionId?: string;
-  startMs?: number;
-  endMs?: number;
-};
-
 export type VideoOccurrence = { subjectId: string; statementId: string };
 export type VideoPostOccurrence = { threadId: string; postId: string; revisionId: string; nodeId: string };
+export type VideoPostAppearance = {
+  post: VideoPostOccurrence;
+  reference: VideoReference;
+  title: string | null;
+  createdAt: string;
+  documentKind: 'opening' | 'reply';
+};
 export type VideoTarget = {
   reference: VideoReference;
   context: string;
@@ -220,7 +220,7 @@ export type VideoResponse = {
   inventory: { items: (VideoPart & { confirmed: boolean })[]; nextCursor: string | null };
   preview: VideoPlayback;
   master: { baseUrl: string; trackId: number; count: number; expiresAt: string };
-  appearances: { items: { post: VideoPostOccurrence; reference: VideoReference }[]; nextCursor: string | null };
+  appearances: { items: VideoPostAppearance[]; nextCursor: string | null };
   summaries: { items: { summary: VideoSummary | null; nextCursor: string | null }[] };
   resolve: VideoResolution;
   begin: VideoPlayback;

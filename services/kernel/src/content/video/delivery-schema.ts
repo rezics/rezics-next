@@ -64,7 +64,19 @@ const citation = t.Union([
 ]);
 export const appearances = t.Object(
   {
-    items: t.Array(t.Object({ post, reference: citation }, closed), { maxItems: 12 }),
+    items: t.Array(
+      t.Object(
+        {
+          post,
+          reference: citation,
+          title: t.Union([t.String({ maxLength: 512 }), t.Null()]),
+          createdAt: instant,
+          documentKind: t.Enum(['opening', 'reply']),
+        },
+        closed,
+      ),
+      { maxItems: 12 },
+    ),
     nextCursor,
   },
   closed,

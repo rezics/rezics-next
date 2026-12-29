@@ -1,8 +1,9 @@
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, noEffect, runCommand } from '../../command/command.ts';
-import { newId, partitionOf } from '../../route/route.ts';
+import { newId, partitionOf, PARTITIONS } from '../../route/route.ts';
 import type { WorkContext } from '../../work/registry.ts';
+import { isActiveKnowledgeAccount, shareAccount } from '../access-port.ts';
 import { withWritableNoticeRoute } from '../notices.ts';
 import { getCustody, query, read, requireVideoHomes } from './database.ts';
 import { retireVideo, scheduleVideo } from './lifecycle.ts';
@@ -11,6 +12,7 @@ import { VideoObjectConflict, VideoStorageError, videoPrefix, type VideoStorage 
 import { VideoVerificationError } from './verification/index.ts';
 import { inspectBatch, playlistBatch, type CommitBatch, type VerificationJob } from './verification-work.ts';
 import due from './due.sql';
+import dueHomes from './due-homes.sql';
 import claim from './claim.sql';
 import lease from './lease.sql';
 import canWritePlaylist from './can-write-playlist.sql';
@@ -34,6 +36,8 @@ type Job = { attempts: number } & (
 );
 const hour = 3600_000;
 const writerLease = 10 * 60_000;
+const turns = 32;
+const homesPerTurn = PARTITIONS / turns;
 const deadline = () => Date.now() + 10_000;
 
 /** Retire first. Repeat from the start after upload, playlist-writer and private byte-cache lifetimes. */
@@ -131,7 +135,10 @@ async function prepare(
         read(
           pool,
           deadline(),
-          async (db) => (await query(db)(canWritePlaylist, { ...key, at: clock().toISOString() })).rowCount === 1,
+          async (db) =>
+            !!s.owner_id &&
+            (await query(db)(canWritePlaylist, { ...key, at: clock().toISOString() })).rowCount === 1 &&
+            (await isActiveKnowledgeAccount(db, s.route, s.owner_id)),
         ),
       );
   }
@@ -152,7 +159,15 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
           expires: new Date(now.getTime() + writerLease).toISOString(),
         })
       ).rows[0];
-      return job ? { s, job } : null;
+      if (!job) return null;
+      if (
+        (job.phase === 'verify' || job.phase === 'playlists') &&
+        (!s.owner_id || !(await isActiveKnowledgeAccount(db, s.route, s.owner_id)))
+      ) {
+        // Keep the lease until a retry. Account retirement supersedes any lease.
+        return null;
+      }
+      return { s, job };
     },
     deadline(),
   );
@@ -187,6 +202,10 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
     pool,
     { maintenance: true, partition: partitionOf(key.route), deadline: deadline(), clock },
     async (db, { time }) => {
+      if (verifying) {
+        if (!s.owner_id || !(await isActiveKnowledgeAccount(db, s.route, s.owner_id))) return noEffect(null);
+        await shareAccount(db, s.owner_id);
+      }
       await getCustody(db, key.id, true);
       const at = authoritativeTimeValue(time);
       if (!(await query(db)(lease, { ...key, at })).rowCount) return noEffect(null);
@@ -198,29 +217,36 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
 }
 
 /** One due page is also the recovery entry point for a lost worker. */
-export async function runVideoWorkPage(pool: Pool, storage: VideoStorage, clock: Clock): Promise<number> {
-  const jobs = await read(
-    pool,
-    deadline(),
-    async (db) => (await query<Ref>(db)(due, { at: clock().toISOString() })).rows,
-  );
+export async function runVideoWorkPage(pool: Pool, storage: VideoStorage, clock: Clock, window = 0): Promise<number> {
+  const { jobs, examined } = await read(pool, deadline(), async (db) => {
+    const at = clock().toISOString();
+    const prefix = (await query<Ref & { active: boolean | null }>(db)(due, { at })).rows;
+    const jobs: Ref[] = prefix.filter((row) => row.active);
+    if (prefix.length && !jobs.length) {
+      // A frozen prefix must neither starve other homes nor force an unbounded skip.
+      const first_home = (window % turns) * homesPerTurn;
+      jobs.push(...(await query<Ref>(db)(dueHomes, { at, first_home, last_home: first_home + homesPerTurn })).rows);
+    }
+    return { jobs, examined: prefix.length };
+  });
   let failure: unknown;
   for (let i = 0; i < jobs.length; i += 2) {
     const results = await Promise.allSettled(jobs.slice(i, i + 2).map((job) => turn(pool, storage, clock, job)));
     for (const result of results) if (result.status === 'rejected') failure ??= result.reason;
   }
   if (failure) throw failure;
-  return jobs.length;
+  return examined;
 }
 
 export async function registerVideoWork(context: WorkContext, storage: VideoStorage) {
   const name = 'content.video.process';
-  const next = DBOS.registerStep(() => runVideoWorkPage(context.pool, storage, context.clock), {
+  const next = DBOS.registerStep((window: number) => runVideoWorkPage(context.pool, storage, context.clock, window), {
     name: name + '.page',
   });
   DBOS.registerWorkflow(
     async (_scheduledAt: Date) => {
-      for (let iteration = 0; iteration < 32; iteration++) if (!(await next())) return;
+      const first = Math.floor(_scheduledAt.getTime() / 60_000) % turns;
+      for (let iteration = 0; iteration < turns; iteration++) if (!(await next(first + iteration))) return;
     },
     { name },
   );

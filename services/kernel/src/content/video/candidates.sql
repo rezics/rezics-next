@@ -1,4 +1,4 @@
 SELECT s.id,s.route,s.owner_id,s.subject_id,s.timeline_id,s.draft,s.plan,p.epoch
 FROM content.video_submission s
-JOIN core.partition p ON p.partition_no=(s.route >> 4) AND p.write_state='active'
+JOIN core.partition p ON p.partition_no=(s.route >> 4) AND p.write_state='active' AND p.moved_to IS NULL
 WHERE s.id=ANY(:ids::uuid[]) AND s.state='ready' AND s.review='approved';
