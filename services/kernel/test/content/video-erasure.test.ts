@@ -275,6 +275,11 @@ test('video erasure removes work parties across partitions, preserves a newer re
       throw new Error('Video erasure did not settle within the fixture bound');
     }
     const now = Date.now() + 60_000;
+    // A spent scheduling window may observe a due job but cannot start its
+    // purge or take a lease that would delay the next admitted window.
+    const manifest = videoKey(released, 'master.m3u8');
+    await runVideoWorkPage(pool, storage, () => new Date(now), 0, Date.now());
+    expect(objects.has(manifest)).toBe(true);
     // An entire older due page belongs to a fenced home. Start the rotation
     // outside the uploader's half so an empty window must keep work alive.
     const older = Array.from({ length: 8 }, () => newId(restrictionRoute));
@@ -292,7 +297,6 @@ test('video erasure removes work parties across partitions, preserves a newer re
     await pool.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [frozen]);
     try {
       const first = partitionOf(route) < PARTITIONS / 2 ? 16 : 0;
-      const manifest = videoKey(released, 'master.m3u8');
       for (let turn = 0; turn < 32 && objects.has(manifest); turn++) {
         const examined = await runVideoWorkPage(pool, storage, () => new Date(now), first + turn);
         expect(examined).toBeGreaterThan(0);

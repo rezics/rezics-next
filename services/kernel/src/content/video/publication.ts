@@ -163,6 +163,7 @@ export async function withdrawVideo(
   await workLock(db, subject);
   const p = (await query<Release>(db)(releaseLock, { id: input.publicationId, subject })).rows[0] ?? missing();
   if (p.package_id !== s.id) missing();
+  if (!isOpen(p, Date.parse(at))) stale();
   await close(db, p.id, input.publicationRevision, at);
   await query(db)(bump, { id: s.id, subject, suspended: s.suspended, at });
 }

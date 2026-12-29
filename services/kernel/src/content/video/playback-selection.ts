@@ -6,7 +6,7 @@ import type { Submission, VideoDependencies } from './model.ts';
 export type Handle = { packageId: string; workRevision: number; workEpoch: number; epoch: number } & (
   | { kind: 'watch'; selection: VideoRequest['begin'] }
   | { kind: 'poster'; selection: VideoRequest['begin'] }
-  | { kind: 'preview' | 'master'; digest: string }
+  | { kind: 'preview' | 'master'; digest: string; submissionRevision: number }
 );
 
 /** Review and recovery may precede a release. Expiry ends all access to media. */

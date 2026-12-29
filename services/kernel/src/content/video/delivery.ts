@@ -128,13 +128,15 @@ async function admitted<T>(
         missing();
       return fn(db, { s, handle: { ...base, ...intent } });
     }
+    // Private reads have no release revision to invalidate on a package takedown.
     if (
       s.digest !== intent.digest ||
+      (previous && 'digest' in previous && previous.submissionRevision !== s.revision) ||
       (kind === 'master' && (s.owner_id !== actor.accountId || !s.draft.rights.retainMaster))
     )
       missing();
     if (!rightsUnexpired(s, now)) missing();
-    return fn(db, { s, handle: { ...base, kind: intent.kind, digest: s.digest } });
+    return fn(db, { s, handle: { ...base, kind: intent.kind, digest: s.digest, submissionRevision: s.revision } });
   });
 }
 

@@ -216,8 +216,14 @@ async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
   );
 }
 
-/** One due page is also the recovery entry point for a lost worker. */
-export async function runVideoWorkPage(pool: Pool, storage: VideoStorage, clock: Clock, window = 0): Promise<number> {
+/** Finish an admitted pair. Remaining jobs keep their due times without taking a lease. */
+export async function runVideoWorkPage(
+  pool: Pool,
+  storage: VideoStorage,
+  clock: Clock,
+  window = 0,
+  stopAt = Infinity,
+): Promise<number> {
   const { jobs, examined } = await read(pool, deadline(), async (db) => {
     const at = clock().toISOString();
     const prefix = (await query<Ref & { active: boolean | null }>(db)(due, { at })).rows;
@@ -230,7 +236,7 @@ export async function runVideoWorkPage(pool: Pool, storage: VideoStorage, clock:
     return { jobs, examined: prefix.length };
   });
   let failure: unknown;
-  for (let i = 0; i < jobs.length; i += 2) {
+  for (let i = 0; i < jobs.length && Date.now() < stopAt; i += 2) {
     const results = await Promise.allSettled(jobs.slice(i, i + 2).map((job) => turn(pool, storage, clock, job)));
     for (const result of results) if (result.status === 'rejected') failure ??= result.reason;
   }
@@ -240,13 +246,27 @@ export async function runVideoWorkPage(pool: Pool, storage: VideoStorage, clock:
 
 export async function registerVideoWork(context: WorkContext, storage: VideoStorage) {
   const name = 'content.video.process';
-  const next = DBOS.registerStep((window: number) => runVideoWorkPage(context.pool, storage, context.clock, window), {
-    name: name + '.page',
-  });
+  // A slow storage pair may outlast its minute. Leave the other local maintenance
+  // slot available. The database lease still arbitrates work across processes.
+  let busy = false;
+  const next = DBOS.registerStep(
+    async (window: number, stopAt: number) => {
+      if (busy || Date.now() >= stopAt) return false;
+      busy = true;
+      try {
+        const examined = await runVideoWorkPage(context.pool, storage, context.clock, window, stopAt);
+        return examined > 0 && Date.now() < stopAt;
+      } finally {
+        busy = false;
+      }
+    },
+    { name: name + '.page' },
+  );
   DBOS.registerWorkflow(
-    async (_scheduledAt: Date) => {
-      const first = Math.floor(_scheduledAt.getTime() / 60_000) % turns;
-      for (let iteration = 0; iteration < turns; iteration++) if (!(await next(first + iteration))) return;
+    async (scheduledAt: Date) => {
+      const first = Math.floor(scheduledAt.getTime() / 60_000) % turns;
+      const stopAt = scheduledAt.getTime() + 45_000;
+      for (let iteration = 0; iteration < turns; iteration++) if (!(await next(first + iteration, stopAt))) return;
     },
     { name },
   );

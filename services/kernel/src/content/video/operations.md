@@ -34,7 +34,7 @@ also depend on the selected queue, record and current video grants. A visible sc
 | Inspect the frozen package | `preview`, `review` | `video:review` on the exact digest. Verify the decision, reviewer, time and reason. |
 | Appeal a rejection | `appeal` | Submit the reason with `video:upload`. A reviewer can decide the appealed revision. |
 | Change availability | `publish`, `withdraw` | `video:publish`. Pass `subjectId` and the package ID and revision. Read each affected publication ID, revision, audience, dates and state. |
-| Suspend a package | `moderate` | `video:moderate`. Use the work ID and package revision. Suspension withdraws its releases. Restoring the package leaves them withdrawn. |
+| Suspend a package | `moderate` | `video:moderate`. Use the work ID and package revision. Suspension withdraws active and scheduled releases. Restoring the package leaves them withdrawn. |
 | Restrict a work | `policy`, `restrict` | `video:moderate`. Read the work in its Context. Pass the returned `workRevision`, requested state and reason. This also works with no package. |
 | Retrieve a retained original | `master` | `video:master`, ownership and the package digest. The owner receives a short-lived chunk location and count. |
 
@@ -54,7 +54,9 @@ A failed read provides no evidence about availability.
 
 The transport requires `account:read` for every media admission, including posters, reviewer previews
 and master recovery. Keep the matching video action, any current publication, Subject and Context
-authority in effect throughout the visit. Copy neither the media handle nor credentials between hosts.
+authority in effect throughout the visit. Preview and master locations bind the current submission
+revision. Request a fresh location after a change, including suspension and restoration.
+Copy neither the media handle nor credentials between hosts.
 
 ## Play a cited interval
 
@@ -127,7 +129,8 @@ Keep handles, watch positions and private evidence out of citations and logs.
    and tracks before deciding. Confirm the chosen publication scope,
    schedule and featured status before release. A replacement includes the prior publication's
    `id` and `revision` in `replace`. A future switch shortens the current release at the switch time.
-   Read both affected submissions again. Withdrawal needs its own publication revision and reason.
+   Read both affected submissions again. Withdraw only active or scheduled releases with their
+   current publication revision and a reason. An expired release keeps its original end and state.
    Restoring an eligible release requires a fresh publish. For a work-wide moderation decision,
    include `workRevision` even when it is zero.
 
@@ -155,7 +158,8 @@ Stop on denied authority. Restart a stale cursor from the first page.
 | Inventory | Seek at most 129 rows after the saved part index and track. Return 128 and a cursor when more remain. |
 | Studio | The owner's queue uses their account home. Staff reads require complete placement coverage. Seek 13 rows and check 12. Each package has at most 64 historical publications. The upper bound on one page is 768 releases. |
 | Source selection | Seek 13 releases ordered by featured status and ID. Check eligibility on 12. Read and close against current work authority. Summaries admit eight distinct target positions per call, processed two at a time. |
-| Scheduled work | The maintenance workflow `content.video.process` starts every minute and takes up to 32 pages of eight due jobs, two at a time. When the entire due prefix is closed, each step checks up to 128 homes with an indexed seek for eight jobs per home and selects at most eight. |
+| Scheduled work | The maintenance workflow `content.video.process` runs every minute for up to 32 pages of eight due jobs. Each worker admits one pair at a time during the first 45 seconds of the scheduled minute. An admitted pair may finish later. A busy worker skips overlapping runs. |
+| Closed partitions | When the entire due prefix is blocked, each step checks up to 128 homes with an indexed seek for eight jobs per home and selects at most eight. The first window rotates each scheduled minute. |
 | Inspection | Read up to 24 parts per step, three in flight. [Verification](verification/README.md) inspects bounded conditional ranges, records timing and checkpoints the inventory digest. One playlist step reads at most one track of up to 32,768 durations or builds the master. |
 | Retirement | Purge up to 16 objects at a time. A later sweep checks for late writes before releasing quota. Retire up to 256 part records and 128 decision records per step. |
 
