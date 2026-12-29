@@ -3,12 +3,10 @@ import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router'
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useSession } from '../../../session/query';
 import { ZonesOwnerWorkspace } from '../../../features/zones/manage/workspace';
-import { changeMyZone, duplicateMyZone, readMyZones } from '../../../features/zones/manage/actions';
-import { listInput } from '../../../features/zones/manage/model';
+import { changeMyZone, duplicateMyZone, listInput, readMyZones } from '../../../features/zones/manage/actions';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { ZonesPending, ZonesRouteError } from '../../../features/zones/manage/route-feedback';
 import { captureOwnerRead, sameOwnerRead, useOwnerLifetime } from '../../../features/zones/editor/owner-lifetime';
-import type { CommandOutcome, ListOutcome } from '../../../features/zones/manage/model';
 
 export const Route = createFileRoute('/my/zones/')({
   beforeLoad: requireSignedIn,
@@ -16,11 +14,11 @@ export const Route = createFileRoute('/my/zones/')({
   loaderDeps: ({ search }) => ({ input: listInput(search), locale: getLocale() }),
   loader: async ({ context, deps, abortController }) => {
     const requestedOwner = captureOwnerRead(context.queryClient, abortController.signal);
-    const outcome = requestedOwner
+    const outcome: Awaited<ReturnType<typeof readMyZones>> = requestedOwner
       ? await readMyZones({
           data: { ...deps.input, expectedReader: requestedOwner.reader, admission: requestedOwner.admission },
         })
-      : ({ kind: 'signed-out' } as ListOutcome);
+      : { kind: 'signed-out' };
     return { outcome, requestedOwner, input: deps.input, locale: deps.locale };
   },
   pendingComponent: ZonesPending,
@@ -63,8 +61,8 @@ function MyZonesRoute() {
       input={input}
       outcome={sessionState === 'signed-out' ? visibleOutcome : currentRead ? visibleOutcome : null}
       owner={lifetime}
-      onChange={(command, capture): Promise<CommandOutcome> => {
-        if (!lifetime.isCurrent(capture)) return Promise.resolve({ kind: 'stale' });
+      onChange={(command, capture) => {
+        if (!lifetime.isCurrent(capture)) return Promise.resolve({ kind: 'stale' as const });
         return changeMyZone({
           data: {
             ...command,
@@ -76,8 +74,8 @@ function MyZonesRoute() {
       }}
       onReload={() => router.invalidate()}
       duplicateLayout={{
-        submit: (command, capture): Promise<CommandOutcome> => {
-          if (!lifetime.isCurrent(capture)) return Promise.resolve({ kind: 'stale' });
+        submit: (command, capture) => {
+          if (!lifetime.isCurrent(capture)) return Promise.resolve({ kind: 'stale' as const });
           return duplicateMyZone({
             data: {
               ...command,

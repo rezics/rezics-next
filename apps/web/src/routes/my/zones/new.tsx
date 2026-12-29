@@ -7,7 +7,6 @@ import { useSession } from '../../../session/query';
 import { pageHead } from '../../../shell/head';
 import { pageHeadContext } from '../../../shell/head-context';
 import { useOwnerLifetime } from '../../../features/zones/editor/owner-lifetime';
-import type { CommandOutcome } from '../../../features/zones/manage/model';
 
 export const Route = createFileRoute('/my/zones/new')({
   head: ({ match }) =>
@@ -28,8 +27,8 @@ function CreateZoneRoute() {
       owner={lifetime}
       locale={locale}
       session={state}
-      onCreate={(command, admission): Promise<CommandOutcome> => {
-        if (!lifetime.isCurrent(admission)) return Promise.resolve({ kind: 'stale' });
+      onCreate={(command, admission) => {
+        if (!lifetime.isCurrent(admission)) return Promise.resolve({ kind: 'stale' as const });
         return createMyZone({
           data: {
             ...command,
