@@ -120,6 +120,13 @@ export function SubjectLibraryLeaf({
     observation.owner,
     observation.value.scope,
   ]);
+  // A correction carries a bounded visit ID. Keep the full address local and preserve the ID
+  // through ordinary slot refreshes so an uncertain command can retry with its original operands.
+  const review = useRef<{ address: string; entrySeed: number; id: string } | null>(null);
+  const { entrySeed } = observation.value;
+  if (saveOnly || session.state !== 'signed-in') review.current = null;
+  else if (!review.current || review.current.address !== addressScope || review.current.entrySeed !== entrySeed)
+    review.current = { address: addressScope, entrySeed, id: crypto.randomUUID() };
   const signature = JSON.stringify([
     addressScope,
     admitted,
@@ -252,7 +259,7 @@ export function SubjectLibraryLeaf({
         locale={locale}
         data={current}
       />
-      {session.state === 'signed-in' && (
+      {review.current && (
         <RichPrivateEntry
           subject={{ id: frame.id, label: privateLabel }}
           targetShown={!!current.entry && frame.type === 'schema:Book'}
@@ -265,13 +272,13 @@ export function SubjectLibraryLeaf({
               : null
           }
           origin={{
-            lifetime: JSON.stringify([observation.owner, addressScope, observation.value.entrySeed]),
+            lifetime: review.current.id,
             isCurrent: () => {
               const latest = observation.read();
               return (
                 observation.isMounted() &&
                 latest.scope === observation.value.scope &&
-                latest.entrySeed === observation.value.entrySeed &&
+                latest.entrySeed === entrySeed &&
                 latest.viewer === session.subject &&
                 latest.sessionReady &&
                 latest.entryAdmitted
