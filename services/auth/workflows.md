@@ -215,13 +215,14 @@ or keys. Ordinary `createAuthService` callers never start DBOS.
 `createAccountWorkflows` remains available for explicitly composed hosts and
 isolated fixtures, including a separate native system database. The application
 calls `expireDueRegistrations` when advancing its authoritative clock. Public
-registrations receive durable expiry messages. For an interrupted automation,
-the sweep checks its exact current request and reservation and uses only the
-[native release commands](erasure.md). Access decides when the reservation is due.
-A stale approval cannot authorize resume, provisioning or activation. The sweep
-records expiry and clears the staged credential only after release and acceptance
-of the subject's erasure obligation. Interrupted delivery retries the same keys.
-An independently fenced creator or operator keeps its existing erasure consumer.
+registrations receive durable expiry messages. A stale approval cannot resume,
+provision or activate an automation. Access decides when a reservation expires.
+For pending accounts, retry the original [release commands](erasure.md) and
+record expiry only after accepting the subject's erasure. If another sweep
+retired the stage, verify its obligation, barrier and proof. For a lost activation
+reply, match the committed result against the locked stage, request and receipt
+before clearing the staged secret. Return no result. Missing evidence stays due.
+Fenced creators and operators keep their erasure consumers.
 
 ## Journal only the required references
 
