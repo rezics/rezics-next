@@ -135,6 +135,16 @@ python3 -B "$tools/capacity_service.py" --budget 4.494 6 100 series="$result"
 For new controls set `REZICS_CAPACITY_ARMS=read,mixed,read` and
 `REZICS_CAPACITY_RATE=909,1010,909`. Use `--read-controls 100` instead of `--budget 4.494 6 100`.
 Keep both estimates. Check unmatched inputs and missing reads under `unpriced`.
+`save_cpu_s_at_current` prices the required saving at the measured volume of
+timely originals, assuming the same read cost and proportional scaling through drain.
+
+With a complete mixed offer and `steps.json`, `create_failed_before_close` counts
+failed Creates that finished before the window closed. `create_target_lost_by_ms`
+is the end of the first 100 ms interval when those failures alone ruled out the
+requested rate. Until close, count every other slot as a possible timely success.
+Zero means too few slots were offered. A value at close includes late results.
+A blank loss time with a measured failure count means the Create count reached
+the target. Two blanks mean no usable clock. Score publication and other gates separately.
 
 Match finished arms to the plan by start time, counting from zero. `http_mix` counts timely
 completions, `delivered_mix` requires physical confirmation and `complete_offer` adds probes,
