@@ -1,4 +1,5 @@
 import {
+  createAccountWorkflows,
   createAuthHost,
   createBarrierProofVerifier,
   createNativeWorkflowProofPorts,
@@ -11,6 +12,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { createCipheriv, createHash, createHmac, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { Pool } from 'pg';
+import { registerAuthMaintenance } from '../../../auth/src/maintenance.ts';
 import { accessActionCatalogue, createAccess, type AccessConfig } from '../../src/access/index.ts';
 import { createNativeAccountBindings } from '../../src/access/native-account-bindings.ts';
 import { admitGroup, PlatformClosedError } from '../../src/access/gates/admission.ts';
@@ -296,7 +298,7 @@ export type IdentitySupport = {
   setStatisticGrant(enabled: boolean): Promise<void>;
   approveOpening(key: string): Promise<string>;
   seedBaseline(count: number): Promise<void>;
-  grow(index: number): Promise<void>;
+  grow(first: number, endExclusive: number): Promise<void>;
 };
 
 /** Native ordinary composition shared with later content fixtures. Account credentials
@@ -469,23 +471,27 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
       enter('auth-executor-quiesce');
       await DBOS.shutdown({ deregister: true }).catch(() => {});
       enter('auth-host-construct');
-      host = await createAuthHost({
+      const workflowOptions = {
         database: authPool,
         systemDatabasePool: authPool,
+        access: bindings.workflowPorts,
+        stagingKey: registrationStagingKey,
+        executorId: `identity-${randomUUID()}`,
+      };
+      host = await createAuthHost({
+        ...workflowOptions,
         issuer,
         audience,
         secret: authSecret,
         signing: { activeKid: kid, privateKeys: [{ ...(await exportJWK(pair.privateKey)), kid }] },
         siteActions: actions,
         trustedAccess: bindings.trustedAccess,
-        access: bindings.workflowPorts,
         accountOperations,
         accountManagementReads,
-        stagingKey: registrationStagingKey,
-        executorId: `identity-${randomUUID()}`,
         maintenanceSchedule: '0 0 1 1 *',
       });
       auth = host.service;
+      const { config, workflows: setupWorkflows } = host;
       enter('media-boundary-configure');
       await options.configured?.({ access, accessConfig, routeKey, tokenKeys });
       owned.set(
@@ -532,17 +538,20 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
         const body = (await response.json()) as { access_token: string };
         return { accountId, bearer: body.access_token };
       }
-      const person = async (name: string) => {
+      const person = async (owner: Pick<typeof setupWorkflows, 'register'>, name: string) => {
         const email = `${name}@identity.test`;
         if (countingBaselineCalls) counters.baselineWorkflowCalls.registrations += 1;
-        const result = await host!.workflows.register({ key: name, handle: name, email, password });
+        const result = await owner.register({ key: name, handle: name, email, password });
         return { ...result, email };
       };
       enter('auth-registration');
-      const [human, comparison] = await Promise.all([person('governance'), person('ordinary')]);
+      const [human, comparison] = await Promise.all([
+        person(setupWorkflows, 'governance'),
+        person(setupWorkflows, 'ordinary'),
+      ]);
       const additionalAccountIds = new Map<string, string>();
       for (const account of options.additionalAccounts ?? []) {
-        const registered = await host.workflows.register({ key: randomUUID(), ...account, password });
+        const registered = await setupWorkflows.register({ key: randomUUID(), ...account, password });
         additionalAccountIds.set(account.email, registered.accountId);
       }
       await options.afterStage?.('auth-registration');
@@ -583,7 +592,7 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
         { operationKey: operation.operationKey, operation },
         { pool: database.pool, deadline: Date.now() + 10000 },
       );
-      const robot = await host.workflows.createAutomated({
+      const robot = await setupWorkflows.createAutomated({
         key: operation.operationKey,
         handle: operation.handle,
         operatorAccountId: human.accountId,
@@ -1079,30 +1088,53 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
           await seedCommandHistory(result, managementClient);
           await renewManagement();
         },
-        async grow(index) {
-          await renewManagement();
+        async grow(first, endExclusive) {
+          if (first >= endExclusive) return;
           const releaseGrowthAuth = await beginIdentityAuthTurn();
           try {
-            await host!.workflows.start();
-            await person(`history_${index}`);
-            // Grow real Auth keys/effect history and native consumed openings on
-            // the same subject/operator anchors, as well as unrelated accounts.
-            await installKey(`history-${index}`);
+            // Closing setup retired its executor. Give this scale one fresh generation
+            // on the same service and measured pool, then quiesce it before capture.
+            let maintenance: ReturnType<typeof registerAuthMaintenance>;
+            const workflows = createAccountWorkflows({
+              ...workflowOptions,
+              auth,
+              systemDatabaseUrl: authPool.options.connectionString!,
+              systemDatabaseSchemaName: config.systemDatabaseSchemaName,
+              ...(bindings.trustedAccess.completeRecovery
+                ? { completeRecovery: bindings.trustedAccess.completeRecovery }
+                : {}),
+              handleSignals: false,
+              registerWorkflows() {
+                maintenance = registerAuthMaintenance(auth, { retentionDays: config.workflowRetentionDays }, () =>
+                  workflows.redriveNativeErasure(),
+                );
+              },
+            });
+            try {
+              await workflows.start();
+              await maintenance!.start(config.maintenanceSchedule);
+              for (let index = first; index < endExclusive; index++) {
+                await renewManagement();
+                await person(workflows, `history_${index}`);
+                // Grow real keys, effects and consumed openings on the same subject and operator.
+                await installKey(`history-${index}`);
+                await result.setBulkPermission(false);
+                await result.setBulkPermission(true);
+                await issue(robot.accountId, COMMON_ACTIONS);
+              }
+            } finally {
+              await workflows.close();
+            }
           } finally {
-            await host!.workflows.close();
             releaseGrowthAuth();
           }
-          // Same Global + hot importer rows, using only normal public commands.
-          await result.setBulkPermission(false);
-          await result.setBulkPermission(true);
-          await issue(robot.accountId, COMMON_ACTIONS);
         },
       });
       // DBOS is a process singleton. Quiesce its workflows after finite setup so
       // the isolated media worker can launch. Close later takes its own turn so
       // the next identity relaunches against a settled executor.
       enter('auth-executor-quiesce');
-      await host.workflows.close();
+      await setupWorkflows.close();
       return result;
     } finally {
       releaseIdentityAuth();

@@ -24,8 +24,7 @@ test('fixed public bulk grant changes and reduced-scope native Auth/Access remai
       bounds,
       repetitions: 1,
       grow: async (_db, scale, previous) => {
-        for (let i = previous; i < scale; i++) await native.grow(256 + i);
-        await native.host.workflows.close();
+        await native.grow(256 + previous, 256 + scale);
         for (const table of [
           'access.account',
           'access.resource_grant',
