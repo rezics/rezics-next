@@ -3,6 +3,8 @@ import type { ProductId } from '../shell/product-navigation';
 
 type DirectoryCopy = {
   find: string;
+  findTool: string;
+  publicExamples: string;
   noMatch: string;
   writing: string;
   showAll: string;
@@ -32,6 +34,8 @@ type DirectoryCopy = {
 
 export const directoryCopy: Record<Locale, DirectoryCopy> = {
   en: {
+    findTool: 'Find a tool',
+    publicExamples: 'Examples from public Zones',
     find: 'Find a product or task',
     noMatch: 'No match. Try a tool, a task or a file type.',
     writing: 'Writing',
@@ -74,6 +78,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   'zh-Hant': {
+    findTool: '找工具',
+    publicExamples: '公開專區範例',
     find: '尋找產品或功能',
     noMatch: '找不到相符的項目。試試工具、功能或檔案格式。',
     writing: '寫作',
@@ -112,6 +118,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   'zh-Hans': {
+    findTool: '找工具',
+    publicExamples: '公开专区示例',
     find: '查找产品或功能',
     noMatch: '没有匹配项。试试工具、功能或文件格式。',
     writing: '写作',
@@ -150,6 +158,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   ja: {
+    findTool: 'ツール検索',
+    publicExamples: '公開ゾーンの例',
     find: '製品や機能を探す',
     noMatch: '一致する項目がありません。ツール名や機能、ファイル形式をお試しください。',
     writing: '執筆',
@@ -192,6 +202,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   ko: {
+    findTool: '도구 찾기',
+    publicExamples: '공개 존 예시',
     find: '제품 또는 기능 찾기',
     noMatch: '일치하는 항목이 없습니다. 도구, 기능 또는 파일 형식으로 찾아보세요.',
     writing: '글쓰기',
@@ -233,6 +245,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   de: {
+    findTool: 'Tool finden',
+    publicExamples: 'Beispiele aus öffentlichen Zonen',
     find: 'Produkt oder Aufgabe suchen',
     noMatch: 'Kein Treffer. Versuche es mit einem Werkzeug, einer Aufgabe oder einem Dateityp.',
     writing: 'Schreiben',
@@ -276,6 +290,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   fr: {
+    findTool: 'Un outil…',
+    publicExamples: 'Exemples de zones publiques',
     find: 'Trouver un produit ou une fonction',
     noMatch: 'Aucun résultat. Essayez un outil, une fonction ou un format de fichier.',
     writing: 'Écriture',
@@ -319,6 +335,8 @@ export const directoryCopy: Record<Locale, DirectoryCopy> = {
     },
   },
   es: {
+    findTool: 'Herramienta…',
+    publicExamples: 'Ejemplos de zonas públicas',
     find: 'Buscar un producto o una tarea',
     noMatch: 'Sin resultados. Prueba con una herramienta, tarea o tipo de archivo.',
     writing: 'Escritura',
