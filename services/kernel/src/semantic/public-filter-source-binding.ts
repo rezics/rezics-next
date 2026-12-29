@@ -1232,7 +1232,7 @@ export async function readNativePublicFilterSourceDefinition(
       read_definition: id,
       max_bytes: maxBytes,
     },
-    { name: 'semantic_filter_source_definition_v2' },
+    { name: 'semantic_filter_source_definition_v3' },
   );
   return resolveDefinitionRow(id, row, db, routeDigest, search, maxBytes);
 }
@@ -1586,7 +1586,7 @@ export function createNativePublicFilterSourceBinding(
   async function recoverBootstrap(locator: string, db: CommandTransaction) {
     const values = nativeQueryValues(readBootstrap, { bootstrap: nativeId(locator) });
     const { fields, rows } = await db.query<(string | null)[]>({
-      name: 'semantic_filter_recovery_v1',
+      name: 'semantic_filter_recovery_v2',
       text: recoverySql(),
       values: [...values, defaultDefinitionBytes],
       rowMode: 'array',

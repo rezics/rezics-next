@@ -854,7 +854,7 @@ test.each([
           capture !== undefined &&
           capture === values[sourceLookup.params.indexOf('capture')] &&
           dependencies === values[sourceLookup.params.indexOf('dependency_keys')];
-        rows = exact ? [[definitionId, sourceId, sourceConfig, '1', bundledDigest, capture, dependencies, 't']] : [];
+        rows = exact ? [[definitionId, sourceId, sourceConfig, '1', capture, dependencies, 't']] : [];
       } else if (sql === sourceRegister.sql) {
         expect(values).toEqual([routeDigest]);
         rows = [[sourceId, sourceConfig, '1']];
