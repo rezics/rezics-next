@@ -1,5 +1,6 @@
 import { platformRegistry, walkStructuralContent, type ZoneStarter } from '@rezics/composition';
 import anime from '../../../../../../packages/definitions/presentation/anime/zone.json';
+import asset from '@rezics/definitions/presentation/asset/zone.json';
 import book from '../../../../../../packages/definitions/presentation/book/zone.json';
 import character from '../../../../../../packages/definitions/presentation/character/zone.json';
 import game from '../../../../../../packages/definitions/presentation/game/zone.json';
@@ -68,6 +69,7 @@ const definitions: Readonly<Record<string, ZoneStarter>> = {
     scope: [],
   },
   anime,
+  asset,
   book,
   character,
   game,
@@ -81,8 +83,9 @@ export const starterChoices = Object.entries(definitions).map(([id, starter]) =>
   labels: { ...starter.labels },
   pages: starter.pages.map(({ route, document }) => ({
     route,
-    listTitle: [...walkStructuralContent(platformRegistry, document.content)].find((node) => node.type === 'TypeList')
-      ?.props.title,
+    listTitle: [...walkStructuralContent(platformRegistry, document.content)].find(
+      (node) => node.type === 'TypeList' || node.type === 'Members',
+    )?.props.title,
   })),
 }));
 

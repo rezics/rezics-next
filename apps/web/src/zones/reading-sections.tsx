@@ -60,10 +60,12 @@ export function ZoneListWindow({
   list,
   inSection = false,
   editionRows = false,
+  labelledByTab = false,
 }: {
   list: Record<string, unknown>;
   inSection?: boolean;
   editionRows?: boolean;
+  labelledByTab?: boolean;
 }) {
   const source = useContext(MixedLists);
   const parent = useContext(TypeListContext);
@@ -84,7 +86,7 @@ export function ZoneListWindow({
             : (parent.listHref ?? overview?.listHref)?.(id),
       }}
     >
-      <TypeList {...list} />
+      <TypeList {...list} labelledByTab={labelledByTab} />
     </TypeListContext.Provider>
   );
   return inSection ? (
@@ -101,6 +103,18 @@ function ListTabs(props: Record<string, unknown>) {
   const overview = useContext(OverviewContext);
   const group = String(props.id);
   const children = context?.nodes?.get(group)?.props.children;
+  const content = context?.page.document.content;
+  const standalone = !!context?.page.zone.sidebar && content?.length === 1 && content[0]?.props.id === group;
+  const activeLink = useRef<HTMLAnchorElement>(null);
+  useLayoutEffect(() => {
+    const link = activeLink.current;
+    const nav = link?.parentElement;
+    if (!standalone || !nav || !link || nav.scrollWidth <= nav.clientWidth) return;
+    const viewport = nav.getBoundingClientRect();
+    const rect = link.getBoundingClientRect();
+    if (rect.left < viewport.left || rect.right > viewport.right)
+      nav.scrollLeft += rect.left - viewport.left - (viewport.width - rect.width) / 2;
+  }, [standalone, props.active, content]);
   if (!context || !Array.isArray(children)) return null;
   const { visit } = context;
   const title = pageText(props.title, visit.locale);
@@ -109,6 +123,11 @@ function ListTabs(props: Record<string, unknown>) {
   if (!active) return null;
   const slot = overview?.sections.get(active.props.id);
   if (!slot || (!slot.ok && slot.status === 204)) return null;
+  const heading = (
+    <SectionHeading id={group + '-group'} lang={title.lang}>
+      {title.text}
+    </SectionHeading>
+  );
   return (
     <section
       data-zone-group={group}
@@ -116,20 +135,27 @@ function ListTabs(props: Record<string, unknown>) {
       aria-labelledby={group + '-group'}
       className="min-w-0 scroll-mt-24 space-y-4"
     >
-      <SectionHeading id={group + '-group'} lang={title.lang}>
-        {title.text}
-      </SectionHeading>
-      <nav aria-label={title.text} className="flex min-w-0 flex-wrap items-baseline gap-x-5">
+      {standalone ? <div className="sr-only">{heading}</div> : heading}
+      <nav
+        aria-label={title.text}
+        className={cn('flex min-w-0 items-baseline gap-x-5', standalone ? 'overflow-x-auto border-b' : 'flex-wrap')}
+      >
         {lists.map(({ props: { id, title } }) => {
           const label = pageText(title, visit.locale);
           if (!label.text.trim()) return null;
           return (
             <a
               key={id}
+              ref={id === active.props.id ? activeLink : undefined}
               lang={label.lang}
               href={listTabHref(visit, group, active.props.id, id)}
               aria-current={id === active.props.id ? 'page' : undefined}
-              className="inline-flex ui-control min-w-0 max-w-full items-center rounded-sm text-sm font-medium wrap-anywhere text-muted-foreground underline underline-offset-4 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:no-underline"
+              className={cn(
+                'inline-flex ui-control min-w-0 max-w-full items-center text-sm font-medium wrap-anywhere text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground',
+                standalone
+                  ? 'shrink-0 border-b-2 border-transparent focus-visible:-outline-offset-2 aria-[current=page]:border-primary'
+                  : 'rounded-sm underline underline-offset-4 aria-[current=page]:no-underline',
+              )}
             >
               {label.text}
             </a>
@@ -139,7 +165,7 @@ function ListTabs(props: Record<string, unknown>) {
       {context.renderTab ? (
         context.renderTab(active)
       ) : active.type === 'TypeList' ? (
-        <ZoneListWindow list={active.props} />
+        <ZoneListWindow list={active.props} labelledByTab={standalone} />
       ) : null}
     </section>
   );

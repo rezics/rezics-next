@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useState, type ComponentProps, 
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { SectionHeading } from '../../library/section-heading';
+import { addAssetCues, assetLinkLabel } from './catalogue-list-context/assets';
 import { editionCues } from './catalogue-list-context/editions';
 import { CoverList } from './cover-list';
 import { OverviewContext, type Item, type OverviewValue } from './overview-context';
@@ -81,6 +82,7 @@ const controlClass = buttonVariants({ variant: 'link', size: 'sm', className: 'u
 export function TypeList({
   focusRef,
   directory: inDirectory = false,
+  labelledByTab = false,
   ...props
 }: Record<string, unknown> & { focusRef?: Ref<HTMLElement> | undefined }) {
   const value = useContext(OverviewContext);
@@ -127,6 +129,11 @@ export function TypeList({
         : {}),
     };
   });
+  if (page && (memberHref || value.memberHref))
+    addAssetCues(
+      items.filter((_, index) => page.subjects[index]!.catalogue.context.target),
+      value,
+    );
   const choices =
     editionRows && page
       ? bookChoiceDetails(items, page, value, Array.isArray(props.types) && props.types.includes('schema:Book'))
@@ -138,6 +145,9 @@ export function TypeList({
   const next = page?.next
     ? (slotHref?.(id, page.next) ?? (target ? typeListHref(value.locale, target, id, page.next) : undefined))
     : undefined;
+  const seeAll = !isFull && page && href && href !== value.currentHref;
+  const listAction = page && action?.(id);
+  const repeatedHeading = labelledByTab && !isFull && !seeAll && !listAction;
   // The directory can present bare titles directly. Preserve every richer window and continuation.
   const directory =
     inDirectory === true &&
@@ -165,10 +175,10 @@ export function TypeList({
             : 'min-w-0 space-y-4'
       }
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+      <div className={repeatedHeading ? 'sr-only' : 'flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2'}>
         <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
           <ListHeading full={isFull} id={headingId} lang={title.lang}>
-            {!isFull && page && href && href !== value.currentHref ? (
+            {seeAll ? (
               <a
                 data-slot="see-all"
                 href={href}
@@ -182,7 +192,7 @@ export function TypeList({
             )}
           </ListHeading>
         </div>
-        {page && action?.(id)}
+        {listAction}
         {isFull && page && (
           <p className="text-sm text-muted-foreground wrap-anywhere">
             {m.search_input_field_order({}, options)} ·{' '}
@@ -246,10 +256,14 @@ export function TypeList({
           clusterScope={props.geo !== undefined && zoneGeoCluster ? { ...zoneGeoCluster, node: id } : undefined}
           {...(memberHref || value.memberHref
             ? {
-                itemVisit: (item) => ({
-                  href: (memberHref ?? value.memberHref)!({ id: item.id, label: item.label.text }),
-                  titleDetail: choices?.get(item.id),
-                }),
+                itemVisit: (item) => {
+                  const linkLabel = assetLinkLabel(item, value);
+                  return {
+                    href: (memberHref ?? value.memberHref)!({ id: item.id, label: item.label.text }),
+                    titleDetail: choices?.get(item.id),
+                    ...(linkLabel ? { linkLabel } : {}),
+                  };
+                },
               }
             : {})}
         />

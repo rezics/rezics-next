@@ -1,3 +1,4 @@
+import { exampleAssets } from './asset-examples';
 import { copy, series } from './configured-zones/rainfall-station';
 import {
   dualStoreGame,
@@ -29,6 +30,7 @@ export type CatalogueEntry = {
   collections?: number;
   // Item relationships are shared by the entry, its backlinks, search and the store menu.
   items?: Record<string, string[]>;
+  values?: Record<string, string>;
   shopItem?: string;
 };
 
@@ -260,6 +262,7 @@ export const catalogue: CatalogueEntry[] = [
       ...(game.id === dualStoreGame.id ? { 'schema:character': [pilot.id], 'schema:keywords': [courierId] } : {}),
     },
   })),
+  ...exampleAssets,
 ];
 
 export const entryById = new Map(catalogue.map((entry) => [entry.id, entry]));
