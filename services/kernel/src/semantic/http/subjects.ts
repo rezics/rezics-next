@@ -10,7 +10,6 @@ import {
 import { isPostPlacement, aboutPostStatement } from '@rezics/definitions/about-post';
 import { requireLiveJob, type AdmissionYield, type JobContext } from '../../http/job.ts';
 import { runSubjectCreation } from './create-admission.ts';
-import { BOOK_DETAIL_ADMISSION_HEADER, claimBookDetailAdmission } from '../../http/book-detail-admission.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { parseSelectedSynopsis } from '../selected-synopsis.ts';
 import {
@@ -92,6 +91,7 @@ import { HistoryReceiptTooLargeError } from '../../history/contract/errors.ts';
 import { ProblemError, problemSchema } from '../../http/problem.ts';
 import { isImportCatalogueWalk } from '../../imports/catalogue-walk.ts';
 import {
+  BOOK_DETAIL_ADMISSION_HEADER,
   IDEMPOTENCY_HEADER,
   actionCatalogue,
   idempotencyKeyOf,
@@ -772,6 +772,7 @@ function reactionCountResponse() {
   );
 }
 type SubjectRouteDependencies = {
+  claimBookDetailAdmission: (admission: Admission, token: string | null, original: string) => boolean;
   collectionSubjects?: () => ManagedCollectionReader<Actor> | undefined;
   pool: Pool;
   routeKey: Uint8Array;
@@ -854,6 +855,7 @@ function subjectRoutes(
     viewerActionBindings,
     reading,
     checkIntroduction,
+    claimBookDetailAdmission,
     collectionSubjects,
   }: SubjectRouteDependencies,
 ) {

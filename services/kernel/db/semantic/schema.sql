@@ -14764,7 +14764,7 @@ CREATE TABLE semantic.public_filter_home_enrollment (
     creation_consumer text,
     key_generation bigint,
     CONSTRAINT public_filter_home_enrollment_check CHECK (((native_revision IS NULL) = (native_claim_revision IS NULL))),
-    CONSTRAINT public_filter_home_enrollment_check1 CHECK (((key_generation > 0) AND complete AND (receipt IS NOT NULL))),
+    CONSTRAINT public_filter_home_enrollment_check1 CHECK (((complete AND (receipt IS NOT NULL) AND ((key_generation IS NULL) OR (key_generation > 0))) OR ((NOT complete) AND (key_generation IS NULL) AND (key_after IS NOT NULL) AND (key_digest IS NOT NULL) AND (creation_consumer IS NOT NULL) AND (creation_position IS NULL) AND (native_enqueue_revision IS NULL) AND (receipt IS NULL)))),
     CONSTRAINT public_filter_home_enrollment_creation_consumer_check CHECK ((creation_consumer ~ '^public_filter_[0-9a-f]{32}$'::text)),
     CONSTRAINT public_filter_home_enrollment_creation_position_check CHECK ((creation_position >= 0)),
     CONSTRAINT public_filter_home_enrollment_key_digest_check CHECK ((key_digest ~ '^[0-9a-f]{64}$'::text)),

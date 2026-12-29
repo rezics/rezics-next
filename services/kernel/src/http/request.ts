@@ -3,7 +3,7 @@ export { idempotencyKeyOf } from './idempotency-key.ts';
 export { requestDigest, anonymousCommandTarget, anonymousRequestDigest } from '../command/request.ts';
 import type { ActionCatalogue } from '../request/access.ts';
 import { kernelWriteRateFor } from './write-rate-routes.ts';
-export { SESSION_HEADER, IDEMPOTENCY_HEADER } from './headers.ts';
+export { BOOK_DETAIL_ADMISSION_HEADER, SESSION_HEADER, IDEMPOTENCY_HEADER } from './headers.ts';
 export type { Admission } from './admission.ts';
 export type { AdmissionYield, JobContext } from './job.ts';
 
