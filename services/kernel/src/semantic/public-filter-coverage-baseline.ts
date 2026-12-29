@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { types } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
-import type { AccountDiscoveryEnrollment } from '../access/account-discovery-reduction.ts';
+import type { AccountDiscoveryEnrollment } from '../access/adapters/index.ts';
 import type { PublicFilterConsumer } from './public-filter-source-contract.ts';
 import type { NativePublicSource } from './public-filter-source-binding.ts';
 import { publicFilterCreationConsumer } from './public-filter-creation-consumer.ts';
