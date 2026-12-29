@@ -18,8 +18,9 @@ keep the whole manuscript on your computer.
 3. Choose **Save** to update the file or **Save As** to create a copy. Pick a new name
    for a copy. Save As leaves existing files alone.
 
-In a narrow window, open **File** for **New**, **Open**, **Compare with**,
-**File links** and **Save As**.
+On a blank page, **Open** is beside the filename. Once you start writing,
+the manuscript navigation controls take its place. In a narrow window, use
+**File** for **Open**, **New**, **Compare with**, **File links** and **Save As**.
 **Save** stays on the toolbar.
 
 ## Write lists and tasks
@@ -260,9 +261,17 @@ or page parity.
 ## Start another manuscript
 
 Choose **New** or press **Ctrl+N** (**Command+N** on macOS). If you have unsaved
-changes, choose **Cancel** to keep editing or save them first. **Discard and Start New**
+changes, choose **Cancel** to keep editing or **Save and Start New** to save first.
+**Discard and Start New**
 leaves the file on disk alone and opens a blank **Untitled.md** in Source.
 You can’t undo back to the previous manuscript. The first **Save** asks for a new name.
+
+**Open** and closing the window also offer to save first. Check the full filename.
+If you cancel the save, the file changes on disk or you type more while saving, the
+editor keeps your draft open. A conflict offers a copy under a new name. If you
+have [paused comparison choices](#when-another-program-changed-the-file), resume
+the comparison to review them before leaving. Cancelling the Open picker keeps
+the current manuscript, including any copy you just saved.
 
 ## Compare with an earlier file
 
