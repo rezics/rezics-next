@@ -89,6 +89,17 @@ final class MobileLinks {
         return path != null && path.startsWith("/") && path.equals(sharedPath(webOrigin + path));
     }
 
+    boolean sameCollection(String launch, String saved) {
+        if (!isSharedReturnPath(launch) || !isSharedReturnPath(saved)) return false;
+        String path = URI.create(launch).getRawPath();
+        return COLLECTION_PATH.matcher(path).matches() && path.equals(URI.create(saved).getRawPath());
+    }
+
+    String restoreCollectionLayout(String launch, String previousLaunch, String saved) {
+        // A fresh link can select a different layout on that same Collection.
+        return launch != null && launch.equals(previousLaunch) && sameCollection(launch, saved) ? saved : launch;
+    }
+
     boolean isSharedWebsiteFallback(String incoming) {
         if (!sharedLinksEnabled) return false;
         URI uri = parse(incoming);
