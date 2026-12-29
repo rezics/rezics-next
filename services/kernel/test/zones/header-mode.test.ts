@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { createBody, page, resourceFixture } from './resource-fixture.ts';
 
-test('a saved header mode travels with each Zone through its public page reads', async () => {
+test('saved navigation travels with each Zone through its public page reads', async () => {
   const fixture = await resourceFixture();
   try {
     await fixture.available();
@@ -24,7 +24,7 @@ test('a saved header mode travels with each Zone through its public page reads',
     expect(second.status, JSON.stringify(second.body)).toBe(201);
     const id = first.body.zone.id;
     const path = `/v1/zones/${id}`;
-    const configuration = { ...input.configuration, headerMode: 'auto-hide' };
+    const configuration = { ...input.configuration, headerMode: 'auto-hide', sidebar: true };
     const saved = await fixture.call(
       'owner',
       'PUT',
@@ -38,6 +38,7 @@ test('a saved header mode travels with each Zone through its public page reads',
 
     const metadata = await fixture.call('anonymous', 'GET', path);
     expect(metadata.status).toBe(200);
+    expect(metadata.body.zone.sidebar).toBe(true);
     expect(metadata.body.zone.headerMode).toBe('auto-hide');
     for (const route of ['', 'guide']) {
       const read = await fixture.read(id, 'anonymous', { route }, ['en']);
@@ -47,6 +48,7 @@ test('a saved header mode travels with each Zone through its public page reads',
     const other = await fixture.read(second.body.zone.id, 'anonymous', { route: 'guide' }, ['en']);
     expect(other.status).toBe(200);
     expect(other.body.zone).not.toHaveProperty('headerMode');
+    expect(other.body.zone).not.toHaveProperty('sidebar');
 
     const invalid = await fixture.call(
       'owner',
