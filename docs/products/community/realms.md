@@ -82,6 +82,9 @@ Use **Search opening posts** or choose **Questions only** in the filters. To sea
 responses, [search replies in this list](#find-a-phrase-and-return-to-a-list). The general **Discussions** page outside the
 Realm lists threads published in Global.
 
+In [Readers Across Languages](https://storybook.rezics.com/?path=/story/realms-readers-across-languages-managed--unanswered-questions),
+look for a question that still needs an answer. Open a reply and return to the filtered list.
+
 ### Find a book by catalogue type
 
 If the Realm has an encyclopedia, **Catalogue types** groups entries into **Characters**,

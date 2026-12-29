@@ -15,6 +15,11 @@ the whole Zone.
 Try the [series encyclopedia](https://storybook.rezics.com/?path=/story/zones-work-encyclopedia--home).
 Follow the winter hearing to its source and [return to the event](../../journeys/discovery.md#try-trace-a-fictional-event-to-its-source).
 
+[Compare two lengths in Light Novels](https://storybook.rezics.com/?path=/story/zones-examples-light-novels--character-bands).
+The list includes books in either range, skipping the lengths in between. Choose
+**Messenger** to narrow both ranges. Copy the filtered list link to share those
+choices without changing the other lists on the page.
+
 Books, the Zone directory and the Realm directory are themselves Zones. After you sign in,
 your sidebar lists the Zones you follow. To keep a particular list from a Zone on Home,
 choose **Save list as feed** where offered. [Return to a live list](../personal/feeds.md#return-to-a-live-list)

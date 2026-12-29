@@ -13,6 +13,8 @@ Choose **Unread** and **Reply** to work through replies to your posts. Expand a
 discussion to see who replied and when. Use the current publication place to tell
 discussions apart. For similar replies from the same person, compare the dates or the
 UTC times. Two replies in the same second have different short post references.
+[Compare the two Rae Readers](https://storybook.rezics.com/?path=/story/patterns-account-inbox--similar-senders)
+by handle, then use the dates to tell the two library notices apart.
 
 Open the row to read that exact reply in the discussion. **Preview here** shows a
 parent post on another page when available. Choose **Back to inbox** on the reply

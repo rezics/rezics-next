@@ -33,6 +33,10 @@ To return later, enter the reference in **Search items** in the same vault. If t
 start with `0000001f`, enter the rest of the reference you saw, such as `Item 0000001f-15cf`.
 If your item is missing, check the selected type or folder.
 
+When two vaults also have the same name, check both the vault and the login reference
+before editing. [Try two identical logins](https://storybook.rezics.com/vault/?path=/story/everyday--identical-logins)
+in the sample vaults. Use `mina 000001f6` to find the account in that vault again.
+
 To file an item without opening it, choose the tag icon (**Organize for me**) beside the
 result. Pick a folder, add tags or mark it as a favorite, then choose **Save**. These
 changes are private, even for an item someone shared with you.
