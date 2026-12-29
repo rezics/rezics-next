@@ -43,7 +43,15 @@ afterAll(async () => {
 });
 
 function realm(realmId: string, name: string) {
-  return { realmId, address: null, name, description: '', avatar: null };
+  return {
+    realmId,
+    address: null,
+    name,
+    description: '',
+    avatar: null,
+    visibility: 'public',
+    joinPolicy: 'open',
+  } as const;
 }
 
 function button(label: string) {

@@ -36,8 +36,8 @@ the lifecycle tombstone.
 
 ## Account erasure
 
-The account-partition `party_locator` projects the committing ban, membership-operation and curator-verdict
-events. The migration backfills existing records. Each locator names the source's exact owner-partition key;
+The account-partition `party_locator` projects ban, membership operation, admission, ownership claim,
+Realm removal and curator verdict events. Each locator names the source's exact owner-partition key. The
 source rows remain authoritative. Each locator effect locks the account's `community.erasure_fence` row in the
 same transaction as its locator write. A pre-close locator is visible to later pages; a post-close effect writes no
 locator, records an Access late item, minimizes its source and resolves the late item after that source commit. The
@@ -54,6 +54,8 @@ partitions.
   store `community.realm_ban`, field `reason`, purpose complaint handling under Regulation (EU) 2022/2065,
   Article 20, expiry each ban's start plus 183 days. `reasonsKeptUntil` reports the latest expiry on a page;
   the participant folds it across pages.
+- Delete the exact [admission](admissions.md) and its optional message for an erased applicant or invitee.
+  Superseded admission IDs cannot delete a replacement. Issuer attribution lives in the membership operation.
 - For terminal membership workflows, null every operation field naming the account and erase client, scopes,
   requested-by and authentication/delegation details. Read the workflow's current DBOS status using its committed
   creation id, and use `TERMINAL_WORKFLOW_STATUSES` from `work/retention.ts`. Known non-terminal workflows remain
@@ -63,10 +65,12 @@ partitions.
   so a later page can finish pending work while the account's erasure T remains fixed.
 - Set curator verdict actors to null, preserving their verdicts.
 
-The creating request commits the membership operation and enqueues its workflow before answering. Its request
-is bounded by `DEFAULT_REQUEST_DEADLINE_MS`, far below one hour. Workflow retention deletes only terminal
+An invitation commits its membership operation at issue and enqueues only when the recipient accepts.
+Erasure may minimize an idle invitation operation past the grace, making it unusable. Other creating
+requests commit the membership operation and enqueue before answering. The request deadline is
+`DEFAULT_REQUEST_DEADLINE_MS`, far below one hour. Workflow retention deletes only terminal
 workflows, at least seven days after completion. A row without history past the grace therefore either finished
-long ago or was never enqueued. A later enqueue can only come from an idempotent retry of the creating command
+long ago or was never enqueued. A later enqueue can come from invitation acceptance, an idempotent retry
 or a ban resuming removal with its durable key. `loadOperation` refuses operations whose account or actor fields
 are null, so authorization fails closed before any reservation.
 

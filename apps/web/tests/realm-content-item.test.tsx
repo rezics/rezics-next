@@ -21,6 +21,8 @@ const realm: RealmDiscoveryEntry = {
   realmId: '0192f3a0-6c1e-7b2a-a005-000000000001',
   address: 'local-gardeners',
   name: 'Local Gardeners',
+  visibility: 'public',
+  joinPolicy: 'open',
   description: 'Share nearby growing advice and seasonal harvests. '.repeat(2),
   avatar: {
     id: '0192f3a0-6c1e-7b2a-a005-000000000003',
@@ -47,6 +49,8 @@ const initialsRealm: RealmDiscoveryEntry = {
   address: null,
   name: 'Open Gardeners',
   description: '',
+  visibility: 'public',
+  joinPolicy: 'open',
   avatar: null,
 };
 

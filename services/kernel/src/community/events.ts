@@ -121,6 +121,10 @@ export function COMMUNITY_EVENTS() {
         ),
         'com.rezics.community.realm.created.v1': realmRevision,
         'com.rezics.community.realm.updated.v1': realmRevision,
+        'com.rezics.community.realm.admission.changed.v1': Type.Object(
+          { realmId: id, admissionId: id },
+          { additionalProperties: false },
+        ),
         'com.rezics.community.realm.ban.v1': Type.Object(
           {
             realmId: id,

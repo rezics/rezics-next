@@ -8,7 +8,7 @@ import {
   type RealmDiscoverySort,
   type RealmDiscoveryState,
 } from '../src/community/realm-discovery';
-import { loadRealmDiscovery } from '../src/community/realm-discovery/source';
+import { loadRealmDiscovery, publicRealmDestinations } from '../src/community/realm-discovery/source';
 import { withPlatformClosedRecognition } from '../src/kernel/platform-closed';
 import realm from '../src/kernel/recorded/board-realm-realm.json';
 import { m } from '../src/paraglide/messages.js';
@@ -18,6 +18,8 @@ const card: RealmDiscoveryEntry = {
   address: realm.realm.address,
   name: realm.realm.title,
   description: realm.realm.summary,
+  visibility: 'public',
+  joinPolicy: 'open',
   avatar: null,
 };
 const selected = {
@@ -48,6 +50,27 @@ test('All Realms admits active and unclaimed addresses and links each card by it
   expect(markup).toContain(claimed.name);
   expect(markup).toContain(`href="/en/realms/${claimed.realmId}"`);
   expect(markup).toContain(`href="/en/realms/${card.realmId}"`);
+});
+
+test('listed introductions can open from All, but guest publication choices and rankings require public reading', async () => {
+  const introduction: RealmDiscoveryEntry = {
+    ...card,
+    name: 'Translation circle',
+    description: '',
+    visibility: 'protected',
+    joinPolicy: 'approval_required',
+  };
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async () => Response.json({ realms: [introduction], next: 'continue' }),
+  });
+  const all = await loadRealmDiscovery(client, { sort: 'all' });
+  expect(all).toEqual({ kind: 'ready', realms: [introduction], next: 'continue' });
+  const markup = render(all, 'all');
+  expect(markup).toContain('Private · Approval required');
+  expect(markup).toContain(`href="/en/realms/${introduction.realmId}"`);
+  expect(publicRealmDestinations([introduction])).toEqual([]);
+  expect(publicRealmDestinations([introduction, card])).toEqual([card]);
+  expect(await loadRealmDiscovery(client, { sort: 'popular' })).toEqual({ kind: 'unavailable' });
 });
 
 test('the assigned real current-authorized journey binds its native source while privacy retry and request bounds remain meaningful', async () => {

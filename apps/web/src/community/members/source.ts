@@ -1,3 +1,5 @@
+import type { AdmissionSource } from '../admissions/source';
+
 /** Consumer composition types, not native DTOs. */
 export type MemberIdentity = {
   accountId: string;
@@ -88,6 +90,7 @@ export type MemberRemovalResult =
   | { kind: 'denied' | 'changed' | 'rejected' | 'unknown' };
 
 export interface RealmMembersSource {
+  readonly admissions?: AdmissionSource;
   /**
    * Optional producer-owned lifetime for one connected visit. Capture before any read.
    * A disclosure, account, Realm or interval change permanently invalidates this observation,

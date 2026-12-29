@@ -1,6 +1,7 @@
 import { REACTION_KINDS } from '../content/events.ts';
 import type { RealmContinuity } from './contract/index.ts';
 import { realmPresentation } from './presentation.ts';
+import { realmPolicy } from './realm-policy.ts';
 import { realmAppIds } from './realm-apps.ts';
 import type { RealmView } from './realm.ts';
 import type { RealmVotes } from './realm-votes.ts';
@@ -43,7 +44,15 @@ export function realmRecord(row: ActiveRealmHead): RealmView {
     realmId: row.realm_id,
     address: row.address,
     state: row.state,
-    visibility: row.visibility,
+    ...realmPolicy(
+      {
+        visibility: row.visibility,
+        discoverability: row.discoverability,
+        joinPolicy: row.join_policy,
+        publicDescription: row.public_description,
+      },
+      TypeError,
+    ),
     contextId: row.context_id,
     headRevisionId: row.head_revision_id,
     createdAt: new Date(row.created_at).toISOString(),

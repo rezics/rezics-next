@@ -1,11 +1,22 @@
 import type { KernelClient } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import * as v from 'valibot';
+import {
+  realmPolicyFields,
+  realmPolicyOf,
+  realmPresets,
+  sameRealmPolicy,
+  validRealmPolicy,
+  type RealmPolicy,
+} from './realm-policy';
 
 const id = v.pipe(v.string(), v.uuid());
 const title = v.pipe(v.string(), v.minLength(1), v.maxLength(1024));
 const summary = v.pipe(v.string(), v.maxLength(4096));
-const visibility = v.picklist(['public', 'protected']);
+const publicDescription = v.pipe(
+  v.string(),
+  v.check((input) => [...input].length <= 1024),
+);
 const common = { key: id };
 const contextId = v.exactOptional(id);
 export const setupCommandSchema = v.pipe(
@@ -17,7 +28,15 @@ export const setupCommandSchema = v.pipe(
       head: id,
       address: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
     }),
-    v.strictObject({ ...common, step: v.literal('realm'), title, summary, visibility, contextId }),
+    v.strictObject({
+      ...common,
+      step: v.literal('realm'),
+      title,
+      summary,
+      ...realmPolicyFields,
+      publicDescription,
+      contextId,
+    }),
     v.strictObject({
       ...common,
       step: v.literal('settings'),
@@ -25,16 +44,23 @@ export const setupCommandSchema = v.pipe(
       head: id,
       title: v.exactOptional(title),
       summary: v.exactOptional(summary),
-      visibility: v.exactOptional(visibility),
+      visibility: v.exactOptional(realmPolicyFields.visibility),
+      discoverability: v.exactOptional(realmPolicyFields.discoverability),
+      joinPolicy: v.exactOptional(realmPolicyFields.joinPolicy),
+      publicDescription: v.exactOptional(publicDescription),
       contextId,
     }),
   ]),
+  v.check((command) => command.step !== 'realm' || validRealmPolicy(command)),
   v.check(
     (command) =>
       command.step !== 'settings' ||
       command.title !== undefined ||
       command.summary !== undefined ||
       command.visibility !== undefined ||
+      command.discoverability !== undefined ||
+      command.joinPolicy !== undefined ||
+      command.publicDescription !== undefined ||
       command.contextId !== undefined,
   ),
 );
@@ -44,25 +70,29 @@ export type SetupDraftCommand = SetupCommand extends infer C
     ? Omit<C, 'key'>
     : never
   : never;
-export type SetupRealm = {
+export type SetupRealm = RealmPolicy & {
   id: string;
   head: string;
   title: string;
   summary: string;
   address: string | null;
-  visibility: 'public' | 'protected';
+  publicDescription: string;
   contextId: string | null;
   governanceReadOnly: boolean;
 };
 
-type SetupMetadata = Pick<SetupRealm, 'title' | 'summary' | 'visibility'>;
+type SetupMetadata = RealmPolicy & Pick<SetupRealm, 'title' | 'summary' | 'publicDescription'>;
 
 /** Compare with the head the organizer edited, before accepting a newer baseline. */
 export function setupMetadataChanges(realm: SetupRealm | null, draft: SetupMetadata): Partial<SetupMetadata> {
   return {
     ...(draft.title !== (realm?.title ?? '') ? { title: draft.title } : {}),
     ...(draft.summary !== (realm?.summary ?? '') ? { summary: draft.summary } : {}),
-    ...(draft.visibility !== (realm?.visibility ?? 'public') ? { visibility: draft.visibility } : {}),
+    ...(draft.publicDescription !== (realm?.publicDescription ?? '')
+      ? { publicDescription: draft.publicDescription }
+      : {}),
+    // The three choices form one valid policy. Sending only a changed visibility would select native defaults.
+    ...(sameRealmPolicy(draft, realm ?? realmPresets.public) ? {} : realmPolicyOf(draft)),
   };
 }
 
@@ -130,7 +160,8 @@ function realmOf(realm: RealmWire): SetupRealm {
     title: realm.title,
     summary: realm.summary,
     address: realm.address,
-    visibility: realm.visibility,
+    ...realmPolicyOf(realm),
+    publicDescription: realm.publicDescription,
     contextId: realm.contextId,
     governanceReadOnly: realm.ownershipState === 'orphaned' || realm.governanceReadOnly === true,
   };

@@ -1,3 +1,4 @@
+import { browserAdmissions } from '../admissions/source';
 import type {
   NativeRealmMember,
   NativeRealmMemberAction,
@@ -17,6 +18,7 @@ export function browserRealmMembersSource(viewerId: string | null | undefined, c
         ? (await import('./transport')).readRealmMembers({ data, headers: { 'X-CSRF-Token': csrfToken } })
         : { kind: 'denied' },
     {
+      ...(viewerId && csrfToken ? { admissions: browserAdmissions(viewerId, csrfToken) } : {}),
       addMember: async (intent) => (await import('./commands')).addSelectedRealmMember(intent, csrfToken),
       async removeMember(intent) {
         if (!viewerId || !csrfToken) return { kind: 'denied' };
@@ -89,7 +91,7 @@ function availability(action: NativeRealmMemberAction): 'available' | 'unavailab
 export function nativeRealmMembersSource(
   viewerId: string | null | undefined,
   reader: NativeReader,
-  bindings: Pick<RealmMembersSource, 'addMember' | 'removeMember' | 'findAccountId'> = {},
+  bindings: Pick<RealmMembersSource, 'admissions' | 'addMember' | 'removeMember' | 'findAccountId'> = {},
 ): RealmMembersSource {
   let pageBound = 0;
 

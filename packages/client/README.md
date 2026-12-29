@@ -195,6 +195,13 @@ Decision: `GET /v1/accounts/{accountId}/verification` (`account.read_verificatio
 `{ verificationRequest, viewerActions }`. e9314e51 publishes that generated closure; this Settings consumer
 decodes the extra JSON field strictly and does not hand-edit declarations or emit a second client.
 
+Use `client.realms({ realmId }).preview.get` or `client.realmAddresses({ address }).preview.get`
+for a `RealmPreview`. A preview grants no access to the full Realm. For a personal request or
+invitation use `client.realms({ realmId }).admissions.me`. Managers use `.admissions` on the same
+Realm. The mounted reads supply `RealmOwnAdmission` and `RealmAdmissionPage`. Keep the exact
+`RealmAdmissionCommand` and its idempotency key across an uncertain retry. A `RealmAdmissionReceipt`
+records a decision. [Check membership separately](../../services/kernel/src/community/docs/admissions.md#confirmation-and-recovery).
+
 `RealmPublicationPreparation` and `PublicationCommand` derive from the response of
 `realms({realmId}).publications({subjectId}).preparation.get`. Web uses that same callable.
 

@@ -10,6 +10,7 @@ import { standingFixture } from '../access/standing-fixture.ts';
 import { createContentNotificationDriver } from './notification-driver.ts';
 import { seedDiscussionPlace } from './support/discussion-place-seed.ts';
 import type { NativeDiscussionPlace } from './support/native-board-host.ts';
+import { changeRealmFixture } from '../community/support/realm-state.ts';
 
 let fixture: Awaited<ReturnType<typeof standingFixture>>;
 beforeAll(async () => {
@@ -295,10 +296,7 @@ test('mention notices recheck current Realm and every post ancestor before sendi
   const effect = registeredMentionEffect();
 
   const realmChanged = await postWithMentions([fixture.recipient]);
-  await fixture.reader.query(
-    `UPDATE community.realm SET visibility='protected' WHERE route=$1 AND realm_id=$2`,
-    [routeOf(realmChanged.place.realmId), realmChanged.place.realmId],
-  );
+  await changeRealmFixture(fixture.reader, realmChanged.place.realmId, 'protected');
   await effect.run(realmChanged.source);
 
   const ancestorChanged = await postWithMentions([fixture.recipient], { replyRecipient: fixture.principal });

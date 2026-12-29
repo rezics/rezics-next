@@ -89,7 +89,9 @@ test('discovery summaries collapse whitespace and truncate Unicode characters wi
   expect(discoveryDescription('😀'.repeat(161))).toBe('😀'.repeat(160));
   const card = {
     realmId: newId(0x1234),
-    spaceId: newId(0x1234),
+    address: null,
+    visibility: 'public',
+    joinPolicy: 'open',
     name: 'A Realm',
     description: discoveryDescription(' A summary '),
     avatar: null,
@@ -117,7 +119,15 @@ test('discovery accepts only the exact native image summary in its existing clos
     focalPoint: null,
     credit: null,
   };
-  const card = { realmId: avatar.containerId, spaceId: newId(0x1234), name: 'Realm', description: '', avatar };
+  const card = {
+    realmId: avatar.containerId,
+    address: null,
+    visibility: 'public',
+    joinPolicy: 'open',
+    name: 'Realm',
+    description: '',
+    avatar,
+  };
   expect(response.Check({ realms: [card], next: null })).toBe(true);
   for (const image of [
     { ...avatar, originalUrl: 'https://example.com/original' },

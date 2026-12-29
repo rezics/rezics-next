@@ -250,7 +250,7 @@ function WriteReviewVisitView({
               )}
               {check.visibility && (
                 <span className="ms-2 text-sm font-normal">
-                  {check.visibility === 'protected' ? m.realm_setup_protected() : m.realm_setup_public()}
+                  {check.visibility === 'protected' ? m.realm_policy_private() : m.realm_setup_public()}
                 </span>
               )}
             </h2>

@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { realmPolicyFields } from '../../community/realm-policy';
 const id = v.pipe(v.string(), v.uuid());
 const advice = v.picklist(['allowed', 'disabled', 'unavailable', 'sign-in']);
 export const realmEntryPresentation = v.strictObject({
@@ -7,6 +8,8 @@ export const realmEntryPresentation = v.strictObject({
     id,
     name: v.pipe(v.string(), v.minLength(1), v.maxLength(1024)),
   }),
+  visibility: realmPolicyFields.visibility,
+  joinPolicy: realmPolicyFields.joinPolicy,
   avatar: v.variant('state', [
     v.strictObject({
       state: v.literal('available'),
@@ -24,7 +27,7 @@ const follow = v.variant('state', [
 ]);
 export const realmEntryRow = v.strictObject({
   id,
-  entry: advice,
+  entry: v.union([advice, v.literal('preview')]),
   admission: advice,
   follow,
   destination: v.variant('kind', [

@@ -8,6 +8,9 @@
 
 `PUT /v1/realms/{realmId}/bans/{accountId}` opens a Realm-owned ban record and
 `realm_ban` identity denials for `realm:join` and `realm:participate` at the command's T.
+The same Realm lock serializes [admission decisions](admissions.md) and membership publication.
+A ban expires the target's outstanding request, invitation or unpublished decision. Neither an
+early unban nor scheduled expiry revives that entry. A manager rejecting a request opens no ban.
 An optional `expiresAt` is an absolute UTC timestamp with milliseconds and must be strictly after T.
 The record and both denials share `[T, expiresAt)`. Omitting the end leaves the episode indefinite.
 The response returns the original episode's end or `null`, including on receipt replay.

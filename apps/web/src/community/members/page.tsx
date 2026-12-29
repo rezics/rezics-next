@@ -19,6 +19,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import type { MemberAddress } from './source';
 import { RealmMembersVisit } from './visit';
 import { boundedRealmMemberPage, type MemberIdentity, type RealmMembersSource } from './source';
+import { PendingAdmissions } from '../admissions/queue';
 import { MemberAddition } from './addition';
 import { MemberRemoval } from './removal';
 import { MemberRefreshBlocks, SelectedRealmMemberContext } from './selected-account';
@@ -417,6 +418,17 @@ function MembersView({
           </div>
         </ManagementNotice>
       ) : null}
+      {read.kind === 'ready' && !selection && source.admissions && (
+        <PendingAdmissions
+          key={JSON.stringify([realmId, read.page.authority, source.admissions.reader, locale])}
+          owner={{
+            source: source.admissions,
+            realmId,
+            current: () => visit.isCurrent() && visit.snapshot().read === read && !visit.snapshot().selection,
+          }}
+          checkMembership={(accountId) => void visit.inspectAccount(accountId)}
+        />
+      )}
       {read.kind === 'ready' && !selection ? (
         <form className="flex flex-wrap items-end gap-x-3 gap-y-2 border-y py-4" onSubmit={inspectAccount}>
           <div className="min-w-0 flex-1 basis-64 space-y-2">
@@ -555,6 +567,7 @@ function MembersView({
                       address={selection.address}
                       current={() => selectedMember?.current() === true}
                       addMember={source.addMember}
+                      admissions={source.admissions}
                       confirmAddition={visit.confirmAddition}
                       acceptAddition={visit.acceptAddition}
                     />

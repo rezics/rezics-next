@@ -12,6 +12,7 @@ import { locales } from '../../paraglide/runtime.js';
 import { PublicResultWindow } from '../../search/public-result-window';
 import { realmChoiceReferences } from '../realm-place';
 import type { RealmDiscoverySectionProps } from './index';
+import { RealmListingStatus } from './listing-status';
 
 /** The routed directory already names the active order in its controls. Embedded results need a visible heading. */
 export const DirectoryPresentation = createContext<
@@ -82,7 +83,8 @@ export function RealmDiscoverySection({
         {...(reference && { reference })}
         titleDataSlot="realm-discovery-title"
         href={href}
-        actions={renderActions?.(realm, href)}
+        metadata={<RealmListingStatus visibility={realm.visibility} joinPolicy={realm.joinPolicy} locale={language} />}
+        actions={realm.visibility === 'public' ? renderActions?.(realm, href) : undefined}
         introduction={{ text: realm.description }}
         avatar={{
           initials: initials(realm.name),

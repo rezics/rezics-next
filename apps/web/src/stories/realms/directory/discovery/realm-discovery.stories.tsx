@@ -64,6 +64,46 @@ const initialsRealm: RealmDiscoveryEntry = {
 };
 const composedRealms = [composedAvatarRealm, initialsRealm] as const;
 
+export const Membership: Story = {
+  name: 'Joining a listed Realm',
+  render: () => (
+    <div className="mx-auto w-full max-w-2xl p-4 sm:p-6">
+      <RealmDiscoverySection
+        sort="all"
+        locale={getLocale()}
+        state={{
+          kind: 'ready',
+          realms: [
+            {
+              ...initialsRealm,
+              name: 'Harbour Translators',
+              address: 'harbour-translations',
+              visibility: 'protected',
+              joinPolicy: 'approval_required',
+            },
+            { ...composedAvatarRealm, name: 'Community gardeners', address: 'gardens', avatar: null },
+            {
+              ...initialsRealm,
+              realmId: '0192f3a0-6c1e-7b2a-a004-000000000002',
+              name: 'Book restorers',
+              visibility: 'protected',
+              joinPolicy: 'invite_only',
+            },
+            {
+              ...initialsRealm,
+              realmId: '0192f3a0-6c1e-7b2a-a004-000000000003',
+              name: 'Local history group',
+              visibility: 'protected',
+              joinPolicy: 'closed',
+            },
+          ],
+          next: null,
+        }}
+      />
+    </div>
+  ),
+};
+
 function ComposedRowsFixture() {
   const [state, setState] = useState<RealmDiscoveryState>({
     kind: 'ready',

@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
 import type { Pool } from 'pg';
 import {
+  commandAccessContext,
   deadlineClient,
   first,
   isRealmTransitionOpen,
@@ -48,6 +49,7 @@ import {
   authoritativeTimeValue,
   currentCommandReceipt,
   mintReadTime,
+  releaseOperationalTime,
   noEffect,
   principalCommandIdentity,
   runCommand,
@@ -56,7 +58,7 @@ import {
   type PrincipalCommandIdentity,
 } from '../command/command.ts';
 import { withConnection } from '../database/pool.ts';
-import type { AccessCommandAuthorization, Access, AccessClient } from '../request/access.ts';
+import type { AccessCommandAuthorization, Access, AccessCheck, AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { unseal, type KeyRing } from '../tokens/seal.ts';
@@ -70,11 +72,15 @@ import readCurrent from './membership-current.sql';
 import readRoles from './membership-role.sql';
 import readRoleBatch from './membership-role-batch.sql';
 import { bindNativeRealmRoleReader } from './native-realm-role-reader.ts';
+import { allowRealmRead, realmReadEligibility } from './realm-read.ts';
 import { readActiveRealmHead } from './active-realm-head.ts';
-import currentBan from './ban-current.sql';
+import blocked from './admission-ban.sql';
 import { assertRealmBanTarget } from './ban-protection.ts';
 import readOperationRow from './membership-operation-read.sql';
 import readOperationReceipt from './membership-operation-receipt.sql';
+import admissionAuthority from './admission-authority.sql';
+import publishAdmission from './admission-publish.sql';
+import expireAdmission from './admission-expire.sql';
 
 type MembershipInput = Extract<MembershipWorkInput, { kind: 'membership' }>;
 type Row = Record<string, unknown>;
@@ -99,6 +105,7 @@ export type MembershipOperationFacts = Readonly<{
   memberAccountId: string;
   reservationId: string | null;
   banId: string | null;
+  admissionId?: string;
 }>;
 
 /** Exact immutable source commitment: the operation, its creation target and the request's facts. */
@@ -126,8 +133,10 @@ export function realmJoinAllowedByVisibility(
   visibility: string | null,
   initiatorAccountId: string,
   memberAccountId: string,
+  policy: string | null,
 ): boolean {
-  return visibility === 'public' || (visibility === 'protected' && initiatorAccountId !== memberAccountId);
+  if (visibility !== 'public' && visibility !== 'protected') return false;
+  return initiatorAccountId !== memberAccountId || (visibility === 'public' && policy === 'open');
 }
 
 /** Realm owners are identity grants, not membership rows. */
@@ -286,6 +295,7 @@ async function loadOperation(
     memberAccountId: row.member_account_id,
     reservationId: row.reservation_id,
     banId: row.ban_id,
+    ...(row.admission_id ? { admissionId: row.admission_id } : {}),
   };
   const record: DurableInitiatorRecord = {
     operation: { route: row.route, id: row.operation_id, kind: row.creation_command_kind, sourceId: row.operation_id },
@@ -389,17 +399,32 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     denyUnless(
       await withConnection(pool, async (client) => {
         const time = await mintReadTime(client, config.clock);
-        if (
-          input.role === 'member' &&
-          (await currentBan.run(client, {
-            route,
-            realm_id: input.principal.id,
-            account_id: input.memberAccountId,
-            at: authoritativeTimeValue(time),
-          }))
-        )
-          throw new GrantDeniedError();
-        return check(client, time);
+        try {
+          if (input.role === 'member') {
+            const head = await readActiveRealmHead(client, {
+              route,
+              id: input.principal.id,
+              at: authoritativeTimeValue(time),
+            });
+            denyUnless(
+              head &&
+                realmJoinAllowedByVisibility(head.visibility, actor.accountId, input.memberAccountId, head.join_policy),
+            );
+          }
+          if (
+            input.role === 'member' &&
+            (await blocked.run(client, {
+              route,
+              realm_id: input.principal.id,
+              account_id: input.memberAccountId,
+              at: authoritativeTimeValue(time),
+            }))
+          )
+            throw new GrantDeniedError();
+          return await check(client, time);
+        } finally {
+          releaseOperationalTime(time);
+        }
       }),
     );
     return request;
@@ -597,8 +622,28 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     );
     const visibility = text(realm, 'visibility');
     if (visibility !== 'public' && visibility !== 'protected') throw new GrantDeniedError();
-    if (seal.kind === 'join' && !realmJoinAllowedByVisibility(visibility, initiator, seal.memberAccountId))
+    if (
+      seal.kind === 'join' &&
+      !realmJoinAllowedByVisibility(visibility, initiator, seal.memberAccountId, text(realm, 'join_policy'))
+    )
       throw new GrantDeniedError();
+    if (loaded.facts.admissionId) {
+      const id = loaded.facts.admissionId;
+      denyUnless(
+        seal.kind === 'join' &&
+          initiator !== seal.memberAccountId &&
+          (await withConnection(pool, (client) =>
+            admissionAuthority.run(client, {
+              route: realmRouteId,
+              realm_id: seal.realmId,
+              account_id: seal.memberAccountId,
+              id,
+              operation_id: seal.operationId,
+              at,
+            }),
+          )),
+      );
+    }
     if (seal.kind === 'leave' && initiator !== seal.memberAccountId) throw new GrantDeniedError();
     if (seal.kind === 'manager_removal' && initiator === seal.memberAccountId) throw new GrantDeniedError();
     const request: LifecycleRequest = {
@@ -630,7 +675,7 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     deadline: number,
     enter: EnterPublication,
   ): AccessCommandAuthorization {
-    type Prepared = { current: AccessCommandAuthorization; proof: unknown };
+    type Prepared = { current: AccessCommandAuthorization; proof: unknown; read?: AccessCheck };
     const denied = () => new GrantDeniedError();
     let active: AccessCommandAuthorization | undefined;
     const authorization: CommandAuthorization = {
@@ -666,8 +711,17 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
         enter('prepare_authority');
         const current = await accessCommandAuthorization(access, actor, action, target, { pool, deadline }, denied);
         const proof = await current.prepare!(attempt);
+        const read = operation.facts.admissionId
+          ? await accessCheck(
+              access,
+              actor,
+              'realm:read',
+              { ...target, eligibility: realmReadEligibility(target) },
+              commandAccessContext({ pool, deadline }, attempt),
+            )
+          : null;
         enter('open_command');
-        return { current, proof } satisfies Prepared;
+        return { current, proof, ...(read ? { read } : {}) } satisfies Prepared;
       },
       async authorize(tx, attempt, evidence) {
         enter('authorize_command');
@@ -675,6 +729,8 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
         if (!prepared) throw denied();
         active = prepared.current;
         const mode = await prepared.current.authorize(tx, attempt, prepared.proof);
+        if (operation.facts.admissionId)
+          denyUnless(prepared.read && (await allowRealmRead(prepared.read, tx, attempt.time)));
         enter('read_publication_receipt');
         return mode;
       },
@@ -796,15 +852,43 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
         const at = authoritativeTimeValue(command.time);
         const active = await readOne(realmActive.run(tx, { route, id: realmId, at }));
         denyUnless(text(active, 'realmId') === realmId);
-        // A visibility change can land between workflow authorization and the publication lock.
-        if (operation?.kind === 'join')
+        // A policy change can land after reservation. The locked current
+        // Realm governs both authenticated and durable membership producers.
+        if (role === 'member') {
+          const policy = text(active, 'join_policy');
           denyUnless(
             realmJoinAllowedByVisibility(
               text(active, 'visibility'),
-              operation.initiator.accountId,
+              operation?.initiator.accountId ?? request.actor.accountId,
               input.memberAccountId,
+              policy,
             ),
           );
+          if (operation?.facts.admissionId) {
+            denyUnless(
+              !(await blocked.run(tx, {
+                route,
+                realm_id: realmId,
+                account_id: operation.initiator.accountId,
+                at,
+              })),
+            );
+            const epoch = text(active, 'admission_epoch');
+            denyUnless(epoch && policy && text(active, 'ownership_state') === 'owned');
+            denyUnless(
+              await publishAdmission.run(tx, {
+                route,
+                realm_id: realmId,
+                account_id: input.memberAccountId,
+                at,
+                epoch,
+                policy,
+                id: operation.facts.admissionId,
+                operation_id: operation.anchor.id,
+              }),
+            );
+          }
+        }
         if (role === null && (operation?.kind === 'removal' || operation?.kind === 'manager_removal'))
           await assertRealmBanTarget(tx, {
             resource: target,
@@ -839,7 +923,7 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
         enter('check_ban');
         if (
           role === 'member' &&
-          (await currentBan.run(tx, { route, realm_id: realmId, account_id: input.memberAccountId, at }))
+          (await blocked.run(tx, { route, realm_id: realmId, account_id: input.memberAccountId, at }))
         )
           throw new GrantDeniedError();
         enter('write_membership');
@@ -862,6 +946,8 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
         } else denyUnless(written);
         enter('ensure_member_grant');
         if (role === 'member') {
+          if (written && !operation?.facts.admissionId)
+            await expireAdmission.run(tx, { route, realm_id: realmId, account_id: input.memberAccountId, at });
           try {
             await ensureRealmMemberGrant(tx, { realmId });
           } catch (error) {

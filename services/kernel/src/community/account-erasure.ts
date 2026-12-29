@@ -15,6 +15,7 @@ import { closeErasureFence } from './erasure-fence.ts';
 import { eraseAccountMembershipsPage, type MembershipErasureCursor } from './account-erasure-memberships.ts';
 import { eraseAccountRevisionsPage } from './account-erasure-revisions.ts';
 import {
+  communityRecordKinds,
   eraseAccountCommunityRecordsPage,
   purgeAccountBanReasonsPage,
   type CommunityRecordsCursor,
@@ -86,10 +87,9 @@ const phases: readonly string[] = [
   'proof',
   'complete',
 ];
-const recordKinds: readonly string[] = ['ban_actor', 'ban_target', 'membership_operation', 'verdict'];
 
 function isRecordKind(value: string): value is CommunityRecordsCursor['kind'] {
-  return recordKinds.includes(value);
+  return (communityRecordKinds as readonly string[]).includes(value);
 }
 
 function isRecordsCursor(value: unknown): value is CommunityRecordsCursor {

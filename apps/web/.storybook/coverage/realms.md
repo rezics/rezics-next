@@ -45,6 +45,26 @@ opens the original Night Readers at `r/tide-east`.
 | apps/web/src/routes/realms/$id.tsx | see the same help for a missing UUID | signed in | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#UnknownId |
 | apps/web/src/routes/realms/$id.tsx | return from Settings and reopen the same link after admission | same signed-in reader | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#ReopenForwardedLink |
 
+## Private introductions, applications and invitations
+
+Use the same identity through an ordinary link, then compare the signed-in manager’s queue.
+The [admission stories](../../src/stories/realms/membership/realm-admissions.stories.tsx) supply
+illustrative native responses, including the difference between a recorded decision and membership.
+
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/realms/new.tsx | choose a searchable private Realm and supply separate internal and public descriptions | organizer | apps/web/src/stories/community/spaces/space-setup.stories.tsx#ListedPrivate |
+| apps/web/src/routes/realms/new.tsx | keep publishing disabled when the reviewed draft changes | organizer | apps/web/src/stories/community/spaces/space-setup.stories.tsx#PublishingHistory |
+| apps/web/src/routes/realms/new.tsx | hide the Realm before saving and omit the discarded introduction | organizer | apps/web/src/stories/community/spaces/space-setup.stories.tsx#DiscussionOnly |
+| apps/web/src/routes/realms/by-address/$address.tsx | open the public introduction and find sign-in | anonymous | apps/web/src/stories/realms/membership/realm-admissions.stories.tsx#ListedIntroduction |
+| apps/web/src/routes/realms/by-address/$address.tsx | send a join request to the current Realm | signed in | apps/web/src/stories/realms/membership/realm-admissions.stories.tsx#RequestByAddress |
+| apps/web/src/routes/realms/$id.tsx | use an unlisted link to apply and check the result | applicant | apps/web/src/stories/realms/membership/realm-admissions.stories.tsx#PendingRequest |
+| apps/web/src/routes/realms/$id_.members.tsx | review an applicant’s message and confirm their identity | manager | apps/web/src/stories/realms/membership/realm-admissions.stories.tsx#ReviewRequest |
+| apps/web/src/routes/realms/$id_.members.tsx | choose between inviting and adding a named account | manager | apps/web/src/stories/realms/membership/realm-admissions.stories.tsx#InviteAccount |
+| apps/web/src/routes/realms/$id.tsx | accept or decline the invitation without seeing the contents | invited account | apps/web/src/stories/realms/membership/realm-admissions.stories.tsx#HiddenInvitation |
+| apps/web/src/routes/realms/by-address/$address.tsx | keep management available before accepting a personal invitation | nonmember owner | apps/web/src/stories/realms/membership/realm-admissions.stories.tsx#OwnerInvitation |
+| apps/web/src/routes/realms/$id.tsx | reopen the ordinary Home after an invitation settles | new member | apps/web/src/stories/realms/membership/realm-admissions.stories.tsx#ReopenInvitation |
+
 ## Realm by address
 
 Compare two visits to `r/tide-east` by the same signed-in reader. After a public miss, the reader’s

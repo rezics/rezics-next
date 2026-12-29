@@ -1,15 +1,18 @@
 import type { ReactNode } from 'react';
+import type { RealmPolicy } from '../realm-policy';
 import type { RealmPresentationImage } from '../../threads/board-community-source';
 
 export type RealmDiscoverySort = 'all' | 'popular' | 'trending';
 
-export type RealmDiscoveryEntry = Readonly<{
-  realmId: string;
-  address: string | null;
-  name: string;
-  description: string;
-  avatar: RealmPresentationImage | null;
-}>;
+export type RealmDiscoveryEntry = Readonly<
+  Pick<RealmPolicy, 'visibility' | 'joinPolicy'> & {
+    realmId: string;
+    address: string | null;
+    name: string;
+    description: string;
+    avatar: RealmPresentationImage | null;
+  }
+>;
 
 export type RealmDiscoveryState =
   | Readonly<{ kind: 'loading' }>

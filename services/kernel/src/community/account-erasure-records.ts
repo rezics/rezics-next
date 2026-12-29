@@ -15,12 +15,21 @@ import eraseBan from './account-erasure-records-ban.sql';
 import eraseTarget from './account-erasure-records-target.sql';
 import eraseVerdict from './account-erasure-records-verdict.sql';
 import eraseOperation from './account-erasure-records-operation.sql';
+import eraseAdmission from './admission-erase.sql';
 import eraseClaim from './realm-continuity-request-erase.sql';
 import readOperation from './account-erasure-records-operation-read.sql';
-import readWorkflow from './account-erasure-records-workflow.sql';
+import readWorkflow from './membership-workflow-status.sql';
 
-const kinds = ['ban_actor', 'ban_target', 'claim_request', 'membership_operation', 'verdict', 'realm_remover'] as const;
-type Kind = (typeof kinds)[number];
+export const communityRecordKinds = [
+  'admission',
+  'ban_actor',
+  'ban_target',
+  'claim_request',
+  'membership_operation',
+  'verdict',
+  'realm_remover',
+] as const;
+type Kind = (typeof communityRecordKinds)[number];
 export type CommunityRecordsCursor = { kind: Kind; dueAt: string; ownerRoute: number; ownerId: string; key: string };
 type Dependencies = { pool: Pool; clock: () => Date };
 export const MEMBERSHIP_OPERATION_ENQUEUE_GRACE_MS = 60 * 60 * 1000;
@@ -40,7 +49,7 @@ function instant(at: string) {
 function cursor(after: CommunityRecordsCursor | null | undefined) {
   if (!after) return FIRST;
   if (
-    !kinds.includes(after.kind) ||
+    !communityRecordKinds.includes(after.kind) ||
     !Number.isFinite(Date.parse(after.dueAt)) ||
     routeOf(after.ownerId) !== after.ownerRoute ||
     routeOf(after.key) === null
@@ -160,9 +169,11 @@ export async function eraseAccountCommunityRecordItem(
               ? eraseTarget
               : row.kind === 'verdict'
                 ? eraseVerdict
-                : row.kind === 'claim_request'
-                  ? eraseClaim
-                  : eraseOperation;
+                : row.kind === 'admission'
+                  ? eraseAdmission
+                  : row.kind === 'claim_request'
+                    ? eraseClaim
+                    : eraseOperation;
         const changed = await tx.query(
           statement.sql,
           statement.params.map((name) => params[name as keyof typeof params]),

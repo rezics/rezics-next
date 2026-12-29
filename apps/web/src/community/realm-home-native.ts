@@ -233,6 +233,8 @@ export function presentNativeRealmHome(
       nativeSource: {
         realm: {
           headRevisionId: page.realm.headRevisionId,
+          joinPolicy: page.realm.joinPolicy,
+          discoverability: page.realm.discoverability,
           presentation: selected,
           ...(page.realm.appIds ? { appIds: page.realm.appIds } : {}),
         },

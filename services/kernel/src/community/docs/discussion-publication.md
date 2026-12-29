@@ -11,10 +11,10 @@ starts over complete UTC days. The public reader can show the selected Realm ava
 private. Only the original creation can confer qualification.
 
 Content supplies the native `realm-discovery.changed.v1` catalogue entry and per-thread contribution.
-[`prepareRealmDiscoverySource`](../discovery-qualification.ts) verifies explicit public Realm state and
+[`prepareRealmDiscoverySource`](../discovery-qualification.ts) requires an active, listed public Realm and
 independent anonymous `realm:read` at the originating command T. Access evidence and exact routed anchor reads finish
-before the thread command opens its home. Realm `discovery_epoch` changes durably with visibility/state/host changes;
-metadata-only head edits retain it. A return from protected visibility starts a new epoch. An original private
+before the thread command opens its home. Realm `discovery_epoch` changes durably with visibility, discoverability,
+state or host changes. Metadata-only head edits retain it. Relisting starts a new epoch. An original private
 creation can never acquire qualification on replay, publication or delayed delivery. Epoch initialization does not
 scan old content or infer historical publicity. The source's original epoch never changes.
 

@@ -28,6 +28,8 @@ const entries = [realm, littlePrinceRealm].map(({ realmId, address, title, summa
   address,
   name: title,
   description: summary,
+  visibility: 'public',
+  joinPolicy: 'open',
   avatar: null,
 }));
 const quietLinkName = `${realm.title} r/${realm.address}`;
@@ -263,6 +265,8 @@ const quietRealm = {
   address: realm.address,
   name: realm.title,
   description: realm.summary,
+  visibility: 'public',
+  joinPolicy: 'open',
   avatar: icon,
 };
 const activeRealm = {
@@ -270,6 +274,8 @@ const activeRealm = {
   address: littlePrinceRealm.address,
   name: littlePrinceRealm.title,
   description: littlePrinceRealm.summary,
+  visibility: 'public',
+  joinPolicy: 'open',
   avatar: null,
 };
 
@@ -333,6 +339,8 @@ const longDirectory = samples.map(([name, description], index) => ({
   address: null,
   name,
   description,
+  visibility: 'public',
+  joinPolicy: 'open',
   avatar: null,
 }));
 const lastPage = 'realm-directory-archive/+page=2';

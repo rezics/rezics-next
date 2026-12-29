@@ -345,6 +345,14 @@ export type FeedPage = Routes['feedItems']['get']['response'][200];
 export type FeedItem = FeedPage['feedItems'][number];
 export type FeedContentItem = Extract<FeedItem, { source: 'following'; key: { owner: 'content' } }>;
 
+type RealmRoutes = Routes['realms'][':realmId'];
+type RealmAdmissions = RealmRoutes['admissions'];
+export type RealmPreview = RealmRoutes['preview']['get']['response'][200];
+export type RealmOwnAdmission = RealmAdmissions['me']['get']['response'][200];
+export type RealmAdmissionPage = RealmAdmissions['get']['response'][200];
+export type RealmAdmissionCommand = RealmAdmissions['me']['post']['body'] | RealmAdmissions['post']['body'];
+export type RealmAdmissionReceipt = RealmAdmissions['post']['response'][200];
+
 type RealmHomeCall = ReturnType<ReturnType<KernelClient['realms']>['home']['get']>;
 export type RealmHomePage = NonNullable<Awaited<RealmHomeCall>['data']>;
 export type RealmHomeViewer = RealmHomePage['viewer'];

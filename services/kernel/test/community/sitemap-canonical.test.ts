@@ -10,6 +10,7 @@ import type { Access } from '../../src/request/access.ts';
 import { newId } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { decodeListCursor } from '../../src/tokens/list-cursor.ts';
+import { changeRealmFixture } from './support/realm-state.ts';
 
 const route = 0x4321;
 const creator = newId(0x1234);
@@ -145,21 +146,6 @@ async function moveRealmHead(target: Awaited<ReturnType<typeof realm>>, address:
   }
 }
 
-async function changeLifecycle(target: string, assignment: string) {
-  const client = await admin.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query("SELECT set_config('rezics.discovery_transaction_id', $1, true)", [crypto.randomUUID()]);
-    await client.query(`UPDATE community.realm SET ${assignment} WHERE route=$1 AND realm_id=$2`, [route, target]);
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
 test('public addressed and addressless Realms each have one destination', async () => {
   const addressed = await realm('community-home');
   const addressless = await realm();
@@ -182,7 +168,7 @@ test('protected, denied and removed Realms have no sitemap entry', async () => {
   const deniedRealm = await realm('denied-home');
   denied.add(deniedRealm.id);
   const removed = await realm('removed-home');
-  await changeLifecycle(removed.id, "state='removed', removed_at=now(), remover_role='owner'");
+  await changeRealmFixture(admin, removed.id, 'remove', new Date(now).toISOString());
   expect((await page('realms')).body.items).toEqual([]);
 });
 
@@ -205,8 +191,8 @@ test('final disclosure rejects lifecycle changes, new heads and revoked anonymou
     const target = await realm(`race-${change}`);
     afterAuthorize = async (id, action, count) => {
       if (id !== target.id || action !== 'realm:read' || count !== 2) return;
-      if (change === 'removed') await changeLifecycle(id, "state='removed', removed_at=now(), remover_role='owner'");
-      if (change === 'cycle') await changeLifecycle(id, 'lifecycle_version=lifecycle_version+2');
+      if (change === 'removed') await changeRealmFixture(admin, id, 'remove', new Date(now).toISOString());
+      if (change === 'cycle') await changeRealmFixture(admin, id, 'cycle');
       if (change === 'head') await moveRealmHead(target, 'unclaimed-new-home', '2026-10-02T00:00:00.000Z');
       if (change === 'permission') denied.add(id);
     };

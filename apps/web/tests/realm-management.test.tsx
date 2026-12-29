@@ -174,6 +174,8 @@ function read(
             nativeSource: {
               realm: {
                 headRevisionId: head,
+                discoverability: visibility === 'protected' ? 'hidden' : 'listed',
+                joinPolicy: visibility === 'protected' ? 'invite_only' : 'open',
                 appIds,
                 presentation: { avatarMediaId: null, bannerMediaId: null, rules: null },
               },

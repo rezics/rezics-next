@@ -31,6 +31,9 @@ const realm = {
   summary: 'Books we read aloud',
   contextId: null,
   visibility: 'protected' as const,
+  discoverability: 'hidden' as const,
+  joinPolicy: 'invite_only' as const,
+  publicDescription: '',
   governanceReadOnly: false,
 };
 const existing: SetupSnapshot = { kind: 'ready', realm, permitted: { address: true, settings: true }, reader };
@@ -183,7 +186,12 @@ test('a social Realm can be created directly, with exact uncertain retry and no 
   await step(() => first.result.resolve(unavailable));
   await click(m.realm_setup_retry());
   expect(commands[1]!.data).toEqual(first.data);
-  await step(() => commands[1]!.result.resolve({ kind: 'realm', realm: { ...realm, visibility: 'public' } }));
+  await step(() =>
+    commands[1]!.result.resolve({
+      kind: 'realm',
+      realm: { ...realm, visibility: 'public', discoverability: 'listed', joinPolicy: 'open' },
+    }),
+  );
   expect(document.activeElement?.textContent).toBe(realm.title);
   expect(host.querySelector(`a[href$="/realms/${realm.id}"]`)).not.toBeNull();
   expect(host.querySelector('form')).toBeNull();
@@ -231,7 +239,11 @@ test('a conflicting save retains edited fields but takes its authority and uncha
 test('keyboard Context retry reuses the exact cursor and restart keeps the verified selection', async () => {
   await mount();
   await editTitle(realm.title);
-  await step(() => host.querySelector<HTMLElement>('form summary')!.click());
+  await step(() =>
+    [...host.querySelectorAll<HTMLElement>('form summary')]
+      .find((item) => item.textContent === m.setup_context_optional())!
+      .click(),
+  );
   await step(() => host.querySelector<HTMLInputElement>('input[type="search"]')!.focus());
   await act(async () => directoryRead.promise);
   await step(() => host.querySelector<HTMLButtonElement>('form ul button')!.click());

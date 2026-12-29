@@ -9,6 +9,8 @@ const row = (n: number): RealmDiscoveryEntry => ({
   address: null,
   name: `Realm ${n}`,
   description: '',
+  visibility: 'public',
+  joinPolicy: 'open',
   avatar: null,
 });
 const ready = (realms: readonly RealmDiscoveryEntry[], next: string | null): RealmDiscoveryPage => ({
@@ -57,6 +59,11 @@ test('rejects malformed row identity and image ownership', () => {
   const unknownField = { ...row(1), spaceId: 'bad-id' };
   expect(reject(ready([unknownField], null))).toEqual({ kind: 'unavailable' });
   expect(reject(ready([{ ...row(2), avatar: image }], null))).toEqual({ kind: 'unavailable' });
+  const privateCard = { ...row(301), visibility: 'protected' } as const;
+  expect(reject(ready([privateCard], null))).toEqual({ kind: 'unavailable' });
+  expect(reject(ready([{ ...privateCard, joinPolicy: 'invite_only', avatar: image }], null))).toEqual({
+    kind: 'unavailable',
+  });
 });
 
 test('a malformed continuation preserves the accepted page and offers a first-page restart', async () => {

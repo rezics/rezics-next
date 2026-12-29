@@ -2,7 +2,8 @@ import { deadlineFor } from '../request/deadline.ts';
 import { exactRealmPresentationImage, readRealmPresentationImages, withReadTransaction } from './domain-ports.ts';
 import type { RealmPresentationImage } from '../content/realm-media.ts';
 import type { Access } from '../request/access.ts';
-import { prepareRealmDiscovery, realmDiscoveryRound, realmDiscoverySnapshot } from './realm-discovery-read.ts';
+import { prepareRealmPreviews } from './realm-preview.ts';
+import { realmDiscoveryRound, realmDiscoverySnapshot } from './realm-discovery-read.ts';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { DEFAULT_REQUEST_DEADLINE_MS, runCommand } from '../command/command.ts';
@@ -316,7 +317,7 @@ export function realmDiscoverySource(
         return { partition, position: positions.get(partition)!, realms: [] };
       }
       const until = deadline();
-      const decisions = await prepareRealmDiscovery(deps, until);
+      const decisions = await prepareRealmPreviews(deps, until);
       const result = await realmDiscoveryRound(deps, decisions, partition, requested, until);
       return {
         partition,
@@ -349,7 +350,7 @@ export function realmDiscoverySource(
       // Copy the frontier before preparing foreign Access evidence.
       const frontier = after === null ? null : { route: after.route, id: after.id };
       const until = deadline();
-      const decisions = await prepareRealmDiscovery(deps, until);
+      const decisions = await prepareRealmPreviews(deps, until);
       const result = await realmDiscoveryRound(deps, decisions, partition, { after: frontier, limit }, until);
       return {
         partition,
@@ -370,7 +371,7 @@ export async function readRealmDiscoverySummaries(
   const requested = keys(ids);
   const result = new Map<string, RealmDiscoverySummary>();
   if (!requested.length) return result;
-  const decisions = await prepareRealmDiscovery(deps, context.deadline);
+  const decisions = await prepareRealmPreviews(deps, context.deadline);
   const groups = new Map<number, RealmDiscoveryKey[]>();
   for (const key of requested) {
     const partition = partitionOf(key.route);
