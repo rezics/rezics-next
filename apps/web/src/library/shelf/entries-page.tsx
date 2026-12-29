@@ -24,7 +24,7 @@ import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
 import { ContinueSection, useContinueRefresh } from '../continue/continue';
 import { LibraryNavigation } from '../workspace/library-nav';
 import { assetShelfHref, visibleAssetSubjects } from '../asset-shelf-links';
-import { AssetOffers } from '../asset-offers';
+import { AssetOffers } from '../../economy/library-offers';
 import { WishList } from '../wish-list';
 import { matchesPinsOrigin, readLibraryNavigationPage, type LibraryNavigationRead } from '../workspace/pins-read';
 import { useCurrentLibraryNavigation, useLibraryReadOrigin } from '../workspace/pins-current';
@@ -958,7 +958,7 @@ export function LabelShelfPage({
       </div>
     );
   const { label: _label, cursor: _cursor, ...libraryView } = view(page.label.id);
-  const assetSubjects = visibleAssetSubjects(page.entries);
+  const assetSubjects = page.csrfToken ? visibleAssetSubjects(page.entries) : [];
   return (
     <div className="mx-auto w-full min-w-0 max-w-7xl space-y-5 text-foreground" data-personal-label-shelf>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
