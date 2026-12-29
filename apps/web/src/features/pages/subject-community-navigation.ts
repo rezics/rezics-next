@@ -96,6 +96,37 @@ export function subjectPublicationHref(input: {
   return query.size > 0 ? `${href}?${query}` : href;
 }
 
+export type CommunityPublicationWindow = Pick<
+  Extract<CommunityRegion, { state: 'ready' }>,
+  'state' | 'context' | 'request' | 'entry'
+>;
+
+/** A protected discussion can remain current even when its visitor cannot start a thread. */
+export function protectedRealmDiscussion(
+  region: CommunityPublicationWindow,
+  { subjectId, realmId, locale }: { subjectId: string; realmId: string; locale: string },
+) {
+  const { context, request, entry } = region;
+  if (
+    region.state !== 'ready' ||
+    context.subjectId !== subjectId ||
+    context.place.kind !== 'realm' ||
+    context.place.id !== realmId ||
+    context.place.visibility !== 'protected' ||
+    request?.id !== subjectId ||
+    request.place !== realmId ||
+    request.threadKind !== 'discussion' ||
+    entry?.state !== 'current'
+  )
+    return;
+  return {
+    composerHref:
+      entry.action === 'allowed'
+        ? subjectPublicationHref({ locale, placeId: realmId, subjectId, kind: 'discussion' })
+        : undefined,
+  };
+}
+
 export function subjectQuestionAnchor(threadId: string) {
   return `subject-question-${threadId}`;
 }
