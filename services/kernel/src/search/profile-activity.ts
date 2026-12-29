@@ -1,8 +1,9 @@
-import { readPublicAccountActivity } from '../access/public-identity.ts';
-import { allowRealmRead } from '../community/realm.ts';
-import { matchAuthorContributionText, type ContributionTextMatch } from '../content/author-contribution-text.ts';
-import { readAuthorItemCandidates, type AuthorItemCandidate } from '../content/author-item-candidates.ts';
-import { withAuthorReadConnection } from '../content/author-read-connection.ts';
+import {
+  readAuthorContributionMatches,
+  type AuthorContributionQuery,
+  type AuthorItemCandidate,
+  type ContributionTextMatch,
+} from '../content/author-contribution-text.ts';
 import { prepareRealmRead } from '../content/boards.ts';
 import {
   readPostMetadata,
@@ -14,12 +15,11 @@ import {
   type RetainContentRead,
 } from '../content/reads.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { readPartition } from '../partition/partition.ts';
-import type { AccessCheck, AccessClient } from '../request/access.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import type { AccessCheck } from '../request/access.ts';
+import { routeOf } from '../route/route.ts';
 import { decodeSearchCursor, encodeSearchCursor } from './cursor.ts';
 
-export type ProfileActivityView = 'posts' | 'comments' | 'discussion';
+export type ProfileActivityView = AuthorContributionQuery['view'];
 export type ProfileActivitySearchInput = {
   accountId: string;
   handle: string;
@@ -46,7 +46,6 @@ type Disclosed = { hit: ProfileActivityHit; confirm: () => Promise<boolean> };
 export const PROFILE_ACTIVITY_OPERATION = 'search.profile_contributions';
 export const PROFILE_ACTIVITY_TEXT_LIMIT = 256;
 export const PROFILE_ACTIVITY_PAGE_LIMIT = 20;
-const CANDIDATE_LIMIT = PROFILE_ACTIVITY_PAGE_LIMIT * 4;
 const empty = (): ProfileActivityPage => ({ hits: [], next: null });
 const restart = () => new ProblemError('search_restart_required');
 
@@ -147,53 +146,33 @@ export async function searchProfileActivity(
     input.realmId === undefined
       ? undefined
       : prepareRealmRead({ ...dependencies, cursorNow: () => now }, request.actor, input.realmId, request.deadline);
-  const observe = async (client: AccessClient, realmCheck: Awaited<ReturnType<typeof realm>>) => {
-    if (!(await authorize(client))) throw new ProblemError('forbidden');
-    const partition = await readPartition(client, partitionOf(route));
-    if (!partition || partition.writeState === 'moved') throw new ProblemError('dependency_unavailable');
-    const activity = await readPublicAccountActivity(client, route, input.accountId);
-    if (activity?.handle !== input.handle) throw new ProblemError('not_found');
-    if (!activity.posts) return { epoch: partition.epoch, enabled: false };
-    if (realmCheck !== undefined && (!realmCheck || !(await allowRealmRead(realmCheck, client))))
-      throw new ProblemError('not_found');
-    return { epoch: partition.epoch, enabled: true };
+
+  const resume = (token: string) => async (epoch: number) => {
+    const cursor = await decodeSearchCursor(dependencies.tokens, binding, token, now);
+    if (!cursor.ok || cursor.generation !== epoch || cursor.after.length !== 2 || cursor.indexUuid) throw restart();
+    const [createdAt, itemId] = cursor.after;
+    if (typeof createdAt !== 'string' || typeof itemId !== 'string') throw restart();
+    return { createdAt, itemId };
   };
 
   const initialRealm = await realm();
-  const initial = await withAuthorReadConnection(dependencies.pool, request.deadline, async (client) => {
-    const authority = await observe(client, initialRealm);
-    if (!authority.enabled) return { ...authority, candidates: [] };
-
-    let after = null;
-    if (input.cursor !== undefined) {
-      const cursor = await decodeSearchCursor(dependencies.tokens, binding, input.cursor, now);
-      if (!cursor.ok || cursor.generation !== authority.epoch || cursor.after.length !== 2 || cursor.indexUuid)
-        throw restart();
-      const [createdAt, itemId] = cursor.after;
-      if (typeof createdAt !== 'string' || typeof itemId !== 'string') throw restart();
-      after = { createdAt, itemId };
-    }
-    const openings = input.view !== 'comments';
-    const candidates = await readAuthorItemCandidates(client, {
-      route,
-      accountId: input.accountId,
-      list: openings ? 'threads' : 'posts',
-      kind: openings ? 'discussion' : null,
-      after,
-      limit: CANDIDATE_LIMIT + 1,
-    });
-    return { ...authority, candidates };
+  const page = await readAuthorContributionMatches(dependencies.pool, request.deadline, {
+    route,
+    accountId: input.accountId,
+    handle: input.handle,
+    query,
+    view: input.view,
+    authorize,
+    realmCheck: initialRealm,
+    resume: input.cursor === undefined ? undefined : resume(input.cursor),
   });
-  if (!initial.enabled) return empty();
+  if (!page) return empty();
 
-  const candidates = initial.candidates.slice(0, CANDIDATE_LIMIT);
-  const matches = await withAuthorReadConnection(dependencies.pool, request.deadline, (client) =>
-    matchAuthorContributionText(client, candidates, { accountId: input.accountId, query, view: input.view }),
-  );
+  const { candidates, matches } = page;
   const selected: Disclosed[] = [];
   let lastSelected: AuthorItemCandidate | undefined;
   let lookahead: Disclosed | undefined;
-  let frontier = initial.candidates.length > CANDIDATE_LIMIT ? candidates.at(-1) : undefined;
+  let frontier = page.hasMore ? candidates.at(-1) : undefined;
   for (const candidate of candidates) {
     const match = matches.get(candidate.itemId);
     if (!match) continue;
@@ -212,7 +191,7 @@ export async function searchProfileActivity(
     ? await encodeSearchCursor(
         dependencies.tokens,
         binding,
-        { generation: initial.epoch, after: [frontier.createdAt, frontier.itemId] },
+        { generation: page.epoch, after: [frontier.createdAt, frontier.itemId] },
         now,
       )
     : null;
@@ -225,10 +204,8 @@ export async function searchProfileActivity(
     }
   }
   const finalRealm = await realm();
-  const final = await withAuthorReadConnection(dependencies.pool, request.deadline, (client) =>
-    observe(client, finalRealm),
-  );
+  const final = await page.recheckVisibility(finalRealm);
   if (!final.enabled) return empty();
-  if (!stable || initial.epoch !== final.epoch) throw restart();
+  if (!stable || page.epoch !== final.epoch) throw restart();
   return { hits: selected.map(({ hit }) => hit), next };
 }
