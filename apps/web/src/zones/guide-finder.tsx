@@ -16,7 +16,7 @@ import { m } from '../paraglide/messages.js';
 import { useShellZoneHeader } from '../shell/zone-header';
 import type { ZonePublic } from './appearance';
 import { guideMatches, readGuide, type GuideScan } from './guide-search';
-import { zoneLabel } from './zone-title';
+import { zoneLabel } from './zone-identity';
 
 const windowSize = 8;
 

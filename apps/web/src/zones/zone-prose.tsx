@@ -2,7 +2,7 @@ import type { CompositionDocument } from '@rezics/composition';
 import { isValidElement } from 'react';
 import { pageText } from '../features/pages/shared';
 import type { ZonePublic } from './appearance';
-import { zoneLabel } from './zone-title';
+import { zoneLabel } from './zone-identity';
 
 export function isZoneProse(document: CompositionDocument) {
   return document.content.length > 0 && document.content.every(({ type }) => type === 'Heading' || type === 'Text');

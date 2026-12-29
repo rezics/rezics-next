@@ -49,7 +49,7 @@ import {
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import type { HeaderSearchPreset } from '../search/header-search/types';
 import { continueZonePageRequest, zoneReturnHref, type ZonePageInput, type ZonePageRouteOutcome } from './zone-read';
-import { zoneImageSrc, zonePageDocument, type ZonePublic } from './appearance';
+import { zoneBranding, zonePageDocument, type ZonePublic } from './appearance';
 import { ZonePageSurface } from './zone-page-surface';
 import { advanceZoneCallback, type ZoneCallbackIdentity } from './callback';
 import {
@@ -70,7 +70,8 @@ import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
-import { zoneHeadline, zoneLabel, zonePageTitle, zoneShareTitle } from './zone-title';
+import { zoneLabel } from './zone-identity';
+import { zoneHeadline, zonePageTitle, zoneShareTitle } from './zone-title';
 import { zoneRouteHeading } from './route-heading';
 import { zoneRouteHref } from './destinations';
 import { ZoneHeaderActions } from './zone-header-actions';
@@ -127,10 +128,7 @@ export function ZoneShell({
 }) {
   const label = zoneLabel(zone, locale);
   const headline = sitePage?.headline;
-  const identity = branding ?? {
-    ...(zone.avatar ? { avatar: zoneImageSrc(zone.avatar) } : {}),
-    ...(zone.headerArtwork ? { artwork: zoneImageSrc(zone.headerArtwork) } : {}),
-  };
+  const identity = branding ?? zoneBranding(zone);
   const routes = useMemo(
     () =>
       zone.navigation.map(({ route: destination }) => ({

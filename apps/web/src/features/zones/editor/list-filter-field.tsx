@@ -11,27 +11,29 @@ import { m } from '../../../paraglide/messages.js';
 import type { ConditionMetadata } from '../../../search/contracts/condition-metadata';
 import { mapPicker } from '../../../search/picker-suggestions';
 import { resolveConditionEntityLabels, conditionEntityPicker } from '../../../search/condition-entity';
-import { presentationMessageOptions } from '../../pages/curate-view-editor-messages';
+import { presentationMessageOptions } from '../../pages/view-labels';
 import { editListConditions, exactItem, listConditions, listProperties, matchesListProperty } from './list-filter';
 
 export const ListMetadata = createContext<ConditionMetadata | undefined>(undefined);
 type FilterField = CustomField<string> & { block: string; types: string[]; locale: string };
 type FilterInput = Parameters<CustomField<string>['render']>[0];
+type MessageOptions = ReturnType<typeof presentationMessageOptions>;
 
 function ItemLabel({
   id,
   peers,
   targets,
   locale,
+  options,
   release,
 }: {
   id: string;
   peers: readonly string[];
   targets: readonly string[];
   locale: string;
+  options: MessageOptions;
   release: string;
 }) {
-  const options = presentationMessageOptions(locale);
   const [label, setLabel] = useState<string | null>();
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -61,10 +63,15 @@ function ItemLabel({
   return <bdi>{label ?? m.condition_entity_resolving({}, options)}</bdi>;
 }
 
-function ItemConditions({ field, value, onChange, readOnly }: FilterInput) {
+function ItemConditions({
+  field,
+  value,
+  onChange,
+  readOnly,
+  messageOptions: options,
+}: FilterInput & { messageOptions: MessageOptions }) {
   const metadata = useContext(ListMetadata);
   const { locale, types } = field as FilterField;
-  const options = presentationMessageOptions(locale);
   const fieldId = useId();
   const [draft, setDraft] = useState<{ source: string; property: string; replace?: number; invalid?: boolean }>();
   const source = value ?? '';
@@ -82,6 +89,7 @@ function ItemConditions({ field, value, onChange, readOnly }: FilterInput) {
     const choice = choices.find((entry) => entry.value === item?.property);
     return item && choice ? [{ index, choice, id: item.id }] : [];
   });
+  const peers = items.map((item) => item.id);
 
   const change = (index: number, item?: EntityPickerSubject) => {
     if (readOnly || (item && !selected)) return;
@@ -108,9 +116,10 @@ function ItemConditions({ field, value, onChange, readOnly }: FilterInput) {
             <strong>{choice.label}</strong> ·{' '}
             <ItemLabel
               id={id}
-              peers={items.map((item) => item.id)}
+              peers={peers}
               targets={choice.targets}
               locale={locale}
+              options={options}
               release={release}
             />
           </p>
@@ -194,7 +203,13 @@ const ListFilter: CustomField<string>['render'] = (input) => {
         label={m.zone_list_conditions({}, options)}
         onToggle={(event) => setOpen(event.currentTarget.open)}
       >
-        {open && <ItemConditions key={JSON.stringify([block, locale, types, metadata?.digest])} {...input} />}
+        {open && (
+          <ItemConditions
+            key={JSON.stringify([block, locale, types, metadata?.digest])}
+            {...input}
+            messageOptions={options}
+          />
+        )}
       </NativeDisclosure>
       <NativeDisclosure label={m.zone_list_advanced({}, options)}>
         <Textarea

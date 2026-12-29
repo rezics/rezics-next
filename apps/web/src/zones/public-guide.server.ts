@@ -2,7 +2,8 @@ import type { KernelClient } from '@rezics/client';
 import { guidePage } from './guide-page';
 import { readingSections, zoneReadingLayout } from './reading-layout';
 import { receiveZonePage } from './receive';
-import { zoneHeadline, zoneLabel, zonePathLabel } from './zone-title';
+import { zoneLabel } from './zone-identity';
+import { zoneHeadline, zonePathLabel } from './zone-title';
 
 type PublicGuidePage =
   | { state: 'failed' | 'hidden' }

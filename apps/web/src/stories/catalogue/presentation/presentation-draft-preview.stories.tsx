@@ -21,7 +21,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
-import { presentationViewNames } from '../../../features/pages/curate-view-editor';
+import { presentationViewNames } from '../../../features/pages/view-labels';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { Button } from '@rezics/ui/shadcn/button';
 
