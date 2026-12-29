@@ -1,8 +1,27 @@
-import { syncAreas, isReplicaArea, type SyncEntry, type SyncMutation } from '@rezics/operations/account-sync';
+import {
+  syncAreas,
+  isReplicaArea,
+  type SyncEntry,
+  type SyncMutation,
+  type SyncArea,
+} from '@rezics/operations/account-sync';
 import type { FakeRoute } from '../fake-modules';
 
 type Shelf = { generation: number; sequence: number; rows: Map<string, SyncEntry & { sequence: number }> };
 const shelves = new Map<string, Shelf>();
+export function prepareSyncEntries(owner: string, area: SyncArea, entries: readonly SyncEntry[]) {
+  const name = '/v1/accounts/' + owner + '/application-data/sync/' + area;
+  const shelf: Shelf = {
+    generation: 0,
+    sequence: entries.length,
+    rows: new Map(entries.map((entry, index) => [entry.id, { ...entry, sequence: index + 1 }])),
+  };
+  shelves.set(name, shelf);
+  return () => {
+    if (shelves.get(name) === shelf) shelves.delete(name);
+  };
+}
+
 const path = /^\/v1\/accounts\/[^/]+\/application-data\/sync\/([a-z-]+)$/;
 async function answer({ request, match }: { request: Request; match: RegExpExecArray | null }) {
   if (!isReplicaArea(match?.[1])) return;

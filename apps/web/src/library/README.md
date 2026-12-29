@@ -26,6 +26,7 @@ when changing the search action inside a list.
 | Compare editions, change a reading plan or reorder Read next | [Books by work](../../../../docs/capabilities/library/reading-shelf.md) | [Reader](reading-shelf/view.tsx), [private commands](reading-shelf/server.ts) |
 | Identify a copy, change it or lend it | [Copy inventory](copies.md) | [Copy windows](copies-windows.md), [loans](loans-reading.md) |
 | Continue reading, correct progress or publish a log | [Reading and history](activity/README.md) | [Book checkpoints](continue/hosted-checkpoint-books.tsx), [private diary](activity/private-diary/README.md) |
+| Return to a saved video cut | [Continue watching](../../../../docs/products/personal/progress.md#continue-watching-a-video) | [Player controls](video-positions.tsx), [saved cuts](continue/continue-videos.tsx), [account sync](continue/video-position-sync.ts) |
 | Read or compare a Collection and filter its members | [Collection reading](collections/README.md) | [Browser](collections/directory/collection-browser.tsx), [filters](collections/reader/collection-filters.tsx) |
 | Select, arrange and publish occurrences | [Collection editing](collections/editor/README.md) | [Workspace](collections/editor/collection-authoring-workspace.tsx), [bulk recovery](bulk-operation-recovery.md) |
 | Check viewer replacement, retries and private archive custody | [Session and admission](admission.md) | [Library application](application.tsx) |

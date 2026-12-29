@@ -75,6 +75,7 @@ as described below, even after choosing every category.
 | [Ending guides](../../../apps/web/src/features/catalogue/subject-comparison/endings/README.md#continue-on-another-device) | Per-title guides, route choices, checklist positions and personal rules | Revealing spoilers is a new decision. Saved games have separate custody. |
 | [Reader display](../../../apps/web/src/books/reader/reading.md#reading-display-preferences) | Main layout choices for text size, width, face, indentation, spacing, line and paragraph spacing and punctuation | Choose whether to copy this browser's main layout. A second layout stays in the browser. Each tab can select it independently. |
 | [Opening scenarios](../../products/guides/openings.md#continue-a-scenario-on-another-device) | The saved planning scenario for this account | Open it separately. Importing a scenario cannot publish a listing, invite participants or book seats. Keep large scenarios as files. |
+| [Video positions](../../products/personal/progress.md#continue-watching-a-video) | A saved millisecond, title and duration for each exact cut, with its Realm when selected | Choose **Save position** in the hosted player. Opening a link or a preview leaves your save alone. |
 
 ## Review, stop or clear
 
