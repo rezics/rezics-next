@@ -1,4 +1,4 @@
-import { YEARLY_GOAL_METRICS } from '@rezics/progress';
+import { YEARLY_GOAL_METRICS } from '@rezics/progress/limits';
 import { memoizedValue } from '../memoized.ts';
 import { COLLECTION_TARGET_FAMILIES } from '@rezics/operations/resource';
 import { Type } from 'typebox';

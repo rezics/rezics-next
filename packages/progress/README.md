@@ -1,10 +1,10 @@
 # `@rezics/progress`
 
-Pure checks, drafts, and projections for one private Library progress session. Import `@rezics/progress`,
-or `MAX_COMPLETED_UNITS` (`20_000`) and `MAX_PROGRESS_MEASURES` (`8`) from `@rezics/progress/limits`.
-The root exports those ceilings too. A pure helper result does not establish API authorization or a
-completed business operation. Policy stays with
-[Library and Collections](../../docs/library/README.md).
+Pure checks, drafts, and projections for one private Library progress session. Import `@rezics/progress`.
+Contracts can import `MAX_COMPLETED_UNITS` (`20_000`), `MAX_PROGRESS_MEASURES` (`8`) and
+`YEARLY_GOAL_METRICS` from `@rezics/progress/limits`. The root exports the same values.
+A pure helper result does not establish API authorization or a completed business operation.
+Policy stays with [Library and Collections](../../docs/library/README.md).
 `package.json` exports `.` (`src/index.ts`) and `./limits` (`src/limits.ts`). The package is private
 and `AGPL-3.0-only`.
 

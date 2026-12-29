@@ -2,11 +2,11 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLinkIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { bookDiscoveryHref } from '../search/search-params';
-import { openingDiscoveryCopy } from '../books/opening-discovery-copy';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { discoverySettings, type DiscoverySetting } from './manuscript-discovery';
+import { manuscriptDiscoveryCopy } from './manuscript-discovery-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
 
 type Props = {
@@ -19,7 +19,7 @@ type Props = {
 };
 
 export function DiscoverySettings({ catalogueId, revisionId, title, locale, current, unavailable }: Props) {
-  const copy = openingDiscoveryCopy[locale];
+  const copy = manuscriptDiscoveryCopy[locale];
   const book = manuscriptCopy[locale];
   const accessId = useId();
   const [setting, setSetting] = useState<DiscoverySetting | null>();

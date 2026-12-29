@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore }
 import { useQueryClient } from '@tanstack/react-query';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
+import { bookIdLabel } from '../books/book-id-label';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
 import { useReaderVisit } from '../reader/lifetime';
@@ -326,8 +327,8 @@ function HandoffSession({
               id={bookReference}
               className="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground"
             >
-              {titleCopy[locale].bookId}
-              <ResourceIdentifier full value={catalogueId} label={titleCopy[locale].bookId} locale={locale} />
+              {bookIdLabel[locale]}
+              <ResourceIdentifier full value={catalogueId} label={bookIdLabel[locale]} locale={locale} />
             </p>
           )}
           {manage ? (
