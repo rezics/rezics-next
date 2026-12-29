@@ -526,6 +526,80 @@ describe('architecture boundaries', () => {
     expect(bounded.exceptions.join('\n')).toContain('Incomplete value-import cycle review');
   });
 
+  test('publication checks the first native value import against the shipped workspace entry', () => {
+    const { root, commit } = publicationFixture();
+    const current = manifest([
+      {
+        id: 'service',
+        kind: 'adapter',
+        owner: 'platform',
+        paths: ['services/kernel/src/**'],
+        publicEntries: [],
+        allowedDependencies: [],
+        capabilities: [],
+      },
+    ]);
+    const service = 'services/kernel/src/use.ts';
+    const context = 'tools/release/Dockerfile.dockerignore';
+    const entry = 'packages/library-contract/src/index.ts';
+    const pkg = 'packages/library-contract/package.json';
+    const selector = '**\n!services/kernel/src/**\n!packages/*/package.json\n!packages/editor/src/preferences.ts\n';
+    const include = '!packages/library-contract/src/**\n';
+    current.sourceRoots.push(
+      { path: 'services/kernel/src', extensions: ['.ts'] },
+      { path: 'packages/editor/src', extensions: ['.ts'] },
+    );
+    put(root, context, selector + '**/test');
+    put(root, pkg, JSON.stringify({ name: '@rezics/library-contract', exports: { '.': './src/index.ts' } }));
+    put(root, entry, 'export class Item {}');
+    put(
+      root,
+      'packages/editor/package.json',
+      JSON.stringify({
+        name: '@rezics/editor',
+        exports: { '.': './src/index.ts', './preferences': './src/preferences.ts' },
+      }),
+    );
+    put(root, 'packages/editor/src/index.ts', 'export const ui = {};');
+    put(root, 'packages/editor/src/preferences.ts', 'export const settings = {};');
+    put(root, 'packages/other/package.json', JSON.stringify({ name: '@rezics/different', exports: './src/index.ts' }));
+    put(root, 'packages/other/src/index.ts', 'export const other = true;');
+    put(root, service, 'export const old = true;');
+    const base = commit();
+    const use = "import '@rezics/other'; import { settings } from '@rezics/editor/preferences'; export { settings };";
+    put(root, service, "import type { Item } from '@rezics/library-contract'; export type T = Item;\n" + use);
+    const types = commit();
+    put(
+      root,
+      service,
+      "import { Item } from '@rezics/library-contract'; export const read = () => new Item();\n" + use,
+    );
+    const missing = commit();
+    put(root, 'bun.lock', '{}');
+    const locked = commit();
+    put(root, context, selector + '!packages/[a-z]*/src/**');
+    const unsupported = commit();
+    put(root, context, selector + include + '**/test');
+    const shipped = commit();
+    put(root, pkg, '{}');
+
+    const review = (from: string, to: string, files = [service]) =>
+      reviewPublishedImports(root, current, files, from, to, process.env, 1024);
+    expect(review(base, types).outsideRoots).toEqual([]);
+    expect(review(missing, locked, ['bun.lock']).outsideRoots).toEqual([]);
+    const notice = [service + ':1 — @rezics/library-contract resolves to ' + entry + ', omitted by ' + context];
+    // The workspace and its caller can precede architecture registration.
+    expect(review(types, missing).outsideRoots).toEqual(notice);
+    current.sourceRoots.push({ path: 'packages/library-contract/src', extensions: ['.ts'] });
+    const result = review(base, missing);
+    expect(result.issues).toEqual([]);
+    expect(result.outsideRoots).toEqual(notice);
+    expect(review(base, shipped).outsideRoots).toEqual([]);
+    const unknown = review(base, unsupported);
+    expect(unknown.outsideRoots).toEqual([]);
+    expect(unknown.exceptions).toEqual(['Review new native workspace imports against ' + context + ' manually.']);
+  });
+
   test('publication follows lost named re-exports through stable package entries', () => {
     const { root, commit } = publicationFixture();
     const provider = 'packages/foo/src/index.ts';
