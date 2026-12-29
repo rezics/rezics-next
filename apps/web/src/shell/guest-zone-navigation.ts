@@ -1,9 +1,8 @@
 import type { KernelClient } from '@rezics/client';
-import { pickZoneName } from '@rezics/composition';
 import { m } from '../paraglide/messages.js';
 import type { locales } from '../paraglide/runtime.js';
 import { siteZoneBindings, type SiteZoneEnvironment } from '../zones/site-entry';
-import { zoneImageSrc } from '../zones/appearance';
+import { zoneImageSrc, zoneLabel } from '../zones/zone-identity';
 import { readPublicZoneHome } from '../zones/public-zone-read';
 import { shellZonePath, type ShellCommunity } from './community-navigation';
 
@@ -46,14 +45,15 @@ export async function loadShellGuestZones(
     ids.map(async (id): Promise<ShellCommunity | undefined> => {
       const zone = await readPublicZoneHome(client, id, signal);
       if (!zone) return;
-      const name = pickZoneName(zone, locale);
-      if (!name.text) return;
+      const name = zoneLabel(zone, locale);
+      if (!name) return;
+      const avatar = zoneImageSrc(zone.avatar);
       return {
         id: zone.id,
         kind: 'zone',
         title: name.text,
         ...(name.lang ? { titleLanguage: name.lang } : {}),
-        ...(zone.avatar ? { avatar: zoneImageSrc(zone.avatar) } : {}),
+        ...(avatar ? { avatar } : {}),
         path: shellZonePath(zone.id),
       };
     }),

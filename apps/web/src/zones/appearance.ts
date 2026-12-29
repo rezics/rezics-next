@@ -1,5 +1,5 @@
 import { APPEARANCE } from '@rezics/composition';
-import { coverSrc } from '../media/cover-src';
+import { zoneImageSrc } from './zone-identity';
 import type {
   ListSelection,
   CompositionDocument,
@@ -11,10 +11,6 @@ import type {
 } from '@rezics/composition';
 
 export type ZoneAppearance = { [K in keyof typeof APPEARANCE]?: (typeof APPEARANCE)[K][number] };
-
-export function zoneImageSrc(image: ZoneImage): string {
-  return coverSrc(image.id, image.format, image.width);
-}
 
 /** Public Zone shell: composition appearance, labels and language, never kernel contract types. */
 export type ZonePublic = {
@@ -29,6 +25,12 @@ export type ZonePublic = {
   headerArtwork?: ZoneImage;
   navigation: { route: string }[];
 };
+
+export function zoneBranding(zone: Pick<ZonePublic, 'avatar' | 'headerArtwork'>) {
+  const avatar = zoneImageSrc(zone.avatar);
+  const artwork = zoneImageSrc(zone.headerArtwork);
+  return { ...(avatar ? { avatar } : {}), ...(artwork ? { artwork } : {}) };
+}
 
 export type ZoneOwned = ZonePublic & {
   ownerId: string;

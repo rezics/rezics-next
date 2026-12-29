@@ -4,7 +4,6 @@ import { QueryClient } from '@tanstack/react-query';
 import { siteZoneBindings } from '../src/zones/site-entry';
 import { loadShellGuestZones, siteZoneShortcuts } from '../src/shell/guest-zone-navigation';
 import { refreshFollowing, shellFollowingQueryKey } from '../src/library/mine-following-refresh';
-import { zoneImageSrc } from '../src/zones/appearance';
 import { anonymousZoneFetch } from '../src/zones/public-zone-read';
 
 const id = (value: number) => `0193ca00-0000-7000-8000-${String(value).padStart(12, '0')}`;
@@ -53,7 +52,13 @@ test('guest rows use current anonymous Zone identity, locale and avatar in confi
   const requested: string[] = [];
   const records = {
     [catalogue]: { labels: { en: 'Formerly Games', ja: 'ゲーム資料室' }, primaryLanguage: 'en', avatar },
-    [zones]: { labels: { en: 'Zone atlas', fr: '📚'.repeat(80) }, primaryLanguage: 'en' },
+    [zones]: {
+      labels: { en: 'Zone atlas', fr: '📚'.repeat(80) },
+      primaryLanguage: 'en',
+      // The media route cannot serve this width. Header artwork cannot replace a missing sidebar avatar.
+      avatar: { id: id(33), format: 'webp', width: 321, height: 321 },
+      headerArtwork: { id: id(34), format: 'avif', width: 640, height: 256 },
+    },
     [realms]: { labels: { ja: '交流の案内' }, primaryLanguage: null },
     [unlisted]: { labels: { en: 'Withheld from the public sidebar' }, primaryLanguage: 'en', visibility: 'unlisted' },
     [wrongIdentity]: { id: id(98), labels: { en: 'Another Zone' }, primaryLanguage: 'en' },
@@ -94,7 +99,7 @@ test('guest rows use current anonymous Zone identity, locale and avatar in confi
       kind: 'zone',
       title: 'ゲーム資料室',
       titleLanguage: 'ja',
-      avatar: zoneImageSrc(avatar),
+      avatar: `/media/${avatar.id}/webp-32`,
       path: `/zones/${catalogue}`,
     },
     { id: zones, kind: 'zone', title: 'Zone atlas', titleLanguage: 'en', path: `/zones/${zones}` },
