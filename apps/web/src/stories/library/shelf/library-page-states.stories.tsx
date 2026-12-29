@@ -348,10 +348,23 @@ export const OpenEarlierPassage: Story = {
     await waitFor(() => expect(context.canvasElement.ownerDocument.activeElement).toHaveTextContent(markedParagraph));
     expect(fixture.reads).toBe(3);
     expect(new Set(fixture.bodies)).toEqual(new Set([fixture.savedRelease]));
-    await userEvent.click(await canvas.findByRole('link', { name: m.library_passage_back() }));
-    const returned = (await names())[1]!;
-    await waitFor(() => expect(returned).toHaveFocus());
+    const returnToBookmark = async () => {
+      await userEvent.click(await canvas.findByRole('link', { name: m.library_passage_back() }));
+      const bookmark = (await names())[1]!;
+      await waitFor(() => expect(bookmark).toHaveFocus());
+      return bookmark;
+    };
+    const original = await returnToBookmark();
     const count = fixture.bodies.length;
+    await userEvent.click(original);
+    const reopen = await jump();
+    // Library rechecks the bookmark successfully, then Reader loses access to the chapter.
+    fixture.metadataBeforeWithdrawal = 1;
+    await userEvent.click(reopen);
+    await expect(await canvas.findByText(m.book_reader_denied())).toBeVisible();
+    expect(canvas.queryByText(markedParagraph)).toBeNull();
+    const returned = await returnToBookmark();
+    delete fixture.metadataBeforeWithdrawal;
     await userEvent.click(returned);
     const open = await jump();
     fixture.withdrawn = true;
