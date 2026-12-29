@@ -131,13 +131,13 @@ function example(domain: ReadingExampleDomain, state: ReadingExampleState): Stor
       await expect(canvasElement.querySelector('[data-slot="view-tabs"] a[href$="/questions"]')).toBeNull();
       if (state === 'rich') {
         await canvas.findByText('A quiet story with a lasting afterglow');
-        const fourthReview = canvas.queryByText('Notes for a second visit');
+        await expect(canvas.queryByText('Notes for a second visit')).not.toBeInTheDocument();
         if (domain === 'book') {
-          await expect(fourthReview).toBeVisible();
+          await expect(canvasElement.querySelectorAll('[data-slot="subject-review"]')).toHaveLength(3);
           const sources = await canvas.findByRole('region', { name: m.subject_sources() });
           await expect(within(sources).getByText('Generated preview illustration')).toBeVisible();
           await expect(headers[0]!.querySelector('[data-cover-credit]')).toBeNull();
-        } else await expect(fourthReview).not.toBeInTheDocument();
+        }
       }
     },
   };
