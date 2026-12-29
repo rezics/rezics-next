@@ -2796,22 +2796,29 @@ def preparation_io_gate():
     phase = PREPARATION_IO_PHASE
     waited = False
     slots = Path(os.environ['REMOTE_CHECK_PREPARATION_CACHE']).parent / 'slots'
-    admission, _, evidence = update_host_pressure(slots)
-    while admission != 'clear':
-        if not waited:
-            preparation_progress(PREPARATION_IO_ROOT, 'host-pressure-wait')
-            waited = True
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise RuntimeError('absolute preparation deadline exceeded during host pressure wait')
-        interval_started = time.monotonic()
-        time.sleep(min(0.5, remaining))
-        previous_admission, previous_evidence = admission, evidence
+    try:
         admission, _, evidence = update_host_pressure(slots)
-        record_preparation_pressure_wait(previous_admission, previous_evidence, time.monotonic() - interval_started)
-    PREPARATION_IO_NEXT = time.monotonic() + 0.25
-    if waited and phase is not None:
-        preparation_progress(PREPARATION_IO_ROOT, phase)
+        while admission != 'clear':
+            if not waited:
+                preparation_progress(PREPARATION_IO_ROOT, 'host-pressure-wait')
+                waited = True
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError('absolute preparation deadline exceeded during host pressure wait')
+            interval_started = time.monotonic()
+            time.sleep(min(0.5, remaining))
+            previous_admission, previous_evidence = admission, evidence
+            admission, _, evidence = update_host_pressure(slots)
+            record_preparation_pressure_wait(previous_admission, previous_evidence, time.monotonic() - interval_started)
+        PREPARATION_IO_NEXT = time.monotonic() + 0.25
+        if waited and phase is not None:
+            preparation_progress(PREPARATION_IO_ROOT, phase)
+    except OSError as error:
+        # verified() treats artifact read errors as misses. A failed pressure check or progress write
+        # must stop the lookup, even after the marker changed the active phase to host-pressure-wait.
+        if phase in ('source-cache-verification', 'native-cache-verification'):
+            raise RuntimeError('host pressure control failed during ' + phase) from error
+        raise
 
 
 def serialize_preparation_io(install):
