@@ -1029,7 +1029,9 @@ if (script.includes('/proc/loadavg')) {
   }
   // Recorded exit is hostKey.status; this counter must not share that file.
   const attempt = count('status-probe') + 1;
-  log({ kind: 'status', attempt });
+  // The live start observer shares this channel. Only a reconnect asks for retained output.
+  const reconnect = script.includes('/disconnected-output');
+  log({ kind: 'status', attempt, reconnect });
   if (config.statusWarning) console.error(config.statusWarning);
   if (config.statusAlwaysFails || config.statusFailureProbes?.includes(attempt)) process.exit(255);
   const statusFile = dir + '/' + hostKey + '.status';
@@ -1040,7 +1042,7 @@ if (script.includes('/proc/loadavg')) {
     const runCount = Number(existsSync(dir + '/' + hostKey + '.run') ? readFileSync(dir + '/' + hostKey + '.run', 'utf8') : '0');
     if (runCount > 0 && runCount <= (config.preCommandFailures ?? 0)) console.log('NOT_STARTED');
     else if (config.statusCleaningProbes?.includes(attempt)) console.log('CLEANING');
-    else if (config.statusCleanupIncomplete && attempt === 1) console.log('CLEANUP_INCOMPLETE');
+    else if (config.statusCleanupIncomplete && reconnect) console.log('CLEANUP_INCOMPLETE');
     else if (config.statusCompleteAfter !== undefined && attempt >= config.statusCompleteAfter) {
       const result = config.exit ?? 0;
       writeFileSync(statusFile, String(result));
@@ -3907,12 +3909,12 @@ test('a reconnect reports incomplete cleanup only for a matching durable receipt
 
 test('a reconnect ends the wait on incomplete cleanup without stopping, retrying or copying the run', async () => {
   const { env, events } = scenario({
-    a: { available: 8e9, transportFailures: 1, statusCleanupIncomplete: true, statusCompleteAfter: 2 },
+    a: { available: 8e9, transportFailures: 1, statusCleanupIncomplete: true, present: ['.temp/output'] },
   });
-  const result = await remote(env, workspace(), ['true'], ['--returns', '.temp/output']);
-  expect(result.code).toBe(75);
+  const result = await remote(env, workspace(), ['true'], ['--max-ms', '3000', '--returns', '.temp/output']);
+  expect(result.code, result.stderr).toBe(75);
   expect(result.stderr).toContain('the host reported incomplete cleanup');
-  expect(events().filter((event) => event.kind === 'status')).toHaveLength(1);
+  expect(events().filter((event) => event.kind === 'status' && event.reconnect)).toHaveLength(1);
   expect(events().filter((event) => event.kind === 'run')).toHaveLength(1);
   expect(events().filter((event) => ['stop', 'cleanup', 'returns'].includes(event.kind))).toHaveLength(0);
 });
