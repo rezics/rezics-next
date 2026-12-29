@@ -2718,7 +2718,8 @@
         "apps/web/src/library/save-destination-page.ts",
         "apps/web/src/library/subject-slot-contract.ts",
         "apps/web/src/library/subject-slot-read.ts",
-        "apps/web/src/library/released-profile.ts"
+        "apps/web/src/library/released-profile.ts",
+        "apps/web/src/library/realm-follow.server.ts"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",

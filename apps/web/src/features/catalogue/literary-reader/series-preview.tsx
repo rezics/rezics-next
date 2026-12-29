@@ -11,7 +11,7 @@ import { OverviewHeading, OverviewSectionCount, sectionClass } from '../../pages
 import { WorkShelf, workDescription } from '../../pages/work-shelf';
 import type { SubjectPageData } from '../../pages/page-model';
 import { pageText, type PageLink } from '../../pages/shared';
-import { SeriesMembershipContext } from '../../pages/series-membership';
+import { SeriesMembershipContext } from '../../pages/overview-context';
 import { subjectPageRealm } from '../../pages/subject-page-summary';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { subjectBody } from '../../pages/subject-read';
@@ -104,6 +104,9 @@ export function LiterarySeriesPreview({
             <CoverCard
               link={Link}
               href={literaryDestination(row.id, name, locale, back, realm, page.context)}
+              onClick={(event) =>
+                open(event, literaryGrain(row.type, catalogue.definitions) === 'work' ? back : undefined)
+              }
               title={name}
               {...(row.label.lang ? { titleLang: row.label.lang } : {})}
               cover={{
@@ -126,12 +129,7 @@ export function LiterarySeriesPreview({
     </WorkShelf>
   );
   return (
-    <section
-      data-slot="literary-series-preview"
-      className={sectionClass}
-      aria-labelledby={headingId}
-      onClickCapture={open}
-    >
+    <section data-slot="literary-series-preview" className={sectionClass} aria-labelledby={headingId}>
       {state !== 'ready' && heading}
       {state !== 'ready' && <LiteraryStatus state={state} locale={locale} />}
       {rows.length > 0 && list}

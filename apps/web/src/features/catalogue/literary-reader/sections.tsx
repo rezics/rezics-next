@@ -18,8 +18,7 @@ import type { SelectedContext } from '@rezics/composition';
 import { qualifiedNotes } from '../../../subject/qualified-relations';
 import { defaultReader, type Reader } from '../../../subject/reader';
 import { useNativeContents } from '../../../books/reader/native-contents';
-import { ExactEditionLink } from '../../pages/cover-list';
-import { pageText, type PageLink } from '../../pages/shared';
+import { pageText, PlainLink, type PageLink } from '../../pages/shared';
 import { LanguageTag } from '../../pages/values';
 import {
   literaryGrain,
@@ -148,7 +147,6 @@ export function LiteraryNativeWindow({
   const { selection } = filter;
   const nextCursor = native.next;
   const readingKeyFor = (row: LiteraryRow) => JSON.stringify([row.key, row.id, filter.selectionKey]);
-  const Link: PageLink = ({ href, ...props }) => <ExactEditionLink href={href} {...props} />;
   return (
     <section
       data-slot="literary-window"
@@ -228,7 +226,7 @@ export function LiteraryNativeWindow({
             const href = literaryDestination(row.id, row.label.text, locale, rowReturn, realm, context);
             const label = row.label.text || m.subject_value_unlabelled({}, o);
             const RowLink: PageLink = ({ href, ...props }) => (
-              <Link href={withSubjectVisitReturn(href, rowReturn, locale)} {...props} />
+              <PlainLink href={withSubjectVisitReturn(href, rowReturn, locale)} {...props} />
             );
             const holder = native.direction === 'inverse' ? row.label.text : rootLabel;
             const candidate = native.direction === 'inverse' ? rootLabel : row.label.text;
