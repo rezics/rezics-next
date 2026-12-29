@@ -41,7 +41,12 @@ and Editor role before saving. Keep DNS, route management and token issuance out
 
 The [publisher](../../scripts/publish-static-worker.ts) uploads the built directory with
 `cf workers versions create` and activates the returned ID with `cf workers deployments create`.
-It leaves triggers and domains in place. For rollback, use `cf workers deployments list --worker <name>`
+It leaves triggers and domains in place. If the CLI ends a version upload with its `fetch failed`
+command error and reports no version ID, the publisher retries the same directory and revision once.
+A lost response can leave an inactive version. Activation uses only the ID returned by the successful
+upload. The publisher never retries activation, rejected uploads, or dry runs.
+
+For rollback, use `cf workers deployments list --worker <name>`
 to find the last known good version. Set `WORKER` to the Worker name and replace `<version-id>`. Review the following request with `--dry-run` before applying it.
 Verify the live site using its publication procedure afterwards.
 
