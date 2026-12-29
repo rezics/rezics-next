@@ -1,3 +1,4 @@
+import { projectExternalContribution } from './external-contribution-index.ts';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
@@ -22,7 +23,11 @@ const threadCreated = 'com.rezics.content.thread.created.v1';
 const postCreated = 'com.rezics.content.post.created.v1';
 const postErased = 'com.rezics.content.post.erased.v1';
 const postRestored = 'com.rezics.content.post.restored.v1';
+const submitted = 'com.rezics.content.contribution.submitted.v1';
+const claimed = 'com.rezics.content.contribution.claimed.v1';
 const sourceTypes = [
+  submitted,
+  claimed,
   threadCreated,
   postCreated,
   postErased,
@@ -84,6 +89,15 @@ export function createAuthorItemEffect(pool: Pool): Effect {
     async run(event) {
       const change = parse(event);
       const { creation, epoch, position } = change;
+      const claim = creation && 'originalActorId' in creation ? creation : undefined;
+      if (
+        event.type === submitted ||
+        claim ||
+        event.type === postErased ||
+        event.type === 'com.rezics.content.revision.created.v1'
+      )
+        await projectExternalContribution(pool, change.id, event.id, claim?.opening);
+      if (event.type === submitted) return;
       const draft = await readOwnDraftSource(pool, change.id);
       const restored =
         event.type === postRestored
@@ -110,7 +124,7 @@ export function createAuthorItemEffect(pool: Pool): Effect {
       if (!authorId) return;
       const authorRoute = route(authorId);
       const items: { itemKind: 'thread' | 'post'; itemId: string }[] =
-        event.type === threadCreated
+        event.type === threadCreated || claim?.opening
           ? [
               { itemKind: 'thread', itemId: creation!.threadId },
               { itemKind: 'post', itemId: creation!.itemId },

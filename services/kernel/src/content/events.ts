@@ -145,7 +145,10 @@ export function CONTENT_EVENTS() {
           },
           { additionalProperties: false },
         ),
-        'com.rezics.content.discussion.links.purged.v1': Type.Object({ realmId: UUID }, { additionalProperties: false }),
+        'com.rezics.content.discussion.links.purged.v1': Type.Object(
+          { realmId: UUID },
+          { additionalProperties: false },
+        ),
         'com.rezics.content.discussion.link.changed.v1': Type.Object(
           {
             realmId: UUID,
@@ -175,6 +178,20 @@ export function CONTENT_EVENTS() {
             revision: Type.Integer({ minimum: 1 }),
             added: Type.Array(UUID, { maxItems: 32, uniqueItems: true }),
             removed: Type.Array(UUID, { maxItems: 32, uniqueItems: true }),
+          },
+          { additionalProperties: false },
+        ),
+        'com.rezics.content.contribution.submitted.v1': Type.Object({ postId: UUID }, { additionalProperties: false }),
+        'com.rezics.content.contribution.indexed.v1': Type.Object({}, { additionalProperties: false }),
+        'com.rezics.content.contribution.claimed.v1': Type.Object(
+          {
+            threadId: UUID,
+            itemId: UUID,
+            revisionId: UUID,
+            actorId: UUID,
+            originalActorId: UUID,
+            opening: Type.Boolean(),
+            ...threadIndexFields,
           },
           { additionalProperties: false },
         ),

@@ -1,3 +1,5 @@
+import { declareCommandHistory } from '../history/application/index.ts';
+import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import {
   ContentNotFoundError,
   ContentUndisclosedError,
@@ -80,6 +82,16 @@ import type {
   ReviewVoteCitation,
   ThreadInput,
 } from './model.ts';
+import { enrollContribution } from './external-contribution.ts';
+import {
+  moveContributionOwner,
+  resolveExternalContributionSource,
+  requireLinkedContributionSource,
+} from './access-port.ts';
+import contributionSource from './external-contribution-source.sql';
+import claimSource from './external-contribution-claim.sql';
+import claimPost from './external-contribution-post.sql';
+import claimThread from './external-contribution-thread.sql';
 import readBoard from './read-board.sql';
 import readPublicationPolicyRow from './read-publication-policy.sql';
 import {
@@ -490,6 +502,7 @@ function containerAuthorization(
   revising: boolean,
   concealDepartedMember = false,
   delegatedPlaceId?: string,
+  claiming = false,
 ) {
   const r = route(threadId);
   const resource = { route: r, id: revising ? itemId! : threadId };
@@ -499,7 +512,7 @@ function containerAuthorization(
   let realmRead: Awaited<ReturnType<typeof accessCheck>> | undefined;
   const participation = new WeakMap<AuthoritativeTime, RealmParticipationProof>();
   let currentPlaceId = GLOBAL_CONTEXT;
-  const limit = revising ? 33 : 32;
+  const limit = revising || claiming ? 33 : 32;
   // A non-author never held a revise receipt. Keep today's not_found ahead of
   // the authorship denial. The author's fresh key is refused in the body so an
   // exact replay can pass authorization and return its receipt.
@@ -823,15 +836,17 @@ export async function createThread(
   ensureContentGrantTemplates(dependencies.access);
   const executor = account(actor);
   const original = request(input);
-  if ('rules' in original && 'publishingAs' in original) throw new InvalidDocumentError();
+  if ('rules' in original && ('publishingAs' in original || 'externalContribution' in original))
+    throw new InvalidDocumentError();
   const rules = 'rules' in original ? original.rules : undefined;
   const publication = 'placeId' in original ? original : undefined;
   const publishingAs = publication && publicationSelector(executor.accountId, publication);
   const authorId = publishingAs?.accountId ?? executor.accountId;
+  const external = publication?.externalContribution;
   const threadKind = publication?.kind ?? 'discussion';
   const placeId = 'rules' in original ? original.rules.realmId : original.placeId;
   const realmId = placeId === GLOBAL_CONTEXT ? null : placeId;
-  if (publishingAs && realmId && !dependencies.realmParticipation) throw new ContentForbiddenError();
+  if ((publishingAs || external) && realmId && !dependencies.realmParticipation) throw new ContentForbiddenError();
   const selection = publication?.classification;
   const classifiedOpening =
     !!realmId && !rules && threadKind === 'discussion' && (publication?.visibility ?? 'published') === 'published';
@@ -1017,7 +1032,8 @@ export async function createThread(
       async authorize(tx, attempt, evidence) {
         await actionCheck.authorize(tx, attempt);
         const decision = await base.authorize(tx, attempt, evidence);
-        if (publishingAs) await requirePublicDiscussionPlace(tx, placeId, boardId, attempt.time);
+        if (publishingAs || external) await requirePublicDiscussionPlace(tx, placeId, boardId, attempt.time);
+        if (external) await resolveExternalContributionSource(tx, actor, external);
         if (selection && !(await scopeChecks.get(attempt.time)?.classification?.verify(tx, boardId)))
           throw new ContentNotFoundError();
         if (primarySubject && !(await scopeChecks.get(attempt.time)?.subject?.(tx, attempt.time)))
@@ -1083,7 +1099,7 @@ export async function createThread(
           throw new InvalidDocumentError();
         await admitFicPost(tx, authoritativeTimeValue(command.time), publication.fic, validated, realmId);
       }
-      if (publishingAs) requireUnattachedDocument(validated.snapshot);
+      if (publishingAs || external) requireUnattachedDocument(validated.snapshot);
       if (rules) {
         const realmRoute = route(rules.realmId);
         const current = await readActiveRealmHead(await partitionReadClient(tx, partitionOf(realmRoute)), {
@@ -1207,7 +1223,8 @@ export async function createThread(
               ),
             ]
           : [];
-      return { value: created.value, events: [...created.events, ...classifications, ...deltas] };
+      const enrolled = await enrollContribution(tx, actor, external, value, command.transactionId);
+      return { value: created.value, events: [...created.events, ...enrolled, ...classifications, ...deltas] };
     });
     try {
       await slow.finish(outcome);
@@ -1251,13 +1268,15 @@ export async function createPost(
   const body = request(input);
   const r = route(body.threadId);
   const selector = publicationSelector(executor.accountId, body);
-  const publishingAs = selector && {
-    ...selector,
-    placeId: await mediaParentSnapshot(dependencies.pool, r, context.deadline, (client) =>
-      publicDiscussionPlace(client, r, body.threadId, []),
-    ),
-  };
-  if (publishingAs && publishingAs.placeId !== GLOBAL_CONTEXT && !dependencies.realmParticipation)
+  const external = body.externalContribution;
+  const publicPlace =
+    selector || external
+      ? await mediaParentSnapshot(dependencies.pool, r, context.deadline, (client) =>
+          publicDiscussionPlace(client, r, body.threadId, []),
+        )
+      : undefined;
+  const publishingAs = selector && { ...selector, placeId: publicPlace! };
+  if (publicPlace && publicPlace !== GLOBAL_CONTEXT && !dependencies.realmParticipation)
     throw new ContentForbiddenError();
   const authorId = publishingAs?.accountId ?? executor.accountId;
   const target = { route: r, id: newId(r) };
@@ -1271,7 +1290,7 @@ export async function createPost(
     context,
     false,
     true,
-    publishingAs?.placeId,
+    publicPlace,
   );
   const inserted = new WeakMap<CommandTransaction, string>();
   const entries = creationEntries(authorId, !!publishingAs, [{ resource: target, type: 'content.post' }], inserted);
@@ -1290,8 +1309,13 @@ export async function createPost(
     },
   });
   const slow = boardSlowAdmission(dependencies, actor, context, r, commandOptions.receipt, publishingAs?.accountId);
-  const preflightAuthorization = container.wrap(baseAuthorization);
-  const authorization = container.wrap(baseAuthorization, slow);
+  const checkExternal = external
+    ? async (tx: CommandTransaction) => {
+        await resolveExternalContributionSource(tx, actor, external);
+      }
+    : undefined;
+  const preflightAuthorization = container.wrap(baseAuthorization, undefined, undefined, checkExternal);
+  const authorization = container.wrap(baseAuthorization, slow, undefined, checkExternal);
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
@@ -1317,9 +1341,9 @@ export async function createPost(
       const validated = document(
         body.body,
         body.licence,
-        publishingAs || body.subjectIds === undefined ? firstPost.subject_ids : body.subjectIds,
+        publishingAs || external || body.subjectIds === undefined ? firstPost.subject_ids : body.subjectIds,
       );
-      if (publishingAs) requireUnattachedDocument(validated.snapshot);
+      if (publishingAs || external) requireUnattachedDocument(validated.snapshot);
       if (body.fic) {
         const parent = container.current.posts[0];
         if (
@@ -1376,7 +1400,7 @@ export async function createPost(
         transactionId: command.transactionId,
         postedAt: authoritativeTimeValue(command.time),
       });
-      return result(
+      const created = result(
         value,
         authorId,
         'post',
@@ -1391,6 +1415,8 @@ export async function createPost(
         },
         visibility === 'published',
       );
+      const enrolled = await enrollContribution(tx, actor, external, value, command.transactionId);
+      return { value: created.value, events: [...created.events, ...enrolled] };
     });
     try {
       await slow.finish(outcome);
@@ -1868,4 +1894,149 @@ async function writePostRevision(
     }
     throw error;
   }
+}
+
+/** Accept exactly the enrolled revision. The ordinary current-author readers
+ * and edit/erase commands must agree with the native owner roles after commit.
+ */
+export async function claimContribution(
+  dependencies: ContentCommandDependencies,
+  actor: Actor,
+  input: { accountId: string; linkId: string; postId: string; threadId: string; revisionId: string },
+  context: RequestContext,
+) {
+  const { accountId, linkId, postId, threadId, revisionId } = input;
+  if (account(actor).accountId !== accountId || actor.kind !== 'account' || actor.requestedBy !== null)
+    throw new ContentForbiddenError();
+  const r = route(postId);
+  if (route(threadId) !== r || route(revisionId) !== r) throw new ContentNotFoundError();
+  const key = { route: r, post_id: postId };
+  const proof = await mediaParentSnapshot(dependencies.pool, r, context.deadline, async (client) => {
+    const source = await requireLinkedContributionSource(client, actor, accountId, linkId);
+    const row = await contributionSource.run(client, key);
+    if (
+      !row ||
+      row.thread_id !== threadId ||
+      row.revision_id !== revisionId ||
+      (row.source_id !== source && row.claimant_id !== accountId)
+    )
+      throw new ContentNotFoundError();
+    return {
+      source,
+      placeId: row.publication_place_id,
+      opening: row.opening === true,
+      publisherId: row.publisher_id,
+      createdAt: row.created_at!,
+    };
+  });
+  if (proof.placeId !== GLOBAL_CONTEXT && !dependencies.realmParticipation) throw new ContentForbiddenError();
+  const resource = { id: accountId, route: route(accountId) };
+  const container = containerAuthorization(
+    dependencies,
+    actor,
+    threadId,
+    postId,
+    context,
+    false,
+    true,
+    proof.placeId,
+    true,
+  );
+  const base = resourceAuthorization({
+    access: dependencies.access,
+    actor,
+    action: 'account:update',
+    context: { pool: dependencies.pool, deadline: context.deadline, partition: partitionOf(r) },
+    anchor: {
+      resource,
+      async validate(client) {
+        return (await requireLinkedContributionSource(client, actor, accountId, linkId)) === proof.source;
+      },
+    },
+  });
+  const posting = new WeakMap<CommandAttempt, Awaited<ReturnType<typeof accessCheck>>>();
+  const authorization = container.wrap(
+    base,
+    undefined,
+    async (_, attempt) => {
+      const target = proof.opening ? proof.placeId : threadId;
+      posting.set(
+        attempt,
+        await accessCheck(
+          dependencies.access,
+          actor,
+          proof.opening ? 'thread:create' : 'post:create',
+          { id: target, route: route(target) },
+          commandAccessContext({ pool: dependencies.pool, deadline: context.deadline }, attempt),
+        ),
+      );
+    },
+    async (tx, attempt) => {
+      if (
+        !(await posting.get(attempt)?.(tx, attempt.time)) ||
+        (await requireLinkedContributionSource(tx, actor, accountId, linkId)) !== proof.source
+      )
+        throw new ContentForbiddenError();
+    },
+  );
+  const kind = 'content.contribution.claim';
+  return runCommand(
+    dependencies.pool,
+    { ...options(dependencies, actor, r, kind, input, context), authorization },
+    async (tx, command) => {
+      const source = await claimSource.run(tx, {
+        ...key,
+        thread_id: threadId,
+        revision_id: revisionId,
+        source_id: proof.source,
+        account_id: accountId,
+        transaction_id: command.transactionId,
+      });
+      if (!source || source.publisher_id !== proof.publisherId) throw new ContentNotFoundError();
+      const change = { ...key, account_id: accountId, publisher_id: proof.publisherId };
+      if (
+        !(await claimPost.run(tx, { ...change, revision_id: revisionId })) ||
+        (proof.opening && !(await claimThread.run(tx, { ...change, thread_id: threadId })))
+      )
+        throw new ContentNotFoundError();
+      await moveContributionOwner(tx, {
+        postId,
+        ...(proof.opening ? { threadId } : {}),
+        fromAccountId: proof.publisherId,
+        toAccountId: accountId,
+        transactionId: command.transactionId,
+        time: command.time,
+        originalTransactionId: source.original_transaction_id,
+      });
+      const accounts = [
+        { accountRoute: route(proof.publisherId), accountId: proof.publisherId, roles: ACCOUNT_ROLE_BITS.author },
+        { accountRoute: resource.route, accountId, roles: ACCOUNT_ROLE_BITS.subject },
+      ];
+      await declareCommandHistory(tx, kind, {
+        response: { artifactType: 'command-receipt/v1', accounts },
+        events: [{ artifactType: 'outbox-event/v1', accounts }],
+      });
+      return {
+        value: { postId, threadId },
+        events: [
+          {
+            type: 'com.rezics.content.contribution.claimed.v1',
+            subject: postId,
+            data: {
+              threadId,
+              itemId: postId,
+              revisionId,
+              actorId: accountId,
+              originalActorId: proof.publisherId,
+              opening: proof.opening,
+              activityAt: proof.createdAt,
+              placeId: proof.placeId,
+              kind: 'discussion',
+              subjectIds: storedSubjectIds(container.current.posts[0]!.subject_ids),
+            },
+          },
+        ],
+      };
+    },
+  );
 }
