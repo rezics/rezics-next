@@ -19,8 +19,10 @@ the site. Use a guest, an owner with one saved item and a different account.
    edition. Multiple matches require comparing actual publication details. A failed or incomplete
    lookup cannot justify creating another record. Check the complete no-match handoff with the
    selected Work and the ISBN retained. A short numeric title such as *1984* stays text.
-3. Read the row before opening it. Check the admitted name, actual language, Type, year, key
-   facts and reason for the match. Identical titles retain distinct links. A linked contributor
+3. Read the row before opening it. Check the admitted name, actual language, Type, key
+   facts and reason for the match. Compare Books by author and available length. Verify dates
+   for namesakes, a publication range and Editions. Distinguish two same-year printings in
+   the list, shelf prompt and page analysis. Identical titles retain distinct links. A linked contributor
    opens the right identity without activating the title. Descriptions stay text, including
    markup-like content. A withdrawn alias, hidden fact or private label cannot explain a match.
 4. Open the Subject, inspect its edition or credit and go Back. Restore the submitted query,
@@ -47,7 +49,7 @@ control and, where admitted, an Account, Collection, Review, Realm and template.
 | --- | --- |
 | Open **Analyze this page** on a settled standalone search | Three distinct Subjects are the denominator. The repeated A and the other resource kinds add nothing. A preview, pending replacement, recovery view or single result offers no comparison. |
 | Expand the shared writer and genre | The writer group contains A and C, the genre contains A and B. Each shows two of three. A can be inspected in both groups. A namesake, a director role with the same target or an unnamed field creates no additional shared author. |
-| Compare dates | Use one published year zero, a creation year zero and a missing displayed year. Keep the two date fields distinct, including dates without a month. Without distinct names for several fields, omit the ambiguous comparison. Keep the gap visible in an interpretable comparison. |
+| Compare dates | Use a publication year zero omitted from a Book row, a creation year zero and an entry without a date. Count both years under their respective properties. Keep the gap separate. Omit an ambiguous comparison when several properties lack distinct names. |
 | Expand a larger sample | Shared links descend by number of Subjects, years run newest first, entries keep result order. Check more than five groups, an unknown Type label and the same relation outside the displayed facts. |
 | Open A in either group | The link keeps A’s ordinary destination. After inspecting its [citations](semantic.capabilities.md#check-what-the-citations-support), Back targets A in the ranked list. Preserve the executed selection through the visit. |
 | Turn the page or withdraw a result | The next admitted page supplies the entire new sample. No withdrawn link or prior group can contribute. Do not infer catalogue totals, missing dates elsewhere or independent sources from these numbers. |

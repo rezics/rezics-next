@@ -10,13 +10,12 @@ import {
   type CoverRatio,
   type ListPresentation,
 } from '@rezics/ui/cover';
-import { editionCues } from '../features/pages/catalogue-list-context/editions';
-import { catalogueText } from '../features/pages/catalogue-list-context/model';
+import { resultDescription, resultTitles } from './result-titles';
 import { admittedCatalogueWorkId } from '../features/feed/home-work-library/catalogue';
 import { WorkLibraryAction } from '../features/feed/home-work-library/action';
 import { SearchResultRow } from '@rezics/ui/search-result';
 import { MetaLine, metaText } from '@rezics/ui/meta-line';
-import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ItemDescription } from '@rezics/ui/shadcn/item';
 import { BookLength } from './book-length';
 import { PublicRatingFigure } from '../features/pages/public-rating-figure';
@@ -31,7 +30,7 @@ import { pickResultAliases } from './result-aliases';
 import { releaseDateText } from './release-search-date';
 import { matchEvidenceSchema, type MatchEvidence } from './match-evidence';
 import * as v from 'valibot';
-import { resultDateFact, resultFactLabel, resultPreview, type ResultFactDefinitions } from './work-context/facts';
+import { resultFactLabel, resultPreview, type ResultFactDefinitions } from './work-context/facts';
 
 type NativeHit = Extract<
   NonNullable<Awaited<ReturnType<KernelClient['subjects']['$search']['post']>>['data']>,
@@ -70,6 +69,7 @@ export function SubjectMeta({
   year,
   date,
   dateLabel,
+  compactDate,
   locale,
   className,
 }: {
@@ -77,6 +77,7 @@ export function SubjectMeta({
   year: number | undefined;
   date?: CalendarDate | undefined;
   dateLabel?: { text: string; lang?: string | undefined } | undefined;
+  compactDate?: boolean;
   locale: string;
   className?: string;
 }) {
@@ -90,7 +91,12 @@ export function SubjectMeta({
           type.text ? <span lang={type.lang}>{type.text}</span> : null,
           dateText ? (
             <span>
-              {dateLabel?.text ? <span lang={dateLabel.lang}>{dateLabel.text}: </span> : null}
+              {dateLabel?.text && (
+                <span lang={dateLabel.lang} className={compactDate ? 'sr-only' : undefined}>
+                  {dateLabel.text}
+                  {': '}
+                </span>
+              )}
               <span data-slot={recordedDate?.month === undefined ? 'year' : 'date'}>{dateText}</span>
             </span>
           ) : null,
@@ -109,6 +115,7 @@ export type ResultPresentation = {
   /** Only a named, currently applied type may replace a repeated row label. */
   scopeType?: string | undefined;
   librarySignedIn?: boolean | undefined;
+  publicationRange?: boolean | undefined;
   locale: string;
   hitTypes: Record<string, Record<string, string>>;
   yearProperties: readonly string[];
@@ -201,84 +208,13 @@ function MatchReasons({
   );
 }
 
-function resultDescription(hit: ResultHit, locale: string) {
-  const selected = hit.summary?.id === hit.id && hit.summary.type === hit.type ? hit.summary.description : undefined;
-  return selected ? { text: selected.value, lang: selected.language } : localizedLabel(hit.descriptions ?? {}, locale);
-}
-
-/** Compare only the labels a reader actually sees in this window. Never merge hits by name. */
-export function resultTitles(
-  hits: readonly ResultHit[],
-  presentation: Pick<ResultPresentation, 'locale' | 'yearProperties' | 'factDefinitions' | 'listPresentationFor'>,
-) {
-  const { locale, yearProperties } = presentation;
-  const seen = new Set<string>();
-  const repeated = new Set<string>();
-  const assets = [];
-  const editions = [];
-  const books = [];
-  for (const hit of hits) {
-    const label = localizedLabel(hit.labels, locale);
-    const title = label.text || m.subject_value_unlabelled({}, { locale: locale as never });
-    if (seen.has(title)) repeated.add(title);
-    seen.add(title);
-    const asset = assetIdentity(hit);
-    if (asset) assets.push({ ...asset, title });
-    if (hit.type !== 'bf:Instance' && hit.type !== 'schema:Book') continue;
-    const date = resultDateFact(hit.facts, yearProperties)?.date;
-    const description = resultDescription(hit, locale);
-    if (hit.type === 'schema:Book') {
-      const preview = resultPreview(hit, title, presentation);
-      const authors = preview.facts.filter((fact) => fact.property === 'schema:author' && fact.id);
-      const publication = date
-        ? releaseDateText(date, locale)
-        : preview.facts.find((fact) => fact.property === 'schema:datePublished')?.text;
-      const credit = metaText([...authors.map((author) => author.text), publication]);
-      const note = description.text.trim();
-      books.push({ id: hit.id, title, credit, preview, note: note && note !== title ? catalogueText(note) : '' });
-      continue;
-    }
-    editions.push({
-      id: hit.id,
-      title,
-      date: date && releaseDateText(date, locale),
-      description: (description.lang ?? locale) === (label.lang ?? locale) ? description.text : undefined,
-    });
-  }
-  const peers = identityPeers(
-    books,
-    (book) => book.id,
-    (book) => [book.title, book.credit],
-  );
-  const tied = identityPeers(
-    books,
-    (book) => book.id,
-    (book) => [book.title, book.credit, book.note],
-  );
-  const works = new Map(
-    books.map(({ id, credit, preview, note }) => {
-      const matches = tied.get(id);
-      const short = matches ? shortenIdentifier(id, matches) : undefined;
-      const cue = metaText([credit, !matches && (!credit || peers.has(id)) && note, short]);
-      return [id, { preview, cue, short }] as const;
-    }),
-  );
-  const workTitles = new Set(books.map(({ title }) => title));
-  const sharedTitles = new Set(editions.filter(({ title }) => workTitles.has(title)).map(({ title }) => title));
-  const assetPeers = identityPeers(
-    assets,
-    (asset) => asset.id,
-    (asset) => [asset.title, asset.type, asset.version ?? ''],
-  );
-  return { repeated, editions: editionCues(editions), works, sharedTitles, assetPeers };
-}
-
 /** Supplies localized subject data and destinations to the shared Search result layout. */
 export function ResultRow({
   as = 'li',
   titles,
   librarySignedIn,
   scopeType,
+  publicationRange,
   entry,
   hit,
   inspectAsset,
@@ -304,20 +240,29 @@ export function ResultRow({
     subjectHrefFor?.({ id: hit.id, label: title }) ?? subjectHref({ id: hit.id, label: title }, locale).href;
   const typeName = localizedLabel(Object.hasOwn(hitTypes, hit.type) ? (hitTypes[hit.type] ?? {}) : {}, locale);
   const description = resultDescription(hit, locale);
-  const dateFact = resultDateFact(hit.facts, yearProperties);
-  const date = dateFact?.date;
-  const dateLabel = dateFact && resultFactLabel(dateFact.property, factDefinitions, locale);
   const edition = hit.type === 'bf:Instance' ? titles?.editions.get(hit.id) : undefined;
   const book = hit.type === 'schema:Book' ? titles?.works.get(hit.id) : undefined;
   const repeated = titles?.repeated.has(title);
+  const {
+    subject,
+    listPresentation,
+    facts: previewFacts,
+    lengths,
+    dateFact,
+  } = book?.preview ??
+  edition?.preview ??
+  resultPreview(hit, title, {
+    locale,
+    yearProperties,
+    factDefinitions,
+    listPresentationFor,
+  });
+  const routinePublication =
+    hit.type === 'schema:Book' && dateFact?.property === 'schema:datePublished' && !repeated && !publicationRange;
+  const date = routinePublication ? undefined : dateFact?.date;
+  const dateLabel = dateFact && resultFactLabel(dateFact.property, factDefinitions, locale);
   const messageOptions = { locale: locale as never };
-  const shelfTarget = titles?.sharedTitles.has(title)
-    ? book
-      ? m.discovery_work_context_kind_work({}, messageOptions)
-      : edition
-        ? m.content_edition_heading({}, messageOptions)
-        : undefined
-    : undefined;
+  const shelfTarget = book?.target ?? edition?.target;
   const asset = assetIdentity(hit);
   const rowType = asset
     ? {
@@ -327,9 +272,11 @@ export function ResultRow({
             : m.rw_catalogue_asset({}, messageOptions),
         lang: locale,
       }
-    : scopeType === hit.type && (!repeated || book)
-      ? { text: '' }
-      : typeName;
+    : !typeName.text && shelfTarget
+      ? { text: shelfTarget, lang: locale }
+      : scopeType === hit.type && (!repeated || book || edition)
+        ? { text: '' }
+        : typeName;
   const peers = asset && titles?.assetPeers.get(hit.id);
   const short = peers ? shortenIdentifier(hit.id, peers) : (book?.short ?? edition?.short);
   const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
@@ -338,10 +285,7 @@ export function ResultRow({
     ? metaText([
         title,
         rowType.text,
-        book?.cue,
-        !book && date && releaseDateText(date, locale),
-        edition?.cue,
-        edition?.short,
+        book?.cue ?? edition?.cue ?? (date && releaseDateText(date, locale)),
         asset && short,
       ])
     : undefined;
@@ -352,27 +296,15 @@ export function ResultRow({
       year={date?.year}
       date={date}
       dateLabel={dateLabel}
+      compactDate={hit.type === 'bf:Instance' && dateFact?.property === 'schema:datePublished'}
       locale={locale}
     />
   );
   const cover = coverOf(hit.summary);
   const inspection = asset && inspectAsset?.(asset, choice ?? title, subjectLink);
-  const {
-    subject,
-    listPresentation,
-    facts: previewFacts,
-    lengths,
-  } = book?.preview ??
-  resultPreview(hit, title, {
-    locale,
-    yearProperties,
-    factDefinitions,
-    listPresentationFor,
-  });
   const facts = asset?.version ? previewFacts.filter((fact) => fact.property !== 'rezics:versionLabel') : previewFacts;
   const format = asset?.format ? assetFormatName(asset.format) : undefined;
   const badgeProperties = fallbackListFactProperties(subject.types) ?? [];
-  const hasParent = hit.type === 'bf:Instance' && facts.some((fact) => fact.property === 'schema:exampleOfWork');
   const factItems = facts.map((fact, index) => (
     <span
       key={index}
@@ -388,9 +320,12 @@ export function ResultRow({
       !fact.sameWorkTitle &&
       facts.findIndex((value) => value.property === fact.property) === index &&
       fact.propertyLabel.text ? (
-        <span lang={fact.propertyLabel.lang} className={hasParent ? 'max-sm:block' : undefined}>
+        <span
+          lang={fact.propertyLabel.lang}
+          className={literary && fact.id && fact.property === 'schema:author' ? 'sr-only' : undefined}
+        >
           {fact.propertyLabel.text}
-          <span className={hasParent ? 'max-sm:hidden' : undefined}>: </span>
+          {': '}
         </span>
       ) : null}
       {fact.id ? (
@@ -437,10 +372,11 @@ export function ResultRow({
     (reason) => reason.field === 'alias' && reason.language === aliasLanguage && aliases?.includes(reason.text),
   );
   // A translated title can have several printings with the same date and credits.
-  const printing = repeated && edition?.cue === description.text.trim();
+  const printing = repeated && edition?.description === description.text.trim();
+  const descriptionText = descriptionMatch ? highlight(descriptionMatch) : description.text;
   const descriptionView = description.text ? (
     <ItemDescription lang={description.lang} dir="auto" className="text-start">
-      {descriptionMatch ? highlight(descriptionMatch) : description.text}
+      {descriptionText}
     </ItemDescription>
   ) : null;
   const preview = printing ? null : descriptionView;
@@ -460,16 +396,42 @@ export function ResultRow({
   const visual = (
     <div
       data-slot="member-list-row-cover"
-      className={listPresentation?.imageAspect === 'landscape' ? 'w-32 sm:w-48' : 'w-[72px] sm:w-24'}
+      className={
+        listPresentation?.imageAspect === 'landscape' ? 'w-32 sm:w-48' : literary ? 'w-16 sm:w-20' : 'w-[72px] sm:w-24'
+      }
     >
       {artwork}
     </div>
   );
+  const choose = literary ? m.library_workspace_shelf({}, messageOptions) : undefined;
+  const shelf =
+    work && librarySignedIn !== undefined ? (
+      <WorkLibraryAction
+        subjectType={hit.type}
+        title={
+          librarySignedIn && shelfTarget
+            ? metaText([title, book?.cue, edition?.cue])
+            : (choice ?? metaText([title, book?.author, edition?.cue]))
+        }
+        href={librarySignedIn ? subjectLink : subjectHref({ id: work, label: title }, locale).href}
+        locale={locale}
+        signedIn={librarySignedIn}
+        entry={entry}
+        shelf={{
+          choose,
+          options: shelfTarget || !choose ? m.search_shelf_options({}, messageOptions) : choose,
+          target: shelfTarget,
+        }}
+      />
+    ) : null;
+  // Keep the same focus target mounted when the viewer's shelf status arrives.
+  const compactShelf = literary && !hit.figure && (!librarySignedIn || !shelfTarget);
   return (
     <SearchResultRow
       as={as}
       title={titleMatch ? highlight(titleMatch) : title}
       titleLabel={choice ?? (titleMatch ? title : undefined)}
+      titleAction={compactShelf ? shelf : null}
       titleContext={
         distinguish ? (
           <div className="mb-1 text-sm font-medium text-muted-foreground">
@@ -495,8 +457,19 @@ export function ResultRow({
         facts.length > 0 ||
         lengths.length > 0 ? (
           <>
-            <div className="flex min-w-0 items-center gap-x-2 empty:hidden">
-              {!distinguish && !compactAsset && identity}
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 empty:hidden">
+              {printing ? (
+                <MetaLine
+                  items={[
+                    (rowType.text || date) && identity,
+                    <bdi lang={description.lang} className="font-semibold text-foreground">
+                      {descriptionText}
+                    </bdi>,
+                  ]}
+                />
+              ) : (
+                !distinguish && !compactAsset && identity
+              )}
               {!distinguish && short && <bdi>{short}</bdi>}
               {details?.(
                 <div className="flex min-w-0 items-center gap-3 border-b pb-3">
@@ -505,11 +478,14 @@ export function ResultRow({
                     <h3 lang={label.lang} dir="auto" className="text-lg leading-snug font-semibold">
                       {title}
                     </h3>
-                    {typeName.text && (
-                      <p lang={typeName.lang} className="text-sm text-muted-foreground">
-                        {typeName.text}
-                      </p>
-                    )}
+                    <SubjectMeta
+                      className="block text-sm text-muted-foreground"
+                      type={typeName}
+                      year={dateFact?.date.year}
+                      date={dateFact?.date}
+                      dateLabel={dateLabel}
+                      locale={locale}
+                    />
                     {description.text && (
                       <p lang={description.lang} dir="auto" className="line-clamp-2 text-sm">
                         {description.text}
@@ -519,11 +495,10 @@ export function ResultRow({
                 </div>,
               )}
             </div>
-            {printing && descriptionView}
             {factItems.length > 0 ? (
               <p data-slot="member-list-row-facts">
-                {hasParent ? (
-                  <span className="flex flex-wrap items-baseline gap-x-4 [&>span]:min-w-0">{factItems}</span>
+                {literary ? (
+                  <span className="flex flex-wrap items-baseline gap-x-3 [&>span]:min-w-0">{factItems}</span>
                 ) : (
                   <MetaLine className="flex flex-wrap items-baseline gap-x-1 [&>span]:min-w-0" items={factItems} />
                 )}
@@ -557,20 +532,10 @@ export function ResultRow({
         )
       }
       trailing={
-        (work && librarySignedIn !== undefined) || hit.figure ? (
+        (!compactShelf && shelf) || hit.figure ? (
           <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
             {hit.figure ? <PublicRatingFigure figure={hit.figure} locale={locale} /> : null}
-            {work && librarySignedIn !== undefined ? (
-              <WorkLibraryAction
-                subjectType={hit.type}
-                title={choice ?? title}
-                href={librarySignedIn ? subjectLink : subjectHref({ id: work, label: title }, locale).href}
-                locale={locale}
-                signedIn={librarySignedIn}
-                entry={entry}
-                shelf={{ options: m.search_shelf_options({}, messageOptions), target: shelfTarget }}
-              />
-            ) : null}
+            {!compactShelf && shelf}
           </div>
         ) : null
       }

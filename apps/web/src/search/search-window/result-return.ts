@@ -204,10 +204,10 @@ function restingFocus(document: Document, target: EventTarget | null) {
   );
 }
 
-/** Keep the focused shelf action clear of fixed navigation when personal rows add height. */
-export function revealFocusedShelf(region: HTMLElement) {
-  const target = region.querySelector<HTMLElement>('a[data-slot="feed-library-action"]:focus');
-  target?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+/** Keep the ranked link clear of fixed navigation, including after personal rows add height. */
+export function revealFocusedResult(region: HTMLElement) {
+  const target = region.querySelector<HTMLAnchorElement>('a:focus');
+  if (target?.matches(resultLink)) target.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
 }
 
 export function settleSearchResultReturn(
@@ -239,5 +239,5 @@ export function settleSearchResultReturn(
   // A fresh ranking can move the same result. Keep that row at its original place in the viewport.
   const top = target.getBoundingClientRect().top - pending.viewportTop;
   if (top) region.ownerDocument.defaultView?.scrollBy({ top, behavior: 'instant' });
-  if (target.dataset.slot === 'feed-library-action') revealFocusedShelf(region);
+  revealFocusedResult(region);
 }
