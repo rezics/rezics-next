@@ -5,6 +5,7 @@ import { PARTITIONS, routeOf } from '../../route/route.ts';
 import { LINKS_CHANGED } from '../../semantic/events.ts';
 import { stageSemanticLinkHistory } from './semantic-link-history-work.ts';
 import { LOCAL_HISTORY_WORK_PENDING } from './local-history-work.ts';
+import { isProgressRecord, PROGRESS_ORIGINAL_UNAVAILABLE, PROGRESS_RECORD } from './library-progress-record.ts';
 import { RESOURCE_COMMAND, RESOURCE_EVENT } from './library-resource-consumers.ts';
 import { stageLibraryResourceHistory } from './library-resource-history-work.ts';
 import { sealHistoryAccount } from './gates.ts';
@@ -289,7 +290,7 @@ export async function advanceSharedHistory(
               const kind = commandHistoryKind(selectedLocator.commandKindId);
               recoveryCandidate = kind === 'access.agent-identity.recover';
               resource =
-                kind === RESOURCE_COMMAND &&
+                (kind === RESOURCE_COMMAND || kind === PROGRESS_RECORD) &&
                 selectedLocator.principalKind === 'account' &&
                 selectedLocator.principalId === job.account_id;
             } else if (selectedLocator.artifactType === 'outbox-event/v1') {
@@ -334,7 +335,9 @@ export async function advanceSharedHistory(
               await scannedArtifact(tx, job, first.artifact_type, first.locator, null);
               answer = result('more');
             } else if (original && !identity) {
-              const gap = 'identity-history-original-artifact-declaration-unavailable';
+              const gap = isProgressRecord(selectedLocator)
+                ? PROGRESS_ORIGINAL_UNAVAILABLE
+                : 'identity-history-original-artifact-declaration-unavailable';
               await scannedArtifact(tx, job, first.artifact_type, first.locator, gap);
               answer = result('more', gap);
             } else if (recoveryCandidate) {
