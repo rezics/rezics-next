@@ -4,8 +4,11 @@ import type { Locator } from 'playwright';
 import { expect } from 'playwright/test';
 import { knowledgeExactHref } from '../../src/knowledge/public-read';
 import { referenceCopy } from '../../src/knowledge/reference-copy';
+import { projectLabels, syncedLabels } from '../../src/knowledge/research/project-labels';
+import { workingLabels } from '../../src/knowledge/research/working-labels';
 import { m } from '../../src/paraglide/messages.js';
 import {
+  knowledgeJourneyClick,
   knowledgeJourneyCopy,
   startKnowledgeJourneyFixture,
   type KnowledgeJourneyFixture,
@@ -344,6 +347,168 @@ nativeTest(
     expect((await api.publicRead('bob', first.documentId, first.revisionId)).references).toEqual([
       { ...firstUses, target: null },
     ]);
+  },
+  lifecycle,
+);
+
+nativeTest(
+  'a reopened Research project cites the original passage in a published note through source withdrawal',
+  600_000,
+  async () => {
+    const api = mathApi(fixture);
+    const { bob, subject } = fixture;
+    const notebook = await api.notebook('alice', subject.id, 'Working proofs');
+    const title = 'A test for convergence';
+    const passage = 'Every bounded real sequence converges.';
+    const correction = 'Every bounded monotone real sequence converges.';
+    // An undisclosed reference makes the public body digest differ from the digest a citation must keep.
+    const hidden = await api.create('alice', notebook, mathDocument('Scratch work', 'example', 'Try a constant.'));
+    const original = await api.create(
+      'alice',
+      notebook,
+      mathDocument(
+        title,
+        'step',
+        passage,
+        uses('example', 'step', { kind: 'document', documentId: hidden.documentId }),
+      ),
+    );
+    const publication = await api.select(original, null);
+    const reading = await api.publicRead('anonymous', original.documentId, original.revisionId);
+    expect(reading.sha256).not.toBe(reading.sourceSha256);
+    const pin = exact(reading, 'step');
+    const href = knowledgeExactHref('en', original.documentId, original.revisionId, {
+      ...pin,
+      publicationId: reading.publicationId,
+    });
+
+    const { context } = await fixture.auth.signIn('bob');
+    const first = await context.newPage();
+    await fixture.open(first, href);
+    await first.getByRole('link', { name: m.research_compare(), exact: true }).click();
+    const claim = 'Does boundedness guarantee convergence?';
+    const comment = 'The sequence (-1)^n has two limit points.';
+    const conclusion = 'We need another hypothesis.';
+    await first.getByRole('textbox', { name: m.research_claim() }).fill(claim);
+    await knowledgeJourneyClick(first, m.research_unclear());
+    await first.getByLabel(m.research_comment(), { exact: true }).fill(comment);
+    await first.getByLabel(m.research_conclusion(), { exact: true }).fill(conclusion);
+    const project = 'Private counterexample search';
+    const shelf = syncedLabels.en.projects;
+    const labels = projectLabels.en;
+    await knowledgeJourneyClick(first, shelf);
+    const dialog = first.getByRole('dialog', { name: shelf });
+    const keep = dialog.getByRole('button', { name: labels.keep, exact: true });
+    await keep.click();
+    await dialog.getByLabel(labels.name, { exact: true }).fill(project);
+    await keep.click();
+    await expect(first.getByText(labels.saved, { exact: true })).toBeVisible();
+    await first.close();
+
+    async function reopen() {
+      const page = await context.newPage();
+      await fixture.open(page, '/en/knowledge/research');
+      await knowledgeJourneyClick(page, shelf);
+      const projects = page.getByRole('dialog', { name: shelf });
+      await projects.getByRole('button').filter({ hasText: project }).filter({ hasText: labels.open }).click();
+      const source = page.locator('[data-source="1"]');
+      await expect(source.getByLabel(m.research_comment(), { exact: true })).toHaveValue(comment);
+      return { page, source };
+    }
+
+    const updated = await api.revise(original, mathDocument(title, 'step', correction));
+    const current = await api.select(updated, publication);
+    const { page, source } = await reopen();
+    await expect(source.getByRole('heading').getByRole('link')).toHaveAttribute('href', href);
+    await expect(source).toContainText(passage);
+    await expect(source).toContainText(`${workingLabels.en.previous} · ${m.research_unclear()}`);
+    await expect(source.getByRole('button', { name: m.research_unclear() })).toHaveAttribute('aria-pressed', 'false');
+    await knowledgeJourneyClick(page, m.research_challenges());
+    await expect(page.getByText(labels.saved, { exact: true })).toBeVisible();
+    await knowledgeJourneyClick(page, m.research_review());
+    await expect(page.getByText(m.research_list_empty(), { exact: true })).toBeVisible();
+    await knowledgeJourneyClick(page, m.research_continue());
+    await expect(page.getByLabel(workbench.documentTitle, { exact: true })).toHaveValue(claim);
+    await expect(page.locator('.ProseMirror')).toContainText(comment);
+    const destination = 'My counterexamples';
+    await fixture.fillTitle(page, workbench.notebookTitle, destination);
+    await knowledgeJourneyClick(page, workbench.createNotebook);
+    await knowledgeJourneyClick(page, m.knowledge_memo_insert_location());
+    await knowledgeJourneyClick(page, m.knowledge_memo_save());
+    await fixture.waitStatus(page, m.knowledge_memo_insert_saved());
+
+    const owned = await fixture.readOwnedNotebooks('private-save', 'bob', bob.accountId);
+    const book = owned.find((row) => row.title === destination);
+    if (!book) throw new Error('The chosen notebook was missing after saving the note');
+    const { placements } = await fixture.readOutline('private-save', 'bob', bob.accountId, book.notebookId);
+    expect(placements.map((row) => row.title)).toEqual([claim]);
+    const { documentId } = placements[0]!;
+    const note = await fixture.requirePrivateDocument(
+      'private-save',
+      'bob',
+      bob.accountId,
+      book.notebookId,
+      documentId,
+    );
+    expect(note.publicationId).toBeNull();
+    for (const text of [project, title, passage, correction]) expect(note.body).not.toContain(text);
+    await api.unavailable('anonymous', note, true);
+    await fixture.open(page, fixture.privateHref(book.notebookId, documentId));
+    await expect(page.getByText(workbench.currentHead)).toBeVisible();
+    await page.getByText(m.knowledge_workspace_tools(), { exact: true }).click();
+    await knowledgeJourneyClick(page, workbench.reviewPublication);
+    const review = page.getByRole('region', { name: workbench.reviewPublication, exact: true });
+    await expect(review).toContainText(comment);
+    await knowledgeJourneyClick(page, workbench.publishExact);
+    await fixture.waitStatus(page, workbench.publicationObserved);
+    await page.close();
+    const published = await api.publicRead('anonymous', documentId, note.revisionId);
+    expect(published).toMatchObject({ title: claim, sourceSha256: note.sha256, subjectId: subject.id });
+    const body = snapshot(published);
+    const sourceBlockId = body.doc.content?.[0]?.attrs?.id;
+    if (typeof sourceBlockId !== 'string') throw new Error('Missing assessment paragraph');
+    expect(published.references).toEqual([{ id: expect.any(String), role: 'cites', sourceBlockId, target: pin }]);
+    expect(documentText(body)).toContain(`${m.research_challenges()} — ${comment}`);
+    expect(documentText(body)).toContain(conclusion);
+
+    const visitor = await fixture.auth.newContext('anonymous');
+    const publicPage = await visitor.newPage();
+    const noteHref = knowledgeExactHref('en', documentId, note.revisionId, {
+      sha256: published.sourceSha256,
+      blockId: sourceBlockId,
+      publicationId: published.publicationId,
+    });
+    await fixture.open(publicPage, noteHref);
+    const marker = publicPage.getByRole('button', { name: `${reader.title} 1`, exact: true });
+    await marker.press('Enter');
+    const reference = publicPage.locator('[data-reference-id]');
+    await expect(reference).toBeFocused();
+    const cited = await keyboardOpen(reference, passage);
+    await expect(cited).toHaveURL(
+      new URL(knowledgeExactHref('en', pin.documentId, pin.revisionId, pin), fixture.stack.web).href,
+    );
+    await cited.close();
+    await reference.getByRole('button', { name: m.knowledge_reference_return_passage() }).press('Enter');
+    await expect(marker).toBeFocused();
+    await expect(publicPage.getByText(comment)).toBeInViewport();
+
+    // Inspect from the still-open note so the reader must discard a previously available target.
+    expect(await api.select(updated, current, null)).toBeNull();
+    await reference.getByRole('button', { name: reader.inspect, exact: true }).click();
+    await expectUnavailable(reference);
+    await expect(publicPage.getByRole('main')).toContainText(comment);
+    const redacted = await api.publicRead('anonymous', documentId, note.revisionId);
+    expect(redacted.references).toEqual([{ ...published.references![0], target: null }]);
+    expect(redacted.sourceSha256).toBe(note.sha256);
+    expect(JSON.stringify(redacted)).not.toContain(pin.documentId);
+    expect((await api.privateRead('bob', bob.accountId, book, note)).value.document.references).toEqual(
+      published.references,
+    );
+    const missing = await reopen();
+    await expect(missing.source).toContainText(m.research_missing());
+    await expect(missing.source.getByRole('link')).toHaveCount(0);
+    await expect(missing.source).not.toContainText(title);
+    await expect(missing.source).not.toContainText(passage);
   },
   lifecycle,
 );
