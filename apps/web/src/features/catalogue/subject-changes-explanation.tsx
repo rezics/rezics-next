@@ -1,7 +1,7 @@
 import { wikiFollowUp } from './wiki-follow-up';
 import { SourceValue } from './source-value';
-import { valueExplanationHref } from './value-explanation';
-import { valueCitations } from './value-evidence';
+import { valueExplanationHref } from './value-explanation-href';
+import { valueCitations } from './value-address';
 import { Link } from '@tanstack/react-router';
 import { BookOpen, ExternalLink, MessagesSquare } from 'lucide-react';
 import { useId, type MouseEventHandler } from 'react';

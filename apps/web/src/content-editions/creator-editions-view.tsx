@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
-import { EditionTechnicalDetails, editionSubjectName, editionRevisionDate } from './edition-identity';
+import { EditionTechnicalDetails } from './edition-identity';
+import { editionRevisionDate, editionSubjectName } from './edition-format';
 import { ContentItem } from '@rezics/ui/content-item';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';

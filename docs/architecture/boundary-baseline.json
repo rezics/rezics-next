@@ -896,11 +896,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/semantic/public-filter-coverage-baseline.ts",
-          "edge": "type import \"../access/account-discovery-reduction.ts\" #1 => services/kernel/src/access/account-discovery-reduction.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/semantic/public-filter-source.ts",
           "edge": "value import \"../content/realm-of-board.sql\" #1 => services/kernel/src/content/realm-of-board.sql"
         },
@@ -1801,11 +1796,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug_.value.tsx",
-          "edge": "value import \"../../features/catalogue/value-explanation\" #1 => apps/web/src/features/catalogue/value-explanation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/subjects/$id_.$slug_.graph.tsx",
           "edge": "type import \"../../features/pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
         },
@@ -2121,11 +2111,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-classification-assessment-view.tsx",
-          "edge": "value import \"../catalogue/value-explanation\" #1 => apps/web/src/features/catalogue/value-explanation.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-community-card-view.tsx",
           "edge": "value import \"../../threads/revision-provenance-view\" #1 => apps/web/src/threads/revision-provenance-view.tsx"
         },
@@ -2223,11 +2208,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-frame.tsx",
           "edge": "value import \"../catalogue/story-arc-profile-entry\" #1 => apps/web/src/features/catalogue/story-arc-profile-entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-frame.tsx",
-          "edge": "value import \"../catalogue/work-parts-entry\" #1 => apps/web/src/features/catalogue/work-parts-entry.tsx"
         },
         {
           "rule": "rule 2",

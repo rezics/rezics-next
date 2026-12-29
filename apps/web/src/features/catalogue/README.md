@@ -20,7 +20,7 @@ The recovery window and public selection remain native decisions.
 ## Encyclopedia
 
 Discover opens [the encyclopedia](../../routes/catalogue/index.tsx) on desktop and phone. Its
-[public directory](../pages/home-catalogue.tsx) reuses the list definitions on Home. A title-only group
+[public directory](../pages/catalogue-directory.tsx) reuses the list definitions on Home. A title-only group
 has a linked heading and compact list of admitted destinations. Artwork, comparison facts, maps, Library
 controls and continuation keep the full TypeList presentation. A heading opens its full list at the
 beginning. Next page follows the supplied cursor. The full list shows its configured order.

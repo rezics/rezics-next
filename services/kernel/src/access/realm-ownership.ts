@@ -1,5 +1,4 @@
 import type { Pool } from 'pg';
-import type { LockedRealmOwnershipSource } from '../community/realm-continuity.ts';
 import { resourceRoleHeld } from './resource-role-held.ts';
 import {
   authoritativeTimeValue,
@@ -156,6 +155,17 @@ export type RealmErasureSuccessionAuthorization = CommandAuthorization & {
   prepare(attempt: CommandAttempt): Promise<PreparedRealmErasureSuccession>;
 };
 
+/** Lock the Access anchor before the Realm. Keep the native source, erased account
+ * and transaction together until Community consumes the applied decision. */
+async function lockErasureOwnership(tx: CommandTransaction, input: Input) {
+  const { resource, accountId } = input;
+  await lockRealmOwnership(tx, input);
+  const { lockRealmOwnershipSource, applyRealmOwnershipSuccession } = await import('../community/realm-continuity.ts');
+  const ownerSource = await lockRealmOwnershipSource(tx, resource.id);
+  if (!ownerSource || ownerSource.realmId !== resource.id) throw new ResourceAccessWriteDeniedError();
+  return { ownerSource, applyContinuity: () => applyRealmOwnershipSuccession(tx, ownerSource, accountId) };
+}
+
 export type AppliedRealmErasureSuccession = Readonly<{
   state: 'owned' | 'orphaned';
   orphanedAt: string | null;
@@ -166,7 +176,7 @@ type AppliedBinding = Readonly<{
   accountId: string;
   time: AuthoritativeTime;
   source: RealmErasureSuccessionSource;
-  ownerSource: LockedRealmOwnershipSource;
+  ownerSource: Awaited<ReturnType<typeof lockErasureOwnership>>['ownerSource'];
   operationId: string;
   candidateAccountId: string | null;
   frontierVersion: string;
@@ -300,7 +310,11 @@ export function createRealmOwnershipCommands(config: { pool: Pool; access: Acces
 
   // A creator, transferee or claimant need never have joined. These keys only
   // schedule work. Qualification and command authorization recheck the source.
-  async function readErasureOwnerPage(accountId: string, after: string | null, context: Readonly<{ deadline: number }>) {
+  async function readErasureOwnerPage(
+    accountId: string,
+    after: string | null,
+    context: Readonly<{ deadline: number }>,
+  ) {
     const route = routeOf(accountId);
     const cursor = after === null ? null : /^owner:([0-9]{1,5}):([1-9][0-9]{0,18})$/.exec(after);
     if (
@@ -474,10 +488,7 @@ export function createRealmOwnershipCommands(config: { pool: Pool; access: Acces
       throw new ResourceAccessWriteDeniedError();
     const { resource, accountId } = prepared.input;
     const source = prepared.source;
-    await lockRealmOwnership(tx, { resource, accountId, at: command.time });
-    const { lockRealmOwnershipSource, applyRealmOwnershipSuccession } = await import('../community/realm-continuity.ts');
-    const ownerSource = await lockRealmOwnershipSource(tx, resource.id);
-    if (!ownerSource || ownerSource.realmId !== resource.id) throw new ResourceAccessWriteDeniedError();
+    const { ownerSource, applyContinuity } = await lockErasureOwnership(tx, { resource, accountId, at: command.time });
     consumed.add(tx);
     const pause = (reason: 'more' | 'role-source' | 'account-source') => {
       completed.add(tx);
@@ -746,7 +757,7 @@ export function createRealmOwnershipCommands(config: { pool: Pool; access: Acces
     );
     // The Content source owner consumes the actual native result before control
     // returns to the caller. Any source/state failure rolls back grants and progress.
-    const continuity = await applyRealmOwnershipSuccession(tx, ownerSource, accountId);
+    const continuity = await applyContinuity();
     if (
       !appliedReaders.has(tx) ||
       continuity.ownershipState !== state ||

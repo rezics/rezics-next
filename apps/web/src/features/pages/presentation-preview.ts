@@ -1,5 +1,5 @@
 import { cataloguePageBody, type NativePageBody } from './page-read-failure';
-import { createKernelClient, SESSION_HEADER, type KernelClient, type SubjectRead } from '@rezics/client';
+import { createKernelClient, type KernelClient, type SubjectRead } from '@rezics/client';
 import {
   PROFILE_FORMAT,
   PROFILE_ROUTE_MAX_LENGTH,
@@ -15,6 +15,7 @@ import {
   type PresentationProfile,
   type TemplateTarget,
 } from '@rezics/composition';
+import { anonymousPreviewFetch } from '../../kernel/anonymous-preview-fetch';
 import { requestLanguages } from '../../kernel/languages';
 import { admitActiveMetadata } from './curation-read-response';
 import type { SubjectPageData } from './subject';
@@ -75,19 +76,6 @@ export function previewInput(value: unknown): PresentationPreviewInput | null {
   )
     return { target: { route: target.route }, locale: value.locale };
   return null;
-}
-
-/** Strip credentials at the actual transport boundary, including any token remembered by Eden. */
-export function anonymousPreviewFetch(fetcher: typeof fetch): typeof fetch {
-  return (async (input, init) => {
-    const request = new Request(input, init);
-    request.headers.delete('authorization');
-    request.headers.delete('cookie');
-    request.headers.delete(SESSION_HEADER);
-    const anonymous = { credentials: 'omit', cache: 'no-store', redirect: 'manual' } as const;
-    // Bun's Request.credentials does not retain omit; carry it explicitly to the actual fetch call too.
-    return fetcher(request, anonymous);
-  }) as typeof fetch;
 }
 
 /** One fresh anonymous client per inspection; no viewer or public-page query cache is shared. */

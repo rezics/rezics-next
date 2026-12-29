@@ -17,7 +17,7 @@ import { searchSubjectChoices } from '../../../subject/choice-search';
 import { contentSubjectPreset } from '../../../threads/content-subject-search';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import { candidateContext } from '../candidate-context';
-import type { ValueAddress } from '../value-explanation';
+import type { ValueAddress } from '../value-address';
 import { distinguishTargets } from '../credit-fields';
 import { comparisonHref, type ComparisonSearch } from './address';
 import { loadComparison } from './query';

@@ -39,10 +39,8 @@ import repairGate from '../../src/search/public-filter-custody-repair-gate.sql';
 import repairOwner from '../../src/search/public-filter-custody-repair-owner.sql';
 import repairWriters from '../../src/search/public-filter-custody-repair-writers.sql';
 import { createSemanticLocatorEffect, SEMANTIC_LOCATOR_ADVANCED } from '../../src/semantic/account-erasure.ts';
-import {
-  deliverCanonicalGenerationEvent,
-  resumeCanonicalGenerationDelivery,
-} from '../../src/semantic/canonical-generation-delivery.ts';
+import { resumeCanonicalGenerationDelivery } from '../../src/semantic/canonical-generation-delivery.ts';
+import { deliverCanonicalGenerationEvent } from '../../src/semantic/canonical-generation-receiver.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { CANONICAL_GENERATION_COMMITTED, CANONICAL_GENERATION_DELIVERED } from '../../src/semantic/events.ts';
 import { configureTestReceiptKeys } from '../support/receipt-keys.ts';

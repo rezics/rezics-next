@@ -9,11 +9,9 @@ import { bestRank, pageText, spoilerLevel } from '../pages/shared';
 import { fetchGuideRelease, type GuideRelease } from './definition-guide';
 import { readSubjectRevisionDetail, type RevisionDetailPort } from './subject-changes-detail';
 import type { ChangeDetail, DetailRead } from './subject-changes';
-import { referenceId as uuid } from '../../subject/pasted-reference';
 import { valueRequest, type ValueAddress, type ValueRequest } from './value-address';
-import { valueLink } from './value-link';
+import { valueExplanationHref } from './value-explanation-href';
 import { readClassificationSource } from '../pages/subject-classification-window';
-export { valueRequest, type ValueAddress, type ValueRequest } from './value-address';
 
 type Statement = SubjectRead['subject']['statements'][string][number];
 type Label = ReturnType<typeof pageText>;
@@ -50,14 +48,6 @@ export type ValuePage = {
 };
 export type ValueRead = Failure | { kind: 'ready'; page: ValuePage; session?: string };
 export type ValueTransport = (cursor?: string, session?: string) => Promise<ValueRead>;
-export function valueExplanationHref(
-  address: ValueAddress & { title: string },
-  locale: string,
-  realm = address.realm,
-): string {
-  const overview = subjectHref({ id: address.id, label: address.title }, locale).href;
-  return valueLink(overview, address, realm && uuid.test(realm) ? realm : undefined);
-}
 
 export function selectedStatement(subject: SubjectRead['subject'], address: ValueAddress): Statement | undefined {
   const statements = subject.statements[address.property] ?? [];

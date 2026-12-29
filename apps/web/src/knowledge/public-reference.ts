@@ -1,7 +1,8 @@
+import type { SelectedFact } from '@rezics/composition';
 import { readingHref } from '../conversations/addresses';
 import { locales } from '../paraglide/runtime.js';
 import { chapterSource } from './chapter-source';
-import { parseFactCitation } from './fact-citation';
+import { factCitation, parseFactCitation } from './fact-citation';
 import {
   knowledgeExactHref,
   knowledgeId,
@@ -72,6 +73,17 @@ export function parsePastedReference(address: string, origin: string, kind: 'rev
     ...(citation.blockId === undefined ? {} : { blockId: citation.blockId }),
   });
   return target?.kind === 'revision' ? { target, publicationId: citation.publicationId } : null;
+}
+
+/** Keep the anonymous reading's exact locators. A member refresh can reveal additional facts. */
+export function publicFactNotes(selections: readonly SelectedFact[]) {
+  const citations = new Set<string>();
+  for (const selection of selections) citations.add(factCitation(selection));
+
+  return function cite<T>(target: SelectedFact, note: (subjectId: string, citation: string) => T) {
+    const citation = factCitation(target);
+    return citations.has(citation) ? note(target.subjectId, citation) : null;
+  };
 }
 
 /** Bind Global facts to this notebook Subject. Publication citations can be about another Subject. */

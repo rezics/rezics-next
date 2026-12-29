@@ -9,14 +9,8 @@ import { isRecord, pageText, spoilerLevel } from '../pages/shared';
 import { loadSubjectPage, PageReadError } from '../pages/subject-page-load';
 import { subjectBody } from '../pages/subject-read';
 import { readClassificationSource } from '../pages/subject-classification-window';
-import {
-  selectedStatement,
-  valueFailure,
-  valueRequest,
-  type ValuePage,
-  type ValueRead,
-  type ValueRequest,
-} from './value-explanation';
+import { valueRequest, type ValueRequest } from './value-address';
+import { selectedStatement, valueFailure, type ValuePage, type ValueRead } from './value-explanation';
 
 /** A Realm selects its own current page. The address can reject a different selection but cannot grant one. */
 export async function readRealmValue(

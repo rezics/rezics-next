@@ -813,8 +813,16 @@ function boundPackHistory(
   { head, dev, shallow, objectFormat }: Omit<Manifest, 'pack' | 'format'>,
 ): string[] | undefined {
   if (dev === null) return;
+  // Independent integrations can have several real merge bases. Every one
+  // bounds shared history, even though Git selects just one for a diff.
+  const original = new Set(
+    head === shallow || dev === shallow
+      ? [shallow]
+      : git(source, ['merge-base', '--all', head, dev], RAW_GIT_GRAPH).split('\n'),
+  );
+  if (!original.has(shallow) || original.size > MAX_ADDITIONAL_SHALLOW_COMMITS + 1) return;
   // A merged side branch can have an older parent outside the path through the merge base.
-  const stops = git(source, ['rev-list', '--boundary', head, dev, `^${shallow}`], RAW_GIT_GRAPH)
+  const stops = git(source, ['rev-list', '--boundary', head, dev, '--not', ...original], RAW_GIT_GRAPH)
     .split('\n')
     .filter((line) => line.startsWith('-'))
     .map((line) => line.slice(1))
@@ -826,18 +834,22 @@ function boundPackHistory(
 
   const path = join(bare, 'shallow');
   writeFileSync(path, shallowFile(shallow, stops));
-  const mergeBases = () => git(bare, ['merge-base', '--all', head, dev], isolatedGit);
+  const mergeBases = () => new Set(git(bare, ['merge-base', '--all', head, dev], isolatedGit).split('\n'));
+  const unchanged = (current: Set<string>) =>
+    current.size === original.size &&
+    [...original].every((id) => current.has(id)) &&
+    (original.size === 1 || git(bare, ['merge-base', head, dev], isolatedGit) === shallow);
   const bases = mergeBases();
-  if (bases === shallow) return stops;
+  if (unchanged(bases)) return stops;
 
   // Independent side branches can reach the same old fork on both sides of
   // the real base. Cutting the base makes that fork look like a second base.
   // Stop at each branch's first commit only if ALL its parents are already
   // outside the comparison. A merge with a live parent must keep its edges.
-  const extra = new Set(bases.split('\n'));
-  if (extra.delete(shallow) && [...extra].every((id) => stops.includes(id))) {
-    const boundary = new Set(stops);
-    const adjusted = new Set<string>();
+  const extra = new Set([...bases].filter((id) => !original.has(id)));
+  if (extra.size && [...extra].every((id) => stops.includes(id))) {
+    const boundary = new Set(stops.filter((id) => !original.has(id)));
+    const adjusted = new Set(stops.filter((id) => original.has(id)));
     const history = git(bare, ['rev-list', '--parents', head, dev], isolatedGit);
     for (const row of history.split('\n')) {
       const [child, ...parents] = row.split(' ');
@@ -850,7 +862,7 @@ function boundPackHistory(
     if (adjusted.size && adjusted.size <= MAX_ADDITIONAL_SHALLOW_COMMITS) {
       const revised = [...adjusted].sort();
       writeFileSync(path, shallowFile(shallow, revised));
-      if (mergeBases() === shallow) return revised;
+      if (unchanged(mergeBases())) return revised;
     }
   }
   writeFileSync(path, shallowFile(shallow));

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
-import { editionRevisionDate } from '../../../content-editions/edition-identity';
+import { editionRevisionDate } from '../../../content-editions/edition-format';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { ready, SuppliedEditor } from './selected-edition';

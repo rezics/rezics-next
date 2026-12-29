@@ -35,7 +35,7 @@ import lockSource from './realm-continuity-source-lock.sql';
 import applySuccession from './realm-continuity-apply.sql';
 
 const lockedOwnership: unique symbol = Symbol('native locked Realm ownership');
-export type LockedRealmOwnershipSource = Readonly<{
+type LockedRealmOwnershipSource = Readonly<{
   readonly [lockedOwnership]: true;
   realmId: string;
   ownershipState: 'owned' | 'orphaned';

@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
-import { editionRevisionDate } from './edition-identity';
+import { editionRevisionDate } from './edition-format';
 import type { CandidateQuery, ReadCandidates } from './edition-candidates';
 import type { EditionSourceIdentity } from './edition-create';
 

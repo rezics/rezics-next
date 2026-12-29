@@ -9,7 +9,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { subjectHref } from '../../subject/subject-href';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './candidate-context';
-import { valueExplanationHref } from './value-explanation';
+import { valueExplanationHref } from './value-explanation-href';
 import { StatementConsentNavigation } from './statement-consent-navigation';
 import { useConsentFocus } from './statement-consent-focus';
 import {

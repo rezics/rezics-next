@@ -195,6 +195,29 @@ test('parallel merges from the same older fork retain both sides without a secon
   expect(commits).not.toContain(historical);
 }, 30000);
 
+test('concurrent integrations keep both real merge bases without reopening their shared history', async () => {
+  const root = sandbox();
+  const { source, historical, base: fork, head: first } = repository(root);
+  const commit = (message: string, ...parents: string[]) =>
+    git(source, 'commit-tree', first + '^{tree}', ...parents.flatMap((id) => ['-p', id]), '-m', message);
+  const second = commit('other shared change', fork);
+  // Both integrations have also picked up independent work from the older fork.
+  const head = commit('candidate integration', first, second, commit('candidate side', fork));
+  const dev = commit('published integration', second, first, commit('published side', fork));
+  git(source, 'update-ref', 'refs/heads/dev', dev);
+  git(source, 'switch', '-q', '--detach', head);
+  const preferred = git(source, 'merge-base', 'HEAD', 'dev');
+  const comparison = git(source, 'rev-list', 'HEAD...dev').split('\n').sort();
+  const manifest = await stageCheckGit(source, join(root, 'artifacts'));
+  const checkout = join(root, 'remote');
+  copyWorkingFiles(source, checkout);
+  await restoreCheckGit(manifest, checkout);
+  expect(git(checkout, 'merge-base', 'HEAD', 'dev')).toBe(preferred);
+  expect(git(checkout, 'merge-base', '--all', 'HEAD', 'dev').split('\n').sort()).toEqual([first, second].sort());
+  expect(git(checkout, 'rev-list', 'HEAD...dev').split('\n').sort()).toEqual(comparison);
+  expect(git(checkout, 'rev-list', '--all').split('\n')).not.toContain(historical);
+}, 30000);
+
 test('native check Git custody gives concurrent physical runs independent mutable indexes', async () => {
   const root = sandbox();
   const { source, head } = repository(root);

@@ -311,7 +311,7 @@ test('documents use only the current authorized representation and the existing 
 
 test('Realm inspection reacquires the exact selection and emits no other candidate or Global controls', async () => {
   const { readRealmValue } = await import('../src/features/catalogue/value-explanation-realm');
-  const { valueRequest } = await import('../src/features/catalogue/value-explanation');
+  const { valueRequest } = await import('../src/features/catalogue/value-address');
   const { candidateContext } = await import('../src/features/catalogue/candidate-context');
   const { defaultReader } = await import('../src/subject/reader');
   const {

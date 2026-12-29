@@ -1,4 +1,6 @@
 import { createPublicFilterSourceBinding } from '../../src/semantic/public-filter-source-binding.ts';
+import { enrollAccountDiscoveryHome, enrollNewAccountDiscoveryHomes } from '../../src/access/adapters/index.ts';
+import type { PoolClient } from 'pg';
 import { CATALOGUE_TEXT_SCOPE, publicFilterCoverageKey } from '../../src/semantic/public-filter-coverage-keys.ts';
 import { maintainPublicFilterCoverageHome } from '../../src/semantic/public-filter-coverage-maintenance.ts';
 import { expect, test } from 'bun:test';
@@ -1302,24 +1304,230 @@ test('native refresh controls cover explicit refresh and genuine bulk wait_for c
   }
 }, 600_000);
 
+async function ordinaryEnrollment(n: Native) {
+  const opening = await n.operations.capture({ plan: positive(await n.f.create()), snapshot: 'pit' }, context());
+  if (opening.status !== 'preparing') throw new Error('Expected a retained registration for the new query');
+  const advance = () => capturedStep(n.f.db, () => n.operations.repairStep(opening.repair, context()));
+  const first = await advance();
+  expect(first.status).toBe('progress');
+  const {
+    rows: [cut],
+  } = await n.f.db.pool.query<{
+    id: string;
+    position: number;
+    registration: string;
+    definition: string;
+    keys: string[];
+    consumer: string;
+  }>(
+    `SELECT b.bootstrap::text AS id,b.coverage_after AS position,e.registration,
+       b.read_definition::text AS definition,e.creation_consumer AS consumer,
+       ARRAY(SELECT input_key FROM semantic.public_filter_key_enrollment k
+             WHERE (k.partition_no,k.bootstrap)=(0,b.bootstrap) ORDER BY input_key COLLATE "C") AS keys
+     FROM semantic.public_filter_bootstrap b
+     JOIN semantic.public_filter_home_enrollment e ON (e.partition_no,e.bootstrap)=(0,b.bootstrap)
+     WHERE b.partition_no=0 AND b.read_definition=$1 AND b.account_after=b.coverage_after AND e.complete`,
+    [opening.repair.consumer.readDefinition],
+  );
+  if (!cut || cut.keys.length < 2) throw new Error('Missing original enrollment or compiler closure');
+  expect(first.cost).toMatchObject({ statements: 15, inputKeys: 31 + 16 * (33 + 2 * cut.keys.length) });
+  const input = {
+    bootstrap: cut.id,
+    registration: { partition: 0, id: cut.registration },
+    readDefinition: cut.definition,
+    keys: cut.keys,
+    keyLimit: cut.keys.length,
+    accounts: false,
+  };
+  return { opening, cut, input, advance };
+}
+
+test('ordinary enrollment recovers lost commits and stops at retained pins and partial keys', async () => {
+  const n = await setup();
+  try {
+    const { cut, input, advance } = await ordinaryEnrollment(n);
+    const pool = n.f.db.pool;
+    const k = cut.keys.length;
+    const frontier = async (home: number) => {
+      const { rows } = await pool.query(
+        `SELECT b.account_after,b.coverage_after,p.after_home,b.coverage_root=p.root AS same_root,
+                b.coverage_generation=p.generation AS same_generation
+         FROM semantic.public_filter_bootstrap b JOIN search.public_filter_coverage_preparation p
+           ON (p.partition_no,p.bootstrap)=(b.partition_no,b.bootstrap)
+         WHERE b.partition_no=0 AND b.bootstrap=$1 AND p.registration=$2`,
+        [cut.id, cut.registration],
+      );
+      expect(rows).toEqual([
+        { account_after: home, coverage_after: home, after_home: home, same_root: true, same_generation: true },
+      ]);
+    };
+    const homeState = async (home: number) =>
+      (
+        await pool.query(
+          `SELECT e.complete,e.receipt,e.key_after,c.position::text AS pin
+       FROM core.consumer_checkpoint c LEFT JOIN semantic.public_filter_home_enrollment e
+         ON (e.partition_no,e.bootstrap)=(c.partition_no,$3::uuid)
+       WHERE (c.partition_no,c.consumer)=($1,$2)`,
+          [home, cut.consumer, cut.id],
+        )
+      ).rows[0];
+    // The first COMMIT belongs to Access, the second to registration adoption.
+    // Drop only its reply, or reject the Access attempt before reaching PostgreSQL.
+    const interrupt = async (fault: 'unapplied' | 'access' | 'adoption') => {
+      const saved = new Map<PoolClient, PoolClient['query']>();
+      const lost = Object.assign(new Error('Enrollment connection lost'), { code: 'ECONNRESET' });
+      let uncertain: PoolClient | undefined;
+      let releaseError: Error | undefined;
+      let laterQueries = 0;
+      let commits = 0;
+      const acquire = (client: PoolClient) => {
+        const query = client.query;
+        saved.set(client, query);
+        client.query = ((statement: string | { text: string }, ...args: unknown[]) => {
+          if (client === uncertain) laterQueries++;
+          const dispatch = () => Reflect.apply(query, client, [statement, ...args]);
+          const text = typeof statement === 'string' ? statement : statement.text;
+          if (text !== 'COMMIT' || ++commits !== (fault === 'adoption' ? 2 : 1)) return dispatch();
+          uncertain = client;
+          return fault === 'unapplied'
+            ? Promise.reject(lost)
+            : Promise.resolve(dispatch()).then(() => {
+                throw lost;
+              });
+        }) as PoolClient['query'];
+      };
+      const release = (error: Error | undefined, client: PoolClient) => {
+        if (client === uncertain) releaseError = error;
+        const query = saved.get(client);
+        if (query) client.query = query;
+        saved.delete(client);
+      };
+      pool.on('acquire', acquire).on('release', release);
+      try {
+        const step = await advance();
+        expect(step.status).toBe('unavailable');
+        expect(commits).toBe(fault === 'adoption' ? 2 : 1);
+        expect(releaseError).toBe(lost);
+        expect(laterQueries).toBe(0);
+        // The attempted COMMIT remains charged. A lost reply retires the
+        // backend without sending a ROLLBACK of uncertain effect.
+        expect(step.cost).toMatchObject(
+          fault === 'adoption'
+            ? { statements: 14, inputKeys: 26 + 16 * (33 + 2 * k) }
+            : { statements: 9, inputKeys: 23 + 16 * (14 + 2 * k), resultWrites: 16 * (3 + k) },
+        );
+      } finally {
+        pool.off('acquire', acquire).off('release', release);
+        for (const [client, query] of saved) client.query = query;
+      }
+    };
+    let home = cut.position;
+    await interrupt('unapplied');
+    await frontier(home);
+    expect(await homeState(home)).toBeUndefined();
+    await interrupt('access');
+    await frontier(home);
+    const original = await homeState(home);
+    expect(original).toMatchObject({ complete: true, receipt: expect.any(String) });
+    const replay = await advance();
+    expect(replay.cost).toMatchObject({ statements: 15, inputKeys: 31 + 16 * 31 });
+    expect(await homeState(home)).toEqual(original);
+    home += 16;
+    await frontier(home);
+    await interrupt('adoption');
+    home += 16;
+    await frontier(home);
+
+    // An independent writer has only enrolled the first compiler key one home ahead.
+    const partial = await enrollAccountDiscoveryHome(pool, { ...input, partition: home + 1, keyLimit: 1 }, context());
+    expect(partial.complete).toBe(false);
+    const before = await homeState(home + 1);
+    const prefix = await advance();
+    expect(prefix.cost).toMatchObject({ statements: 15, inputKeys: 184 + 2 * k });
+    await frontier(++home);
+    expect(await homeState(home)).toEqual(before);
+    expect(await homeState(home + 1)).toBeUndefined();
+    // Neither a key between compiler entries nor the end of an unsealed
+    // closure can justify issuing a receipt for the remaining slice.
+    expect(before).toMatchObject({ complete: false, receipt: null, key_after: cut.keys[0] });
+    const setCursor = (after: string) =>
+      pool.query(
+        'UPDATE semantic.public_filter_home_enrollment SET key_after=$3 WHERE (partition_no,bootstrap)=($1,$2) AND NOT complete',
+        [home, cut.id, after],
+      );
+    try {
+      for (const cursor of [cut.keys[0] + ' ', cut.keys.at(-1)!]) {
+        expect((await setCursor(cursor)).rowCount).toBe(1);
+        const refused = await advance();
+        expect(refused.status).toBe('unavailable');
+        expect(refused.cost).toMatchObject({ statements: 10, inputKeys: 158, resultWrites: 16 });
+        await frontier(home);
+        expect(await homeState(home)).toEqual({ ...before, key_after: cursor });
+      }
+    } finally {
+      await setCursor(cut.keys[0]!);
+    }
+    for (const retained of ['partial', 'pin']) {
+      if (retained === 'pin')
+        await pool.query('INSERT INTO core.consumer_checkpoint(partition_no,consumer) VALUES ($1,$2)', [
+          home,
+          cut.consumer,
+        ]);
+      const staged = await advance();
+      expect(staged.status).toBe('progress');
+      expect(staged).not.toHaveProperty('preparationAdvanced');
+      expect(staged.cost).toMatchObject({
+        statements: 14,
+        inputKeys: retained === 'partial' ? 163 + 2 * (k - 1) : 167 + 2 * k,
+      });
+      await frontier(home);
+      const sealed = await homeState(home);
+      expect(sealed).toMatchObject({ complete: true, receipt: expect.any(String), key_after: cut.keys.at(-1) });
+      expect(await homeState(home + 1)).toBeUndefined();
+      const adopted = await advance();
+      expect(adopted.cost).toMatchObject({ statements: 15, inputKeys: 242 });
+      expect(await homeState(home)).toEqual(sealed);
+      await frontier(++home);
+    }
+    // A checkpoint from another epoch must neither admit a fresh original nor let a sibling pass.
+    await pool.query(
+      `INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position)
+       SELECT partition_no,$2,epoch+1,1 FROM core.partition WHERE partition_no=$1`,
+      [home, cut.consumer],
+    );
+    try {
+      const refused = await advance();
+      expect(refused.status).toBe('unavailable');
+      expect(refused.cost).toMatchObject({ statements: 12, inputKeys: 161, resultWrites: 17 });
+      await frontier(home);
+      expect(await homeState(home)).toEqual({ complete: null, receipt: null, key_after: null, pin: '1' });
+      expect(await homeState(home + 1)).toBeUndefined();
+    } finally {
+      await pool.query('DELETE FROM core.consumer_checkpoint WHERE (partition_no,consumer)=($1,$2)', [
+        home,
+        cut.consumer,
+      ]);
+    }
+  } finally {
+    await n.close();
+  }
+}, 600_000);
+
 test('ordinary capture enrolls one bounded group per repair and retains one PIT when sealed-cut openers race', async () => {
   const n = await setup();
   try {
-    const author = await n.f.create();
-    const plan = positive(author);
-    const opening = await n.operations.capture({ plan, snapshot: 'pit' }, context());
-    if (opening.status !== 'preparing') throw new Error('Expected a retained registration for the new query');
-    const {
-      rows: [cut],
-    } = await n.f.db.pool.query<{ id: string; position: number }>(
-      'SELECT bootstrap::text AS id, coverage_after AS position FROM semantic.public_filter_bootstrap WHERE read_definition=$1',
-      [opening.repair.consumer.readDefinition],
-    );
-    if (!cut) throw new Error('Missing original bootstrap');
+    const { opening, cut, input, advance } = await ordinaryEnrollment(n);
     let position = cut.position;
     while (position < 4096) {
-      const step = await capturedStep(n.f.db, () => n.operations.repairStep(opening.repair, context()));
+      // A shorter committed prefix leaves one genuinely fresh final home.
+      if (position >= 4080 && position < 4095) {
+        const partitions = Array.from({ length: 4095 - position }, (_, i) => position + i);
+        const original = await enrollNewAccountDiscoveryHomes(n.f.db.pool, { ...input, partitions }, context());
+        expect(original).toHaveLength(partitions.length);
+      }
+      const step = await advance();
       expect(step.status).toBe('progress');
+      if (position === 4095) expect(step.cost).toMatchObject({ statements: 15, inputKeys: 64 + 2 * cut.keys.length });
       const {
         rows: [after],
       } = await n.f.db.pool.query<{ account: number; coverage: number }>(
@@ -1330,6 +1538,7 @@ test('ordinary capture enrolls one bounded group per repair and retains one PIT 
       expect(after.account).toBe(after.coverage);
       expect(after.coverage).toBeGreaterThan(position);
       expect(after.coverage - position).toBeLessThanOrEqual(16);
+      if (position >= 4080 && position < 4095) expect(after.coverage).toBe(4095);
       position = after.coverage;
     }
     const {
