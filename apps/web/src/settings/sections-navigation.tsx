@@ -17,6 +17,7 @@ import { useId, useSyncExternalStore, type MouseEvent, type ReactNode } from 're
 import { ListRow } from '@rezics/ui/list-row';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
+import { settingsSectionForHash } from '../session/return-target';
 import type { SettingsOperationAdmission } from './ports/shell';
 import type { SectionSearchScope } from './section-finder';
 import type { DraftKind, SettingsNavigationDrafts } from './reading-navigation';
@@ -92,12 +93,7 @@ export type SettingsWorkspaceProps = {
 };
 
 export function selectedSettingsSection(sections: readonly SettingsSection[], hash: string, managed: boolean) {
-  const requested =
-    hash === 'muted-discussions'
-      ? 'watches'
-      : (!hash && managed) || hash === 'contribution-progress'
-        ? 'account'
-        : hash;
+  const requested = !hash && managed ? 'account' : settingsSectionForHash(hash);
   return sections.find(({ id }) => id === requested) ?? sections[0]!;
 }
 
