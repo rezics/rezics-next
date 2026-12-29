@@ -997,7 +997,9 @@
         "services/kernel/src/content/protected-work-reading.ts",
         "services/kernel/src/content/public-opening-publication.ts",
         "services/kernel/src/content/review-discovery-events.ts",
-        "services/kernel/src/content/identity-source-fence-work.ts"
+        "services/kernel/src/content/identity-source-fence-work.ts",
+        "services/kernel/src/content/feed-activity-target.ts",
+        "services/kernel/src/content/feed-delivery.ts"
       ],
       "allowedDependencies": [
         "benchmark-reports",
@@ -1364,7 +1366,8 @@
         "services/kernel/src/library/identity-operation-cost.ts",
         "services/kernel/src/library/identity-receiving-plan.ts",
         "services/kernel/src/library/identity-receiving-work.ts",
-        "services/kernel/src/library/native-public-output-cost.ts"
+        "services/kernel/src/library/native-public-output-cost.ts",
+        "services/kernel/src/library/follow-activity.ts"
       ],
       "allowedDependencies": [
         "library-contract",
@@ -3272,7 +3275,6 @@
         "apps/web/src/accounts/public-profile/page-binding.tsx",
         "apps/web/src/accounts/public-profile/contribution-windows/state.ts",
         "apps/web/src/accounts/public-profile/realm-windows/route.tsx",
-        "apps/web/src/accounts/management/window-route.tsx",
         "apps/web/src/accounts/profile-editor/request.ts",
         "apps/web/src/account-verification/deadline.ts",
         "apps/web/src/account-verification/links.ts",
@@ -3326,7 +3328,10 @@
       ],
       "compositionEntries": [
         "apps/web/src/accounts/intervention-return.tsx",
+        "apps/web/src/accounts/management/detail-route.tsx",
         "apps/web/src/accounts/management/directory-route.tsx",
+        "apps/web/src/accounts/management/route-loaders.ts",
+        "apps/web/src/accounts/management/route-options.ts",
         "apps/web/src/accounts/public-profile/collection-windows/return.ts",
         "apps/web/src/accounts/public-profile/page.tsx",
         "apps/web/src/accounts/public-profile/reader-presentation/published-profile.tsx",
@@ -4641,7 +4646,8 @@
         "apps/web/src/security/bounded-body.ts",
         "apps/web/src/content-editions/edition-format.ts",
         "apps/web/src/kernel/anonymous-preview-fetch.ts",
-        "apps/web/src/subject/load-reader.ts"
+        "apps/web/src/subject/load-reader.ts",
+        "apps/web/src/kernel/context-directory.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
