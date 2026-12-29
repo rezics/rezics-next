@@ -7,6 +7,7 @@
 !packages/*/package.json
 !apps/*/package.json
 !packages/ui/src/**
+!packages/ui/brand/vault.svg
 !packages/browser-contract/src/**
 !apps/vault/host/**
 !apps/vault/dist/**
