@@ -18,7 +18,9 @@ A Movie or Episode can host its own main feature. A separately named trailer has
 
 Paste a public REZICS video link into the Post picker or Cite to retain its selections. Review the
 cut, time and any fixed source before saving. Removing the source can keep the cut. Choosing the
-whole work clears those restrictions. A time link lets a viewer navigate within a work. To license
+whole work clears those restrictions. To adjust a pasted or saved interval, choose **Check source
+to edit times**. The check sends the selected IDs without your draft times. You can leave the
+citation intact even when its source no longer plays. A time link lets a viewer navigate within a work. To license
 only an excerpt, publish a separately cleared excerpt.
 
 ## Decide what can play

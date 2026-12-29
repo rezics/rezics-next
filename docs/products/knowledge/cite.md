@@ -109,6 +109,11 @@ exclusive, so `00:49.000` finishes a seven-second passage. Leave both fields bla
 the whole cut. Select **Require this exact encode** only when a different encoding of
 the same cut would change the evidence.
 
+For a pasted or reopened cut, choose **Check source to edit times**. The editor checks
+whether the current source can seek and uses the verified duration when available.
+If playback is unavailable, you can keep the existing citation. **Remove times** keeps
+the cut and any fixed source or encode.
+
 The entry link opens the selected cut in a new tab. Check the passage before adding it.
 A project preserves the selected source, cut, optional encode and times. Different cuts can cite
 the same seconds. Plain text includes the exact link. CSL and BibLaTeX group passages
