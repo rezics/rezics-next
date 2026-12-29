@@ -2,6 +2,7 @@ import { collectionProfile } from '@rezics/definitions/contract';
 import { bundledCollectionProfile } from '@rezics/definitions/bundled-display';
 import { CollectionDesignationControl } from '../catalogue/collection-designation';
 import { footprintTargetHref } from '../../footprint/target-href';
+import { shareCardPath } from '../../media/share-card-projection';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import { SubjectConnections } from './subject-connections-view';
@@ -49,13 +50,11 @@ type LibraryData = InferDataFromTag<unknown, ReturnType<typeof subjectLibraryQue
 export function SubjectOverviewReader({
   data,
   search,
-  posterPath,
   renderFootprintUsage,
   renderLibrarySlot,
 }: {
   data: ReturnType<OverviewRoute['useLoaderData']>;
   search: ReturnType<OverviewRoute['useSearch']>;
-  posterPath: (page: { id: string; locale: Locale }) => string;
   renderFootprintUsage: (id: string) => ReactNode;
   renderLibrarySlot: (
     subject: SubjectActionsInput,
@@ -226,7 +225,7 @@ export function SubjectOverviewReader({
                     ? {
                         href: new URL(share.book.href, pageHeadContext(share.book.href).origin).href,
                         ...(share.book.detail ? { detail: share.book.detail } : {}),
-                        poster: share.book.edition ? undefined : posterPath(share),
+                        poster: share.book.edition ? undefined : shareCardPath(share, 'poster'),
                         title: share.title,
                       }
                     : undefined,

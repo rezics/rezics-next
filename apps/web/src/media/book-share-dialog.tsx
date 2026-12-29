@@ -11,7 +11,7 @@ import {
 } from '@rezics/ui/shadcn/dialog';
 import { ShareLinkField } from './share-link-field';
 import { m } from '../paraglide/messages.js';
-import { bookPosterSize } from './share-card';
+import { bookPosterSize } from './share-card-projection';
 
 export type BookShareProps = { href: string; detail?: string; poster?: string | undefined; title: string };
 const idle = { kind: 'idle' } as const;
