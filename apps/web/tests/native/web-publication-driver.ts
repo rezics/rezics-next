@@ -681,7 +681,30 @@ export async function createWebPublicationDriver(startupTimeoutMs = 180_000): Pr
       return restore;
     },
     async nativeSearch() {
-      throw new Error('nativeSearch is delivered by a later task');
+      if (!provisioned || selection) throw new Error('nativeSearch requires a provisioned Search fixture');
+      const { requestLanguages } = await import('../../src/kernel/languages.ts');
+      const { query, locale } = provisioned.data.search;
+      // The served URL has only q. Read the native Subject page and both classification
+      // facets independently, without narrowing the results to the expected Books.
+      const predicate = { text: query, languages: requestLanguages(locale) };
+      const post = { method: 'POST', headers: { 'content-type': 'application/json' }, signal: lifecycle.signal };
+      const [results, facets] = await Promise.all([
+        services.kernel('/v1/subjects:search', {
+          ...post,
+          body: JSON.stringify({ ...predicate, descriptions: true, limit: 10 }),
+        }),
+        services.kernel('/v1/subjects:facets', {
+          ...post,
+          body: JSON.stringify({
+            ...predicate,
+            facets: [
+              { property: 'wdt:P7937', size: 10 },
+              { property: 'schema:keywords', size: 10 },
+            ],
+          }),
+        }),
+      ]);
+      return { results, facets };
     },
     close() {
       return (closed ??= (async () => {
