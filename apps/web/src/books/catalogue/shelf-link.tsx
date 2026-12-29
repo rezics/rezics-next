@@ -1,6 +1,7 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { libraryShelfType, shelfHref } from '../../library/settings-adapter';
 import { m } from '../../paraglide/messages.js';
+import { ShellPathLink } from '../../shell/path-link';
 
 export const bookLinkClass = buttonVariants({
   variant: 'link',
@@ -30,14 +31,21 @@ export function BookShelfLink({
           {m.library_books_versions({}, options)}
         </a>
       )}
-      <a className={bookLinkClass} href={shelfHref(locale, { type })}>
+      {/* Keep Back through the Subject to Search on the hydrated router.
+          Catalogue choices have no Subject and open the shelf document directly. */}
+      <ShellPathLink
+        path={subjectId ? '/library' : undefined}
+        search={{ type }}
+        className={bookLinkClass}
+        href={shelfHref(locale, { type })}
+      >
         {label ? (
           <bdi className="underline underline-offset-4" lang={language ?? undefined}>
             {label}
           </bdi>
         ) : null}
         <span className={label ? 'sr-only' : undefined}>{m.books_catalogue_shelf({}, options)}</span>
-      </a>
+      </ShellPathLink>
     </>
   );
 }
