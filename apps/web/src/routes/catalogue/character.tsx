@@ -1,7 +1,7 @@
 import { CatalogueCreatePage } from '../../features/catalogue/create-subject-layout';
 import { createFileRoute } from '@tanstack/react-router';
 import { CharacterProfileSession } from '../../features/catalogue/character-profile-session';
-import { classificationHandoffSearch } from '../../features/catalogue/classification-create-return';
+import { classificationHandoffSearch } from '../../features/catalogue/classification-handoff-search';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
 

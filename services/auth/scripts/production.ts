@@ -222,6 +222,8 @@ function settings() {
     host: {
       issuer,
       audience,
+      // Provision and serve replace one another on the same Account replica.
+      executorId: process.env.AUTH_EXECUTOR_ID ?? 'account-origin',
       secret,
       stagingKey,
       signing,
