@@ -59,6 +59,15 @@ integer index path. Current Search compares decimal ranges against exact point e
 Saved filter IDs use the form `namespace/name`, with lowercase letters, digits and single hyphens in each part, and
 are at most 96 characters. Parsing retains saved filters as leaves; admission expands them using the supplied release.
 
+### Book length choices
+
+[Book character bands](src/book-character-bands.ts) describe reported characters on one Book.
+Each lower label belongs to that band. The next label starts a new one. Use one quantity statement
+or a flat OR of exact statements. Keep separate choices even when adjacent so each can be removed.
+Selecting all bands still excludes missing counts. Clear the group to remove that requirement.
+Recognize a complete group before editing it. Leave different inclusive bounds, qualified statements
+and nested expressions with their author. Request admission and source access remain with each host.
+
 ## Limits
 
 | Limit                     | Maximum |
