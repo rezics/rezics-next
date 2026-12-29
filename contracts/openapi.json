@@ -71066,7 +71066,35 @@
                         "topicFeeds": {
                           "items": {
                             "additionalProperties": false,
+                            "else": {
+                              "properties": {
+                                "terms": {
+                                  "minItems": 1
+                                }
+                              }
+                            },
+                            "if": {
+                              "required": [
+                                "characterBands"
+                              ]
+                            },
                             "properties": {
+                              "characterBands": {
+                                "items": {
+                                  "enum": [
+                                    "under-100k",
+                                    "100k-200k",
+                                    "200k-500k",
+                                    "500k-1m",
+                                    "1m-plus"
+                                  ],
+                                  "type": "string"
+                                },
+                                "maxItems": 5,
+                                "minItems": 1,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
                               "id": {
                                 "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
                                 "type": "string"
@@ -71109,7 +71137,6 @@
                                   "type": "object"
                                 },
                                 "maxItems": 2,
-                                "minItems": 1,
                                 "type": "array"
                               },
                               "title": {
@@ -71153,6 +71180,11 @@
                               "pinned",
                               "terms"
                             ],
+                            "then": {
+                              "required": [
+                                "zone"
+                              ]
+                            },
                             "type": "object"
                           },
                           "maxItems": 32,
@@ -73252,7 +73284,35 @@
                       "topicFeeds": {
                         "items": {
                           "additionalProperties": false,
+                          "else": {
+                            "properties": {
+                              "terms": {
+                                "minItems": 1
+                              }
+                            }
+                          },
+                          "if": {
+                            "required": [
+                              "characterBands"
+                            ]
+                          },
                           "properties": {
+                            "characterBands": {
+                              "items": {
+                                "enum": [
+                                  "under-100k",
+                                  "100k-200k",
+                                  "200k-500k",
+                                  "500k-1m",
+                                  "1m-plus"
+                                ],
+                                "type": "string"
+                              },
+                              "maxItems": 5,
+                              "minItems": 1,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
                             "id": {
                               "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
                               "type": "string"
@@ -73295,7 +73355,6 @@
                                 "type": "object"
                               },
                               "maxItems": 2,
-                              "minItems": 1,
                               "type": "array"
                             },
                             "title": {
@@ -73339,6 +73398,11 @@
                             "pinned",
                             "terms"
                           ],
+                          "then": {
+                            "required": [
+                              "zone"
+                            ]
+                          },
                           "type": "object"
                         },
                         "maxItems": 32,
@@ -75697,7 +75761,35 @@
                         "topicFeeds": {
                           "items": {
                             "additionalProperties": false,
+                            "else": {
+                              "properties": {
+                                "terms": {
+                                  "minItems": 1
+                                }
+                              }
+                            },
+                            "if": {
+                              "required": [
+                                "characterBands"
+                              ]
+                            },
                             "properties": {
+                              "characterBands": {
+                                "items": {
+                                  "enum": [
+                                    "under-100k",
+                                    "100k-200k",
+                                    "200k-500k",
+                                    "500k-1m",
+                                    "1m-plus"
+                                  ],
+                                  "type": "string"
+                                },
+                                "maxItems": 5,
+                                "minItems": 1,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
                               "id": {
                                 "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
                                 "type": "string"
@@ -75740,7 +75832,6 @@
                                   "type": "object"
                                 },
                                 "maxItems": 2,
-                                "minItems": 1,
                                 "type": "array"
                               },
                               "title": {
@@ -75784,6 +75875,11 @@
                               "pinned",
                               "terms"
                             ],
+                            "then": {
+                              "required": [
+                                "zone"
+                              ]
+                            },
                             "type": "object"
                           },
                           "maxItems": 32,
@@ -441552,6 +441648,30 @@
                         "required": [
                           "node"
                         ],
+                        "type": "object"
+                      },
+                      "characterBands": {
+                        "additionalProperties": false,
+                        "maxProperties": 16,
+                        "minProperties": 1,
+                        "patternProperties": {
+                          "^[A-Za-z0-9_-]{1,64}(?![\\s\\S])": {
+                            "items": {
+                              "enum": [
+                                "under-100k",
+                                "100k-200k",
+                                "200k-500k",
+                                "500k-1m",
+                                "1m-plus"
+                              ],
+                              "type": "string"
+                            },
+                            "maxItems": 5,
+                            "minItems": 1,
+                            "type": "array",
+                            "uniqueItems": true
+                          }
+                        },
                         "type": "object"
                       },
                       "filters": {

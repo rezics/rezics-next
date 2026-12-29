@@ -8,21 +8,22 @@ import { zoneLists } from './feed-lists';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import type { ReceivedZonePage } from './receive';
-import { matchesBookFilter, zoneVisitHref, type ZoneVisit } from './visit';
+import { listBookSelection, matchesBookFilter, zoneVisitHref, type ZoneVisit } from './visit';
 
 /** Rebuild a single public list from the currently disclosed choices. Never forward a reader cursor. */
 export function bookFilterShareHref({ visit, page }: { visit: ZoneVisit; page: ReceivedZonePage }, node: string) {
   if (page.zone.visibility !== 'public' || visit.target.kind !== 'route') return;
-  const filters = visit.selection?.filters?.filter((term) => term.node === node);
-  if (!filters?.length || !filters.every((term) => page.classifications?.some((item) => matchesBookFilter(term, item))))
-    return;
+  const selected = listBookSelection(visit.selection, node);
+  if (!selected) return;
+  const { filters = [], characterBands } = selected;
+  if (!filters.every((term) => page.classifications?.some((item) => matchesBookFilter(term, item)))) return;
   const source = zoneLists(page).get(node);
   if (!source || !isBookList(source.list) || source.zone.route !== visit.target.route) return;
   return zoneVisitHref({
     locale: visit.locale,
     zoneId: page.zone.id,
     target: visit.target,
-    selection: topicSelection(source.zone, filters),
+    selection: topicSelection(source.zone, filters, characterBands?.[node]),
     focus: node,
   });
 }

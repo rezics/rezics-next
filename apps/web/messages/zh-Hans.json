@@ -22267,6 +22267,7 @@
   "zone_asset_show": "查看素材",
   "zone_asset_versions": "素材版本",
   "zone_assets": "创作素材",
+  "zone_book_choice_limit": "请先移除一个筛选条件，再为此书单添加条件。",
   "zone_breadcrumbs": "当前专区页面",
   "zone_directory_all_languages": "所有语言",
   "zone_directory_empty": "目前没有可浏览的公开专区。",

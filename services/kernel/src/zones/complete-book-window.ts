@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { admitFilter, FilterError, parseFilter, type FilterDocument } from '@rezics/filter';
+import { admitFilter, FilterError, parseFilter, walkFilter, type FilterDocument } from '@rezics/filter';
 import { verifiedBaseReleaseBody } from '../semantic/definition-release-read.ts';
 import { readCompleteBookWindow } from '../search/service-scope.ts';
 import { evaluateZoneCatalogue } from '../search/zone-catalogue-membership.ts';
@@ -97,6 +97,10 @@ export async function prepareCompleteBookWindow(
   const { work, sources, key, pageSize, actor, at, deadline } = input;
   const { search, access, routeKey } = dependencies;
   if (!search || sources.mounts.length || !sources.scopes.length || sources.scopes.length > 16) return;
+  // Catalogue points can prove type and exact classifications only. Let the ordered
+  // Scope reader handle ranges and direct literary forms across the entire source.
+  for (const clause of walkFilter(input.selected))
+    if ('statement' in clause && (!('in' in clause.statement) || !clause.statement.concept)) return;
   const source = bookListScopeFilter(sources.scopes, input.source);
   const selected = bookListScopeFilter(sources.scopes, input.selected);
   if (!source || !selected || pageSize < 1 || pageSize > 99) return;

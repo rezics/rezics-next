@@ -23,7 +23,14 @@ export function topicHref(topic: ListSelection, locale: string) {
       topic.zone.node,
     );
   return zone
-    ? zoneRouteHref(locale, zone.id, zone.route, undefined, topicSelection(zone, topic.terms), zone.node)
+    ? zoneRouteHref(
+        locale,
+        zone.id,
+        zone.route,
+        undefined,
+        topicSelection(zone, topic.terms, topic.characterBands),
+        zone.node,
+      )
     : discoverySearchHref(locale, bookSearch(topic.terms, locale));
 }
 

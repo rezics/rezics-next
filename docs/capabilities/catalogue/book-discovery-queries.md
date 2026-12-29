@@ -10,10 +10,21 @@ Keep the configured page on `POST /v1/zones/{id}:readPage`. Evolve the shared re
 planner, Zone reader, generated client and [visit parser](../../../apps/web/src/zones/visit.ts) together.
 The [request contract](../../../services/kernel/src/zones/contract.ts) accepts a
 [selection](../../../packages/composition/src/list-selection.ts) with up to 16 group choices and
-16 filters. Each choice names a declared [list or feed](../../../packages/composition/reads.md#list-tabs-and-work-filters)
+16 exact term filters. Each choice names a declared [list or feed](../../../packages/composition/reads.md#list-tabs-and-work-filters)
 by ID. Each filter names an active non-geographic Work-only list,
 a keyword or genre property, a scheme and a Concept. Combine the filters with the list's
-fixed predicate. Keep order and source in the saved configuration. Each property has eight shortcuts.
+fixed predicate. Keep order and source in the saved configuration.
+
+A Work list can also select [character ranges](../../../packages/composition/reads.md#list-tabs-and-work-filters)
+in `selection.characterBands`. On **All light novels**, choosing 100–200K and 500K–1M includes
+100,000–199,999 and 500,000–999,999 characters. A 650,000-character Work after a window of
+350,000-character Works must remain reachable. Apply the alternatives in one native predicate
+before ordering and pagination. Follow the source's continuation even when a window is empty.
+A missing count cannot match an active range. **Any** removes only the reader's character
+constraint. **Clear filters** removes that list's exact terms as well. Keep the literary form,
+other fixed constraints, the active tab and sibling choices.
+
+Each classification property has eight shortcuts.
 Reserve places for selected terms that still have an eligible Work in that list. Match the exact
 property, scheme and Concept. Use native Concept and scheme order within each priority and display
 the retained terms in that same native order. Bind this choice to the prepared read. A selection

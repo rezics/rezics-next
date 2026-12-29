@@ -1,3 +1,4 @@
+import { BOOK_CHARACTER_BANDS } from '@rezics/filter';
 import { Type, type Static } from 'typebox';
 import { Value } from 'typebox/value';
 
@@ -112,10 +113,16 @@ const topicFeed = Type.Object(
     id: uuid,
     title,
     pinned: Type.Boolean(),
-    terms: Type.Array(term, { minItems: 1, maxItems: 2 }),
+    terms: Type.Array(term, { maxItems: 2 }),
     zone: Type.Optional(zoneList),
+    characterBands: Type.Optional(selection(BOOK_CHARACTER_BANDS)),
   },
-  closed,
+  {
+    ...closed,
+    if: { required: ['characterBands'] },
+    then: { required: ['zone'] },
+    else: { properties: { terms: { minItems: 1 } } },
+  },
 );
 
 export const sidebarSettingsSchema = Type.Object(
@@ -299,11 +306,18 @@ export function isSidebarSettings(value: unknown): value is SidebarSettings {
   if (value.hiddenBookInterests && !termKeys(value.hiddenBookInterests)) return false;
   // Topic feeds can be tabs, but their exact catalogue queries cannot take ranking rules.
   const topics = new Set<string>();
-  for (const { id, title, terms, zone } of value.topicFeeds ?? []) {
+  for (const { id, title, terms, zone, characterBands } of value.topicFeeds ?? []) {
     if (feedIds.has(id) || !validText(title) || !title.trim()) return false;
     const predicate = termKeys(terms);
-    if (!predicate) return false;
-    const query = JSON.stringify([zone?.id, zone?.route, zone?.node, zone?.group, predicate]);
+    if (!predicate || (characterBands ? !zone : !terms.length)) return false;
+    const query = JSON.stringify([
+      zone?.id,
+      zone?.route,
+      zone?.node,
+      zone?.group,
+      predicate,
+      characterBands?.toSorted(),
+    ]);
     if (topics.has(query)) return false;
     topics.add(query);
     feedIds.add(id);

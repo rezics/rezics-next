@@ -135,6 +135,11 @@ host revision. A saved feed follows the current revision. If the saved route is 
 the Zone must still admit it. Use the returned primary route for new links. A missing list,
 failed refinement or loss of access never triggers a Global lookup.
 
+A saved [Zone topic](topic-selection.ts) can combine exact terms with the list's character
+ranges or contain ranges alone. The title can change independently. The source link and
+pinned shelf keep the full predicate. Reopening starts from the saved list and checks that
+the current plan applied both kinds of conditions before using its rows.
+
 The source receives the requested conditions. Keep the title, private feed ID and remaining
 interests in owner settings. A full list uses the ordinary Search or Zone URL containing
 the chosen filters. An editable saved feed remains manageable during a read failure.

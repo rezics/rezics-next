@@ -22267,6 +22267,7 @@
   "zone_asset_show": "View asset",
   "zone_asset_versions": "Asset versions",
   "zone_assets": "Creative assets",
+  "zone_book_choice_limit": "Remove a filter before adding another to this list.",
   "zone_breadcrumbs": "Current Zone page",
   "zone_directory_all_languages": "All languages",
   "zone_directory_empty": "No public Zones are available.",

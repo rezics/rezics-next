@@ -32,7 +32,8 @@ export function lightNovelZoneConfiguration({
         types: ['schema:Book'],
         sort,
         paged: true,
-        limit: 12,
+        // The full catalogue crosses a real list boundary, even after selecting two lengths.
+        limit: id === 'all' ? 2 : 12,
         filter: extra ? { and: [form, extra] } : form,
       },
     };

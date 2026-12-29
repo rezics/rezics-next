@@ -85,6 +85,40 @@
                 }
               },
               "additionalProperties": false
+            },
+            "panels": {
+              "type": "object",
+              "properties": {
+                "left": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "header"
+                    },
+                    {
+                      "type": "string",
+                      "const": "pages"
+                    },
+                    {
+                      "type": "string",
+                      "const": "browse"
+                    }
+                  ]
+                },
+                "right": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "compact"
+                    },
+                    {
+                      "type": "string",
+                      "const": "pinned"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
             }
           },
           "additionalProperties": false
@@ -1969,6 +2003,85 @@
               "maxItems": 8,
               "uniqueItems": true
             },
+            "discovery": {
+              "type": "object",
+              "required": ["kind", "categories"],
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "const": "asset"
+                },
+                "categories": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["id", "title"],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
+                      },
+                      "parent": {
+                        "type": "string",
+                        "maxLength": 64,
+                        "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
+                      },
+                      "title": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "maxLength": 120,
+                            "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {},
+                            "additionalProperties": {
+                              "type": "string",
+                              "maxLength": 120,
+                              "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
+                            },
+                            "propertyNames": {
+                              "type": "string",
+                              "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*(?![\\s\\S])"
+                            },
+                            "minProperties": 1,
+                            "maxProperties": 16
+                          }
+                        ]
+                      },
+                      "kinds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 120,
+                          "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
+                        },
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "uniqueItems": true
+                      },
+                      "subtypes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 120,
+                          "pattern": "^(?:(?!<[A-Za-z/!?])[^\\u0000-\\u0008\\u000B-\\u001F\\u007F-\\u009F])*(?![\\s\\S])"
+                        },
+                        "minItems": 1,
+                        "maxItems": 20,
+                        "uniqueItems": true
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "minItems": 1,
+                  "maxItems": 48
+                }
+              },
+              "additionalProperties": false
+            },
             "filter": {
               "$id": "https://rezics.com/presentation/filter/1",
               "$defs": {
@@ -2146,29 +2259,67 @@
                               "pattern": "^[a-z][a-z0-9]*:[A-Za-z][A-Za-z0-9_]*(?![\\s\\S])"
                             },
                             "range": {
-                              "type": "object",
-                              "additionalProperties": false,
-                              "properties": {
-                                "gte": {
-                                  "type": "number"
-                                },
-                                "lte": {
-                                  "type": "number"
-                                },
-                                "unit": {
-                                  "type": "string",
-                                  "minLength": 1,
-                                  "maxLength": 256,
-                                  "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]+$"
-                                }
-                              },
-                              "required": [],
                               "anyOf": [
                                 {
-                                  "required": ["gte"]
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "gte": {
+                                      "type": "number"
+                                    },
+                                    "lte": {
+                                      "type": "number"
+                                    },
+                                    "unit": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 256,
+                                      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]+$"
+                                    }
+                                  },
+                                  "required": [],
+                                  "anyOf": [
+                                    {
+                                      "required": ["gte"]
+                                    },
+                                    {
+                                      "required": ["lte"]
+                                    }
+                                  ]
                                 },
                                 {
-                                  "required": ["lte"]
+                                  "type": "object",
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "type": {
+                                      "const": "quantity"
+                                    },
+                                    "gte": {
+                                      "type": "string",
+                                      "maxLength": 127,
+                                      "pattern": "^[+-]?[0-9]+(?:[.][0-9]+)?$"
+                                    },
+                                    "lte": {
+                                      "type": "string",
+                                      "maxLength": 127,
+                                      "pattern": "^[+-]?[0-9]+(?:[.][0-9]+)?$"
+                                    },
+                                    "unit": {
+                                      "type": "string",
+                                      "minLength": 1,
+                                      "maxLength": 256,
+                                      "pattern": "^[^\\u0000-\\u001f\\u007f-\\u009f]+$"
+                                    }
+                                  },
+                                  "required": ["type", "unit"],
+                                  "anyOf": [
+                                    {
+                                      "required": ["gte"]
+                                    },
+                                    {
+                                      "required": ["lte"]
+                                    }
+                                  ]
                                 }
                               ]
                             },

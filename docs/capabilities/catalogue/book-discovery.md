@@ -56,8 +56,9 @@ Works via `schema:exampleOfWork`. Format uses `wdt:P7937`. Author searches follo
 
 **Configured Zone.** Reuse one paged works route for every tag within the
 [16-page configuration](../zones/configuration.md#configuration-publication-and-access).
-The [selection](../../../packages/composition/src/list-selection.ts) names node, property, scheme
-and Concept. A Search [Zone condition](../search/conditions.md#conditions-and-resource-meaning)
+A [classification selection](../../../packages/composition/src/list-selection.ts) names node,
+property, scheme and Concept. Readers can also choose [character ranges](book-discovery-queries.md#a-bounded-native-page)
+on the same Work list. Each band is an alternative within that selection. A Search [Zone condition](../search/conditions.md#conditions-and-resource-meaning)
 alone cannot reconstruct B.
 
 A curator can order a list about families in historical fiction and explain each pick.
