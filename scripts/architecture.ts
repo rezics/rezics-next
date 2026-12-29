@@ -1864,7 +1864,8 @@ function directImportReview(
 function workingFiles(root: string): KnownFiles {
   return {
     has(path: string) {
-      if (path.startsWith('../') || path.split('/').some((part) => part.startsWith('.') || part === 'node_modules'))
+      // Storybook contains maintained callers and providers outside production roots.
+      if (path.split('/').some((part) => (part.startsWith('.') && part !== '.storybook') || part === 'node_modules'))
         return false;
       try {
         return lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;

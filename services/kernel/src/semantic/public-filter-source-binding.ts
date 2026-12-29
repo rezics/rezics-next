@@ -1,6 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import { bookProjectionRepair } from '../request/book-projection-repair.ts';
-import { bindSqlOperands } from '../database/pg-parameters.ts';
+import { bindSqlOperands, correlateSql } from '../database/pg-parameters.ts';
 import { originalOpeningSql } from './public-filter-original-copy.ts';
 import { beginTerminalSubjectPopulation } from './public-filter-terminal-population.ts';
 import { beginTerminalDiscoveryPopulation } from './public-filter-terminal-discovery.ts';
@@ -31,7 +31,7 @@ import { readPartition } from '../partition/partition.ts';
 import { hasVerifiedReleaseDigest, readRelease, verifiedBaseReleaseBody } from './definition-release-read.ts';
 import { withReadTransaction } from './read.ts';
 import { taggedDataBytes } from '../database/statement-bytes.ts';
-import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import { freeze } from './core/freeze.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -1207,6 +1207,13 @@ class BookWithdrawalRefused extends BindingError {
   }
 }
 
+const defaultDefinitionBytes = Number.MAX_SAFE_INTEGER;
+function validateDefinitionRead(id: string, routeDigest: string, maxBytes: number) {
+  if (!uuid.test(id)) throw new BindingError('definition_missing');
+  if (!/^[a-f0-9]{64}$/.test(routeDigest)) throw new TypeError('Invalid Source route digest');
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new RangeError('Invalid Source definition byte bound');
+}
+
 /** Load only an existing immutable read definition. The optional byte cap lets native callers
  * debit a fixed upper bound before the retained capture and dependency keys are read.
  */
@@ -1215,11 +1222,9 @@ export async function readNativePublicFilterSourceDefinition(
   db: CommandTransaction,
   routeDigest: string,
   search: NativeSourceBindingPorts['search'],
-  maxBytes = Number.MAX_SAFE_INTEGER,
+  maxBytes = defaultDefinitionBytes,
 ): Promise<Readonly<{ definition: PublicFilterSourceDefinition; bytes: number }>> {
-  if (!uuid.test(id)) throw new BindingError('definition_missing');
-  if (!/^[a-f0-9]{64}$/.test(routeDigest)) throw new TypeError('Invalid Source route digest');
-  if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) throw new RangeError('Invalid Source definition byte bound');
+  validateDefinitionRead(id, routeDigest, maxBytes);
   const row = await nativeSourceQuery(
     db,
     readDefinition,
@@ -1229,6 +1234,16 @@ export async function readNativePublicFilterSourceDefinition(
     },
     { name: 'semantic_filter_source_definition_v2' },
   );
+  return resolveDefinitionRow(id, row, db, routeDigest, search, maxBytes);
+}
+async function resolveDefinitionRow(
+  id: string,
+  row: Awaited<ReturnType<typeof readDefinition.run>>,
+  db: CommandTransaction,
+  routeDigest: string,
+  search: NativeSourceBindingPorts['search'],
+  maxBytes: number,
+) {
   if (!row) throw new BindingError('definition_missing');
   if (row.route_digest !== routeDigest) throw new BindingError('configuration_changed');
   const bytes = Number(row.definition_bytes);
@@ -1280,6 +1295,20 @@ function restoreDefinition(
     capture,
     dependencyKeys: keys,
   };
+}
+// Recover only the cut's own definition. Reserve both point reads (5:5 and 4:10)
+// even on a miss. A missing definition must not hide a live bootstrap.
+function recoverySql() {
+  return memoizedValue(recoverySql, () => {
+    const definition = correlateSql(readDefinition, {
+      read_definition: 'cut.read_definition',
+      max_bytes: '$' + (readBootstrap.params.length + 1),
+    });
+    return `/* semantic.native-keyed:9:15 */
+      SELECT cut.*, d.source_id IS NOT NULL AS recovery_definition, d.*
+      FROM (${readBootstrap.sql.trim().replace(/;$/, '')}) cut
+      LEFT JOIN LATERAL (${definition}) d ON true`;
+  });
 }
 const mixedReconciliation = readFileSync(
   new URL('./public-filter-mixed-reconcile.sql-fragment', import.meta.url),
@@ -1552,6 +1581,37 @@ export function createNativePublicFilterSourceBinding(
     );
     if (!row) throw new BindingError('observation_lost');
     const definition = knownDefinition ?? (await loadDefinition(row.read_definition, db));
+    return materializeBootstrap(locator, row, definition);
+  }
+  async function recoverBootstrap(locator: string, db: CommandTransaction) {
+    const values = nativeQueryValues(readBootstrap, { bootstrap: nativeId(locator) });
+    const { fields, rows } = await db.query<(string | null)[]>({
+      name: 'semantic_filter_recovery_v1',
+      text: recoverySql(),
+      values: [...values, defaultDefinitionBytes],
+      rowMode: 'array',
+      types: { getTypeParser: () => (value: string) => value },
+    });
+    const [raw] = rows;
+    if (!raw) throw new BindingError('observation_lost');
+    // Both projections include owner_epoch. Keep their native order and codecs
+    // without baking either projection's width into the other reader.
+    const boundary = fields.findIndex(({ name }) => name === 'recovery_definition');
+    if (rows.length !== 1 || boundary < 1) throw new BindingError('binding_mismatch');
+    const row = readBootstrap['~standard'].query.decode([raw.slice(0, boundary)]);
+    if (!row) throw new BindingError('observation_lost');
+    validateDefinitionRead(row.read_definition, routeDigest, defaultDefinitionBytes);
+    const present = raw[boundary];
+    if (present !== 't' && present !== 'f') throw new BindingError('binding_mismatch');
+    const source = readDefinition['~standard'].query.decode(present === 't' ? [raw.slice(boundary + 1)] : []);
+    const { definition } = await resolveDefinitionRow(
+      row.read_definition,
+      source,
+      db,
+      routeDigest,
+      ports.search,
+      defaultDefinitionBytes,
+    );
     return materializeBootstrap(locator, row, definition);
   }
   function materializeBootstrap<T extends CutWitness>(
@@ -6833,7 +6893,7 @@ export function createNativePublicFilterSourceBinding(
       const id = request.bootstrap,
         deadline = context.deadline;
       return run({ deadline }, async (cost, db) => {
-        const cut = await loadBootstrap(id, db);
+        const cut = await recoverBootstrap(id, db);
         if (cut.row.state === 'capturing') {
           const pending = { status: 'pending' as const, cost };
           pendingCuts.set(pending, { deadline, cut });
