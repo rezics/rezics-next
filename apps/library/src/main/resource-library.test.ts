@@ -147,3 +147,87 @@ test('source review works without a local checkout and stops on a changed revisi
     await rm(profile, { recursive: true, force: true });
   }
 });
+
+test('the shelf reads one authorized window without probing saved worlds and checks the exact world on open', async () => {
+  const accountId = newLibraryId();
+  const controller = new AbortController();
+  const scope = `organization:${newLibraryId()}` as const;
+  const target = { id: newLibraryId(), kind: 'world', name: 'Valley' } as const;
+  const draft = { kind: 'game' as const, name: 'Minecraft', targets: [target] };
+  const item = { ...draft, id: newLibraryId(), revision: 1 };
+  const ref = { scope, resourceId: item.id, targetId: target.id, revision: item.revision };
+  const location = { kind: 'world', instanceId: 'friends', world: 'valley' } as const;
+  const reads: string[] = [];
+  let identity = 'original';
+  let permitted = true;
+  const temp = resolve(import.meta.dir, '../../.temp');
+  await mkdir(temp, { recursive: true });
+  const profile = await mkdtemp(join(temp, 'library-shelf-'));
+  const resources = createResourceLibrary(
+    profile,
+    {
+      ...installed,
+      async installationIdentity() {
+        reads.push('inspect');
+        return identity;
+      },
+    },
+    {
+      currentAccount: () => (controller.signal.aborted ? undefined : { accountId, signal: controller.signal }),
+      cloud: () => ({
+        async find(query) {
+          if (!permitted) throw new Error('Access ended');
+          reads.push('find ' + query.limit);
+          return query.cursor === 'later' ? { items: [item], next: null } : { items: [], next: 'later' };
+        },
+        async get() {
+          if (!permitted) throw new Error('Access ended');
+          reads.push('get');
+          return item;
+        },
+        async teams() {
+          return { items: [], next: null };
+        },
+        async save() {
+          throw new Error('No online write expected');
+        },
+      }),
+      async review() {
+        return false;
+      },
+      async dispatch() {
+        throw new Error('A world opens in Library');
+      },
+    },
+  );
+  const rpc = resourceRpc(resources, async () => null);
+  const api = createLibraryDesktopApi(rpc, accountId);
+  try {
+    await api.save({ scope: 'local', id: item.id, draft, commandId: newLibraryId(), expectedRevision: 0 });
+    const plan = await api.plan([{ action: 'bind', ref, location }]);
+    const [saved] = await api.apply(plan.planId);
+    const bindingId = saved!.id!;
+    reads.length = 0;
+    identity = 'replacement';
+
+    const first = await api.shelf({ scope, limit: 50 });
+    expect(first).toEqual({ items: [], next: 'later' });
+    const page = await api.shelf({ scope, limit: 50, cursor: first.next! });
+    expect(page).toEqual({ items: [{ item, preview: { status: 'linked', bindingId, location } }], next: null });
+    expect(await api.shelf({ scope, resourceId: item.id })).toEqual(page);
+    expect(reads).toEqual(['find 12', 'find 12', 'get']);
+    await expect(api.shelf({ scope, resourceId: newLibraryId() })).rejects.toThrow();
+    await expect(rpc.resourceCall(accountId, 'shelf', [ref])).rejects.toThrow();
+    expect(await api.open({ ref, bindingId })).toEqual({ status: 'changed' });
+
+    permitted = false;
+    await expect(api.shelf({ scope, resourceId: item.id })).rejects.toThrow('Access ended');
+    await expect(api.shelf({ scope, cursor: first.next! })).rejects.toThrow('Access ended');
+    controller.abort();
+    const offline = createLibraryDesktopApi(rpc, null);
+    expect((await offline.shelf({ scope: 'local' })).items).toEqual([{ item, preview: { status: 'unbound' } }]);
+  } finally {
+    resources.close();
+    await rm(profile, { recursive: true, force: true });
+  }
+});

@@ -13,6 +13,7 @@ export function createLibraryDesktopApi(api: ResourceBridge, accountId: string |
   return {
     teams: (...args) => invoke('teams', ...args),
     page: (...args) => invoke('page', ...args),
+    shelf: (...args) => invoke('shelf', ...args),
     find: (...args) => invoke('find', ...args),
     get: (...args) => invoke('get', ...args),
     save: (...args) => invoke('save', ...args),

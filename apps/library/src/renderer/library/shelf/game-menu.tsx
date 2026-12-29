@@ -17,12 +17,14 @@ export function GameMenu({
   label,
   children,
   favorite,
+  tile = false,
   actions,
 }: {
-  game: Instance;
+  game?: Instance;
   label: string;
   children: ReactElement;
   favorite?: ReactNode;
+  tile?: boolean;
   actions: ReactNode;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
@@ -31,7 +33,7 @@ export function GameMenu({
   const items = (
     <>
       {actions}
-      {installedFrom(game) && (
+      {game && installedFrom(game) && (
         <>
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setSteam(true)}>
@@ -48,10 +50,10 @@ export function GameMenu({
           <Button
             ref={trigger}
             variant="ghost"
-            size={favorite ? 'icon-sm' : 'icon-xs'}
-            className={favorite ? 'ui-touch-target' : 'ui-touch-target text-muted-foreground'}
-            aria-label={(favorite ? 'Options for ' : 'Game options for ') + label}
-            title="Game options"
+            size={tile ? 'icon-sm' : 'icon-xs'}
+            className={tile ? 'ui-touch-target' : 'ui-touch-target text-muted-foreground'}
+            aria-label={(tile ? 'Options for ' : 'Game options for ') + label}
+            title={game ? 'Game options' : 'Item options'}
           />
         }
       >
@@ -70,7 +72,7 @@ export function GameMenu({
           {items}
         </ContextMenuContent>
       </ContextMenu>
-      {favorite ? (
+      {tile ? (
         <div className="tile-actions">
           {favorite}
           {options}
@@ -78,7 +80,7 @@ export function GameMenu({
       ) : (
         options
       )}
-      {steam && (
+      {steam && game && (
         <SteamShortcutDialog api={window.library} game={game} trigger={trigger} close={() => setSteam(false)} />
       )}
     </>

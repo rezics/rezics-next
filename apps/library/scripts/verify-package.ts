@@ -89,7 +89,6 @@ async function boot(first: boolean) {
       await button('Offline mode').click();
       await openGamesWorkspace(page);
     }
-    await page.getByRole('heading', { name: 'Your local library is empty', exact: true }).waitFor();
     await button('Minecraft collection, 0 games').waitFor();
     await button('Visual novels collection, 0 games').waitFor();
     assert.equal(await button('New instance').count(), 0);
@@ -109,7 +108,10 @@ async function boot(first: boolean) {
       await button('Clear history').click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Clear history' }).click();
       await page.getByText('No extension activity yet.', { exact: true }).waitFor();
-      await button('Launcher').click();
+      await page
+        .getByRole('navigation', { name: 'REZICS Library', exact: true })
+        .getByRole('button', { name: 'Library', exact: true })
+        .click();
     }
     // A synthetic value checks OS-backed encryption across two real processes. Never touch a player profile.
     if (first) {

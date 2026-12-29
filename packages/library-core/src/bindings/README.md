@@ -21,6 +21,28 @@ checkout details, review evidence and cursors local. For a model, issue opaque
 handles for the approved selections and ask for approval in the host. The engine
 never executes a file, invokes Git or changes the selected directory.
 
+## Desktop shelf
+
+[`shelf(query)`](lookup.ts) reads one authorized definition page, capped at 12 items.
+For a workspace member outside that page, pass just its scope and resource ID.
+The host reads that one authorized definition and returns the same shape.
+Each sole direct device target needs one indexed seek, ordered by preference and
+limited to two rows. A preferred or sole saved binding gives a `linked` hint. Two
+ordinary links give `ambiguous`. No saved link gives `unbound`. Changed signatures
+and components with possible inherited locations need `review`. A sole web destination
+or an empty definition has no preview.
+
+For several targets the host returns only directly linked target IDs. One indexed
+statement visits the current targets, up to 64 per definition. It compares the stored
+signature with the current target. No path leaves the store in this summary.
+An inherited worktree, a moved folder or a choice of copies needs a fresh resolution
+after choosing a target.
+
+This read never probes a checkout or installation. To use a link, pass the displayed
+scope, resource ID, revision, target ID and binding ID to the [host](../../../../apps/library/src/main/resource-library.ts)
+through `api.open`. Use the returned inspection destination or native review.
+If the choice changed, return to the resource and resolve it again.
+
 ## Choose and repair
 
 1. Call `list(ref)` for a target. A sole target can be inferred. A projected view

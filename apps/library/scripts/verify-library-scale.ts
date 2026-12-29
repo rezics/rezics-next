@@ -73,7 +73,6 @@ async function firstPage(page: Page, layout: 'grid' | 'list') {
   assert.equal(initial.rail, pageSize);
   assert.equal(initial.main, pageSize);
   assert.equal(initial.tiles, pageSize);
-  assert.equal(await page.locator('.rail-home button span').first().textContent(), String(count));
   const expected = positions.slice(0, pageSize).map(title);
   assert.deepEqual(await titles(page, rail), expected);
   assert.deepEqual(await titles(page, cards), expected);
@@ -83,7 +82,7 @@ async function firstPage(page: Page, layout: 'grid' | 'list') {
 // Traverse the real progressive controls. Check the remaining count on every page and every title at the end.
 async function expand(page: Page, area: 'rail' | 'list') {
   const selector = area === 'rail' ? rail : cards;
-  const more = page.locator(area === 'rail' ? '.rail-games li > button:not(.rail-game)' : '.installed-games > button');
+  const more = page.locator(area === 'rail' ? '.rail-games li > button:not(.rail-game)' : '.workspace-shelf > button');
   let expansions = 0;
   for (let size = pageSize; size < count; size += pageSize) {
     const remaining = count - size;
@@ -187,7 +186,7 @@ async function verify(output: string, sandbox: string) {
 
     const linked = Math.floor(count / linkedEvery);
     await measure('filters', async () => {
-      await button('Library filters').click();
+      await button('Game filters').click();
       await page.getByRole('checkbox', { name: 'Linked to REZICS', exact: true }).click();
       await heading('All games ' + linked);
       await page.getByText(linked + ' matches', { exact: true }).waitFor();

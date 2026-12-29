@@ -106,6 +106,12 @@ async function verify(output: string, sandbox: string, executablePath: string, o
     const view = page;
     const button = (name: string) => view.getByRole('button', { name, exact: true });
     const text = (value: string) => view.getByText(value, { exact: true });
+    const home = view
+      .getByRole('navigation', { name: 'REZICS Library', exact: true })
+      .getByRole('button', { name: 'Library', exact: true });
+    const games = view.getByRole('list', { name: 'Installed games' });
+    const items = view.getByRole('list', { name: 'Library items', exact: true });
+    const starlight = items.getByRole('button', { name: /^Starlight\b/u });
     const control = view.getByRole('switch', { name: 'Start Overlay with games' });
     const hidden = async () => {
       const windows = await application.evaluate(({ BrowserWindow }) =>
@@ -151,14 +157,29 @@ async function verify(output: string, sandbox: string, executablePath: string, o
     await context.setOffline(true);
     await view.waitForFunction(() => !navigator.onLine);
     await button('Offline mode').click();
-    await view.getByRole('searchbox', { name: 'Search resources' }).waitFor();
+    await home.waitFor();
+    assert.equal(await button('Switch workspace').getAttribute('aria-description'), 'All');
+    await button('Find by').waitFor();
     await view.keyboard.press('Control+f');
-    await view.locator('#resource-search:focus').waitFor();
+    await view.locator('#library-search:focus').waitFor();
+    await button('Add to library').click();
+    await view.getByRole('menuitem', { name: 'New resource', exact: true }).click();
+    const editor = view.getByRole('dialog', { name: 'New resource', exact: true });
+    await editor.getByRole('textbox', { name: 'Name', exact: true }).fill('Starlight');
+    await editor.getByRole('button', { name: 'Create resource', exact: true }).click();
+    const detail = view.getByRole('article', { name: 'Resource details' });
+    const project = detail.getByRole('heading', { name: 'Starlight', exact: true });
+    await project.waitFor();
+    await detail.getByRole('button', { name: 'Back', exact: true }).click();
+    await starlight.waitFor();
+    assert.equal(await items.getAttribute('data-layout'), 'grid');
     await capture('library-offline');
-    await openGamesWorkspace(view);
-    await text('Your local library is empty').waitFor();
     await view.reload();
-    await text('Your local library is empty').waitFor();
+    await starlight.click();
+    await project.waitFor();
+    await detail.getByRole('button', { name: 'Back', exact: true }).click();
+    await openGamesWorkspace(view);
+    await button('Minecraft collection, 0 games').waitFor();
     await text('Offline mode').waitFor();
     assert.equal(await view.evaluate(() => navigator.onLine), false);
     assert.equal(await button('REZICS online').count(), 0);
@@ -171,13 +192,21 @@ async function verify(output: string, sandbox: string, executablePath: string, o
       if (file !== executable) await writeFile(file, 'Fixture data only. Never launch this file.');
       const instance = await cli('import-local-game', { name, executable: file });
       if (name === 'Starlight') instanceId = instance.id;
-      await view.getByRole('list', { name: 'Installed games' }).getByText(name, { exact: true }).waitFor();
+      await games.getByText(name, { exact: true }).waitFor();
     }
+    // The project and installation share a title, but each keeps its own card.
+    await button('Switch workspace').click();
+    await view.getByRole('menuitem', { name: 'All', exact: true }).click();
+    await starlight.nth(1).waitFor();
+    assert.equal(await starlight.count(), 2);
+    await items.locator('#installed-' + instanceId).waitFor();
+    await openGamesWorkspace(view);
+    await games.waitFor();
     await button('Sign in to REZICS').click();
     await text('Mock account').waitFor();
     await button('Expire session').click();
     await text('Mock session expired.').waitFor();
-    await view.getByRole('list', { name: 'Installed games' }).getByText('Starlight', { exact: true }).waitFor();
+    await games.getByText('Starlight', { exact: true }).waitFor();
 
     await button('Extensions').click();
     await text('No Launcher extensions installed yet.').waitFor();
@@ -203,9 +232,8 @@ async function verify(output: string, sandbox: string, executablePath: string, o
     const darkSwitch = await inspectSwitch(view, false);
     await capture('extensions-dark');
 
-    await button('Launcher').click();
+    await home.click();
     const layout = view.getByRole('combobox', { name: 'Library layout' });
-    const games = view.getByRole('list', { name: 'Installed games' });
     await layout.click();
     await view.getByRole('option', { name: /Compact Z to A/ }).click();
     await games.and(view.locator('[data-layout="compact"]')).waitFor();
@@ -268,7 +296,7 @@ async function verify(output: string, sandbox: string, executablePath: string, o
     await inspectSwitch(view, false);
     await button('Start safe mode').click();
     await button('Exit safe mode').waitFor();
-    await button('Launcher').click();
+    await home.click();
     await games.waitFor();
     assert.equal(await layout.count(), 0);
     await hidden();

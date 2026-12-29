@@ -1,12 +1,12 @@
 import type { LoaderState, ModReview } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { LauncherApp } from './main';
+import { LibraryApp } from './main';
 import { withDesktop } from './stories/desktop';
 
 const meta = {
   title: 'Packages/Mod recovery',
-  component: LauncherApp,
+  component: LibraryApp,
   args: { development: false },
   parameters: {
     layout: 'fullscreen',
@@ -17,7 +17,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof LauncherApp>;
+} satisfies Meta<typeof LibraryApp>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

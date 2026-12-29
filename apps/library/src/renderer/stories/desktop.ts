@@ -338,15 +338,11 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
 export function withDesktop(
   profile: Profile,
   setup?: () => Partial<DesktopApi>,
-  home: 'resources' | 'installed' = profile === 'welcome' ? 'resources' : 'installed',
+  workspace: 'games' | 'all' | 'work' = profile === 'welcome' ? 'all' : 'games',
 ) {
   return () => {
     const values = new Map<string, string>();
-    if (home === 'installed')
-      values.set(
-        'rezics.library.workspaces',
-        JSON.stringify({ ...readProfile(null), current: 'games', home: 'installed' }),
-      );
+    values.set('rezics.library.workspaces', JSON.stringify({ ...readProfile(null), current: workspace }));
     if (profile !== 'welcome') values.set('rezics.library.mode', profile === 'game-links' ? 'web' : 'offline');
     const storage: Storage = {
       get length() {

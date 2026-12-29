@@ -335,7 +335,11 @@ const Setup = createContext<{
 export function LocalGameSetup({ api, instance, instanceUnavailable, children }: LaunchSetupProps) {
   const { modProfile: active, id, openSource } = instance;
   const [panel, showPanel] = useState<ProfilePanel | null>(null);
-  const { data, reload } = useRemote(
+  const {
+    data,
+    pending: checking,
+    reload,
+  } = useRemote(
     useCallback(
       () => (openSource || !active ? Promise.resolve(false) : api.hasThunderstoreRecovery(id)),
       [api, id, openSource, active],
@@ -360,6 +364,7 @@ export function LocalGameSetup({ api, instance, instanceUnavailable, children }:
   return (
     <Setup.Provider value={{ pending, reload, showPanel, unavailable }}>
       {children({
+        checking: !!active && checking,
         blocked: pending || !!panel?.missing || !!panel?.applying,
         refresh: reload,
         revision: active?.revision ?? null,

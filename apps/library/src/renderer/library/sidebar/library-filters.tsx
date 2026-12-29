@@ -1,3 +1,4 @@
+import { libraryQueryLimit } from '@rezics/library-contract';
 import {
   type Instance,
   libraryLimits,
@@ -10,7 +11,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
-import { ChevronDown, ListFilter, Search, SlidersHorizontal, X } from 'lucide-react';
+import { ChevronDown, ListFilter, Search, SlidersHorizontal } from 'lucide-react';
 import { useState } from 'react';
 import { hasFilter, installationLabels, kinds, type Grouping } from '../model/library-model';
 
@@ -53,7 +54,13 @@ function CheckOptions<Key extends string>({
   );
 }
 
-export function FilterFields({ instances, filter, change, full = false }: { full?: boolean } & Selection) {
+export function FilterFields({
+  instances,
+  filter,
+  change,
+  full = false,
+  includeKinds = full,
+}: { full?: boolean; includeKinds?: boolean } & Selection) {
   return (
     <>
       {full && (
@@ -103,7 +110,7 @@ export function FilterFields({ instances, filter, change, full = false }: { full
           change={(loaders) => change({ ...filter, loaders })}
         />
         <div className="grid content-start gap-4">
-          {full && (
+          {includeKinds && (
             <CheckOptions
               title="Game type"
               labels={kinds}
@@ -147,7 +154,7 @@ export function FilterFields({ instances, filter, change, full = false }: { full
 }
 
 export function LibraryFilters({
-  hasTools,
+  mixed,
   instances,
   filter,
   change,
@@ -156,7 +163,7 @@ export function LibraryFilters({
   save,
   matches,
 }: Selection & {
-  hasTools: boolean;
+  mixed: boolean;
   grouping: Grouping;
   setGrouping: (value: Grouping) => void;
   save: () => void;
@@ -165,57 +172,63 @@ export function LibraryFilters({
   const [open, setOpen] = useState(false);
   const selected = filter.kinds ?? [];
   const active = hasFilter(filter);
-  const filterLabel = hasTools ? 'Game filters' : 'Library filters';
+  const groupBy = (
+    <fieldset className="check-options">
+      <legend>Group games by</legend>
+      <RadioGroup value={grouping} onValueChange={(value) => setGrouping(value as Grouping)}>
+        {(Object.keys(groups) as Grouping[]).map((key) => (
+          <label key={key}>
+            <RadioGroupItem value={key} />
+            {groups[key]}
+          </label>
+        ))}
+      </RadioGroup>
+    </fieldset>
+  );
   return (
     <div className="rail-tools">
-      <Popover>
-        <PopoverTrigger render={<Button variant="ghost" className="rail-types" aria-label="Game types and grouping" />}>
-          <ListFilter aria-hidden="true" />
-          <span>
-            {!selected.length || selected.length === 3
-              ? 'All game types'
-              : selected.length === 1
-                ? kinds[selected[0]!]
-                : '2 game types'}
-          </span>
-          <ChevronDown aria-hidden="true" />
-        </PopoverTrigger>
-        <PopoverContent align="start" className="rail-popup w-60">
-          <PopoverTitle>List options</PopoverTitle>
-          <CheckOptions
-            title="Include game types"
-            labels={kinds}
-            value={filter.kinds}
-            change={(kinds) => change({ ...filter, kinds })}
-          />
-          <fieldset className="check-options">
-            <legend>Group by</legend>
-            <RadioGroup value={grouping} onValueChange={(value) => setGrouping(value as Grouping)}>
-              {(Object.keys(groups) as Grouping[]).map((key) => (
-                <label key={key}>
-                  <RadioGroupItem value={key} />
-                  {groups[key]}
-                </label>
-              ))}
-            </RadioGroup>
-          </fieldset>
-          {selected.length > 0 && (
-            <Button size="sm" variant="outline" onClick={() => change({ ...filter, kinds: undefined })}>
-              Show all types
-            </Button>
-          )}
-        </PopoverContent>
-      </Popover>
+      {!mixed && (
+        <Popover>
+          <PopoverTrigger
+            render={<Button variant="ghost" className="rail-types" aria-label="Game types and grouping" />}
+          >
+            <ListFilter aria-hidden="true" />
+            <span>
+              {!selected.length || selected.length === 3
+                ? 'All game types'
+                : selected.length === 1
+                  ? kinds[selected[0]!]
+                  : '2 game types'}
+            </span>
+            <ChevronDown aria-hidden="true" />
+          </PopoverTrigger>
+          <PopoverContent align="start" className="rail-popup w-60">
+            <PopoverTitle>List options</PopoverTitle>
+            <CheckOptions
+              title="Include game types"
+              labels={kinds}
+              value={filter.kinds}
+              change={(kinds) => change({ ...filter, kinds })}
+            />
+            {groupBy}
+            {selected.length > 0 && (
+              <Button size="sm" variant="outline" onClick={() => change({ ...filter, kinds: undefined })}>
+                Show all types
+              </Button>
+            )}
+          </PopoverContent>
+        </Popover>
+      )}
       <div className="rail-search">
         <label className="installed-search">
           <Search aria-hidden="true" />
-          <span className="sr-only">{hasTools ? 'Search workspace' : 'Search installed games'}</span>
+          <span className="sr-only">Search workspace</span>
           <Input
             id="library-search"
-            name="installedQuery"
+            name="workspaceQuery"
             type="search"
             value={filter.query ?? ''}
-            maxLength={libraryLimits.query}
+            maxLength={libraryQueryLimit}
             placeholder="Search"
             onChange={(event) => change({ ...filter, query: event.currentTarget.value })}
           />
@@ -227,16 +240,17 @@ export function LibraryFilters({
                 data-applied={active}
                 variant="ghost"
                 size="icon-sm"
-                aria-label={filterLabel}
-                title={filterLabel}
+                aria-label="Game filters"
+                title="Game filters"
               />
             }
           >
             <SlidersHorizontal aria-hidden="true" />
           </PopoverTrigger>
           <PopoverContent align="start" className="rail-popup library-filters">
-            <PopoverTitle>{filterLabel}</PopoverTitle>
-            <FilterFields instances={instances} filter={filter} change={change} />
+            <PopoverTitle>Game filters</PopoverTitle>
+            <FilterFields includeKinds={mixed} instances={instances} filter={filter} change={change} />
+            {mixed && groupBy}
             <div className="filter-result">
               <span role="status">
                 {matches} {matches === 1 ? 'match' : 'matches'}
@@ -258,16 +272,6 @@ export function LibraryFilters({
           </PopoverContent>
         </Popover>
       </div>
-      {active && (
-        <Button size="sm" variant="ghost" className="rail-clear" onClick={() => change({})}>
-          {!hasTools && (
-            <span>
-              {matches} {matches === 1 ? 'game' : 'games'}
-            </span>
-          )}
-          Clear filters <X aria-hidden="true" />
-        </Button>
-      )}
     </div>
   );
 }

@@ -2,14 +2,14 @@ import type { Snapshot } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { DesktopApi } from '../shared/desktop';
 import type { TaskSnapshot } from '../shared/task-hub';
-import { LauncherApp } from './main';
+import { LibraryApp } from './main';
 import { withDesktop } from './stories/desktop';
 
 const meta = {
   title: 'Library/Save history',
-  component: LauncherApp,
+  component: LibraryApp,
   args: { development: false },
-} satisfies Meta<typeof LauncherApp>;
+} satisfies Meta<typeof LibraryApp>;
 export default meta;
 
 function interrupted(): Partial<DesktopApi> {

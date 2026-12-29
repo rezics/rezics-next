@@ -1,7 +1,7 @@
 import { bundledSurfaces, type Snapshot, type WorkbenchSurface } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { LauncherApp } from '../../renderer/main';
+import { LibraryApp } from '../../renderer/main';
 import { presetFixture } from './presets.fixture';
 import { interruptedJournal } from './journal.fixture';
 import { libraryFor, journalsFor } from '../../renderer/stories/library';
@@ -22,7 +22,7 @@ const readingView: WorkbenchSurface = {
 
 const meta = {
   title: 'Visual novels/Edition',
-  component: LauncherApp,
+  component: LibraryApp,
   args: { development: false },
   beforeEach: withDesktop('returning', () => ({
     workbenchContext: async (id) => ({
@@ -42,7 +42,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof LauncherApp>;
+} satisfies Meta<typeof LibraryApp>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

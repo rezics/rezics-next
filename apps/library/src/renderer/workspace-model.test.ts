@@ -3,6 +3,7 @@ import {
   membershipOf,
   newWorkspace,
   readProfile,
+  resourceInWorkspace,
   resourceKey,
   rememberLaunch,
   visibleProfile,
@@ -20,7 +21,7 @@ test('resource shortcuts stay with one account and scope while local folders sta
   const local = resourceKey({ ...project, scope: 'local' }, null);
   const other = resourceKey(project, 'two');
   const studio = withMembership(withPin(newWorkspace('studio'), personal, true), [team, local, other], true);
-  const profile = readProfile({ all: [{ ...studio, name: 'Studio' }], current: 'studio', home: 'resources' });
+  const profile = readProfile({ all: [{ ...studio, name: 'Studio' }], current: 'studio' });
   const restored = profile.all.find((space) => space.id === 'studio')!;
   expect(restored.pins).toEqual([personal]);
   const visible = (owner: string | null) => workspaceResources(restored, owner).map((item) => item.key);
@@ -30,7 +31,17 @@ test('resource shortcuts stay with one account and scope while local folders sta
   expect(workspaceResource(team, 'one')).toEqual({ scope: `organization:${id}`, resourceId: id });
   expect(workspaceResource(personal, 'one')).toEqual(project);
   expect(withMembership(restored, [personal], false).pins).toEqual([]);
-  expect(profile.home).toBe('resources');
+});
+
+test('workspace rules use the current definition and respect per-account exceptions', () => {
+  const ref = { scope: 'personal', resourceId: '018943aa-abcd-7abc-9abc-0123456789ab' } as const;
+  const work = readProfile(null).all.find((space) => space.id === 'work')!;
+  expect(resourceInWorkspace(work, 'one', ref, 'project')).toBe(true);
+  expect(resourceInWorkspace(work, 'one', ref, 'game')).toBe(false);
+  const excluded = withMembership(work, [resourceKey(ref, 'one')], false);
+  expect(resourceInWorkspace(excluded, 'one', ref, 'repository')).toBe(false);
+  expect(resourceInWorkspace(excluded, 'two', ref, 'repository')).toBe(true);
+  expect(resourceInWorkspace(excluded, null, ref, 'project')).toBe(false);
 });
 
 test('a game and tool with the same local ID keep independent exclusions and pins across restart', () => {
@@ -74,7 +85,7 @@ test('fixed startup survives switching but hidden and deleted targets fall back 
 });
 
 test('opening a search result outside a workspace leaves its recent list alone and exclusions survive restart', () => {
-  const work = { ...newWorkspace('work'), name: 'Work', rule: 'tools' as const };
+  const work = { ...newWorkspace('work'), name: 'Work', rule: 'work' as const };
   const used = rememberLaunch(rememberLaunch(work, 'tool:ink'), 'game:ink');
   expect(used.recent).toEqual(['tool:ink']);
   const removed = withMembership(used, ['tool:ink'], false);

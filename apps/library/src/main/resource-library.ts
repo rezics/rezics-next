@@ -32,6 +32,7 @@ type ResourceSession = {
   accountId: string | null;
   epoch: string;
   reader: LibraryReader;
+  shelf: LibraryDesktopApi['shelf'];
   teams: LibraryDesktopApi['teams'];
   page(ref: LibraryRef, source: LibrarySourcePage, assertCurrent?: () => void): Promise<LibraryOpen>;
   bindings: BindingService;
@@ -250,6 +251,7 @@ export function createResourceLibrary(dataDir: string, core: InstalledResources,
       accountId,
       reader,
       bindings,
+      shelf: bindings.shelf,
       async teams(cursor) {
         const page = await cloud().teams(cursor);
         check();

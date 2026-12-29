@@ -3,16 +3,17 @@ import type {
   BindingEdit,
   BindingLocation,
   BindingOutcome,
+  LibraryPreview,
   LibraryRef,
   LibraryResource,
   LibraryTarget,
 } from '@rezics/library-contract';
-import { maxComponentDepth } from '@rezics/library-contract';
+import { isLibraryId, maxComponentDepth } from '@rezics/library-contract';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
-import { locationKey, type Observation } from './locations.ts';
+import { DatabaseSync, type SQLOutputValue, type StatementSync } from 'node:sqlite';
+import { locationKey, locationOf, type Observation } from './locations.ts';
 
 export type Destination = {
   owner: string;
@@ -65,8 +66,10 @@ function decode(row: Record<string, SQLOutputValue>): Binding {
 
 export class BindingStore {
   private readonly db: DatabaseSync;
+  private readonly shelfLinks: StatementSync;
+  private readonly targetLinks: StatementSync;
 
-  constructor(dataDir: string) {
+  constructor(private readonly dataDir: string) {
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     this.db = new DatabaseSync(join(dataDir, 'library-bindings.sqlite'));
     this.db.exec(`
@@ -79,6 +82,7 @@ export class BindingStore {
       ) STRICT;
       CREATE UNIQUE INDEX IF NOT EXISTS favorite ON bindings(owner,resource,target) WHERE preferred=1;
       CREATE INDEX IF NOT EXISTS forward ON bindings(owner,resource,target,id);
+      CREATE INDEX IF NOT EXISTS shelf_links ON bindings(owner,resource,target,preferred DESC);
       CREATE INDEX IF NOT EXISTS reverse_lookup ON bindings(owner,address,id);
       CREATE INDEX IF NOT EXISTS repository_at ON bindings(owner,address,resource) WHERE role='repository';
       CREATE INDEX IF NOT EXISTS recovery ON bindings(owner,resource,target,identity);
@@ -87,6 +91,18 @@ export class BindingStore {
         PRIMARY KEY (binding,part)
       ) STRICT;
       CREATE TABLE IF NOT EXISTS retired (binding TEXT PRIMARY KEY) STRICT;
+    `);
+    // One index seek per current target (at most 64). A large history for one target
+    // cannot hide the others or cause a scan. Device paths stay out of this summary.
+    this.targetLinks = this.db.prepare(`
+      SELECT ids.value AS target,
+        (SELECT signature FROM bindings INDEXED BY shelf_links
+         WHERE owner=? AND resource=? AND target=ids.value ORDER BY preferred DESC LIMIT 1) AS signature
+      FROM json_each(?) AS ids
+    `);
+    this.shelfLinks = this.db.prepare(`
+      SELECT id, signature, location, preferred FROM bindings INDEXED BY shelf_links
+      WHERE owner=? AND resource=? AND target=? ORDER BY preferred DESC LIMIT 2
     `);
   }
 
@@ -101,6 +117,34 @@ export class BindingStore {
   byId(owner: string, id: string) {
     const row = this.db.prepare('SELECT * FROM bindings WHERE owner=? AND id=?').get(owner, id);
     return row && decode(row);
+  }
+
+  directLinks(owner: string, item: LibraryResource): string[] {
+    const signatures = new Map(
+      item.targets.filter((t) => t.kind !== 'link' && t.kind !== 'roblox').map((t) => [t.id, signature(t)]),
+    );
+    if (!signatures.size) return [];
+    const rows = this.targetLinks.all(owner, item.id, JSON.stringify([...signatures.keys()]));
+    return rows.flatMap((row) =>
+      typeof row.target === 'string' && row.signature === signatures.get(row.target) ? [row.target] : [],
+    );
+  }
+
+  // The preferred row wins even beyond the first list page. Two ordinary rows rule out a unique choice.
+  preview(owner: string, resourceId: string, target: LibraryTarget): LibraryPreview {
+    if (target.repositoryId) return { status: 'review' };
+    const [first, second] = this.shelfLinks.all(owner, resourceId, target.id);
+    if (!first) return { status: 'unbound' };
+    if (first.signature !== signature(target) || !isLibraryId(first.id)) return { status: 'review' };
+    if (second && first.preferred !== 1) return { status: 'ambiguous' };
+    try {
+      const location = locationOf(JSON.parse(String(first.location)), this.dataDir);
+      if (location.kind === (target.kind === 'repository' ? 'folder' : target.kind))
+        return { status: 'linked', bindingId: first.id, location };
+    } catch {
+      // A malformed private location cannot supply a hint.
+    }
+    return { status: 'review' };
   }
 
   preferred({ owner, ref }: Destination) {

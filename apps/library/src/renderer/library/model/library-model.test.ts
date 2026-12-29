@@ -3,7 +3,7 @@ import { expect, test } from 'bun:test';
 import type { GameLibrary, Instance, VisualNovelJournalSummary } from '@rezics/launcher-contract';
 import {
   emptyLibrary,
-  gameOrder,
+  shelfOrder,
   hasFilter,
   indexLibrary,
   installationLabels,
@@ -14,6 +14,8 @@ import {
   readingMetadata,
   scopeLibrary,
 } from './library-model';
+
+import { shelfEntries, shelfWindow } from './shelf';
 
 const novel: Instance = { kind: 'visual-novel', name: 'Fólio 2', id: 'game-n1', subjectId: 'same' };
 const second: Instance = { ...novel, id: 'game-n2' };
@@ -30,6 +32,20 @@ test('returning to a game mounts one batch in the selected order with adjacent p
   expect(libraryWindow(games.slice(0, 5), '937')).toEqual({ from: 0, to: 5 });
   expect(libraryWindow([], 'missing')).toEqual({ from: 0, to: 0 });
 });
+test('the last team result is visible alongside the first 60 installations and survives a deep return', () => {
+  const games = Array.from({ length: 90 }, (_, i) => ({ ...game, id: 'copy-' + i }));
+  const team = { scope: 'organization:studio' as const, resourceId: 'web' };
+  const item = { id: 'web', name: 'Zinnia', kind: 'project' as const, revision: 1, targets: [] };
+  const rows = shelfEntries(games, {}, [], [{ ref: team, item }]);
+  const first = shelfWindow(rows);
+  expect(first.remaining).toBe(30);
+  expect(first.rows.at(-1)).toEqual({ item: rows.at(-1), position: 91 });
+  const later = shelfWindow(rows, 'installed-copy-85');
+  expect(later.previous).toBe(60);
+  expect(later.rows).toHaveLength(31);
+  expect(later.rows.at(-1)).toEqual(first.rows.at(-1));
+});
+
 const minecraft: Instance = {
   kind: 'minecraft',
   name: 'Meadow',
@@ -41,7 +57,10 @@ test('shelf order applies within types and keeps missing play dates last in eith
   const games = [unplayed, novel, second, minecraft, game];
   const played = { [game.id]: 4, [novel.id]: 2, [second.id]: 7 };
   const ordered = (direction: 'asc' | 'desc', group: 'kind' | 'none') =>
-    games.toSorted(gameOrder({ field: 'recent', direction, group }, played));
+    games
+      .map((game) => ({ ...game, time: played[game.id] ?? 0, game }))
+      .toSorted(shelfOrder({ field: 'recent', direction, group }))
+      .map((item) => item.game);
   expect(ordered('desc', 'kind')).toEqual([game, unplayed, minecraft, second, novel]);
   expect(ordered('asc', 'kind')).toEqual([game, unplayed, minecraft, novel, second]);
   expect(ordered('asc', 'none')).toEqual([novel, game, second, unplayed, minecraft]);

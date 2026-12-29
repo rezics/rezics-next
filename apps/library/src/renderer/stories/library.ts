@@ -56,6 +56,7 @@ export type Profile =
   | 'empty'
   | 'single'
   | 'returning'
+  | 'mixed'
   | 'large'
   | 'copies'
   | 'playing'
@@ -66,7 +67,15 @@ export type Profile =
 
 export function libraryFor(profile: Profile): GameLibrary {
   const instances =
-    profile === 'empty' || profile === 'welcome' ? [] : profile === 'single' ? [nightTrain] : [...installed];
+    profile === 'empty' || profile === 'welcome'
+      ? []
+      : profile === 'single'
+        ? [nightTrain]
+        : profile === 'mixed'
+          ? installed.filter((game) =>
+              ['game-orchard', 'game-night-train', 'game-cabin', 'game-harbor'].includes(game.id),
+            )
+          : [...installed];
   if (profile === 'copies' || profile === 'steam-changed')
     instances.push({ ...nightTrain, id: 'game-night-train-archive' });
   if (profile === 'copies') {
@@ -97,7 +106,10 @@ export function libraryFor(profile: Profile): GameLibrary {
       ...collection,
       eligible: instances.filter((game) => game.kind === instanceKind).map((game) => game.id),
     })),
-    favorites: instances.length > 1 ? [nightTrain.id, 'game-harbor', 'game-river'] : [],
+    favorites:
+      instances.length > 1
+        ? [nightTrain.id, 'game-harbor', 'game-river'].filter((id) => instances.some((game) => game.id === id))
+        : [],
     lastPlayed:
       instances.length > 1 ? { [nightTrain.id]: Date.UTC(2026, 4, 12), 'game-harbor': Date.UTC(2026, 3, 1) } : {},
     excluded: {},
@@ -108,7 +120,8 @@ export function libraryFor(profile: Profile): GameLibrary {
               id: 'collection-6b390000-428a-435d-b7f3-42fed295df17',
               title: 'Weekend with friends',
               mode: 'manual',
-              members: ['game-river', 'game-kites', 'game-satellites'],
+              members:
+                profile === 'mixed' ? ['game-orchard', 'game-harbor'] : ['game-river', 'game-kites', 'game-satellites'],
             },
             {
               id: 'collection-6b390000-428a-435d-b7f3-42fed295df18',

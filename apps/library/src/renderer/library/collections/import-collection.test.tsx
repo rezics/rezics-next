@@ -352,7 +352,7 @@ for (const mode of ['manual', 'provider'] as const) {
       expect(command.mock.calls[1]?.[1]).toEqual([2]);
       if (mode === 'manual') expect(edit.mock.calls[1]?.[0]).toMatchObject({ instanceIds: ['game-new'] });
       else expect(edit).toHaveBeenCalledTimes(1);
-      await click('Back to Installed');
+      await click('Back to Library');
       expect(browse).toHaveBeenCalledWith(id);
     }),
   );

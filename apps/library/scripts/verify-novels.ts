@@ -183,7 +183,6 @@ async function verify(output: string, sandbox: string) {
     await page.waitForFunction(() => !navigator.onLine);
     await click('Offline mode');
     await openGamesWorkspace(page);
-    await heading('Your local library is empty');
     await click('Visual novels collection, 0 games');
     await click('Add to Visual novels');
     await menu('Scan a visual novel folder');
@@ -198,7 +197,7 @@ async function verify(output: string, sandbox: string) {
     await checkpoint('novels-scan');
     await click('Import selected (2)');
     await text('2 games imported');
-    await click('Back to Installed');
+    await click('Back to Library');
     await game(second).waitFor();
     await collection('Visual novels');
     await progress.getByRole('button', { name: 'Plan to read 2' }).waitFor();
@@ -215,7 +214,7 @@ async function verify(output: string, sandbox: string) {
     assert.equal(await scan.getByRole('checkbox').count(), 1);
     await detached.click();
     await click('Import selected (1)');
-    await click('Back to Installed');
+    await click('Back to Library');
     await game(first).waitFor();
     assert.equal(await games.locator('.game-tile').count(), 2);
     await open(first);
@@ -303,7 +302,7 @@ async function verify(output: string, sandbox: string) {
     assert.match(await card.innerText(), /Reading.*1\/2 routes.*9\/10/su);
     assert.ok(!(await games.innerText()).includes(note));
     await checkpoint('novels-collection');
-    await click('Library filters');
+    await click('Game filters');
     await page.getByRole('checkbox', { name: 'Reading', exact: true }).click();
     await click('Save dynamic collection');
     const dialog = page.getByRole('dialog');

@@ -44,7 +44,7 @@ import {
   resourceNames,
   targetIcons,
   targetNames,
-  type ResourceLibraryProps,
+  type ResourceContext,
 } from './shared';
 import { RepositoryName } from './targets';
 
@@ -116,8 +116,10 @@ function CopyLink({
   );
 }
 
-type DetailProps = Omit<ResourceLibraryProps, 'selected' | 'accountId'> & {
+type DetailProps = Omit<ResourceContext, 'selected' | 'accountId'> & {
   selected: LibraryRef;
+  copies: Record<string, string | undefined>;
+  chooseCopy: (targetId: string, binding?: string) => void;
   edit: (request: EditRequest) => void;
   back: () => void;
   openRelated: (ref: LibraryRef) => void;
@@ -129,18 +131,23 @@ type DetailProps = Omit<ResourceLibraryProps, 'selected' | 'accountId'> & {
 
 export function ResourceDetail(props: DetailProps) {
   const { selected, api, back, accessChanged, revision, onSelect } = props;
-  const [copies, setCopies] = useState<Record<string, string | undefined>>({});
   const { scope, resourceId } = selected;
-  const { data, error, pending, reload } = useCatalogueRead(
+  const {
+    data: entry,
+    error,
+    pending,
+    reload,
+  } = useCatalogueRead(
     useCallback(
-      () => api.get(scope, resourceId),
+      async () => (await api.shelf({ scope, resourceId })).items[0],
       [scope, resourceId, api, revision, selected.revision, selected.targetId],
     ),
   );
+  const data = entry?.item;
+  const links = entry?.preview?.status === 'targets' ? entry.preview.linked : [];
   const unavailable = !pending && (!!error || !data);
   useEffect(() => {
     if (!pending) accessChanged(unavailable);
-    if (unavailable) setCopies({});
   }, [unavailable, pending, accessChanged]);
   const stale = selected.revision && selected.revision !== data?.revision;
   const removed = selected.targetId && !data?.targets.some((target) => target.id === selected.targetId);
@@ -183,13 +190,7 @@ export function ResourceDetail(props: DetailProps) {
           </Button>
         </div>
       ) : (
-        <ResourceContent
-          {...props}
-          resource={data}
-          recheck={reload}
-          copies={copies}
-          chooseCopy={(id, binding) => setCopies((value) => ({ ...value, [id]: binding }))}
-        />
+        <ResourceContent {...props} resource={data} links={links} recheck={reload} />
       )}
     </article>
   );
@@ -198,6 +199,7 @@ export function ResourceDetail(props: DetailProps) {
 function ResourceContent({
   api,
   resource,
+  links,
   selected,
   edit,
   onSelect,
@@ -211,9 +213,8 @@ function ResourceContent({
   linked,
 }: DetailProps & {
   resource: LibraryResource;
+  links: readonly string[];
   recheck: () => void;
-  copies: Record<string, string | undefined>;
-  chooseCopy: (id: string, binding: string | undefined) => void;
 }) {
   const { scope, resourceId, targetId, revision } = selected;
   const [link, setLink] = useState<{ ref: LibraryRef; name: string }>();
@@ -245,7 +246,7 @@ function ResourceContent({
             <bdi>{resource.name}</bdi>
           </h2>
           <div className="resource-meta">
-            <Source scope={scope} /> · {resourceNames[resource.kind]}
+            <Source scope={scope} compact /> · {resourceNames[resource.kind]}
             {revision && ' · Pinned revision ' + revision}
           </div>
         </div>
@@ -341,6 +342,11 @@ function ResourceContent({
               onClick={() => onSelect({ ...root, targetId: item.id })}
             >
               <TargetName item={item} />
+              {links.includes(item.id) && (
+                <span className="resource-linked">
+                  <Link2 aria-hidden="true" /> Linked here
+                </span>
+              )}
               <ChevronRight aria-hidden="true" />
             </Button>
           ))}

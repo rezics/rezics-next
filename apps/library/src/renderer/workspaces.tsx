@@ -1,4 +1,5 @@
 import type { WorkspaceKey } from '@rezics/launcher-contract';
+import type { LibraryResourceKind } from '@rezics/library-contract';
 import { toast } from '@rezics/ui/toaster';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -75,7 +76,12 @@ const icons = {
   code: Code2,
   star: Star,
 };
-const ruleNames = { all: 'Games and tools', games: 'All games', tools: 'All tools', manual: 'Choose individually' };
+const ruleNames = {
+  all: 'All items',
+  games: 'All games',
+  work: 'Projects, tools and other work',
+  manual: 'Choose individually',
+};
 const themes = { inherit: 'Library default', system: 'System', light: 'Light', dark: 'Dark' };
 const warning = 'Couldn’t save workspaces on this device. Changes apply until you close Library.';
 
@@ -115,7 +121,13 @@ type WorkspaceDialog =
   | { type: 'manage' }
   | { type: 'edit'; space: Workspace }
   | { type: 'create'; fromManager: boolean }
-  | { type: 'membership'; key: WorkspaceKey; title: string; detail: string | undefined };
+  | {
+      type: 'membership';
+      key: WorkspaceKey;
+      title: string;
+      detail: string | undefined;
+      kind: LibraryResourceKind | undefined;
+    };
 
 export function useWorkspaces(
   onSwitch: (nextId: string) => void,
@@ -163,7 +175,6 @@ export function useWorkspaces(
 
   return {
     active,
-    home: profile.home,
     all: profile.all,
     startup: profile.startup,
     includes,
@@ -206,8 +217,8 @@ export function useWorkspaces(
     },
     create: () => openDialog({ type: 'create', fromManager: dialog?.type === 'manage' }),
     manage: () => openDialog({ type: 'manage' }),
-    membership: (key: WorkspaceKey, title: string, detail?: string) =>
-      openDialog({ type: 'membership', key, title, detail }),
+    membership: (key: WorkspaceKey, title: string, detail?: string, kind?: LibraryResourceKind) =>
+      openDialog({ type: 'membership', key, title, detail, kind }),
   };
 }
 
@@ -611,11 +622,10 @@ function WorkspaceEditor({ state, editing }: { state: WorkspaceState; editing: W
   );
 }
 
-function membershipLabel(space: Workspace, key: WorkspaceKey, included: boolean) {
+function membershipLabel(space: Workspace, key: WorkspaceKey, included: boolean, kind?: LibraryResourceKind) {
   if (space.id === 'all') return 'Always included';
   if (!included && space.pins.includes(key)) return 'Pin will be removed';
-  if (key.startsWith('resource:')) return included ? 'Added individually' : 'Not included';
-  if (included !== matchesRule(space, key)) return included ? 'Added individually' : 'Excluded';
+  if (included !== matchesRule(space, key, kind)) return included ? 'Added individually' : 'Excluded';
   return ruleNames[space.rule];
 }
 
@@ -627,6 +637,9 @@ function Membership({
   item: Extract<WorkspaceDialog, { type: 'membership' }>;
 }) {
   type Change = { included: boolean; pinned: boolean };
+  const contains = (space: Workspace) =>
+    space.included.includes(item.key) ||
+    (!space.excluded.includes(item.key) && matchesRule(space, item.key, item.kind));
   const [changes, setChanges] = useState(new Map<string, Change>());
   const close = () => state.setDialog(undefined);
   const update = (id: string, value: Change) => setChanges((current) => new Map(current).set(id, value));
@@ -636,10 +649,7 @@ function Membership({
       all: state.all.map((space) => {
         const change = changes.get(space.id);
         if (!change) return space;
-        const next =
-          membershipOf(space)(item.key) === change.included
-            ? space
-            : withMembership(space, [item.key], change.included);
+        const next = contains(space) === change.included ? space : withMembership(space, [item.key], change.included);
         return change.included ? withPin(next, item.key, change.pinned) : next;
       }),
     });
@@ -656,7 +666,7 @@ function Membership({
         <ul className="workspace-rows">
           {state.all.map((space) => {
             const change = changes.get(space.id);
-            const included = change?.included ?? membershipOf(space)(item.key);
+            const included = change?.included ?? contains(space);
             const pinned = change?.pinned ?? space.pins.includes(item.key);
             const pinLabel = (included && pinned ? 'Unpin from ' : 'Pin in ') + space.name;
             return (
@@ -673,7 +683,7 @@ function Membership({
                     <strong>{space.name}</strong>
                     <small>
                       {space.hidden && 'Hidden · '}
-                      {membershipLabel(space, item.key, included)}
+                      {membershipLabel(space, item.key, included, item.kind)}
                     </small>
                   </span>
                 </label>

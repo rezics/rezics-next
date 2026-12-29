@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { LocaleProvider } from '@rezics/ui/locale';
 import { createRoot } from 'react-dom/client';
-import { LauncherApp } from './main';
+import { LibraryApp } from './main';
 
 declare const __REZICS_MOCK_LOGIN__: boolean;
 
@@ -10,7 +10,7 @@ if (!root) throw new Error('Library root element is missing.');
 createRoot(root).render(
   <StrictMode>
     <LocaleProvider locale={document.documentElement.lang}>
-      <LauncherApp development={__REZICS_MOCK_LOGIN__} />
+      <LibraryApp development={__REZICS_MOCK_LOGIN__} />
     </LocaleProvider>
   </StrictMode>,
 );

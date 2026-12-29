@@ -42,7 +42,7 @@ Keep service references relative so the same catalogue works at the root, under 
 - Use `meta.component` for a reusable component and `meta.subcomponents` for associated APIs. A single
   group documenting an export owns it automatically. When several groups document the same source file
   and export, add `'api-owner'` to the **meta tags** of exactly one group. For example, Subject Page / Overview
-  owns SubjectPage. In REZICS Library, Installed Games owns `LauncherApp`. Mod Profiles can render it without a second owner tag.
+  owns SubjectPage. In REZICS Library, Home owns `LibraryApp`. Mod Profiles can render it without a second owner tag.
   Differences in props, subcomponents or Controls block publication until the groups agree.
 - Pages, journeys and regression examples remain discoverable by ID. Groups without an extracted component
   and helper components under a `stories/` directory publish story documentation alone. Use `api-owner` to

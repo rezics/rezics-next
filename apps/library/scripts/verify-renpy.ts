@@ -108,7 +108,7 @@ async function play(original?: Buffer) {
       await page.getByRole('menuitem', { name: 'Scan a visual novel folder' }).click();
       await click('Choose folder');
       await click('Import selected (2)');
-      await click('Back to Installed');
+      await click('Back to Library');
     }
     await tile.click();
     await main.getByText('Ren’Py detected', { exact: true }).waitFor();

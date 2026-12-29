@@ -1,7 +1,7 @@
 import type { CreativeTool } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
-import { LauncherApp } from '../../renderer/main';
+import { LibraryApp } from '../../renderer/main';
 import { withDesktop } from '../../renderer/stories/desktop';
 
 const at = '2026-04-12T14:00:00Z';
@@ -50,60 +50,57 @@ const applications: CreativeTool[] = [
 ];
 
 function desktop(outcome?: 'failed' | 'missing' | 'changed' | 'installed', profile: 'empty' | 'returning' = 'empty') {
-  return withDesktop(profile, () => {
-    let counter = 1;
-    let tools: CreativeTool[] =
-      outcome === 'installed'
-        ? applications
-        : outcome
-          ? [
-              {
-                id: 'studio',
-                revision: '1',
-                name: 'ComfyUI',
-                path: outcome === 'changed' ? '/Creative/ComfyUI' : '/Studio/Applications/ComfyUI',
-                running: false,
-                last: { at, outcome, ...(outcome === 'failed' && { code: 23 }) },
-              },
-            ]
-          : [];
-    return {
-      listCreativeTools: async () => tools,
-      chooseCreativeTool: async () => ({ ticket: 'example', name: 'ComfyUI', path: '/Creative/ComfyUI' }),
-      saveCreativeTool: async (_, name, replace) => {
-        if (tools.some((tool) => tool.revision !== replace && tool.path === '/Creative/ComfyUI'))
-          throw new Error('This application is already in Tools.');
-        const previous = tools.find((tool) => tool.revision === replace);
-        const revision = String(++counter);
-        const next = { id: previous?.id ?? revision, revision, name, path: '/Creative/ComfyUI', running: false };
-        tools = [next, ...tools.filter((item) => item !== previous)];
-        return next;
-      },
-      startCreativeTool: async (revision) => {
-        const entry = tools.find((tool) => tool.revision === revision)!;
-        const next: CreativeTool = {
-          ...entry,
-          last: entry.last?.outcome === 'missing' ? entry.last : { at, outcome: 'closed' },
-        };
-        tools = [next, ...tools.filter((item) => item !== entry)];
-        return next;
-      },
-      forgetCreativeTool: async (revision) => {
-        tools = tools.filter((tool) => tool.revision !== revision);
-      },
-    };
-  });
+  return withDesktop(
+    profile,
+    () => {
+      let counter = 1;
+      let tools: CreativeTool[] =
+        outcome === 'installed'
+          ? applications
+          : outcome
+            ? [
+                {
+                  id: 'studio',
+                  revision: '1',
+                  name: 'ComfyUI',
+                  path: outcome === 'changed' ? '/Creative/ComfyUI' : '/Studio/Applications/ComfyUI',
+                  running: false,
+                  last: { at, outcome, ...(outcome === 'failed' && { code: 23 }) },
+                },
+              ]
+            : [];
+      return {
+        listCreativeTools: async () => tools,
+        chooseCreativeTool: async () => ({ ticket: 'example', name: 'ComfyUI', path: '/Creative/ComfyUI' }),
+        saveCreativeTool: async (_, name, replace) => {
+          if (tools.some((tool) => tool.revision !== replace && tool.path === '/Creative/ComfyUI'))
+            throw new Error('This application is already in your library.');
+          const previous = tools.find((tool) => tool.revision === replace);
+          const revision = String(++counter);
+          const next = { id: previous?.id ?? revision, revision, name, path: '/Creative/ComfyUI', running: false };
+          tools = [next, ...tools.filter((item) => item !== previous)];
+          return next;
+        },
+        startCreativeTool: async (revision) => {
+          const entry = tools.find((tool) => tool.revision === revision)!;
+          const next: CreativeTool = {
+            ...entry,
+            last: entry.last?.outcome === 'missing' ? entry.last : { at, outcome: 'closed' },
+          };
+          tools = [next, ...tools.filter((item) => item !== entry)];
+          return next;
+        },
+        forgetCreativeTool: async (revision) => {
+          tools = tools.filter((tool) => tool.revision !== revision);
+        },
+      };
+    },
+    profile === 'returning' ? 'all' : 'work',
+  );
 }
-async function openWorkspace(name = 'Work') {
-  const page = within(document.body);
-  await userEvent.click(await page.findByRole('button', { name: 'Switch workspace' }));
-  await userEvent.click(await page.findByRole('menuitem', { name }));
-  return page;
-}
-
 const meta = {
   title: 'Creative tools/Installed applications',
-  component: LauncherApp,
+  component: LibraryApp,
   args: { development: false },
   parameters: {
     docs: {
@@ -113,18 +110,12 @@ const meta = {
       },
     },
   },
-  play: async () => {
-    await openWorkspace();
-  },
-} satisfies Meta<typeof LauncherApp>;
+} satisfies Meta<typeof LibraryApp>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const InstalledApplications: Story = { beforeEach: desktop('installed') };
 export const MixedLibrary: Story = {
   beforeEach: desktop('installed', 'returning'),
-  play: async () => {
-    await openWorkspace('All');
-  },
 };
 export const AddComfyUI: Story = { beforeEach: desktop() };
 export const MovedApplication: Story = { beforeEach: desktop('missing') };
@@ -134,7 +125,7 @@ export const UpdatedInPlace: Story = { beforeEach: desktop('changed') };
 export const CompareWorkflows: Story = {
   beforeEach: desktop(),
   play: async () => {
-    const page = await openWorkspace();
+    const page = within(document.body);
     await userEvent.click(await page.findByRole('button', { name: 'ComfyUI workflows' }));
     const canvas = within(await page.findByRole('dialog', { name: 'ComfyUI workflows' }));
 

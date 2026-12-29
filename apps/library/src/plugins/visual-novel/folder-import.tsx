@@ -180,7 +180,7 @@ export function VisualNovelFolderImport({
           </Button>
         )}
         <Button variant="outline" onClick={done} disabled={pending}>
-          Back to Installed
+          Back to Library
         </Button>
         {importing.pending && <Pending>Importing selected games…</Pending>}
         {imported > 0 && (

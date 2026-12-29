@@ -12,7 +12,7 @@ import {
 import { useAction } from '../../actions';
 import { problems } from '../sources/source-labels';
 
-export type Source = 'video-games' | 'visual-novels' | 'collections' | 'owned' | 'device' | 'catalogue';
+export type Source = 'video-games' | 'visual-novels' | 'collections' | 'owned' | 'catalogue';
 type Selection = PlatformChoice | SourceChoice;
 type Read = { selection: Selection; number: number } & (
   | { problem: SourceProblem; result?: never }
@@ -38,7 +38,7 @@ export function useGameSource(api: CloudApi | undefined, accountId: string | nul
   const [review, setReview] = useState<SourceReview>();
   const [directory, setDirectory] = useState<SourceDirectory & { number: number }>();
   const [page, setPage] = useState<Read>();
-  const privateSource = source !== 'device' && source !== 'catalogue';
+  const privateSource = source !== 'catalogue';
   const [opening, setOpening] = useState(privateSource);
   const [failed, setFailed] = useState(false);
   const action = useAction();

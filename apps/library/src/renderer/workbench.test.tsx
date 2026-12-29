@@ -163,10 +163,13 @@ test('offline local review is discarded if extensions change while the file pick
     expect(button('Install extension')).toBeUndefined();
   }));
 
-test('players choose a community library, keep local search and fall back when its extension is disabled', () =>
-  withDesktop(async ({ root, click, window, input, text }) => {
+test('a workspace keeps its visible items when a custom layout is disabled and restored', () =>
+  withDesktop(async ({ root, click, window, text }) => {
     const { WorkbenchLibrary } = await import('./workbench-library');
-    const { InstalledGames } = await import('./library/shelf/installed-games');
+    const { WorkspaceShelf } = await import('./library/shelf/workspace-shelf');
+    const { newWorkspace } = await import('./workspace-model');
+    const { shelfEntries } = await import('./library/model/shelf');
+    const { defaultGameSort } = await import('./library/model/library-model');
     const instances: Instance[] = [
       { id: 'z', kind: 'local', name: 'Zinnia' },
       { id: 'a', kind: 'visual-novel', name: 'Azalea' },
@@ -182,7 +185,6 @@ test('players choose a community library, keep local search and fall back when i
     };
     let changed = () => {};
     let disabled = false;
-    const open = mock((_instance: Instance) => {});
     const api: ComponentProps<typeof WorkbenchLibrary>['api'] = {
       workbenchContext: async () => ({
         libraries: disabled ? [] : [compact],
@@ -197,27 +199,32 @@ test('players choose a community library, keep local search and fall back when i
         return () => {};
       },
     };
-    function Library() {
-      const [query, setQuery] = useState('');
-      const [layout, setLayout] = useState<'grid' | 'list'>('grid');
+    const workspace = { ...newWorkspace('test'), layout: 'grid' as const };
+    function Library({ visible = instances }: { visible?: Instance[] }) {
+      const [sort, setSort] = useState(defaultGameSort);
       return (
         <WorkbenchLibrary api={api}>
           {(libraries) => (
-            <InstalledGames
-              layout={layout}
-              onLayoutChange={setLayout}
-              instances={instances}
+            <WorkspaceShelf
+              workspace={workspace}
+              onLayoutChange={() => {}}
+              entries={shelfEntries(visible, {}, [], [])}
               libraries={libraries}
-              open={open}
-              playing="b"
-              query={query}
-              setQuery={setQuery}
-            />
+              sort={sort}
+              setSort={setSort}
+              heading={null}
+              actions={null}
+              introduction={null}
+              empty={null}
+            >
+              {(item) => <li data-entry={item.id}>{item.name}</li>}
+            </WorkspaceShelf>
           )}
         </WorkbenchLibrary>
       );
     }
-    const order = () => [...window.document.querySelectorAll('.game-card')].map((card) => card.id);
+    const order = () =>
+      [...window.document.querySelectorAll('[data-entry]')].map((card) => card.getAttribute('data-entry'));
     const layout = () => window.document.querySelector('.library-grid')?.getAttribute('data-layout');
     await act(async () => root.render(<Library key="first" />));
     expect(order()).toEqual(['installed-a', 'installed-b', 'installed-z']);
@@ -229,13 +236,10 @@ test('players choose a community library, keep local search and fall back when i
     expect(layout()).toBe('compact');
     expect(order()).toEqual(['installed-b', 'installed-z', 'installed-a']);
     expect(text()).toContain('Visual novels');
-    expect(text()).toContain('Playing');
     await act(async () => root.render(<Library key="reload" />));
     expect(layout()).toBe('compact');
-    await input('installedQuery', 'birch');
+    await act(async () => root.render(<Library key="reload" visible={[instances[2]!]} />));
     expect(order()).toEqual(['installed-b']);
-    await act(async () => window.document.querySelector<import('happy-dom').HTMLElement>('#installed-b')!.click());
-    expect(open).toHaveBeenCalledWith(instances[2]!);
     disabled = true;
     await act(async () => changed());
     expect(layout()).toBe('grid');

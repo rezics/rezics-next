@@ -1,20 +1,31 @@
 # Desktop Library and workspaces
 
-On a new device, [REZICS Library](../../products/applications/library.md) opens **Resources** in **All**.
-Choose **Offline mode** to start with local folders and games. **Library → Games** shows games on this
-device and, when connected, games in your account. **Launcher** opens the current workspace's installations
-and desktop tools. Use the workspace selector beside the mark to go directly to **Games** or **Work**.
-**All** keeps every active installation and tool shortcut available even after you customize the presets.
+On a new device, [REZICS Library](../../products/applications/library.md) opens the **All** cover grid.
+Choose **Offline mode** to start with local folders, tools and games. Use the workspace selector beside
+the mark to narrow the same shelf to **Games** or **Work**. **All** keeps every active installation,
+tool shortcut and accessible saved item available even after you customize the presets.
+
+## Find an item
+
+Use **Filter items** in the sidebar to choose a source, a type or the status on this device.
+For example, **Personal** and **Needs a link** show items that still need a local copy.
+**Clear filters** restores the workspace. A source can have another page even when nothing
+on its current page matches. Use that source’s page controls to continue.
+
+The grid and list order the current pages together with local games and tools. Use **Show more**
+for additional installations. A source keeps its place when you inspect one of its items.
+The heading omits the total while any source has more pages or is unavailable.
 
 ## Keep a project nearby
 
-In **Resources**, select a project and choose **Workspaces** in its menu. Select **Work**, pin the
+In **Library**, select a project and choose **Workspaces** in its menu. Select **Work**, pin the
 project and save. Switch to Work and open the project in the sidebar. The shortcut follows the project's
 current name. Choosing your checkout is a separate step on each device. Adding a resource to a workspace
 leaves its definition, team access and other members' folders alone.
 
 The sidebar lists individual memberships, pins first, with six resources per page. All shows pinned
-resources there. Use **Library → Resources** to browse the full authorized source from any workspace.
+resources there. **Find by → Folder** also checks the team projects you pinned or added
+to the workspace. In other teams, only those specific projects can appear.
 The device remembers local shortcuts. Personal and team shortcuts appear only for the connected account
 that added them. The sidebar reads each visible name again. If a resource is unavailable, reopen it to
 check access or remove the shortcut through **Workspaces**.
@@ -25,8 +36,8 @@ resource. Changing accounts or switching offline clears the selection.
 
 ## Organize an application
 
-To put a recording tool beside your games, choose **Work → Add → Add tool**, review its executable and
-save. Switch to **Games → Add existing**, select the tool and confirm. Select several applications
+To put a recording tool beside your games, choose **Work → Add to library → Add tool**, review its executable and
+save. Switch to **Games → Add to library → Add existing**, select the tool and confirm. Select several applications
 across searches in one visit. Compare paths for tools and installation details for games with the same
 name. You can also choose **Workspaces** from an item's menu and change several memberships at once.
 
@@ -43,8 +54,9 @@ other applications using All or the [command palette](command-palette.md).
 
 ## Customize a workspace
 
-Choose **New workspace** to create a space such as Studio. Include games, tools, both or individual
-selections. Automatic rules follow new imports. A manual inclusion or exclusion takes precedence over
+Choose **New workspace** to create a space such as Studio. Games includes installed and saved games.
+Work includes tools, projects, repositories and other saved work. Automatic rules follow new additions.
+A manual inclusion or exclusion takes precedence over
 the rule. Change individual exceptions in the item's **Workspaces** dialog. Games and Work are editable
 presets. All always stays available, including when a rule or filter would hide every application.
 
@@ -52,10 +64,9 @@ Choose **Manage workspaces** in the selector or Settings to change names, order,
 appearance. A workspace can inherit the Library theme or use the operating system, light or dark mode.
 Choose an accent, icon and grid or list layout. You can hide the Extensions tab and keep using extension
 commands. Work hides it initially. Game workspaces retain game filters and collections when you add tools.
-Mixed workspaces show tools and games side by side when space permits. On narrower windows use the section
-buttons to jump between them.
+Mixed workspaces use one grid or list for their games, tools and saved items.
 
-**Ctrl+F** searches Resources, the Games shelf or the Launcher sidebar according to the current view.
+**Ctrl+F** focuses the workspace search in the sidebar.
 Use **Ctrl+Shift+P** to switch workspaces or find an application
 elsewhere. Opening a search result lets you inspect it before starting it. The workspace stays selected.
 The sidebar in All uses device activity. Other mixed and tool workspaces remember up to six recent local
@@ -64,8 +75,8 @@ shortcuts. Game workspaces use the game history controls instead.
 
 ## Device preferences
 
-By default Library reopens the last workspace and its last view among Resources, the Games shelf and
-Launcher. Select a workspace in **Open at startup** to open it in Launcher on each restart.
+By default Library reopens the last workspace. Select a workspace in **Open at startup** to open it
+on each restart.
 Hiding or deleting the active or startup workspace sends that choice back to the full library. Deletion
 forgets the workspace and its pins. It leaves applications, game collections and files intact.
 **Remove shortcut** on a tool forgets the shortcut everywhere. **Locate** retains its identity and memberships.

@@ -1,15 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
-import { LauncherApp } from '../../renderer/main';
+import { LibraryApp } from '../../renderer/main';
 import { minecraftPlayers, withDesktop } from '../../renderer/stories/desktop';
 import { libraryFor } from '../../renderer/stories/library';
 import type { DesktopApi } from '../../shared/desktop';
 
 const meta = {
   title: 'Minecraft Java/Player',
-  component: LauncherApp,
+  component: LibraryApp,
   args: { development: false },
-} satisfies Meta<typeof LauncherApp>;
+} satisfies Meta<typeof LibraryApp>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;

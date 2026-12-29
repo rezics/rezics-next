@@ -111,6 +111,7 @@ export function VisualNovelSetup({ api, instance, children }: LaunchSetupProps) 
     <LaunchPresetContext value={launch}>
       <LaunchPresetNames value={names}>
         {children({
+          checking: pending,
           blocked: launch.blocked,
           issue: launch.directIssue ?? launch.active?.issue,
           revision: launch.read.data?.revision,

@@ -2,16 +2,16 @@ import type { ManualModStatus } from '@rezics/launcher-core';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { DesktopApi } from '../shared/desktop';
 import type { Manifest } from '../shared/profiles-cloud';
-import { LauncherApp } from './main';
+import { LibraryApp } from './main';
 import { withDesktop } from './stories/desktop';
 import { manualModFixture } from './stories/manual-mods';
 
 const meta = {
   title: 'Packages/Mod file collections',
-  component: LauncherApp,
+  component: LibraryApp,
   args: { development: false },
   parameters: { layout: 'fullscreen' },
-} satisfies Meta<typeof LauncherApp>;
+} satisfies Meta<typeof LibraryApp>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

@@ -102,20 +102,9 @@
   flex-shrink: 0;
 }
 .rail-home button[aria-current='page'],
-.library-views button[aria-current='page'],
 .rail button[data-applied='true'] {
   background: var(--soft);
   color: var(--tint);
-}
-.library-views {
-  display: grid;
-  gap: 4px;
-}
-.library-views button {
-  justify-content: flex-start;
-}
-.content > .library-views {
-  display: none;
 }
 .rail-home,
 .rail-search {
@@ -129,11 +118,6 @@
   justify-content: flex-start;
   gap: 9px;
   padding-inline: 10px;
-}
-.rail-home button span {
-  margin-inline-start: auto;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
 }
 .rail-tools {
   display: grid;
@@ -159,13 +143,6 @@
 .rail-search .installed-search > svg {
   width: 15px;
   z-index: 1;
-}
-.rail-clear {
-  color: var(--tint);
-  padding-inline: 8px;
-}
-.rail-clear span {
-  margin-right: auto;
 }
 .rail-games {
   flex: 1 1 100px;
@@ -476,20 +453,6 @@
   min-width: 0;
   flex: 1 1 10rem;
 }
-.tool-library + .installed-games {
-  margin-top: 28px;
-}
-.installed-tools h2 {
-  margin-inline-end: auto;
-  scroll-margin-block-start: 1.5rem;
-  font-size: 18px;
-  font-weight: 680;
-}
-@media (width < 860px) {
-  .shelf-archive span {
-    display: none;
-  }
-}
 .shelf-back {
   margin: -10px 0 9px -12px;
 }
@@ -506,7 +469,6 @@
   .rail-home button,
   .rail-search button,
   .rail-types,
-  .rail-clear,
   .rail-add,
   .game-nav button,
   .game-heading button,
@@ -559,6 +521,167 @@
 .game-tile {
   position: relative;
   isolation: isolate;
+  min-width: 0;
+  container-type: inline-size;
+}
+.game-tile .tile-primary {
+  gap: 5px;
+  font-size: 12px;
+  min-width: 0;
+  max-width: calc(100% - 14px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  padding-inline: 10px;
+  line-height: 1.2;
+}
+.game-tile .tile-primary svg {
+  width: 14px;
+  height: 14px;
+}
+/* The cover is 4:5. Anchor directly to it even when the caption wraps. */
+.library-grid[data-layout='grid'] .tile-primary {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: calc(125cqi - 8px);
+  transform: translateY(-100%);
+  z-index: 1;
+  background: #081224dd;
+  color: white;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: 0 1px 4px #0002;
+}
+.library-grid[data-layout='grid'] .tile-primary:hover {
+  background: #0d1729;
+}
+.library-grid[data-layout='grid'] .tile-primary:disabled {
+  opacity: 0.72;
+}
+.library-grid[data-layout='grid'] .tile-primary:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+.game-tile .failure {
+  margin-block-start: 8px;
+  overflow-wrap: anywhere;
+}
+.tool-shelf-path {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.item-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #4887fd;
+  background: #14264f;
+}
+.item-art[data-kind='project'][data-source='personal'] {
+  color: #3ed0bd;
+  background: #16334b;
+}
+.item-art[data-kind='repository'] {
+  color: #aa83ed;
+  background: #301f59;
+}
+.item-art[data-kind='book'] {
+  color: #ff846d;
+  background: #502454;
+}
+.item-art[data-kind='asset'] {
+  color: #63d2c6;
+  background: #0e4450;
+}
+.item-art[data-kind='software'] {
+  color: #8abcff;
+  background:
+    radial-gradient(
+      circle at center,
+      transparent 0 49%,
+      #fff2 49.5%,
+      transparent 50% 55%,
+      #fff2 55.5%,
+      transparent 56%
+    ),
+    linear-gradient(156deg, transparent 16%, #fff1 16% 22%, transparent 22% 75%, #fff1 75% 80%, transparent 80%),
+    linear-gradient(140deg, #194664, #282959 58%, #45366e);
+}
+.item-art > svg:first-child:not(.tool-cover-icon) {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.item-art .tool-cover-icon {
+  width: 57%;
+  height: auto;
+}
+.item-art .resource-icon {
+  position: absolute;
+  color: #fff0c7;
+  background: none;
+  width: 45%;
+  height: auto;
+  padding: 0;
+}
+.item-art .resource-icon svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 1.45;
+}
+.shelf-filters {
+  display: block;
+  margin: 0 0 4px;
+  font-size: 13px;
+  min-width: 0;
+}
+.shelf-filters summary {
+  display: flex;
+  gap: 7px;
+  padding: 6px 10px;
+  align-items: center;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  border-radius: 18px;
+}
+.shelf-filters summary:hover {
+  background: var(--line);
+}
+.shelf-filters summary svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.shelf-filters summary[data-applied='true'] {
+  background: var(--soft);
+  color: var(--tint);
+}
+.shelf-filters summary::after {
+  content: '';
+  margin-inline-start: auto;
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(45deg);
+}
+.shelf-filters[open] summary::after {
+  transform: rotate(225deg);
+}
+.shelf-filters .resource-filters {
+  margin: 6px 0;
+}
+.shelf-filters .resource-filter {
+  width: 100%;
+  max-width: 100%;
+}
+@media (pointer: coarse), (width < 48rem) {
+  .shelf-filters summary {
+    min-height: 44px;
+  }
 }
 .game-card,
 .collection-cover,
@@ -701,16 +824,30 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
+.library-grid:not([data-layout='grid']) .game-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 8px;
+  box-shadow: inset 0 -1px var(--line);
+}
+.library-grid:not([data-layout='grid']) .tile-primary {
+  max-width: 9rem;
+  grid-column: 2;
+  grid-row: 1;
+}
+.library-grid:not([data-layout='grid']) .game-tile > .failure {
+  grid-column: 1/-1;
+}
 .library-grid:not([data-layout='grid']) .game-card {
   display: flex;
   gap: 12px;
-  padding: 10px 84px 10px 6px;
+  padding: 10px 3px 10px 6px;
   aspect-ratio: auto;
   border-radius: 0;
   align-items: center;
   color: inherit;
   background: none;
-  box-shadow: inset 0 -1px var(--line);
 }
 .library-grid:not([data-layout='grid']) .game-card:hover {
   background: var(--line);
@@ -732,8 +869,9 @@
   line-height: 1.35;
 }
 .library-grid:not([data-layout='grid']) .tile-actions {
-  top: 50%;
-  transform: translateY(-50%);
+  position: static;
+  grid-row: 1;
+  grid-column: 3;
 }
 .library-grid:not([data-layout='grid']) .tile-actions button {
   opacity: 1;
@@ -748,9 +886,12 @@
   min-height: 40px;
 }
 @media (pointer: coarse), (width < 48rem) {
+  .game-tile .tile-primary {
+    min-height: 44px;
+  }
   .library-grid:not([data-layout='grid']) .game-card {
     min-height: 44px;
-    padding-inline-end: 108px;
+    overflow-wrap: anywhere;
   }
   .library-grid[data-layout='grid'] .tile-actions {
     top: 2px;
@@ -764,6 +905,48 @@
   }
   .library-grid[data-layout='grid'] .tile-actions button:focus-visible {
     outline-offset: -8px;
+  }
+}
+@media (22.5rem <= width < 505px) {
+  .library-grid:not([data-layout='grid']) .game-tile {
+    column-gap: 2px;
+  }
+  .library-grid:not([data-layout='grid']) .game-card {
+    gap: 8px;
+    padding-inline: 2px;
+  }
+  .library-grid:not([data-layout='grid']) .game-symbol {
+    width: 35px;
+    height: 44px;
+  }
+  .library-grid:not([data-layout='grid']) .tile-actions {
+    gap: 0;
+  }
+  .library-grid:not([data-layout='grid']) .tile-primary {
+    max-width: 7.75rem;
+    padding-inline: 8px;
+  }
+}
+@media (width < 22.5rem) {
+  .library-grid:not([data-layout='grid']) .game-tile {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 4px;
+    padding-block-end: 8px;
+  }
+  .library-grid:not([data-layout='grid']) .game-card {
+    grid-column: 1 / -1;
+    padding-block-end: 4px;
+  }
+  .library-grid:not([data-layout='grid']) .tile-actions {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .library-grid:not([data-layout='grid']) .tile-primary {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: start;
+    margin-inline-start: min(60px, 10vw);
+    max-width: calc(100% - min(60px, 10vw));
   }
 }
 .library-grid[data-layout='compact'] .game-symbol {
@@ -1001,16 +1184,6 @@
     grid-column: 1/-1;
     justify-content: space-around;
     padding: 0;
-  }
-  .rail > .library-views {
-    display: none;
-  }
-  .content > .library-views {
-    display: flex;
-    margin-bottom: 12px;
-  }
-  .library-views button {
-    min-height: 44px;
   }
   .launcher-top .show-session-links {
     grid-column: 1/-1;

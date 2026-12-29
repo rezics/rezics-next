@@ -1,11 +1,11 @@
 # Installed tools
 
-Choose **Work** or **All** from the workspace switcher. Use **Add → Add tool** to select an application
+Choose **Work** or **All** from the workspace switcher. Use **Add to library → Add tool** to select an application
 already installed on this computer. Review its full path and name, then save the shortcut. **Open** starts
 it separately. If you have two installations with the same name, compare their paths before opening.
 
 Search the current workspace by name or path. The [command palette](command-palette.md) also finds tools
-in other workspaces. Both the list and grid show the same shortcuts. Use the tool’s **More options** menu
+in other workspaces. Both the list and grid show the same shortcuts. Use the tool’s options menu
 to pin it, change its [workspace membership](workspaces.md), check the last start attempt or locate the executable.
 **Remove shortcut** removes it from every workspace and leaves the installation intact.
 
@@ -23,7 +23,7 @@ File checks detect common substitutions. They cannot authenticate the publisher 
   location, Launcher clears it to show the updated shortcut.
 - For a failed start check the exit code when available and try opening the application directly.
   Launcher observes the initial process only. Closing it may leave a separate server running.
-  Quitting Launcher leaves the application alone. After restarting Launcher the last request remains visible,
+  Quitting Library leaves the application alone. After restarting Library the last request remains visible,
   but Launcher does not infer whether a process is still alive or whether a workflow server is ready.
 
 The host keeps a private device list in `creative-tools.json`. Each shortcut has a stable ID and a revision that
@@ -33,7 +33,7 @@ These shortcuts do not create game instances, sessions, playtime or Footprints.
 
 ## Compare ComfyUI workflows
 
-Choose **ComfyUI workflows** beside the Tools heading in Work or All. This works with an empty
+Choose **ComfyUI workflows** in the Work workspace. This works with an empty
 tool list and without ComfyUI installed. Choose up to twelve JSON exports or PNGs saved with workflow
 metadata. Select the folder that contains `checkpoints`, `loras` and the other model directories.
 All selected files share this comparison.

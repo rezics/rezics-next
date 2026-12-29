@@ -1,22 +1,23 @@
 import type { LibraryRef, LibraryWrite } from '@rezics/library-contract';
-import { Button } from '@rezics/ui/shadcn/button';
-import { Gamepad2, LibraryBig } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createLibraryDesktopApi, type ResourceBridge } from '../shared/resource-api';
-
-export type LibraryHome = { type: 'resources'; fromShelf?: true } | { type: 'shelf' };
 
 export function useLibraryHome(api: ResourceBridge, offline: boolean, accountId: string | undefined) {
   const principal = offline ? null : (accountId ?? null);
   const identity = JSON.stringify([offline, accountId]);
-  const [shortcutsVersion, refreshShortcuts] = useState(0);
+  const [version, refresh] = useState(0);
   const resources = useMemo(() => {
     const bound = createLibraryDesktopApi(api, offline ? null : (accountId ?? null));
     return {
       ...bound,
+      async apply(planId: string) {
+        const result = await bound.apply(planId);
+        if (result.some((item) => item.status === 'saved' || item.status === 'removed')) refresh((v) => v + 1);
+        return result;
+      },
       async save(write: LibraryWrite) {
         const result = await bound.save(write);
-        refreshShortcuts((version) => version + 1);
+        refresh((version) => version + 1);
         return result;
       },
     };
@@ -44,30 +45,9 @@ export function useLibraryHome(api: ResourceBridge, offline: boolean, accountId:
     principal,
     identity,
     resources,
-    shortcutsVersion,
+    version,
     selected: selection.ref,
     select,
     isCurrent: () => currentSession.current === resources,
   };
-}
-
-export function LibraryViews({ current, open }: { current: LibraryHome['type']; open: (view: LibraryHome) => void }) {
-  return (
-    <nav className="library-views" aria-label="Library views">
-      <Button
-        variant="ghost"
-        aria-current={current === 'resources' ? 'page' : undefined}
-        onClick={() => open({ type: 'resources' })}
-      >
-        <LibraryBig /> Resources
-      </Button>
-      <Button
-        variant="ghost"
-        aria-current={current === 'shelf' ? 'page' : undefined}
-        onClick={() => open({ type: 'shelf' })}
-      >
-        <Gamepad2 /> Games
-      </Button>
-    </nav>
-  );
 }

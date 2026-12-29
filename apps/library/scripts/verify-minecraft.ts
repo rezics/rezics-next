@@ -188,7 +188,6 @@ async function verify(output: string, sandbox: string) {
     await page.waitForFunction(() => !navigator.onLine);
     await click('Offline mode');
     await openGamesWorkspace(page);
-    await heading('Your local library is empty');
     await click('Minecraft collection, 0 games');
     step = 'create two Fabric instances';
     for (const name of [untouched, selected]) {
@@ -267,7 +266,10 @@ async function verify(output: string, sandbox: string) {
     await target(selected);
     await click('Undo');
     const review = page.getByRole('alertdialog');
-    await review.getByText(/fixture_api/).first().waitFor();
+    await review
+      .getByText(/fixture_api/)
+      .first()
+      .waitFor();
     await capture('review-manual-undo');
     await verifyFile('mods', files.jar, manual + '.disabled');
     await click('Enable file');

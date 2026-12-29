@@ -32,6 +32,37 @@ on identity change. Never treat an unavailable source as an empty one. The accou
 project access. Apply revision checks to concurrent edits and idempotent retries to writes.
 Retire deleted identities so stale clients cannot restore a project or acquire a binding.
 
+## One desktop shelf
+
+The Library destination owns the workspace, search, sort, layout, selected item and
+return position. Project each authorized window of definitions alongside local games
+and tool shortcuts into the same list. A collection of installations can restrict that
+list to its own members. A workspace rule selects kinds. A source filter selects whose
+items to show. Device availability determines which actions make sense. Opening a
+detail, reviewing a binding or inspecting an installation preserves the originating
+list. Launcher contributes actions and game detail inside Library. Neither execution
+nor portable definitions require a second home or a startup mode.
+
+Keep installation, shortcut and scoped resource keys distinct. A reviewed link may
+lead to a local copy. It never transfers its history, permissions or collection
+membership to a namesake. Describe each action with its real effect. A provider
+can offer play only when the exact installation can use its normal launch rules.
+An installation requiring setup opens that decision. Selecting a world leads to
+the corresponding save. Multiple targets or worktrees require an explicit choice
+unless an authorized selection already identifies one.
+
+Read device, personal and selected team windows independently. Keep a reachable
+continuation for each even when every entry on the page fails a workspace filter.
+Order those pages together with the current installation window. A new source page must
+be visible even when every entry sorts after thousands of local installations.
+For a multi-target item, show direct link hints from this device. A hint never establishes
+current availability or grants access to a repository or parent directory.
+Label counts and ordering by the records actually present. Never claim an exhaustive
+total from a partial window. Failure in one source leaves the others usable. Opening
+an external index is an explicit acquisition step. Searches there cannot populate
+the home shelf without a save. Discard scoped windows, selections and pending actions
+when their authority changes.
+
 ## Resource, target and binding
 
 A shared destination includes the scope, stable resource ID and optional target ID. A live

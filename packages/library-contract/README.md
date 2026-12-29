@@ -59,3 +59,9 @@ within a repository definition. A link or Roblox page carries an HTTPS destinati
 An installed game, tool, Minecraft environment or world uses a
 [separate device selection](src/bindings.ts). The [desktop adapter](src/desktop-api.ts)
 adds device choices, an optional account directory, native selection and opening.
+
+On the [desktop shelf](../../docs/architecture/library.md#one-desktop-shelf), use
+`api.shelf(query)` for one authorized source. Pass `{ scope, resourceId }` for a specific
+workspace member. A page returns up to 12 definitions and
+[device hints](../library-core/src/bindings/README.md#desktop-shelf) in `items`.
+Continue with `next` just as for `find`. Keep these hints on this device.

@@ -14,13 +14,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { marketplaceExamples } from '../../shared/marketplace';
 import { surfaceKey } from '../../renderer/surface-choice';
 import { libraryFor } from '../../renderer/stories/library';
-import { LauncherApp } from '../../renderer/main';
+import { LibraryApp } from '../../renderer/main';
 import { withDesktop } from '../../renderer/stories/desktop';
 import { modBrowserFixture } from './mod-browser.fixture';
 
 const meta = {
   title: 'Minecraft Java/Instance',
-  component: LauncherApp,
+  component: LibraryApp,
   args: { development: false },
   beforeEach: withDesktop('returning', () => ({
     listMinecraftVersions: async () => [{ id: '1.21.4', latest: true }, { id: '1.21.1' }],
@@ -41,7 +41,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof LauncherApp>;
+} satisfies Meta<typeof LibraryApp>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
