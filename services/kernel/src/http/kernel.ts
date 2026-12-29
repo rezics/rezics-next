@@ -766,6 +766,16 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),
   });
   declared.mount(app, {
+    video: {
+      pool: dependencies.pool,
+      clock,
+      tokens,
+      routeKey: dependencies.routeKey,
+      get access() {
+        return contentDependencies.access;
+      },
+      storage: dependencies.content?.videoStorage,
+    },
     content: contentDependencies,
     notice: {
       pool: dependencies.pool,

@@ -1,0 +1,200 @@
+import { DBOS } from '@dbos-inc/dbos-sdk';
+import type { Pool } from 'pg';
+import { authoritativeTimeValue, noEffect, runCommand } from '../../command/command.ts';
+import { newId, partitionOf } from '../../route/route.ts';
+import type { WorkContext } from '../../work/registry.ts';
+import { withWritableNoticeRoute } from '../notices.ts';
+import { getSubmission, query, read } from './database.ts';
+import { retireVideo, scheduleVideo } from './lifecycle.ts';
+import { DAY, type Submission } from './model.ts';
+import { VideoObjectConflict, VideoStorageError, videoPrefix, type VideoStorage } from './storage/index.ts';
+import { VideoVerificationError } from './verification/index.ts';
+import { inspectBatch, playlistBatch, type CommitBatch, type VerificationJob } from './verification-work.ts';
+import due from './due.sql';
+import claim from './claim.sql';
+import lease from './lease.sql';
+import reschedule from './reschedule.sql';
+import complete from './complete-job.sql';
+import failed from './failed.sql';
+import forgetParts from './forget-parts.sql';
+import forgetPlaylists from './forget-playlists.sql';
+import forgetReleases from './forget-releases.sql';
+import forgetEvidence from './retire-evidence.sql';
+import uncharge from './uncharge.sql';
+
+type Ref = { route: number; package_id: string };
+type Key = { id: string; route: number; lease: string };
+type Clock = () => Date;
+type Cleanup = { retiredAt: string; cursor?: string };
+type Job = { attempts: number } & (
+  | VerificationJob
+  | { phase: 'expire'; progress: object }
+  | { phase: 'purge' | 'sweep' | 'forget'; progress: Cleanup }
+);
+const hour = 3600_000;
+const writerLease = 10 * 60_000;
+const deadline = () => Date.now() + 10_000;
+
+/** Retire first. Repeat from the start after upload, playlist-writer and private byte-cache lifetimes. */
+async function purgeBatch(
+  storage: VideoStorage,
+  s: Submission,
+  phase: 'purge' | 'sweep',
+  progress: Cleanup,
+): Promise<CommitBatch> {
+  const prefix = videoPrefix(s.id);
+  const page = s.reserved_parts ? await storage.purge(prefix, progress.cursor, 64) : { deleted: 0, cursor: null };
+  const empty = phase === 'sweep' && !page.cursor && (await storage.list(prefix, null, 1)).objects.length === 0;
+  return async (db, at) => {
+    if (page.cursor) await scheduleVideo(db, s, phase, at, { ...progress, cursor: page.cursor });
+    else if (!s.reserved_parts || empty) await scheduleVideo(db, s, 'forget', at, { retiredAt: progress.retiredAt });
+    else {
+      const when = new Date(Math.max(Date.parse(at), Date.parse(progress.retiredAt) + hour)).toISOString();
+      await scheduleVideo(db, s, 'sweep', when, { retiredAt: progress.retiredAt });
+    }
+    return 'continue';
+  };
+}
+
+function forgetBatch(s: Submission, progress: Cleanup): CommitBatch {
+  return async (db, at) => {
+    const id = s.id;
+    const parts = await query(db)(forgetParts, { id });
+    const evidence = await query(db)(forgetEvidence, { id });
+    if (parts.rowCount === 256 || evidence.rowCount === 128) {
+      await scheduleVideo(db, s, 'forget', at, progress);
+      return 'continue';
+    }
+    await query(db)(forgetPlaylists, { id });
+    await query(db)(forgetReleases, { id });
+    await query(db)(uncharge, { id, route: s.route, bytes: s.reserved_bytes });
+    return 'done';
+  };
+}
+
+function onFailure(s: Submission, reason: string): CommitBatch {
+  return async (db, at) => {
+    await query(db)(failed, { id: s.id, route: s.route, at, reason: reason.slice(0, 512) });
+    await scheduleVideo(db, s, 'expire', new Date(Date.parse(at) + 7 * DAY).toISOString());
+    return 'continue';
+  };
+}
+
+async function prepare(pool: Pool, storage: VideoStorage, s: Submission, job: Job): Promise<CommitBatch> {
+  switch (job.phase) {
+    case 'expire':
+      return async (db, at) => {
+        if (s.expires_at && s.expires_at.getTime() > Date.parse(at))
+          await scheduleVideo(db, s, 'expire', s.expires_at.toISOString());
+        else if (s.state === 'failed' || s.state === 'uploading' || s.state === 'draft')
+          await retireVideo(db, s, 'cancelled', at);
+        else throw new Error('Unexpected video expiry state');
+        return 'continue';
+      };
+    case 'purge':
+    case 'sweep':
+      return purgeBatch(storage, s, job.phase, job.progress);
+    case 'forget':
+      return forgetBatch(s, job.progress);
+    case 'verify':
+      return inspectBatch(pool, storage, s, job.progress);
+    case 'playlists':
+      return playlistBatch(pool, storage, s, job.progress);
+  }
+}
+
+async function turn(pool: Pool, storage: VideoStorage, clock: Clock, ref: Ref) {
+  const key: Key = { id: ref.package_id, route: ref.route, lease: newId(ref.route) };
+  const selected = await withWritableNoticeRoute(
+    pool,
+    key.route,
+    async (db) => {
+      const s = await getSubmission(db, key.id, true);
+      const now = clock();
+      const job = (
+        await query<Job>(db)(claim, {
+          ...key,
+          at: now.toISOString(),
+          expires: new Date(now.getTime() + writerLease).toISOString(),
+        })
+      ).rows[0];
+      return job ? { s, job } : null;
+    },
+    deadline(),
+  );
+  if (!selected) return;
+  const { s, job } = selected;
+  const verifying = job.phase === 'verify' || job.phase === 'playlists';
+  if (
+    (verifying && s.state !== 'verifying') ||
+    (!verifying && job.phase !== 'expire' && s.state !== 'cancelled' && s.state !== 'erased')
+  )
+    throw new Error('Video job outside custody state');
+  let batch: CommitBatch;
+  try {
+    batch = await prepare(pool, storage, s, job);
+  } catch (error) {
+    if (verifying && (error instanceof VideoVerificationError || error instanceof VideoObjectConflict))
+      batch = onFailure(s, error.message);
+    else if (verifying && error instanceof VideoStorageError && job.attempts >= 9)
+      batch = onFailure(s, 'Storage repeatedly unavailable');
+    else {
+      // Never report successful erasure while the store is unavailable. A late lease cannot put itself back.
+      const delay = Math.min(hour, 30_000 * 2 ** Math.min(7, job.attempts));
+      const at = new Date(clock().getTime() + delay).toISOString();
+      await withWritableNoticeRoute(pool, key.route, (db) => query(db)(reschedule, { ...key, at }), deadline());
+      if (!(error instanceof VideoStorageError) && !(error instanceof VideoObjectConflict)) throw error;
+      return;
+    }
+  }
+  await runCommand(
+    pool,
+    { maintenance: true, partition: partitionOf(key.route), deadline: deadline(), clock },
+    async (db, { time }) => {
+      await getSubmission(db, key.id, true);
+      if (!(await query(db)(lease, key)).rowCount) return noEffect(null);
+      const result = await batch(db, authoritativeTimeValue(time));
+      if (result === 'done') await query(db)(complete, key);
+      return { value: null, events: [{ type: 'com.rezics.content.video.changed.v1', subject: s.id, data: {} }] };
+    },
+  );
+}
+
+/** One due page is also the recovery entry point for a lost worker. */
+export async function runVideoWorkPage(pool: Pool, storage: VideoStorage, clock: Clock): Promise<number> {
+  const jobs = await read(
+    pool,
+    deadline(),
+    async (db) => (await query<Ref>(db)(due, { at: clock().toISOString() })).rows,
+  );
+  let failure: unknown;
+  for (let i = 0; i < jobs.length; i += 2) {
+    const results = await Promise.allSettled(jobs.slice(i, i + 2).map((job) => turn(pool, storage, clock, job)));
+    for (const result of results) if (result.status === 'rejected') failure ??= result.reason;
+  }
+  if (failure) throw failure;
+  return jobs.length;
+}
+
+export async function registerVideoWork(context: WorkContext, storage: VideoStorage) {
+  const name = 'content.video.process';
+  const next = DBOS.registerStep(() => runVideoWorkPage(context.pool, storage, context.clock), {
+    name: name + '.page',
+  });
+  DBOS.registerWorkflow(
+    async (_scheduledAt: Date) => {
+      for (let iteration = 0; iteration < 32; iteration++) if (!(await next())) return;
+    },
+    { name },
+  );
+  await context.client.applySchedules([
+    {
+      scheduleName: name + '.every-minute',
+      workflowName: name,
+      schedule: '* * * * *',
+      queueName: 'maintenance',
+      cronTimezone: 'UTC',
+      automaticBackfill: false,
+    },
+  ]);
+}

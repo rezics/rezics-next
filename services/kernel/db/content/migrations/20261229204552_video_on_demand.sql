@@ -22,6 +22,7 @@ CREATE TABLE content.video_submission (
   reviewed_at timestamptz,
   reason text,
   appeal text,
+  appealed boolean NOT NULL DEFAULT false,
   failure text,
   plan jsonb,
   counts jsonb,
@@ -39,14 +40,15 @@ CREATE TABLE content.video_submission (
   CHECK (review <> 'approved' OR (state = 'ready' AND reviewed_at IS NOT NULL)),
   CHECK ((state IN ('draft','uploading')) = (expires_at IS NOT NULL))
 );
-CREATE INDEX video_submission_mine ON content.video_submission (owner_id, id DESC);
-CREATE INDEX video_submission_mine_work ON content.video_submission (owner_id, subject_id, id DESC);
+CREATE INDEX video_submission_mine ON content.video_submission (owner_id, id DESC) WHERE state<>'erased';
+CREATE INDEX video_submission_mine_work ON content.video_submission (owner_id, subject_id, id DESC) WHERE state<>'erased';
 CREATE INDEX video_submission_subject ON content.video_submission (subject_id, id DESC);
 CREATE INDEX video_submission_inflight ON content.video_submission (owner_id, id) WHERE state IN ('draft','uploading','verifying');
 CREATE INDEX video_submission_review ON content.video_submission (id DESC) WHERE state = 'ready' AND review IN ('pending','appealed');
 CREATE INDEX video_submission_review_work ON content.video_submission (subject_id, id DESC) WHERE state = 'ready' AND review IN ('pending','appealed');
 CREATE INDEX video_submission_managed ON content.video_submission (id DESC) WHERE state = 'ready';
 CREATE INDEX video_submission_managed_work ON content.video_submission (subject_id, id DESC) WHERE state = 'ready';
+CREATE INDEX video_submission_account_erasure ON content.video_submission (owner_id,id);
 CREATE INDEX video_submission_reviewer ON content.video_submission (reviewed_by, id);
 
 CREATE TABLE content.video_part (
@@ -106,9 +108,9 @@ CREATE TABLE content.video_publication (
   CHECK (ends_at IS NULL OR ends_at > starts_at)
 );
 CREATE INDEX video_publication_package ON content.video_publication (package_id,id DESC);
-CREATE INDEX video_publication_work ON content.video_publication (subject_id,context_id,realm_id,featured DESC,id DESC)
+CREATE INDEX video_publication_work ON content.video_publication (subject_id,context_id,COALESCE(realm_id,'00000000-0000-0000-0000-000000000000'::uuid),featured DESC,id DESC)
   WHERE withdrawn_at IS NULL;
-CREATE INDEX video_publication_cut ON content.video_publication (subject_id,context_id,realm_id,timeline_id,featured DESC,id DESC)
+CREATE INDEX video_publication_cut ON content.video_publication (subject_id,context_id,COALESCE(realm_id,'00000000-0000-0000-0000-000000000000'::uuid),timeline_id,featured DESC,id DESC)
   WHERE withdrawn_at IS NULL;
 CREATE INDEX video_publication_selection ON content.video_publication (subject_id,context_id,
   COALESCE(realm_id,'00000000-0000-0000-0000-000000000000'::uuid),audience,starts_at DESC)
@@ -125,6 +127,7 @@ CREATE TABLE content.video_decision (
   decided_at timestamptz NOT NULL,
   PRIMARY KEY (package_id, revision)
 );
+CREATE INDEX video_decision_review ON content.video_decision (package_id,revision) WHERE operation='review';
 CREATE INDEX video_decision_actor ON content.video_decision (actor_id,package_id,revision);
 CREATE INDEX video_decision_principal ON content.video_decision (principal_id,package_id,revision);
 

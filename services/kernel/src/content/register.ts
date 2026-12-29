@@ -240,6 +240,9 @@ export function createContentWorkModule(ambient: ContentWorkAmbient): WorkModule
       await registerPublicationFrequencyRetention(context);
       const { registerBenchmarkWork } = await import('./benchmarks/worker.ts');
       await registerBenchmarkWork(context, access);
+      const { registerVideoWork } = await import('./video/worker.ts');
+      const { createVideoStorage } = await import('./video/storage/index.ts');
+      await registerVideoWork(context, createVideoStorage(dependencies.config.storage, ambient.fetch));
       await registerPublicationFrequencyShadowWork(context, routeKey);
       const assessPublication = registerPublicationAssessmentWork(context, ambient.fetch, access, now);
       context.addEffects([

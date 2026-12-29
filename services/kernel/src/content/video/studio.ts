@@ -1,0 +1,218 @@
+import { limit, orderBy, sql, where } from 'reylo';
+import type {
+  VideoAction,
+  VideoCapabilities,
+  VideoQueue,
+  VideoRequest,
+  VideoResponse,
+  VideoSubmission,
+} from '@rezics/definitions/video';
+import type { AccountActor } from '../../request/access.ts';
+import { ProblemError } from '../../http/problem-error.ts';
+import { canReadVideoTarget, canVideo, type VideoAuthorityAction } from './authority.ts';
+import { epoch, getSubmission, query, read } from './database.ts';
+import { continuation, destination } from './locator.ts';
+import {
+  CONTRIBUTOR,
+  denied,
+  missing,
+  type Grants,
+  type Policy,
+  type Release,
+  type Submission,
+  type VideoDependencies,
+} from './model.ts';
+import { isOpen, releasesFor, releaseValue } from './publication.ts';
+import list from './list.sql';
+
+const permissions: VideoAuthorityAction[] = [
+  'video:upload',
+  'video:review',
+  'video:publish',
+  'video:moderate',
+  'video:master',
+];
+async function grantsFor(deps: VideoDependencies, actor: AccountActor, deadline: number): Promise<Grants> {
+  const grants = new Set<VideoAuthorityAction>();
+  for (const action of permissions) {
+    if (actor.scopes.includes(action) && (await canVideo(deps, actor, action, deadline))) grants.add(action);
+  }
+  return grants;
+}
+function queuesFor(grants: Grants): VideoQueue[] {
+  const queues: VideoQueue[] = [];
+  if (grants.has('video:upload')) queues.push('mine');
+  if (grants.has('video:review')) queues.push('review');
+  if (grants.has('video:publish') || grants.has('video:moderate')) queues.push('managed');
+  return queues;
+}
+export async function videoCapabilities(
+  deps: VideoDependencies,
+  actor: AccountActor,
+  deadline: number,
+): Promise<VideoCapabilities> {
+  const grants = await grantsFor(deps, actor, deadline);
+  const actions: VideoAction[] = [];
+  if (grants.has('video:upload')) actions.push(...CONTRIBUTOR);
+  if (grants.has('video:review')) actions.push('preview', 'review');
+  if (grants.has('video:publish')) actions.push('publish', 'withdraw');
+  if (grants.has('video:moderate')) actions.push('moderate');
+  if (grants.has('video:master')) actions.push('master');
+  return { accountId: actor.accountId, actions, queues: queuesFor(grants) };
+}
+
+type Entry = Submission & Policy;
+function available(s: Entry, actor: AccountActor, grants: Grants, open: boolean, now: number): VideoAction[] {
+  const actions: VideoAction[] = [];
+  const own = actor.accountId === s.owner_id;
+  const independent = !own && actor.requestedBy !== s.owner_id;
+  if (own && grants.has('video:upload')) {
+    const mayRetain = !s.draft.rights.retainMaster || grants.has('video:master');
+    if (s.expires_at && s.expires_at.getTime() > now) {
+      actions.push('edit');
+      if (mayRetain && s.state === 'draft') actions.push('start');
+      if (mayRetain && s.state === 'uploading') {
+        actions.push('upload');
+        if (s.subject_id && s.reserved_parts > 0 && s.confirmed_parts === s.reserved_parts) actions.push('seal');
+      }
+    }
+    if (!s.suspended && !open) actions.push('erase');
+    if (s.state !== 'ready' && s.state !== 'cancelled') actions.push('cancel');
+    if (s.state === 'ready' && s.review === 'rejected' && !s.appealed) actions.push('appeal');
+  }
+  if (s.state === 'ready') {
+    if (!s.suspended && !s.work_suspended) {
+      if (own && grants.has('video:master') && s.plan?.tracks.some((t) => t.kind === 'master')) actions.push('master');
+      if (grants.has('video:review')) {
+        actions.push('preview');
+        if (independent && (s.review === 'pending' || s.review === 'appealed')) actions.push('review');
+      }
+      if (
+        independent &&
+        grants.has('video:publish') &&
+        s.review === 'approved' &&
+        (!s.draft.rights.endsAt || Date.parse(s.draft.rights.endsAt) > now)
+      )
+        actions.push('publish');
+    }
+    if (grants.has('video:publish') && open) actions.push('withdraw');
+    if (grants.has('video:moderate')) actions.push('moderate');
+  }
+  return actions;
+}
+
+function present(s: Entry, actor: AccountActor, grants: Grants, records: Release[], now: number): VideoSubmission {
+  const relevant = records.filter((p) => p.package_id === s.id);
+  return {
+    ...s.draft,
+    id: s.id,
+    packageRevisionId: s.id,
+    timelineId: s.timeline_id,
+    state: s.state,
+    review: s.review,
+    revision: s.revision,
+    ...(s.plan ? { plan: s.plan } : {}),
+    ...(s.counts ? { counts: s.counts } : {}),
+    createdAt: s.created_at.toISOString(),
+    updatedAt: s.updated_at.toISOString(),
+    ...(s.expires_at ? { expiresAt: s.expires_at.toISOString() } : {}),
+    reservedParts: s.reserved_parts,
+    confirmedParts: s.confirmed_parts,
+    confirmedBytes: Number(s.confirmed_bytes),
+    verifiedParts: s.verified_parts,
+    ...(s.digest ? { digest: s.digest } : {}),
+    ...(s.failure ? { failure: s.failure } : {}),
+    ...(s.reason ? { reason: s.reason } : {}),
+    ...(s.appeal ? { appeal: s.appeal } : {}),
+    ...(s.reviewed_by ? { reviewedBy: s.reviewed_by } : {}),
+    ...(s.reviewed_at ? { reviewedAt: s.reviewed_at.toISOString() } : {}),
+    suspended: s.suspended,
+    workSuspended: s.work_suspended,
+    workRevision: s.work_revision,
+    actions: available(
+      s,
+      actor,
+      grants,
+      relevant.some((p) => isOpen(p, now)),
+      now,
+    ),
+    publications: relevant.map((p) => releaseValue(p, now)),
+  };
+}
+
+/** Private drafts never enter a staff queue. A hidden work may still be withdrawn by a custodian. */
+async function readable(deps: VideoDependencies, actor: AccountActor, s: Entry, grants: Grants, deadline: number) {
+  if (s.state === 'erased') return false;
+  if (s.owner_id === actor.accountId && grants.has('video:upload')) return true;
+  if (s.state !== 'ready' || !s.subject_id) return false;
+  if (grants.has('video:moderate')) return true;
+  if (!grants.has('video:review') && !grants.has('video:publish')) return false;
+  return canReadVideoTarget(deps, actor, { context: s.draft.context, subjectId: s.subject_id }, deadline);
+}
+
+export async function readVideoSubmission(deps: VideoDependencies, actor: AccountActor, id: string, deadline: number) {
+  const grants = await grantsFor(deps, actor, deadline);
+  if (!grants.size) missing();
+  const s = await read(deps.pool, deadline, (db) => getSubmission(db, id));
+  if (!(await readable(deps, actor, s, grants, deadline))) missing();
+  return read(deps.pool, deadline, async (db) => {
+    const releases = await releasesFor(db, [s.id]);
+    const latest = await getSubmission(db, s.id);
+    if (latest.revision !== s.revision || latest.owner_id !== s.owner_id) missing();
+    return present(latest, actor, grants, releases, deps.clock().getTime());
+  });
+}
+
+function listPage(actor: AccountActor, input: VideoRequest['list']) {
+  const filter =
+    input.queue === 'mine'
+      ? sql`${list.$owner_id}=${actor.accountId}::uuid`
+      : input.queue === 'review'
+        ? sql`${list.$state}='ready' AND ${list.$review} IN ('pending','appealed')`
+        : sql`${list.$state}='ready'`;
+  const selected = input.subjectId
+    ? where`${filter} AND ${list.$subject_id}=${input.subjectId}::uuid`
+    : where`${filter}`;
+  return list.extend(selected, orderBy`${list.$id} DESC`, limit(13));
+}
+
+export async function listVideos(
+  deps: VideoDependencies,
+  actor: AccountActor,
+  input: VideoRequest['list'],
+  deadline: number,
+): Promise<VideoResponse['list']> {
+  const grants = await grantsFor(deps, actor, deadline);
+  if (!queuesFor(grants).includes(input.queue)) denied();
+  const scope = 'queue/' + input.queue + '/' + (input.subjectId ?? '');
+  const boundary = input.cursor
+    ? destination<{ before: string; epoch: number }>(deps, actor, scope, input.cursor)
+    : undefined;
+  const page = await read(deps.pool, deadline, async (db) => {
+    const generation = await epoch(db, actor.accountId);
+    if (boundary && boundary.epoch !== generation) throw new ProblemError('stale_cursor');
+    const entries = (
+      await query<Entry>(db)(listPage(actor, input), {
+        before_id: boundary?.before ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
+      })
+    ).rows;
+    return { generation, entries };
+  });
+  const scanned = page.entries.slice(0, 12);
+  const disclosed: Entry[] = [];
+  for (const entry of scanned) if (await readable(deps, actor, entry, grants, deadline)) disclosed.push(entry);
+  const records = await read(deps.pool, deadline, (db) =>
+    releasesFor(
+      db,
+      disclosed.map((s) => s.id),
+    ),
+  );
+  const now = deps.clock().getTime();
+  return {
+    items: disclosed.map((s) => present(s, actor, grants, records, now)),
+    nextCursor:
+      page.entries.length > 12
+        ? continuation(deps, actor, scope, { before: scanned.at(-1)!.id, epoch: page.generation })
+        : null,
+  };
+}

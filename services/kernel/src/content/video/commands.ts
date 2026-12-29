@@ -1,0 +1,317 @@
+import { createHash } from 'node:crypto';
+import type { VideoDraft, VideoOperationRequest, VideoRequest, VideoTrackCount } from '@rezics/definitions/video';
+import {
+  authoritativeTimeValue,
+  noEffect,
+  principalCommandIdentity,
+  runCommand,
+  type AuthoritativeTime,
+  type CommandTransaction,
+} from '../../command/command.ts';
+import { requestDigest } from '../../command/request.ts';
+import { jsonObjectParameter, jsonArrayParameter } from '../../database/json.ts';
+import type { AccountActor } from '../../request/access.ts';
+import { newId, partitionOf } from '../../route/route.ts';
+import { lockKnowledgeRevisionAccounts, shareAccount } from '../access-port.ts';
+import { lockErasureFence } from '../erasure-fence.ts';
+import {
+  canReadVideoScope,
+  canReadVideoTarget,
+  requireVideo,
+  videoAuthorization,
+  type VideoAuthorityAction,
+} from './authority.ts';
+import { getSubmission, query, read } from './database.ts';
+import { retireVideo, scheduleVideo } from './lifecycle.ts';
+import {
+  DAY,
+  MEDIA,
+  conflict,
+  denied,
+  invalid,
+  missing,
+  route,
+  stale,
+  unavailable,
+  type RequestContext,
+  type Submission,
+  type VideoDependencies,
+} from './model.ts';
+import { isOpen, moderateVideo, publishVideo, releasesFor, withdrawVideo } from './publication.ts';
+import { assertOwner, checkDraft, checkPlan, checkRights, requireTransfer, text } from './rules.ts';
+import { confirmVideo, reserveVideo, verifyCompletion } from './transfer.ts';
+import insert from './insert.sql';
+import inflight from './inflight.sql';
+import edit from './edit.sql';
+import start from './start.sql';
+import timeline from './timeline.sql';
+import tails from './tails.sql';
+import seal from './seal.sql';
+import decision from './decision.sql';
+import approveCut from './approve-cut.sql';
+import review from './review.sql';
+import appeal from './appeal.sql';
+
+const actions = {
+  create: 'video:upload',
+  edit: 'video:upload',
+  start: 'video:upload',
+  reserve: 'video:upload',
+  confirm: 'video:upload',
+  seal: 'video:upload',
+  cancel: 'video:upload',
+  erase: 'video:upload',
+  appeal: 'video:upload',
+  review: 'video:review',
+  publish: 'video:publish',
+  withdraw: 'video:publish',
+  moderate: 'video:moderate',
+} as const satisfies Record<string, VideoAuthorityAction>;
+type Op = keyof typeof actions;
+export type VideoCommand = { [K in Op]: { op: K; input: VideoOperationRequest[K] } }[Op];
+type Changed = { id: string; revision: number };
+type Existing = Exclude<VideoCommand, { op: 'create' }>;
+
+async function cutId(db: CommandTransaction, draft: VideoDraft, home: number, prior?: Submission) {
+  const requested = draft.timelineId;
+  if (prior && prior.subject_id === (draft.subjectId ?? null) && (!requested || requested === prior.timeline_id))
+    return prior.timeline_id;
+  if (!requested) return newId(home);
+  const row = (await query<{ subject_id: string }>(db)(timeline, { timeline: requested })).rows[0];
+  if (!row || !draft.subjectId || row.subject_id !== draft.subjectId) missing();
+  return requested;
+}
+
+async function createVideo(db: CommandTransaction, actor: AccountActor, draft: VideoDraft, at: string) {
+  checkDraft(draft);
+  const owner = actor.accountId;
+  if (await lockErasureFence(db, owner)) denied();
+  if ((await query(db)(inflight, { owner })).rows.length >= 8) conflict('Finish or cancel a pending video first');
+  const home = route(owner),
+    id = newId(home);
+  const expires = new Date(Date.parse(at) + 7 * DAY).toISOString();
+  await query(db)(insert, {
+    id,
+    route: home,
+    owner,
+    draft: jsonObjectParameter(draft),
+    subject: draft.subjectId ?? null,
+    timeline: await cutId(db, draft, home),
+    at,
+    expires,
+  });
+  await scheduleVideo(db, { id, route: home }, 'expire', expires);
+  return { id, revision: 1 };
+}
+
+async function sealSubmission(db: CommandTransaction, s: Submission, counts: VideoTrackCount[], at: string) {
+  if (!s.plan || !s.subject_id) conflict('Choose the video work before sealing');
+  if (s.reserved_parts !== s.confirmed_parts || s.reserved_bytes !== s.confirmed_bytes)
+    conflict('Unconfirmed video slots remain');
+  const state = checkPlan(s.plan, s.draft.rights, counts);
+  const expected = new Map(counts.map((t) => [t.trackId, t.count]));
+  const total = s.plan.tracks.reduce((n, t) => n + expected.get(t.id)! + (MEDIA.has(t.kind) ? 1 : 0), 0);
+  if (total !== s.confirmed_parts) conflict('Incomplete video inventory');
+  // A unique key and the lower bound at reservation make these last-index probes sufficient to prove continuity.
+  const ends = (
+    await query<{ track_id: number; part_index: number | null }>(db)(tails, { id: s.id, tracks: [...expected.keys()] })
+  ).rows;
+  if (ends.length !== counts.length || ends.some((row) => row.part_index !== expected.get(row.track_id)))
+    conflict('Missing video tail');
+  const hash = createHash('sha256')
+    .update(JSON.stringify([s.id, s.subject_id, s.timeline_id, s.draft, s.plan, counts]))
+    .digest('hex');
+  await query(db)(seal, { id: s.id, route: s.route, at, counts: jsonArrayParameter(counts) });
+  await scheduleVideo(db, s, 'verify', at, { state, hash, index: -1, track: 0 });
+}
+
+async function reviewVideo(
+  db: CommandTransaction,
+  actor: AccountActor,
+  s: Submission,
+  input: VideoRequest['review'],
+  at: string,
+) {
+  if (
+    s.state !== 'ready' ||
+    s.digest !== input.digest ||
+    s.suspended ||
+    !s.subject_id ||
+    !s.plan ||
+    (s.review !== 'pending' && s.review !== 'appealed')
+  )
+    conflict();
+  if (input.decision === 'approved') {
+    // An explicit review attests to editorial equivalence. Matching duration alone never selects a timeline.
+    await query(db)(approveCut, {
+      timeline: s.timeline_id,
+      subject: s.subject_id,
+      duration: s.plan.durationMs,
+      id: s.id,
+    });
+    const cut = (await query<{ subject_id: string; duration_ms: number }>(db)(timeline, { timeline: s.timeline_id }))
+      .rows[0];
+    if (!cut || cut.subject_id !== s.subject_id || cut.duration_ms !== s.plan.durationMs)
+      conflict('A different edit needs a new timeline');
+  }
+  await query(db)(review, {
+    id: s.id,
+    route: s.route,
+    decision: input.decision,
+    reviewer: actor.accountId,
+    at,
+    reason: text(input.reason, 2000),
+  });
+}
+
+async function change(db: CommandTransaction, actor: AccountActor, s: Submission, cmd: Existing, at: string) {
+  const now = Date.parse(at);
+  const { op, input } = cmd;
+  if (actions[op] === 'video:upload') assertOwner(s, actor.accountId);
+  if (s.state === 'erased') missing();
+  if ('revision' in input && input.revision !== s.revision) stale();
+  if (op === 'reserve' || op === 'confirm' || op === 'seal') requireTransfer(s, now);
+  if ((op === 'publish' || op === 'review') && (s.owner_id === actor.accountId || s.owner_id === actor.requestedBy))
+    denied();
+  if (op === 'confirm') return confirmVideo(db, s, input);
+  if (op === 'reserve') return reserveVideo(db, s, input.parts);
+  const key = { id: s.id, route: s.route, at };
+  let result: object = {};
+  switch (op) {
+    case 'edit': {
+      if (!s.expires_at || s.expires_at.getTime() <= now) conflict();
+      checkDraft(input.draft);
+      if (s.plan) checkRights(s.plan, input.draft.rights);
+      const timelineId = await cutId(db, input.draft, s.route, s);
+      await query(db)(edit, {
+        ...key,
+        draft: jsonObjectParameter(input.draft),
+        timeline: timelineId,
+        subject: input.draft.subjectId ?? null,
+      });
+      break;
+    }
+    case 'start': {
+      if (s.state !== 'draft' || !s.expires_at || s.expires_at.getTime() <= now) conflict();
+      checkPlan(input.plan, s.draft.rights);
+      const expires = new Date(now + DAY).toISOString();
+      await query(db)(start, { ...key, plan: jsonObjectParameter(input.plan), expires });
+      await scheduleVideo(db, s, 'expire', expires);
+      break;
+    }
+    case 'seal':
+      await sealSubmission(db, s, input.counts, at);
+      break;
+    case 'cancel':
+      if (s.state === 'ready' || s.state === 'cancelled') conflict();
+      await retireVideo(db, s, 'cancelled', at);
+      break;
+    case 'erase':
+      if (s.suspended || (await releasesFor(db, [s.id])).some((p) => isOpen(p, now)))
+        conflict('A protected release still uses this package');
+      await retireVideo(db, s, 'erased', at);
+      break;
+    case 'appeal':
+      if (s.state !== 'ready' || s.review !== 'rejected' || s.appealed) conflict();
+      await query(db)(appeal, { ...key, reason: text(input.reason, 2000) });
+      break;
+    case 'review':
+      await reviewVideo(db, actor, s, input, at);
+      break;
+    case 'publish':
+      result = await publishVideo(db, s, input, at);
+      break;
+    case 'withdraw':
+      await withdrawVideo(db, s, input, at);
+      break;
+    case 'moderate':
+      await moderateVideo(db, s, input, at);
+      break;
+  }
+  if (op === 'review' || op === 'appeal' || op === 'publish' || op === 'withdraw' || op === 'moderate') {
+    await query(db)(decision, {
+      id: s.id,
+      revision: s.revision + 1,
+      actor: actor.accountId,
+      principal: actor.requestedBy,
+      operation: op,
+      details: jsonObjectParameter({ ...input, ...result }),
+      at,
+    });
+  }
+  return true;
+}
+
+async function validateSelection(
+  deps: VideoDependencies,
+  actor: AccountActor,
+  cmd: VideoCommand,
+  prior: Submission | undefined,
+  deadline: number,
+  time: AuthoritativeTime,
+) {
+  if (cmd.op === 'cancel' || cmd.op === 'erase' || cmd.op === 'withdraw' || cmd.op === 'moderate') return true;
+  const draft = cmd.op === 'create' ? cmd.input : cmd.op === 'edit' ? cmd.input.draft : prior?.draft;
+  if (!draft || !draft.rights) return false;
+  if (draft.rights.retainMaster && actions[cmd.op] === 'video:upload')
+    await requireVideo(deps, actor, 'video:master', deadline, time);
+  if (cmd.op === 'publish') {
+    if (!draft.subjectId) return false;
+    return canReadVideoTarget(deps, actor, { ...cmd.input, subjectId: draft.subjectId }, deadline, time);
+  }
+  return draft.subjectId
+    ? canReadVideoTarget(deps, actor, { context: draft.context, subjectId: draft.subjectId }, deadline, time)
+    : canReadVideoScope(deps, actor, { context: draft.context }, deadline, time);
+}
+
+/** Receipts store only the non-disclosing key. Retries re-read the current result under today's grants. */
+export async function changeVideo(
+  deps: VideoDependencies,
+  actor: AccountActor,
+  cmd: VideoCommand,
+  ctx: RequestContext,
+): Promise<Changed> {
+  const id = cmd.op === 'create' ? undefined : cmd.op === 'confirm' ? cmd.input.packageRevisionId : cmd.input.id;
+  if (cmd.op === 'confirm') await verifyCompletion(deps, actor, cmd.input, ctx.deadline);
+  if ((cmd.op === 'start' || cmd.op === 'reserve') && !deps.storage) unavailable();
+  const partition = partitionOf(route(id ?? actor.accountId));
+  const kind = 'content.video.' + cmd.op;
+  const action = actions[cmd.op];
+  let snapshot: Submission | undefined;
+  const authorization = videoAuthorization(deps, actor, action, partition, ctx.deadline, async (time) => {
+    if (id) {
+      snapshot = await read(deps.pool, ctx.deadline, (db) => getSubmission(db, id));
+      if (actions[cmd.op] === 'video:upload') assertOwner(snapshot, actor.accountId);
+    }
+    return validateSelection(deps, actor, cmd, snapshot, ctx.deadline, time);
+  });
+  const outcome = await runCommand<Changed>(
+    deps.pool,
+    {
+      ...principalCommandIdentity(actor),
+      partition,
+      deadline: ctx.deadline,
+      clock: deps.clock,
+      authorization,
+      receipt: { kind, key: ctx.idempotencyKey ?? invalid(), digest: requestDigest(kind, actor, cmd.input) },
+    },
+    async (db, { time }) => {
+      const at = authoritativeTimeValue(time);
+      const owner = snapshot?.owner_id ?? actor.accountId;
+      if ((await lockKnowledgeRevisionAccounts(db, actor.accountId, owner, route(owner))) !== 'active') missing();
+      if (actor.requestedBy && actor.requestedBy !== actor.accountId) await shareAccount(db, actor.requestedBy);
+      let value: Changed;
+      if (cmd.op === 'create') value = await createVideo(db, actor, cmd.input, at);
+      else {
+        const current = await getSubmission(db, id!, true);
+        if (!snapshot || snapshot.revision !== current.revision || snapshot.owner_id !== current.owner_id) stale();
+        const changed = await change(db, actor, current, cmd, at);
+        const revision = current.revision + (cmd.op === 'reserve' || cmd.op === 'confirm' ? 0 : 1);
+        value = { id: current.id, revision };
+        if (!changed) return noEffect(value);
+      }
+      return { value, events: [{ type: 'com.rezics.content.video.changed.v1', subject: value.id, data: {} }] };
+    },
+  );
+  return outcome.value;
+}
