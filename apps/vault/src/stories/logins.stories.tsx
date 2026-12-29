@@ -440,6 +440,28 @@ export const SameNameVaults: Story = {
   render: () => <Website scenario="identicalAccounts" />,
 };
 
+export const IdenticalLogins: Story = {
+  name: 'Open identical logins in same-name vaults',
+  args: { page: 'logins', scenario: 'identicalAccounts' },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const search = await canvas.findByRole('searchbox', { name: 'Search logins' });
+    await userEvent.type(search, 'mina 000001f6');
+    const choice = await canvas.findByRole('button', { name: /Studio mail.*00000262.*000001f6/ });
+    await userEvent.click(choice);
+    const detail = await canvas.findByRole('article');
+    await userEvent.click(await within(detail).findByRole('button', { name: 'Edit' }));
+    const editor = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await expect(editor).toHaveTextContent('00000262');
+    await expect(editor).toHaveTextContent('000001f6');
+    await userEvent.keyboard('{Escape}');
+    await expect(detail).toHaveTextContent('00000262');
+    await expect(detail).toHaveTextContent('000001f6');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back to logins' }));
+    await expect(search).toHaveValue('mina 000001f6');
+    await expect(choice).toHaveFocus();
+  },
+};
+
 export const UpdatedLogin: Story = {
   name: 'Return to the updated login in two identically named vaults',
   render: SameNameVaults.render!,
