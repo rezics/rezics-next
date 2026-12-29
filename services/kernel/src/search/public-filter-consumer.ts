@@ -1102,6 +1102,13 @@ function decodeWork(encoded: string): ConsumerWork {
     throw new ConsumerFailure('observation_lost');
   }
 }
+function bootstrapRepair(
+  partition: number,
+  consumer: PublicFilterConsumer,
+  bootstrap: string,
+): PublicFilterConsumerJob {
+  return { consumer, job: `${partition}:bootstrap:${encodeURIComponent(bootstrap)}` };
+}
 function retainedBootstrap(bootstrap: PublicSourceBootstrap): Omit<PublicSourceBootstrap, 'definition'> {
   return {
     id: bootstrap.id,
@@ -3562,10 +3569,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
   ): Promise<PublicFilterConsumerCapture & { bookFacet?: BookFacetProperty; retiredLiteral?: true }> {
     if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
     const consumer = work.bootstrap.consumer;
-    const job: PublicFilterConsumerJob = {
-      consumer,
-      job: `${work.registration.partition}:bootstrap:${encodeURIComponent(work.bootstrap.id)}`,
-    };
+    const job = bootstrapRepair(work.registration.partition, consumer, work.bootstrap.id);
     if (work.scoredLiteral) {
       if (
         publication ||
@@ -4519,8 +4523,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       // requests. Closing a request-local Suggest factory must not retire the
       // next repair's PIT. Only resumeUnpublishedPreparation can hand it back.
       owned.delete(q.snapshot.observation);
-      if (!page && q.snapshot.kind === 'pit')
-        return { status: 'preparing', repair: { consumer, job: q.snapshot.observation }, cost: m.cost };
+      if (!page && q.snapshot.kind === 'pit') return { status: 'preparing', repair: job, cost: m.cost };
       return (
         (await resumeUnpublishedPreparation(work.registration, q.snapshot.kind, m, context)) ??
         m.unavailable('observation_lost')
@@ -4686,20 +4689,14 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       !isDeepStrictEqual(work.registration, registration)
     )
       return m.unavailable('observation_lost');
-    // Keep the same wake-up key from the first pending delivery through
-    // adoption. A facet can be retried by many readers while the scan runs.
-    const repaired = {
-      consumer: q.consumer,
-      job:
-        work.facetPopulation === undefined
-          ? q.snapshot.observation
-          : `${registration.partition}:bootstrap:${encodeURIComponent(work.bootstrap.id)}`,
-    };
+    // The worker still holds the bootstrap lease. Scheduling the adopted
+    // observation separately would let a second worker claim the same repair.
+    const pending = bootstrapRepair(registration.partition, q.consumer, saved.bootstrap);
     // A sealed result has no population job to run on behalf of a waiting visitor.
     const waiting = () =>
       work.scoredLiteral
         ? m.unavailable('source_pending')
-        : { status: 'preparing' as const, repair: repaired, cost: m.cost };
+        : { status: 'preparing' as const, repair: pending, cost: m.cost };
     if (q.snapshot.kind !== snapshot) return waiting();
     const retire = async () => {
       const retired = await closeExact(q, context, false, undefined, m);
@@ -4805,7 +4802,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         };
       }
     }
-    return { status: 'captured', queried: q, repair: repaired, cost: m.cost };
+    const repair = work.facetPopulation === undefined ? { consumer: q.consumer, job: q.snapshot.observation } : pending;
+    return { status: 'captured', queried: q, repair, cost: m.cost };
   }
 
   async function capturePlan(
@@ -5141,10 +5139,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         )
           return {
             status: 'preparing',
-            repair: {
-              consumer: registered.consumer,
-              job: `${registration.partition}:bootstrap:${encodeURIComponent(retained.bootstrap.id)}`,
-            },
+            repair: bootstrapRepair(registration.partition, registered.consumer, retained.bootstrap.id),
             cost: m.cost,
           };
         if (
@@ -5251,10 +5246,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           )
             return {
               status: 'preparing',
-              repair: {
-                consumer: retained.bootstrap.consumer,
-                job: `${registration.partition}:bootstrap:${encodeURIComponent(retained.bootstrap.id)}`,
-              },
+              repair: bootstrapRepair(registration.partition, retained.bootstrap.consumer, retained.bootstrap.id),
               cost: m.cost,
             };
           // A fresh Subject request can leave its original PIT and a partial
@@ -5389,10 +5381,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (mixedPage) mixedPage.captureWitness = { stage: 'population-repair' };
         return {
           status: 'preparing',
-          repair: {
-            consumer: registered.consumer,
-            job: `${registration.partition}:bootstrap:${encodeURIComponent(begun.bootstrapId)}`,
-          },
+          repair: bootstrapRepair(registration.partition, registered.consumer, begun.bootstrapId),
           cost: m.cost,
         };
       }
@@ -5440,10 +5429,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         m.enrollmentAdvanced = begun.status === 'preparing' && begun.enrollmentAdvanced;
         return {
           status: 'preparing',
-          repair: {
-            consumer: work.bootstrap.consumer,
-            job: `${registration.partition}:bootstrap:${encodeURIComponent(work.bootstrap.id)}`,
-          },
+          repair: bootstrapRepair(registration.partition, work.bootstrap.consumer, work.bootstrap.id),
           cost: m.cost,
         };
       }
