@@ -7030,11 +7030,25 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             }
           }
           const hasRepairs = intent.repairs.length > 0 || intent.account !== undefined || intent.subject !== undefined;
+          // Only the original maintenance execution can couple an unparented Suggest intent.
+          // Its closing custody and physical checks still precede the write.
+          const quietSuggestion =
+            suggestion &&
+            nativeRepair &&
+            m.maintenance &&
+            config.discoveryPreparation === undefined &&
+            retained.execution.ownRows.length === 0 &&
+            isDeepStrictEqual(retained.execution.start, retained.covered) &&
+            !work.materializing &&
+            !work.repair &&
+            !work.dispatch &&
+            !work.projectionSource &&
+            !work.records.length;
           // Coupling charges one extra key. Leave the ordinary reserve for final custody and release.
-          const coupleTypePage =
-            typeFacet && m.inputLimit - m.cost.inputKeys > PUBLIC_FILTER_PREPARATION_INPUT_RESERVE;
+          const couplePage =
+            (typeFacet || quietSuggestion) && m.inputLimit - m.cost.inputKeys > PUBLIC_FILTER_PREPARATION_INPUT_RESERVE;
           if (
-            (subjectPublication || mixedPreparation || coupleTypePage) &&
+            (subjectPublication || mixedPreparation || couplePage) &&
             !intent.complete &&
             !hasRepairs &&
             !work.repairPage
