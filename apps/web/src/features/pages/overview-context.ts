@@ -9,6 +9,7 @@ import type { QualifiedNote } from '../../subject/qualified-relations';
 import type { Reader } from '../../subject/reader';
 import type { SubjectSummary } from '../../media/summary';
 import type { CreditAssertion } from '../catalogue/credit-inspection/model';
+import type { LiteraryWindow } from '../catalogue/literary-reader/model';
 import type { MemberPageTarget } from './member-list-query';
 import type { AccountProfile } from './account-profile-reading';
 import type { ValueLabels } from './values';
@@ -128,6 +129,13 @@ export type Item = {
 export const OverviewContext = createContext<OverviewValue | null>(null);
 
 export const WorkPublicationContext = createContext<WorkPublicationReading>(undefined);
+
+type SeriesMembership = Pick<LiteraryWindow, 'rows' | 'state' | 'withheld'> & {
+  key: string;
+  native: Pick<LiteraryWindow['native'], 'node' | 'count'>;
+};
+
+export const SeriesMembershipContext = createContext<SeriesMembership | undefined>(undefined);
 
 /** A refreshed or standalone reader still owns its complete projection. */
 export function useWorkPublicationStatements(subject: Subject | null | undefined) {

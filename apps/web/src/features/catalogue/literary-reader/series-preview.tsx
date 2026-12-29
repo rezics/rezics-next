@@ -11,7 +11,7 @@ import { OverviewHeading, OverviewSectionCount, sectionClass } from '../../pages
 import { WorkShelf, workDescription } from '../../pages/work-shelf';
 import type { SubjectPageData } from '../../pages/page-model';
 import { pageText, type PageLink } from '../../pages/shared';
-import { SeriesMembershipContext } from '../../pages/series-membership';
+import { SeriesMembershipContext } from '../../pages/overview-context';
 import { subjectPageRealm } from '../../pages/subject-page-summary';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { subjectBody } from '../../pages/subject-read';

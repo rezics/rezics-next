@@ -28,14 +28,10 @@ import type { Item, RowValue } from './overview-context';
 import { QualifiedCredit } from './qualified-credit';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { m } from '../../paraglide/messages.js';
-import type { LinkProps } from './shared';
+import { PlainLink, type LinkProps } from './shared';
 import { CatalogueSecondary } from './catalogue-list-context/secondary';
 import { catalogueText, type CatalogueRowContext } from './catalogue-list-context/model';
 import { WorkShelf, workDescription } from './work-shelf';
-
-export function ExactEditionLink(props: LinkProps) {
-  return <a {...props} />;
-}
 
 export function isExactEdition(item: Item, work?: string | null): boolean {
   if (item.summary?.type === gameReleaseType) {
@@ -154,7 +150,7 @@ export function ItemCard({
   const exactEdition = openExactEdition && isExactEdition(item, value.subject);
   const software = exactEdition && item.summary?.type === gameReleaseType;
   const fit = software && item.release ? [...item.release.platforms, ...item.release.languages] : [];
-  const TitleLink = link ?? (exactEdition ? ExactEditionLink : value.link);
+  const TitleLink = link ?? (exactEdition ? PlainLink : value.link);
   const description = discovery ? workDescription(item.summary?.description, title) : null;
   const renderCard = (preview: boolean) =>
     credit ? (

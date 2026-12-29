@@ -1,11 +1,10 @@
-import { createContext, useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { defaultReader, type Reader } from '../../subject/reader';
-import { literaryWindow, type LiteraryWindow } from '../catalogue/literary-reader/model';
+import { literaryWindow } from '../catalogue/literary-reader/model';
+import { SeriesMembershipContext } from './overview-context';
 import type { SubjectPageData } from './page-model';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
 import { profileRelationWindows } from './profile-relation-windows';
-
-export const SeriesMembershipContext = createContext<(LiteraryWindow & { key: string }) | undefined>(undefined);
 
 /** The overview count and its preview must agree on the current, admitted inverse membership window. */
 export function SeriesMembershipProvider({
