@@ -1,8 +1,8 @@
 import { QueryClientContext, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useContext, useId, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { economyHref } from '../economy/address';
-import { formatEconomyAmount } from '../economy/amount';
+import { economyHref } from './address';
+import { LibraryOfferList } from './library-offer-list';
 import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { m } from '../paraglide/messages.js';
@@ -56,7 +56,8 @@ function Offers({
   const admission = useQuery({
     queryKey: ['asset-library-discovery', subject, locale, visit],
     queryFn: async ({ signal }) => {
-      const { readEconomyMenu } = await import('../economy/server');
+      const { readEconomyMenu } = await import('./server');
+      signal.throwIfAborted();
       const entries = await readEconomyMenu({ data: { subject, locale, shopOnly: true }, signal });
       return entries?.some((entry) => entry.kind === 'wallet') ?? false;
     },
@@ -69,7 +70,8 @@ function Offers({
     queryKey: ['asset-library-offers', subject, locale, visit, subjects],
     enabled: active && expanded,
     queryFn: async ({ signal }) => {
-      const { accessAssetShop } = await import('../economy/server');
+      const { accessAssetShop } = await import('./server');
+      signal.throwIfAborted();
       const result = await accessAssetShop({
         data: { subject, locale, request: { kind: 'page', seller: false } },
         headers: { 'X-CSRF-Token': csrf },
@@ -77,7 +79,12 @@ function Offers({
       });
       if (result.kind !== 'page') throw new Error('Unavailable shop');
       const now = new Date().toISOString();
-      return { asset: result.page.assetId, rows: libraryOffers(result.page.offers, subjects, now), now };
+      return {
+        assetId: result.page.assetId,
+        scale: result.page.scale,
+        rows: libraryOffers(result.page.offers, subjects, now),
+        now,
+      };
     },
     retry: false,
     gcTime: 0,
@@ -124,38 +131,7 @@ function Offers({
               {!offerPage.rows.length ? (
                 <p role="status">{m.library_asset_no_offers()}</p>
               ) : (
-                <ul className="divide-y">
-                  {offerPage.rows.map((row) => (
-                    <li key={row.id} className="flex flex-wrap items-baseline gap-x-4 gap-y-2 py-3">
-                      <a
-                        className="font-medium wrap-anywhere text-primary hover:underline"
-                        href={
-                          economyHref(locale, { kind: 'wallet', search: { shopSubject: row.subject } }) + '#wallet-shop'
-                        }
-                      >
-                        <bdi>{row.title}</bdi> · <bdi>{row.version}</bdi>
-                      </a>
-                      <bdi>{row.license}</bdi>
-                      {row.owned ? (
-                        <span>{m.economy_shop_owned()}</span>
-                      ) : (
-                        <span className="ms-auto tabular-nums">
-                          {row.reduced && (
-                            <>
-                              <s>{formatEconomyAmount(locale, row.price)}</s>{' '}
-                            </>
-                          )}
-                          <strong>
-                            {formatEconomyAmount(locale, row.reduced ?? row.price)} {offerPage.asset}
-                          </strong>
-                          {row.end && (
-                            <> · {m.library_asset_sale_until({ end: new Date(row.end).toLocaleString(locale) })}</>
-                          )}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                <LibraryOfferList locale={locale} page={offerPage} />
               )}
             </>
           ) : (

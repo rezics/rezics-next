@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test';
 import { libraryOffers, priceDrops, wishRows, type ShopPage } from '@rezics/client';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { LibraryOfferList } from '../src/economy/library-offer-list';
 import { assetShelfHref, visibleAssetSubjects } from '../src/library/asset-shelf-links';
 
 const startsAt = '2026-01-01T00:00:00.000Z';
@@ -54,6 +57,14 @@ test('offer previews keep exact editions, half-open sale windows, and independen
     { id: 'earlier', subject: 'previous', owned: true, reduced: null },
   ]);
   expect(libraryOffers([{ ...offer, active: false }], ['version'], startsAt)).toEqual([]);
+});
+
+test('a label offer shows list and sale prices in the selected Wallet units', () => {
+  const rows = libraryOffers([offer], ['version'], startsAt);
+  const page = { assetId: 'TEST-CREDIT', scale: 2, rows };
+  const html = renderToStaticMarkup(createElement(LibraryOfferList, { locale: 'de', page }));
+  expect(html).toContain('<s>1,03</s>');
+  expect(html).toContain('<strong>0,91 TEST-CREDIT</strong>');
 });
 
 test('the same wish can drop in price while a replacement license starts a separate observation', () => {

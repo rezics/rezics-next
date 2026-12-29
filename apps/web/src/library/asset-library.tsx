@@ -7,7 +7,7 @@ import { discoverySearchHref } from '../search/search-params';
 import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { PageHeading } from '../shell/page-heading';
-import { AssetOffers } from './asset-offers';
+import { AssetOffers } from '../economy/library-offers';
 import { assetShelfTypes, isAssetShelf, type AssetShelfType } from './asset-shelf';
 import { assetShelfHref } from './asset-shelf-links';
 import { readAssetShelf } from './asset-shelf-read';
