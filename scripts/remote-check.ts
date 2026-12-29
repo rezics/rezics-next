@@ -6127,6 +6127,28 @@ except (OSError,UnicodeError,ValueError):
 if (type(marker) is not dict or type(marker.get('schema')) is not int or marker.get('schema') != 1 or
         marker.get('host') != sys.argv[2] or marker.get('run') != sys.argv[3]):
     raise SystemExit(1)`;
+  // The supervisor publishes both copies only on paths that return without exit-status.
+  // This can end a disconnected wait, never admission custody or a command verdict.
+  const incomplete = String.raw`import json,sys
+from pathlib import Path
+root,host,run=Path(sys.argv[1]),sys.argv[2],sys.argv[3]
+def read(path):
+    if path.is_symlink() or not path.is_file() or path.stat().st_size>8192: raise ValueError()
+    with path.open('rb') as source: raw=source.read(8193)
+    if len(raw)>8192: raise ValueError()
+    return raw
+if root.name==run:
+    for name in ['.owned-cleanup-incomplete.json','.owned-resources-incomplete.json']:
+        try:
+            raw=read(root/name)
+            if raw!=read(root.parent.parent/'receipts'/run/name): continue
+            item=json.loads(raw)
+            if (type(item) is dict and type(item.get('schema')) is int and item.get('schema')==1 and
+                    item.get('status')=='incomplete' and item.get('host')==host and item.get('run')==run):
+                sys.exit(0)
+        except (OSError,ValueError,RecursionError):
+            pass
+sys.exit(1)`;
   const recoveredOutput = recoverOutput
     ? `  if [ -f ${disconnectedOutput} ]; then
     printf '%s%s\\n' ${quote(recoveredOutputHeader)} ${quote(run)} >&2
@@ -6143,7 +6165,10 @@ if [ -d ${quote(directory)} ]; then touch ${quote(`${directory}/.alive`)} || exi
 if [ -e ${quote(`${directory}/exit-status`)} ]; then
   cat -- ${quote(`${directory}/exit-status`)} || exit 75
 ${recoveredOutput}
-elif [ -e ${quote(`${directory}/.owned-cleanup-incomplete.json`)} ] || [ -e ${quote(`${directory}/.owned-resources-incomplete.json`)} ] || [ -e ${quote(`${directory}/run-lifetime-status.json`)} ] || [ -e ${quote(`${directory}/.command-result`)} ]; then printf 'CLEANING\\n'
+elif [ -e ${quote(`${directory}/.owned-cleanup-incomplete.json`)} ] || [ -e ${quote(`${directory}/.owned-resources-incomplete.json`)} ]; then
+  if python3 -c ${quote(incomplete)} ${quote(directory)} ${quote(host)} ${quote(run)}; then printf 'CLEANUP_INCOMPLETE\\n'
+  else printf 'CLEANING\\n'; fi
+elif [ -e ${quote(`${directory}/run-lifetime-status.json`)} ] || [ -e ${quote(`${directory}/.command-result`)} ]; then printf 'CLEANING\\n'
 elif [ -e ${quote(`${directory}/command-started`)} ]; then printf 'STARTED\\n'
 else ${preparationStatusScript(directory, host, run)}; fi`;
 }
@@ -6154,6 +6179,7 @@ type RemoteCommandStatus =
   | { kind: 'not-started' }
   | { kind: 'started' }
   | { kind: 'cleaning' }
+  | { kind: 'cleanup-incomplete' }
   | { kind: 'preparation-aborted' }
   | { kind: 'completed'; code: number };
 
@@ -6169,6 +6195,7 @@ export function parseRemoteCommandStatus(
       recorded !== 'NOT_STARTED' &&
       recorded !== 'STARTED' &&
       recorded !== 'CLEANING' &&
+      recorded !== 'CLEANUP_INCOMPLETE' &&
       recorded !== 'PREPARATION_ABORTED' &&
       recorded !== 'PREPARING' &&
       recorded !== 'UNKNOWN') ||
@@ -6181,6 +6208,7 @@ export function parseRemoteCommandStatus(
   if (recorded === 'NOT_STARTED') return { kind: 'not-started' };
   if (recorded === 'STARTED') return { kind: 'started' };
   if (recorded === 'CLEANING') return { kind: 'cleaning' };
+  if (recorded === 'CLEANUP_INCOMPLETE') return { kind: 'cleanup-incomplete' };
   return { kind: 'completed', code: parsed };
 }
 
@@ -6238,7 +6266,8 @@ async function waitForRemoteCommandStatus(
     assertExecutionAllowed(options, signal);
     const remainingMs = deadlineAt - Date.now();
     const status = await probe(Math.max(1, Math.min(5_000, remainingMs)));
-    if (status && ['completed', 'not-started', 'preparation-aborted'].includes(status.kind)) return status;
+    if (status && ['completed', 'not-started', 'preparation-aborted', 'cleanup-incomplete'].includes(status.kind))
+      return status;
     const delay = status ? pollMs : Math.min(30_000, retryBaseMs * 2 ** Math.min(consecutiveDrops - 1, 5));
     await sleep(Math.max(1, Math.min(delay, deadlineAt - Date.now())), signal);
   }
@@ -9558,14 +9587,16 @@ async function runLeased(
         settlementStarted = performance.now();
         throw new RemoteTransportError(host.name, 'remote command startup', 255, true);
       }
-      if (status.kind === 'cleaning') {
+      if (status.kind === 'cleaning' || status.kind === 'cleanup-incomplete') {
         preserveRemoteRun = true;
         throw new RemoteTransportError(
           host.name,
           'remote command cleanup',
           REMOTE_TRANSPORT_FAILURE,
           false,
-          'the host retained its root result but has not published terminal cleanup; the physical run remains owned',
+          status.kind === 'cleanup-incomplete'
+            ? 'the host reported incomplete cleanup. The physical run remains owned'
+            : 'the host retained its root result but has not published terminal cleanup. The physical run remains owned',
         );
       }
       if (status.kind === 'started' || status.kind === 'preparing') {

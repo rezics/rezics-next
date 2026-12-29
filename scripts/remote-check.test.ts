@@ -1039,6 +1039,7 @@ if (script.includes('/proc/loadavg')) {
     const runCount = Number(existsSync(dir + '/' + hostKey + '.run') ? readFileSync(dir + '/' + hostKey + '.run', 'utf8') : '0');
     if (runCount > 0 && runCount <= (config.preCommandFailures ?? 0)) console.log('NOT_STARTED');
     else if (config.statusCleaningProbes?.includes(attempt)) console.log('CLEANING');
+    else if (config.statusCleanupIncomplete && attempt === 1) console.log('CLEANUP_INCOMPLETE');
     else if (config.statusCompleteAfter !== undefined && attempt >= config.statusCompleteAfter) {
       const result = config.exit ?? 0;
       writeFileSync(statusFile, String(result));
@@ -1404,6 +1405,7 @@ type HostConfig = {
   statusPreparingProbes?: number[];
   statusUnknownProbes?: number[];
   statusCleaningProbes?: number[];
+  statusCleanupIncomplete?: boolean;
   statusCompleteAfter?: number;
   statusWarning?: string;
   recoveredOutput?: string;
@@ -3831,6 +3833,53 @@ test('the reconnect status script hides retained root and lifetime results until
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('a reconnect reports incomplete cleanup only for a matching durable receipt and never exposes the root exit', () => {
+  const root = mkdtempSync(join(tmpdir(), 'remote-check-incomplete-status-'));
+  const run = 'cleanup-incomplete';
+  const directory = join(root, 'runs', run);
+  const receipts = join(root, 'receipts', run);
+  const identity = { schema: 1, host: 'a', run };
+  const receipt = { ...identity, status: 'incomplete', rootExitCode: 0 };
+  const probe = () => {
+    const result = spawnSync('sh', ['-c', statusScript(directory, 'a', run, false)], { encoding: 'utf8' });
+    expect(result.status).toBe(0);
+    return result.stdout.trim();
+  };
+  try {
+    mkdirSync(directory, { recursive: true });
+    mkdirSync(receipts, { recursive: true });
+    writeFileSync(join(directory, '.remote-check-supervisor'), JSON.stringify(identity));
+    writeFileSync(join(directory, '.command-result'), '0\n');
+    for (const name of ['.owned-cleanup-incomplete.json', '.owned-resources-incomplete.json']) {
+      const local = join(directory, name);
+      const retained = join(receipts, name);
+      const foreign = JSON.stringify({ ...receipt, host: 'b' });
+      writeFileSync(local, foreign);
+      writeFileSync(retained, foreign);
+      expect(probe()).toBe('CLEANING');
+      writeFileSync(local, JSON.stringify(receipt));
+      expect(probe()).toBe('CLEANING');
+      writeFileSync(retained, JSON.stringify(receipt));
+      expect(probe()).toBe('CLEANUP_INCOMPLETE');
+      rmSync(local);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a reconnect ends the wait on incomplete cleanup without stopping, retrying or copying the run', async () => {
+  const { env, events } = scenario({
+    a: { available: 8e9, transportFailures: 1, statusCleanupIncomplete: true, statusCompleteAfter: 2 },
+  });
+  const result = await remote(env, workspace(), ['true'], ['--returns', '.temp/output']);
+  expect(result.code).toBe(75);
+  expect(result.stderr).toContain('the host reported incomplete cleanup');
+  expect(events().filter((event) => event.kind === 'status')).toHaveLength(1);
+  expect(events().filter((event) => event.kind === 'run')).toHaveLength(1);
+  expect(events().filter((event) => ['stop', 'cleanup', 'returns'].includes(event.kind))).toHaveLength(0);
 });
 
 test('unknown or mismatched run identity cannot return a foreign status or diagnostic tail', () => {
