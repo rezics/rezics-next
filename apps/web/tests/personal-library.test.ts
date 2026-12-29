@@ -1,9 +1,11 @@
-import { expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
+import { Window } from 'happy-dom';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { LibraryQueryProvider } from './helpers/library-query';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import type { ExposureResult } from '../src/kernel/exposure';
 import type { ContinueEntry, ContinueView } from '../src/library/continue/continue-source';
 import { m } from '../src/paraglide/messages.js';
 
@@ -13,9 +15,17 @@ const { ContinueSection } = await import('../src/library/continue/continue');
 const { continueProgress } = await import('../src/library/continue/continue-read');
 const { recordedContinueSessions } = await import('../src/kernel/fake/library-continue');
 
+// Parse the completed server output without installing a browser during rendering.
+const htmlWindow = new Window();
+const parser = new htmlWindow.DOMParser();
+afterAll(() => htmlWindow.happyDOM.close());
+
 async function personalLibrary(continueState?: ContinueView, continueEntries?: ContinueEntry[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(['exposure', 'anonymous'], ['personal_library', 'reading_progress']);
+  client.setQueryData<ExposureResult>(['exposure', 'anonymous'], {
+    state: 'ready',
+    admitted: ['personal_library', 'reading_progress'],
+  });
   const route = createRootRoute({
     component: () =>
       createElement(PersonalLibraryPage, {
@@ -29,23 +39,37 @@ async function personalLibrary(continueState?: ContinueView, continueEntries?: C
   const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/en/library'] }) });
   await router.load();
   try {
-    return renderToStaticMarkup(
+    const html = renderToStaticMarkup(
       createElement(LibraryQueryProvider, { client }, createElement(RouterProvider, { router })),
     );
+    return parser.parseFromString(html, 'text/html');
   } finally {
     client.clear();
   }
 }
 
-const continueHeading = /<h2\b[^>]*>Continue<\/h2>/;
+const progressHeading = m.library_progress_index_list_heading({}, { locale: 'en' });
+
+function expectProgressPreview(page: Awaited<ReturnType<typeof personalLibrary>>, state: ContinueView['state']) {
+  const sections = page.querySelectorAll('section[data-continue-state]');
+  expect(sections).toHaveLength(1);
+  const preview = sections[0]!;
+  expect(preview.getAttribute('data-continue-state')).toBe(state);
+  expect(preview.getAttribute('aria-label')).toBe(progressHeading);
+  expect(preview.querySelector('h2')?.textContent).toBe(progressHeading);
+  expect(preview.querySelector('a[href="/en/library/continue"]')?.textContent).toBe(m.library_more());
+  return preview;
+}
 
 test('Personal Library omits Continue when the actual source explicitly has no continue content while preserving preparing unknown and unavailable states', async () => {
   const absent = await personalLibrary({ state: 'loaded', entries: [], next: null });
-  expect(absent).not.toMatch(continueHeading);
-  expect(absent).not.toContain('data-continue-state=');
-  expect(absent).toContain('id="tracked-entries-heading"');
+  expect([...absent.querySelectorAll('h2')].map((heading) => heading.textContent)).not.toContain(progressHeading);
+  expect(absent.querySelector('[data-continue-state]')).toBeNull();
+  expect(absent.querySelector('#tracked-entries-heading')?.textContent).toBe(m.library_tracked_entries());
   // Navigation remains a destination even when the optional content section is absent.
-  expect(absent).toMatch(/<a\b[^>]*href="\/en\/library\/continue"[^>]*>(?:<span[^>]*>)?Continue(?:<\/span>)?<\/a>/);
+  expect(absent.querySelector('[data-library-navigation] a[href="/en/library/continue"]')?.textContent).toBe(
+    m.library_continue(),
+  );
 
   for (const state of [
     { state: 'preparing', retryAfter: 2 },
@@ -56,20 +80,22 @@ test('Personal Library omits Continue when the actual source explicitly has no c
     // An empty partial page is not source exhaustion.
     { state: 'loaded', entries: [], next: 'more' },
   ] satisfies ContinueView[]) {
-    const html = await personalLibrary(state);
-    expect(html).toMatch(continueHeading);
-    expect(html).toContain(`data-continue-state="${state.state}"`);
-    if (state.state !== 'loaded') expect(html).not.toContain(m.library_continue_empty());
-    if (state.state === 'preparing') expect(html).toContain(m.library_continue_preparing());
-    if (state.state === 'unknown') expect(html).toContain(m.library_continue_loading());
-    if (state.state === 'unavailable') expect(html).toContain(m.library_continue_unavailable());
+    const page = await personalLibrary(state);
+    const preview = expectProgressPreview(page, state.state);
+    if (state.state !== 'loaded') expect(page.body.textContent).not.toContain(m.library_continue_empty());
+    if (state.state === 'preparing') expect(preview.textContent).toContain(m.library_continue_preparing());
+    if (state.state === 'unknown') expect(preview.textContent).toContain(m.library_continue_loading());
+    if (state.state === 'unavailable') expect(preview.textContent).toContain(m.library_continue_unavailable());
+    if (state.state === 'denied') expect(preview.textContent).toContain(m.library_continue_denied());
   }
-  expect(await personalLibrary()).toContain('data-continue-state="unknown"');
-  expect(await personalLibrary(undefined, [])).toMatch(continueHeading);
+  expectProgressPreview(await personalLibrary(), 'unknown');
+  expectProgressPreview(await personalLibrary(undefined, []), 'loaded');
 });
 
 test('Personal Library preserves session-only progress and rows with unavailable summaries', async () => {
-  const session = recordedContinueSessions('en')[0]!;
+  const session = recordedContinueSessions('en').find(
+    ({ mode, unit }) => mode === 'completed_units' && unit === 'chapter',
+  )!;
   const entries: ContinueEntry[] = [
     {
       subjectId: session.subjectId,
@@ -80,13 +106,28 @@ test('Personal Library preserves session-only progress and rows with unavailable
     { subjectId: 'unavailable-summary', label: 'Retained activity', summary: null, progress: null },
   ];
   const before = structuredClone(entries);
-  const html = await personalLibrary({ state: 'loaded', entries, next: null });
-  expect(html).toMatch(continueHeading);
-  expect(html.indexOf('data-continue-state="loaded"')).toBeLessThan(html.indexOf('id="tracked-entries-heading"'));
+  // These are retained presentation rows. A native FULL page with missing summaries would be unavailable.
+  const page = await personalLibrary(undefined, entries);
+  const preview = expectProgressPreview(page, 'loaded');
+  expect(page.querySelector('h2#tracked-entries-heading')?.textContent).toBe(m.library_tracked_entries());
+  expect(
+    page.querySelector(
+      'section[aria-labelledby="tracked-entries-heading"] ~ [data-shelf-resume] > section[data-continue-state]',
+    ),
+  ).toBe(preview);
+  const rails = preview.querySelectorAll('ul[data-continue-rail]');
+  expect(rails).toHaveLength(1);
+  const rail = rails[0]!;
+  expect(rail.getAttribute('aria-label')).toBe(progressHeading);
+  const rows = rail.querySelectorAll('li');
+  expect(rows).toHaveLength(2);
+  expect([...rows].map((row) => row.querySelector('h3')?.textContent)).toEqual(entries.map((entry) => entry.label));
+  for (const row of rows) expect(row.querySelector('[data-slot="cover"]')).not.toBeNull();
+  expect(rows[0]!.querySelector('[data-slot="progress-row"]')?.textContent).toBe('5 chapters');
+  expect(rows[1]!.querySelector('[data-slot="progress-row"]')).toBeNull();
   // SSR has no private operation proof, even with anonymous exposure cached.
-  expect(html).not.toContain(`href="/en/library/progress/${encodeURIComponent(session.id)}"`);
-  expect(html).toContain('Retained activity');
-  expect(html.match(/data-slot="cover-card"/g)).toHaveLength(2);
+  expect(page.querySelector('a[href^="/en/library/progress"]')).toBeNull();
+  expect(rail.querySelector('a[data-content-item-link="continue-title"]')).toBeNull();
   expect(entries).toEqual(before);
 });
 
