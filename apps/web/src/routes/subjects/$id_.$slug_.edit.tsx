@@ -32,7 +32,7 @@ import { useSession } from '../../session/query';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
 import { canonicalRedirect, keepSearch } from '../../subject/subject-href';
-import { changeOwnContribution, rereadOwnContribution } from '../../features/catalogue/contribution-lifecycle-actions';
+import { ownContribution } from '../../features/catalogue/own-contribution';
 import { readSubjectContext, confirmSubjectContext } from '../../features/catalogue/context-curation-actions';
 import { candidateContext } from '../../subject/candidates';
 import { providerQueueReturnForReview } from '../../features/import-review/provider-queue';
@@ -449,9 +449,7 @@ function CorrectionRoute(): ReactElement {
             readReports,
             propose: (data) => submitFactCorrection({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
           }}
-          readRepairAuthority={(address, work) =>
-            rereadOwnContribution({ data: editorRequest(address, work), headers: csrfHeaders() })
-          }
+          readRepairAuthority={ownContribution.read}
           initialReview={
             reviewProperty && candidate && context
               ? {
@@ -552,8 +550,8 @@ function CorrectionRoute(): ReactElement {
           propose: (data) => submitCorrection({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
         }}
         lifecycle={{
-          change: (data) => changeOwnContribution({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
-          read: (data) => rereadOwnContribution({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
+          change: (data) => ownContribution.change(data, editorWork),
+          read: (data) => ownContribution.read(data, editorWork),
         }}
         onLifecycleClear={async () => {
           if (!editorWork.live()) return;

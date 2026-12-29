@@ -1613,6 +1613,7 @@ function CandidateReviewLive({
               setRead(undefined);
               setComparisonId(null);
               setCandidate(undefined);
+              setLifecycleCandidate(undefined);
               setResult(undefined);
               setFailure(undefined);
               setProperty(initialProperty ?? '');
