@@ -21,7 +21,7 @@ import {
   type SearchLoaderDeps,
 } from './search-params';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
-import { searchPageHref } from './search-address';
+import { isGeneralSearchPath, searchPageHref } from './search-address';
 import { useSearchComposer } from './header-search/filter-region';
 import { loadSearchResultsView } from './search-results-code';
 
@@ -30,13 +30,15 @@ const SearchPage = lazy(loadSearchResultsView);
 export function SearchVisit() {
   const location = useLocation();
   const router = useRouter();
+  const composer = useSearchComposer();
+  // The outgoing visit can see the next route's address before it unmounts.
+  if (!isGeneralSearchPath(location.pathname)) return null;
   const locale = getLocale();
   const search =
     location.publicHref.length <= SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT ? parseSearch(location.searchStr) : {};
   const intake = searchUrlIntake(search, location.searchStr, location.publicHref);
   const visit = router.state.location;
   const current = () => router.state.location === visit;
-  const composer = useSearchComposer();
   const editQuery = (range?: { start: number; end: number }) => {
     if (current()) composer?.current?.editQuery(range);
   };
