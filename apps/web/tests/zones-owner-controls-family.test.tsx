@@ -419,7 +419,7 @@ test('uncertain delete replays the exact request and a fresh trash read restores
     expect(reloads).toBe(0);
     expect(button(view.host, m.zones_owner_refresh({}, options)).disabled).toBe(true);
     const original = api.calls.find((call) => call.method === 'DELETE')!;
-    expect(original.key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(original.key).toMatch(/^"[0-9a-f-]{36}"$/);
     await settle(() => view.user.click(button(view.host, m.zones_owner_retry({}, options))));
     expect(api.calls.filter((call) => call.method === 'DELETE')).toEqual([original, original]);
     expect(reloads).toBe(1);

@@ -66,21 +66,24 @@ test('My Zones list trash and starter creation are a real owner-to-reader produc
   expect(html).not.toContain('configuration');
   expect(html).not.toContain('book/all');
 
-  const trashed = await api.change(mutation());
+  const deletion = mutation();
+  const trashed = await api.change(deletion);
   expect(trashed.kind).toBe('saved');
   const deletedCall = api.calls.at(-1)!;
   expect(deletedCall).toMatchObject({ method: 'DELETE', path: `/v1/zones/${fixtureZoneId}`, match: '"3"', body: null });
-  expect(deletedCall.key).toHaveLength(36);
+  expect(deletedCall.key).toBe(`"${deletion.key}"`);
   const trash = await api.list({ deleted: true });
   expect(new URLSearchParams(api.calls.at(-1)!.query).get('deleted')).toBe('true');
   if (trash.kind !== 'ready' || !trash.page.zones[0]) throw new Error('Expected a retained tombstone');
   const tombstone = trash.page.zones[0];
   expect(Date.parse(tombstone.restoreUntil!) - Date.parse(tombstone.deletedAt!)).toBe(30 * 86_400_000);
-  const restored = await api.change(mutation('restore', tombstone.revision));
+  const restore = mutation('restore', tombstone.revision);
+  const restored = await api.change(restore);
   expect(api.calls.at(-1)).toMatchObject({
     method: 'POST',
     path: `/v1/zones/${fixtureZoneId}:restore`,
     match: '"4"',
+    key: `"${restore.key}"`,
     body: {},
   });
   expect(restored.kind === 'saved' && restored.zone.deletedAt).toBeNull();
@@ -93,7 +96,7 @@ test('My Zones list trash and starter creation are a real owner-to-reader produc
   expect(api.calls.at(-1)).toMatchObject({
     method: 'POST',
     path: '/v1/zones',
-    key: input.key,
+    key: `"${input.key}"`,
     body: {
       configuration: { ...copyStarter('book'), labels: input.labels, primaryLanguage: input.primaryLanguage },
       mounts: [],
