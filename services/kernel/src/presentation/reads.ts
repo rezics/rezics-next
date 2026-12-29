@@ -12,7 +12,7 @@ import {
 } from '@rezics/composition';
 import { checkDocument, serializeDocument } from '@rezics/document';
 import { createHash } from 'node:crypto';
-import { MAX_DOCUMENT_BYTES } from '../content/document.ts';
+import { CONTENT_DOCUMENT_BYTES } from '../content/contract/index.ts';
 import { SESSION_HEADER } from '../http/request.ts';
 import { ProblemError, problemResponse } from '../http/problem.ts';
 import type { FieldError } from '../http/problem.ts';
@@ -1191,7 +1191,7 @@ async function executePageReads(options: Parameters<typeof readPage>[0], lifetim
     }
     const canonical = serializeDocument(document.body);
     if (
-      Buffer.byteLength(canonical) > MAX_DOCUMENT_BYTES ||
+      Buffer.byteLength(canonical) > CONTENT_DOCUMENT_BYTES ||
       createHash('sha256').update(canonical).digest('hex') !== document.digest
     ) {
       await failDocument();

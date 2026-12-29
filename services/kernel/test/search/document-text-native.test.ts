@@ -1,8 +1,12 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import type { PageDocumentReference } from '@rezics/composition';
-import type { DocumentView } from '../../src/content/document-read.ts';
-import { DOCUMENT_TEXT_COST, projectDocumentText, type DocumentTextSelection } from '../../src/search/document-text.ts';
+import {
+  DOCUMENT_TEXT_COST,
+  projectDocumentText,
+  type DocumentTextSelection,
+  type DocumentTextView,
+} from '../../src/search/document-text.ts';
 import { createPublicDocumentTextSource } from '../../src/search/document-text-native.ts';
 
 const subject = '019a0000-0000-8000-8000-000000000001';
@@ -17,7 +21,7 @@ const selection: DocumentTextSelection = {
   observation: 'native-position-7',
   references: [reference],
 };
-const document: DocumentView = {
+const document: DocumentTextView = {
   id: reference.document,
   subjectId: subject,
   candidateId: reference.candidate,
@@ -41,8 +45,8 @@ test('the native adapter forwards the pre-materialization byte cap and preserves
       currentChecks += 1;
       return value.observation === selection.observation && value.references.length === 1;
     },
-    read: async (_dependencies, id, _context, maximum) => {
-      limits.push(maximum!);
+    read: async (_dependencies, { id, maxSourceBytes }) => {
+      limits.push(maxSourceBytes);
       return id === reference.document ? { document } : null;
     },
   });
