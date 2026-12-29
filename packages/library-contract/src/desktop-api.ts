@@ -2,6 +2,8 @@ import type { LibraryReader } from './types.ts';
 import type { BindingLocation, BindingPage, BindingSelection, BindingService } from './bindings.ts';
 
 export type LibraryChoice = { location: BindingLocation; name: string; detail?: string };
+export type LibraryTeam = { id: string; displayName: string | null; handle: string | null; owner: boolean };
+export type LibraryTeams = { items: LibraryTeam[]; next: string | null };
 export type LibraryChoiceQuery = {
   kind: 'game' | 'tool' | 'minecraft' | 'world';
   instanceId?: string;
@@ -16,6 +18,7 @@ export type LibraryOpen =
 
 export type LibraryDesktopApi = LibraryReader &
   Omit<BindingService, 'close'> & {
+    teams(cursor?: string): Promise<LibraryTeams>;
     pick(kind: 'file' | 'folder'): Promise<BindingLocation | null>;
     choices(query: LibraryChoiceQuery): Promise<BindingPage<LibraryChoice>>;
     open(selection: BindingSelection): Promise<LibraryOpen>;
