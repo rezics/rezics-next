@@ -242,10 +242,28 @@ export function matches(entry: CatalogueEntry, filter: PageFilter): boolean {
   return entry.year >= (term.range.gte ?? -Infinity) && entry.year <= (term.range.lte ?? Infinity);
 }
 
-export function searchHit(entry: CatalogueEntry, locale: string) {
+export function searchHit(entry: CatalogueEntry, locale: string, showYear = false) {
   const hit = { id: entry.id, type: entry.type, labels: entry.labels, summary: summary(entry, locale) };
   if (entry.collections === undefined) return hit;
   const observation = '2026-12-01T00:00:00.000Z';
+  const source = { label: copy('Catalogue', '書誌', '書目'), observation };
+  const form = entry.items?.['wdt:P7937']?.[0];
+  const medium = form === undefined ? undefined : entryById.get(form)?.labels;
+  const facts = [];
+  if (showYear && entry.year !== undefined)
+    facts.push({
+      property: 'schema:datePublished',
+      label: copy('Published', '刊行年', '出版年'),
+      value: { kind: 'time', year: entry.year },
+      source,
+    });
+  if (entry.characters !== undefined)
+    facts.push({
+      property: 'rezics:characterCount',
+      label: copy('Characters', '文字数', '字數'),
+      value: { kind: 'quantity', amount: String(entry.characters), unit: '1' },
+      source,
+    });
   return {
     ...hit,
     catalogueContext: {
@@ -254,19 +272,9 @@ export function searchHit(entry: CatalogueEntry, locale: string) {
       target: { id: entry.id },
       state: 'ready',
       observation,
-      medium: entry.year ? { en: String(entry.year) } : (release.release as Release).types[entry.type]!.labels,
+      medium: medium ?? (release.release as Release).types[entry.type]!.labels,
       creators: [],
-      facts:
-        entry.characters === undefined
-          ? []
-          : [
-              {
-                property: 'rezics:characterCount',
-                label: copy('Characters', '文字数', '字數'),
-                value: { kind: 'quantity', amount: String(entry.characters), unit: '1' },
-                source: { label: copy('Catalogue', '書誌', '書目'), observation },
-              },
-            ],
+      facts,
       statistic: {
         measure: copy('Collections', 'コレクション', '收藏數'),
         value: entry.collections,

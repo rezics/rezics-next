@@ -11,6 +11,7 @@ import {
   type ZoneConfiguration,
 } from '@rezics/composition';
 import { copyStarter } from '../../features/zones/manage/starters';
+import { hasPublicationRange } from '../../search/release-search-date';
 import { assetShelfTypes } from '@rezics/client/distribution';
 import { assetZoneId, exampleAssets } from '../fixtures/asset-examples';
 import type { ZonePageRequest, ZonePublic } from '../../zones/appearance';
@@ -225,7 +226,8 @@ export function readExample(id: string, input: ZonePageRequest, request?: Reques
         ? entries.findIndex((_, index) => index > 0 && index % limit === 0 && position(index) === cursor)
         : 0;
       if (start === -1) return { status: 400, code: 'invalid_cursor' };
-      const subjects = entries.slice(start, start + limit).map((entry) => searchHit(entry, locale));
+      const showYear = hasPublicationRange(filter);
+      const subjects = entries.slice(start, start + limit).map((entry) => searchHit(entry, locale, showYear));
       const next = entries.length > start + limit ? position(start + limit) : null;
       reads[key] = { status: 200, body: { subjects, next } };
       continue;

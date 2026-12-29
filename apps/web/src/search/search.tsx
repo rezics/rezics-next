@@ -163,6 +163,7 @@ import {
   readBookCharacterBands,
   type BookCharacterBand,
   type DiscoveryFilterDocument,
+  type FilterRange,
 } from '@rezics/filter';
 import { conditionConceptSuggestionFilter } from './condition-targets';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
@@ -1186,8 +1187,32 @@ export function SearchPage({
         facets: { ...selectedFacets, [property]: values.filter((entry) => entry !== value) },
       });
   }
+  const rangeLabel = (property: string, range: FilterRange) => {
+    const field = data?.conditionMetadata?.properties[property];
+    const name = label(
+      field?.labels,
+      presentationPending ? m.candidate_loading({}, options) : m.search_constraint_identity_property_unavailable({}, options),
+    );
+    const { gte, lte } = range;
+    if (field?.datatype === 'time' && range.type === undefined && range.unit === undefined) {
+      if (gte !== undefined && lte !== undefined) return `${name}: ${gte === lte ? gte : `${gte}–${lte}`}`;
+      if (gte !== undefined) return `${name}: ≥ ${gte}`;
+      if (lte !== undefined) return `${name}: ≤ ${lte}`;
+    }
+    const unit =
+      field?.datatype === 'quantity'
+        ? searchQuantityUnitText(range.unit, field.units ?? [], locale, unitMessages)
+        : range.unit;
+    const bounds = `${gte === undefined ? '…' : `≥ ${gte}`} – ${lte === undefined ? '…' : `≤ ${lte}`}`;
+    return `${name}: ${bounds}${unit ? ` (${unit})` : ''}`;
+  };
   const addExpression = (key: 'filter' | 'condition', value: DiscoveryFilterDocument, remaining: SearchLoaderDeps) => {
     const details = { [key]: value };
+    if ('statement' in value && 'range' in value.statement && !value.statement.qualifiers?.length) {
+      const { property, range } = value.statement;
+      add(key, rangeLabel(property, range), remaining, details);
+      return;
+    }
     if ('saved' in value) {
       const name = releasedPresetName(data?.conditionMetadata, locale, value.saved);
       const title = presetText(name.text);
@@ -1287,25 +1312,7 @@ export function SearchPage({
       add(`range:${property}`, countRangeLabel(property, range, options, pairedCounts), remaining, { property, range });
       continue;
     }
-    add(
-      `range:${property}`,
-      `${label(data?.conditionMetadata?.properties[property]?.labels, presentationPending ? m.candidate_loading({}, options) : m.search_constraint_identity_property_unavailable({}, options))}: ${
-        range.gte === undefined ? '…' : `≥ ${range.gte}`
-      } – ${range.lte === undefined ? '…' : `≤ ${range.lte}`}${
-        data?.conditionMetadata?.properties[property]?.datatype === 'quantity'
-          ? ` (${searchQuantityUnitText(
-              range.unit,
-              data.conditionMetadata.properties[property]?.units ?? [],
-              locale,
-              unitMessages,
-            )})`
-          : range.unit
-            ? ` (${range.unit})`
-            : ''
-      }`,
-      remaining,
-      { property, range },
-    );
+    add(`range:${property}`, rangeLabel(property, range), remaining, { property, range });
   }
   for (const tag of committedState.languages ?? [])
     add(`language:${tag}`, `${m.condition_language({}, options)}: ${languageDisplayName(tag, locale)}`, {

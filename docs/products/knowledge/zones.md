@@ -18,7 +18,8 @@ Follow the winter hearing to its source and [return to the event](../../journeys
 [Compare two lengths in Light Novels](https://storybook.rezics.com/?path=/story/zones-examples-light-novels--character-bands).
 The list includes books in either range, skipping the lengths in between. Choose
 **Messenger** to narrow both ranges. Copy the filtered list link to share those
-choices without changing the other lists on the page.
+choices without changing the other lists on the page. Switching to **2026 releases**
+starts a different list. Open the copied link to recover the previous selection.
 
 Books, the Zone directory and the Realm directory are themselves Zones. After you sign in,
 your sidebar lists the Zones you follow. To keep a particular list from a Zone on Home,

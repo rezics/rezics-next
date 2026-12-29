@@ -353,7 +353,7 @@ async function assemblePage(
     release && data.kinds?.length ? data.kinds.filter((kind) => allowedType(release, kind)) : undefined;
   // A multi-Type refinement should carry the same bounded card facts as the single-Type entrance.
   const selectedTypes = bookRequest
-    ? 'type' in bookRequest.filter
+    ? 'type' in bookRequest.filter && bookRequest.filter.type
       ? bookRequest.filter.type.in
       : ['schema:Book']
     : data.facetValues.type;

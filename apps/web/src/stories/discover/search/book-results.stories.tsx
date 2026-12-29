@@ -102,6 +102,39 @@ export const CharacterBands: Story = {
     />
   ),
 };
+export const PublicationWindow: Story = {
+  name: 'Compare books published from 2014 to 2018',
+  parameters: searchExamples,
+  render: () => (
+    <BookListVisit
+      member
+      key={getLocale()}
+      path={
+        '/search?' +
+        new URLSearchParams({
+          type: 'schema:Book',
+          filter: JSON.stringify({ statement: { property: 'schema:datePublished', range: { gte: 2014, lte: 2018 } } }),
+        })
+      }
+      scenario={browseBooks}
+    />
+  ),
+};
+export const RemovePublicationWindow: Story = {
+  ...PublicationWindow,
+  name: 'Return from a linked publication range to the ordinary Book list',
+  tags: ['!dev', '!autodocs', 'interaction'],
+  globals: { locale: 'en' },
+  play: async ({ canvasElement, userEvent }) => {
+    const remove = await within(canvasElement).findByRole('link', { name: /2014–2018/ });
+    const atlas = () =>
+      within(canvasElement).getByRole('link', { name: 'The Atlas of Quiet Harbours' }).closest('[data-search-hit]');
+    await waitFor(() => expect(atlas()).toHaveTextContent('2014'));
+    await userEvent.click(remove);
+    await within(canvasElement).findByRole('link', { name: 'War and Peace' });
+    await waitFor(() => expect(atlas()).not.toHaveTextContent('2014'));
+  },
+};
 export const EmptyLengthReturn: Story = {
   ...CompleteBookList,
   name: 'Remove the length while keeping the visible genre',

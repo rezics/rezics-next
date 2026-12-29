@@ -277,6 +277,10 @@ still checks the executed reference.
 An untouched empty control contributes nothing. **Remove range** stages explicit removal.
 Apply validates every edited property, including a range outside the visible picker window.
 
+Name a single unqualified range by its field and bounds, including when opened from a link.
+For a pair of numeric years, show the inclusive interval. Keep the exact expression in the
+details. A group or qualified statement must not take the name of just one of its parts.
+
 Use [shared unit symbols](condition-quantity.ts). Keep exact IDs inspectable. Label `1` as a
 count, retain `*` as a marker and show an unlabeled unit's exact ID. Confirm before changing units
 with an entered magnitude. Match exact units with inclusive `gte` and `lte`. A missing endpoint

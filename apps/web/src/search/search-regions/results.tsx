@@ -1,5 +1,7 @@
 import { ClientOnly } from '@tanstack/react-router';
-import { walkFilter } from '@rezics/filter';
+import { hasPublicationRange } from '../release-search-date';
+import { removeSearchResourceScope } from '../advanced-scope';
+import { appliedFilterExpression } from '../search-context/predicate';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetailsDialog } from '../../resource-details';
 import { useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
@@ -162,13 +164,9 @@ function messageOptions(locale: string) {
 }
 
 function comparesPublication(state: SearchLoaderDeps | undefined) {
-  if (state?.ranges?.['schema:datePublished']) return true;
-  if (state?.condition) {
-    for (const node of walkFilter(state.condition))
-      if ('statement' in node && node.statement.property === 'schema:datePublished' && 'range' in node.statement)
-        return true;
-  }
-  return false;
+  if (state?.ranges?.['schema:datePublished'] || hasPublicationRange(state?.condition)) return true;
+  const filter = state?.resourceScope ? removeSearchResourceScope(state.filter) : state?.filter;
+  return !!filter && hasPublicationRange(appliedFilterExpression(filter));
 }
 
 /** Presentation consumes the host's executed page and retired reader-owned actions. */
