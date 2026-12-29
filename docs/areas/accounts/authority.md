@@ -80,6 +80,19 @@ bun run --cwd services/kernel check test/access/viewer-actions-outcomes.test.ts 
 
 ## Agent identity
 
+- Start an original book as a new user. Keep the default identity, then create a pen name and
+  choose it again in another draft. Compare the signed-out opening, chapter, Library continuation
+  and download. Only an explicitly published management link can lead from the name to the account.
+- Claim an existing author and represent a director using the same account. Approve each exact
+  request from another account. Only the author belongs in the byline picker. Revoke the author
+  and try to republish an older draft. Keep prior published credits, the director and the
+  primary account verification intact. See [claim coverage](../../../services/kernel/test/access/agent-verification.test.ts)
+  and [reading coverage](../../../services/kernel/test/content/manuscript-journey-readers.test.ts).
+- Submit from two enabled groups as one Telegram sender before signing in. Link the sender,
+  confirm one post and disconnect. Check that the other post still belongs to the bot, the
+  accepted post keeps its ID and an ordinary relay is absent. See
+  [contribution coverage](../../../services/kernel/test/content/external-contribution.test.ts).
+
 Follow [one public identity](../../capabilities/accounts/identity.md) as an anonymous reader, the operator and an
 outsider. Use real account-agent identities and verified Subjects. Check
 [agent profiles](../../../specs/agent-profile-outcomes.test.ts) and

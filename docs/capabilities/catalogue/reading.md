@@ -217,9 +217,9 @@ follow native order without a second model.
 People, organizations (studios, publishers, bands, groups) and automated agents are agents, whether they arrived
 as catalogue subjects (an author imported from a source), as accounts, or both. Every agent has exactly one page.
 
-- **One agent, one page.** An account is an agent. When an account is verified as a catalogue person or
-  organization, the two are one agent with one page at the account's `/@handle`; the subject's address redirects
-  there. An agent without an account keeps its subject address. The page is the same either way.
+- **One agent, one page.** An account has a primary agent. After verification establishes that
+  two pages describe the same person or organization, the Subject address redirects to the account's
+  `/@handle`. An agent without an account keeps its Subject address.
   While the account is suspended its page is not served, and the subject's address serves the subject page.
 - **Views.** An agent's page is a subject page: Works (credits by role) and Characters come from the graph; an agent
   with an account adds its public posts, reviews and collections; an organization adds its members and, if it
@@ -234,8 +234,10 @@ as catalogue subjects (an author imported from a source), as accounts, or both. 
   the page. Its own statements about itself are accepted with the agent as their source.
 - **Verification before merging.** An account becomes a catalogue agent only through verification. An unverified
   claim never merges pages or changes attribution.
-- **Separate personas are separate accounts.** A person who wants a reading life apart from their author page uses
-  another account under the same controller; ratings still count once per controller.
+- **Multiple bylines.** A writer can publish under the default identity or manage several pen names
+  from one account. Each name can have its own page and credits. Public account links require an
+  explicit choice, independent of any separately sourced statement. A separate reading account,
+  if needed, follows the [controller rules](../accounts/identity.md#controllers-and-catalogue-identity).
 - **Never inside a Realm.** An agent's page is never routed inside a Realm or Zone. A Realm is a venue where the
   agent speaks, not where its identity lives.
 

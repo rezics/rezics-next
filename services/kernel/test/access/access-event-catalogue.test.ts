@@ -827,7 +827,7 @@ test('real access commands cover every registered event and the log reader accep
     return { actor, pool, deadline };
   };
   await step('create an independent private byline', async () =>
-    createPenName({ pool, access: f.access, clock: () => new Date() }, await grantContext(), {
+    createPenName({ pool, routeKey: testRouteKey(), access: f.access, clock: () => new Date() }, await grantContext(), {
       accountId: governor.accountId,
       name: 'Other Name',
       key: key(),

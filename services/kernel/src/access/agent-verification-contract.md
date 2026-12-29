@@ -7,8 +7,11 @@ delivery and reversal. [Erasing evidence](verification-erasure-contract.md) need
 
 Verification status and operator-transfer destination reads bound source checkout, observations and cleanup to the caller deadline; expired native I/O discards its client, late checkout issues no SQL, and current authority, request eligibility, handoff comparison and fallback reads remain authoritative.
 
-`POST /v1/accounts/{accountId}:requestVerification` accepts `{ subject, statement, links }`. A fresh human session may
-request its own actor account; an organization's manager may request that organization through its existing
+`POST /v1/accounts/{accountId}:requestVerification` takes an exact Subject, statement and links.
+The optional `relationship` is `self` by default. Self verification is always public and the
+other relationships default to private. The request and decision retain the original visibility.
+A person can submit a request for their own actor account from a fresh session. An
+organization's manager can apply on its behalf using its existing
 `account:manage` authority. The catalogue subject must be a visible `schema:Person` or `schema:Organization` when the
 request is approved. Statements contain 1–2000 characters; links follow the account profile limits. Only one request
 per account may be pending or in approval. `GET /v1/accounts/{accountId}/verification` returns that account's latest
@@ -17,17 +20,20 @@ request plus closed `viewerActions` for `account.request_verification` and
 command's current request conditions. Empty `viewerActions` is a complete negative: a readable status may admit no
 command, and `account:read` never becomes `account:update`. Missing authority preparation returns the latest request
 with empty advice and is never treated as no request. Advice is advisory; command-time checks remain authoritative.
-`POST /v1/accounts/{accountId}:withdrawVerification` withdraws its pending request.
+`POST /v1/accounts/{accountId}:withdrawVerification` requires `{ requestId }`. Stale attempts
+cannot withdraw a replacement. A current self verification leaves the account free to request
+additional pen names and representation. Each pending submission still has its own exact ID.
 
 Platform governance reviews `GET /v1/verification-requests?state=pending`, which returns
 `{ verificationRequests, next }` with an opaque `encodeListCursor` cursor bound to the route, governance viewer,
 pending state, ordering and page size, and a limit from 1 to 100. The approval and rejection routes,
 `POST /v1/verification-requests/{requestId}:approve` and `:reject`, accept an optional reason of at most 500 characters.
-Both require `account:verify_agent` on the Global Context, held by `platform.governance`. All verification routes
+Both require `account:verify_agent` on the Global Context, held by `platform.governance`.
+Reviewers cannot approve their own account or their own submission. All review routes
 stay closed behind `gate:agent_verification` until governance opens that exposure group. The public handle identity
 read remains public.
 
-Approval first records its decision receipt and queues the durable `accounts.agent-verification` workflow. The workflow
+Self approval first records its decision receipt and queues the durable `accounts.agent-verification` workflow. The workflow
 rechecks and marks the account in its own partition, calls Semantic's `verifyAccountAgent` as platform work, then
 marks the request approved. A semantic refusal clears the pending account marker and records the typed problem on a
 failed request. The semantic catalogue node survives the merge. A subject id permanently names a catalogue record
@@ -60,6 +66,53 @@ characters) and requires `account:verify_agent` on the Global Context. Send `{}`
 `{ reversal }`, including the account, catalogue subject, original verification receipt, decision receipt,
 requester, reversal kind (`released` or `revoked`) and nullable reason. A rejected application is not a reversal.
 
+## Secondary relationships
+
+[The HTTP routes](agent-claim-routes.ts) expose the owner's exact operations. Every write
+uses an idempotency key. The [private inventory](agent-claim-reads.ts) belongs to the human
+account holder or a manager of the named organization. Staff have a separate gated read.
+
+- `POST /v1/accounts/{accountId}/pen-names` with `{ name }` creates a new Person and one private
+  management link in a single transaction. An active unoperated person chooses 1–80 characters.
+  Two equal labels can name different people. Creation confers no verification badge.
+- For an existing Person, submit `relationship: "pen_name"`. Representation can target a Person
+  or Organization. For either relation, include `visibility: "public"` only with explicit consent.
+  An approved secondary request installs its claim at the Global decision, using the request ID.
+  It emits the claim event and stays outside canonical identity delivery. The effective link can
+  later differ from the visibility proposed in the application.
+- `GET /v1/accounts/{accountId}/agent-claims` lists current relationships. Append
+  `/{claimId}` for one exact grant or select `use=byline` on the collection to see usable names.
+  `GET /v1/verification-requests/agent-claims?accountId=…` is the dedicated staff review.
+- Append `:setVisibility` with `{ expectedVisibility, visibility }`, `:release` with `{}`,
+  or `:revoke` with `{ reason }` to the exact grant address. The first two actions require
+  current management authority and revocation requires governance. A release or revocation
+  ends this grant permanently. A new application produces a new ID.
+- `GET /v1/public-agent-claims` takes exactly one of `accountId` and `subjectId`. It selects
+  published relationships before paging and rechecks both endpoints. Only the public IDs, label,
+  relationship and origin are returned. Private grants, applications, evidence, internal receipts,
+  unpublished links and contact information never enter this response.
+
+The [store](agent-claim-store.ts) places created grants with their new Subject. A dedicated
+input to the stable deployment route key keeps the Subject route independent of the account
+route. Reviewed grants live with their review. A private relationship withholds the account
+link. It cannot guarantee anonymity. Names, publication times, routed manuscript IDs and
+independently sourced credits can still provide clues. [Staff audit](staff-audit/read.ts)
+retains a revocation reason only on the erasable receipt. Reading that reason requires
+the verification reviewer capability in addition to audit access.
+
+Each query reads at most two indexed prefixes, each limited to 51 rows including
+lookahead. Page size defaults to 20 and cannot exceed 50. The sealed cursor binds the viewer,
+direction, target, use and limit. It advances over raw rows even when the whole page is unavailable.
+One account may manage several bylines. Each pen name can have one active holder. The serializable
+decision checks the indexed owner and pending self merge before accepting competing claims.
+Representatives cannot publish under the represented name. Only the separate [manuscript
+operation](../content/manuscript.md) may authorize publication. It rechecks the exact subject,
+current label and live owner at that time. Ending the claim keeps the published credit in place.
+
+See [identity acceptance](../../test/access/agent-verification.test.ts) for a verified author
+claiming a second identity, two unrelated namesakes, private publication choices, stale withdrawal
+and a reviewer revoking one of several relationships.
+
 ## Reverse a verified link
 
 The reversal decision commits in the account's partition. This is the first workflow step: atomically save the
@@ -89,9 +142,10 @@ The handle identity read returns `subject: { id, label, type }` for an active ac
 until verification and the catalogue subject afterward. It returns `verified: false` or `true` accordingly; a deleted
 account returns `subject: null` and `verified: false`.
 
-- Request touches the account's anchored read, one unique pending-request probe and one insert in the Global Context
-  partition. A decision touches its Global Context request and writes that row. Rows and statements are constant;
-  blocks grow logarithmically with requests.
+- A request reads the account, probes the pending-request index and inserts one Global row.
+  Approval reads the exact application and checks the competing self and pen-name indexes.
+  A secondary approval reads the named account and Subject and inserts a single grant.
+  The number of rows and statements is bounded. Index work grows logarithmically with stored data.
 - Pending pages read at most `limit + 1` rows through the partial pending-page index. Rows are O(limit), blocks are
   O(limit + log N), and decided requests do not affect the range.
 - The workflow performs one account point read/update per Access step; Semantic's merge has its own cost entry.
@@ -101,7 +155,8 @@ account returns `subject: null` and `verified: false`.
 
 ## Agent verification policy
 
-Verification establishes authority to represent a catalogue subject. Reviewers check evidence in this order,
+Review the requested relationship separately from any credit on a work. Only a self request
+can establish that two pages name the same person or organization. Reviewers check evidence in this order,
 strongest first:
 
 1. A challenge on the subject's established official site or domain.
@@ -112,12 +167,9 @@ strongest first:
 A link or screenshot alone is never enough. Reviewers record which evidence they checked and why they decided.
 The claimant is told the outcome and may add evidence or appeal by applying again.
 
-Verification grants answering as the subject (official speech) and the profile link. It grants no catalogue
-editing power: corrections follow the ordinary evidence and permission rules. An organization speaks through its
-organization account and its members, never through a person's credentials.
-
-Readers see `Verified representative of <subject>`, linked to that subject, with an explanation that verification
-is not an endorsement. Public reads show only the current verification state and never the evidence.
+A public representative link names the represented Subject. It conveys no editorial or
+publication grant. An organization speaks through its account and its members. Corrections,
+rights to work, payment and delegated publication retain their own permission checks.
 
 The account may release verification; governance may revoke it. A dispute is resolved by revocation followed by a
 new reviewed application, never by automatic transfer to the next applicant. There is no fixed expiry. A re-check

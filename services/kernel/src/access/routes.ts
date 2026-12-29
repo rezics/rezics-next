@@ -735,6 +735,7 @@ export function accessRoutes(
   app: ReturnType<typeof createApp>,
   dependencies: {
     pool: Pool;
+    routeKey: Uint8Array;
     access: () => Access;
     clock: () => Date;
     tokens: KeyRing;

@@ -2070,8 +2070,8 @@ CREATE TABLE access.agent_page (
     CONSTRAINT agent_page_pkey PRIMARY KEY (route, subject_id)
 );
 
--- Active and ended secondary relationships. Fresh personas live with their owner
--- and Subject. Reviewed relationships live with the decision on Global.
+-- Created relationships live with their independent Subject, on a keyed home.
+-- Reviewed relationships live with the decision on Global.
 CREATE TABLE access.agent_claim (
     route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
     claim_id uuid NOT NULL,
@@ -2083,17 +2083,15 @@ CREATE TABLE access.agent_claim (
     created_at timestamptz NOT NULL DEFAULT statement_timestamp() CHECK (isfinite(created_at)),
     ended_at timestamptz CHECK (isfinite(ended_at)),
     end_kind text CHECK (end_kind IN ('released', 'revoked')),
-    end_reason text CHECK (char_length(end_reason) BETWEEN 1 AND 500),
     transaction_id uuid NOT NULL,
     PRIMARY KEY (route, claim_id),
     CHECK (route = get_byte(uuid_send(claim_id), 10) * 256 + get_byte(uuid_send(claim_id), 11)),
     CHECK (CASE WHEN origin = 'reviewed' THEN route = 0 ELSE
         relationship = 'pen_name'
-        AND route = get_byte(uuid_send(account_id), 10) * 256 + get_byte(uuid_send(account_id), 11)
         AND route = get_byte(uuid_send(subject_id), 10) * 256 + get_byte(uuid_send(subject_id), 11)
     END),
     CHECK ((ended_at IS NULL) = (end_kind IS NULL)),
-    CHECK ((end_reason IS NOT NULL) = (end_kind IS NOT DISTINCT FROM 'revoked'))
+    CHECK (ended_at IS NULL OR visibility = 'private')
 );
 
 CREATE UNIQUE INDEX agent_claim_pen_holder ON access.agent_claim (route, subject_id)

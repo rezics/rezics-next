@@ -3,7 +3,7 @@ import type { CommandTransaction } from '../command/command.ts';
 import { declareCommandHistory } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import type { AccessClient } from '../request/access.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { anchorRoute, partitionOf, routeOf } from '../route/route.ts';
 import { agentIdentityMaintenance } from './adapters/bind.ts';
 import { readAccountActionStates } from './account-viewer-actions.ts';
 import readClaim from './agent-claim-read.sql';
@@ -30,9 +30,13 @@ export class AgentVerificationConflictError extends Error {
   }
 }
 
-export function claimHomes(id: string): number[] {
-  const route = routeOf(id);
-  if (route === null) return [];
+// The public Subject ID includes its route. Keep it independent from the
+// public Account ID while retaining two bounded seeks for an owner's page.
+export function penNameRoute(routeKey: Uint8Array, accountId: string) {
+  return anchorRoute(routeKey, 'access.pen-name.v1/' + accountId);
+}
+
+export function claimHomes(route: number): number[] {
   return route === 0 ? [0] : [route, 0];
 }
 
@@ -66,7 +70,7 @@ export function claimChanged(accountId: string, claimId: string) {
 
 export async function findClaim(client: AccessClient, accountId: string, claimId: string): Promise<StoredClaim | null> {
   const route = routeOf(claimId);
-  if (route === null || !claimHomes(accountId).includes(route)) return null;
+  if (route === null || routeOf(accountId) === null) return null;
   await partitionReadClient(client, partitionOf(route));
   const found = await readClaim.run(client, { route, account_id: accountId, claim_id: claimId });
   return ((Array.isArray(found) ? found[0] : found) ?? null) as StoredClaim | null;
@@ -126,7 +130,7 @@ export async function approveAgentRelationship(
   const { relationship, accountId, catalogueSubjectId: subjectId } = request;
   await readSnapshotPartitions(tx, [partitionOf(routeOf(accountId)!), partitionOf(routeOf(subjectId)!)]);
   if (relationship !== 'representative') {
-    for (const route of claimHomes(subjectId)) {
+    for (const route of claimHomes(routeOf(subjectId)!)) {
       const held = await heldPenName.run(tx, { route, subject_id: subjectId });
       if (held?.claimed) throw new AgentVerificationConflictError();
     }

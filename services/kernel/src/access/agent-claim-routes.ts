@@ -68,7 +68,7 @@ const publicPage = t.Object(
   },
   closed,
 );
-type Config = { pool: Pool; access(): Access; clock(): Date; tokens: KeyRing };
+type Config = { pool: Pool; routeKey: Uint8Array; access(): Access; clock(): Date; tokens: KeyRing };
 type Context = {
   job: JobContext;
   admission: Admission;
@@ -277,7 +277,7 @@ export function agentClaimRoutes(app: ReturnType<typeof createApp>, config: Conf
             { kind: 'revoke', reason: ctx.body.reason },
           );
           ctx.session.record(outcome);
-          return outcome.value;
+          return { claimId: outcome.value.claimId };
         }),
     );
 }

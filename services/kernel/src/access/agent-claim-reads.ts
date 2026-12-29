@@ -7,7 +7,7 @@ import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../t
 import type { KeyRing } from '../tokens/seal.ts';
 import { readAccountActionStates } from './account-viewer-actions.ts';
 import { agentIdentityMaintenance } from './adapters/bind.ts';
-import { claimHomes, currentClaimLabel, findClaim, type StoredClaim } from './agent-claim-store.ts';
+import { claimHomes, currentClaimLabel, findClaim, penNameRoute, type StoredClaim } from './agent-claim-store.ts';
 import {
   AgentVerificationDeniedError,
   authorizeRead,
@@ -34,7 +34,7 @@ export type PublicAgentClaim = Pick<StoredClaim, 'accountId' | 'subjectId' | 're
   label: string;
 };
 export type ClaimPage<T> = { claims: T[]; next: string | null };
-export type ClaimReadConfig = { pool: Pool; access: Access; tokens: KeyRing; clock(): Date };
+export type ClaimReadConfig = { pool: Pool; routeKey: Uint8Array; access: Access; tokens: KeyRing; clock(): Date };
 type Options = { limit?: number | undefined; cursor?: string | undefined };
 type Source = 'management' | 'byline' | 'review' | 'account' | 'subject';
 const accountActions = new Set(['account:read', 'account:update', 'account:manage']);
@@ -113,8 +113,9 @@ async function page(
   options: Options,
 ) {
   const limit = options.limit ?? 20;
-  const homes = claimHomes(id);
-  if (!homes.length || !Number.isInteger(limit) || limit < 1 || limit > 50) throw new ProblemError('invalid_request');
+  const route = routeOf(id);
+  if (route === null || !Number.isInteger(limit) || limit < 1 || limit > 50) throw new ProblemError('invalid_request');
+  const homes = claimHomes(source === 'subject' ? route : penNameRoute(config.routeKey, id));
   const binding: ListCursorBinding = {
     route: 'agent-claims',
     viewer: context.actor.kind === 'account' ? context.actor.accountId : null,

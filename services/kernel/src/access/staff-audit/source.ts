@@ -66,11 +66,11 @@ function candidates(query: StaffAuditQuery, after: AuditKey | null, window: numb
            CASE WHEN response->'changed'='false'::jsonb OR response->'created'='false'::jsonb THEN 'unchanged'
                 WHEN command_kind = 'definition_catalogues.activate' AND response->'head'='null'::jsonb
                   THEN 'accepted'
-                WHEN command_kind IN ('access.agent-verification.approve', 'access.agent-verification.revoked')
+                WHEN command_kind IN ('access.agent-verification.approve', 'access.agent-verification.revoked', 'access.agent-claim.revoke')
                   THEN 'accepted'
                 ELSE 'recorded' END AS result,
            CASE WHEN ${showReasons}::boolean AND command_kind IN
-                ('access.agent-verification.approve', 'access.agent-verification.reject', 'access.agent-verification.revoked')
+                ('access.agent-verification.approve', 'access.agent-verification.reject', 'access.agent-verification.revoked', 'access.agent-claim.revoke')
                 THEN left(response->>'reason', 500) END AS reason,
            CASE WHEN command_kind LIKE 'access.grant.%' OR command_kind LIKE 'access.role-grant.%'
                 THEN response#>>'{subject,role}' END AS "subjectRole",

@@ -26,6 +26,7 @@ export const actions: Record<string, [Category, () => string]> = {
   'access.agent-verification.approve': ['verification', m.staff_audit_approve],
   'access.agent-verification.reject': ['verification', m.staff_audit_reject],
   'access.agent-verification.revoked': ['verification', m.staff_audit_unverify],
+  'access.agent-claim.revoke': ['verification', m.agentclaim_release],
   'content.moderation:takedown': ['moderation', m.staff_audit_takedown],
   'content.moderation.revision-restriction': ['moderation', m.staff_audit_revision],
   'content.manuscript.takedown': ['moderation', m.staff_audit_manuscript],

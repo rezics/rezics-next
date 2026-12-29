@@ -21,7 +21,7 @@ import {
   readLatestAgentVerificationRequest,
   recordPendingAgentVerification,
 } from '../../src/access/agent-verification.ts';
-import { newId } from '../../src/route/route.ts';
+import { anchorRoute, newId, routeOf } from '../../src/route/route.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import { EVENT_TYPES } from '../../src/events/log.ts';
@@ -443,6 +443,126 @@ test('person and organization manager requests, withdrawal, pending page, reject
     subject: { id: personCatalogue, label: 'Catalogue Person', type: 'schema:Person' },
     verified: true,
   });
+});
+
+test('reviewed bylines and representation can coexist with a verified page without changing its original receipt', async () => {
+  const actor = await bearer(person);
+  const reviewer = await bearer(staff);
+  const original = await accountState(person.id);
+  expect(original.agent_subject_id).toBe(personCatalogue);
+  const author = await catalogueSubject('schema:Person', 'Indexed writer');
+  const director = await catalogueSubject('schema:Person', 'Indexed director');
+  const account = `/v1/accounts/${person.id}`;
+  const apply = (subject: string, relationship: string) =>
+    post(account + ':requestVerification', actor, { subject, relationship, links, statement: 'Private confirmation' });
+
+  for (const [subject, relationship] of [
+    [author, 'pen_name'],
+    [director, 'representative'],
+  ] as const) {
+    const pending = await apply(subject, relationship);
+    expect(pending.response.status).toBe(201);
+    expect(pending.body.verificationRequest).toMatchObject({ relationship, visibility: 'private', state: 'pending' });
+    const id = pending.body.verificationRequest.id;
+    const decision = await post(`/v1/verification-requests/${id}:approve`, reviewer, {});
+    expect(decision.response.status).toBe(200);
+    expect(decision.body.verificationRequest.state).toBe('approved');
+    expect(await readAgentVerificationWorkflowRequest(pool, id)).toBeNull();
+  }
+
+  const list = account + '/agent-claims';
+  const management = await get(list, actor);
+  expect(management.body.claims).toHaveLength(2);
+  const pens = await get(list + '?use=byline', actor);
+  expect(pens.body.claims).toMatchObject([{ subjectId: author, label: 'Indexed writer', usable: true }]);
+  const pen = pens.body.claims[0];
+  const other = await bearer(otherAccount);
+  expect((await get(list, other)).response.status).toBe(403);
+  const named = await get(`/v1/public-agent-claims?subjectId=${author}`);
+  expect(named.body).toEqual({ claims: [], next: null });
+  expect((await get(list + '/' + pen.id, actor)).body.claim).toEqual(pen);
+  expect(
+    (await get(`/v1/verification-requests/agent-claims?accountId=${person.id}`, reviewer)).body.claims,
+  ).toHaveLength(2);
+
+  const challenged = await request(otherAccount, author, other);
+  const refused = await post(
+    `/v1/verification-requests/${challenged.body.verificationRequest.id}:approve`,
+    reviewer,
+    {},
+  );
+  expect(refused.response.status).toBe(409);
+  const withdrawal = await post(`/v1/accounts/${otherAccount.id}:withdrawVerification`, other, {
+    requestId: challenged.body.verificationRequest.id,
+  });
+  expect(withdrawal.response.status).toBe(200);
+  const revoked = await post(list + '/' + pen.id + ':revoke', reviewer, { reason: 'Disputed identity' });
+  expect(revoked.response.status).toBe(200);
+  expect(revoked.body).toEqual({ claimId: pen.id });
+  expect((await get(list + '?use=byline', actor)).body.claims).toEqual([]);
+  expect((await get(list, actor)).body.claims).toMatchObject([{ subjectId: director, usable: false }]);
+  expect(await accountState(person.id)).toEqual(original);
+});
+
+test('a new pen is independent of its namesake, disclosures are exact and the public projection omits private keys', async () => {
+  const writer = await seedAccount('pen_name_writer');
+  const token = await bearer(writer);
+  const account = `/v1/accounts/${writer.id}`;
+  const create = account + '/pen-names';
+  const createKey = randomUUID();
+  const local = await post(create, token, { name: 'River' }, createKey);
+  expect(local.response.status).toBe(201);
+  const { claim } = local.body;
+  expect(claim).toMatchObject({ label: 'River', origin: 'created', visibility: 'private', usable: true });
+  expect(routeOf(claim.subjectId)).toBe(anchorRoute(routeKey, 'access.pen-name.v1/' + writer.id));
+  expect((await post(create, token, { name: 'River' }, createKey)).body).toEqual(local.body);
+  expect((await post(create, await bearer(manager), { name: 'No' })).response.status).toBe(403);
+  const indexed = await catalogueSubject('schema:Person', 'River');
+  const requestName = () =>
+    post(account + ':requestVerification', token, {
+      subject: indexed,
+      statement: 'Not public',
+      links,
+      relationship: 'pen_name',
+    });
+  const old = (await requestName()).body.verificationRequest.id;
+  expect((await post(account + ':withdrawVerification', token, { requestId: old })).response.status).toBe(200);
+  const next = (await requestName()).body.verificationRequest.id;
+  expect((await post(account + ':withdrawVerification', token, { requestId: old })).response.status).toBe(409);
+  expect((await post(`/v1/verification-requests/${next}:approve`, await bearer(staff), {})).response.status).toBe(200);
+  const list = account + '/agent-claims?limit=1';
+  const first = (await get(list, token)).body;
+  const following = (await get(list + '&cursor=' + first.next, token)).body;
+  expect(following.next).toBeNull();
+  expect(new Set([first.claims[0].subjectId, following.claims[0].subjectId])).toEqual(
+    new Set([indexed, claim.subjectId]),
+  );
+  expect((await get(list + '&use=byline&cursor=' + first.next, token)).response.status).toBe(400);
+  const scoped = `/v1/public-agent-claims?accountId=${writer.id}`;
+  const reverse = `/v1/public-agent-claims?subjectId=${claim.subjectId}`;
+  expect((await get(scoped)).body.claims).toEqual([]);
+  const target = account + '/agent-claims/' + claim.id;
+  const reveal = { expectedVisibility: 'private', visibility: 'public' };
+  expect((await post(target + ':setVisibility', token, reveal)).response.status).toBe(200);
+  expect((await post(target + ':setVisibility', token, reveal)).response.status).toBe(409);
+  for (const path of [scoped, reverse]) {
+    expect((await get(path)).body).toEqual({
+      claims: [
+        {
+          accountId: writer.id,
+          subjectId: claim.subjectId,
+          label: 'River',
+          relationship: 'pen_name',
+          origin: 'created',
+        },
+      ],
+      next: null,
+    });
+  }
+  expect((await post(target + ':release', token, {})).response.status).toBe(200);
+  expect((await get(reverse)).body.claims).toEqual([]);
+  expect((await get(target, token)).response.status).toBe(404);
+  expect((await get(account + '/agent-claims', token)).body.claims).toMatchObject([{ subjectId: indexed }]);
 });
 
 test('A retained terminal organization verification request with an erased requester remains readable by another currently authorized manager and serializes requestedBy as null', async () => {

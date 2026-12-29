@@ -5,7 +5,12 @@ import { recordSemanticProducerRole } from './erasure-producer.ts';
 import { initializeSubjectPagePublication } from './subject-page-publication-store.ts';
 import { subjectPageFacts, recordSubjectPageDiff } from './subject-page-publication-native.ts';
 import type { Pool, PoolClient } from 'pg';
-import { currentCommand, type CommandAuthorization, type CommandTransaction } from '../command/command.ts';
+import {
+  currentCommand,
+  currentCommandReceipt,
+  type CommandAuthorization,
+  type CommandTransaction,
+} from '../command/command.ts';
 import { bindCommandHistoryEvidence } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -264,21 +269,21 @@ export function penNameProducer(owner: CommandAuthorization, subjectId: string):
   const route = routeOf(subjectId);
   if (
     route === null ||
-    owner.resource.route !== route ||
+    routeOf(owner.resource.id) !== owner.resource.route ||
     owner.action !== 'account:update' ||
     owner.resource.id === subjectId
   )
-    throw new TypeError('A new pen name requires its owner on the same home');
-  return {
+    throw new TypeError('A new pen name requires its exact owner');
+  return Object.freeze<CommandAuthorization>({
     ...owner,
     action: 'subject:create',
-    resource: { route, id: subjectId },
+    resource: Object.freeze({ route, id: subjectId }),
     async authorize(tx, attempt, evidence) {
       if (attempt.basis?.actorAccountId !== owner.resource.id || attempt.basis.requestedBy !== null)
         throw owner.denied();
       return owner.authorize(tx, attempt, evidence);
     },
-  };
+  });
 }
 
 export async function createPenNameSubject(
@@ -290,8 +295,11 @@ export async function createPenNameSubject(
   const route = routeOf(subjectId);
   if (
     route === null ||
-    routeOf(accountId) !== route ||
+    routeOf(accountId) === null ||
+    partitionOf(route) !== command.partition ||
+    currentCommandReceipt(tx).kind !== 'access.agent-claim.create' ||
     command.basis?.actorAccountId !== accountId ||
+    command.basis.requestedBy !== null ||
     command.transactionId !== transactionId ||
     command.authorization?.resource.id !== subjectId ||
     command.authorization.action !== 'subject:create' ||

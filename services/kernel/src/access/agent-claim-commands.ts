@@ -1,6 +1,7 @@
 import type { Pool } from 'pg';
 import { principalCommandIdentity, runCommand, type CommandOutcome } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
+import { partitionReadClient } from '../database/read-snapshot.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
@@ -9,7 +10,7 @@ import { type AgentClaim, ownerClaimActions } from './agent-claim-reads.ts';
 import {
   AgentVerificationConflictError,
   claimChanged,
-  claimHomes,
+  penNameRoute,
   currentClaimLabel,
   declareAgentHistory,
   findClaim,
@@ -36,15 +37,15 @@ export type ClaimChange =
   | { kind: 'revoke'; reason: string };
 
 export async function createPenName(
-  config: Config,
+  config: Config & { routeKey: Uint8Array },
   context: VerificationContext,
   request: { accountId: string; name: string; key: string },
 ): Promise<CommandOutcome<AgentClaim>> {
   const { accountId, key } = request;
   const { actor } = context;
-  const route = routeOf(accountId);
+  const accountRoute = routeOf(accountId);
   if (
-    route === null ||
+    accountRoute === null ||
     actor.kind !== 'account' ||
     actor.accountId !== accountId ||
     actor.requestedBy !== null ||
@@ -53,6 +54,7 @@ export async function createPenName(
     throw new AgentVerificationDeniedError();
   const name = request.name.trim().normalize('NFC');
   if (Array.from(name).length > 80 || !validBylineLabel(name)) throw new ProblemError('invalid_request');
+  const route = penNameRoute(config.routeKey, accountId);
   const partition = partitionOf(route);
   const id = newId(route);
   const subjectId = newId(route);
@@ -78,7 +80,8 @@ export async function createPenName(
       receipt: { kind, key, digest: requestDigest(kind, actor, { accountId, name }) },
     },
     async (tx, { transactionId }) => {
-      const account = await accountRead.run(tx, { route, account_id: accountId });
+      await partitionReadClient(tx, partitionOf(accountRoute));
+      const account = await accountRead.run(tx, { route: accountRoute, account_id: accountId });
       if (!humanAccount(account as VerificationAccount | null, actor)) throw new AgentVerificationDeniedError();
       const events = await semantic.createPenNameSubject(tx, { accountId, subjectId, name, transactionId });
       events.push(claimChanged(accountId, id));
@@ -114,7 +117,7 @@ export async function changeAgentClaim(
   const edit = { ...changeRequest };
   const route = routeOf(claimId);
   if (actor.kind !== 'account' || context.pool !== config.pool) throw new AgentVerificationDeniedError();
-  if (route === null || !claimHomes(accountId).includes(route)) throw new ProblemError('invalid_request');
+  if (route === null || routeOf(accountId) === null) throw new ProblemError('invalid_request');
   if (edit.kind === 'revoke' && (!edit.reason.trim() || Array.from(edit.reason).length > 500))
     throw new ProblemError('invalid_request');
   if (
@@ -169,10 +172,12 @@ export async function changeAgentClaim(
           : await close.run(tx, {
               ...fields,
               kind: edit.kind === 'release' ? 'released' : 'revoked',
-              reason: edit.kind === 'revoke' ? edit.reason : null,
             });
       if (!saved || (Array.isArray(saved) && !saved.length)) throw new AgentVerificationConflictError();
-      return { value: { claimId }, events: [claimChanged(accountId, claimId)] };
+      // Only the erasable decision receipt carries the reviewer’s reason. Both
+      // its audience and retention are the same as for a canonical revocation.
+      const value = edit.kind === 'revoke' ? { accountId, claimId, reason: edit.reason } : { claimId };
+      return { value, events: [claimChanged(accountId, claimId)] };
     },
   );
 }
