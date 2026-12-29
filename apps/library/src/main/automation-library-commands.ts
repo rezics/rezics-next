@@ -134,7 +134,7 @@ const operations = {
     ['scope', 'location'],
   ),
   discover: operation(
-    'Scan one bounded step under a picked root for this target. Review a candidate before binding. Follow next and check incomplete.',
+    'Find candidates under a picked root. Match reports recognized object, component suffix, name, checkout or picked root. Review before binding. Follow next and check incomplete.',
     { ref, root: location, cursor },
     ['ref', 'root'],
   ),

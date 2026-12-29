@@ -36,7 +36,15 @@ export type BindingEdit =
   | { action: 'remove' | 'prefer'; ref: LibraryRef; id: string; revision: number };
 export type BindingPlan = { planId: string; edits: BindingEdit[]; evidence?: BindingCandidate[]; expiresAt: number };
 export type BindingOutcome = { status: 'saved' | 'removed' | 'stale' | 'failed'; id?: string };
-export type BindingCandidate = { location: BindingLocation; evidence: string; branch?: string; commit?: string };
+/** Stable reasons a discovery result was included. Keep private evidence and checkout details on the host. */
+export type BindingMatch = 'recognized' | 'component' | 'name' | 'checkout' | 'picked';
+export type BindingCandidate = {
+  location: BindingLocation;
+  evidence: string;
+  match?: BindingMatch;
+  branch?: string;
+  commit?: string;
+};
 export type BindingPage<T> = { items: T[]; next: string | null; incomplete?: boolean };
 
 export type BindingService = {

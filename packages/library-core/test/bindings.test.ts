@@ -126,6 +126,26 @@ async function withLibrary(run: (library: Awaited<ReturnType<typeof fixture>>) =
   }
 }
 
+test('a missing inherited component cannot hide a reviewed partial checkout or redirect an explicit selection', () =>
+  withLibrary(async ({ service, files, add }) => {
+    const repository = add('repository', 'Atlas');
+    const part = add('folder', 'Mobile', { repositoryId: repository.resourceId, relativePath: 'apps/mobile' });
+    const root = folder(await directory(join(files, 'atlas')));
+    const direct = folder(await directory(join(files, 'portable')));
+    const [inherited] = await change(
+      service,
+      { action: 'bind', ref: repository, location: root },
+      { action: 'bind', ref: part, location: direct },
+    );
+    expect(await service.resolve({ ref: part })).toMatchObject({ status: 'ready', location: direct });
+    expect(await service.resolve({ ref: part, bindingId: inherited!.id! })).toEqual({ status: 'missing' });
+    await directory(join(root.path, 'apps/mobile'));
+    expect(await service.resolve({ ref: part })).toEqual({ status: 'ambiguous' });
+    await rename(root.path, root.path + '-moved');
+    await directory(root.path);
+    expect(await service.resolve({ ref: part })).toEqual({ status: 'ambiguous' });
+  }));
+
 test('a folder finds the nearest checkout immediately and resumes other repositories at the same root and above it', () =>
   withLibrary(async ({ service, files, add, searched }) => {
     const root = folder(await directory(join(files, 'studio')));
@@ -252,7 +272,7 @@ test('a copied checkout cannot inherit a binding or replace the original during 
     expect(await service.resolve({ ref })).toEqual({ status: 'replaced' });
     const candidates = await collect((cursor) => service.discover(ref, files, cursor));
     expect(candidates).toContainEqual(
-      expect.objectContaining({ location: other, evidence: 'Previously bound object' }),
+      expect.objectContaining({ location: other, evidence: 'Previously bound object', match: 'recognized' }),
     );
     expect(JSON.stringify(candidates)).not.toContain('private-test-marker');
     const repair = { action: 'replace' as const, ref, id, revision: 1, location: other };
@@ -264,6 +284,19 @@ test('a copied checkout cannot inherit a binding or replace the original during 
     expect((await service.list(ref)).items).toMatchObject([{ id, location: original, revision: 1 }]);
     await change(service, { ...repair, location: final });
     expect(await service.resolve({ ref, bindingId: id })).toMatchObject({ location: final, binding: { revision: 2 } });
+  }));
+
+test('discovery only treats the complete path inside the offered root as a component match', () =>
+  withLibrary(async ({ service, files, add }) => {
+    const repositoryId = add('repository', 'Studio').resourceId;
+    const ref = add('folder', 'Client', { repositoryId, relativePath: 'apps/web' });
+    const exact = folder(await directory(join(files, 'source', 'apps', 'web')));
+    const loose = folder(await directory(join(files, 'mockapps', 'web')));
+    const candidates = await collect((cursor) => service.discover(ref, files, cursor));
+    expect(candidates).toContainEqual(expect.objectContaining({ location: exact, match: 'component' }));
+    expect(candidates).toContainEqual(expect.objectContaining({ location: loose, match: 'name' }));
+    const narrow = await service.discover(ref, join(files, 'source', 'apps'));
+    expect(narrow.items).toContainEqual(expect.objectContaining({ location: exact, match: 'name' }));
   }));
 
 test('discovery resumes in a wide directory, skips private and linked files and rejects a changed frontier', () =>

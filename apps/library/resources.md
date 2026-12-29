@@ -83,6 +83,13 @@ name, description, tag or target. Use `next` as `cursor` with unchanged input, i
 an empty page. Continue each source independently until `next` is null. An unavailable source
 or `incomplete` result cannot establish absence or uniqueness.
 
+Discovery returns a `match` for each location handle. `recognized` means the recorded
+object identity still matches, even after a move. `component` matches a relative path
+inside the offered folder. `name`, `checkout` and `picked` indicate a similar name, another
+Git checkout or the chosen root. These hints reveal no paths, branch names or file
+contents to the assistant. A hint never authorizes a link. With several plausible
+copies, ask the user to pick the intended location or review the specific proposal.
+
 For a selected item call `library_read` with `ref` set to the shared link or an object such as
 `{"scope":"local","resourceId":"…","targetId":"…","revision":2}`. Omit `revision` for the
 current definition and `targetId` for the whole resource. The result includes `item`, a pinned

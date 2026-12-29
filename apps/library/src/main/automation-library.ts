@@ -188,8 +188,9 @@ async function execute(
       check();
       await access.location(args.root, undefined, true);
       const items = await Promise.all(
-        result.items.map(async ({ location }) => ({
+        result.items.map(async ({ location, match }) => ({
           kind: location.kind,
+          match,
           location: await access.offerLocation(location, false, ref),
         })),
       );
@@ -365,7 +366,7 @@ export function createLibraryAutomation(resources: Resources, review?: LibraryRe
       const location = await access.offerLocation({ kind, path }, true);
       await approve(
         'Offer this selection to the assistant?',
-        'The assistant can find matching resources, propose a link and discover candidates under a picked folder. It receives a handle. File contents and local paths stay private.',
+        'The assistant can find resources, propose a link and search inside this folder if you chose one. It sees temporary handles and match reasons such as a previously linked object or a similar name. File contents and paths stay private.',
         { scope: offer.scope, resourceId: offer.resourceId, path },
         'Offer selection',
       );

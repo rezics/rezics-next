@@ -1,9 +1,17 @@
-import type { BindingCandidate, BindingPage, LibraryRef } from '@rezics/library-contract';
+import type { BindingCandidate, BindingMatch, BindingPage, LibraryRef } from '@rezics/library-contract';
 import { opendirSync, type Dir } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import { candidate, Context } from './context.ts';
 import { Handles } from './handles.ts';
-import { directoryVersion, inspect, localPath, safeSegment, Unusable, type FileLocation } from './locations.ts';
+import {
+  directoryVersion,
+  inspect,
+  localPath,
+  pathKey,
+  safeSegment,
+  Unusable,
+  type FileLocation,
+} from './locations.ts';
 import { pageSize, type Destination } from './store.ts';
 
 type Frame = { path: string; version: string; directory: Dir };
@@ -60,19 +68,21 @@ class Scan {
     const { resource, target } = destination;
     const kind = target.kind === 'file' ? 'file' : 'folder';
     const names = [resource.name, target.name, basename(target.relativePath ?? '')].map(nameKey).filter(Boolean);
+    const component = target.relativePath && pathKey(target.relativePath);
     const consider = (location: FileLocation) => {
       const observed = inspect(location, this.root);
       const recognized = context.store.recognized(destination, observed.identity);
       const name = nameKey(basename(location.path));
-      const match = names.some((part) => name === part || (part.length >= 3 && name.includes(part)));
-      if (
-        recognized ||
-        match ||
-        location.path === this.root ||
-        (target.kind === 'repository' && (observed.source === 'git' || observed.source === 'worktree'))
-      ) {
-        items.push(candidate(location, observed, recognized));
-      }
+      const suffix = component && pathKey(relative(this.root, location.path).split(sep).join('/'));
+      let match: BindingMatch;
+      if (recognized) match = 'recognized';
+      else if (location.path === this.root) match = 'picked';
+      else if (component && (suffix === component || suffix?.endsWith('/' + component))) match = 'component';
+      else if (names.some((part) => name === part || (part.length >= 3 && name.includes(part)))) match = 'name';
+      else if (target.kind === 'repository' && (observed.source === 'git' || observed.source === 'worktree'))
+        match = 'checkout';
+      else return;
+      items.push({ ...candidate(location, observed, recognized), match });
     };
     if (this.initial) {
       this.initial = false;

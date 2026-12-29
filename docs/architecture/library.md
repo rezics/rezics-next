@@ -54,7 +54,10 @@ under the receiving profile. Scope them to the current principal and environment
 executable arguments, credentials, discovery evidence and tool grants stay off shared records.
 Keep working trees distinct from their repository. A task's explicit selection takes precedence.
 If lost, stop there. A verified current context or explicit device preference can distinguish
-other choices. Ask on unresolved ambiguity. A directory name, remote, branch, commit or copied
+other choices. Without a selection, a verified direct component link is sufficient when
+every inherited copy is missing or points to that same location. A replaced or inaccessible
+checkout and an unexamined page leave the choice unresolved. Ask on unresolved ambiguity.
+A directory name, remote, branch, commit or copied
 marker alone cannot establish continuity. Recheck root and child containment, replacement,
 revision, authority and any checkout constraint at use. Preserve the original association on
 a failed repair. Unlinking changes no files.

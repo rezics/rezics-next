@@ -114,7 +114,33 @@ export class Lookup {
       }
       const rows = this.rows(destination, root);
       if (!rows.length) return { status: 'unbound' };
-      if (!constrained) return rows.length > 1 ? { status: 'ambiguous' } : answer(await view(rows[0]!));
+      if (!constrained) {
+        if (rows.length === 1) return answer(await view(rows[0]!));
+        // A partially checked-out repository can supply no copy of this particular
+        // component. Respect a direct link when every inherited choice is absent
+        // or resolves to the same verified location. Never guess past an explicit
+        // selection, a replaced object, an inaccessible root or an unseen page.
+        if (root && rows.length <= pageSize) {
+          const direct = rows.filter((row) => belongs(row, destination));
+          if (direct.length === 1) {
+            const part = await view(direct[0]!);
+            if (part.status === 'ready') {
+              const inherited = await Promise.all(rows.filter((row) => belongs(row, root)).map(view));
+              this.context.check(owner, version);
+              if (
+                inherited.every(
+                  (item) =>
+                    item.status === 'missing' ||
+                    (item.status === 'ready' && locationKey(item.location) === locationKey(part.location)),
+                )
+              ) {
+                return answer(part);
+              }
+            }
+          }
+        }
+        return { status: 'ambiguous' };
+      }
       const page = await Promise.all(rows.slice(0, pageSize).map(view));
       this.context.check(owner, version);
       const choices = page.filter((item) => item.status === 'ready' && matches(item));

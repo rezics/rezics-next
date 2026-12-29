@@ -2,6 +2,7 @@ import type {
   BindingCandidate,
   BindingEdit,
   BindingLocation,
+  BindingMatch,
   BindingView,
   LibraryChoice,
   LibraryChoiceQuery,
@@ -37,6 +38,12 @@ type CandidateProps = {
   close: () => void;
 };
 
+const discoveryReasons: Partial<Record<BindingMatch, string>> = {
+  component: 'Matches the component path',
+  name: 'Similar name',
+  picked: 'Selected folder',
+};
+
 export function DiscoverLocations({
   api,
   root,
@@ -59,7 +66,9 @@ export function DiscoverLocations({
               <div className="resource-option" key={index}>
                 <div>
                   <bdi>{locationText(item.location)}</bdi>
-                  <p className="muted">{item.evidence}</p>
+                  <p className="muted">
+                    {[item.evidence, item.match && discoveryReasons[item.match]].filter(Boolean).join(' · ')}
+                  </p>
                   <Checkout item={item} />
                 </div>
                 <Button variant="outline" onClick={() => choose(item.location, item.evidence)}>

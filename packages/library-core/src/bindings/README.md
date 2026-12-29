@@ -31,7 +31,8 @@ never executes a file, invokes Git or changes the selected directory.
    To locate a moved object, call `discover(ref, approvedRoot)`. Follow `next`
    even after an empty page. Review a candidate before using it. A normalized name,
    Git marker or branch can suggest a match. Only the recorded object identity
-   earns the previously bound label.
+   earns the previously bound label. Return a fixed matching reason to the assistant.
+   Compare component suffixes only inside the approved root.
 3. Call `plan(edits)` with up to 32 edits. Review the pinned edits and aligned
    evidence. Use `replace` with the saved ID and revision to repair a selection,
    `prefer` for a device default or `remove` to forget the association.
@@ -43,7 +44,9 @@ never executes a file, invokes Git or changes the selected directory.
 4. Pass the original target reference and optional binding ID, branch or full commit
    to `resolve` immediately before the action. An explicit ID must still belong to
    that target or its source repository. A component preference takes priority over
-   an inherited default. A branch or commit constraint must also hold. On ambiguity
+   an inherited default. Without an explicit choice, one direct component can serve a
+   partial checkout if all inherited locations are missing or verified duplicates of
+   the direct location. A branch or commit constraint must also hold. On ambiguity
    or an incomplete search, list choices and select a specific ID. Only `ready`
    supplies an actionable location. The host owns final approval and opening.
 
