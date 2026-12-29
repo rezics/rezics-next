@@ -1,19 +1,19 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { canonicalMediaId } from '../subject-artwork/read';
-import { artworkType, videoType } from './model';
+import { artworkType } from './model';
 import { memberDelivery, type GalleryDelivery, type MemberRequest } from './delivery';
 
 type Input = MemberRequest & { locale: string; expectedReader: string | null };
 
-/** One selected work only. The source's existing related map admits the destination independently. */
+/** One selected artwork only. Video admission belongs to the shared resolver. */
 export const loadGalleryMember = createServerFn({ method: 'POST', strict: false })
   .validator((input: Input) => {
     if (
       !input ||
       !canonicalMediaId(input.id) ||
       !canonicalMediaId(input.context) ||
-      (input.type !== videoType && input.type !== artworkType) ||
+      input.type !== artworkType ||
       ![0, 1, 2].includes(input.spoilerLevel) ||
       typeof input.locale !== 'string' ||
       input.locale.length > 35 ||
