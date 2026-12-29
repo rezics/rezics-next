@@ -61,6 +61,20 @@ async function pending(handle: string) {
   proofs.set(evidence, { accountId, registrationId: claim.reservationId, authIdentityId: accountId, authnEpoch: 1 });
   return { ...claim, evidence };
 }
+async function handleClaim({ handle, reservationId }: { handle: string; reservationId: string }) {
+  const result = await reader.query('SELECT * FROM access.handle_claim WHERE route=$1 AND normalized_handle=$2', [
+    routeOf(reservationId),
+    handle,
+  ]);
+  return result.rows[0];
+}
+async function expirePending(input: Parameters<typeof internal.expireRegistration>[0]) {
+  const expired = await internal.expireRegistration(input);
+  const { accountId, receiptId, minimumAuthnEpoch } = expired.value;
+  expect(expired.value).toMatchObject({ accountId: input.accountId, kind: 'tombstone' });
+  expect(await row(accountId)).toMatchObject({ state: 'deleted', fenced: true, transactionId: expired.transactionId });
+  expect(await internal.readFenceState(accountId)).toEqual({ fenced: true, receiptId, minimumAuthnEpoch });
+}
 async function person(handle: string) {
   const p = await pending(handle);
   await internal.claimHandle({ ...p, key: key() });
@@ -219,31 +233,51 @@ test('expired registration after active handle barrier terminalizes account befo
   await expect(internal.releaseExpiredRegistrationHandle({ ...p, key: key() })).rejects.toBeInstanceOf(
     LifecycleDeniedError,
   );
-  await internal.expireRegistration({ ...p, key: key() });
-  expect(await row(p.accountId)).toMatchObject({ state: 'deleted', fenced: true });
+  await expirePending({ ...p, key: key() });
   await internal.releaseExpiredRegistrationHandle({ ...p, key: key() });
+  expect(await handleClaim(p)).toBeUndefined();
   expect(await internal.resolveHandle(p.handle)).toBeNull();
   const next = await pending(p.handle);
   expect(next.accountId).not.toBe(p.accountId);
+  const successor = await handleClaim(next);
   await expect(internal.releaseExpiredRegistrationHandle({ ...p, key: key() })).rejects.toBeInstanceOf(
     LifecycleDeniedError,
   );
+  expect(await handleClaim(next)).toEqual(successor);
   expect(await internal.resolveHandle(p.handle)).toMatchObject({ accountId: next.accountId });
   await expect(internal.activate({ ...p, key: key() })).rejects.toBeInstanceOf(LifecycleDeniedError);
 });
+
+test.serial.each(['held', 'former'] as const)(
+  'expired registration cannot release its %s handle claim',
+  async (protection) => {
+    const p = await pending(`protected_${protection}`);
+    if (protection === 'held') {
+      await internal.holdHandle({ ...p, expectedHandle: null, operationId: key(), key: key() });
+    } else {
+      await internal.claimHandle({ ...p, key: key() });
+      await internal.redirectHandle({ ...p, key: key() });
+    }
+    const before = await handleClaim(p);
+    expect(before).toMatchObject({
+      account_id: p.accountId,
+      reservation_id: p.reservationId,
+      ...(protection === 'held' ? { hold_operation_id: expect.any(String) } : { state: 'reserved' }),
+    });
+    instant = Date.parse(p.expiresAt);
+    await expirePending({ ...p, key: key() });
+    await expect(internal.releaseExpiredRegistrationHandle({ ...p, key: key() })).rejects.toBeInstanceOf(
+      LifecycleDeniedError,
+    );
+    expect(await handleClaim(p)).toEqual(before);
+  },
+);
 
 test.serial.each(['reassignment', 'expiry'] as const)(
   'expired pending registration releases once after handle %s',
   async (removal) => {
     const { handle, accountId, reservationId, expiresAt } = await pending(`early_${removal}`);
     const original = { handle, accountId, reservationId, expiresAt };
-    const claim = async () =>
-      (
-        await reader.query('SELECT * FROM access.handle_claim WHERE route=$1 AND normalized_handle=$2', [
-          routeOf(reservationId),
-          handle,
-        ])
-      ).rows[0];
     instant += REGISTRATION_TTL_MS - 1;
     const expire = { ...original, key: key() };
     await expect(internal.expireRegistration(expire)).rejects.toBeInstanceOf(LifecycleDeniedError);
@@ -251,12 +285,12 @@ test.serial.each(['reassignment', 'expiry'] as const)(
     expect(clock().toISOString()).toBe(expiresAt);
     if (removal === 'expiry') {
       await internal.expireHandle({ handle, key: key() });
-      expect(await claim()).toBeUndefined();
+      expect(await handleClaim(original)).toBeUndefined();
     }
 
     const next = await pending(handle);
     expect(next.accountId).not.toBe(accountId);
-    const successor = await claim();
+    const successor = await handleClaim(original);
     expect(successor).toMatchObject({
       state: 'pending',
       account_id: next.accountId,
@@ -265,19 +299,33 @@ test.serial.each(['reassignment', 'expiry'] as const)(
     const release = { ...original, key: key() };
     try {
       await expect(internal.releaseExpiredRegistrationHandle(release)).rejects.toBeInstanceOf(LifecycleDeniedError);
-      await internal.expireRegistration(expire);
-      expect(await row(accountId)).toMatchObject({ state: 'deleted', fenced: true });
-      const released = await internal.releaseExpiredRegistrationHandle(release);
+      await expirePending(expire);
+      // Fresh keys exercise the expiry binding before a replay digest can reject the substitution.
+      for (const foreign of [{ accountId: next.accountId }, { reservationId: next.reservationId }]) {
+        await expect(
+          internal.releaseExpiredRegistrationHandle({ ...original, ...foreign, key: key() }),
+        ).rejects.toBeInstanceOf(LifecycleDeniedError);
+      }
+      const attempts = await Promise.allSettled(
+        [release, { ...original, key: key() }].map(async (input) => ({
+          input,
+          released: await internal.releaseExpiredRegistrationHandle(input),
+        })),
+      );
+      const winners = attempts.filter((attempt) => attempt.status === 'fulfilled');
+      expect(winners).toHaveLength(1);
+      expect(attempts.find((attempt) => attempt.status === 'rejected')?.reason).toBeInstanceOf(LifecycleDeniedError);
+      const { input: winner, released } = winners[0]!.value;
       expect(released).toMatchObject({ value: { accountId, handle }, replayed: false });
-      expect(await internal.releaseExpiredRegistrationHandle(release)).toEqual({ ...released, replayed: true });
+      expect(await internal.releaseExpiredRegistrationHandle(winner)).toEqual({ ...released, replayed: true });
       await expect(
-        internal.releaseExpiredRegistrationHandle({ ...release, reservationId: next.reservationId }),
+        internal.releaseExpiredRegistrationHandle({ ...winner, reservationId: next.reservationId }),
       ).rejects.toBeInstanceOf(IdempotencyConflictError);
       await expect(internal.releaseExpiredRegistrationHandle({ ...original, key: key() })).rejects.toBeInstanceOf(
         LifecycleDeniedError,
       );
     } finally {
-      expect(await claim()).toEqual(successor);
+      expect(await handleClaim(original)).toEqual(successor);
     }
     await internal.claimHandle({ ...next, key: key() });
     await internal.activate({ ...next, key: key() });
