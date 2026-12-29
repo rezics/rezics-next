@@ -25,7 +25,9 @@ test('a cold Settings document preserves only a known browser anchor in the ordi
   expect(html).toContain(`<noscript><meta http-equiv="refresh" content="0;url=${websiteSignInHref(settings)}"/>`);
   expect(html).toContain(`href="${websiteSignInHref(settings)}"`);
   const challenge = '#publishing?bot=0199a010-0000-7000-8000-000000000003&pairing=' + 'A'.repeat(43);
-  for (const hash of ['#notifications', '#profile', '#search', '#constructor', '#%6eotifications', '', challenge]) {
+  const sections = ['#notifications', '#profile', '#search', '#contribution-progress'];
+  const rejected = ['#constructor', '#%6eotifications', '#contribution-progress?from=check-in', ''];
+  for (const hash of [...sections, ...rejected, challenge]) {
     const requests: string[] = [];
     const saved: string[] = [];
     runInNewContext(script![2]!, {
@@ -39,12 +41,7 @@ test('a cold Settings document preserves only a known browser anchor in the ordi
       },
     });
     expect(saved).toEqual(hash === challenge ? [challenge.slice(1)] : []);
-    const accepted =
-      hash === challenge
-        ? '#publishing'
-        : hash === '#notifications' || hash === '#profile' || hash === '#search'
-          ? hash
-          : '';
+    const accepted = hash === challenge ? '#publishing' : sections.includes(hash) ? hash : '';
     expect(requests).toEqual([websiteSignInHref(settings + accepted)]);
   }
 });

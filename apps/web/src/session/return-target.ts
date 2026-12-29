@@ -3,6 +3,7 @@ import { safeRecoveryReturn } from './recovery-return';
 
 export const settingsReturnSections: readonly string[] = [
   '#account',
+  '#contribution-progress',
   '#display',
   '#notifications',
   '#privacy',
