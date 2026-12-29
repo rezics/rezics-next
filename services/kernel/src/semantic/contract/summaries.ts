@@ -49,6 +49,25 @@ export const RelatedSubjectSummarySchema = t.Object(
   object,
 );
 
+/** One disclosed value. Each list owns its selection and response limits. */
+export const ListFactSchema = t.Union([
+  t.Object(
+    { kind: t.Literal('item'), id: t.String({ format: 'uuid' }), labels: t.Record(t.String(), t.String()) },
+    object,
+  ),
+  t.Object(
+    {
+      kind: t.Literal('time'),
+      year: t.Integer(),
+      month: t.Optional(t.Integer({ minimum: 1, maximum: 12 })),
+      day: t.Optional(t.Integer({ minimum: 1, maximum: 31 })),
+    },
+    object,
+  ),
+  t.Object({ kind: t.Literal('quantity'), amount: t.String({ maxLength: 127 }), unit: t.String() }, object),
+  t.Object({ kind: t.Literal('code'), value: t.String() }, object),
+]);
+
 /** Disclosed display vocabulary shared by native producers and receiving transports. */
 export type CoverCredit = ContentCoverCredit;
 export type CoverSummary = {
