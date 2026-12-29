@@ -52,10 +52,6 @@ const claim = t.Object(
   },
   closed,
 );
-const account = strict(t.Object({ accountId: id }, closed));
-const params = strict(t.Object({ accountId: id, claimId: id }, closed));
-const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
-const session = { [SESSION_HEADER]: t.String() };
 const envelope = t.Object({ claim }, closed);
 const pageFields = {
   cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
@@ -103,6 +99,10 @@ function detail(operationId: string, action: 'read' | 'update' | 'review' | 'rev
 }
 
 export function agentClaimRoutes(app: ReturnType<typeof createApp>, config: Config) {
+  const account = strict(t.Object({ accountId: id }, closed));
+  const params = strict(t.Object({ accountId: id, claimId: id }, closed));
+  const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
+  const session = { [SESSION_HEADER]: t.String() };
   const failures = {
     400: problemSchema('invalid_request'),
     401: problemSchema('authentication_required', 'invalid_credentials'),
