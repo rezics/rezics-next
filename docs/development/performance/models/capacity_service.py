@@ -15,6 +15,7 @@ import csv
 import math
 import sys
 from decimal import Decimal
+from itertools import accumulate
 from pathlib import Path
 from typing import NamedTuple
 
@@ -336,6 +337,10 @@ def reduce_arm(name, path, resource_report=False, role_report=False, budget=None
     return start, row
 
 
+def required_creates(seconds, target):
+    return math.ceil(Decimal(str(target)) * seconds)
+
+
 def create_window(lane, steps, seconds, target):
     """How soon did completed failures alone rule out the requested rate?
 
@@ -387,7 +392,7 @@ def create_window(lane, steps, seconds, target):
             or timely + late != lane['successful'] or failed != lane['failed']):
         raise ValueError('Create completions disagree with the issuer')
 
-    required = math.ceil(Decimal(str(target)) * seconds)
+    required = required_creates(seconds, target)
     possible = timely + late + failed
     lost = 0 if possible < required else ''
     closed = 0
@@ -400,6 +405,111 @@ def create_window(lane, steps, seconds, target):
     if lost == '' and timely < required:
         lost = seconds * 1000
     return dict(create_failed_before_close=closed, create_target_lost_by_ms=lost)
+
+
+def birth_bounds(samples, start, proof, finishes):
+    """Map each native query to safe issuer edges with 1 ms guards."""
+    bins = len(finishes) - 1
+    extra = proof['allBooks'] - proof['fresh']
+    lower = [0] * (bins + 1)
+    upper = None
+    total, previous = 0, samples[0]['time']
+    fields = ('started', 'read', 'through', 'born', 'total')
+    if previous > start or samples[0].get('publication'):
+        return None
+    for sample in samples[1:]:
+        p = sample.get('publication') or {}
+        if any(p.get(k) is None for k in fields):
+            return None
+        if (any(type(p[k]) is not int for k in fields)
+                or not previous <= sample['time'] <= p['started'] <= p['read'] <= p['through']
+                or (sample.get('cost') is not None and p['through'] > sample['time'] + sample['cost'])
+                or p['born'] < 0 or total + p['born'] != p['total']):
+            raise ValueError('Inconsistent birth observations')
+        total, previous = p['total'], p['through']
+        before = min(bins, max(0, (p['started'] - start - 1) // 100))
+        if total < finishes[before]:
+            raise ValueError('Fewer births than completed Creates')
+        if before == bins and upper is None:
+            upper = total
+        after = max(0, (p['read'] - start) // 100 + 1)
+        if after <= bins:
+            lower[after] = max(0, total - extra)
+    if upper is None:
+        return None
+    if total != proof['allBooks']:
+        raise ValueError('Birth observations disagree with the census')
+    return lower, upper
+
+
+def create_suffix(lane, steps, proof, samples, start, target):
+    """Bound commits of scheduled 201s in [edge, close) after create_window checks finishes.
+
+    Count commits at native visibility. Suppose an earlier query saw six
+    births with up to two extras and five 201s had finished by the edge.
+    At least max(6 - 2, 5) had committed. If a query after close sees eight
+    births, allow up to three more commits even with only two more timely
+    replies. A late 201 can have committed before close.
+
+    If service in every suffix can grow at most by 1/(1-f), unchanged
+    issuer starts require f >= 1 - upper/need wherever need is positive.
+    At 100% no finite multiplier suffices. This cannot price moved starts.
+    """
+    seconds = proof['seconds']
+    required = required_creates(seconds, target)
+    if proof.get('fresh') is None:
+        return {}
+    if (type(start) is not int or type(seconds) is not int or not 0 < seconds <= 120 or required <= 0
+            or type(proof['fresh']) is not int or proof['fresh'] != lane['successful']
+            or type(proof['allBooks']) is not int or proof['allBooks'] < proof['fresh']):
+        raise ValueError('Invalid Create window or birth counts')
+    bins = seconds * 10
+    starts, winners, finishes = ([0] * bins for _ in range(3))
+    for key, group in steps.items():
+        if not key.startswith('create/'):
+            continue
+        issued = done = 0
+        intervals = group['intervals100ms']
+        for bucket in sorted(intervals, key=int):
+            i, row = int(bucket), intervals[bucket]
+            if row.get('started') is None:
+                return {}
+            if type(row['started']) is not int or row['started'] < 0 or start + 100 * i > samples[-1]['time']:
+                raise ValueError('Invalid Create start interval')
+            issued += row['started']
+            done += row['finished']
+            if done > issued:
+                raise ValueError('Create finished before issuance')
+            if i < bins:
+                starts[i] += row['started']
+                if key == 'create/201//true':
+                    winners[i] += row['started']
+                    finishes[i] += row['finished']
+        if issued != group['count']:
+            raise ValueError('Incomplete Create starts')
+    starts, winners, finishes = (list(accumulate(col, initial=0)) for col in (starts, winners, finishes))
+    if required > starts[bins]:
+        return {}  # Even instantaneous service could not meet this target.
+    bounds = birth_bounds(samples, start, proof, finishes)
+    if bounds is None:
+        return {}
+    lower, census = bounds
+    upper = min(winners[bins], census)
+
+    # Count every earlier start as a possible success. Compare exact ratios
+    # before rounding, keeping the earliest edge on a tie.
+    edge, need, available = 0, required, upper
+    prior = 0
+    for i in range(bins + 1):
+        prior = max(prior, finishes[i], lower[i])
+        if prior > min(winners[i], upper):
+            raise ValueError('Create starts and birth observations disagree')
+        n, u = required - starts[i], upper - prior
+        if n > 0 and u * need < available * n:
+            edge, need, available = i, n, u
+    return dict(create_suffix_start_ms=edge * 100, create_suffix_required_commits=need,
+                create_suffix_commit_upper=available,
+                create_suffix_min_compression_pct=round(100 * max(0, need - available) / need, 6))
 
 
 class Offer(NamedTuple):
@@ -464,10 +574,13 @@ def measured_offer(name, path, target):
         issue = 'failed reads'
     elif not mixed and (arm['births'] or proof['status'] != 0):
         issue = 'invalid read control'
-    # Keep older captures priceable without inventing a failure clock.
-    window = dict(create_failed_before_close='', create_target_lost_by_ms='')
+    # Keep older captures priceable without inventing missing clocks.
+    window = dict(create_failed_before_close='', create_target_lost_by_ms='', create_suffix_start_ms='',
+                  create_suffix_required_commits='', create_suffix_commit_upper='', create_suffix_min_compression_pct='')
     if mixed and not issue and (path / 'steps.json').is_file():
-        window = create_window(report['operations']['create'], read(path / 'steps.json'), arm['seconds'], target)
+        lane, steps = report['operations']['create'], read(path / 'steps.json')
+        window.update(create_window(lane, steps, arm['seconds'], target))
+        window.update(create_suffix(lane, steps, proof, usage, start, target))
     return Offer(start, finish, int(proof['run'], 16), arm, cpu, seats,
                  placement[0] if placement else 'unknown', settings, reads, issue, window)
 
