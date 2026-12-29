@@ -1,11 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
-import type {
-  AccountWorkflowPorts,
-  OriginalLifecycleRequest,
-  OriginalLifecycleResult,
-  OriginalLifecycleResultPort,
-} from '@rezics/auth-contract';
-import { completeCopy } from './erasure-copy.ts';
+import type { AccountWorkflowPorts, WorkflowAccount } from '@rezics/auth-contract';
+import { completeCopy, copyTransaction } from './erasure-copy.ts';
 import { lockNativeErasureFrontier, requireNativeCursor } from './erasure-phases.ts';
 import { createAuthSdkRetirementInvocation } from './sdk-retirement-fence.ts';
 import type { AuthService } from './index.ts';
@@ -210,13 +205,6 @@ async function consumeOriginal(
   }
 }
 
-async function readOriginal(
-  access: Partial<OriginalLifecycleResultPort>,
-  request: OriginalLifecycleRequest,
-): Promise<OriginalLifecycleResult | null> {
-  return access.readOriginalLifecycleResult?.(request) ?? null;
-}
-
 async function continueRegistration(
   pool: Pool,
   obligationId: string,
@@ -231,6 +219,25 @@ async function continueRegistration(
     )
   ).rows[0];
   if (!heldRegistration(row)) return false;
+  const activation = await consumeActivation(pool, row, runtime, { obligationId });
+  if (activation !== null) return activation;
+  const current = await runtime.access.readAccount(row.account_id);
+  const released = await releaseExpiredRegistration(row, runtime, current);
+  if (!released) return false;
+  await runtime.auth.internal.startAccountErasure(row.account_id);
+  await recordRegistrationExpiry(pool, row, released);
+  return true;
+}
+
+// Only an absent original permits the erasure consumer to try pending expiry.
+// A mismatched source remains held. Neither path ever invokes activation.
+async function consumeActivation(
+  pool: Pool,
+  row: HeldRegistration,
+  runtime: NativeConsumerRuntime,
+  owner: { obligationId: string } | { dueExpiry: string },
+): Promise<boolean | null> {
+  const stageId = row.registration_id;
   // The receipt's actual key belongs to the original source; it is not derived
   // from a new caller, workflow retry, current account or transient verifier.
   const receipt = (
@@ -239,53 +246,73 @@ async function continueRegistration(
       [row.account_id, stageId],
     )
   ).rows[0];
-  if (receipt) {
-    const request: OriginalLifecycleRequest = {
-      kind: 'activation',
-      accountId: row.account_id,
-      reservationId: row.reservation_id,
-      operationKey: row.activation_key,
-      source: { registrationId: stageId, provisioningReceiptKey: receipt.idempotency_key },
-    };
-    const original = await readOriginal(runtime.access, request);
-    if (original) {
-      if (
-        original.kind !== 'activation' ||
-        !originalLifecycleOutcome(original) ||
-        original.accountId !== row.account_id ||
-        original.reservationId !== row.reservation_id ||
-        original.authnEpoch !== 1 ||
-        original.outcome.value.accountId !== row.account_id
-      )
-        return false;
-      return consumeOriginal(pool, obligationId, async (connection) => {
-        const stage = await connection.query(
-          `SELECT 1 FROM auth_registration_stage s WHERE s.registration_id=$1
-           AND ${registrationBindingSql}=$2::jsonb AND s.expires_at=$3 FOR UPDATE`,
-          [stageId, JSON.stringify(registrationBinding(row)), row.expires_at],
-        );
-        if (!stage.rowCount) return false;
-        const source = await connection.query(
-          `SELECT 1 FROM auth_provisioning_receipt WHERE idempotency_key=$1 AND erasure_stage_id=$2
-           AND account_id=$3 AND registration_id=$4 AND reservation_id=$4 AND authn_epoch=$5
-           AND expires_at=$6 FOR UPDATE`,
-          [receipt.idempotency_key, stageId, row.account_id, row.reservation_id, original.authnEpoch, row.expires_at],
-        );
-        return (
-          !!source.rowCount &&
-          recordRegistrationActivation(connection, stageId, request.operationKey, original.outcome.value)
-        );
-      });
-    }
-  }
-  const released = await releaseExpiredRegistration(row, runtime);
-  if (!released) return false;
-  await recordRegistrationExpiry(pool, row, released.result);
-  return true;
+  if (!receipt) return null;
+  const original = await runtime.access.readOriginalLifecycleResult?.({
+    kind: 'activation',
+    accountId: row.account_id,
+    reservationId: row.reservation_id,
+    operationKey: row.activation_key,
+    source: { registrationId: stageId, provisioningReceiptKey: receipt.idempotency_key },
+  });
+  if (!original) return null;
+  if (
+    original.kind !== 'activation' ||
+    !originalLifecycleOutcome(original) ||
+    original.accountId !== row.account_id ||
+    original.reservationId !== row.reservation_id ||
+    original.authnEpoch !== 1 ||
+    original.outcome.value.accountId !== row.account_id
+  )
+    return false;
+  const binding = JSON.stringify(registrationBinding(row));
+  const record = async (connection: PoolClient) => {
+    const source = await connection.query(
+      `SELECT 1 FROM auth_provisioning_receipt WHERE idempotency_key=$1 AND erasure_stage_id=$2
+       AND account_id=$3 AND registration_id=$4 AND reservation_id=$4 AND authn_epoch=$5
+       AND expires_at=$6 FOR UPDATE`,
+      [receipt.idempotency_key, stageId, row.account_id, row.reservation_id, original.authnEpoch, row.expires_at],
+    );
+    return (
+      !!source.rowCount && recordRegistrationActivation(connection, stageId, row.activation_key, original.outcome.value)
+    );
+  };
+  if ('obligationId' in owner)
+    return consumeOriginal(pool, owner.obligationId, async (connection) => {
+      const stage = await connection.query(
+        `SELECT 1 FROM auth_registration_stage s WHERE s.registration_id=$1
+         AND ${registrationBindingSql}=$2::jsonb AND s.expires_at=$3 FOR UPDATE`,
+        [stageId, binding, row.expires_at],
+      );
+      return !!stage.rowCount && record(connection);
+    });
+
+  // A committed activation can outlive its approval and lose its reply. Close
+  // only its live stage under normal producer fences. Keep the request and
+  // credential digest bound to the original caller, with no SDK return.
+  return copyTransaction(pool, async (connection) => {
+    await lockNativeErasureFrontier(connection);
+    const stage = await connection.query(
+      `SELECT 1 FROM auth_registration_stage s JOIN auth_workflow_request w ON ${originalRequest}
+       WHERE ${dueStage} AND ${registrationBindingSql}=$4::jsonb AND s.pending_reference IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM auth_erasure e WHERE e.account_id=s.account_id)
+       FOR UPDATE OF s FOR SHARE OF w`,
+      [stageId, row.consumer_workflow_id, owner.dueExpiry, binding],
+    );
+    if (!stage.rowCount || !(await record(connection))) return false;
+    const closed = await connection.query(
+      'UPDATE auth_registration_stage SET completed_at=clock_timestamp(),ciphertext=NULL WHERE registration_id=$1',
+      [stageId],
+    );
+    if (!closed.rowCount) throw new Error('Registration activation stage missing');
+    return true;
+  });
 }
 
-async function releaseExpiredRegistration(row: HeldRegistration, runtime: NativeConsumerRuntime) {
-  const current = await runtime.access.readAccount(row.account_id);
+async function releaseExpiredRegistration(
+  row: HeldRegistration,
+  runtime: NativeConsumerRuntime,
+  current: WorkflowAccount | null,
+) {
   if (!current || current.accountId !== row.account_id) return null;
   if (current.state !== 'pending' && current.state !== 'deleted') return null;
   // Kernel owns the pending deadline. A not-yet-due source refuses and stays
@@ -328,12 +355,7 @@ async function releaseExpiredRegistration(row: HeldRegistration, runtime: Native
     if (isRefusal(error)) return null;
     throw error;
   }
-  const result = registrationExpiryResult(claim, sourceResult, handleResult, responsibility, responsibilityResult);
-  if (!result) return null;
-  // The real terminal account command precedes the existing Auth obligation.
-  // Starting it releases its connection before the parent checkpoint is acquired.
-  const obligationId = await runtime.auth.internal.startAccountErasure(row.account_id);
-  return { result, obligationId };
+  return registrationExpiryResult(claim, sourceResult, handleResult, responsibility, responsibilityResult);
 }
 
 async function recordRegistrationExpiry(
@@ -350,20 +372,66 @@ async function recordRegistrationExpiry(
   );
 }
 
+// Internal only. A generic 503 (including a failed barrier read) is never
+// evidence that a competing consumer has already removed this stage.
+export const missingPendingStage = Symbol('missingPendingStage');
+
+async function acceptDueErasure(
+  pool: Pool,
+  auth: AuthService,
+  row: HeldRegistration,
+  result: RegistrationExpiryResult,
+): Promise<string | null> {
+  try {
+    return await auth.internal.startAccountErasure(row.account_id);
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      !('status' in error) ||
+      error.status !== 503 ||
+      !(missingPendingStage in error) ||
+      String(error[missingPendingStage]) !== result.sourceResult.minimumAuthnEpoch
+    )
+      throw error;
+    // All four original releases returned before this attempt. A concurrent
+    // erasure may have retired the stage and even its last reader. Only cancel
+    // this delivery. Never reconstruct a release or accept an obligation here.
+    const retired = await pool.query(
+      `SELECT 1 FROM auth_erasure e
+       JOIN auth_native_consumer_proof p ON p.store='registration' AND p.key=$1
+       WHERE e.account_id=$2 AND e.barrier::text=$3 AND e.kernel_at IS NULL AND e.source_workflow_id IS NULL
+         AND NOT EXISTS (SELECT 1 FROM auth_registration_stage WHERE registration_id=$1)
+         AND NOT EXISTS (SELECT 1 FROM auth_registration_stage WHERE account_id=$2)
+         AND ((p.binding=$4::jsonb AND p.result=$5::jsonb)
+           OR (p.binding='null'::jsonb AND p.result='{"outcome":"expired"}'::jsonb
+             AND NOT auth_native_registration_readers($1)))`,
+      [
+        row.registration_id,
+        row.account_id,
+        result.sourceResult.minimumAuthnEpoch,
+        JSON.stringify(registrationBinding(row)),
+        JSON.stringify(result),
+      ],
+    );
+    if (!retired.rowCount) throw error;
+    return null;
+  }
+}
+
 // The request is the original stage business operation with its generated ID
 // and approval reference. Compare at the owner. Never load it as caller input.
-const dueAutomation = `s.registration_id=$1 AND s.consumer_workflow_id=$2 AND s.expires_at=$3::timestamptz
+const dueStage = `s.registration_id=$1 AND s.consumer_workflow_id=$2 AND s.expires_at=$3::timestamptz
   AND s.completed_at IS NULL AND s.expired_at IS NULL
   AND s.creation_context_version=1 AND s.creation_context IS NOT NULL
   AND s.erasure_operator_id IS NOT NULL AND s.operator_reservation_id IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM auth_erasure other
-    WHERE other.account_id IN (s.erasure_creator_id,s.erasure_operator_id,s.erasure_delegate_id,s.erasure_initiator_id))
-  AND EXISTS (SELECT 1 FROM auth_workflow_request w
-    WHERE w.workflow_id=s.consumer_workflow_id AND w.erasure_stage_id=s.registration_id
-      AND w.erasure_subject_id=s.account_id AND w.erasure_operator_id=s.erasure_operator_id
-      AND w.request_party_version=1 AND w.request_context_version=1
-      AND w.request=(s.creation_binding || jsonb_build_object(
-        'registrationId',s.registration_id,'authorization',s.creation_approval_reference)))`;
+    WHERE other.account_id IN (s.erasure_creator_id,s.erasure_operator_id,s.erasure_delegate_id,s.erasure_initiator_id))`;
+const originalRequest = `w.workflow_id=s.consumer_workflow_id AND w.erasure_stage_id=s.registration_id
+  AND w.erasure_subject_id=s.account_id AND w.erasure_operator_id=s.erasure_operator_id
+  AND w.request_party_version=1 AND w.request_context_version=1
+  AND w.request=(s.creation_binding || jsonb_build_object(
+    'registrationId',s.registration_id,'authorization',s.creation_approval_reference))`;
+const dueAutomation = `${dueStage} AND EXISTS (SELECT 1 FROM auth_workflow_request w WHERE ${originalRequest})`;
 
 /** Only the due sweep owns this transition. No caller, credential, activation
  * or workflow result is resumed. A fenced creator keeps its erasure consumer. */
@@ -382,32 +450,39 @@ export async function expireDueAutomation(
     )
   ).rows[0];
   if (!heldRegistration(row)) return;
-  const released = await releaseExpiredRegistration(row, runtime);
-  if (!released) return;
+  const current = await runtime.access.readAccount(row.account_id);
+  if (current?.accountId === row.account_id && current.state === 'active' && current.fenced === false) {
+    await consumeActivation(pool, row, runtime, { dueExpiry });
+    return;
+  }
+  const result = await releaseExpiredRegistration(row, runtime, current);
+  if (!result) return;
+  const obligationId = await acceptDueErasure(pool, runtime.auth, row, result);
+  if (obligationId === null) return;
   // Only the accepted pending-account obligation can clear its own witness.
   // A crash before this commit leaves the stage due under the same command keys.
   await consumeOriginal(
     pool,
-    released.obligationId,
+    obligationId,
     async (connection) => {
       const admitted = await connection.query<Parameters<typeof requireNativeCursor>[0]>(
         `SELECT e.native_phase_version,e.phase,e.client_phase,e.after_key,e.client_id
          FROM auth_registration_stage s JOIN auth_erasure e ON e.account_id=s.account_id
          WHERE ${dueAutomation} AND e.id=$4 AND e.kernel_at IS NULL AND e.source_workflow_id IS NULL
            AND ${registrationBindingSql}=$5::jsonb FOR UPDATE OF s`,
-        [...locator, released.obligationId, JSON.stringify(registrationBinding(row))],
+        [...locator, obligationId, JSON.stringify(registrationBinding(row))],
       );
       if (!admitted.rows[0]) return false;
       requireNativeCursor(admitted.rows[0]);
-      await recordRegistrationExpiry(connection, row, released.result);
-      await connection.query("SELECT set_config('auth.erasure_obligation',$1,true)", [released.obligationId]);
+      await recordRegistrationExpiry(connection, row, result);
+      await connection.query("SELECT set_config('auth.erasure_obligation',$1,true)", [obligationId]);
       const terminal = await connection.query(
         `UPDATE auth_registration_stage s SET expired_at=clock_timestamp(),
            erasure_release_at=COALESCE(erasure_release_at,clock_timestamp()),ciphertext=NULL,credential_digest=NULL
          WHERE s.registration_id=$1 AND EXISTS (
            SELECT 1 FROM auth_native_consumer_proof p WHERE p.store='registration' AND p.key=s.registration_id
              AND p.binding=${registrationBindingSql} AND p.result=$2::jsonb)`,
-        [stageId, JSON.stringify(released.result)],
+        [stageId, JSON.stringify(result)],
       );
       if (!terminal.rowCount) throw new Error('Registration expiry proof mismatch');
       return true;
