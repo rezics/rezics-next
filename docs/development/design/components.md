@@ -96,18 +96,19 @@ on cards, detail pages and replies.
 
 ## Expanding in place
 
-**Expand in place only if the closed control or reading section already owns its whole local row.**
-Judge the visible layout inside the card, column, sidebar, panel or page. A title, count and chevron can form one trigger.
-An independent action beside it rules out inline expansion. Wrappers, incidental wrapping and taking
-a row only on opening never qualify.
+**Expand in place only if the closed section owns its full row in the card, column, sidebar, panel or page.**
+Ignore wrappers and incidental wrapping. An independent command such as Pin rules out inline expansion.
 
-- Give a short [disclosure](../../../packages/ui/docs/controls.md#form-fields) such as a score distribution its own row.
-- In shared rows like [Review filters](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--review-questions),
-  open a [menu or popover](../../../packages/ui/docs/overlays.md#menu). Use a sheet, dialog or page for longer tasks.
-  In [Advanced ratings](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--advanced-ratings)
-  scroll only long results, keeping search and paging available.
-- Open, cancel and reopen on phone and desktop by keyboard and touch. Keep the trigger and peers visible and
-  stationary. Return focus on dismissal. Applying a filter may change results and their summary.
+- A navigation group’s name, count and arrow can own one row. In [Launcher](../../launcher/library.md#navigation),
+  the name opens the collection. Its arrow shows or hides games below it.
+- Give a [disclosure](../../../packages/ui/docs/controls.md#form-fields) such as a score distribution its own row.
+- Use a [menu or popover](../../../packages/ui/docs/overlays.md#menu) for
+  [Review filters](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--review-questions).
+  Use a sheet, dialog or page for longer tasks. In
+  [Advanced ratings](https://storybook.rezics.com/?path=/story/book-works-ratings-and-reviews--advanced-ratings),
+  scroll only long results while keeping search and paging available.
+- Open, cancel and reopen on phone and desktop by keyboard and touch. Keep shared controls stationary.
+  Return focus on dismissal. Filters may change results and their summary.
 
 A paragraph or short list can own the row. Put **More** after the preview and **Less** after the last
 item. Omit both if everything fits. Let readers scroll long previews by keyboard or touch. Link the
