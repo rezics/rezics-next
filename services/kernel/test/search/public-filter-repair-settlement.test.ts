@@ -122,40 +122,44 @@ test('an unpublished PIT keeps its original repair job across capture retries', 
     meaning: n.f.meaning,
   });
   try {
-    for (let step = 0; step < 256; step++) {
-      const result = await first.capture({ plan, snapshot: 'pit' }, context());
-      expect(result.status).toBe('preparing');
-      if (result.status !== 'preparing') throw new Error('Expected an unpublished observation');
-      if (result.repair.job.includes(':bootstrap:')) {
-        if (step === 0) {
-          const competing = await first.capture({ plan, snapshot: 'prepared' }, context());
-          expect(competing).toMatchObject({ status: 'preparing', repair: result.repair });
-        }
-        await first.repairStep(result.repair, context());
-        continue;
-      }
-      // Retire the actual factory that opened the PIT. A separate native
-      // request must recover the same committed registration and lease.
-      await first.close(context());
-      const original = await n.f.db.pool.query<{ bootstrap: string; queried: string }>(
-        `SELECT r.consumer_bootstrap AS bootstrap,o.queried FROM search.public_filter_registration r
+    const opening = await first.capture({ plan, snapshot: 'pit' }, context());
+    if (opening.status !== 'preparing') throw new Error('Expected a new unpublished registration');
+    const { repair } = opening;
+    expect(repair.job).toStartWith('0:bootstrap:');
+    const bootstrap = decodeURIComponent(repair.job.slice('0:bootstrap:'.length));
+    expect(await first.capture({ plan, snapshot: 'prepared' }, context())).toMatchObject({
+      status: 'preparing',
+      repair,
+    });
+    // Locate the transfer by the actual registration, independently of the
+    // wake-up identity that another request will hand to the scheduler.
+    for (let step = 0; step <= 4096; step++) {
+      const worker = await first.repairStep(repair, context());
+      expect(worker.status).toBe('progress');
+      const original = await n.f.db.pool.query<{ queried: string }>(
+        `SELECT o.queried FROM search.public_filter_registration r
          JOIN search.public_filter_observation o
            ON (o.partition_no,o.registration,o.consumer_bootstrap)=(r.partition_no,r.id,r.consumer_bootstrap)
-         WHERE o.observation=$1 AND o.state='open' AND r.consumer_work IS NULL AND o.consumer_work IS NOT NULL`,
-        [result.repair.job],
+         WHERE r.partition_no=0 AND r.consumer_bootstrap=$1 AND o.state='open'
+           AND r.consumer_work IS NULL AND o.consumer_work IS NOT NULL`,
+        [bootstrap],
       );
+      if (!original.rowCount) continue;
       expect(original.rowCount).toBe(1);
+      // A new request must recover the same job after its opener closes.
+      await first.close(context());
       const competing = await n.native.operations.capture({ plan, snapshot: 'prepared' }, context());
-      expect(competing).toMatchObject({ status: 'preparing', repair: result.repair });
+      expect(competing).toMatchObject({ status: 'preparing', repair });
+      expect(worker).toMatchObject({ job: repair });
       const retained = await n.f.db.pool.query(
         'SELECT id FROM search.public_filter_registration WHERE partition_no=0 AND consumer_bootstrap=$1 AND consumer_work IS NULL',
-        [original.rows[0]!.bootstrap],
+        [bootstrap],
       );
       expect(retained.rowCount).toBe(1);
       for (let retry = 0; retry < 2; retry++) {
         const next = await n.native.operations.capture({ plan, snapshot: 'pit' }, context());
-        expect(next).toMatchObject({ status: 'preparing', repair: result.repair });
-        await n.native.operations.repairStep(result.repair, context());
+        expect(next).toMatchObject({ status: 'preparing', repair });
+        await n.native.operations.repairStep(repair, context());
       }
       const queried = decodePublicFilterNativeState<PublicFilterQueriedObservation>(original.rows[0]!.queried);
       const closed = await createPublicFilterCustody(n.f.db.pool).closeObservation(queried, n.search, context());
@@ -163,11 +167,11 @@ test('an unpublished PIT keeps its original repair job across capture retries', 
       const replacement = await n.native.operations.capture({ plan, snapshot: 'prepared' }, context());
       expect(replacement.status).toBe('preparing');
       if (replacement.status !== 'preparing') throw new Error('Expected a new preparation after PIT closure');
-      expect(replacement.repair.job).not.toBe(result.repair.job);
+      expect(replacement.repair.job).not.toBe(repair.job);
       expect(replacement.repair.job).toContain(':bootstrap:');
       const previous = await n.f.db.pool.query(
         'SELECT id FROM search.public_filter_registration WHERE partition_no=0 AND consumer_bootstrap=$1',
-        [original.rows[0]!.bootstrap],
+        [bootstrap],
       );
       expect(previous.rowCount).toBe(0);
       return;
