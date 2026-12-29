@@ -848,6 +848,16 @@ async function chapterLanguageForm(page: Page, chapterTitle: string) {
   return page.getByRole('form', { name: 'Chapter body languages', exact: true });
 }
 
+async function chooseChapterLanguageSource(
+  form: Locator,
+  draftTitle: string,
+  saved: Awaited<ReturnType<typeof readNativePost>>,
+) {
+  await form.getByRole('button', { name: `Use saved version · Post · ${draftTitle}`, exact: true }).click();
+  const selected = form.getByRole('region', { name: 'Selected saved version', exact: true });
+  await inspectStudioDetails(selected, [saved.id, saved.revisionId, saved.sha256]);
+}
+
 async function permitChapterLanguageSource(form: Locator) {
   const consent = form.getByRole('region', { name: 'Permission for this saved version', exact: true });
   await consent.getByRole('button', { name: 'Permit this version for this Book', exact: true }).click();
@@ -863,15 +873,32 @@ async function associateChapterLanguage(
   chapterTitle: string,
   language: string,
   title: string,
-  { makeDefault, permit }: { makeDefault?: boolean; permit?: boolean } = {},
+  {
+    draftTitle,
+    saved,
+    makeDefault,
+    permit,
+  }: {
+    draftTitle: string;
+    saved: Awaited<ReturnType<typeof readNativePost>>;
+    makeDefault?: boolean;
+    permit?: boolean;
+  },
 ) {
   const form = await chapterLanguageForm(page, chapterTitle);
   await form.getByLabel('Language code', { exact: true }).fill(language);
   await form.getByLabel('Chapter title in this language', { exact: true }).fill(title);
-  if (makeDefault)
-    await form.getByRole('button', { name: 'Declare this language as the default', exact: true }).click();
+  await chooseChapterLanguageSource(form, draftTitle, saved);
+  if (makeDefault) {
+    const name = 'Declare this language as the default';
+    await form.getByRole('button', { name, exact: true, pressed: false }).click();
+    await form.getByRole('button', { name, exact: true, pressed: true }).waitFor({ state: 'visible' });
+  }
   if (permit) await permitChapterLanguageSource(form);
-  await form.getByRole('button', { name: 'Attach saved version', exact: true }).click();
+  await form.getByRole('button', { name: 'Review edit', exact: true }).click();
+  const review = form.getByRole('region', { name: 'Review edit', exact: true });
+  await review.getByRole('heading', { name: `Selected saved version · ${language}`, exact: true }).waitFor();
+  await review.getByRole('button', { name: 'Attach or replace for this language', exact: true }).click();
   await form.waitFor({ state: 'hidden' });
 }
 
@@ -2035,11 +2062,16 @@ nativeTest(
             await openBookStudio(page, catalogueId!);
             await page.getByRole('button', { name: chapterOneTitle!, exact: true }).click();
             await associateChapterLanguage(page, chapterOneTitle!, 'en', chapterOneTitle!, {
+              draftTitle: seed!.chapterOne.title,
+              saved: chapterOne!,
               makeDefault: true,
               permit: true,
             });
             await pickDraft(page, seed!.chapterFrench.title);
-            await associateChapterLanguage(page, chapterOneTitle!, 'fr', frenchTitle);
+            await associateChapterLanguage(page, chapterOneTitle!, 'fr', frenchTitle, {
+              draftTitle: seed!.chapterFrench.title,
+              saved: chapterFrench!,
+            });
             const current = await readStructure(seed!.author, catalogueId!);
             const languages = await seed!.author
               .hostedCatalogues({ id: catalogueId! })
@@ -2049,6 +2081,7 @@ nativeTest(
               throw new Error(`Draft language readback returned ${languages.status}`);
             const rows = languages.data.items;
             expect(rows.find((row) => row.language === 'en')).toMatchObject({
+              title: chapterOneTitle!,
               isDefault: true,
               target: { postId: chapterOne!.id, revisionId: chapterOne!.revisionId, sha256: chapterOne!.sha256 },
             });
@@ -2244,7 +2277,7 @@ nativeTest(
             await openBookStudio(page, catalogueId!);
             await pickDraft(page, seed!.chapterFrench.title);
             const form = await chapterLanguageForm(page, chapterOneTitle!);
-            await revealExactVersion(form, chapterFrench!);
+            await chooseChapterLanguageSource(form, seed!.chapterFrench.title, chapterFrench!);
             await permitChapterLanguageSource(form);
             const owner = await readOwnedBook(seed!.author, seed!.authorAccountId, catalogueId!);
             expect(owner.item.headRevisionId).toBe(activationOperands!.expectedDraftHeadRevisionId);
