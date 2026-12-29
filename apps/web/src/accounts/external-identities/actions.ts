@@ -8,7 +8,7 @@ import { prepareSession, sessionSubject, viewerCredential } from '../../session/
 import { readWithin } from '../management/read-deadline';
 import { routedId } from '../reference';
 import type { Request, Response } from './contract';
-import { telegramCode } from './callback.server';
+import { telegramCode } from '../../session/telegram-callback.server';
 
 const id = v.custom<string>(routedId);
 const key = v.pipe(v.string(), v.uuid());

@@ -1,4 +1,4 @@
-import { setCookie, clearCookie, cookie } from '../../session/cookies';
+import { setCookie, clearCookie, cookie } from './cookies';
 
 const name = '__Host-rezics_telegram_link';
 

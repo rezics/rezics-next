@@ -2,7 +2,7 @@ import { companionPath } from '@rezics/account-sync/identity';
 import { companionRequest } from './account-sync/companion.server';
 import { env, WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { NonRetryableError } from 'cloudflare:workflows';
-import { telegramCallback } from './accounts/external-identities/callback.server';
+import { telegramCallback } from './session/telegram-callback.server';
 import { authRequest } from './session/routes.ts';
 import { nativeHandoffCompletePath } from './session/native-handoff';
 import { prepareSession } from './session/request.ts';

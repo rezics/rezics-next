@@ -5,7 +5,7 @@ open the same localized page. Sign-in and account creation return only to that p
 The current session controls the workspace, including the confirmation dialog.
 Replacing or invalidating it cancels outstanding work and removes private results.
 
-The Telegram return goes through the Worker before rendering. A two-minute HttpOnly cookie
+The [Telegram return](../../session/telegram-callback.server.ts) goes through the Worker before rendering. A two-minute HttpOnly cookie
 keeps the authorization code on the server. The server function requires the tab's original
 state, active viewer and session CSRF protection. Kernel owns [provider setup](../../../../../services/bot/README.md#allow-claims-across-groups),
 proof checks and the link version. An interrupted exchange requires a fresh login if refreshing

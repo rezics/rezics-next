@@ -5,7 +5,16 @@ import { kernelClient } from '../kernel/client';
 import { preparedPrivateReaderOrigin } from '../moderation/private-reader-origin';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { readAccount, readOperations, readPending, readReviewer, performOperation, validOperation } from './transport';
+import { ClaimFailure, claimPageSize, createPenName, listAgentClaims, type PublicClaimPage } from './claims';
+import {
+  readIdentities,
+  readAccount,
+  readOperations,
+  readPending,
+  readReviewer,
+  performOperation,
+  validOperation,
+} from './transport';
 import { withVerificationDeadline } from './deadline';
 
 async function viewer() {
@@ -85,9 +94,6 @@ export const decideVerification = createServerFn({ method: 'POST' })
     if (!identity) return { state: 'denied' as const };
     return performOperation(kernelClient(), identity.authorization, data, getRequest().signal);
   });
-
-import { ClaimFailure, claimPageSize, createPenName, listAgentClaims, type PublicClaimPage } from './claims';
-import { readIdentities } from './transport';
 
 function expectedViewer(value: unknown) {
   if (typeof value !== 'string' || !value || value.length > 128) throw new Error('Invalid viewer');

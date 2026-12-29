@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { withVerificationDeadline } from './deadline';
+import { readWithin } from '../accounts/management/read-deadline';
 
 export type AgentClaim = {
   id: string;
@@ -46,7 +46,7 @@ export async function listAgentClaims(
   cursor?: string,
   caller?: AbortSignal,
 ): Promise<AgentClaimPage> {
-  const result = await withVerificationDeadline(
+  const result = await readWithin(
     async (signal) =>
       use === 'review'
         ? client['verification-requests']['agent-claims'].get({
@@ -72,29 +72,6 @@ export async function listAgentClaims(
   return { claims, next };
 }
 
-export async function readAgentClaim(
-  client: KernelClient,
-  authorization: string,
-  accountId: string,
-  claimId: string,
-  caller?: AbortSignal,
-): Promise<AgentClaim> {
-  const result = await withVerificationDeadline(
-    (signal) =>
-      client
-        .accounts({ accountId })
-        ['agent-claims']({ claimId })
-        .get({
-          headers: { authorization },
-          fetch: { signal, cache: 'no-store' },
-        }),
-    caller,
-  );
-  if (result.error || !result.data) throw new ClaimFailure(result.status);
-  if (result.data.claim.id !== claimId) throw new ClaimFailure(0);
-  return checkClaim(result.data.claim, accountId);
-}
-
 export async function createPenName(
   client: KernelClient,
   authorization: string,
@@ -103,7 +80,7 @@ export async function createPenName(
   key: string,
   caller?: AbortSignal,
 ): Promise<AgentClaim> {
-  const result = await withVerificationDeadline(
+  const result = await readWithin(
     (signal) =>
       client
         .accounts({ accountId })

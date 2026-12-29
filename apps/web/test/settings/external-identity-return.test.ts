@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { telegramCallback, telegramCode } from '../../src/accounts/external-identities/callback.server';
+import { telegramCallback, telegramCode } from '../../src/session/telegram-callback.server';
 
 test('Telegram callbacks keep proof out of the document and require the initiating tab state', () => {
   const page = 'https://web.example/en/external-identities';
