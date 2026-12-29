@@ -7,6 +7,7 @@ import { readHostedLanguageBinding } from './hosted-chapter-language-store.ts';
 import {
   InvalidHostedStructureError,
   type HostedDependencies,
+  type HostedByline,
   type HostedDocumentTarget,
 } from './hosted-chapters-model.ts';
 import { readVersionedHostedPlacement } from './hosted-chapters-version-reads.ts';
@@ -14,6 +15,7 @@ import { hostedTargetKey, sameHostedTarget, validateHostedTarget } from './hoste
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
 import { readHostedVersionSnapshot } from './hosted-version-store.ts';
 import { prepareManuscriptOwner, prepareManuscriptPublic } from './manuscript-authority.ts';
+import { accountBylineLabel } from './manuscript-byline.ts';
 import openingSql from './manuscript-opening.sql';
 import type { ReadContext } from './model.ts';
 import { ContentNotFoundError } from './read-errors.ts';
@@ -22,7 +24,8 @@ import type { RevisionDisclosureMembership } from './revision-disclosure-model.t
 
 type Dependencies = Pick<HostedDependencies, 'pool' | 'access'>;
 type Metadata = Readonly<{ authorId: string; licence: string; revisionId: string; sha256: string }>;
-type Opening = Metadata & Readonly<{ title: string; visibility: 'draft' | 'published' }>;
+type Opening = Metadata &
+  Readonly<{ penName?: Required<HostedByline>; title: string; visibility: 'draft' | 'published' }>;
 type Source = Metadata & Readonly<{ headRevisionId: string; securityRevision: string }>;
 type Verify = (client: AccessClient) => Promise<void>;
 
@@ -62,7 +65,15 @@ async function retainOpening<T>(
       (requireRevise && (context.actor.kind !== 'account' || row.author_account_id !== context.actor.accountId))
     )
       throw new ContentNotFoundError();
+    if (
+      (row.byline_subject_id !== null || row.byline_label !== null) &&
+      (!row.byline_subject_id || !row.byline_label || routeOf(row.byline_subject_id) === null)
+    )
+      throw new ContentNotFoundError();
     const selected: Opening = {
+      ...(row.byline_subject_id && row.byline_label
+        ? { penName: { subjectId: row.byline_subject_id, label: row.byline_label } }
+        : {}),
       authorId: row.author_account_id,
       revisionId: row.revision_id,
       title: row.title,
@@ -120,6 +131,15 @@ export async function prepareManuscriptOpening(
   return { value, anchor, current, publication };
 }
 
+export async function publicManuscriptByline(
+  client: AccessClient,
+  opening: Opening,
+): Promise<HostedByline | undefined> {
+  if (opening.penName) return opening.penName;
+  const label = await accountBylineLabel(client, opening.authorId);
+  return label ? { label } : undefined;
+}
+
 /** Only the current, explicitly published opening can supply an introduction. */
 export async function readPublicManuscriptOpening(deps: Dependencies, catalogueId: string, context: ReadContext) {
   const opening = await retainOpening(deps, catalogueId, context, false, async (client, _author, head) => {
@@ -132,7 +152,10 @@ export async function readPublicManuscriptOpening(deps: Dependencies, catalogueI
     if (!rows[0]) throw new ContentNotFoundError();
     return { body: verifiedManuscriptBody(rows[0].body, head.sha256), subjectIds: rows[0].subject_ids };
   });
-  const { value, anchor } = await opening.current();
+  let byline: HostedByline | undefined;
+  const { value, anchor } = await opening.current(async (client) => {
+    byline = await publicManuscriptByline(client, opening.value);
+  });
   return {
     anchor,
     value: {
@@ -142,6 +165,7 @@ export async function readPublicManuscriptOpening(deps: Dependencies, catalogueI
       sha256: value.sha256,
       title: value.title,
       licence: value.licence,
+      ...(byline ? { byline } : {}),
       ...opening.selected,
     },
   };

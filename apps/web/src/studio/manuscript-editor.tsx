@@ -1,7 +1,9 @@
+import { ManuscriptBylinePicker } from './manuscript-byline';
+import { bylineCopy } from './manuscript-byline-copy';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import type { SceneInsertion } from './history-scene-view';
 import { ShareOpening } from './manuscript-opening-share';
-import { IdentifierDetail } from '../resource-identifier';
+import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
 import { HostedPublicationPointLink } from './hosted-publication-point-link';
 import { RevisionReference } from './version-reference';
 import { WritingTitle, ScrolledTitle } from './writing-title';
@@ -787,6 +789,12 @@ function Editor({
               {state.created.item.title}
             </Heading>
           ) : null}
+          {state.created && working.byline && (
+            <div className="studio-action-row">
+              {bylineCopy[locale].byline} · <bdi className="wrap-anywhere">{working.byline.label}</bdi>
+              <ResourceIdentifier label={working.byline.label} value={working.byline.subjectId} locale={locale} />
+            </div>
+          )}
           <p role="status">
             {state.created ? m.studio_workspace_saved({}, options) : m.studio_workspace_organized({}, options)}
           </p>
@@ -872,6 +880,7 @@ function Editor({
                     : copy.stale
                 : error.message || m.studio_workspace_failure_unavailable({}, options)}
           </p>
+          {opening && working.byline && error.kind === 'unavailable' && <p>{bylineCopy[locale].check}</p>}
           {changedAfterSave || (phase === 'editing' && !dirty) ? editLatest : null}
           {phase === 'failed-read' && stale && owner && (!changedAfterSave || placement) ? (
             <BookLinks owner={owner} locale={locale} bookHref={bookHref} routed={Boolean(directOpening || placement)} />
@@ -1245,6 +1254,16 @@ function Editor({
                   <p role="alert">{copy.titleLimit}</p>
                 ) : null}
               </Field>
+              {opening && (
+                <ManuscriptBylinePicker
+                  binding={binding}
+                  accountLabel={saved?.accountLabel}
+                  value={working.byline ?? null}
+                  current={visit.isCurrent}
+                  disabled={busy}
+                  choose={(byline) => visit.edit({ byline })}
+                />
+              )}
               {opening ? (
                 <p className="studio-help">{selection.kind === 'create' ? desk.intro : copy.opening}</p>
               ) : null}
@@ -1330,6 +1349,12 @@ function Editor({
                   unsaved={dirty || pending}
                   locale={locale}
                 >
+                  {opening && (
+                    <p className="studio-help">
+                      {bylineCopy[locale].byline} ·{' '}
+                      <bdi>{working.byline?.label ?? saved?.accountLabel ?? bylineCopy[locale].account}</bdi>
+                    </p>
+                  )}
                   <DocumentBody
                     renderExtension={previewStudioExtension}
                     document={working.body}
@@ -1473,6 +1498,9 @@ function Editor({
           {review.kind === 'opening' ? (
             <>
               {review.action !== 'withdraw' ? <p>{decision?.help}</p> : null}
+              {review.action === 'publish' && (review.base.byline || review.published?.byline) && (
+                <p>{bylineCopy[locale].help}</p>
+              )}
               <OpeningReviewContent
                 review={review}
                 binding={binding}

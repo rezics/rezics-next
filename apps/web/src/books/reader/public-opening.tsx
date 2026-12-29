@@ -1,3 +1,4 @@
+import { PublicByline } from './public-byline';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
@@ -117,6 +118,11 @@ function OpeningRead({
         <h1 className="text-3xl font-semibold text-balance sm:text-4xl" dir="auto">
           {opening.title}
         </h1>
+        {opening.byline && (
+          <div>
+            <PublicByline byline={opening.byline} locale={locale} />
+          </div>
+        )}
         <dl className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">
           <dt>{m.own_drafts_licence({}, options)}</dt>
           <dd>
@@ -131,7 +137,7 @@ function OpeningRead({
         visitKey={opening.revisionId}
         renderImage={(occurrence) => (
           <NativeDocumentImage
-            image={isCurrent() ? admitted.get(occurrence.mediaId) ?? null : null}
+            image={isCurrent() ? (admitted.get(occurrence.mediaId) ?? null) : null}
             occurrence={occurrence}
             alt={occurrence.alt}
             locale={locale}
@@ -186,8 +192,7 @@ export function PublicBookOpening({
     () => visit.isCurrent() && session.snapshot() === generation,
     [visit, session, generation],
   );
-  const unavailable =
-    !anonymous && (browser.state === 'unavailable' || observed?.state === 'unavailable');
+  const unavailable = !anonymous && (browser.state === 'unavailable' || observed?.state === 'unavailable');
   const ready =
     anonymous ||
     (browser.state === 'signed-out' && observed?.state === 'signed-out') ||

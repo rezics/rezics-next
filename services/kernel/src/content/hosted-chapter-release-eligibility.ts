@@ -98,7 +98,13 @@ export async function prepareHostedChapterReleases(
   }
   const observed = vector.filter(({ home }) => homes.has(home));
   return async (client) => {
-    if ((await lockAndComparePublicationAuthorityHomes(client, observed)).matches) return keys;
+    if ((await lockAndComparePublicationAuthorityHomes(client, observed)).matches) {
+      if (
+        !original ||
+        (await hostedPublicationOpeningTarget(client, catalogueId, null))?.revisionId === opening.revisionId
+      )
+        return keys;
+    }
     if (original) throw new ContentNotFoundError();
     return [];
   };

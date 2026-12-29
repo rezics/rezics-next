@@ -52,7 +52,18 @@ test('Book readers resume the selected manuscript translation after a new releas
     );
     const subjectId = subject.id;
     expect(partitionOf(routeOf(subjectId)!)).not.toBe(home);
-    const opening = manuscript('The captain kept a daily log.', 'The ferry log', [subjectId]);
+    const { claim } = await f.post<{ claim: { id: string; subjectId: string; label: string } }>(
+      '/v1/accounts/' + f.authorId + '/pen-names',
+      { name: 'Kaoru' },
+      { status: 201 },
+    );
+    const byline = { subjectId: claim.subjectId, label: 'Kaoru' };
+    const opening = {
+      ...manuscript('The captain kept a daily log.', 'The ferry log', [subjectId]),
+      byline: { claimId: claim.id, ...byline },
+    };
+    await f.post('/v1/manuscripts', opening, { as: f.system.actors.other, status: 404 });
+    await f.post('/v1/manuscripts', { ...opening, byline: { ...opening.byline, label: 'Forged' } }, { status: 404 });
     const book = await f.createBook(opening);
     const { path, catalogueId } = book;
     const discovery = `/v1/subjects/${subjectId}/hostedCatalogues?includeTitle=1`;
@@ -97,6 +108,17 @@ test('Book readers resume the selected manuscript translation after a new releas
         { key: publicationKey },
       );
     const first = await publish();
+    const introduction = await f.get(path + '/opening', guest);
+    expect(introduction.byline).toEqual(byline);
+    expect(JSON.stringify(introduction)).not.toContain(f.authorId);
+    expect(JSON.stringify(introduction)).not.toContain(claim.id);
+    const description = await f.system.kernel.handle(
+      new Request('https://content.test' + path + '?kind=publication&includeTitle=1', {
+        headers: { 'rezics-release-author': f.authorId },
+      }),
+    );
+    expect(description.status).toBe(200);
+    expect(description.headers.has('rezics-release-published-at')).toBe(false);
 
     // Follow the guest's Subject result and preferred-language contents to the exact reviewed bytes.
     const listing = { catalogueId, kind: 'publication', threadId: null, title: opening.title };
@@ -129,7 +151,7 @@ test('Book readers resume the selected manuscript translation after a new releas
     const body = `${book.occurrence(selected.occurrenceId)}/body`;
     const exact = `${body}?${release}&language=${selected.selectedLanguage}&${new URLSearchParams(pin)}&preferredLanguages=en`;
     const chapter = await f.get<HostedResolutionView & { selectedLanguage: string }>(exact, guest);
-    const document = documentEvidence(french, f.authorId);
+    const document = { ...documentEvidence(french, claim.subjectId), byline };
     expect(chapter).toMatchObject({
       catalogueId,
       revisionId,
@@ -179,7 +201,7 @@ test('Book readers resume the selected manuscript translation after a new releas
       revisionId: current.revisionId,
       selectedLanguage: 'fr',
       occurrence: { target: next },
-      document: documentEvidence(correction, f.authorId),
+      document: { ...documentEvidence(correction, claim.subjectId), byline },
     });
     expect(await f.get(exact, guest)).toEqual(chapter);
 
@@ -202,8 +224,20 @@ test('Book readers resume the selected manuscript translation after a new releas
       resume: { ...metadata, document },
     });
 
+    // Claim loss cannot replace a published credit with the account name, or prevent withdrawal.
+    await f.post('/v1/accounts/' + f.authorId + '/agent-claims/' + claim.id + ':release', {});
+    expect(await f.get(exact, guest)).toEqual(chapter);
     // Withdrawal must close both the public link and private resume before the index catches up.
     const withdrawn = await book.visibility(published, 'draft');
+    await f.request(
+      'PUT',
+      book.privatePath + '/visibility',
+      { visibility: 'published' },
+      {
+        ifMatch: JSON.stringify(withdrawn.revisionId),
+        status: 404,
+      },
+    );
     expect(await listings()).toEqual([]);
     await f.get(exact, { ...guest, status: 404 });
     expect(await f.get(checkpoint, returning)).toEqual({

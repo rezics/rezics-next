@@ -8,7 +8,7 @@ import {
   hostedOwnerViewer,
   type HostedDocumentTarget,
 } from './hosted-contract';
-import { manuscriptInput, manuscriptView, type ManuscriptView } from './manuscript-document';
+import { chapterInput, manuscriptInput, manuscriptView, type ManuscriptView } from './manuscript-document';
 
 export { manuscriptInput, manuscriptView, type ManuscriptView };
 
@@ -35,7 +35,7 @@ export const readDocumentInput = v.strictObject({ ...visit, ...document, revisio
 export const listDocumentsInput = v.strictObject({ ...visit, ...book, cursor });
 export const listRevisionsInput = v.strictObject({ ...visit, ...document, cursor });
 export const createBookInput = v.strictObject({ ...write, body: manuscriptInput });
-export const createDocumentInput = v.strictObject({ ...write, ...book, body: manuscriptInput });
+export const createDocumentInput = v.strictObject({ ...write, ...book, body: chapterInput });
 export const reviseDocumentInput = v.strictObject({
   ...write,
   ...document,

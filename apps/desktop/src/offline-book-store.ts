@@ -309,7 +309,12 @@ function chapterEntry(href: string, manifest: unknown): ChapterEntry | null {
     !matchesSource(target, searchParams, catalogueId) ||
     target.revisionId !== searchParams.get('bodyRevision') ||
     target.sha256 !== sha ||
-    !exactObject(document, ['encoding', 'canonicalBytes', 'sha256', 'authorId', 'licence']) ||
+    !exactObject(document, ['encoding', 'canonicalBytes', 'sha256', 'authorId', 'licence'], ['byline']) ||
+    (Object.hasOwn(document, 'byline') &&
+      (!Object.hasOwn(target, 'documentId') ||
+        !exactObject(document.byline, ['label'], ['subjectId']) ||
+        !boundedText(document.byline.label, 1024) ||
+        (Object.hasOwn(document.byline, 'subjectId') && document.byline.subjectId !== document.authorId))) ||
     document.encoding !== 'base64' ||
     document.licence !== 'CC0-1.0' ||
     !isHostedId(document.authorId) ||

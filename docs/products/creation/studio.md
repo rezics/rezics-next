@@ -24,6 +24,22 @@ outline unchanged until you review and confirm the new version. Use **Edit outli
 arrange chapters. When you are ready for readers, review the opening’s visibility and follow
 [Book publishing](publishing.md).
 
+## Choose the name readers see
+
+Studio uses your account name by default. Under the opening title, choose **Publish as**
+and pick a pen name. Check the short record reference if two names look alike.
+
+- **New pen name** creates a public name you can use immediately. You can have several.
+  The link to your account stays private unless you share it.
+- If the name already has an entry, choose **Claim an existing name**. The request opens
+  separately so you can keep writing. Request it as a pen name and reopen the list after
+  approval. Representing someone gives you no right to publish under their name.
+
+Your account keeps control of the book. Saving a draft keeps the choice private until
+you publish the opening. Publishing a different name updates the credit on the opening
+and original chapters, including earlier releases. Copies already downloaded can keep
+the earlier name. Posts you reuse keep their own credits.
+
 ## Manuscript overview
 
 In **Works**, open the **Organize** menu on an original book and choose **Manuscript

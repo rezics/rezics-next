@@ -1,6 +1,9 @@
 import type { DocumentSnapshot } from '@rezics/document';
 import type { HostedDocumentTarget } from './hosted-chapters-model.ts';
 
+export type ManuscriptByline = Readonly<{ claimId: string; subjectId: string; label: string }>;
+export type ManuscriptBookInput = ManuscriptInput & Readonly<{ byline?: ManuscriptByline | null }>;
+
 export type ManuscriptInput = Readonly<{
   title: string;
   body: DocumentSnapshot;
@@ -8,7 +11,7 @@ export type ManuscriptInput = Readonly<{
   subjectIds: readonly string[];
 }>;
 
-export type ManuscriptRevisionInput = ManuscriptInput &
+export type ManuscriptRevisionInput = ManuscriptBookInput &
   Readonly<{
     titleFromRevisionId?: string;
     replaceErasedTitle?: true;
@@ -17,10 +20,11 @@ export type ManuscriptRevisionInput = ManuscriptInput &
 export type ManuscriptVisibility = 'draft' | 'published';
 
 /** The selected revision can be historical. Visibility and the edit validator belong to the live document. */
-export type ManuscriptView = ManuscriptInput &
+export type ManuscriptView = ManuscriptBookInput &
   HostedDocumentTarget &
   Readonly<{
     authorId: string;
+    accountLabel?: string;
     headRevisionId: string;
     publishedRevisionId?: string;
     openingChanged?: boolean;

@@ -21,6 +21,7 @@ import type {
   HostedDocumentTarget,
   HostedPostTarget,
 } from './hosted-chapters-model.ts';
+import { savedByline, currentByline, type StoredByline } from './manuscript-byline.ts';
 import { prepareManuscriptOpening, prepareManuscriptPublicationSource } from './manuscript-disclosure.ts';
 import {
   observeIssuedRevisionDisclosure,
@@ -61,8 +62,9 @@ export async function hostedPublicationOpeningTarget(
   const route = routeOf(catalogueId);
   if (threadId === null) {
     const row = (
-      await client.query<OpeningHead>(
-        `SELECT m.published_revision_id AS head_revision_id,encode(r.body_sha256,'hex') AS sha256
+      await client.query<OpeningHead & StoredByline & { author_account_id: string }>(
+        `SELECT m.author_account_id, r.byline_claim_id, r.byline_subject_id, r.byline_label,
+                m.published_revision_id AS head_revision_id,encode(r.body_sha256,'hex') AS sha256
          FROM content.manuscript m
          JOIN content.manuscript_revision r ON r.route=m.route AND r.catalogue_id=m.catalogue_id
           AND r.document_id=m.document_id AND r.revision_id=m.published_revision_id
@@ -72,7 +74,10 @@ export async function hostedPublicationOpeningTarget(
         [route, catalogueId],
       )
     ).rows[0];
-    return row?.sha256
+    if (!row) return null;
+    const byline = savedByline(row);
+    if (byline && !(await currentByline(client, row.author_account_id, byline))) return null;
+    return row.sha256
       ? { catalogueId, documentId: catalogueId, revisionId: row.head_revision_id, sha256: row.sha256 }
       : null;
   }
@@ -517,6 +522,11 @@ export async function prepareHostedPointDisclosureEligibility(
       // The public observations used separate read lifetimes. Fence their native
       // authorities on the writer's connection without reopening those reads.
       if (!(await lockAndComparePublicationAuthorityHomes(client, expected)).matches) return false;
+      // A separately managed name can be released without moving the Book's head.
+      if ('documentId' in catalogueOpening) {
+        const opening = await hostedPublicationOpeningTarget(client, catalogueId, null);
+        if (opening?.revisionId !== catalogueOpening.revisionId) return false;
+      }
       for (const observation of privateObservations) {
         if (!(await revisionDisclosureSourceCurrent(client, observation.source))) return false;
         if (!(await revisionDisclosureStillIssued(client, observation.disclosureId))) return false;

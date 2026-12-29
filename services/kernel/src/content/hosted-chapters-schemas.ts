@@ -8,6 +8,10 @@ const closed = { additionalProperties: false } as const;
 export const HostedIdSchema = t.String({
   pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
 });
+export const HostedBylineSchema = t.Object(
+  { subjectId: t.Optional(HostedIdSchema), label: t.String({ minLength: 1, maxLength: 512 }) },
+  closed,
+);
 const nullableId = t.Union([HostedIdSchema, t.Null()]);
 const digest = t.String({ pattern: '^[0-9a-f]{64}$' });
 const title = t.String({ minLength: 1, maxLength: 256 });
@@ -227,6 +231,7 @@ export const HostedResolutionSchema = t.Object(
           canonicalBytes: t.String({ maxLength: Math.ceil(MAX_DOCUMENT_BYTES / 3) * 4 }),
           sha256: digest,
           authorId: HostedIdSchema,
+          byline: t.Optional(HostedBylineSchema),
           licence: t.String({ minLength: 1, maxLength: 128 }),
           subjectIds: t.Optional(t.Array(HostedIdSchema, { maxItems: 128, uniqueItems: true })),
         },

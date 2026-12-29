@@ -27,6 +27,8 @@ import {
   type HostedOwnerInventory,
 } from '../../../studio/hosted-contract';
 import { sealedStageLocator } from '../../../studio/hosted-release-preparation-locator';
+import { bylinePage, bylineRequests } from '../../../studio/manuscript-byline-actions';
+import { setFakeAgentClaims } from '../../../kernel/fake/verification';
 import { manuscriptNative } from '../../../studio/manuscript-actions';
 import {
   manuscriptInput,
@@ -173,12 +175,23 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   let changed = scenario === 'changed-outline';
   const items: HostedOutlineWindowPage['items'] = [];
   const versions = new Map<string, ManuscriptView[]>();
+  function publicCredit() {
+    const history = versions.get(catalogueId);
+    const published = history?.find((row) => row.revisionId === history[0]?.publishedRevisionId);
+    return published?.byline
+      ? {
+          authorId: published.byline.subjectId,
+          byline: { subjectId: published.byline.subjectId, label: published.byline.label },
+        }
+      : { authorId: author.accountId, byline: { label: 'Avery Lane' } };
+  }
 
   async function save(documentId: string, input: ManuscriptInput, decision?: ManuscriptView['visibility']) {
     const revisionId = id(++sequence);
     const history = versions.get(documentId) ?? [];
     const visibility = decision ?? history[0]?.visibility ?? 'draft';
     const { title, body, licence, subjectIds } = input;
+    const byline = input.byline === undefined ? (history[0]?.byline ?? null) : input.byline;
     const sha256 = await editionDocumentDigest(body);
     const previous = decision ? undefined : history.find((view) => view.revisionId === history[0]?.publishedRevisionId);
     const view: ManuscriptView = {
@@ -191,6 +204,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       revisionId,
       headRevisionId: revisionId,
       authorId: author.accountId,
+      ...(documentId === catalogueId ? { byline, accountLabel: 'Avery Lane' } : {}),
       sha256,
       visibility,
       ...(visibility === 'published'
@@ -198,7 +212,8 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
             publishedRevisionId: previous?.revisionId ?? revisionId,
             openingChanged:
               !!previous &&
-              (previous.title !== title ||
+              (previous.byline?.claimId !== byline?.claimId ||
+                previous.title !== title ||
                 previous.sha256 !== sha256 ||
                 previous.licence !== licence ||
                 previous.subjectIds.join() !== subjectIds.join()),
@@ -233,6 +248,9 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
           body: exportBook ? exportText(text) : fromPlainText(text, 'blocks'),
           licence: 'LicenseRef-rezics-terms',
           subjectIds: [],
+          ...(documentId === catalogueId && scenario === 'published'
+            ? { byline: { claimId: id(1), subjectId: id(1).replace('9d4e', '9d4f'), label: 'Kaoru' } }
+            : {}),
         },
         (scenario === 'published' || released || configuredOpening || review || correction || scenario === 'endings') &&
           documentId === catalogueId
@@ -1128,7 +1146,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
           canonicalBytes: btoa(Array.from(bytes, (n) => String.fromCharCode(n)).join('')),
           sha256: pin.sha256,
           licence: saved.licence,
-          authorId: saved.authorId,
+          ...publicCredit(),
         },
       });
     }
@@ -1218,7 +1236,7 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
           encoding: 'base64',
           canonicalBytes: btoa(Array.from(bytes, (n) => String.fromCharCode(n)).join('')),
           sha256: pin.sha256,
-          authorId: saved.authorId,
+          ...publicCredit(),
           licence: saved.licence,
         },
       });
@@ -1287,7 +1305,8 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     if (method === 'GET' && pathname === `${catalogue}/opening`) {
       if (!published) return missing();
       const { title, body, licence, subjectIds } = published;
-      return Response.json({ ...target(published), title, body, licence, subjectIds });
+      const { byline } = publicCredit();
+      return Response.json({ ...target(published), title, body, licence, subjectIds, byline });
     }
     if (method === 'GET' && (pathname === catalogue || pathname === `${catalogue}/outline`)) {
       const selected = searchParams.get('revisionId');
@@ -1623,7 +1642,10 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
   };
 }
 
-export function prepareManuscript(scenario: Scenario, { allowNewBook = false, library = false, series = false } = {}) {
+export function prepareManuscript(
+  scenario: Scenario,
+  { allowNewBook = false, library = false, series = false, penNames = 0 } = {},
+) {
   return () => {
     const respond = manuscriptResponses(scenario);
     // A returning writer can start a separate book without replacing the original or its chapters.
@@ -1736,13 +1758,19 @@ export function prepareManuscript(scenario: Scenario, { allowNewBook = false, li
     });
     // The recorded Website session has no token epoch. Bind only the manuscript port to this
     // constructed author. The installed client still validates the selected viewer, bytes and receipts.
-    const native = createManuscriptNative(createKernelClient(storyKernelOrigin, { fetch: recorded }), author);
+    const client = createKernelClient(storyKernelOrigin, { fetch: recorded });
+    const native = createManuscriptNative(client, author);
+    const previousBylines = bylineRequests.send;
+    setFakeAgentClaims(penNames);
+    bylineRequests.send = (data, signal) => bylinePage(client, 'Bearer story', data, signal);
     const original = { ...manuscriptNative };
     const release = prepareStoryServerRequests();
     Object.assign(manuscriptNative, native);
     globalThis.fetch = recorded;
     return () => {
       if (globalThis.fetch === recorded) globalThis.fetch = previous;
+      bylineRequests.send = previousBylines;
+      setFakeAgentClaims(0);
       if (manuscriptNative.readDocument === native.readDocument) Object.assign(manuscriptNative, original);
       release();
     };

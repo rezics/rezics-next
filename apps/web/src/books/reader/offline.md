@@ -6,6 +6,11 @@ Public reading and device retention require separate decisions.
 Use the [server offer](offline-offer.server.ts) for an exact authorized chapter
 and the [offline source](offline-source.ts) to open a verified copy.
 
+Bind the offer's `authorId` to the public attribution on the selected body. For a pen
+name this is the Agent's Subject ID. A changed attribution requires a matching offer.
+Store only the public credit with the verified chapter and show the saved label offline.
+An existing download keeps the credit it received.
+
 ## One exact chapter on a native host
 
 The existing `/${locale}/books/${id}/read` route accepts a local chapter only through the installed native bridge
