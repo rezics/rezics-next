@@ -84,9 +84,10 @@ independent. Supply links or buttons, localized names and known counts. The call
 and the selected occurrence.
 
 A dedicated navigation group [expands in place](../../docs/design/components.md#expanding-in-place)
-even when `render` makes the name a link or button. The
-[Library sidebar](../../apps/library/src/renderer/library/sidebar/library-sidebar.tsx) keeps one group open
-at a time and lets the player close it. The [Web shelf](../../apps/web/src/library/workspace/collection-rail.tsx)
+even when `render` makes the name a link or button. In the
+[Library sidebar](../../apps/library/src/renderer/library/sidebar/library-sidebar.tsx), track open groups
+by ID so people can compare several lists and close each independently. The
+[Web shelf](../../apps/web/src/library/workspace/collection-rail.tsx)
 sets `membersInPopover` for a compact preview. Extra row actions such as Pin also put members in a popover.
 [Try both controls](https://storybook.rezics.com/ui/?path=/story/data-display-shelves-library-rail--browse-collection)
 with the keyboard or by touch.

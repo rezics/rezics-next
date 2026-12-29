@@ -73,7 +73,7 @@ For example, a recording's booklet names a performer on two pages. Both uses cou
 If the booklet and the album catalogue both identify the composition, each counts the composition once and neither
 is its only reference. Open **Values** for either entry, **Only reference** for a smaller set citing that
 entry alone, or **No citations shown** for gaps. **View fact** opens the exact selected value with its locators.
-**Back to coverage** returns to that value in the expanded group. In **By fact**, the field finder gives
+**Back to coverage** returns to that value in the popover. In **By fact**, the field finder gives
 the cited fraction for fields with a mixture of cited and uncited values.
 
 This [analysis](entity-analysis.md) counts displayed statements in this Subject reading, including separate
@@ -85,7 +85,7 @@ shown means the reader sees none here. Visibility and source quality cannot be i
 Use the current reader, language, Context, rank and spoiler selection. Start in field order and stop before
 a value would exceed 100 values or 200 displayed citation parts in total. Mark a partial comparison, or
 show an unavailable comparison if the first value cannot fit. **By fact** keeps the full reading. Reuse
-the existing bibliography in memory, with one expanded group and no additional requests. A new reading
+the existing bibliography to populate the current popover without further requests. A new reading
 retires the comparison and its return target. Focused synopsis visits keep their own evidence.
 
 Keep the selected synopsis separate from a general Sources visit. Only the active disclosed passage can publish
