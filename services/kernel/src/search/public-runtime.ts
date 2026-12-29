@@ -1,4 +1,4 @@
-import { bookProjectionRepair, type BookProjectionRepair } from '../request/book-projection-repair.ts';
+import { withBookProjectionDelivery } from '../semantic/book-projection-delivery.ts';
 import { publishedCatalogueProperties } from './catalogue-properties.ts';
 import { prepareScopedSuggestionWindow, prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
@@ -1390,20 +1390,19 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             }
           };
           if (!locator || scope.state !== 'active') return step();
-          const repair: BookProjectionRepair = {
-            pool: config.pool,
-            consumer: job.consumer,
-            bootstrap: '0:' + locator[1],
-          };
-          return bookProjectionRepair.run(repair, async () => {
-            const result = await step();
-            if (!repair.displaced || !('reason' in result) || result.reason !== 'source_pending') return result;
-            // Recover through the regular population owner. It must independently
-            // bind the failed original before opening a fresh generation.
-            const next = await runtime.prepareDefaultHome(scope, context, 'book-filters');
-            if (repair.superseded) return { status: 'retired' as const };
-            if (!next || next.job === job.job || !isDeepStrictEqual(next.consumer, job.consumer)) return result;
-            return { status: 'replaced' as const, job: next };
+          return withBookProjectionDelivery(config.pool, job.consumer, '0:' + locator[1], async (repair) => {
+            try {
+              const result = await step();
+              if (!repair.displaced || !('reason' in result) || result.reason !== 'source_pending') return result;
+              // Recover through the regular population owner. It must independently
+              // bind the failed original before opening a fresh generation.
+              const next = await runtime.prepareDefaultHome(scope, context, 'book-filters');
+              if (repair.superseded) return { status: 'retired' as const };
+              if (!next || next.job === job.job || !isDeepStrictEqual(next.consumer, job.consumer)) return result;
+              return { status: 'replaced' as const, job: next };
+            } finally {
+              repair.finish();
+            }
           });
         }
         const release = (await requestMeaning(context, digest))?.release;

@@ -1,5 +1,5 @@
 import { memoizedValue } from '../memoized.ts';
-import { bookProjectionRepair } from '../request/book-projection-repair.ts';
+import { bookProjectionRenewal, captureBookProjectionRepair } from './book-projection-repair.ts';
 import { bindSqlOperands, correlateSql } from '../database/pg-parameters.ts';
 import { originalOpeningSql } from './public-filter-original-copy.ts';
 import { beginTerminalSubjectPopulation } from './public-filter-terminal-population.ts';
@@ -4361,12 +4361,11 @@ export function createNativePublicFilterSourceBinding(
           (existing.row.state !== 'capturing' && existing.row.state !== 'begun'))
       )
         throw new BindingError('binding_mismatch');
-      const replayed = !existing && usePublishedCoverage === 'reconcile' ? bookProjectionRepair.getStore() : undefined;
-      const displaced = replayed?.displaced;
+      const displaced = !existing && usePublishedCoverage === 'reconcile' ? bookProjectionRenewal() : undefined;
       if (
         displaced &&
-        (replayed?.pool !== pool ||
-          !isDeepStrictEqual(consumer, replayed.consumer) ||
+        (displaced.pool !== pool ||
+          !isDeepStrictEqual(consumer, displaced.consumer) ||
           !('representation' in capture) ||
           !capture.populationCoverage ||
           snapshot !== 'pit')
@@ -5174,14 +5173,14 @@ export function createNativePublicFilterSourceBinding(
       // named publication through the ordinary, idempotent bootstrap insertion.
       const cut =
         existing ??
-        (displaced && replayed
+        (displaced
           ? await withBoundedCommandConnection(db, deadline, async (client) => {
               await client.query('BEGIN');
               const current = await nativeSourceQuery(client, mixedBookRenewal, {
                 physical_target: consumer.physicalTarget,
                 incarnation: consumer.incarnation,
                 read_definition: resolved.definition.readDefinition,
-                bootstrap: nativeId(replayed.bootstrap),
+                bootstrap: nativeId(displaced.bootstrap),
                 consumer: ports.search.encodeConsumer(consumer),
                 registration: registration.registration.id,
                 observation: displaced.observation,
@@ -5190,7 +5189,7 @@ export function createNativePublicFilterSourceBinding(
                 source_epoch: displaced.epoch,
                 source_position: displaced.position.toString(),
               });
-              if (current?.superseded) replayed.superseded = true;
+              if (current?.superseded) displaced.supersede();
               if (!current?.renew || current.superseded) throw new BindingError('owner_unavailable');
               const opened = await open(client);
               checkDeadline({ deadline });
@@ -6103,7 +6102,7 @@ export function createNativePublicFilterSourceBinding(
             'representation' in cut.definition.capture &&
             cut.definition.capture.populationCoverage &&
             page.status === 'complete'
-              ? bookProjectionRepair.getStore()
+              ? captureBookProjectionRepair()
               : undefined;
           if (
             !(await retainedPublicFilterProjectionDependenciesCurrent(
@@ -6116,13 +6115,13 @@ export function createNativePublicFilterSourceBinding(
                   repair.bootstrap === input.bootstrap &&
                   isDeepStrictEqual(repair.consumer, input.queried.consumer)
                 )
-                  repair.displaced = {
+                  repair.displace({
                     observation: input.queried.snapshot.observation,
                     execution: input.execution,
                     partition,
                     epoch,
                     position,
-                  };
+                  });
               },
             ))
           )
