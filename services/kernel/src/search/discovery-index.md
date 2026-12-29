@@ -153,9 +153,11 @@ for the resulting frontiers and a fresh full inventory.
 The finalizer can advance six existing certificates together after all native readers observe the new head
 and the Account epoch, Account revision and claim revision still match. One batch checks at most 64 positions
 in total, starting after the oldest certificate at each home. Each position must contain exactly one intact event
-in the original epoch. A Semantic locator completion needs its completed delivery and original source position at or
-before the oldest certificate. The receipt accepts the Core envelope's 19-digit sequence and the plain decimal
-position used by explicit locator scheduling. A Search writer notification needs a position recorded by the ordinary Subject
+in the original epoch. A Semantic locator completion needs its completed delivery and the original event in
+that epoch. The source position can be at or before the oldest certificate. Within the suffix, only an earlier
+[canonical delivery proved by the same scan](../../test/search/discovery-finalization.test.ts) qualifies.
+The receipt accepts the Core envelope's 19-digit sequence and the plain decimal position used by explicit locator
+scheduling. A Search writer notification needs a position recorded by the ordinary Subject
 publication gate on a different physical target. The gate records its consecutive fence, cursor and release
 positions in the same commands that move it. Copy drains, index writes and erasure jobs supply no such proof.
 Semantic canonical-generation announcements, handoffs and delivered notices also qualify when the event has
@@ -166,6 +168,11 @@ The update locks the exact generation, active home, caught-up receiver and origi
 Homes beyond the current suffix allowance remain eligible for the next turn. A proven suffix can wait for its
 own replay checkpoint with the existing certificates retained.
 An incomplete proof leaves the affected home on its existing reconciliation path.
+
+[Semantic prepares the fixed statements](../semantic/discovery-write-preparation.ts) for this advance and for
+[Book withdrawal publication](discovery-copy-intent.ts). Search keeps the physical checks, client and dispatch.
+Both operations bind their evidence inside the update. The Book writer prepares publication before settling
+the copy and still publishes after an idempotent settlement so a lost publication can recover.
 
 Empty native partitions register replay with the Core checkpoint sentinel `(epoch NULL, position 0)`. Nonempty
 partitions retain their actual epoch and position; subsequent relay advances use the ordinary checkpoint CAS.
