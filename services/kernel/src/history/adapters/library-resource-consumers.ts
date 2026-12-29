@@ -7,7 +7,8 @@ import {
   type HistoryRegistry,
 } from '../contract/index.ts';
 
-const command = 'library.resource.put';
+export const RESOURCE_COMMAND = 'library.resource.put';
+export const RESOURCE_EVENT = 'com.rezics.library.resource.changed.v1';
 const unavailable = { ready: false, gap: 'library-resource-association-unavailable' } as const;
 
 // Either the actor or the organization may reach its barrier first. Personal writes combine both roles.
@@ -27,16 +28,22 @@ function resourceWriter({ accounts, locator, partition }: HistoryArtifact, barri
   return (writer.roles & ~roles['acting-human']) === expected ? writer : undefined;
 }
 
+/** The selected receiver covers only the one-account union from a personal save. */
+export function isPersonalResourceCopy(artifact: HistoryArtifact, barrier: HistoryBarrier): boolean {
+  return artifact.accounts.length === 1 && resourceWriter(artifact, barrier) !== undefined;
+}
+
 /** No workflow consumes this receipt. Outbox settlement is checked independently by the minimizer. */
 export function registerLibraryResourceConsumers(history: HistoryRegistry) {
   history.registerOwner({
-    name: command,
+    name: RESOURCE_COMMAND,
     artifactType: 'command-receipt/v1',
     version: 1,
+    selectedReceiver: 'library-resource/v1',
     async readiness(_tx, artifact, barrier) {
       const { locator } = artifact;
       return locator.artifactType === 'command-receipt/v1' &&
-        locator.commandKindId === COMMAND_HISTORY_KINDS[command] &&
+        locator.commandKindId === COMMAND_HISTORY_KINDS[RESOURCE_COMMAND] &&
         locator.principalKind === 'account' &&
         locator.principalId === resourceWriter(artifact, barrier)?.accountId
         ? { ready: true }
@@ -44,9 +51,10 @@ export function registerLibraryResourceConsumers(history: HistoryRegistry) {
     },
   });
   history.registerOwner({
-    name: 'com.rezics.library.resource.changed.v1',
+    name: RESOURCE_EVENT,
     artifactType: 'outbox-event/v1',
     version: 1,
+    selectedReceiver: 'library-resource/v1',
     async readiness(_tx, artifact, barrier) {
       return artifact.locator.artifactType === 'outbox-event/v1' && resourceWriter(artifact, barrier)
         ? { ready: true }

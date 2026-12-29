@@ -1,0 +1,22 @@
+-- unbound: take at most one of eight indexed scheduling keys before the independent home command.
+WITH due AS MATERIALIZED (
+  SELECT job_id,locator,next_attempt FROM core.local_history_work
+  WHERE receiver='library-resource' AND next_attempt<=now()
+  ORDER BY next_attempt,job_id,locator LIMIT 8
+), picked AS MATERIALIZED (
+  SELECT w.job_id,w.locator,j.partition_no FROM due d
+  JOIN core.local_history_work w USING(job_id,locator)
+  JOIN core.preference_history_job j USING(job_id)
+  WHERE w.receiver='library-resource' AND w.next_attempt=d.next_attempt
+  ORDER BY d.next_attempt,d.job_id,d.locator LIMIT 1 FOR UPDATE OF w,j SKIP LOCKED
+), claimed AS (
+  UPDATE core.local_history_work w SET next_attempt=now()+interval '10 seconds'
+  FROM picked p WHERE w.job_id=p.job_id AND w.locator=p.locator
+  RETURNING w.job_id,w.locator,w.selected_original_id,w.partition_epoch,w.next_attempt::text AS ticket,p.partition_no
+), changed_home AS (
+  UPDATE core.preference_history_job j SET phase='scan',scan_partition=0,verify_partition=0,
+    scan_type=NULL,scan_locator=NULL,gap=NULL,next_run=now()
+  FROM claimed c JOIN core.partition p USING(partition_no)
+  WHERE j.job_id=c.job_id AND j.phase='pending' AND p.write_state='active' AND p.epoch<>c.partition_epoch
+)
+SELECT job_id,partition_no,locator,selected_original_id,partition_epoch,ticket FROM claimed LIMIT 1;
