@@ -3,14 +3,31 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { addressLease, readLease, browserObservation } from '../../reader/lifetime/index';
 import { defaultReader, type Reader } from '../../subject/reader';
 import type { AgentReaderResult } from './agent-reader-read';
-import type { AgentReaderQueryKey, AgentReaderQueryScope } from './agent-queries';
 
 export type AgentReaderPath = { kind: 'overview' } | { kind: 'view'; view: string };
-export type ReaderFailure = 'unavailable' | 'rejected' | 'signed-out' | 'closed' | 'preparing' | 'retired';
+export type ReaderFailure = Extract<AgentReaderResult, { kind: 'default' }>['reason'];
+
+type AgentReaderQueryKey = readonly ['agent-reader', string, string, string, string | null, number, number, number];
+
+/** One private observer owns one mounted route and one observed credential admission. */
+export type AgentReaderQueryScope = {
+  reader: string | null;
+  enabled: boolean;
+  queryKey: AgentReaderQueryKey;
+  current: () => boolean;
+  retire: (reason?: ReaderFailure) => void;
+  accept: (result: AgentReaderResult) => void;
+};
+
 let nextMount = 0;
 let nextGeneration = 0;
 
-export type AgentReaderObservation = AgentReaderQueryScope & {
+type AgentReaderObservation = AgentReaderQueryScope & {
+  route: string;
+  revision: number;
+  mount: number;
+  generation: number;
+  accepts: (result: AgentReaderResult | undefined) => boolean;
   subscribe: (listener: () => void) => () => void;
   version: () => number;
   activate: () => void;

@@ -2,35 +2,9 @@ import { queryOptions } from '@tanstack/react-query';
 import { personalRead, publicRead } from '../../kernel/query';
 import { defaultReader } from '../../subject/reader';
 import type { AccountView } from './account-profile-reading';
-import { readAgentReader, type AgentReaderResult } from './agent-reader-read';
-import type { ReaderFailure } from './agent-reader';
+import { readAgentReader } from './agent-reader-read';
+import type { AgentReaderQueryScope } from './agent-reader';
 import { readAgentPage } from './agent-actions';
-
-export type AgentReaderQueryKey = readonly [
-  'agent-reader',
-  string,
-  string,
-  string,
-  string | null,
-  number,
-  number,
-  number,
-];
-
-/** One private observer owns one mounted route and one observed credential admission. */
-export type AgentReaderQueryScope = {
-  reader: string | null;
-  route: string;
-  revision: number;
-  mount: number;
-  generation: number;
-  enabled: boolean;
-  queryKey: AgentReaderQueryKey;
-  current: () => boolean;
-  retire: (reason?: ReaderFailure) => void;
-  accept: (result: AgentReaderResult) => void;
-  accepts: (result: AgentReaderResult | undefined) => boolean;
-};
 
 /** The public profile and overview document, shared by the server loader and hydrated page. */
 export const agentPageQuery = (handle: string, locale: string, search?: string) =>
