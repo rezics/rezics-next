@@ -20,3 +20,27 @@ export const LIBRARY_ADMITTED_DIRECTORY_CLOSING_METADATA =
   LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS * (metadata.releasedPage + metadata.copy) +
   metadata.insert +
   3;
+
+/** Compare only the declared identity statement. Charge bytes from the original dispatch. */
+export const normalizeIdentityStatement = (sql: string) =>
+  sql
+    .replace(/--[^\n]*/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/;$/, '')
+    .trim();
+
+/** A private statement can participate in the same exact lookup without publishing its text. */
+export class IdentityStatementKey {
+  readonly #key: string;
+
+  constructor(sql: string) {
+    this.#key = normalizeIdentityStatement(sql);
+    Object.freeze(this);
+  }
+
+  static matches(key: string, expected: string | IdentityStatementKey): boolean {
+    return key === (typeof expected === 'string' ? normalizeIdentityStatement(expected) : expected.#key);
+  }
+}
+Object.freeze(IdentityStatementKey);
