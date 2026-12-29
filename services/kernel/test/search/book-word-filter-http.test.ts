@@ -9,7 +9,7 @@ import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-par
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { bookPopulationGenericPlans } from '../../src/semantic/public-filter-coverage-population.ts';
 import contextPublicEvidence from '../../src/semantic/context-public-evidence.sql';
-import { BOOK_DETAIL_ADMISSION_HEADER } from '../../src/http/book-detail-admission.ts';
+import { BOOK_DETAIL_ADMISSION_HEADER } from '../../src/http/headers.ts';
 import { discoveryConsumer } from '../../src/search/consumer-name.ts';
 import { PublicBookSessions } from '../../src/search/public-book-session.ts';
 import type { DiscoveryServingObservation } from '../../src/search/default-discovery.ts';
