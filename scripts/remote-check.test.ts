@@ -158,11 +158,9 @@ test('ledger command phases pair monotonic markers and report malformed or unpai
   });
 });
 
-test('remote phase receipts keep host boundaries, caller slot wait and missing live-start authority distinct', () => {
-  const resources = {
+function resourceClock() {
+  return {
     schema: 1 as const,
-    host: 'check-a',
-    run: 'run-7',
     boot: 'boot-7',
     supervisor: { pid: 7, start: '1234', group: 7 },
     cgroup: null,
@@ -173,6 +171,10 @@ test('remote phase receipts keep host boundaries, caller slot wait and missing l
     samples: [],
     sampledMaxCores: null,
   };
+}
+
+test('remote phase receipts keep host boundaries, caller slot wait and missing live-start authority distinct', () => {
+  const resources = { ...resourceClock(), host: 'check-a', run: 'run-7' };
   const completed = remoteCheckPhaseReceipt({
     host: 'check-a',
     run: 'run-7',
@@ -583,6 +585,11 @@ if (script.startsWith('python3 -c ') && script.includes('truncated launch')) {
 const hostConfigs = JSON.parse(readFileSync(dir + '/config.json', 'utf8'));
 const knownHost = Object.hasOwn(hostConfigs, address);
 const config = hostConfigs[address] ?? {};
+const reply = (kind: string, line: string) => {
+  if (config.receiptWarning) console.error(config.receiptWarning);
+  if (config.stderrOnly === kind) console.error(line);
+  else console.log(line);
+};
 const controlPath = options.find((option) => option.startsWith('ControlPath='));
 const updateConfig = (updates: Record<string, unknown>) => {
   const file = dir + '/config.json';
@@ -994,7 +1001,7 @@ if (script.includes('/proc/loadavg')) {
   holdUntilRelease(() => release());
 } else if (script.includes("printf 'STOPPED")) {
   log({ kind: 'stop', slotHeld: slotHeld(), script });
-  console.log('STOPPED');
+  reply('stop', 'STOPPED');
 } else if (script.includes('REMOTE_CHECK_RECONCILE_STATUS')) {
   log({ kind: 'reconciliation-status' });
   if (config.receiptWarning) console.error(config.receiptWarning);
@@ -1049,9 +1056,13 @@ if (script.includes('/proc/loadavg')) {
 } else if (script.includes('REMOTE_CHECK_RUN_LIFETIME_STATUS')) {
   log({ kind: 'lifetime-status', slotHeld: slotHeld() });
   const receipt = dir + '/' + hostKey + '.lifetime';
-  if (existsSync(receipt)) console.log('remote-check: infrastructure failure: remote run timed out ' + readFileSync(receipt, 'utf8'));
+  if (existsSync(receipt)) reply('lifetime', 'remote-check: infrastructure failure: remote run timed out ' + readFileSync(receipt, 'utf8'));
 } else if (script.includes('REMOTE_CHECK_PHYSICAL_RESOURCES')) {
-  // These transport scenarios have no cgroup fixture; observation is explicitly unavailable.
+  if (config.resources) {
+    const host = address.slice(address.indexOf('@') + 1).replace(/\\.test$/, '');
+    const run = readFileSync(dir + '/' + hostKey + '.run-id', 'utf8');
+    reply('resources', JSON.stringify({ ...config.resources, host, run }));
+  }
 } else if (script.includes('REMOTE_CHECK_PREPARED_INPUTS')) {
   if (!config.preparedInputs) process.exit(4);
   if (config.receiptWarning) console.error(config.receiptWarning);
@@ -1079,7 +1090,8 @@ if (script.includes('/proc/loadavg')) {
       const bytes = config.returnedFiles?.[path] ? Buffer.from(config.returnedFiles[path], 'base64') : contents;
       return { path, size: bytes.byteLength, sha256: createHash('sha256').update(bytes).digest('hex'), kind: 'file' };
     });
-  console.log('MANIFEST ' + Buffer.from(JSON.stringify(manifest)).toString('base64'));
+  if (config.invalidProbeLine) console.log('unexpected probe line');
+  reply('manifest', 'MANIFEST ' + Buffer.from(JSON.stringify(manifest)).toString('base64'));
   console.log('ZSTD ' + (config.zstd === false ? '0' : '1'));
 } else if (script.includes('REMOTE_CHECK_BASE_STATE')) {
   log({ kind: 'base', script, slotHeld: slotHeld() });
@@ -1188,8 +1200,11 @@ if (script.includes('/proc/loadavg')) {
 } else {
   log({ kind: 'cleanup', script, slotHeld: slotHeld() });
   const runId = script.match(/^run_id=([^\\r\\n]+)$/m)?.[1]?.replace(/^'|'$/g, '');
-  if (script.includes('original lease release remains unverified') && !config.verifyUnacknowledgedLease) process.exit(75);
-  if (runId) console.log('CLEANED ' + runId);
+  if (script.includes('original lease release remains unverified') && !config.verifyUnacknowledgedLease) {
+    console.error('lease still held');
+    process.exit(75);
+  }
+  if (runId) reply('cleanup', 'CLEANED ' + runId);
 }
 `;
 
@@ -1330,6 +1345,9 @@ type Event = { kind: string; address?: string; [key: string]: unknown };
 type HostConfig = {
   reconciliationStatus?: Record<string, unknown>;
   receiptWarning?: string;
+  stderrOnly?: 'stop' | 'cleanup' | 'lifetime';
+  invalidProbeLine?: boolean;
+  resources?: ReturnType<typeof resourceClock>;
   retainedPreparationAbort?: boolean;
   stallHeartbeats?: boolean;
   slotReleaseExit?: number;
@@ -2082,8 +2100,8 @@ function workspace(tmpfs = false): string {
   return directory;
 }
 
-test('cleanup-only reconciliation removes one exact run without a native receipt or output probe', async () => {
-  const fixture = scenario({ other: {}, a: {} });
+test('cleanup-only reconciliation requires stop and cleanup acknowledgements on stdout for the exact run', async () => {
+  const fixture = scenario({ other: {}, a: { receiptWarning: 'transport warning' } });
   const previous = {
     PATH: process.env.PATH,
     FAKE_DIR: process.env.FAKE_DIR,
@@ -2098,14 +2116,16 @@ test('cleanup-only reconciliation removes one exact run without a native receipt
   });
   const physical = { host: 'a', run: randomUUID() };
   try {
-    const settlement = await reconcileRemoteRun({
-      hosts: readHosts(fixture.env.KERNEL_CHECK_REMOTE!),
-      physical,
-      workspace: root,
-      returns: [],
-      allowedHosts: ['a'],
-      cleanupOnly: true,
-    });
+    const reconcile = () =>
+      reconcileRemoteRun({
+        hosts: readHosts(fixture.env.KERNEL_CHECK_REMOTE!),
+        physical,
+        workspace: root,
+        returns: [],
+        allowedHosts: ['a'],
+        cleanupOnly: true,
+      });
+    const settlement = await reconcile();
     expect(settlement).toMatchObject({
       host: physical.host,
       run: physical.run,
@@ -2129,6 +2149,13 @@ test('cleanup-only reconciliation removes one exact run without a native receipt
     expect(events.some((event) => event.kind === 'rsync' || event.kind === 'run')).toBe(false);
     expect(events.some((event) => event.kind === 'status')).toBe(false);
     expect(events.some((event) => event.kind === 'returns')).toBe(false);
+
+    rewriteHostConfig(fixture.env, 'a', { receiptWarning: '', stderrOnly: 'cleanup' });
+    const missing = await reconcile();
+    expect(missing.cleanup.status).toBe('unknown');
+    expect(missing.cleanup.failures.join(' ')).toContain('expected run cleanup acknowledgement was missing');
+    rewriteHostConfig(fixture.env, 'a', { stderrOnly: 'stop' });
+    await expect(reconcile()).rejects.toThrow('original run stop verification');
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];
@@ -3692,14 +3719,17 @@ test('a dropped run reconnects through repeated status losses, then returns its 
       statusFailureProbes: [1, 2, 4],
       statusCompleteAfter: 5,
       statusWarning: 'ControlPath stale; disabling multiplexing',
+      receiptWarning: 'transport warning',
       present: ['.temp/output'],
       returnedContent: 'completed output\n',
     },
   });
   env.REMOTE_CHECK_RETRY_BACKOFF_MS = '1';
-  const result = await remote(env, workspace(), ['true'], ['--returns', '.temp/output']);
+  const directory = workspace();
+  const result = await remote(env, directory, ['true'], ['--returns', '.temp/output']);
 
-  expect(result.code).toBe(0);
+  expect(result.code, result.stderr).toBe(0);
+  expect(readFileSync(join(directory, '.temp/output'), 'utf8')).toBe('completed output\n');
   expect(result.stderr).toMatch(/reconnected to a in [0-9.]+ s/);
   expect(result.stderr.match(/reconnected to a in [0-9.]+ s/g)).toHaveLength(2);
   expect(
@@ -3710,6 +3740,25 @@ test('a dropped run reconnects through repeated status losses, then returns its 
   expect(events().filter((event) => event.kind === 'run')).toHaveLength(1);
   expect(events().filter((event) => event.kind === 'rsync' && event.step === 'returns copy')).toHaveLength(1);
   expect(events().filter((event) => event.kind === 'stop')).toHaveLength(0);
+});
+
+test('unexpected returns stdout blocks copying and a lifetime marker on stderr cannot classify exit 124', async () => {
+  const { env, events } = scenario({
+    a: {
+      available: 8e9,
+      exit: 124,
+      lifetimeFailure: true,
+      stderrOnly: 'lifetime',
+      present: ['artifact'],
+      invalidProbeLine: true,
+    },
+  });
+  const result = await remote(env, workspace(), ['true'], ['--returns', 'artifact']);
+  expect(result.code, result.stderr).toBe(124);
+  expect(result.stderr).toContain('returns failed after native command exit 124: remote-check: invalid returns probe');
+  expect(result.stderr).not.toContain(RUN_LIFETIME_FAILURE_MARKER);
+  expect(events().filter((event) => event.kind === 'run')).toHaveLength(1);
+  expect(events().some((event) => event.kind === 'rsync' && event.step === 'returns copy')).toBe(false);
 });
 
 test('reconnect recovers a command diagnostic retained before streaming and keeps cleanup secondary', async () => {
@@ -10829,6 +10878,8 @@ test.each([false, true])(
         available: 8e9,
         exit: 124,
         lifetimeFailure: true,
+        receiptWarning: 'transport warning',
+        resources: resourceClock(),
         slotReleaseExit: 255,
         slotStderr: 'mux peer closed',
         verifyUnacknowledgedLease: verified,
@@ -10858,6 +10909,7 @@ test.each([false, true])(
     expect(code, stderr).toBe(verified ? 124 : 1);
     const settlement = JSON.parse(stdout.split('SETTLED ')[1]!.trim());
     expect(settlement.native).toMatchObject({ exitCode: 124, lifetimeFailure: { phase: 'run-lifetime' } });
+    expect(settlement.native.resources).toEqual({ ...resourceClock(), host: 'a', run: settlement.run });
     expect(settlement.returns).toMatchObject({ status: 'missing', missing: ['artifact'] });
     expect(settlement.transportChildReaped).toBe(true);
     expect(settlement.cleanup.status).toBe(verified ? 'verified' : 'unknown');
@@ -10866,7 +10918,7 @@ test.each([false, true])(
       const failures = settlement.cleanup.failures.join(' ');
       expect(failures).toContain('slot lease release failed');
       expect(failures).toContain('exit 255, diagnostic "mux peer closed"');
-      expect(failures).toContain('run cleanup verification before a result; exit 75');
+      expect(failures).toContain('run cleanup verification before a result; exit 75, diagnostic "lease still held"');
     }
     expect(fixture.events().filter(({ kind }) => kind === 'run')).toHaveLength(1);
   },

@@ -678,6 +678,16 @@ test('Management keeps an uncertain Undo across an admission outage without repl
 });
 
 test('The existing leaf accepts only actual scoped reads, partitions exact address/cursors and retires reads before commit without old seed revival', async () => {
+  const review = spyOn(await import('../src/library/rich-private-entry/view'), 'RichPrivateEntry');
+  function correctionVisit() {
+    const props = review.mock.calls.at(-1)?.[0];
+    if (!props?.admitted || !props.origin.isCurrent()) throw new Error('Expected the current private review');
+    // The source-correction command carries this exact value through the BFF validator.
+    const visit = props.origin.lifetime;
+    expect(visit.length).toBeGreaterThan(0);
+    expect(visit.length).toBeLessThanOrEqual(192);
+    return visit;
+  }
   const reads: ReturnType<typeof deferred<SubjectLibrarySlotData>>[] = [];
   const source = queries.subjectLibraryQuery;
   spyOn(queries, 'subjectLibraryQuery').mockImplementation((...args) => ({
@@ -692,6 +702,9 @@ test('The existing leaf accepts only actual scoped reads, partitions exact addre
   await ready();
   await act(async () => reads.at(-1)!.resolve(baseline()));
   await settle();
+  const initial = correctionVisit();
+  await paint();
+  expect(correctionVisit()).toBe(initial);
   expect(host.textContent).not.toContain('A private label');
   await openCollections();
   await act(async () => document.querySelector<HTMLButtonElement>('[data-subject-private-tools]')!.click());
@@ -705,18 +718,24 @@ test('The existing leaf accepts only actual scoped reads, partitions exact addre
   expect(host.textContent).not.toContain('A private state');
   await act(async () => reads.at(-1)!.resolve(baseline()));
   await settle();
+  const renewed = correctionVisit();
+  expect(renewed).not.toBe(initial);
   const current = `${canonical}/credits?node=cast&cursor=deep&realm=${id(70)}`;
   await act(async () => {
     await router.navigate({ href: current });
   });
   await settle();
   const retired = reads.at(-1)!;
+  const cursorVisit = correctionVisit();
+  expect(cursorVisit).not.toBe(renewed);
   await act(async () => {
     await router.navigate({ href: canonical });
   });
   await settle();
   await act(async () => reads.at(-1)!.resolve(baseline()));
   await settle();
+  const returned = correctionVisit();
+  expect([initial, renewed, cursorVisit]).not.toContain(returned);
   await act(async () =>
     retired.resolve({
       ...baseline(),
@@ -724,6 +743,7 @@ test('The existing leaf accepts only actual scoped reads, partitions exact addre
     }),
   );
   await settle();
+  expect(correctionVisit()).toBe(returned);
   expect(host.textContent).not.toContain('A private label');
   await openCollections();
   await act(async () => document.querySelector<HTMLButtonElement>('[data-subject-private-tools]')!.click());

@@ -1,5 +1,5 @@
 import { describe, expect, mock, spyOn, test } from 'bun:test';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { Window } from 'happy-dom';
 import { createElement } from 'react';
@@ -10,6 +10,7 @@ import * as start from '../.storybook/react-start';
 import { createFakeKernelFetch } from '../src/kernel/fake';
 import fixtures from '../src/kernel/fixtures.json';
 import { qualifiedRealm, qualifiedSubject } from '../src/kernel/fake/qualified-relations';
+import { m } from '../src/paraglide/messages.js';
 import { deLocalizeUrl, localizeUrl } from '../src/paraglide/runtime.js';
 import { subjectHref } from '../src/subject/subject-href';
 import type { SubjectLibrarySlotData } from '../src/library/subject-slot-contract';
@@ -18,6 +19,7 @@ import type { useSession } from '../src/session/query';
 // Keep the actual frame, shared Library renderer, query keys and reader responses; only substitute the Worker boundary.
 mock.module('@tanstack/react-start', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const { LibraryQueryProvider } = await import('./helpers/library-query');
 const {
   loadViewPages,
   subjectFrame,
@@ -109,7 +111,7 @@ async function readerMarkup(
     },
   });
   await router.load();
-  const tree = createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }));
+  const tree = createElement(LibraryQueryProvider, { client }, createElement(RouterProvider, { router }));
   const html = visitorOperations !== undefined
     ? await visitorLibraryMarkup(tree, client, path, visitorOperations)
     : renderToStaticMarkup(tree);
@@ -138,6 +140,8 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
       expect(tools.contains(slot)).toBe(true);
       expect(reader.querySelectorAll('button[data-library-sign-in]')).toHaveLength(1);
       expect(slot.querySelector('button[data-library-sign-in]')!.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(slot.textContent).not.toContain(m.library_rich_entry_source_retired());
+      expect(slot.textContent).not.toContain(m.library_rich_entry_signed_out());
       expect(slot.querySelector('a[href^="/auth/"]')).toBeNull();
       expect(slot.querySelector('form, [name="intent"]')).toBeNull();
       expect(reader.querySelector('[name="csrf_token"]')).toBeNull();
