@@ -2211,11 +2211,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-frame.tsx",
-          "edge": "value import \"../catalogue/work-parts-entry\" #1 => apps/web/src/features/catalogue/work-parts-entry.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-head.ts",
           "edge": "value import \"../../media/public-card\" #1 => apps/web/src/media/public-card.ts"
         },

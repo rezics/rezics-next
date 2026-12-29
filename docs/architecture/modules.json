@@ -3087,7 +3087,8 @@
         "apps/web/src/features/pages/public-subject-reading.ts",
         "apps/web/src/features/pages/route.tsx",
         "apps/web/src/features/pages/subject-relation-window.ts",
-        "apps/web/src/search/realm-picker-choices.ts"
+        "apps/web/src/search/realm-picker-choices.ts",
+        "apps/web/src/features/pages/catalogue-directory.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -4006,7 +4007,8 @@
         "apps/web/src/features/catalogue/quotation/entry.ts",
         "apps/web/src/features/catalogue/statement-reference-groups.tsx",
         "apps/web/src/features/catalogue/literary-return.ts",
-        "apps/web/src/features/catalogue/value-explanation-href.ts"
+        "apps/web/src/features/catalogue/value-explanation-href.ts",
+        "apps/web/src/features/catalogue/work-parts-entry.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
