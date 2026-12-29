@@ -1,25 +1,8 @@
 import type { ReactNode } from 'react';
-import { ArrowLeft, ArrowRight } from 'lucide-react';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { BuyerLink } from './buyer-link';
 import { PageHeading } from '../shell/page-heading';
 import { m } from '../paraglide/messages.js';
 import { purchaseHistoryHref, type PurchaseHistoryPosition } from './purchase-return';
-
-export function BuyerLink({ href, back, children }: { href: string; back?: boolean; children: ReactNode }) {
-  return (
-    <a
-      href={href}
-      className={buttonVariants({
-        variant: 'link',
-        className: 'ui-control max-w-full justify-start gap-2 px-0! text-start whitespace-normal',
-      })}
-    >
-      {back && <ArrowLeft aria-hidden="true" />}
-      {children}
-      {!back && <ArrowRight aria-hidden="true" />}
-    </a>
-  );
-}
 
 export function BuyerDirectory({
   list,

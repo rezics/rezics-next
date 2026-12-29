@@ -1,5 +1,6 @@
 import { rasterizePoster } from '../shell/local-download';
-import { bookPosterSize, shareCardPngLimit, type ShareCardOutput } from './share-card';
+import { shareCardPngLimit, type ShareCardOutput } from './share-card';
+import { bookPosterSize } from './share-card-projection';
 
 async function requestPoster(url: string, signal: AbortSignal, accept: ShareCardOutput): Promise<Blob> {
   const response = await fetch(url, { mode: 'same-origin', credentials: 'omit', signal, headers: { accept } });

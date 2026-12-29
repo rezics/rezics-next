@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { agentPageHead, type AgentPage } from '../src/features/pages/agent-page';
-import type { ShareCardProjection } from '../src/media/share-card';
+import type { ShareCardProjection } from '../src/media/share-card-projection';
 import recording from '../src/kernel/recorded/agent-page.json';
 import { profilePage } from '../src/stories/account/profile/fixtures';
 

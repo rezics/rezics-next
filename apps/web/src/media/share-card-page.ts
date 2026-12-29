@@ -7,8 +7,8 @@ import { pageText } from '../features/pages/shared';
 import { m } from '../paraglide/messages.js';
 import { originalLanguage } from '../subject/language';
 import { subjectHref } from '../subject/subject-href';
-import { publicCover } from './public-card';
-import { shareCardId, shareCardTitle, type ShareCardProjection, type ShareCardTarget } from './share-card';
+import { publicCover, shareCardTitle } from './public-card';
+import { shareCardId, type ShareCardProjection, type ShareCardTarget } from './share-card-projection';
 
 /** Reuses the page's actual planned subject read and display-label fallback; it resolves no canonical identity. */
 export function projectShareCardPage(loaded: SubjectPageLoad, target: ShareCardTarget): ShareCardProjection {

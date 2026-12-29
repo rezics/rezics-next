@@ -5,7 +5,7 @@ import { notFound } from '@tanstack/react-router';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import { readPageAuthors } from '../identity/read';
-import { UUID } from '../checkout/price';
+import { isEditionReferenceId } from './reference-id';
 import { getLocale } from '../paraglide/runtime.js';
 import { prepareSession, viewerCredential } from '../session/request';
 import type { SessionEnv } from '../session/client';
@@ -21,7 +21,7 @@ export const readContentEdition = createServerFn({ method: 'GET' })
       typeof input !== 'object' ||
       !('editionId' in input) ||
       typeof input.editionId !== 'string' ||
-      !UUID.test(input.editionId)
+      !isEditionReferenceId(input.editionId)
     )
       throw notFound();
     return { editionId: input.editionId };

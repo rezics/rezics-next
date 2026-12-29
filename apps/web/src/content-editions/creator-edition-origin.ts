@@ -1,5 +1,6 @@
+import { isEditionReferenceId } from './reference-id';
+
 const CREATOR_EDITION_ORIGIN_QUERY = 'editionOrigin';
-const CREATOR_EDITION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export type CreatorEditionOriginReceipt = {
   token: string;
@@ -34,7 +35,7 @@ export function createCreatorEditionOrigin(input: {
   cursor: string | null;
   editionId: string | null;
 }): string | null {
-  if (!input.accountId || (input.editionId && !CREATOR_EDITION_ID.test(input.editionId))) return null;
+  if (!input.accountId || (input.editionId && !isEditionReferenceId(input.editionId))) return null;
   if (typeof crypto === 'undefined' || typeof crypto.randomUUID !== 'function') return null;
   const token = crypto.randomUUID();
   activeCreatorEditionOrigin = {
@@ -71,7 +72,7 @@ export function readCreatorEditionOrigin(
 
 export function bindCreatorEditionOriginEdition(token: string, editionId: string): boolean {
   const receipt = activeCreatorEditionOrigin;
-  if (!receipt || receipt.token !== token || !CREATOR_EDITION_ID.test(editionId)) return false;
+  if (!receipt || receipt.token !== token || !isEditionReferenceId(editionId)) return false;
   if (receipt.editionId && receipt.editionId !== editionId) {
     activeCreatorEditionOrigin = null;
     return false;

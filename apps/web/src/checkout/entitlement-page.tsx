@@ -9,7 +9,8 @@ import { CoverSources } from '../shell/cover-credit';
 import { SubjectCover, subjectCover } from './subject-cover';
 import { capturedBenefit } from './benefit';
 import { BenefitDetails, BenefitReader, BenefitReference } from './benefit-details';
-import { BuyerLink, BuyerRecord } from './buyer-layout';
+import { BuyerLink } from './buyer-link';
+import { BuyerRecord } from './buyer-layout';
 
 function AccessHistory({
   record,

@@ -14,7 +14,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { loadManifest } from './architecture-map.ts';
-import { sourceCallers } from './architecture.ts';
+import { sourceCallers, sourceImportReview } from './architecture.ts';
 import { acquireDirectoryLease } from './directory-lease.ts';
 import { stageCheckGit } from './check-git.ts';
 
@@ -387,8 +387,13 @@ test('a published Kernel provider loses its literal exemption for unchanged dire
   git(f.work, 'push', 'origin', 'HEAD:dev');
   git(f.root, 'merge', '--ff-only', base);
   f.commit(f.work, leaf, 'export const cap = Number("4");');
+  const helper = 'services/kernel/registration.test.ts';
+  f.commit(f.work, helper, "import { count, previous as start } from './src/prior.ts';");
+  const missing = helper + ':1 — ' + dir + '/prior.ts does not export previous';
+  expect(sourceImportReview(f.work, loadManifest(f.work), helper)?.missingExports).toEqual([missing]);
   const result = f.finish(branch, f.work);
   expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain('Review ' + missing);
   expect(result.message).toContain('ceiling reads cap from ./defaults at load time');
   expect(result.message).not.toContain('existing reads count');
   expect(result.message).not.toContain('deferred reads cap');

@@ -2,7 +2,8 @@ import satori, { init, type Font } from 'satori/standalone';
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import type { BookCardArt } from './share-card-cover';
 import { ShareCardView } from './share-card-view';
-import { shareCardDimensions, type ShareCardFormat, type ShareCardOutput, type ShareCardPage } from './share-card';
+import { shareCardDimensions, type ShareCardOutput } from './share-card';
+import type { ShareCardFormat, ShareCardPage } from './share-card-projection';
 
 export type ShareCardAssets = {
   layout: WebAssembly.Module;
