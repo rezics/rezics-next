@@ -67,6 +67,13 @@ value imports inside a root that omits their file type. Register shipped inputs 
 including [Search mappings](../../services/kernel/db/search/indices/subjects.json). Keep tools and fixtures excluded.
 This advice does not count as an import violation.
 
+When Kernel, Auth or Geo first imports a workspace value in production, closeout compares the
+resolved entry with the published [native image context](../../tools/release/Dockerfile.dockerignore).
+Keep the [shipped sources](../../tools/release/README.md) aligned with the exact entries the service uses.
+The notice covers direct imports with one code target, including a type import becoming a value import.
+It recognizes the current allowlist and trailing exclusions. Review other selector forms manually.
+Changes to the selector alone and dependencies reached through unchanged imports need separate review.
+
 On each baseline edit, closeout compares the exact module, rule, source and edge at both
 revisions. It reports added exceptions even when an equal number were removed. Detecting
 a restored import under an unchanged exception still needs the captured-base comparison.

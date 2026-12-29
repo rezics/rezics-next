@@ -1792,7 +1792,7 @@ function kernelInitializerAdvice(
   }
 }
 
-type PublishedCycleInputs = {
+type PublishedImportInputs = {
   base: string;
   tip: string;
   env: NodeJS.ProcessEnv;
@@ -1808,6 +1808,86 @@ function runtimeSource(file: string, generated: ReadonlySet<string>) {
   return CODE_EXTENSIONS.has(extname(file)) && !/\.d\.[cm]?ts$/.test(file) && !generated.has(file);
 }
 
+const nativeContext = 'tools/release/Dockerfile.dockerignore';
+type NativeImport = { file: string; edge: ImportEdge; name: string };
+
+// Only the native recipe's allowlist followed by exclusions. A new dialect
+// needs review before it can be evidence that a published source is missing.
+function nativeSelection(text: string) {
+  if (text.length > 64 * 1024) return;
+  const rules = text
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter((s) => s && !s.startsWith('#'));
+  if (rules.shift() !== '**' || rules.length > 256) return;
+  const include: string[] = [];
+  const exclude: string[] = [];
+  const segment = /^(?:[\w.-]+|\*\*?|\*\.[\w-]+(?:\.\*)?|\.env\*)$/;
+  for (const rule of rules) {
+    const allow = rule.startsWith('!');
+    if (allow && exclude.length) return;
+    const path = allow ? rule.slice(1) : rule;
+    if (
+      path.length > 256 ||
+      (path.match(/\*/g)?.length ?? 0) > 4 ||
+      path.split('/').some((part) => part === '.' || part === '..' || !segment.test(part))
+    )
+      return;
+    (allow ? include : exclude).push(path);
+  }
+  if (!include.length) return;
+  return (file: string) => {
+    let selected = false;
+    for (let path = file; path !== '.'; path = dirname(path)) {
+      if (matchesAny(path, exclude)) return false;
+      selected ||= matchesAny(path, include);
+    }
+    return selected;
+  };
+}
+
+function nativePackageAdvice(
+  root: string,
+  packages: Map<string, string>,
+  files: KnownFiles,
+  callers: NativeImport[],
+  generated: ReadonlySet<string>,
+  preload: (paths: string[]) => void,
+) {
+  // A package can ship its first caller before its architecture root lands.
+  // Add only its own name-matched manifest to this review's private resolver.
+  const extra = new Map<string, string>();
+  for (const { name } of callers) {
+    if (packages.has(name) || !/^@rezics\/[\w-]+$/.test(name)) continue;
+    const workspace = 'packages/' + name.slice('@rezics/'.length);
+    if (files.has(workspace + '/package.json')) extra.set(name, workspace);
+  }
+  // Keep the selector and any missing registrations in a single publication batch.
+  if (extra.size > 127) return;
+  preload([nativeContext, ...Array.from(extra.values(), (path) => path + '/package.json')]);
+  const selected = nativeSelection(readText(join(root, nativeContext)));
+  if (!selected) return;
+  const local = new Map(packages);
+  for (const [name, path] of extra) {
+    const workspace = join(root, path);
+    if (readJson(join(workspace, 'package.json'))?.name === name) local.set(name, workspace);
+  }
+  const missing = new Map<string, string>();
+  const seen = new Set<string>();
+  for (const { file, edge } of callers) {
+    if (seen.has(edge.specifier) || !selected(file)) continue;
+    seen.add(edge.specifier);
+    const [target, other] = workspaceExportTargets(root, edge.specifier, local, files, false);
+    if (!target || other || !target.startsWith('packages/') || !runtimeSource(target, generated)) continue;
+    if (!missing.has(target) && !selected(target))
+      missing.set(
+        target,
+        `${file}:${edge.line} — ${edge.specifier} resolves to ${target}, omitted by ${nativeContext}`,
+      );
+  }
+  return [...missing.values()];
+}
+
 // Only a newly added value edge can start a notice. Search forward from its
 // target, sharing tip reads across all starts in the same publication.
 function publishedCycles(
@@ -1816,7 +1896,7 @@ function publishedCycles(
   packages: Map<string, string>,
   targets: KnownFiles,
   starts: LocatedEdge[],
-  { tip, env, parsed, limit, generated }: PublishedCycleInputs,
+  { tip, env, parsed, limit, generated }: PublishedImportInputs,
 ) {
   const graph = new Map<string, Set<string>>();
   const reached = new Map<string, ArchitectureModule>();
@@ -1941,7 +2021,7 @@ function directImportReview(
     baseline?: BoundaryBaseline;
     changedKernel?: Map<string, ImportEdge[]>;
     visibilityChanges?: ReadonlySet<ImportEdge>;
-    cycles?: PublishedCycleInputs;
+    published?: PublishedImportInputs;
     preload?: (paths: string[]) => void;
   } = {},
 ) {
@@ -1958,11 +2038,20 @@ function directImportReview(
   let skippedStarts = false;
   const issues: string[] = [];
   const retained: string[] = [];
+  const native: NativeImport[] = [];
   const outsideRoots: string[] = [];
   for (const [file, entries] of imports) {
     const [source, second] = moduleForFile(file, manifest);
     if (!source || second) continue;
+    const runtime = options.published && runtimeSource(file, generated);
+    const service = runtime && /^services\/(?:auth|kernel|geo)\/src\//.test(file);
     for (const edge of entries) {
+      const firstValue =
+        runtime && edge.kind === 'value' && edge.ordinal === 1 && !options.visibilityChanges?.has(edge);
+      if (service && firstValue) {
+        const name = packageName(edge.specifier);
+        if (name && (packages.has(name) || name.startsWith('@rezics/'))) native.push({ file, edge, name });
+      }
       const resolved = resolveSpecifier(root, file, edge.specifier, packages, targets);
       if (!resolved.length) {
         const otherTargets = resolveSpecifier(root, file, edge.specifier, packages, files);
@@ -1984,15 +2073,7 @@ function directImportReview(
       for (const target of resolved) {
         const [destination, other] = moduleForFile(target, manifest);
         if (!destination || other) continue;
-        if (
-          options.cycles &&
-          source === destination &&
-          edge.kind === 'value' &&
-          edge.ordinal === 1 &&
-          !options.visibilityChanges?.has(edge) &&
-          runtimeSource(file, generated) &&
-          runtimeSource(target, generated)
-        ) {
+        if (firstValue && source === destination && runtimeSource(target, generated)) {
           if (resolved.length !== 1 || starts.length >= cycleFileLimit) skippedStarts = true;
           else starts.push({ source: file, sourceModule: source, edge, target, targetModule: destination });
         }
@@ -2014,13 +2095,22 @@ function directImportReview(
       }
     }
   }
-  if (options.cycles && (starts.length || skippedStarts)) {
-    const cycles = publishedCycles(root, manifest, packages, targets, starts, options.cycles);
+  if (native.length && options.published && options.preload && files.has(nativeContext)) {
+    try {
+      const advice = nativePackageAdvice(root, packages, files, native, generated, options.preload);
+      if (!advice) throw new Error('Unsupported native context');
+      outsideRoots.push(...advice);
+    } catch {
+      options.published.exceptions.push('Review new native workspace imports against ' + nativeContext + ' manually.');
+    }
+  }
+  if (options.published && (starts.length || skippedStarts)) {
+    const cycles = publishedCycles(root, manifest, packages, targets, starts, options.published);
     issues.push(...cycles.notices);
     if (cycles.partial || skippedStarts)
-      options.cycles.exceptions.push(
+      options.published.exceptions.push(
         'Incomplete value-import cycle review. Compare with bun scripts/architecture.ts --changed ' +
-          options.cycles.base,
+          options.published.base,
       );
   }
   const initializers = kernelInitializerAdvice(
@@ -2805,7 +2895,7 @@ export function reviewPublishedImports(
     () =>
       directImportReview(root, manifest, additions, tracked, {
         changedKernel: kernel,
-        cycles: { base, tip, env, parsed, limit: Math.min(maxFiles, cycleFileLimit), generated, exceptions },
+        published: { base, tip, env, parsed, limit: Math.min(maxFiles, cycleFileLimit), generated, exceptions },
         visibilityChanges,
         preload(paths) {
           for (const { blobs } of publishedSources(root, env, paths, [tip]))
