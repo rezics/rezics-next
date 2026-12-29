@@ -91,6 +91,22 @@ unready. Respect `index_not_ready` and `Retry-After`. Hydrating only the rows re
 incomplete index cannot prove population coverage. Check the native generation, Source and
 consumer checkpoint together.
 
+### Catalogue withdrawal on a fresh store
+
+Ordinary installations leave [withdrawal tracking](../src/semantic/docs/baseline-serving.md#incremental-catalogue-withdrawal-on-a-new-store)
+disabled. The [isolated check](../../../docs/development/performance/search-service.md#incremental-catalogue-receiver)
+owns the offline step before the first statement, candidate, redirect or coverage preparation.
+`KERNEL_SEARCH_CATALOGUE_WITHDRAWALS` belongs to that fixture. The [worker](worker.md#launch-and-stop)
+uses `KERNEL_SEARCH_CATALOGUE_PROPERTIES` at initial publication and for receiver work.
+Check the [admitted properties](../src/search/catalogue-properties.ts) against the active
+definition release. A restart or rebuild cannot reconstruct missing dependency history.
+
+`bun run search subject-census` checks imported Subject data and `bun run search book-ready`
+checks the restored rank projection. Neither verifies withdrawal tracking. The
+[Main release procedure](../../../tools/release/README.md#adding-main) has no enrollment step.
+[Code rollback](../../../tools/release/README.md#recovery-and-compatibility) retains current
+settings and store state. It cannot undo enrollment.
+
 ## Ranked Book readiness
 
 Run `bun run search book-ready` to inspect a restored Book projection. The CLI uses a 15-second
