@@ -50,7 +50,6 @@ export {
 export { applyAccountAgentEffect, createAccountAgentEffect } from './account-agent-effect.ts';
 export { AccessUnavailableError } from './unavailable.ts';
 export type { ContentEditionBenefit } from './content-benefit.ts';
-export { createRatingCounter, type RatingCounter } from './rating-counter.ts';
 export { accessClock } from './access-clock.ts';
 export { accessEvidenceDeadline } from './evidence-deadline.ts';
 export {
