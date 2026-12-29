@@ -1,15 +1,11 @@
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import * as v from 'valibot';
 import type { PrivateReaderOrigin } from '../moderation/private-reader-origin';
 import { locales } from '../paraglide/runtime.js';
 import { hostedId, hostedOwnerBinding } from '../studio/hosted-contract';
 import type { HostedOwnerBinding } from '../studio/hosted-contract';
 import type { Activity, BookSummary } from './activity';
+import { realmId } from './realm-id';
 
-export const realmId = v.pipe(
-  hostedId,
-  v.check((id) => id !== PAGE_GLOBAL_CONTEXT),
-);
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
 const scope = v.variant('kind', [
   v.strictObject({ kind: v.literal('realm'), id: realmId }),

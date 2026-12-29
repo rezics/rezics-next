@@ -5,7 +5,8 @@ import { hostedId, hostedOutlineWindowPage } from '../studio/hosted-contract';
 import { createHostedBookNative } from '../studio/hosted-native';
 import type { StudioFailure } from '../studio/contract';
 import { inPeriod, periods, type Filing, type Publication } from './activity';
-import { realmId, type Result, type Scope } from './contract';
+import type { Result, Scope } from './contract';
+import { realmId } from './realm-id';
 
 const unavailable = { kind: 'unavailable' } as const;
 const denied = { kind: 'denied' } as const;
