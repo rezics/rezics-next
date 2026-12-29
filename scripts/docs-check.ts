@@ -796,6 +796,8 @@ export async function runDocsCheck(
       for (const link of parsed.links) {
         const resolved = linkTarget(root, source, link.target);
         if (resolved && diffPaths.has(resolved.file)) {
+          // Temporary notes can be absent locally. Keep incoming links to assets and directories.
+          if (resolved.file.endsWith('.md') && !liveMarkdown(resolved.file)) continue;
           sourceSet.add(source);
           const targets = linkSources.get(source) ?? new Set<string>();
           targets.add(link.target);

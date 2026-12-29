@@ -96,6 +96,8 @@ change. A typing receipt cannot establish Markdown validity.
 | `bun scripts/docs-check.ts --update-baseline` | Lower existing baseline entries after shrinking documents. This writes the baseline and cannot raise it. |
 
 The full and changed modes skip Markdown link parsing under `.temp/`.
+`--changed` skips incoming links to those notes in unchanged documents.
+It still checks edited documents and links to directories that lost their last tracked file.
 Newly tracked temporary files still violate the tracked-file rule. Missing
 optional Markdown (`ENOENT` or `ENOTDIR`) contributes no links. Other stat
 errors, including `EACCES` and `EIO`, preserve the document path and cause and
