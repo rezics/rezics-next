@@ -6,6 +6,7 @@ import { Cover } from '@rezics/ui/cover';
 import {
   BookOpenIcon,
   FolderIcon,
+  FolderGit2Icon,
   HeartIcon,
   LayersIcon,
   LibraryBigIcon,
@@ -325,9 +326,11 @@ function RailView({
                   ? LibraryBigIcon
                   : entry.id === 'continue'
                     ? BookOpenIcon
-                    : entry.collection?.liked
-                      ? HeartIcon
-                      : LayersIcon;
+                    : entry.id === 'resources'
+                      ? FolderGit2Icon
+                      : entry.collection?.liked
+                        ? HeartIcon
+                        : LayersIcon;
               return (
                 <div key={entry.id} data-library-destination={entry.id}>
                   <LibraryRailItem

@@ -17,6 +17,28 @@ Publishers can [add Save to REZICS](../save-to-rezics.md) using the public link 
   at most 100 entries. No per-entry reads.
 - **Growth check:** `tests/library-entries-cost.test.ts`: `personal library view and state change stay within their bounds as entries grow`
 
+## Resources
+
+[Web Resources](../src/library/README.md#resources) use the current human account for personal
+and team calls. Each browser request checks the session and sends one authenticated Kernel
+request. Search terms, drafts and continuation tokens stay out of shared links.
+
+- Opening the directory or moving one page reads up to 24 resources. Choosing a repository
+  reads up to eight per page. Each window replaces its predecessor and keeps at most eight
+  visited cursors. A filtered page can be empty while the next cursor still reaches a match.
+  A stale cursor offers the first page with the same query and type.
+- A direct link reads one resource with up to 64 destinations. Only the selected component
+  needs a repository read. The editor fetches an existing repository name on expansion.
+  The organization chooser reads one membership page per step. A selected team has one
+  additional management read per visit for its name and role.
+- A create, revision or removal is one conditional write. The destination reads the resource
+  again or reloads the list after removal. Each explicit retry repeats the same bounded
+  request. Standard navigation and optional public Catalogue reads are independent.
+
+The [personal example](../src/stories/library/workspace/resources.stories.tsx) places a
+matching repository after a full 24-record window. The reader can continue with only the
+next cursor and can return from the result without retaining earlier record bodies.
+
 ## Library navigation
 
 - **Touches:** One `GET /v1/libraryPins?limit=8` and one owner Collections first-page read per signed-in Library document, after hydration; each pin target comes in the pins response.
