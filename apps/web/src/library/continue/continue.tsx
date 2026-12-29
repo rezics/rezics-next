@@ -71,9 +71,10 @@ export function ContinueRow({
     const linkLabel = m.home_continue_label({ title }, options);
     const menuLabel = m.home_continue_actions({ title }, options);
     const details = subjectHref({ id: entry.subjectId, label: title }, locale).href;
-    const read = entry.summary?.id === entry.subjectId ? bookReadLink(details, entry.summary) : undefined;
+    const read =
+      entry.summary?.id === entry.subjectId ? bookReadLink(details, entry.summary, options.locale) : undefined;
     const menuEntries = [
-      ...(read ? [{ type: 'link' as const, label: m.book_subject_read({}, options), href: read }] : []),
+      ...(read ? [{ type: 'link' as const, ...read }] : []),
       {
         type: 'link' as const,
         label: m.library_menu_open({}, options),
@@ -285,7 +286,11 @@ export function useContinueRefresh(
   scope: unknown,
 ) {
   const lifetime = useMemo(
-    () => ({ active: false, latestRequest: 0, position: initial?.state === 'preparing' ? initial.position : undefined }),
+    () => ({
+      active: false,
+      latestRequest: 0,
+      position: initial?.state === 'preparing' ? initial.position : undefined,
+    }),
     [initial, scope],
   );
   useLayoutEffect(() => {
