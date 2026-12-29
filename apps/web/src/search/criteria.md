@@ -84,7 +84,11 @@ When available, show [type-specific options](book-criteria-model.ts) beside the 
 offer genre. Series can offer genre and publisher. [Editions](https://storybook.rezics.com/?path=/story/discover-search-book-results--edition-filters)
 can offer the edition language, translator and publisher. Show at most six current examples per
 field and load the admitted options on request. Every selected row applies. Values within one row
-are alternatives. Keep display languages independent.
+are alternatives. Keep display languages independent. When a finished public search has no
+label for an applied genre, translator or publisher, use at most one [batch](../books/book-subjects-read.ts)
+of four current anonymous references. Keep this separate from result hydration. Reset the names
+on a changed reader, request, locale or release. Never fall back to a previous visit's names or
+use this lookup for scoped or private filters.
 
 Under **Enter exact counts**, keep the minimum and maximum above separate rows for characters (`rezics:characterCount`),
 words (`schema:wordCount`) and published chapters (`rezics:chapterCount`). A chapter may be
@@ -138,8 +142,10 @@ clauses and nested expressions. Cancel tag drops only the pending choice. Revert
 the submitted search. The [Concept works editor](../features/catalogue/concept-works/conditions.tsx)
 shares the picker and keeps its fixed source Concept separate.
 
-Released fields describe the request. Adding a range or Concept requires advanced search
-access. If the service reports closed and only these additions separate the request from a
+Released fields describe the request. Outside the public bands, a custom range or Concept
+needs advanced search access. Keep those controls together under **Custom counts & tags** when
+the ordinary reader has no advanced search signal. A pending choice must remain reachable.
+If the service reports closed and only these additions separate the request from a
 plain Book search, offer an explicit link that removes them, preserving text, exact Type and
 ordered display languages. Keep individual removal available without metadata. Leave scopes,
 operators, saved conditions and other refinements to their existing controls.

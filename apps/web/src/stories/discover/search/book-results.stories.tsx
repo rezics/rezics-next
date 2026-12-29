@@ -18,6 +18,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { filterApplicationCopy } from '../../../search/filter-application-copy';
+import { bookCharacterBandLabel } from '../../../subject/book-character-choices';
 import { BookListVisit } from '../../book/book-list-visit';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
 import {
@@ -100,6 +101,37 @@ export const CharacterBands: Story = {
       scenario={browseBooks}
     />
   ),
+};
+export const EmptyLengthReturn: Story = {
+  ...CompleteBookList,
+  name: 'Remove the length while keeping the visible genre',
+  tags: ['!dev', '!autodocs', 'interaction'],
+  globals: { locale: 'en' },
+  play: async ({ canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const results = await searchStoryResults(canvasElement);
+    const entry = await waitFor(() => {
+      const control = results.querySelector<HTMLButtonElement>('#search-filter-entry');
+      expect(control).toBeVisible();
+      return control!;
+    });
+    await userEvent.click(entry);
+    const dialog = within(await page.findByRole('dialog'));
+    const genre = reviewGenres[0].label;
+    await userEvent.click(
+      await dialog.findByRole('button', { name: bookCharacterBandLabel('100k-200k', getLocale()) }),
+    );
+    await userEvent.click(await dialog.findByRole('checkbox', { name: genre }));
+    await userEvent.click(dialog.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
+    const clear = await page.findByRole('link', { name: m.search_book_remove_characters() });
+    const retained = () => expect(canvasElement.querySelector('[data-search-constraints]')).toHaveTextContent(genre);
+    await waitFor(retained);
+    await userEvent.click(clear);
+    await waitFor(() => {
+      expect(canvasElement.querySelectorAll('[data-search-hit]')).toHaveLength(3);
+      retained();
+    });
+  },
 };
 export const MemberCriteria: Story = {
   parameters: searchExamples,
@@ -335,6 +367,7 @@ async function almanacResults(canvasElement: HTMLElement) {
 export const GlassAlmanac: Story = {
   name: 'Find The Glass Almanac by length and tags',
   parameters: {
+    ...searchExamples,
     docs: {
       description: {
         story:

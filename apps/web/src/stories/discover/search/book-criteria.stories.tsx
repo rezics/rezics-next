@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { useCallback, useRef } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
@@ -158,6 +159,7 @@ function prepareBooks(changeDuringPreview = false) {
 const meta = {
   title: 'Discover/Search/Book Criteria',
   parameters: {
+    admitted: [...defaultStoryAdmissions, 'search', 'search_advanced'],
     layout: 'fullscreen',
     docs: {
       description: {

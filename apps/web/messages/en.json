@@ -18348,6 +18348,7 @@
   "search_book_access": "These filters require advanced search access.",
   "search_book_add_tag": "Add tag",
   "search_book_back_to_tags": "Back to tag results",
+  "search_book_advanced_choices": "Custom counts & tags",
   "search_book_band_any": "Any",
   "search_book_band_chip": "{range} chars",
   "search_book_band_help": "Choose one or more. Each upper limit starts the next range.",

@@ -1,5 +1,8 @@
 import { bookCharacters, isBookCount } from '../subject/book-count-properties';
 import { BookCharacterChoices, bookCharacterBandLabel } from '../subject/book-character-choices';
+import { useSubjectLabels } from '../subject/public-labels';
+import { referenceId } from '../subject/pasted-reference';
+import { bookSubjectPageSize } from '../books/book-subjects-read';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Menu } from '@rezics/ui/menu';
 import { useSearchLibraryActionHost } from './library-action-port';
@@ -806,16 +809,30 @@ export function SearchPage({
     !editingResource &&
     conditionTreeCanSubmit(draft.condition) &&
     !conditionEditorHasRawEdits(conditionDraftState.current);
-  const preferredReading =
+  const readingAvailable =
     publicCatalogue &&
     statementRefinementAvailable &&
     data?.recovery?.status === 'ready' &&
     !initialOptionsPending &&
     !assets &&
-    !editingResource &&
-    (advancedSearch || data.refinement?.initial?.status === 'ready')
-      ? readingChoices(readingScope, release, data.refinement?.properties ?? [])
+    (advancedSearch || data.refinement?.initial?.status === 'ready');
+  const preferredReading =
+    readingAvailable && !editingResource
+      ? readingChoices(readingScope, release, data?.refinement?.properties ?? [])
       : [];
+  const appliedReading = readingAvailable
+    ? readingChoices(committedState, release, data?.refinement?.properties ?? [])
+    : [];
+  const readingLabel = (property: string) =>
+    property === 'schema:genre'
+      ? m.search_book_facet_genre({}, options)
+      : property === 'schema:publisher'
+        ? m.release_search_publisher({}, options)
+        : property === 'schema:translator'
+          ? m.literary_edition_compare_translator({}, options)
+          : property === RESOURCE_LANGUAGE_PROPERTY
+            ? m.literary_edition_reading_language({}, options)
+            : undefined;
   const compactBooks = !!(fields?.tags || counts.length || preferredReading.length);
   const compact = compactBooks || !!assets?.choices;
   // The facet owns this one bare NOT. Don't start a scoped entity lookup just to show it again.
@@ -948,6 +965,25 @@ export function SearchPage({
     appliedBook.tags,
     conceptLookup.enabled && data?.recovery?.status === 'ready' && statementRefinementAvailable,
   );
+  // A settled empty search has no facet labels. Resolve only the first batch of missing,
+  // applied public identities, never the result rows or a private collection's operands.
+  const facetState = data?.refinement?.initial;
+  const missingChoices =
+    facetState && facetState.status !== 'ready'
+      ? []
+      : appliedReading.flatMap((property) =>
+          property === RESOURCE_LANGUAGE_PROPERTY
+            ? []
+            : (selectedFacets[property] ?? []).filter(
+                (id) => referenceId.test(id) && !data?.selectedFacetLabels[property]?.[id]?.text.trim(),
+              ),
+        );
+  const readingNames = useSubjectLabels(
+    [...new Set(missingChoices)].slice(0, bookSubjectPageSize),
+    conceptLookup.lifetimeKey,
+  );
+  const readingName = (property: string, id: string) =>
+    data?.selectedFacetLabels[property]?.[id]?.text.trim() || readingNames.get(id)?.trim();
   const number = new Intl.NumberFormat(locale);
   const label = (labels: Record<string, string> | undefined, fallback: string) =>
     localizedLabel(labels ?? {}, locale).text.trim() || fallback;
@@ -1075,6 +1111,15 @@ export function SearchPage({
         : undefined;
     const languageLabel =
       property === RESOURCE_LANGUAGE_PROPERTY ? localizedLabel(valueLabels ?? {}, locale) : undefined;
+    if (appliedReading.includes(property) && property !== RESOURCE_LANGUAGE_PROPERTY) {
+      const name = readingName(property, value);
+      if (name) {
+        const peers = (selectedFacets[property] ?? []).filter((id) => readingName(property, id) === name);
+        const suffix = peers.length > 1 ? ' · ' + shortenIdentifier(value, peers) : '';
+        add(key, readingLabel(property) + ': ' + name + suffix, remaining, { property, value });
+        return;
+      }
+    }
     const fallbackValue =
       property === RESOURCE_LANGUAGE_PROPERTY
         ? selectedLanguage?.needsRepair
@@ -1097,14 +1142,16 @@ export function SearchPage({
           ? !type && ((selectedFacets.type?.length ?? 0) < 2 || catalogueAlternatives)
             ? m.search_subject_type({}, options)
             : m.search_subject_types({}, options)
-          : property === RESOURCE_LANGUAGE_PROPERTY
-            ? m.search_resource_language({}, options)
-            : label(
-                data?.conditionMetadata?.properties[property]?.labels,
-                presentationPending
-                  ? m.candidate_loading({}, options)
-                  : m.search_constraint_identity_property_unavailable({}, options),
-              )
+          : appliedReading.includes(property)
+            ? readingLabel(property)
+            : property === RESOURCE_LANGUAGE_PROPERTY
+              ? m.search_resource_language({}, options)
+              : label(
+                  data?.conditionMetadata?.properties[property]?.labels,
+                  presentationPending
+                    ? m.candidate_loading({}, options)
+                    : m.search_constraint_identity_property_unavailable({}, options),
+                )
       }: ${
         property === RESOURCE_LANGUAGE_PROPERTY
           ? languageLabel?.text.trim() || fallbackValue
@@ -2154,16 +2201,7 @@ export function SearchPage({
     if (!fields.length) return null;
     const properties = fields.map((field) => {
       if (!assets && featured) {
-        if (field.property === 'schema:inLanguage' && draftBookType === 'bf:Instance')
-          return { ...field, labels: { [locale]: m.literary_edition_reading_language({}, options) } };
-        const title =
-          field.property === 'schema:genre'
-            ? m.search_book_facet_genre({}, options)
-            : field.property === 'schema:publisher'
-              ? m.release_search_publisher({}, options)
-              : field.property === 'schema:translator'
-                ? m.literary_edition_compare_translator({}, options)
-                : undefined;
+        const title = readingLabel(field.property);
         if (title) return { ...field, labels: { [locale]: title } };
       }
       if (!assets || (!featured && !pageValues?.has(field.property))) return field;
@@ -2197,6 +2235,7 @@ export function SearchPage({
           key={`${surface}-${featured}-${featuredKeys.join(',')}-${!featured && !!grid}-${windowKey}`}
           fixedProperties={featured}
           readingChoices={reading}
+          readingNames={readingNames}
           pageExamples={pageExamples}
           rangeDraftKey={stateKey}
           rangeDraftState={rangeDraftState}

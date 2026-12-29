@@ -98,6 +98,7 @@ type RefinementProps = {
   preserveSelectedWhenUnavailable?: readonly string[];
   resultChoices?: ReadonlyMap<string, readonly string[]> | undefined;
   readingChoices?: boolean;
+  readingNames?: ReadonlyMap<string, string>;
   pageExamples?: ReadonlyMap<string, FacetPage['facets'][number]['values']> | undefined;
   selectionLimits?: Record<string, number>;
   onShownChange?: (properties: string[]) => void;
@@ -146,6 +147,7 @@ function RefinementInstance({
   preserveSelectedWhenUnavailable = [],
   resultChoices,
   readingChoices = false,
+  readingNames,
   pageExamples,
   selectionLimits = {},
   onShownChange,
@@ -794,10 +796,16 @@ function RefinementInstance({
                     const text =
                       assetLabel ||
                       picked.text.trim() ||
+                      (readingChoices && selectedValues.includes(entry.value) && readingNames?.get(entry.value)) ||
                       (readingChoices &&
                         property === RESOURCE_LANGUAGE_PROPERTY &&
                         languageDisplayName(entry.value, locale)) ||
                       (selectedValues[0] === entry.value ? selectedLabels[property] : undefined) ||
+                      (readingChoices &&
+                        definition.datatype === 'wikibase-item' &&
+                        (code
+                          ? m.refinement_selected_value({}, options)
+                          : shortenIdentifier(entry.value, identities))) ||
                       (currentState?.status === 'preparing' &&
                       definition.datatype === 'wikibase-item' &&
                       selectedValues.length === 1 &&

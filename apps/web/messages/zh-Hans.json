@@ -18348,6 +18348,7 @@
   "search_book_access": "这些筛选条件需要高级搜索权限。",
   "search_book_add_tag": "添加标签",
   "search_book_back_to_tags": "返回标签结果",
+  "search_book_advanced_choices": "自定范围与标签",
   "search_book_band_any": "不限",
   "search_book_band_chip": "{range}字",
   "search_book_band_help": "可多选，20 万整计入 20–50 万。",
