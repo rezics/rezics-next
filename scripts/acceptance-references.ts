@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { publicationBlobs, resolveSpecifier } from './architecture.ts';
+import { readMessages } from './format.ts';
 import { valueExports } from './module-values.ts';
 
 // Read the existing briefs, journey links and page tables. A source reference identifies a
@@ -21,7 +22,12 @@ export type AcceptanceReference = {
 type Snapshot = { commit: string; env: NodeJS.ProcessEnv };
 const caseFile = /\.(?:test\.[cm]?[jt]sx?|stories\.tsx)$/;
 
-function grepReferences(root: string, patterns: string[], snapshot?: Snapshot, cases?: string[]) {
+function grepReferences(
+  root: string,
+  patterns: string[],
+  snapshot?: Snapshot,
+  { cases, paths = inventories }: { cases?: string[]; paths?: string[] } = {},
+) {
   const result = spawnSync(
     'git',
     [
@@ -35,7 +41,7 @@ function grepReferences(root: string, patterns: string[], snapshot?: Snapshot, c
       '-',
       ...(snapshot ? [snapshot.commit] : ['--untracked']),
       '--',
-      ...(cases ?? inventories),
+      ...(cases ?? paths),
     ],
     {
       cwd: root,
@@ -57,7 +63,7 @@ function caseInputs(root: string, cases: string[], helpers: Set<string>, snapsho
   const links = new Map<string, Set<string>>();
   if (cases.length > 1024) return links;
   const stems = new Set([...helpers].map((file) => '/' + posix.basename(file, posix.extname(file))));
-  const names = grepReferences(root, [...stems], snapshot, cases)
+  const names = grepReferences(root, [...stems], snapshot, { cases })
     .split('\0')
     .filter(Boolean);
   if (!names.length || names.length > 128) return links;
@@ -166,7 +172,44 @@ export function acceptanceReferences(
   return references;
 }
 
-/** Compare only changed, cited inputs. A changed case warrants comparing receipts, never an automatic rerun. */
+// A message-only edit can invalidate a case without changing a single imported file.
+// A quoted string warrants inspection, even when the case checks that it is absent.
+function retiredLabels(root: string, base: string, snapshot: Snapshot, edited: readonly string[]) {
+  const files = edited.filter((file) => /^apps\/web\/messages\/[\w-]+\.json$/.test(file));
+  if (!files.length || files.length > 16) return [];
+  const labels = new Map<string, string>();
+  for (const file of files) {
+    const before = base + ':' + file;
+    const after = snapshot.commit + ':' + file;
+    const blobs = publicationBlobs(root, snapshot.env, [before, after]);
+    const previous = readMessages(blobs.get(before)!, file);
+    const current = new Set(Object.values(readMessages(blobs.get(after)!, file)));
+    for (const [key, label] of Object.entries(previous)) {
+      if (label.length < 4 || label.length > 128 || /[{}\x00-\x1f]/.test(label) || current.has(label)) continue;
+      labels.set(label, posix.basename(file, '.json') + ' ' + key);
+      if (labels.size > 1024) return [];
+    }
+  }
+  if (!labels.size) return [];
+  // Prefilter once per label, not once per quote style. Keep exact literals on the resulting lines.
+  const matches = grepReferences(root, [...labels.keys()], snapshot, {
+    paths: ['apps/web/tests/*.ts', 'apps/web/tests/*.tsx', 'apps/web/src/*.test.ts*', 'apps/web/src/*.stories.tsx'],
+  });
+  const advice = new Map<string, string>();
+  for (const row of matches.split('\n')) {
+    const [name, line, text] = row.split('\0');
+    if (!name || !line || !text) continue;
+    const file = name.slice(snapshot.commit.length + 1);
+    for (const [, , value] of text.matchAll(/(['"`])(.*?)\1/g)) {
+      const key = labels.get(value!);
+      if (!key || advice.has(file)) continue;
+      advice.set(file, `Review ${file}:${line} — still quotes the former text of ${key}.`);
+    }
+  }
+  return [...advice.values()];
+}
+
+/** A changed case warrants comparing receipts, never an automatic rerun. */
 export function publishedAcceptanceAdvice(
   root: string,
   env: NodeJS.ProcessEnv,
@@ -175,8 +218,15 @@ export function publishedAcceptanceAdvice(
   removed: readonly string[],
   edited: readonly string[],
 ) {
-  const references = acceptanceReferences(root, [...removed, ...edited], { commit: tip, env });
-  if (!references.length) return [];
+  const snapshot = { commit: tip, env };
+  const references = acceptanceReferences(root, [...removed, ...edited], snapshot);
+  let labels: string[] = [];
+  try {
+    labels = retiredLabels(root, base, snapshot, edited);
+  } catch {
+    // Unreadable or oversized catalogues must not hide direct references.
+  }
+  if (!references.length) return labels;
   const changed = Map.groupBy(references, ({ source }) => source);
   const priority: string[] = [];
   for (const file of removed) {
@@ -251,5 +301,5 @@ export function publishedAcceptanceAdvice(
         : `${source} changed. Compare affected observations before reusing evidence.`;
     notices.push(`Review ${inventory}:${line} — ${message}`);
   }
-  return [...priority, ...storyEdits, ...other];
+  return [...priority, ...storyEdits, ...labels, ...other];
 }

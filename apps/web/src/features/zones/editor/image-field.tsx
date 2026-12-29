@@ -7,7 +7,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { uploadZoneArtwork, type ZoneImageUpload } from '../../../threads/zone-image-upload';
 import { UploadRefusal } from '../../../threads/upload-vocabulary';
-import { zoneImageSrc } from '../../../zones/appearance';
+import { zoneImageSrc } from '../../../zones/zone-identity';
 
 export function ZoneImageField({
   zone,

@@ -4011,7 +4011,8 @@
         "apps/web/src/features/catalogue/statement-reference-groups.tsx",
         "apps/web/src/features/catalogue/literary-return.ts",
         "apps/web/src/features/catalogue/value-explanation-href.ts",
-        "apps/web/src/features/catalogue/work-parts-entry.tsx"
+        "apps/web/src/features/catalogue/work-parts-entry.tsx",
+        "apps/web/src/zones/zone-identity.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",

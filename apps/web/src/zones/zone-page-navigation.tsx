@@ -4,7 +4,8 @@ import { CopyLink } from '../media/copy-link';
 import { m } from '../paraglide/messages.js';
 import type { ZonePublic } from './appearance';
 import { zoneRouteHref } from './destinations';
-import { zoneLabel, zonePathLabel } from './zone-title';
+import { zoneLabel } from './zone-identity';
+import { zonePathLabel } from './zone-title';
 
 const pageLink =
   'ui-touch-target flex min-h-11 min-w-0 items-center gap-2 rounded-sm py-2 font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';

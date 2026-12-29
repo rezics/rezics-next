@@ -1,14 +1,9 @@
-import { pickZoneName, platformRegistry, walkStructuralContent, type CompositionDocument } from '@rezics/composition';
+import { platformRegistry, walkStructuralContent, type CompositionDocument } from '@rezics/composition';
 import { pageText } from '../features/pages/reading-values';
 import { m } from '../paraglide/messages.js';
 import type { ZonePublic } from './appearance';
 import { zoneRouteHeading } from './route-heading';
-
-export function zoneLabel(zone: ZonePublic, locale: string): { text: string; lang?: string } | undefined {
-  const label = pickZoneName(zone, locale);
-  if (!label.text) return;
-  return { text: label.text, ...(label.lang ? { lang: label.lang } : {}) };
-}
+import { zoneLabel } from './zone-identity';
 
 // Only the current document is disclosed. Keep path context for links outside their parent menu.
 export function zonePathLabel(route: string, locale: string) {
