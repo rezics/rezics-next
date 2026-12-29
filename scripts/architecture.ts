@@ -2032,6 +2032,7 @@ type EntryScope = 'public' | 'composition';
 type WithdrawnEntries = {
   paths: ReadonlyMap<string, EntryScope>;
   aliases: ReadonlyMap<string, EntryScope>;
+  bindingProviders: ReadonlyMap<string, string>;
   manifest: ArchitectureManifest;
 };
 
@@ -2053,6 +2054,9 @@ function callerCandidates(
       needles.add(quote + name + '?');
       needles.add(quote + name + '#');
     }
+  }
+  for (const name of withdrawn?.bindingProviders.keys() ?? []) {
+    for (const quote of ["'", '"']) needles.add(quote + name + quote);
   }
   for (const file of providers) {
     const ext = extname(file);
@@ -2100,9 +2104,12 @@ function callerCandidates(
     const [key, line] = record.split('\0');
     if (!key || !line) continue;
     const file = tip ? key.slice(tip.length + 1) : key;
-    if (withdrawn?.aliases.size) {
+    if (withdrawn && (withdrawn.aliases.size || withdrawn.bindingProviders.size)) {
       for (const match of line.matchAll(/(['"])([^'"\r\n]+)\1/g)) {
-        if (withdrawn.aliases.has(resourcePath(match[2]!)) && isProductionPath(file, withdrawn.manifest))
+        if (
+          (withdrawn.bindingProviders.has(match[2]!) || withdrawn.aliases.has(resourcePath(match[2]!))) &&
+          isProductionPath(file, withdrawn.manifest)
+        )
           callers.add(key);
       }
     }
@@ -2240,6 +2247,27 @@ function narrowedEntries(previous: ArchitectureManifest, current: ArchitectureMa
   return lost;
 }
 
+function exactPackageProviders(
+  root: string,
+  manifest: ArchitectureManifest,
+  config: ReadonlyMap<string, string>,
+  revision: string,
+) {
+  const exports = withSnapshot(
+    (file) => config.get(revision + ':' + slash(relative(root, file))) ?? null,
+    () => packageExportTargetMap(root, manifest),
+  );
+  // Conditional exports with different providers need a captured-base comparison.
+  const providers = new Map<string, string | undefined>();
+  for (const [file, names] of exports) {
+    for (const name of names) {
+      if (/[*\s'"?#]/.test(name)) continue;
+      providers.set(name, providers.has(name) ? undefined : file);
+    }
+  }
+  return providers;
+}
+
 // An exported name and its file can disappear together. Look up exact declarations
 // in the base, then let the ordinary tip resolver decide what each caller can still use.
 function withdrawnProviders(
@@ -2266,18 +2294,7 @@ function withdrawnProviders(
     exceptions.unshift('Review withdrawn package entries with a captured base. Package metadata was unavailable.');
     return { paths, aliases };
   }
-  const exports = withSnapshot(
-    (file) => config.get(base + ':' + slash(relative(root, file))) ?? null,
-    () => packageExportTargetMap(root, previous),
-  );
-  // Conditional exports with different providers need a captured-base comparison.
-  const providers = new Map<string, string | undefined>();
-  for (const [file, names] of exports) {
-    for (const name of names) {
-      if (/[*\s'"?#]/.test(name)) continue;
-      providers.set(name, providers.has(name) ? undefined : file);
-    }
-  }
+  const providers = exactPackageProviders(root, previous, config, base);
   for (const [name, file] of providers) {
     if (
       file &&
@@ -2293,6 +2310,48 @@ function withdrawnProviders(
     if (scope) aliases.set(name, scope);
   }
   return { paths, aliases };
+}
+
+// A package entry can keep its path while losing a named re-export. Only follow
+// names with the same single provider at both pins, never a redirected alias.
+function removedBindingAliases(
+  root: string,
+  env: NodeJS.ProcessEnv,
+  base: string,
+  tip: string,
+  removed: ReadonlyMap<string, RemovedBindings>,
+  options: {
+    manifest: ArchitectureManifest;
+    previous: ArchitectureManifest | undefined;
+    tracked: KnownFiles;
+    exceptions: string[];
+  },
+) {
+  const { manifest, previous, tracked, exceptions } = options;
+  const inputs = new Set<string>();
+  for (const file of removed.keys()) {
+    const workspace = workspaceForPath(file);
+    if (workspace && tracked.has(workspace + '/package.json')) inputs.add(workspace + '/package.json');
+  }
+  const aliases = new Map<string, string>();
+  if (!inputs.size) return aliases;
+  let config: Map<string, string>;
+  try {
+    config = publicationBlobs(
+      root,
+      env,
+      [...inputs].flatMap((path) => [base + ':' + path, tip + ':' + path]),
+    );
+  } catch {
+    exceptions.unshift('Review removed package bindings directly. Package metadata was unavailable.');
+    return aliases;
+  }
+  const before = exactPackageProviders(root, previous ?? manifest, config, base);
+  const after = exactPackageProviders(root, manifest, config, tip);
+  for (const [name, file] of before) {
+    if (file && removed.has(file) && after.get(name) === file) aliases.set(name, file);
+  }
+  return aliases;
 }
 
 // A moved export can leave an unchanged caller outside production roots.
@@ -2338,8 +2397,12 @@ function movedProviderAdvice(
         }
       }
       if (!removed.size) continue;
+      const aliases =
+        withdrawn.bindingProviders.size && isProductionPath(file, withdrawn.manifest)
+          ? withdrawn.bindingProviders
+          : undefined;
       const parsed = namedUses(file, text, (path, name, offset, typeOnly) => {
-        const provider = relativeProvider(root, file, path, tracked);
+        const provider = aliases?.get(path) ?? relativeProvider(root, file, path, tracked);
         if (!provider) return;
         const lost = removed.get(provider)?.get(name);
         if (!lost || (typeOnly && lost === 'value')) return;
@@ -2541,7 +2604,16 @@ export function reviewPublishedImports(
           supplied,
           maxFiles,
           incomplete,
-          { ...withdrawnProviders(root, env, base, previous, withdrawn, exceptions), manifest },
+          {
+            ...withdrawnProviders(root, env, base, previous, withdrawn, exceptions),
+            bindingProviders: removedBindingAliases(root, env, base, tip, removedExports, {
+              manifest,
+              previous,
+              tracked,
+              exceptions,
+            }),
+            manifest,
+          },
           formerLeaves,
           revisit,
         ),
