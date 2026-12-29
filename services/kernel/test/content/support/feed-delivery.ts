@@ -1,4 +1,5 @@
-import { createFeedActivityStore, feedRoute } from '../../../src/content/feed-activity.ts';
+import { createFeedActivityStore } from '../../../src/content/feed-activity.ts';
+import { feedRoute } from '../../../src/content/feed-activity-target.ts';
 import type { ReactionRelayBase } from '../reaction-relay-convergence-fixture.ts';
 
 // Only delivery is driven explicitly. Follow checks, thread disclosure and reaction reads stay native.

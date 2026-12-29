@@ -10,7 +10,7 @@ import { readContinueOwnerPage } from './continue-query.ts';
 import { withContinueReadSnapshot } from './continue-read-connection.ts';
 import type { ContinueActiveSession } from './continue-source.ts';
 import type { SubjectSummary } from '../semantic/summaries.ts';
-import { openRealmSubjectPopulation } from '../content/feed-subject-scope.ts';
+import { openRealmSubjectPopulation, type RealmSubjectPopulation } from '../content/feed-subject-scope.ts';
 
 export type ContinueSubject = Readonly<{
   subjectId: string;
@@ -54,7 +54,7 @@ export function createContinueReads(
       const accountActor = actor;
       const route = routeOf(accountActor.accountId);
       if (route === null) throw new ProblemError('forbidden');
-      let realmPopulation: Awaited<ReturnType<typeof openRealmSubjectPopulation>> | undefined;
+      let realmPopulation: RealmSubjectPopulation | undefined;
       if (query.realmId !== undefined) {
         if (!deps.access)
           throw new ProblemError('dependency_unavailable', {

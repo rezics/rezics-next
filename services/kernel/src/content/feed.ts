@@ -3,7 +3,7 @@ import { createFeedApplication } from './application/index.ts';
 import { createNativeFeedPorts } from './adapters/feed-native.ts';
 import type { FeedDependencies } from './adapters/feed-capabilities.ts';
 import { feedCapabilities } from './adapters/feed-bind.ts';
-import { feedRoute } from './feed-activity.ts';
+import { feedRoute } from './feed-activity-target.ts';
 import { readFeedKind, type FeedPage } from './feed-contract.ts';
 import { readFeedFocus } from './feed-discovery.ts';
 import {

@@ -66,7 +66,7 @@ export function composeContentFeed(): FeedProducerCapabilities {
     prepareViewerPersonalActions(dependencies, actor, items, deadline, languages) {
       return prepareFeedViewerPersonalActions(dependencies, enrichment, actor, items, deadline, languages);
     },
-    create(deps, activityStore) {
+    create(deps) {
       const continuation = createContinuePageAdapter(deps);
       const publicSummary = createPublicSummaryAdapter(deps);
       let collections: ReturnType<typeof createCollectionReads> | undefined;
@@ -76,7 +76,6 @@ export function composeContentFeed(): FeedProducerCapabilities {
           createFollowActivitySource({
             ...deps,
             workClient,
-            activityStore,
             semanticObservations: librarySemanticObservations(),
           }),
         ));

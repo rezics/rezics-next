@@ -1,4 +1,3 @@
-import { jsonParameter } from '../database/json.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
@@ -7,45 +6,22 @@ import type { CloudEvent } from '../events/log.ts';
 import type { WorkContext } from '../work/registry.ts';
 import { COMMAND_STEP_RETRIES } from '../work/retries.ts';
 import { readMembershipWorkConfig } from '../access/membership-work-config.ts';
-import { readPartition } from '../partition/partition.ts';
-import { partitionOf } from '../route/route.ts';
 import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
-import { FollowCountUnavailableError } from '../library/contract/index.ts';
 import { createFollowActivitySource } from '../library/follow-activity.ts';
 import { librarySemanticObservations } from '../library/semantic-observation.ts';
+import { feedEventSource, FOLLOW_ACTIVITY_PAGE_RETRIES } from './feed-delivery.ts';
 import { feedSnapshot } from './feed-snapshot.ts';
 import {
   createFeedActivityStore,
   FEED_RETENTION_MS,
-  feedRoute,
   type ActivityRef,
   type FeedActivityObject,
-  type FeedActivityTarget,
 } from './feed-activity.ts';
-import readOutboxEvent from './read-outbox-event-index.sql';
+import { feedRoute, type FeedActivityTarget } from './feed-activity-target.ts';
 import readThread from './read-thread.sql';
 import nextFeedRetentionHome from './feed-retention-due.sql';
 import { readRealmCategoryCandidates } from './realm-category-match.ts';
-
-// Fanout and backfill may run before the cold Follow sweep covers their inverse.
-// Retry the same idempotent page. Absence, bad cursors and permanent failures retain their own handling.
-export const FOLLOW_ACTIVITY_PAGE_RETRIES = Object.freeze({
-  get retriesAllowed(): typeof COMMAND_STEP_RETRIES.retriesAllowed {
-    return COMMAND_STEP_RETRIES.retriesAllowed;
-  },
-  get intervalSeconds(): typeof COMMAND_STEP_RETRIES.intervalSeconds {
-    return COMMAND_STEP_RETRIES.intervalSeconds;
-  },
-  get backoffRate(): typeof COMMAND_STEP_RETRIES.backoffRate {
-    return COMMAND_STEP_RETRIES.backoffRate;
-  },
-  get maxAttempts(): typeof COMMAND_STEP_RETRIES.maxAttempts {
-    return COMMAND_STEP_RETRIES.maxAttempts;
-  },
-  shouldRetry: (error: unknown) =>
-    error instanceof FollowCountUnavailableError || COMMAND_STEP_RETRIES.shouldRetry(error),
-} satisfies typeof COMMAND_STEP_RETRIES);
 
 export const FEED_FANOUT_WORKFLOW = 'content.feedFanout';
 const cleanupWorkflow = 'content.feedRetention';
@@ -60,59 +36,6 @@ const activityTypes = [
   'com.rezics.library.collection.member.changed.v1',
   'com.rezics.library.collection.listing.changed.v1',
 ];
-
-/** Verify the original native envelope and recover its real event index. Sequence is not eventIndex. */
-export async function feedEventSource(
-  pool: Pool,
-  event: CloudEvent,
-  anchorId: string,
-  deadline: number,
-): Promise<ActivityRef['source']> {
-  const match = /^urn:rezics:log:(0|[1-9][0-9]*)\.([1-9][0-9]*)$/.exec(event.source);
-  const route = feedRoute(anchorId);
-  const partition = Number(match?.[1]);
-  const epoch = Number(match?.[2]);
-  if (
-    !match ||
-    partition !== partitionOf(route) ||
-    !Number.isSafeInteger(epoch) ||
-    epoch > 2147483647 ||
-    event.specversion !== '1.0' ||
-    event.datacontenttype !== 'application/json' ||
-    !/^[0-9]{19}$/.test(event.sequence) ||
-    BigInt(event.sequence) < 1n ||
-    BigInt(event.sequence) > 9223372036854775807n ||
-    !lookupEventType(event.type)?.Check(event.data)
-  )
-    throw new TypeError('Invalid native feed event');
-  const position = BigInt(event.sequence);
-  const eventIndex = await feedSnapshot(pool, route, deadline, async (client) => {
-    const home = await readPartition(client, partition);
-    if (!home || home.epoch < epoch || (home.epoch === epoch && home.position < position))
-      throw new Error('Feed event source is unavailable');
-    const rows = await readOutboxEvent.run(client, {
-      partition_no: partition,
-      position,
-      epoch,
-      id: event.id,
-      type: event.type,
-      subject: event.subject ?? null,
-      data: jsonParameter(event.data),
-    });
-    const row = rows[0];
-    if (
-      rows.length !== 1 ||
-      !row ||
-      !Number.isInteger(row.event_seq) ||
-      row.event_seq < 0 ||
-      row.event_seq >= row.event_count ||
-      row.event_count > 1000
-    )
-      throw new TypeError('Feed event is not its native committed fact');
-    return row.event_seq;
-  });
-  return { partition, epoch, position: position.toString(), eventIndex };
-}
 
 async function eventActivities(context: WorkContext, event: CloudEvent): Promise<ActivityRef[]> {
   // The catalogue check precedes interpreting any event-specific locator.
@@ -277,7 +200,6 @@ export async function registerFeedWork(context: WorkContext): Promise<void> {
     ...context,
     tokens,
     workClient: context.client,
-    activityStore,
     semanticObservations: librarySemanticObservations(),
   });
   const enqueue = async (activity: ActivityRef, cursor?: string) => {
