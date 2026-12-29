@@ -1,1 +1,2 @@
-SELECT subject_id,duration_ms,source_package_id FROM content.video_timeline WHERE id=:timeline::uuid;
+SELECT duration_ms FROM content.video_timeline
+WHERE subject_id=:subject::uuid AND id=:timeline::uuid;

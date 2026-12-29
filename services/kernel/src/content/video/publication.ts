@@ -26,6 +26,8 @@ import setWork from './set-work.sql';
 import retireReleases from './retire-releases.sql';
 import featured from './featured.sql';
 import bump from './bump.sql';
+import timeline from './timeline.sql';
+import approveCut from './approve-cut.sql';
 import touchRelease from './touch-release.sql';
 
 export function releaseState(p: Release, now: number): VideoPublication['state'] {
@@ -82,6 +84,13 @@ export async function publishVideo(db: CommandTransaction, s: Submission, input:
     invalid();
   const policy = await workLock(db, subject);
   if (policy.work_suspended) conflict('Video work suspended');
+  // The first release fixes duration on the work home. Separate reviewers
+  // may have approved replacements before either publisher acquired the lock.
+  const duration = s.plan?.durationMs ?? missing();
+  const cut = { subject, timeline: s.timeline_id };
+  await query(db)(approveCut, { ...cut, duration, id: s.id });
+  const recorded = (await query<{ duration_ms: number }>(db)(timeline, cut)).rows[0];
+  if (recorded?.duration_ms !== duration) conflict('A different edit needs a new timeline');
   const now = Date.parse(at);
   const r = s.draft.rights;
   const [earliest, latest] = [r.startsAt ? Date.parse(r.startsAt) : 0, r.endsAt ? Date.parse(r.endsAt) : Infinity];

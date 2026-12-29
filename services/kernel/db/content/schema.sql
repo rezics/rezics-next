@@ -7733,8 +7733,8 @@ CREATE TABLE content.video_submission (
 --
 
 CREATE TABLE content.video_timeline (
-    id uuid NOT NULL,
     subject_id uuid NOT NULL,
+    id uuid NOT NULL,
     duration_ms integer NOT NULL,
     source_package_id uuid NOT NULL,
     CONSTRAINT video_timeline_duration_ms_check CHECK (((duration_ms >= 1) AND (duration_ms <= 21600000)))
@@ -9830,7 +9830,7 @@ ALTER TABLE ONLY content.video_submission
 --
 
 ALTER TABLE ONLY content.video_timeline
-    ADD CONSTRAINT video_timeline_pkey PRIMARY KEY (id);
+    ADD CONSTRAINT video_timeline_pkey PRIMARY KEY (subject_id, id);
 
 
 --
@@ -13853,14 +13853,6 @@ ALTER TABLE ONLY content.video_part
 
 ALTER TABLE ONLY content.video_playlist
     ADD CONSTRAINT video_playlist_package_id_fkey FOREIGN KEY (package_id) REFERENCES content.video_submission(id);
-
-
---
--- Name: video_timeline video_timeline_source_package_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
---
-
-ALTER TABLE ONLY content.video_timeline
-    ADD CONSTRAINT video_timeline_source_package_id_fkey FOREIGN KEY (source_package_id) REFERENCES content.video_submission(id);
 
 
 --

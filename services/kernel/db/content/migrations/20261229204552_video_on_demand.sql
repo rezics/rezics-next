@@ -74,12 +74,14 @@ CREATE TABLE content.video_playlist (
   PRIMARY KEY (package_id, name)
 );
 
--- An admitted timeline survives the removal of individual encodes of the same cut.
+-- Work owns the cut even when a cited external edition predates every hosted
+-- copy. Its opaque ID does not route storage or imply the creator's identity.
 CREATE TABLE content.video_timeline (
-  id uuid PRIMARY KEY,
   subject_id uuid NOT NULL,
+  id uuid NOT NULL,
   duration_ms integer NOT NULL CHECK (duration_ms BETWEEN 1 AND 21600000),
-  source_package_id uuid NOT NULL REFERENCES content.video_submission(id)
+  source_package_id uuid NOT NULL,
+  PRIMARY KEY (subject_id,id)
 );
 
 CREATE TABLE content.video_work_policy (

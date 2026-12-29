@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import type { VideoDraft, VideoOperationRequest, VideoRequest, VideoTrackCount } from '@rezics/definitions/video';
+import {
+  videoDestinations,
+  type VideoDraft,
+  type VideoOperationRequest,
+  type VideoRequest,
+  type VideoTrackCount,
+} from '@rezics/definitions/video';
 import {
   authoritativeTimeValue,
   noEffect,
@@ -17,11 +23,12 @@ import { lockErasureFence } from '../erasure-fence.ts';
 import {
   canReadVideoScope,
   canReadVideoTarget,
+  readVideoTarget,
   requireVideo,
   videoAuthorization,
   type VideoAuthorityAction,
 } from './authority.ts';
-import { getSubmission, query, read, requireVideoHomes } from './database.ts';
+import { epoch, getSubmission, query, read, requireVideoHomes } from './database.ts';
 import { retireVideo, scheduleVideo } from './lifecycle.ts';
 import {
   DAY,
@@ -49,7 +56,6 @@ import tails from './tails.sql';
 import seal from './seal.sql';
 import decision from './decision.sql';
 import workDecision from './work-decision.sql';
-import approveCut from './approve-cut.sql';
 import review from './review.sql';
 import appeal from './appeal.sql';
 
@@ -103,16 +109,28 @@ async function auditWork(
   });
 }
 
-async function cutId(db: CommandTransaction, draft: VideoDraft, packageId: string, prior?: Submission) {
-  const requested = draft.timelineId;
-  if (prior && prior.subject_id === (draft.subjectId ?? null) && (!requested || requested === prior.timeline_id))
-    return prior.timeline_id;
-  if (!requested) return newId(route(packageId));
-  if (!draft.subjectId) invalid();
-  await requireVideoHomes(db, packageId, requested);
-  const row = (await query<{ subject_id: string }>(db)(timeline, { timeline: requested })).rows[0];
-  if (!row || !draft.subjectId || row.subject_id !== draft.subjectId) missing();
-  return requested;
+// A requested ID is a proposal to reuse that exact edit. Only an admitted
+// external assertion or an already published cut can introduce it into a draft.
+async function admitsCut(
+  deps: VideoDependencies,
+  actor: AccountActor,
+  draft: VideoDraft,
+  prior: Submission | undefined,
+  deadline: number,
+  time: AuthoritativeTime,
+) {
+  const { subjectId: subject, timelineId: requested, context } = draft;
+  if (!subject || !requested) return false;
+  const target = { subjectId: subject, context };
+  if (prior?.subject_id === subject && prior.timeline_id === requested && prior.draft.context === context)
+    return canReadVideoTarget(deps, actor, target, deadline, time);
+  const disclosed = await readVideoTarget(deps, actor, target, deadline, time);
+  if (!disclosed) return false;
+  if (videoDestinations(disclosed.watch).some(({ statement }) => statement.timelineId === requested)) return true;
+  return read(deps.pool, deadline, async (db) => {
+    await epoch(db, subject);
+    return !!(await query(db)(timeline, { subject, timeline: requested })).rowCount;
+  });
 }
 
 async function createVideo(db: CommandTransaction, actor: AccountActor, draft: VideoDraft, at: string) {
@@ -129,7 +147,7 @@ async function createVideo(db: CommandTransaction, actor: AccountActor, draft: V
     owner,
     draft: jsonObjectParameter(draft),
     subject: draft.subjectId ?? null,
-    timeline: await cutId(db, draft, id),
+    timeline: draft.timelineId ?? newId(home),
     at,
     expires,
   });
@@ -175,19 +193,12 @@ async function reviewVideo(
   )
     conflict();
   if (input.decision === 'approved') {
-    // An explicit review attests to editorial equivalence. Matching duration alone never selects a timeline.
-    await requireVideoHomes(db, s.id, s.timeline_id);
-    if (route(s.timeline_id) === s.route)
-      await query(db)(approveCut, {
-        timeline: s.timeline_id,
-        subject: s.subject_id,
-        duration: s.plan.durationMs,
-        id: s.id,
-      });
-    const cut = (await query<{ subject_id: string; duration_ms: number }>(db)(timeline, { timeline: s.timeline_id }))
+    // A reviewer attests to editorial equivalence. An existing cut can
+    // rule out mismatches here. Publication also checks concurrent approvals.
+    await requireVideoHomes(db, s.id, s.subject_id);
+    const cut = (await query<{ duration_ms: number }>(db)(timeline, { subject: s.subject_id, timeline: s.timeline_id }))
       .rows[0];
-    if (!cut || cut.subject_id !== s.subject_id || cut.duration_ms !== s.plan.durationMs)
-      conflict('A different edit needs a new timeline');
+    if (cut && cut.duration_ms !== s.plan.durationMs) conflict('A different edit needs a new timeline');
   }
   await query(db)(review, {
     id: s.id,
@@ -219,7 +230,7 @@ async function change(db: CommandTransaction, actor: AccountActor, s: Submission
       if (!s.expires_at || s.expires_at.getTime() <= now) conflict();
       checkDraft(input.draft);
       if (s.plan) checkRights(s.plan, input.draft.rights);
-      const timelineId = await cutId(db, input.draft, s.id, s);
+      const timelineId = input.draft.timelineId ?? newId(s.route);
       await query(db)(edit, {
         ...key,
         draft: jsonObjectParameter(input.draft),
@@ -294,6 +305,8 @@ async function validateSelection(
   if (!draft || !draft.rights) return false;
   if (draft.rights.retainMaster && actions[cmd.op] === 'video:upload')
     await requireVideo(deps, actor, 'video:master', deadline, time);
+  if ((cmd.op === 'create' || cmd.op === 'edit') && draft.timelineId)
+    return admitsCut(deps, actor, draft, prior, deadline, time);
   if (cmd.op === 'publish') {
     if (!draft.subjectId) return false;
     return canReadVideoTarget(deps, actor, { ...cmd.input, subjectId: draft.subjectId }, deadline, time);
