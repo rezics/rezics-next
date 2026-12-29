@@ -42,8 +42,11 @@ export function bookLengthLabels(type: string, locale: string, read: (property: 
       ('upperBound' in raw && canonicalQuantityDecimal(raw.upperBound) !== digits)
     )
       return [];
+    const count = bookCountNumber(property, digits, locale);
+    if (property === bookCharacters && (locale === 'zh-Hans' || locale === 'zh-Hant'))
+      return [m.search_book_band_chip({ range: count }, options)];
     const message = messages[property][digits === '1' ? 0 : 1];
-    return [message({ count: bookCountNumber(property, digits, locale) }, options)];
+    return [message({ count }, options)];
   });
 }
 

@@ -443,6 +443,11 @@ function RefinementInstance({
     !pages.length &&
     (state?.status === 'preparing' || (state?.status === 'unavailable' && state.code !== 'invalid_facet_response'));
   const suggestions = waitingForChoices ? resultChoices : undefined;
+  const browsing = readingChoices && !perPropertyState && !state;
+  const deferredChoices = browsing
+    ? shown.filter((property) => !pageExamples?.get(property)?.length && !conditions.facetValues[property]?.length)
+    : [];
+  const browseTarget = browsing && (deferredChoices[0] ?? shown[0]);
   const pageTags =
     waitingForChoices || (state?.status === 'ready' && !pages.some(({ property }) => property === bookKeywords))
       ? collectionTag?.pageTags
@@ -659,6 +664,7 @@ function RefinementInstance({
           <input key={JSON.stringify([property, occurrence])} type="hidden" name={`f.${property}`} value={value} />
         ))}
       {shown.map((property) => {
+        if (deferredChoices.includes(property)) return null;
         const definition = data.properties.find((entry) => entry.property === property)!;
         const page = pages.find((entry) => entry.property === property);
         const currentState = propertyState(property);
@@ -726,7 +732,17 @@ function RefinementInstance({
             >
               {title}
             </FieldLegend>
-            {definition.help && <p className="text-sm text-muted-foreground wrap-anywhere">{definition.help}</p>}
+            {definition.help && (
+              <p
+                className={
+                  readingChoices && property === RESOURCE_LANGUAGE_PROPERTY
+                    ? 'sr-only'
+                    : 'text-sm text-muted-foreground wrap-anywhere'
+                }
+              >
+                {definition.help}
+              </p>
+            )}
             {definition.mode === 'types' && (
               <p className="text-sm text-muted-foreground">{m.search_subject_types_help({}, options)}</p>
             )}
@@ -983,41 +999,60 @@ function RefinementInstance({
                     {m.refinement_more_values({}, options)}
                   </Button>
                 )}
-                {!page &&
-                  !failed &&
-                  !propertyFailed(property) &&
-                  (!readingChoices || !!state || shown.at(-1) === property) && (
-                    <Button
-                      ref={(node) => {
-                        if (node) loadControls.current.set(property, node);
-                        else loadControls.current.delete(property);
-                      }}
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className={cn(
-                        'ui-touch-target h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere',
-                        readingChoices && 'w-fit',
-                      )}
-                      disabled={busy}
-                      onClick={(event) => {
-                        void read(
-                          perPropertyState ? [property] : shown,
-                          undefined,
-                          bindFocus(event.currentTarget, property, 'load'),
-                        );
-                      }}
-                    >
-                      {readingChoices && pageExamples?.size
-                        ? m.refinement_more_values({}, options)
-                        : m.refinement_load_values({}, options)}
-                    </Button>
-                  )}
+                {!page && !failed && !propertyFailed(property) && !browsing && (
+                  <Button
+                    ref={(node) => {
+                      if (node) loadControls.current.set(property, node);
+                      else loadControls.current.delete(property);
+                    }}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className={cn(
+                      'ui-touch-target h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere',
+                      readingChoices && 'w-fit',
+                    )}
+                    disabled={busy}
+                    onClick={(event) => {
+                      void read(
+                        perPropertyState ? [property] : shown,
+                        undefined,
+                        bindFocus(event.currentTarget, property, 'load'),
+                      );
+                    }}
+                  >
+                    {readingChoices ? m.search_book_facet_more({}, options) : m.refinement_load_values({}, options)}
+                  </Button>
+                )}
               </>
             )}
           </FieldSet>
         );
       })}
+      {browseTarget && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {deferredChoices.length > 0 && (
+            <span id={`${id}-browse`} className="text-sm wrap-anywhere">
+              {deferredChoices
+                .map((key) => label(data.properties.find((field) => field.property === key)!.labels) || key)
+                .join(' · ')}
+            </span>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-describedby={deferredChoices.length ? `${id}-browse` : undefined}
+            className="ui-touch-target h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere"
+            disabled={busy}
+            onClick={(event) => {
+              void read(shown, undefined, bindFocus(event.currentTarget, browseTarget, 'load'));
+            }}
+          >
+            {m.search_book_facet_more({}, options)}
+          </Button>
+        </div>
+      )}
       {resultChoices && picker}
     </div>
   );

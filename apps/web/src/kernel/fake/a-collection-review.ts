@@ -14,10 +14,12 @@ import {
   type View,
 } from '@rezics/composition';
 import {
+  bookCardFactOrder,
   calendarRangeMatches,
   compareDecimals,
   parseDiscoveryFilter,
   readBookCharacterSearch,
+  walkDiscoveryFilter,
   type DiscoveryFilterDocument,
 } from '@rezics/filter';
 import profileJson from '@rezics/composition/profiles/platform.json';
@@ -866,13 +868,36 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     selected = input.cursor ? rows.slice(split) : rows.slice(0, split);
     next = !input.cursor && rows.length > selected.length ? bookReviewCursor : null;
   }
+  // Match against all recorded fields above. The wire card has a smaller presentation budget.
+  const activeCounts = input.filter
+    ? Array.from(walkDiscoveryFilter(input.filter)).flatMap((node) =>
+        'statement' in node && 'range' in node.statement ? [node.statement.property] : [],
+      )
+    : [];
+  const cardFacts = (entry: ReviewItem) => {
+    const facts = reviewFacts(entry);
+    if (entry.type !== 'schema:Book' && entry.type !== 'bf:Instance') return facts;
+    const keys = definitions.release.types[entry.type].listPresentation.keyFacts;
+    const ordered = bookCardFactOrder(
+      keys,
+      ['rezics:characterCount', 'rezics:chapterCount', 'schema:wordCount'],
+      activeCounts,
+      entry.type === 'schema:Book' ? 'schema:genre' : 'schema:inLanguage',
+    );
+    return Object.fromEntries(
+      ordered
+        .filter((key) => facts[key]?.length)
+        .slice(0, 4)
+        .map((key) => [key, facts[key]!]),
+    );
+  };
   const subject = (entry: ReviewItem) => ({
     id: entry.id,
     type: entry.type,
     summary: reviewSummary(entry, locale),
     labels: entry.labels,
     descriptions: entry.description ? { en: entry.description } : {},
-    facts: reviewFacts(entry),
+    facts: cardFacts(entry),
   });
   const atlas = reviewBooks[0]!;
   const title = atlas.labels.en!;
@@ -901,7 +926,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       summary: { kind: 'subject', value: reviewSummary(entry, locale) },
       labels: entry.labels,
       descriptions: entry.description ? { en: entry.description } : {},
-      facts: reviewFacts(entry),
+      facts: cardFacts(entry),
       ...(activeBookList === 'ready' || selectedCatalogue() ? {} : { figure: rating(entry) }),
       listPresentation: definitions.release.types[entry.type].listPresentation as NonNullable<
         CatalogueHit['listPresentation']

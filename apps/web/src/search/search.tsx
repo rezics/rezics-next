@@ -2153,6 +2153,19 @@ export function SearchPage({
       : filterRefinementProperties.filter((field) => !featuredKeys.includes(field.property));
     if (!fields.length) return null;
     const properties = fields.map((field) => {
+      if (!assets && featured) {
+        if (field.property === 'schema:inLanguage' && draftBookType === 'bf:Instance')
+          return { ...field, labels: { [locale]: m.literary_edition_reading_language({}, options) } };
+        const title =
+          field.property === 'schema:genre'
+            ? m.search_book_facet_genre({}, options)
+            : field.property === 'schema:publisher'
+              ? m.release_search_publisher({}, options)
+              : field.property === 'schema:translator'
+                ? m.literary_edition_compare_translator({}, options)
+                : undefined;
+        if (title) return { ...field, labels: { [locale]: title } };
+      }
       if (!assets || (!featured && !pageValues?.has(field.property))) return field;
       const licence = field.property === assetLicence;
       const hasValues =

@@ -555,6 +555,36 @@ export const EditionFilters: Story = {
   render: () => <BookResultsReturn path="/search?q=Winter&type=bf%3AInstance" prepare={prepareWinter} />,
 };
 
+export const EditionFilterReturn: Story = {
+  ...EditionFilters,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  globals: { locale: 'en' },
+  play: async ({ canvasElement, userEvent, step }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const results = await searchStoryResults(canvasElement);
+    const printings = (...indexes: number[]) =>
+      waitFor(() => {
+        const rows = canvasElement.querySelectorAll<HTMLAnchorElement>('[data-search-hit] [data-slot="list-row-link"]');
+        expect(rows).toHaveLength(indexes.length);
+        indexes.forEach((index, i) => expect(rows[i]!.href).toContain('/subjects/' + winterPrintings[index]!.id + '/'));
+      });
+    await step('Combine a displayed language with a publisher absent from the card', async () => {
+      await printings(0, 1, 2, 3, 4, 5);
+      await userEvent.click(results.querySelector<HTMLButtonElement>('#search-filter-entry')!);
+      await userEvent.click(await page.findByRole('checkbox', { name: 'French' }));
+      await userEvent.click(page.getByRole('button', { name: m.search_book_facet_more() }));
+      await userEvent.click(await page.findByRole('checkbox', { name: 'Slate Press' }));
+      expect(page.getByRole('checkbox', { name: 'French' })).toBeChecked();
+      await userEvent.click(page.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
+      await printings(2);
+    });
+    await step('Remove only the publisher and recover both French editions', async () => {
+      await userEvent.click(page.getByRole('link', { name: /Slate Press/ }));
+      await printings(2, 3);
+    });
+  },
+};
+
 export const WinterCatalogue: Story = {
   name: 'Find a printing among works, series and editions',
   parameters: {

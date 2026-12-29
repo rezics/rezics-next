@@ -1,6 +1,6 @@
 import { bookCharacters, bookChapters, type BookCount } from '../subject/book-count-properties';
 import { BookCharacterChoices } from '../subject/book-character-choices';
-import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { bookCharacterRange, type BookCharacterBand, type FilterDocument, type FilterRange } from '@rezics/filter';
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -431,6 +431,10 @@ export function BookCriteria({
       if (property === bookCharacters && lengths) return false;
       return !input && !!ranges?.[property];
     });
+  // Removing the last digit is part of editing a bound. Never close the focused input on that render.
+  useLayoutEffect(() => {
+    if (reveal && precise.current) precise.current.open = true;
+  }, [reveal]);
   const visibleCounts = multiple ? counts.filter((key) => key !== bookCharacters) : counts;
   const columns =
     counts.includes(bookCharacters) && characterUnits(bookCharacters, options)
@@ -514,7 +518,7 @@ export function BookCriteria({
           ))}
         {choices}
         {counts.length > 0 && (
-          <details ref={precise} open={reveal} className="min-w-0">
+          <details ref={precise} className="min-w-0">
             <NativeDisclosureSummary className="ui-touch-target cursor-pointer content-center text-sm font-medium">
               {m.search_book_precision({}, options)}
             </NativeDisclosureSummary>

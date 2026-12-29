@@ -5,6 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { coverSubject } from '../../media/summary';
 import { listKeyFacts } from '../../media/type-presentation';
 import { bookLengthLabels } from '../book-length';
+import { languageDisplayName } from '../language-display-name';
 import type { Fact, ResultHit, ResultPresentation } from '../results';
 import { hitCalendarDate } from '../release-search-date';
 
@@ -51,7 +52,13 @@ export function resultPreview(
   // the same place in both cases, independent of whether it belongs in the scanning view.
   const dateProperties = literary && !yearProperties.length ? ['schema:datePublished'] : yearProperties;
   const dateFact = resultDateFact(hit.facts, dateProperties);
-  const factProperties = releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
+  const keys = releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
+  const cue =
+    hit.type === 'schema:Book' ? 'schema:genre' : hit.type === 'bf:Instance' ? 'schema:inLanguage' : undefined;
+  const factProperties =
+    cue && hit.facts?.[cue] && keys && !keys.includes(cue)
+      ? [...keys.filter((key) => !isBookCount(key) && !dateProperties.includes(key)), cue]
+      : keys;
   const lengths = bookLengthLabels(hit.type, locale, (property) => {
     if (hit.summary && (hit.summary.id !== hit.id || hit.summary.type !== hit.type)) return;
     const values = hit.facts?.[property];
@@ -66,6 +73,8 @@ export function resultPreview(
       (hit.facts?.[property] ?? []).slice(0, 3).flatMap((value) =>
         listKeyFacts({ [property]: [value] }, [property], dateProperties, locale).map((formatted) => ({
           ...formatted,
+          ...(property === 'schema:inLanguage' &&
+            value.kind === 'code' && { text: languageDisplayName(value.value, locale) }),
           sameWorkTitle:
             property === 'schema:exampleOfWork' &&
             hit.facts?.[property]?.length === 1 &&
@@ -73,10 +82,12 @@ export function resultPreview(
             value.id !== hit.id &&
             formatted.text === title,
           propertyLabel:
-            property === 'rezics:licenseName' &&
-            (hit.type === 'rezics:CreativeAsset' || hit.type === 'rezics:AssetVersion')
-              ? { text: m.asset_search_licence({}, { locale: locale as never }), lang: locale }
-              : resultFactLabel(property, factDefinitions, locale),
+            property === 'schema:genre' && hit.type === 'schema:Book'
+              ? { text: m.search_book_facet_genre({}, { locale: locale as never }), lang: locale }
+              : property === 'rezics:licenseName' &&
+                  (hit.type === 'rezics:CreativeAsset' || hit.type === 'rezics:AssetVersion')
+                ? { text: m.asset_search_licence({}, { locale: locale as never }), lang: locale }
+                : resultFactLabel(property, factDefinitions, locale),
           ...(value.kind === 'item' ? { id: value.id } : {}),
           ...(value.kind === 'code' ? { code: value.value } : {}),
         })),
