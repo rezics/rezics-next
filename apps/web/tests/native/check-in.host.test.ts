@@ -114,8 +114,8 @@ function catalogueEntry(panel: Locator) {
   return panel.getByRole('combobox', { name: en.checkin_subject, exact: true });
 }
 
-function claimButton(panel: Locator) {
-  return panel.getByRole('button', { name: en.checkin_claim, exact: true });
+function claimButton(panel: Locator, { includeHidden = false } = {}) {
+  return panel.getByRole('button', { name: en.checkin_claim, exact: true, includeHidden });
 }
 
 async function expectNoClaim(panel: Locator) {
@@ -148,7 +148,8 @@ async function claimAdoption(panel: Locator, input: string) {
     .getByRole('option')
     .filter({ has: page.getByText(globalSubject.label, { exact: true }) });
   await browserExpect(option).toBeVisible();
-  await browserExpect(claim).toBeDisabled();
+  // Base UI hides sibling controls from the accessibility tree while the listbox is open.
+  await browserExpect(claimButton(panel, { includeHidden: true })).toBeDisabled();
   await option.click();
   await browserExpect(field).toHaveValue(globalSubject.label);
   await browserExpect(claim).toBeEnabled();
