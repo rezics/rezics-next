@@ -1671,7 +1671,10 @@
         "services/kernel/src/semantic/search-public-book-inputs.ts",
         "services/kernel/src/semantic/canonical-generation-receiver.ts",
         "services/kernel/src/semantic/identity-epoch-published-move.ts",
-        "services/kernel/src/semantic/book-projection-delivery.ts"
+        "services/kernel/src/semantic/book-projection-delivery.ts",
+        "services/kernel/src/semantic/account-erasure-source-progress.ts",
+        "services/kernel/src/semantic/book-term-opening.ts",
+        "services/kernel/src/semantic/definition-activation-read.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -3095,7 +3098,10 @@
         "apps/web/src/features/pages/subject-relation-window.ts",
         "apps/web/src/search/realm-picker-choices.ts",
         "apps/web/src/features/pages/catalogue-directory.tsx",
-        "apps/web/src/features/pages/draft-book-sources.ts"
+        "apps/web/src/features/pages/draft-book-sources.ts",
+        "apps/web/src/features/pages/subject-candidate-actions.ts",
+        "apps/web/src/features/pages/public-subject-admission.ts",
+        "apps/web/src/features/pages/subject-return-path.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -4610,7 +4616,8 @@
         "apps/web/src/books/book-card.tsx",
         "apps/web/src/security/bounded-body.ts",
         "apps/web/src/content-editions/edition-format.ts",
-        "apps/web/src/kernel/anonymous-preview-fetch.ts"
+        "apps/web/src/kernel/anonymous-preview-fetch.ts",
+        "apps/web/src/subject/load-reader.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
