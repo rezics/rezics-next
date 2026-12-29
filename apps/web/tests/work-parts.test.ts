@@ -28,7 +28,7 @@ test('Propose an ordered work composition with real qualified part relations thr
   const post = fixture.calls.find((call) => call.method === 'POST' && call.path !== '/v1/viewerActions')!;
   expect(post.path).toBe(`/v1/subjects/${workPartId}/candidates`);
   expect(post.authorization).toBe('Bearer contributor');
-  expect(post.key).toBe(command.key);
+  expect(post.key).toBe(`"${command.key}"`);
   expect(post.body).toMatchObject({
     statement: {
       references: original.references.map(({ parts }) => ({

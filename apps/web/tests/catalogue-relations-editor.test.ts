@@ -13,7 +13,7 @@ import {
 const confirmation = (
   fixture: ReturnType<typeof relationFixture>,
   candidate: string,
-  operation: 'accept' | 'adopt',
+  operation: RelationConfirmation['operation'],
   head: number | null,
 ): RelationConfirmation => ({
   id: fixture.id,
@@ -88,7 +88,7 @@ test('Contribute and review a relation or qualified credit in its exact slot thr
       ],
     },
   });
-  expect(write.key).toBe(proposal.key);
+  expect(write.key).toBe(`"${proposal.key}"`);
   expect(write.authorization).toBe('Bearer fixture');
   expect(write.session).toBe('relation-session');
   expect(fixture.publicRead.subject.statements[relationProperty]?.map((item) => item.id)).not.toContain(
@@ -222,9 +222,16 @@ test('uncertain proposal replay keeps the exact native command when its current 
   const replay = fixture.calls.slice(beforeReplay);
   expect(replay.filter((call) => call.method === 'GET')).toHaveLength(0);
   expect(replay.find((call) => call.method === 'POST')).toMatchObject({
-    key: proposal.key,
+    key: `"${proposal.key}"`,
     body: first.body,
   });
+});
+
+test('reject sends the original relation decision key as a structured string', async () => {
+  const fixture = relationFixture();
+  const reject = confirmation(fixture, fixture.candidate.id, 'reject', null);
+  expect(await fixture.transport.confirm(reject)).toMatchObject({ ok: true, kind: 'rejected' });
+  expect(fixture.calls.find((call) => call.path.endsWith(':reject'))?.key).toBe(`"${reject.key}"`);
 });
 
 test('stale exact-slot decisions retain the intended statement and require reread; uncertain retries retain keys and never substitute private JSON for public selection', async () => {
@@ -244,7 +251,7 @@ test('stale exact-slot decisions retain the intended statement and require rerea
   expect(await fixture.transport.confirm(explicit)).toEqual({ ok: false, reason: 'unavailable' });
   expect(await fixture.transport.confirm(explicit)).toMatchObject({ ok: true, kind: 'selected' });
   const retries = fixture.calls.filter((call) => call.path.endsWith(':adopt')).slice(-2);
-  expect(retries.map((call) => call.key)).toEqual([explicit.key, explicit.key]);
+  expect(retries.map((call) => call.key)).toEqual([`"${explicit.key}"`, `"${explicit.key}"`]);
   expect(retries[0]?.body).toEqual(retries[1]?.body);
 
   const pending = relationFixture('pending');

@@ -72,7 +72,7 @@ test('Write licensed original catalogue text and review its actual candidate thr
   const posted = fixture.calls.find((call) => call.path === `/v1/subjects/${fixture.id}/candidates`);
   expect(posted).toMatchObject({
     path: `/v1/subjects/${fixture.id}/candidates`,
-    key: command.key,
+    key: `"${command.key}"`,
     authorization: 'Bearer fixture',
     session: initial.session,
     body: { statement },
@@ -172,8 +172,8 @@ test('authored envelope validation and failed submissions preserve the exact req
   expect(
     fixture.calls.filter((call) => call.method === 'POST').map((call) => ({ key: call.key, body: call.body })),
   ).toEqual([
-    { key: command.key, body: { statement } },
-    { key: command.key, body: { statement } },
+    { key: `"${command.key}"`, body: { statement } },
+    { key: `"${command.key}"`, body: { statement } },
   ]);
   expect(candidateIsPublic(fixture.publicRead, authoredProperty, fixture.candidate.id)).toBe(false);
   for (const [scenario, reason] of [
@@ -387,7 +387,7 @@ test('a native stale rejection retains frozen draft and recovery while exact rea
   expect(state.command?.key).toBe(next.key);
   expect(
     fixture.calls.filter((call) => call.path === `/v1/subjects/${fixture.id}/candidates`).map((call) => call.key),
-  ).toEqual([command.key, next.key]);
+  ).toEqual([`"${command.key}"`, `"${next.key}"`]);
 });
 
 test('current, proposed and selected native document values use exact authorized readback without row hydration or draft substitution', async () => {
