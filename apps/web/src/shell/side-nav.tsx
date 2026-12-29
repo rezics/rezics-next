@@ -15,7 +15,16 @@ import { ShellPathLink } from './path-link';
 import { useShellProduct, useShellWorkspaceNavigation } from './contextual-navigation';
 import { useLocation } from '@tanstack/react-router';
 import { SHELL_PIN_LIMIT, type ShellCommunity } from './community-navigation';
-import { allTitle, itemKey, sectionItems, sectionTitle, subscription, type SidebarSection } from './sidebar-model';
+import {
+  allTitle,
+  defaultSidebar,
+  itemKey,
+  sectionItems,
+  sectionTitle,
+  sidebarSubscriptions,
+  subscription,
+  type SidebarSection,
+} from './sidebar-model';
 import { SidebarContext, StarAction } from './sidebar-controls';
 import { SidebarCustomizer } from './sidebar-customizer';
 import { useSidebarSettings } from './use-sidebar-settings';
@@ -368,25 +377,30 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
     origin.hydrated &&
     !!origin.subject &&
     origin.allowed[0] === true;
-  const controller = useSidebarSettings(origin, enabled);
+  const base = [...shellFollowingQueryKey(origin.subject), locale, origin.lifetime(0), origin.lifetime(2)];
+  const { takeInitialFollows, ...controller } = useSidebarSettings(origin, enabled, [
+    ...base,
+    sidebarSubscriptions(defaultSidebar, false),
+  ]);
   const following = useOperationAdmission('follow.list');
   // A fresh Home visit must not choose the built-in default while account preferences are still gated.
   const preparing = showSources && origin.session.state === 'signed-in' && following === 'unknown';
   const { settings, enabled: visible } = controller;
-  const types = settings.sections.flatMap((s) => {
-    const kind = subscription(s.id);
-    return s.visible && kind && (kind !== 'collection' || origin.allowed[2]) ? [kind] : [];
-  });
-  const base = [...shellFollowingQueryKey(origin.subject), locale, origin.lifetime(0), origin.lifetime(2)];
+  const types = sidebarSubscriptions(settings, origin.allowed[2] === true);
   const read = useQuery(
     {
       queryKey: [...base, types],
       enabled: enabled && !controller.pending && types.length > 0,
-      queryFn: async ({ signal }) => {
-        const { readShellCommunities } = await import('./community-navigation-actions');
+      queryFn: async ({ signal, queryKey }) => {
         signal.throwIfAborted();
         if (!origin.current(0)) throw new DOMException('Community viewer changed', 'AbortError');
-        const data = await readShellCommunities({ data: types, signal });
+        const data = await (takeInitialFollows(queryKey, signal) ??
+          import('./community-navigation-actions').then(({ readShellCommunities }) => {
+            signal.throwIfAborted();
+            if (!origin.current(0)) throw new DOMException('Community viewer changed', 'AbortError');
+            return readShellCommunities({ data: types, signal });
+          }));
+        signal.throwIfAborted();
         if (!origin.current(0) || !data || data.subject !== origin.subject || data.locale !== locale)
           throw new Error('Community navigation unavailable');
         return data;

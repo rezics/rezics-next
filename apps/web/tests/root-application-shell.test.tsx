@@ -2,6 +2,7 @@ import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
+import type { ShellCommunities } from '../src/shell/community-navigation';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -33,6 +34,28 @@ let currentSession: { state: 'signed-out' | 'signed-in' | 'unavailable'; subject
   };
 let communityReads = 0;
 let guestZoneReads = 0;
+function preview(subject: string, id = subject): ShellCommunities {
+  return {
+    subject,
+    locale: 'en',
+    items: [{ id, kind: 'realm', title: `${id} followed Realm`, path: `/realms/${id}` }],
+    more: false,
+  };
+}
+const initialReads: string[] = [];
+const pending = Promise.withResolvers<ShellCommunities>();
+let firstSignal: AbortSignal | undefined;
+mock.module('../src/shell/sidebar-settings', () => ({
+  readInitialSidebar: async ({ data, signal }: { data: string; signal: AbortSignal }) => {
+    initialReads.push(data);
+    if (data === 'viewer-a') firstSignal = signal;
+    return {
+      snapshot: { subject: data, settings: null, editable: false, version: '1' },
+      follows: data === 'viewer-a' ? pending.promise : Promise.resolve(preview(data)),
+    };
+  },
+  confirmSidebarPreferenceVersion: () => {},
+}));
 mock.module('../src/shell/guest-zone-navigation-action', () => ({
   readShellGuestZones: async () => {
     guestZoneReads++;
@@ -43,13 +66,7 @@ mock.module('../src/shell/community-navigation-actions', () => ({
   readShellCommunities: async () => {
     communityReads++;
     if (currentSession.state !== 'signed-in' || !currentSession.subject) return null;
-    const subject = currentSession.subject;
-    return {
-      subject,
-      locale: 'en',
-      items: [{ id: subject, kind: 'realm', title: `${subject} followed Realm`, path: `/realms/${subject}` }],
-      more: false,
-    };
+    return preview(currentSession.subject);
   },
 }));
 
@@ -61,6 +78,7 @@ const { Root } = await import('../src/routes/__root');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { browserObservation } = await import('../src/reader/lifetime/index');
+const { refreshFollowing, shellFollowingQueryKey } = await import('../src/library/mine-following-refresh');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
 const previousLocale = getLocale();
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -196,6 +214,19 @@ test('the installed root shell renders anonymously and follows admitted viewer r
       admit('viewer-a');
       await settle();
     });
+    expect(initialReads).toEqual(['viewer-a']);
+    expect(communityReads).toBe(0);
+    expect(client.isFetching({ queryKey: shellFollowingQueryKey('viewer-a') })).toBe(1);
+    // A confirmed Follow must retire the pending first window and read through the normal transport.
+    await act(async () => {
+      refreshFollowing(client, 'viewer-a', false);
+      await settle();
+      pending.resolve(preview('viewer-a', 'old'));
+      await settle();
+    });
+    expect(firstSignal?.aborted).toBe(true);
+    expect(communityReads).toBe(1);
+    expect(host.querySelector('a[href="/en/realms/old"]')).toBeNull();
     expect(host.querySelector('a[href="/en/realms/viewer-a"]')?.textContent).toContain('viewer-a followed Realm');
     expect(host.querySelector('a[href="/en/zones/guest"]')).toBeNull();
 
@@ -205,6 +236,8 @@ test('the installed root shell renders anonymously and follows admitted viewer r
       admit('viewer-b');
       await settle();
     });
+    expect(initialReads).toEqual(['viewer-a', 'viewer-b']);
+    expect(communityReads).toBe(1);
     expect(host.querySelector('a[href="/en/realms/viewer-b"]')?.textContent).toContain('viewer-b followed Realm');
     expect(host.querySelector('a[href="/en/realms/viewer-a"]')).toBeNull();
     expect(guestZoneReads).toBe(1);
