@@ -993,17 +993,7 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/accounts/public-profile/page-read.ts",
-          "edge": "value import \"../../features/pages/account-read\" #1 => apps/web/src/features/pages/account-read.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/accounts/public-profile/page-read.ts",
           "edge": "value import \"../../features/pages/agent\" #1 => apps/web/src/features/pages/agent.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/accounts/public-profile/read.ts",
-          "edge": "type import \"../../features/pages/account-read\" #1 => apps/web/src/features/pages/account-read.ts"
         },
         {
           "rule": "rule 2",
@@ -1814,16 +1804,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/agent-actions.ts",
-          "edge": "value import \"../../accounts/public-profile/page-read\" #1 => apps/web/src/accounts/public-profile/page-read.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/agent-page.ts",
-          "edge": "type import \"../../accounts/public-profile/page-read\" #1 => apps/web/src/accounts/public-profile/page-read.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/agent-page.ts",
           "edge": "value import \"../../media/public-card\" #1 => apps/web/src/media/public-card.ts"
         },
@@ -1831,11 +1811,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/agent-page.ts",
           "edge": "value import \"../../shell/share-card\" #1 => apps/web/src/shell/share-card.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/agent-queries.ts",
-          "edge": "type import \"../../accounts/public-profile/page-read\" #1 => apps/web/src/accounts/public-profile/page-read.ts"
         },
         {
           "rule": "rule 2",

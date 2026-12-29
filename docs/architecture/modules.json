@@ -2946,7 +2946,8 @@
         "apps/web/src/search/get-choice-field.tsx",
         "apps/web/src/search/public-result-window.tsx",
         "apps/web/src/search/result-empty-state.tsx",
-        "apps/web/src/search/search-retry-focus.ts"
+        "apps/web/src/search/search-retry-focus.ts",
+        "apps/web/src/features/pages/agent-actions.ts"
       ],
       "publicEntries": [
         "apps/web/src/features/pages/connect-choices.server.ts",
@@ -2999,7 +3000,6 @@
         "apps/web/src/features/pages/subject-connections-window.ts",
         "apps/web/src/search/saved-query-selection.ts",
         "apps/web/src/search/library-action-port.tsx",
-        "apps/web/src/features/pages/agent-actions.ts",
         "apps/web/src/features/pages/fact-rows.tsx",
         "apps/web/src/features/pages/overview-section.tsx",
         "apps/web/src/features/pages/reading-date.tsx",
@@ -3267,7 +3267,12 @@
       "id": "web-accounts",
       "kind": "UI/transport library",
       "owner": "accounts",
-      "paths": ["apps/web/src/accounts/**", "apps/web/src/account-verification/**", "apps/web/src/staff/accounts/**"],
+      "paths": [
+        "apps/web/src/accounts/**",
+        "apps/web/src/account-verification/**",
+        "apps/web/src/staff/accounts/**",
+        "apps/web/src/features/pages/agent-actions.ts"
+      ],
       "publicEntries": [
         "apps/web/src/accounts/account-picker.tsx",
         "apps/web/src/accounts/resource-access/link.tsx",
@@ -3291,7 +3296,8 @@
         "apps/web/src/accounts/preview/profile-card.tsx",
         "apps/web/src/accounts/preview/read.ts",
         "apps/web/src/accounts/public-profile/contribution-windows/author-navigation.tsx",
-        "apps/web/src/accounts/public-profile/state.tsx"
+        "apps/web/src/accounts/public-profile/state.tsx",
+        "apps/web/src/features/pages/agent-actions.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
