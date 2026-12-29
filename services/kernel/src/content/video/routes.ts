@@ -17,7 +17,7 @@ import { GLOBAL_CONTEXT } from '../../semantic/contract/global-context.ts';
 import { strictContentSchema } from '../schema-validation.ts';
 import type { VideoAuthorityAction } from './authority.ts';
 import { runVideoOperation, type VideoDependencies } from './operations.ts';
-import { commandHeaders, videoFailures, videoRequests, videoResponses } from './schemas.ts';
+import { videoFailures, videoSchemas } from './schemas.ts';
 import { VideoObjectConflict, VideoStorageError } from './storage/index.ts';
 
 type Verb = keyof VideoOperationRequest;
@@ -110,6 +110,7 @@ function failure(error: unknown): never {
 }
 
 export function videoRoutes(app: ReturnType<typeof createApp>, deps: VideoDependencies) {
+  const { videoRequests, videoResponses, commandHeaders } = videoSchemas();
   const failures = videoFailures();
 
   function handle<K extends Verb>(verb: K, action: Action, write: boolean) {
