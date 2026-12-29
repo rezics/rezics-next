@@ -25,6 +25,8 @@ let expiredStage: {
 };
 let creator: Person;
 let operatorId: string;
+let livingOperator: string;
+const interrupted: { key: string; stage: typeof expiredStage }[] = [];
 let originalBarrier: number;
 let restoreExpiryObservation: (() => void) | undefined;
 const originalExpiryOutputs: { source?: unknown; handle?: unknown; retired?: unknown; released?: unknown } = {};
@@ -76,42 +78,54 @@ test('a legitimate deleted creator keeps a pending registration secret-free unti
       key: randomUUID(),
     },
   );
-  const key = randomUUID();
-  const operation = {
-    kind: 'automated' as const,
-    registrationId: '',
-    operatorAccountId: operatorId,
-    handle: `pending_${key.replaceAll('-', '')}`,
-    operationKey: key,
-    authorization: 'approval-request',
+  const interrupt = async (actor: Person, operatorAccountId: string) => {
+    const key = randomUUID();
+    const operation = {
+      kind: 'automated' as const,
+      registrationId: '',
+      operatorAccountId,
+      handle: `pending_${key.replaceAll('-', '')}`,
+      operationKey: key,
+      authorization: 'approval-request',
+    };
+    const approval = await f.approvals.approve(actor.bearer, { operationKey: key, operation }, f.context());
+    const provision = f.bindings.workflowPorts.provisioningReference;
+    let source: { accountId: string; reservationId: string } | undefined;
+    f.bindings.workflowPorts.provisioningReference = async (input) => {
+      source = input;
+      throw new Error('Lost registration caller before provisioning');
+    };
+    const input = {
+      key,
+      handle: operation.handle,
+      operatorAccountId,
+      authorization: approval.reference,
+      credential: { email: `${key}@consumer.test`, password },
+    };
+    try {
+      await expect(f.host.workflows.createAutomated(input)).rejects.toThrow();
+    } finally {
+      f.bindings.workflowPorts.provisioningReference = provision;
+    }
+    expect(source).toBeDefined();
+    const stage = (
+      await f.pool.query<typeof expiredStage>(
+        'SELECT registration_id,account_id,handle,reservation_id,expires_at,consumer_workflow_id,operator_reservation_id,activation_key FROM auth_registration_stage WHERE account_id=$1 AND reservation_id=$2',
+        [source!.accountId, source!.reservationId],
+      )
+    ).rows[0]!;
+    expect(stage.operator_reservation_id).toBeString();
+    return { input, stage };
   };
-  const approval = await f.approvals.approve(creator.bearer, { operationKey: key, operation }, f.context());
-  const provision = f.bindings.workflowPorts.provisioningReference;
-  let source: { accountId: string; reservationId: string } | undefined;
-  f.bindings.workflowPorts.provisioningReference = async (input) => {
-    source = input;
-    throw new Error('Lost registration caller before provisioning');
-  };
-  expiredInput = {
-    key,
-    handle: operation.handle,
-    operatorAccountId: operatorId,
-    authorization: approval.reference,
-    credential: { email: `${key}@consumer.test`, password },
-  };
-  try {
-    await expect(f.host.workflows.createAutomated(expiredInput)).rejects.toThrow();
-  } finally {
-    f.bindings.workflowPorts.provisioningReference = provision;
+  // Both living-owner deadlines precede the deleted creator's real reservation,
+  // so one wait exercises the native erasure and the ordinary due sweep.
+  const living = await f.person('pending-owner');
+  livingOperator = living.accountId;
+  for (let i = 0; i < 2; i++) {
+    const { input, stage } = await interrupt(living, livingOperator);
+    interrupted.push({ key: input.key, stage });
   }
-  expect(source).toBeDefined();
-  expiredStage = (
-    await f.pool.query(
-      'SELECT registration_id,account_id,handle,reservation_id,expires_at,consumer_workflow_id,operator_reservation_id,activation_key FROM auth_registration_stage WHERE account_id=$1 AND reservation_id=$2',
-      [source!.accountId, source!.reservationId],
-    )
-  ).rows[0]!;
-  expect(expiredStage.operator_reservation_id).toBeString();
+  ({ input: expiredInput, stage: expiredStage } = await interrupt(creator, operatorId));
   // Observe actual original command outputs transiently; no persisted audit or
   // replacement result supplies the post-retirement replay oracle.
   const ports = f.bindings.workflowPorts;
@@ -1374,6 +1388,37 @@ test('default native expiry releases the exact registration, handle and operator
     expect(erasure.retained_cutoff).toBe(true);
     expect(erasure.pending_code).not.toBe('none');
     expect((await f.bindings.workflowPorts.readAccount(operatorId))!.state).toBe('active');
+
+    // A caller must still be refused. Cleanup must release both reservations
+    // without ever resuming the first caller or blocking the second one.
+    expect(new Set(interrupted.map(({ stage }) => stage.account_id)).size).toBe(2);
+    for (const { key, stage } of interrupted) {
+      expect((await f.bindings.workflowPorts.readAccount(stage.account_id))?.state).toBe('pending');
+      await expect(f.host.workflows.resumeOperation(key)).rejects.toMatchObject({ status: 403 });
+    }
+    await f.host.workflows.expireDueRegistrations();
+    for (const { key, stage } of interrupted) {
+      expect(await f.bindings.workflowPorts.readAccount(stage.account_id)).toMatchObject({
+        state: 'deleted',
+        fenced: true,
+      });
+      const released = await f.pool.query(
+        `SELECT 1 FROM auth_native_consumer_proof p
+         JOIN auth_erasure e ON e.account_id=$2 AND e.kernel_at IS NULL
+         LEFT JOIN auth_registration_stage s ON s.registration_id=p.key
+         WHERE p.store='registration' AND p.key=$1 AND p.result->>'outcome'='expired'
+           AND (s.registration_id IS NULL OR (s.completed_at IS NULL AND s.expired_at IS NOT NULL
+             AND s.erasure_release_at IS NOT NULL AND s.ciphertext IS NULL AND s.credential_digest IS NULL))
+           AND NOT EXISTS (SELECT 1 FROM "user" WHERE id=$2)`,
+        [stage.registration_id, stage.account_id],
+      );
+      expect(released.rowCount).toBe(1);
+      await expect(f.host.workflows.resumeOperation(key)).rejects.toThrow();
+    }
+    expect(await f.bindings.workflowPorts.readAccount(livingOperator)).toMatchObject({
+      state: 'active',
+      fenced: false,
+    });
   } finally {
     restoreExpiryObservation?.();
   }
