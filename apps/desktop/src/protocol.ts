@@ -24,6 +24,7 @@ const chapterSearchKeys = new Set([
   'bodySha256',
   'bodyLanguage',
   'view',
+  'start',
   'language',
   'preferred',
   'subject',
@@ -192,6 +193,8 @@ export function parseBookChapterLink(input: unknown, webOrigin: string): BookCha
 function validChapterContext(query: URLSearchParams, bodyLanguage: string | null): boolean {
   const view = query.get('view');
   if (view !== null && view !== 'chapter') return false;
+  const start = query.get('start');
+  if (start !== null && (start !== 'chapter' || view !== 'chapter')) return false;
   if (bodyLanguage !== null && !isCanonicalLanguage(bodyLanguage)) return false;
   const language = query.get('language');
   if (language !== null && language !== 'automatic' && !isCanonicalLanguage(language)) return false;

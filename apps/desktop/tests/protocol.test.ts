@@ -188,7 +188,7 @@ describe('Desktop Subject links', () => {
 });
 
 test('passes exact shared chapter links to Web and retains only their frozen coordinates', () => {
-  const link = chapter + '&language=de&preferred=de%2Cen&returnCursor=c29tZQ%3D%3D&catalogueReturn=1';
+  const link = chapter + '&start=chapter&language=de&preferred=de%2Cen&returnCursor=c29tZQ%3D%3D&catalogueReturn=1';
   for (const origin of [webOrigin, app]) {
     expect(launchLinkFromArguments(['rezics', origin + link], webOrigin)).toEqual({
       href: webOrigin + link,
@@ -240,6 +240,9 @@ test.each([
   chapterPath,
   chapter.replace(/&bodySha256=[^&]+/u, ''),
   chapter.replace('view=chapter', 'view=contents'),
+  chapter.replace('view=chapter', 'start=chapter'),
+  chapter + '&start=contents',
+  chapter + '&start=chapter&%73tart=chapter',
   chapter.replace('/fr/', '/zz/'),
   chapter.replace('/fr/', '/fr/%2e/'),
   chapter.replace('/read', '/read/'),
