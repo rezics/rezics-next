@@ -77,6 +77,11 @@
       "bytes": 40000
     },
     {
+      "path": "docs/journeys/**/*.md",
+      "kind": "file",
+      "bytes": 40000
+    },
+    {
       "path": "docs/products/**/*.md",
       "kind": "file",
       "bytes": 40000

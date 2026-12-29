@@ -15,6 +15,9 @@ Open **Lists** at `/collections`. Browse public Collections, sort by **Most foll
 or entry link. The curator may have included the same book twice. **Find this entry in the Collection**
 shows the entries near the one you opened. Choose a nearby entry to read its full note.
 
+In the sample guide, [open the second appearance of The Little Prince](https://storybook.rezics.com/?path=/story/pages-collection-exact-member-share--read-exact-occurrence).
+Use the note to [identify it after a move](../../journeys/lists.md#try-share-one-entry-in-a-list).
+
 Open a work and use **Back to collection** or browser Back. If you started from an entry link
 and changed language on the work, **Back to collection** opens that entry in the new interface
 language. The curator’s note keeps its original wording. If the curator moved the entry, use
@@ -72,6 +75,9 @@ open **Chapter records**. **Public collections** finds guides that include the s
    catalogue statement. For a Global entry you can check the work’s changes, find related
    atlases or open **Sources**. A citable fact there can start a [private note](knowledge.md).
    Publishing a list or note is a separate decision.
+
+Try [choosing chapters from two translations](https://storybook.rezics.com/?path=/story/catalogue-subject-comparison--chapter-selection).
+Keep both chapters numbered 3, then [reopen the plan](../../journeys/lists.md#try-make-a-reading-plan-across-translations).
 
 For example, an episode might use parts of chapters 10 and 13. If the bilingual volume prints
 chapter 13 as chapter 7, keep that volume’s entry. Check chapter 10 before continuing if you want

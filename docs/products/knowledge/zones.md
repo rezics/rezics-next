@@ -12,6 +12,9 @@ Open the Zone directory or follow a shared page link. Use the site's navigation 
 between pages. **Copy link** shares the saved page you are viewing. **Follow** applies to
 the whole Zone.
 
+Try the [series encyclopedia](https://storybook.rezics.com/?path=/story/zones-work-encyclopedia--home).
+Follow the winter hearing to its source and [return to the event](../../journeys/discovery.md#try-trace-a-fictional-event-to-its-source).
+
 Books, the Zone directory and the Realm directory are themselves Zones. After you sign in,
 your sidebar lists the Zones you follow. To keep a particular list from a Zone on Home,
 choose **Save list as feed** where offered. [Return to a live list](../personal/feeds.md#return-to-a-live-list)

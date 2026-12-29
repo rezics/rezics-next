@@ -10,6 +10,11 @@ on:
       - 'packages/brand-tools/**'
       - 'packages/ui/brand/**'
       - 'scripts/docs-research.ts'
+      - 'scripts/handbook.ts'
+      - 'scripts/storybook/journeys.ts'
+      - 'scripts/storybook/read-journeys.ts'
+      - 'scripts/storybook/component-choices.ts'
+      - 'apps/web/.storybook/catalogues.ts'
       - 'scripts/publish-static-worker.ts'
       - 'package.json'
       - 'bun.lock'
@@ -54,6 +59,7 @@ jobs:
           bun run build
           test -s dist/index.html
           test -s dist/products/index.html
+          bun scripts/check-journeys.ts
           test -s dist/products/guides/books/index.html
           test -s dist/products/guides/openings/index.html
           test -s dist/capabilities/index.html
@@ -84,7 +90,7 @@ jobs:
           fetched="$RUNNER_TEMP/handbook-live"
           verify() {
             local file
-            for file in index.html products/index.html engineering/index.html pagefind/pagefind-entry.json sitemap-index.xml; do
+            for file in index.html products/index.html journeys/index.html engineering/index.html pagefind/pagefind-entry.json sitemap-index.xml; do
               if ! curl -fsS --max-time 15 "$origin/${file%index.html}" -o "$fetched" || ! cmp "$file" "$fetched"; then
                 echo "Waiting for $file to match $GITHUB_SHA"
                 return 1

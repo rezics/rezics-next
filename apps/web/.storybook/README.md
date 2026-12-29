@@ -125,18 +125,28 @@ guide’s group and link labels, including component names and their uses. Press
 the current toolbar choices into the composed story. Back returns through the visit to Overview.
 
 Expand **Journeys** for a topic or open [All journeys](https://storybook.rezics.com/?path=/docs/journeys--docs)
-from the Web row in Overview. Filter all tasks there or narrow the list inside a topic. Search for
-`time loop`, `標籤投票`, a story ID or a pasted Storybook link. Open a task to see its steps.
-Each step starts a fresh visit. Back restores the filter, opens the task and focuses that step.
+from the Web row in Overview. Try a heading like `Find a long book`, `標籤投票`, a story ID or a pasted
+Storybook link. Each step opens a fresh sample. Back restores the filter, task and selected step.
+Open the guide beside a result for access limits and the walkthrough for its evidence.
 
-For a task that depends on a [capacity boundary](../../../docs/design/README.md#research-and-capacity),
-fill in `capacity` once on its topic entry. The **Large collections** guide and `bun run guide capacity`
-reuse the same steps. State what remains reachable beyond the preview or what a complete operation must cover.
+Author each task once in [Reader journeys](../../../docs/journeys/README.md). Storybook and the
+[repository command](../../../docs/development/storybook/preview.md#agent-access) read these
+[blocks](../../../docs/journeys/discovery.md#try-find-books-by-tags). Leave one blank line between parts.
 
-Maintain the topics, search terms and steps in the [shared list](../../../scripts/storybook/journeys.ts)
-for Storybook and the [repository command](../../../docs/development/storybook/preview.md#agent-access).
-Link the starting point, decision and result to visible stories. Keep the topic’s MDX title under
-`Journeys/` and use `id="journeys-<topic>"`. The directory keeps `id="journeys"` for shared links.
+1. Keep a unique `<a id="try-task-key"></a>` across title changes. Follow it with the task’s H2.
+2. Use `<!-- terms: alias | another alias -->` for additional searches, including local names.
+3. Begin the scenario with the audience in bold, a middle dot and the reader’s goal.
+4. Number visible story links from 1, one per line. Show the decision and result.
+5. Say what should change and how to return. Optionally add a quoted paragraph starting
+   `**Large collections**` for a [capacity boundary](../../../docs/design/README.md#research-and-capacity).
+   Use `**Start with this large collection**` on the example to show first.
+6. End with a relative link to the owner, a middle dot and a relative link to evidence.
+
+Keep topic list entries on one line under **Choose a topic**. Match the topic H1 to its link
+and its MDX ID to `journeys-<filename>` without the extension. The directory keeps `id="journeys"`.
+Publish replacement examples before linking them and keep older targets through the transition.
+Publication checks the kind and visibility of linked examples against the built catalogues.
+Open the story and try the named action yourself before recommending it.
 
 Child guides link to standalone examples in a new tab. The shared
 [catalogue links](../../../scripts/storybook/overview-links.ts) handler forwards the current toolbar

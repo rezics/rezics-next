@@ -23,6 +23,9 @@ Open **Needs checking** to see which books lack evidence for a requirement.
 but cannot guarantee it. Save an edition to **Read next**, or [find a reading
 partner](../../capabilities/library/reading-matches.md) on the work.
 
+In the sample shelf, [check which edition was bought and left unread](https://storybook.rezics.com/?path=/story/books-choice--my-shelf).
+Follow the [recommendation](../../journeys/discovery.md#try-pick-a-book-with-your-own-model) to see what happens when the search stops early.
+
 ## Find books by title, language or ISBN
 
 1. Open **Books** and [search by title or ISBN](../knowledge/search.md). An ISBN can take
@@ -37,6 +40,9 @@ Suppose the online serial and the paperback share a title. Open the work and sel
 **Choose an edition**. Check the language and the contents before you start reading.
 An extra chapter might appear only in the paperback. Save each edition you want to
 return to. If two authors used the same title, check the author before choosing a book.
+
+Try [comparing chapter availability](https://storybook.rezics.com/?path=/story/pages-library-books--edition-coverage).
+How many of the paperback’s 120 chapters can you read online?
 
 Looking for a long serial? [Combine a title, length and tags](../knowledge/search.md#find-a-long-book)
 or [correct a missing count](../knowledge/wiki.md#update-a-book-count) on the entry you know.

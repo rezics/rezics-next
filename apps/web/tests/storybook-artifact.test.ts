@@ -67,6 +67,8 @@ test.each([
   'apps/browser-scripts/src/scripts-manager.tsx',
   'apps/browser-scripts/examples/quotation.user.js',
   'scripts/storybook/toolbar.ts',
+  'docs/owner.md',
+  'docs/journeys/reading.md',
   'apps/web/scripts/browser-chunks.ts',
   'apps/web/scripts/storybook-publication.ts',
   'apps/web/scripts/storybook-metadata.ts',
@@ -92,12 +94,43 @@ test.each([
       await mkdir(dirname(file), { recursive: true });
       await writeFile(file, 'original');
     }
+    const owner = join(directory, 'docs/owner.md');
+    const topic = join(directory, 'docs/journeys/reading.md');
+    await mkdir(dirname(topic), { recursive: true });
+    await writeFile(
+      join(directory, 'docs/journeys/README.md'),
+      '## Choose a topic\n\n- [Reading](reading.md) Find books.',
+    );
+    await writeFile(owner, '# Find a book');
+    const task = `# Reading
+
+<a id="try-read"></a>
+
+## Read
+
+<!-- terms: books -->
+
+**Guest** · Choose a book.
+
+1. [Read](https://storybook.rezics.com/?path=/story/sample--one)
+
+Check the title.
+
+[Guide](../owner.md) · [Evidence](../owner.md)`;
+    await writeFile(topic, task);
     const modes = ['full', 'screenshot-test'] as const;
     const initial = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
-    await writeFile(join(directory, input), 'changed');
+    if (input === 'docs/owner.md') {
+      await writeFile(owner, '# Find a book\n\nOther instructions.');
+      expect(await readStorybookArtifactIdentity(directory, 'full', {})).toBe(initial[0]);
+      await writeFile(owner, '# Look up a book');
+    } else if (input === 'docs/journeys/reading.md') {
+      await writeFile(topic, task.replace('terms: books', 'terms: books | reading'));
+    } else await writeFile(join(directory, input), 'changed');
     const changed = await Promise.all(modes.map((mode) => readStorybookArtifactIdentity(directory, mode, {})));
     expect(changed[0]).not.toBe(initial[0]);
     if (
+      input.startsWith('docs/') ||
       input.startsWith('apps/library/') ||
       input.startsWith('apps/vault/') ||
       input.startsWith('apps/auth/') ||
@@ -273,7 +306,8 @@ test('shared APIs keep per-story Controls and examples, while extraction failure
   try {
     for (const id of catalogues) writeCatalogue(join(source, id));
     stageStorybookSite(source, output);
-    checkStorybookSite(output);
+    mkdirSync(join(directory, 'docs'));
+    checkStorybookSite(output, directory);
     const read = (path: string) => JSON.parse(readFileSync(join(output, path), 'utf8'));
     const { components } = read('manifests/components.json');
     expect(components.visit.docgen).toEqual(components.sample.docgen);
@@ -294,10 +328,10 @@ test('shared APIs keep per-story Controls and examples, while extraction failure
     expect(readFileSync(join(source, folder + 'docgen/flow.json'), 'utf8')).toContain('implementation source');
     expect(readFileSync(join(source, controlPath), 'utf8')).toContain('reactComponentMeta');
     writeFileSync(join(output, storyPath), readFileSync(join(source, storyPath)));
-    expect(() => checkStorybookSite(output)).toThrow('diagnostics');
+    expect(() => checkStorybookSite(output, directory)).toThrow('diagnostics');
     writeFileSync(join(output, storyPath), JSON.stringify(docs));
     writeFileSync(join(output, controlPath), readFileSync(join(source, controlPath)));
-    expect(() => checkStorybookSite(output)).toThrow(/Duplicate Storybook API|Invalid Storybook API owner/);
+    expect(() => checkStorybookSite(output, directory)).toThrow(/Duplicate Storybook API|Invalid Storybook API owner/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -324,6 +358,7 @@ test('publication keeps local debuggers private and rechecks oversized assets an
   try {
     for (const id of catalogues) writeCatalogue(join(source, id));
     stageStorybookSite(source, output);
+    mkdirSync(join(directory, 'docs'));
     for (const id of catalogues) {
       expect(existsSync(join(source, id, 'manifests/components.html'))).toBe(true);
       expect(existsSync(join(output, id, 'manifests/components.html'))).toBe(false);
@@ -332,18 +367,33 @@ test('publication keeps local debuggers private and rechecks oversized assets an
     writeFileSync(asset, '');
     truncateSync(asset, 25 * 1024 * 1024);
     const warnings: string[] = [];
-    checkStorybookSite(output, (message) => warnings.push(message));
+    checkStorybookSite(output, directory, (message) => warnings.push(message));
     expect(warnings[0]).toContain('large.js');
     truncateSync(asset, 25 * 1024 * 1024 + 1);
-    expect(() => checkStorybookSite(output)).toThrow('large.js');
+    expect(() => checkStorybookSite(output, directory)).toThrow('large.js');
     rmSync(asset);
+    // A docs-only edit can reuse a good artifact but point readers at a hidden child story.
+    const guide = join(directory, 'docs', 'example.md');
+    const link = '[Open the example](https://storybook.rezics.com/?path=/story/ui_sample--one)';
+    writeFileSync(guide, link);
+    expect(() => checkStorybookSite(output, directory)).toThrow('example.md:1');
+    const uiIndex = join(output, 'ui/index.json');
+    const index = JSON.parse(readFileSync(uiIndex, 'utf8'));
+    index.entries['sample--one'].tags.push('dev');
+    writeFileSync(uiIndex, JSON.stringify(index));
+    checkStorybookSite(output, directory);
+    writeFileSync(guide, link.replace('/story/', '/docs/'));
+    expect(() => checkStorybookSite(output, directory)).toThrow('example.md:1');
+    writeFileSync(guide, link.replace('/?path=/story/ui_', '/ui/?path=/story/'));
+    checkStorybookSite(output, directory);
+
     const shard = join(output, 'library/services/core/story-docs/sample.json');
     const data = JSON.parse(readFileSync(shard, 'utf8'));
     data.components.sample.stories = { 'sample--other': {} };
     writeFileSync(shard, JSON.stringify(data));
-    expect(() => checkStorybookSite(output)).toThrow('sample--one');
+    expect(() => checkStorybookSite(output, directory)).toThrow('sample--one');
     writeFileSync(shard, JSON.stringify({ components: {} }));
-    expect(() => checkStorybookSite(output)).toThrow('Unresolved Storybook reference');
+    expect(() => checkStorybookSite(output, directory)).toThrow('Unresolved Storybook reference');
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
