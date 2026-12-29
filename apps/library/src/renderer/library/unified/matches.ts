@@ -3,7 +3,7 @@ import type { SourceResults } from '../../../shared/library-cloud';
 import { matchesInstallation, type InstallationFilter } from '../../installation-filter';
 import { gameTerms } from '../model/library-model';
 
-export type ShelfGame = {
+export type GameMatch = {
   subjectId: string;
   title: string | null;
   occurrences: number;
@@ -12,14 +12,15 @@ export type ShelfGame = {
 
 const normalize = (value: string) => value.normalize('NFKC').trim().toLowerCase();
 
-/** The online page determines order. A local copy can appear under exactly one Subject or on its own. */
+/** The online page determines order. An installation can only appear under its linked Subject. */
 export function matchGames(
   entries: SourceResults['entries'],
   instances: readonly Instance[],
   filter: InstallationFilter,
   query: string,
 ) {
-  const subjects = new Map<string, ShelfGame>();
+  if (!entries.length) return [];
+  const subjects = new Map<string, GameMatch>();
   for (const { subjectId, title } of entries) {
     const id = subjectId.toLowerCase();
     const existing = subjects.get(id);
@@ -35,17 +36,12 @@ export function matchGames(
       .filter((row) => !needle || normalize(row.title ?? '').includes(needle) || row.subjectId.includes(needle))
       .map((row) => row.subjectId),
   );
-  const local: Instance[] = [];
   for (const game of instances) {
-    if (filter !== 'all' && !matchesInstallation(game, filter)) continue;
-    const id = game.subjectId?.toLowerCase();
-    const linked = id && subjects.get(id);
-    if (linked) {
-      if (included.has(linked.subjectId) || gameTerms(game).includes(needle)) linked.copies.push(game);
-    } else if (!needle || id?.includes(needle) || gameTerms(game).includes(needle)) local.push(game);
+    const linked = game.subjectId && subjects.get(game.subjectId.toLowerCase());
+    if (!linked || (filter !== 'all' && !matchesInstallation(game, filter))) continue;
+    if (included.has(linked.subjectId) || gameTerms(game).includes(needle)) linked.copies.push(game);
   }
-  const online = [...subjects.values()].filter(
+  return [...subjects.values()].filter(
     (row) => row.copies.length > 0 || (filter === 'all' && included.has(row.subjectId)),
   );
-  return { online, local };
 }

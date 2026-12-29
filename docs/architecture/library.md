@@ -53,6 +53,10 @@ unless an authorized selection already identifies one.
 
 Read device, personal and selected team windows independently. Keep a reachable
 continuation for each even when every entry on the page fails a workspace filter.
+Order those pages together with the current installation window. A new source page must
+be visible even when every entry sorts after thousands of local installations.
+For a multi-target item, show direct link hints from this device. A hint never establishes
+current availability or grants access to a repository or parent directory.
 Label counts and ordering by the records actually present. Never claim an exhaustive
 total from a partial window. Failure in one source leaves the others usable. Opening
 an external index is an explicit acquisition step. Searches there cannot populate

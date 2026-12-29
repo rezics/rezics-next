@@ -34,7 +34,7 @@ import {
 import { TargetEditor } from './targets';
 
 export type EditRequest = { scope: LibraryScope } & (
-  | { mode: 'create'; locationKind?: 'folder' | 'file' }
+  | { mode: 'create'; kind: LibraryResourceKind; locationKind?: 'folder' | 'file' }
   | { mode: 'edit' | 'copy' | 'delete'; resource: LibraryResource; targetId?: string }
 );
 
@@ -59,15 +59,18 @@ export function ResourceEditor({
   const original = 'resource' in request ? request.resource : undefined;
   const [scope, setScope] = useState<LibraryScope | undefined>(mode === 'copy' ? undefined : request.scope);
   const [team, setTeam] = useState<TeamChoice>();
-  const [kind, setKind] = useState<LibraryResourceKind>(original?.kind ?? 'project');
+  const [kind, setKind] = useState<LibraryResourceKind>(
+    request.mode === 'create' ? request.kind : request.resource.kind,
+  );
   const [name, setName] = useState(original?.name ?? '');
   const [description, setDescription] = useState(original?.description ?? '');
   const [tags, setTags] = useState(original?.tags?.join('\n') ?? '');
   const [subject, setSubject] = useState(original?.subjectId ?? '');
-  const [targets, setTargets] = useState<LibraryTarget[]>(
-    () =>
-      original?.targets ?? (request.mode === 'create' && request.locationKind ? [newTarget(request.locationKind)] : []),
-  );
+  const [targets, setTargets] = useState<LibraryTarget[]>(() => {
+    if (request.mode !== 'create') return request.resource.targets;
+    if (request.kind === 'repository') return [newTarget('repository')];
+    return request.locationKind ? [newTarget(request.locationKind)] : [];
+  });
   const [editing, setEditing] = useState<LibraryTarget>();
   const unconfirmed = targets
     .filter((target) => target.relativePath && !target.repositoryId)

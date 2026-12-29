@@ -1,163 +1,270 @@
-import type {
-  BindingLocation,
-  LibraryDesktopApi,
-  LibraryRef,
-  LibraryResource,
-  LibraryResourceKind,
-  LibraryScope,
+import {
+  libraryShelfPageSize,
+  matchesLibraryQuery,
+  type BindingLocation,
+  type BindingPage,
+  type LibraryDesktopApi,
+  type LibraryPreview,
+  type LibraryRef,
+  type LibraryResource,
+  type LibraryResourceKind,
+  type LibraryScope,
 } from '@rezics/library-contract';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronRight } from 'lucide-react';
-import { useCallback } from 'react';
-import { PageList, ResourceIcon, Source, resourceNames, scopeName } from './shared';
+import { useEffect, useMemo } from 'react';
+import { Failure, Pending } from '../actions';
+import { resourceInWorkspace, workspaceResources, type Workspace } from '../workspace-model';
+import { Source, scopeName, usePageWindow } from './shared';
 
-type Result = { ref: LibraryRef; item: LibraryResource | null };
-
-export function BrowseSource({
-  api,
-  scope,
-  query,
-  kind,
-  identify,
-  selected,
-  select,
-  clear,
-  create,
-  multiple,
-  unavailable,
-}: {
+export type ResourceRow = { ref: LibraryRef; item: LibraryResource; preview?: LibraryPreview };
+type Match = ResourceRow | { ref: LibraryRef; item: null; unavailable: boolean };
+type Request = {
   api: LibraryDesktopApi;
-  scope: LibraryScope;
+  accountId: string | null;
+  workspace: Workspace;
   query: string;
   kind: LibraryResourceKind | '';
+  filter: LibraryScope | 'all';
+  team: LibraryScope | undefined;
   identify: BindingLocation | undefined;
-  selected: LibraryRef | null;
-  select: (ref: LibraryRef, opener: HTMLButtonElement) => void;
-  clear: () => void;
-  create: () => void;
-  multiple: boolean;
+  active: boolean;
+  version: number;
   unavailable: (scope: LibraryScope) => void;
-}) {
-  const failed = useCallback(() => unavailable(scope), [unavailable, scope]);
-  const read = useCallback(
-    async (cursor?: string) => {
-      if (identify) {
-        const page = await api.identify(scope, identify, cursor);
-        // Several targets may refer to one resource. Limit concurrent reads within this authorized page.
-        const ids = [...new Set(page.items.map((ref) => ref.resourceId))];
-        const names = new Map<string, LibraryResource | null>();
-        for (let offset = 0; offset < ids.length; offset += 4) {
-          await Promise.all(ids.slice(offset, offset + 4).map(async (id) => names.set(id, await api.get(scope, id))));
-        }
-        return { ...page, items: page.items.map((ref): Result => ({ ref, item: names.get(ref.resourceId) ?? null })) };
+  blocked: LibraryScope | undefined;
+};
+
+function key(ref: LibraryRef) {
+  return ref.scope + '/' + ref.resourceId;
+}
+
+// Several targets may share a definition. Keep the exact target from each reverse match.
+async function definitions(api: LibraryDesktopApi, page: BindingPage<LibraryRef>): Promise<BindingPage<Match>> {
+  const unique = [...new Map(page.items.map((ref) => [key(ref), ref])).values()];
+  const records = new Map<string, Omit<ResourceRow, 'ref'> | null | undefined>();
+  for (let at = 0; at < unique.length; at += 4) {
+    await Promise.all(
+      unique.slice(at, at + 4).map(async (ref) => {
+        const page = await api.shelf({ scope: ref.scope, resourceId: ref.resourceId }).catch(() => undefined);
+        records.set(key(ref), page ? (page.items[0] ?? null) : undefined);
+      }),
+    );
+  }
+  return {
+    ...page,
+    items: page.items.map((ref) => {
+      const entry = records.get(key(ref));
+      if (!entry || (ref.targetId && !entry.item.targets.some((target) => target.id === ref.targetId)))
+        return { ref, item: null, unavailable: entry === undefined };
+      return { ref, ...entry };
+    }),
+  };
+}
+
+type Read = (cursor?: string) => Promise<BindingPage<Match>>;
+
+function useWindow(request: Request, scope: LibraryScope | undefined, read: Read | undefined) {
+  const { active, unavailable, blocked } = request;
+  const label = scope ? scopeName(scope) : 'Workspace items';
+  const { data, error, pending, reload, cursor, navigation } = usePageWindow(read, label, {
+    active,
+    version: request.version,
+  });
+  // Pending and failed reads must never expose an earlier authorized result.
+  const result = !pending && !error ? data : undefined;
+  const missing = result?.items.some((entry) => !entry.item);
+  const failures = useMemo(() => {
+    const failed = new Set<LibraryScope>();
+    if (error && scope) failed.add(scope);
+    for (const entry of result?.items ?? []) {
+      if ('unavailable' in entry && entry.unavailable) failed.add(entry.ref.scope);
+    }
+    return failed;
+  }, [result, error, scope]);
+  useEffect(() => {
+    for (const failed of failures) unavailable(failed);
+  }, [failures, unavailable]);
+  const partial =
+    !!read &&
+    !!(pending || error || result?.next || cursor || result?.incomplete || missing || (scope && scope === blocked));
+  const rows = useMemo(
+    () =>
+      (result?.items ?? []).filter(
+        (match): match is ResourceRow => !('unavailable' in match) && match.ref.scope !== blocked,
+      ),
+    [result, blocked],
+  );
+  const status = partial && (
+    <div className="resource-window" role="group" aria-label={label} aria-busy={pending}>
+      <div className="resource-window-heading">
+        {scope ? <Source scope={scope} /> : <strong>{label}</strong>}
+        {navigation}
+      </div>
+      {pending && <Pending>Loading {label}…</Pending>}
+      <Failure error={error} retry={reload} />
+      {missing && (
+        <Failure error="Some items are no longer available. Check access or refresh this page." retry={reload} />
+      )}
+      {result?.incomplete && (
+        <p role="status" className="resource-warning">
+          Some locations could not be checked. More matches may exist.
+        </p>
+      )}
+    </div>
+  );
+  return { rows, loading: !!read && pending, partial, status, failures, paged: !!result && !!(cursor || result.next) };
+}
+
+function useSource(request: Request, scope: LibraryScope | undefined) {
+  const { api, filter, kind, query, identify, workspace } = request;
+  const automatic =
+    workspace.rule !== 'manual' &&
+    !(workspace.rule === 'games' && kind && kind !== 'game') &&
+    !(workspace.rule === 'work' && kind === 'game');
+  const enabled = !!scope && (filter === 'all' || filter === scope) && (!!identify || automatic);
+  const type = workspace.rule === 'games' ? 'game' : kind;
+  const read = useMemo<Read | undefined>(() => {
+    if (!scope || !enabled) return;
+    return async (cursor) => {
+      if (identify) return definitions(api, await api.identify(scope, identify, cursor));
+      const page = await api.shelf({
+        scope,
+        query,
+        ...(type && { kind: type }),
+        ...(cursor && { cursor }),
+        limit: libraryShelfPageSize,
+      });
+      return {
+        next: page.next,
+        items: page.items.map((entry) => ({ ...entry, ref: { scope, resourceId: entry.item.id } })),
+      };
+    };
+  }, [api, enabled, scope, identify, query, type]);
+  return useWindow(request, scope, read);
+}
+
+// The regular reverse lookup covers local, personal and the selected team. For other
+// teams, consume one authorized page at a time and expose only explicit workspace members.
+function includedLocations(
+  api: LibraryDesktopApi,
+  refs: LibraryRef[],
+  location: BindingLocation,
+  selected?: LibraryScope,
+): Read | undefined {
+  const scopes = new Map<LibraryScope, Map<string, LibraryRef>>();
+  for (const ref of refs) {
+    if (!ref.scope.startsWith('organization:') || ref.scope === selected) continue;
+    const members = scopes.get(ref.scope) ?? new Map<string, LibraryRef>();
+    members.set(ref.resourceId, ref);
+    scopes.set(ref.scope, members);
+  }
+  const groups = [...scopes.entries()];
+  if (!groups.length) return;
+  return async (cursor) => {
+    // This cursor stays in this visit. The inner cursor belongs solely to the current team.
+    const [index, after]: [number, string | null] = cursor ? JSON.parse(cursor) : [0, null];
+    const [scope, members] = groups[index]!;
+    const page = await api.identify(scope, location, after ?? undefined).catch(() => null);
+    const next = page?.next
+      ? JSON.stringify([index, page.next])
+      : index + 1 < groups.length
+        ? JSON.stringify([index + 1, null])
+        : null;
+    if (!page) return { items: [{ ref: members.values().next().value!, item: null, unavailable: true }], next };
+    return definitions(api, {
+      ...page,
+      items: page.items.filter((ref) => ref.scope === scope && members.has(ref.resourceId)),
+      next,
+    });
+  };
+}
+
+function useInclusions(request: Request) {
+  const { api, accountId, workspace, filter, team, identify, query, kind } = request;
+  // A manually included item can be outside the automatic kind rule or in an additional team.
+  // Page the saved keys first. Never scan that team's library to recover a single shortcut.
+  const refs = useMemo(
+    () =>
+      workspaceResources(workspace, accountId).flatMap(({ ref }) => {
+        if (filter !== 'all' && ref.scope !== filter) return [];
+        const outside = ref.scope.startsWith('organization:') && ref.scope !== team;
+        if (!outside && workspace.rule === 'all') return [];
+        return [ref];
+      }),
+    [workspace.included, workspace.pins, workspace.rule, accountId, filter, team],
+  );
+  const read = useMemo<Read | undefined>(() => {
+    if (!refs.length) return;
+    if (identify) return includedLocations(api, refs, identify, team);
+    return (cursor) => {
+      const offset = Number(cursor ?? 0);
+      const end = offset + libraryShelfPageSize;
+      return definitions(api, { items: refs.slice(offset, end), next: end < refs.length ? String(end) : null });
+    };
+  }, [api, identify, refs, query, kind, team]);
+  return useWindow(request, undefined, read);
+}
+
+export function useResourceRows(request: Request) {
+  const { accountId, workspace, team, identify, kind, query } = request;
+  const device = useSource(request, 'local');
+  const personal = useSource(request, accountId ? 'personal' : undefined);
+  const organization = useSource(request, accountId ? team : undefined);
+  const included = useInclusions(request);
+  // Keep a stable snapshot across menu, hover, session and launcher progress renders.
+  const windows = [device, personal, organization, included];
+  const incomplete = windows.some((page) => page.partial);
+  const rows = useMemo(() => {
+    const result = new Map<string, ResourceRow>();
+    const failures = new Set([
+      ...device.failures,
+      ...personal.failures,
+      ...organization.failures,
+      ...included.failures,
+    ]);
+    for (const items of [device.rows, personal.rows, organization.rows, included.rows]) {
+      for (const row of items) {
+        const { item, ref } = row;
+        if (failures.has(ref.scope)) continue;
+        if (!identify && !resourceInWorkspace(workspace, accountId, ref, item.kind)) continue;
+        if (
+          !identify &&
+          items === included.rows &&
+          !matchesLibraryQuery(item, { scope: ref.scope, query, ...(kind && { kind }) })
+        )
+          continue;
+        const id = key(ref) + '/' + (ref.targetId ?? '');
+        if (!result.has(id)) result.set(id, row);
       }
-      const page = await api.find({ scope, query, ...(kind && { kind }), ...(cursor && { cursor }), limit: 12 });
-      return { ...page, items: page.items.map((item): Result => ({ ref: { scope, resourceId: item.id }, item })) };
-    },
-    [api, scope, query, kind, identify],
-  );
-  return (
-    <section className="resource-section" aria-label={scopeName(scope)}>
-      <h2>
-        <Source scope={scope} />
-      </h2>
-      <PageList
-        read={read}
-        onFailure={failed}
-        name={scopeName(scope)}
-        empty={
-          <div className="resource-empty">
-            {identify ? (
-              <p>No matching links in this library.</p>
-            ) : query || kind ? (
-              <>
-                <p>No resources match these filters.</p>
-                <Button size="sm" variant="outline" onClick={clear}>
-                  Clear filters
-                </Button>
-              </>
-            ) : (
-              <>
-                <p>
-                  {scope === 'local'
-                    ? 'Keep a project, game or tool privately on this device.'
-                    : 'No resources in this library yet.'}
-                </p>
-                {multiple && (
-                  <Button size="sm" variant="outline" onClick={create}>
-                    Create here
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
-        }
-      >
-        {(items) =>
-          items.map(({ ref, item }, index) => {
-            const target = item?.targets.find((entry) => entry.id === ref.targetId);
-            if (!item || (ref.targetId && !target))
-              return (
-                <p className="muted" key={index}>
-                  This match is no longer available.
-                </p>
-              );
-            const peers = items.filter((entry) => entry.item?.name === item.name).map((entry) => entry.ref.resourceId);
-            const active =
-              selected?.scope === scope &&
-              selected.resourceId === item.id &&
-              (!ref.targetId || selected.targetId === ref.targetId);
-            const matched = query
-              ? item.targets.filter((entry) => entry.name.toLowerCase().includes(query.toLowerCase()))
-              : [];
-            const preview = matched.length ? matched : item.targets;
-            const hint =
-              preview
-                .slice(0, 3)
-                .map((entry) => entry.name)
-                .join(' · ') || item.description;
-            return (
-              <Button
-                variant="ghost"
-                className="resource-row"
-                key={item.id + (ref.targetId ?? '')}
-                aria-current={active ? 'true' : undefined}
-                onClick={(event) => select(ref, event.currentTarget)}
-              >
-                <ResourceIcon kind={item.kind} />
-                <span className="resource-title">
-                  <strong>
-                    <bdi>{item.name}</bdi>
-                  </strong>
-                  <span className="muted">
-                    {resourceNames[item.kind]}
-                    {peers.length > 1 && (
-                      <>
-                        {' '}
-                        · <code>{shortenIdentifier(item.id, peers)}</code>
-                      </>
-                    )}
-                    {target && (
-                      <>
-                        {' '}
-                        · <bdi>{target.name}</bdi>
-                      </>
-                    )}
-                  </span>
-                </span>
-                {!target && (
-                  <span className="resource-preview">
-                    {hint}
-                    {preview.length > 3 && ' · +' + (preview.length - 3)}
-                  </span>
-                )}
-                <ChevronRight aria-hidden="true" />
-              </Button>
-            );
-          })
-        }
-      </PageList>
-    </section>
-  );
+    }
+    return [...result.values()];
+  }, [
+    device.rows,
+    personal.rows,
+    organization.rows,
+    included.rows,
+    device.failures,
+    personal.failures,
+    organization.failures,
+    included.failures,
+    workspace,
+    accountId,
+    identify,
+    query,
+    kind,
+  ]);
+  return {
+    rows,
+    loading: windows.some((page) => page.loading),
+    incomplete,
+    pages: incomplete && (
+      <div className="resource-pages">
+        {device.status}
+        {personal.status}
+        {organization.status}
+        {included.status}
+        {!rows.length && windows.some((page) => page.paged) && (
+          <p className="muted">No matching saved items on these pages. Try another page.</p>
+        )}
+      </div>
+    ),
+  };
 }

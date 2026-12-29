@@ -5,6 +5,7 @@ import {
   type LibraryDesktopApi,
   type LibraryRef,
   type LibraryResource,
+  libraryQueryLimit,
   type LibraryResourceKind,
   type LibraryScope,
   type LibraryTargetKind,
@@ -49,7 +50,7 @@ import {
 import { Failure, Pending, useCatalogueRead } from '../actions';
 import { Identifier } from '../identifier';
 
-export type ResourceLibraryProps = {
+export type ResourceContext = {
   api: LibraryDesktopApi;
   accountId: string | null | undefined;
   selected: LibraryRef | null;
@@ -58,15 +59,7 @@ export type ResourceLibraryProps = {
   renderActions?: ((ref: LibraryRef, resource: LibraryResource) => ReactNode) | undefined;
 };
 
-export const resourceNames: Record<LibraryResourceKind, string> = {
-  project: 'Project',
-  repository: 'Repository',
-  game: 'Game',
-  software: 'Application',
-  asset: 'Asset',
-  book: 'Book',
-  other: 'Other',
-};
+export { resourceNames } from '../library/model/shelf';
 export const targetNames: Record<LibraryTargetKind, string> = {
   folder: 'Folder',
   file: 'File',
@@ -128,7 +121,7 @@ export function scopeName(scope: LibraryScope) {
 export type TeamChoice = Pick<LibraryTeam, 'id'> & Partial<LibraryTeam>;
 export const ChosenTeam = createContext<TeamChoice>({ id: '' });
 
-function teamName(team: TeamChoice) {
+export function teamName(team: TeamChoice) {
   return team.displayName || (team.handle ? '@' + team.handle : 'Team ' + team.id);
 }
 
@@ -144,14 +137,30 @@ function TeamLabel({ team }: { team: TeamChoice }) {
   );
 }
 
-export function Source({ scope, choice }: { scope: LibraryScope; choice?: TeamChoice | undefined }) {
+export function Source({
+  scope,
+  choice,
+  compact = false,
+}: {
+  scope: LibraryScope;
+  choice?: TeamChoice | undefined;
+  compact?: boolean;
+}) {
   const current = useContext(ChosenTeam);
   const team = choice ?? current;
   const Icon = scope === 'local' ? Monitor : scope === 'personal' ? UserRound : Users;
   return (
     <span className="resource-source" title={scopeName(scope)}>
       <Icon aria-hidden="true" />
-      {scope === 'organization:' + team.id && team.owner !== undefined ? <TeamLabel team={team} /> : scopeName(scope)}
+      {scope === 'organization:' + team.id && team.owner !== undefined ? (
+        <TeamLabel team={team} />
+      ) : compact && scope.startsWith('organization:') ? (
+        <>
+          Team <Identifier label="Team ID" value={scope.slice('organization:'.length)} />
+        </>
+      ) : (
+        scopeName(scope)
+      )}
     </span>
   );
 }
@@ -324,7 +333,7 @@ export function SearchField({
         aria-label={label}
         placeholder={label}
         value={value}
-        maxLength={120}
+        maxLength={libraryQueryLimit}
         autoComplete="off"
         onChange={(event) => onChange(event.currentTarget.value)}
       />
@@ -334,7 +343,11 @@ export function SearchField({
 
 export function useSearch() {
   const [text, setText] = useState('');
-  const [query, setQuery] = useState('');
+  return { text, setText, query: useSearchTerm(text) };
+}
+
+export function useSearchTerm(text: string) {
+  const [query, setQuery] = useState(text.trim());
   useEffect(() => {
     if (!text.trim()) {
       setQuery('');
@@ -343,7 +356,7 @@ export function useSearch() {
     const timer = window.setTimeout(() => setQuery(text.trim()), 220);
     return () => window.clearTimeout(timer);
   }, [text]);
-  return { text, setText, query };
+  return query;
 }
 
 // An account switch or navigation can outlive a picker or a native review.
@@ -356,6 +369,78 @@ export function useCurrentVisit() {
     };
   }, []);
   return current;
+}
+
+export function usePageWindow<T>(
+  read: ((cursor?: string) => Promise<BindingPage<T>>) | undefined,
+  name: string,
+  { forwardOnly = false, active = true, keepPrevious = false, version = 0 } = {},
+) {
+  // Keep recent positions and a way to restart, even over a long or sparse search.
+  const [state, setState] = useState<{ read: typeof read; trail: string[]; page: number }>({
+    read,
+    trail: [],
+    page: 1,
+  });
+  if (state.read !== read) setState({ read, trail: [], page: 1 });
+  const cursor = state.trail.at(-1);
+  // Mutating a binding refreshes its preview without forgetting how to go back.
+  const load = useCallback(async () => (active ? read?.(cursor) : undefined), [read, cursor, version, active]);
+  const [scope] = useState({});
+  const { data, error, pending, reload } = useCatalogueRead(
+    load,
+    keepPrevious ? scope : undefined,
+    read && active ? 'activity' : 'hidden',
+  );
+  const heading = useRef<HTMLDivElement>(null);
+  function go(trail: string[], page: number) {
+    setState({ read, trail: trail.slice(-24), page });
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView({ block: 'nearest' });
+  }
+  const next = data?.next;
+  const navigation = (
+    <div tabIndex={-1} ref={heading} className="resource-paging">
+      {(cursor || (!error && next)) && (
+        <nav aria-label={name + ' pages'}>
+          <span>Page {state.page}</span>
+          {(state.page > 2 || (forwardOnly && state.page > 1)) && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={forwardOnly ? 'Restart search' : 'First page'}
+              onClick={() => go([], 1)}
+            >
+              <ChevronsLeft />
+            </Button>
+          )}
+          {!forwardOnly && (
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Previous page"
+              disabled={!cursor || (state.trail.length === 1 && state.page > 2)}
+              onClick={() => go(state.trail.slice(0, -1), state.page - 1)}
+            >
+              <ChevronLeft />
+            </Button>
+          )}
+          <Button
+            variant="outline"
+            size="icon-sm"
+            aria-label="Next page"
+            disabled={pending || !next || !!error}
+            onClick={() => {
+              if (next) go([...state.trail, next], state.page + 1);
+            }}
+          >
+            <ChevronRight />
+          </Button>
+        </nav>
+      )}
+    </div>
+  );
+  return { data, error, pending, reload, cursor, navigation };
 }
 
 export function PageList<T>({
@@ -373,68 +458,17 @@ export function PageList<T>({
   forwardOnly?: boolean;
   children: (items: T[]) => ReactNode;
 }) {
-  // Keep recent positions and a way to restart, even over a long or sparse search.
-  const [state, setState] = useState<{ read: typeof read; trail: string[]; page: number }>({
-    read,
-    trail: [],
-    page: 1,
+  const { data, pending, error, reload, cursor, navigation } = usePageWindow(read, name, {
+    forwardOnly,
+    keepPrevious: true,
   });
-  if (state.read !== read) setState({ read, trail: [], page: 1 });
-  const cursor = state.trail.at(-1);
-  const load = useCallback(() => read(cursor), [read, cursor]);
-  const [scope] = useState({});
-  const { data, error, pending, reload } = useCatalogueRead(load, scope);
   useEffect(() => {
     if (error && !pending) onFailure?.();
   }, [onFailure, error, pending]);
-  const heading = useRef<HTMLDivElement>(null);
-  function go(trail: string[], page: number) {
-    setState({ read, trail: trail.slice(-24), page });
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView({ block: 'nearest' });
-  }
   const next = data?.next;
   return (
     <div className="resource-page" aria-busy={pending}>
-      <div tabIndex={-1} ref={heading} className="resource-paging">
-        {(cursor || (!error && next)) && (
-          <nav aria-label={name + ' pages'}>
-            <span>Page {state.page}</span>
-            {(state.page > 2 || (forwardOnly && state.page > 1)) && (
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={forwardOnly ? 'Restart search' : 'First page'}
-                onClick={() => go([], 1)}
-              >
-                <ChevronsLeft />
-              </Button>
-            )}
-            {!forwardOnly && (
-              <Button
-                variant="outline"
-                size="icon-sm"
-                aria-label="Previous page"
-                disabled={!cursor || (state.trail.length === 1 && state.page > 2)}
-                onClick={() => go(state.trail.slice(0, -1), state.page - 1)}
-              >
-                <ChevronLeft />
-              </Button>
-            )}
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label="Next page"
-              disabled={pending || !next || !!error}
-              onClick={() => {
-                if (next) go([...state.trail, next], state.page + 1);
-              }}
-            >
-              <ChevronRight />
-            </Button>
-          </nav>
-        )}
-      </div>
+      {navigation}
       {error ? (
         <Failure error={error} retry={reload} />
       ) : !data ? (

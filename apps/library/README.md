@@ -15,15 +15,15 @@ Closing the window leaves the host in the tray. Choose **Open REZICS Library** t
 For a connected development profile, use the [local stack instructions](../../docs/development/local-stack.md)
 to register the Library client and select the matching issuer, account grants and resource permissions.
 
-Start in **Library → Resources**. Choose **Find by → Folder** and pick a checkout.
-If the folder is new, use **New resource** to name a project. Save the definition, then
+Open **Library** and choose **Find by → Folder**. Pick a checkout.
+If the folder is new, use **Add to library → New resource** to name a project. Save the definition, then
 review the offered folder to link it. Revisit the folder to find the project. To share
 only a component of a larger project, follow the [repository guide](src/renderer/resources/README.md#create-and-share).
 
-Use **Library → Games** to find an installed copy or search the public Catalogue.
-**Save** gives a Catalogue game a private resource. For a game of your own, use
-**New resource** to add a Roblox page, a Minecraft instance or a particular world.
-Open **Launcher** to manage installations, play or recover saves.
+Choose **Play** on an installation or open its cover to manage versions, mods and saves.
+Use **Add to library → Find a game** to search private sources or the public Catalogue.
+Save the exact game to your account or this device. Use **New resource** for a Roblox
+experience, a custom Minecraft instance or a world. They appear on the same shelf.
 
 ## Find the relevant guide
 
@@ -58,10 +58,10 @@ the Overlay. Microsoft accounts use OS-backed encryption when available.
 ## Storybook
 
 From the workspace root, run `task storybook:library` or `bun run --cwd apps/library storybook`. Open
-[Returning player](http://127.0.0.1:6008/?path=/story/library-installed-games--returning-player)
+[Workstation](http://127.0.0.1:6008/?path=/story/library-home--workstation)
 for the production renderer, or see the [scenario guide](src/renderer/library.mdx).
-Library, Reading and Packages live in this catalogue. [Installed Games](src/renderer/library/shelf/installed-games.stories.tsx)
-owns the shared `LauncherApp` API. Keep the [owner tag](../../docs/development/storybook/publication.md#component-api-ownership)
+Library, Reading and Packages live in this catalogue. [Home](src/renderer/library-home.stories.tsx)
+owns the shared `LibraryApp` API. Keep the [owner tag](../../docs/development/storybook/publication.md#component-api-ownership)
 there when adding new renderer scenarios. The install review keeps its
 `hosts-launcher-package-install-review` ID for existing links.
 
@@ -100,7 +100,9 @@ Follow the [Windows qualification procedure](windows-qualification.md) for insta
 [shelf](src/renderer/library/shelf/library-page.tsx) share the workspace
 [model](src/renderer/library/model/library-model.ts). The sidebar uses the shared
 [Library rail](../../packages/ui/src/components/library-rail/index.tsx) for disclosure, thumbnail
-rows and keyboard targets. The shelf owns the full local game order and the displayed window.
+rows and keyboard targets. One [ordered list](src/renderer/library/model/shelf.ts) combines
+local installations and tools with the authorized [saved items](src/renderer/resources/README.md).
+Each source keeps its own page. Game and tool actions keep their installation IDs.
 [Collections](src/renderer/library/collections/collection-page.tsx),
 [imports](src/renderer/library/imports/library-import.tsx) and
 [online sources](src/renderer/library/sources/library-cloud.tsx) keep their own command boundaries.

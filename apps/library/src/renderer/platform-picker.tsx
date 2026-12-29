@@ -13,6 +13,7 @@ type Page = CataloguePage & PickerPosition;
 /** Installed titles and platforms require deliberate searches, including on a private shelf. */
 export function CataloguePicker({
   gameField,
+  keepPageOnChoose,
   disabled,
   run,
   search,
@@ -21,6 +22,7 @@ export function CataloguePicker({
   action,
 }: {
   gameField?: string;
+  keepPageOnChoose?: boolean;
   disabled: boolean;
   run: ReturnType<typeof useAction>['run'];
   search(text: string, cursor?: string): Promise<CataloguePage>;
@@ -167,7 +169,7 @@ export function CataloguePicker({
                 .join(' ')}
               onClick={() => {
                 choose(item, !!reference);
-                if (gameField) {
+                if (gameField && !keepPageOnChoose) {
                   setTerm('');
                   reset();
                   input.current?.focus();

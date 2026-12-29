@@ -6,6 +6,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useRemote } from '../../actions';
+import { resourceNames } from '../../resources/shared';
 import type { WorkspaceState } from '../../workspaces';
 import { WorkspaceButton } from './application-library';
 
@@ -13,13 +14,17 @@ type Props = {
   api: Pick<LibraryReader, 'get'>;
   state: WorkspaceState;
   selected: LibraryRef | null;
-  open: (ref: LibraryRef) => void;
+  open: (ref: LibraryRef, trigger: HTMLButtonElement) => void;
 };
 
 export function resourceSource({ scope }: LibraryRef, scopes?: string[]) {
   if (scope === 'local') return 'This device';
   if (scope === 'personal') return 'Personal';
-  return 'Team · ' + shortenIdentifier(scope.slice('organization:'.length), scopes);
+  if (scopes && !scopes.some((other) => other !== scope && other.startsWith('organization:'))) return 'Team';
+  const teams = scopes
+    ?.filter((value) => value.startsWith('organization:'))
+    .map((value) => value.slice('organization:'.length));
+  return 'Team · ' + shortenIdentifier(scope.slice('organization:'.length), teams);
 }
 
 const pageSize = 6;
@@ -33,20 +38,13 @@ export function ResourceShortcuts({
   const pages = Math.ceil(entries.length / pageSize);
   const current = Math.min(page, pages - 1);
   const visible = entries.slice(current * pageSize, (current + 1) * pageSize);
-  const scopes = visible.map(({ ref }) => ref.scope.slice('organization:'.length));
-  const ids = visible.map(({ ref }) => ref.resourceId);
+  const scopes = visible.map(({ ref }) => ref.scope);
 
   return (
     <section className="app-shortcuts" aria-label="Workspace resources">
       <h2>{state.active.id === 'all' ? 'Pinned resources' : 'Workspace resources'}</h2>
       {visible.map(({ key, ref }) => (
-        <ResourceShortcut
-          {...props}
-          key={key}
-          itemKey={key}
-          reference={ref}
-          detail={resourceSource(ref, scopes) + ' · ' + shortenIdentifier(ref.resourceId, ids)}
-        />
+        <ResourceShortcut {...props} key={key} itemKey={key} reference={ref} source={resourceSource(ref, scopes)} />
       ))}
       {pages > 1 && (
         <div className="flex items-center justify-between text-xs text-muted-foreground">
@@ -84,8 +82,8 @@ function ResourceShortcut({
   open,
   itemKey,
   reference,
-  detail,
-}: Props & { itemKey: WorkspaceKey; reference: LibraryRef; detail: string }) {
+  source,
+}: Props & { itemKey: WorkspaceKey; reference: LibraryRef; source: string }) {
   const { scope, resourceId } = reference;
   const read = useRemote(useCallback(() => api.get(scope, resourceId), [api, scope, resourceId]));
   useEffect(() => {
@@ -93,19 +91,21 @@ function ResourceShortcut({
     return () => window.removeEventListener('focus', read.reload);
   }, [read.reload]);
   const name = read.pending ? 'Loading…' : read.error || !read.data ? 'Unavailable resource' : read.data.name;
+  const detail =
+    (read.data && !read.error ? resourceNames[read.data.kind] : shortenIdentifier(resourceId)) + ' · ' + source;
   const current = selected?.scope === scope && selected.resourceId === resourceId;
   return (
     <LibraryRailItem
       label={<bdi>{name}</bdi>}
       current={current}
       detail={detail}
-      actions={<WorkspaceButton state={state} entry={{ key: itemKey, name, detail }} />}
+      actions={<WorkspaceButton state={state} entry={{ key: itemKey, name, detail, kind: read.data?.kind }} />}
       render={(content) => (
         <button
           type="button"
           aria-current={current ? 'page' : undefined}
           title={name + ' · ' + scope + ' · ' + resourceId}
-          onClick={() => open(reference)}
+          onClick={(event) => open(reference, event.currentTarget)}
         >
           {content}
         </button>

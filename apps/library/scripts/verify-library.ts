@@ -120,7 +120,7 @@ async function verify(output: string, sandbox: string) {
     page.on('pageerror', (error) => errors.push(error.message));
     page.setDefaultTimeout(10_000);
     const byButton = (name: string) =>
-      (['Launcher', 'Collections', 'Extensions'].includes(name)
+      (['Library', 'Collections', 'Extensions'].includes(name)
         ? page.getByRole('navigation', { name: 'REZICS Library', exact: true })
         : page
       ).getByRole('button', { name, exact: true });
@@ -162,7 +162,7 @@ async function verify(output: string, sandbox: string) {
     await page.waitForFunction(() => !navigator.onLine);
     await click('Offline mode');
     await openGamesWorkspace(page);
-    await heading('Your local library is empty');
+    await byButton('Minecraft collection, 0 games').waitFor();
     assert.equal(await byButton('New instance').count(), 0);
     await click('Minecraft collection, 0 games');
     await click('Add to Minecraft');
@@ -213,8 +213,8 @@ async function verify(output: string, sandbox: string) {
     assert.deepEqual(await readdir(join(copy, 'config')), ['display.toml']);
     assert.equal(await readFile(join(prism, '.minecraft/mods/water.jar'), 'utf8'), 'opaque mod');
     assert.ok(!(await readdir(copy)).includes('launcher_accounts.json'));
-    await click('Launcher');
-    await click('Import game');
+    await click('Library');
+    await click('Import a game');
     await click('Scan a folder');
     await click('Choose steamapps');
     await heading('Choose games');
@@ -246,7 +246,7 @@ async function verify(output: string, sandbox: string) {
       await click('Next');
     }
     assert.equal(duplicates, titles.length);
-    await click('Launcher');
+    await click('Library');
     await game('Aurora').click();
     await click('Edit settings');
     await page.locator('input[name="name"]').fill('Aurora II');
@@ -302,7 +302,7 @@ async function verify(output: string, sandbox: string) {
     await page.locator('[name="collectionName"]').fill('Cozy weekend');
     await click('Save changes');
     await byButton('Add to Cozy weekend').waitFor();
-    await click('Launcher');
+    await click('Library');
     await capture('library');
     await click('Game types and grouping');
     await page.getByRole('radio', { name: 'Game type', exact: true }).click();
@@ -311,7 +311,7 @@ async function verify(output: string, sandbox: string) {
     await click('Game types and grouping');
     await page.getByRole('radio', { name: 'Collection', exact: true }).click();
     await page.keyboard.press('Escape');
-    await click('Library filters');
+    await click('Game filters');
     await check('Needs installation');
     await capture('library-filters');
     await click('Save dynamic collection');
@@ -319,8 +319,9 @@ async function verify(output: string, sandbox: string) {
     assert.equal(await games.locator('.game-tile').count(), 2);
     await click('Collections');
     await capture('collections');
-    await click('Launcher');
+    await click('Library');
     await page.keyboard.press('Control+f');
+    await page.locator('#library-search:focus').waitFor();
     await page.keyboard.type('Aurora');
     assert.equal(await page.locator('#library-search').inputValue(), 'Aurora');
     await page.waitForFunction(() => document.querySelectorAll('.game-tile').length === 1);
@@ -456,7 +457,7 @@ async function verify(output: string, sandbox: string) {
     await page.getByRole('radio', { name: 'System', exact: true }).click();
     await page.getByRole('radio', { name: 'Standard', exact: true }).click();
     await page.getByRole('switch', { name: 'Reduce cover motion' }).click();
-    await click('Launcher');
+    await click('Library');
     await game('Starlight').waitFor();
     assert.equal(await games.locator('.game-tile').count(), titles.length + 2);
     await resize(application, page, 'light', 680, 580);

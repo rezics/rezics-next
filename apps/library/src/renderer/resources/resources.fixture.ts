@@ -1,5 +1,7 @@
 import {
   isLibraryWrite,
+  libraryShelfPageSize,
+  type LibraryPreview,
   matchesLibraryQuery,
   type BindingEdit,
   type BindingLocation,
@@ -119,15 +121,19 @@ export type Scenario =
   | 'offline'
   | 'withdrawn'
   | 'pages'
+  | 'work'
   | 'changed'
   | 'manual';
 export const initial: Partial<Record<Scenario, LibraryRef>> = {
   component: { scope: 'local', resourceId: id(1), targetId: id(11) },
   repair: { scope: 'local', resourceId: id(5) },
-  world: { scope: 'local', resourceId: id(3), targetId: id(32) },
+  world: { scope: 'local', resourceId: id(3), targetId: id(33) },
   withdrawn: { scope: team, resourceId: id(1) },
   changed: { scope: team, resourceId: id(1), targetId: id(11), revision: 3 },
 };
+
+export const teamSource: LibraryRef = { scope: team, resourceId: id(1) };
+export const teamProject: LibraryRef = { scope: team, resourceId: id(8) };
 
 const choices: LibraryChoice[] = [
   { location: { kind: 'minecraft', instanceId: 'valley' }, name: 'Valley build', detail: 'Fabric 1.21.4' },
@@ -166,13 +172,29 @@ function copy(
   };
 }
 
-export function resourceFixture(scenario: Scenario): LibraryDesktopApi {
+export function resourceFixture(
+  scenario: Scenario,
+  changed: () => void,
+  device?: 'workstation' | 'laptop',
+): LibraryDesktopApi {
   const resources = new Map<LibraryScope, LibraryResource[]>([
     ['local', scenario === 'offline' ? [] : [...local]],
     ['personal', [...personal]],
     [team, [...teamData]],
     ['organization:' + id(901), [teamData[2]!]],
   ]);
+  if (scenario === 'work') {
+    resources.set('local', [
+      ...Array.from({ length: libraryShelfPageSize }, (_, index): LibraryResource => ({
+        id: id(500 + index),
+        name: 'Valley ' + (index + 1),
+        kind: 'game',
+        targets: [],
+        revision: 1,
+      })),
+      local[0]!,
+    ]);
+  }
   if (scenario === 'pages')
     resources.get('local')!.push(
       ...Array.from({ length: 6 }, (_, i): LibraryResource => ({
@@ -192,10 +214,23 @@ export function resourceFixture(scenario: Scenario): LibraryDesktopApi {
     copy(106, 7, 71, { kind: 'game', instanceId: 'game-harbor' }),
     copy(107, 3, 31, { kind: 'minecraft', instanceId: 'valley' }),
   ];
+  if (device) {
+    resources.set('local', [local[5]!, { ...local[2]!, name: 'Island weekends', targets: [local[2]!.targets[0]!] }]);
+    bindings.length = 0;
+    if (device === 'workstation') {
+      bindings.push(
+        copy(108, 1, 11, web, { ref: { ...teamSource, targetId: id(11) } }),
+        copy(109, 21, 211, folder('/work/audio/radio'), {
+          ref: { scope: 'personal', resourceId: id(21), targetId: id(211) },
+        }),
+      );
+    }
+  }
   const plans = new Map<string, BindingEdit[]>();
   const commands = new Map<string, LibraryReceipt>();
   let n = 1000;
   function records(scope: LibraryScope) {
+    if (scenario === 'work' && scope === 'personal') throw new Error('Personal library unavailable.');
     if (scenario === 'withdrawn' && scope === team)
       throw new Error('Team access ended. Switch to this device or your personal library.');
     if (!resources.has(scope)) resources.set(scope, []);
@@ -228,6 +263,39 @@ export function resourceFixture(scenario: Scenario): LibraryDesktopApi {
         query.limit,
       );
     },
+    async shelf(query) {
+      const { items, next } =
+        'resourceId' in query
+          ? { items: records(query.scope).filter((item) => item.id === query.resourceId), next: null }
+          : await this.find({ ...query, limit: libraryShelfPageSize });
+      return {
+        next,
+        items: items.map((item) => {
+          if (item.targets.length > 1)
+            return {
+              item,
+              preview: {
+                status: 'targets' as const,
+                linked: item.targets
+                  .filter((target) => list({ scope: query.scope, resourceId: item.id, targetId: target.id }).length)
+                  .map((target) => target.id),
+              },
+            };
+          if (!item.targets.length) return { item };
+          const target = item.targets[0]!;
+          if (target.kind === 'link' || target.kind === 'roblox') return { item };
+          const available = list({ scope: query.scope, resourceId: item.id, targetId: target.id });
+          const match =
+            available.find((entry) => entry.preferred) ?? (available.length === 1 ? available[0] : undefined);
+          const preview: LibraryPreview = !match
+            ? { status: available.length ? 'ambiguous' : 'unbound' }
+            : match.status === 'ready'
+              ? { status: 'linked', bindingId: match.id, location: match.location }
+              : { status: 'review' };
+          return { item, preview };
+        }),
+      };
+    },
     async get(scope, resourceId) {
       return records(scope).find((item) => item.id === resourceId) ?? null;
     },
@@ -244,13 +312,18 @@ export function resourceFixture(scenario: Scenario): LibraryDesktopApi {
         entries.splice(index === -1 ? entries.length : index, index === -1 ? 0 : 1, { ...change.draft, ...result });
       else entries.splice(index, 1);
       commands.set(change.commandId, result);
+      changed();
       return result;
     },
     async list(ref, cursor) {
       return page(list(ref), cursor, 2);
     },
     async pick(kind) {
-      return kind === 'file' ? { kind, path: '/work/sketches/pencil.kra' } : web;
+      return kind === 'file'
+        ? { kind, path: '/work/sketches/pencil.kra' }
+        : device === 'laptop'
+          ? folder('/home/olivia/projects/next/apps/web')
+          : web;
     },
     async identify(scope, location, cursor) {
       const refs = bindings
@@ -275,7 +348,18 @@ export function resourceFixture(scenario: Scenario): LibraryDesktopApi {
     },
     async choices(query) {
       return page(
-        choices.filter(
+        (device
+          ? [
+              {
+                location: { kind: 'minecraft' as const, instanceId: 'game-cabin' },
+                name: 'Cabin build',
+                detail: 'Vanilla 1.21.4',
+              },
+              choices[5]!,
+              choices[6]!,
+            ]
+          : choices
+        ).filter(
           (item) =>
             item.location.kind === query.kind &&
             (!query.instanceId || ('instanceId' in item.location && item.location.instanceId === query.instanceId)) &&

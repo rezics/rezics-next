@@ -152,7 +152,10 @@ export function DeviceTarget({
       // Hold the exact copy that was shown, even if another copy becomes preferred.
       const outcome = await api.open({ ...selection, ...(chosen && { bindingId: chosen }) });
       if (!visit.current) return;
-      if (outcome.status === 'inspect') return onInspect(outcome.location);
+      if (outcome.status === 'inspect') {
+        if (chosen) setSelected(chosen);
+        return onInspect(outcome.location);
+      }
       if (outcome.status === 'cancelled') return;
       if (outcome.status === 'opened') {
         setFeedback(
@@ -199,7 +202,11 @@ export function DeviceTarget({
               <Button disabled={action.pending} onClick={open}>
                 <ExternalLink />
                 {inspect
-                  ? 'View in Launcher'
+                  ? localKind === 'world'
+                    ? 'View world'
+                    : localKind === 'tool'
+                      ? 'View tool'
+                      : 'View game'
                   : web
                     ? 'Open page'
                     : localKind === 'file'
@@ -212,7 +219,7 @@ export function DeviceTarget({
             </p>
             {ready.binding && <Checkout item={ready.binding} />}
             {target.kind === 'roblox' && !feedback && <p className="muted">Roblox handles access and joining.</p>}
-            {inspect && <p className="muted">Review this selection in Launcher before starting it.</p>}
+            {inspect && <p className="muted">Review the selected copy before starting it.</p>}
           </>
         ) : (
           result && (

@@ -96,7 +96,8 @@ export function MinecraftLaunchSetup({ api, instance, instanceUnavailable, prepa
   const online = useConnection();
   const checkProfiles = !!instance.minecraft?.prepared && !instanceUnavailable && !preparing;
   const profiles = useLaunchProfiles(api, instance.id, checkProfiles);
-  const checking = checkProfiles && profiles.pending;
+  const checkingProfiles = checkProfiles && profiles.pending;
+  const checking = checkingProfiles || accounts.pending;
   const installation = profiles.error ? undefined : requiredInstallation(profiles.data, online);
   const choice = instanceUnavailable
     ? undefined
@@ -106,8 +107,9 @@ export function MinecraftLaunchSetup({ api, instance, instanceUnavailable, prepa
       <InstanceLaunchProfiles value={profiles}>
         {children({
           requiredChoice: choice,
-          playLabel: checking ? 'Checking launch profiles…' : accounts.pending ? 'Checking player…' : undefined,
-          blocked: checking || accounts.pending || !!choice,
+          playLabel: checkingProfiles ? 'Checking launch profiles…' : accounts.pending ? 'Checking player…' : undefined,
+          checking,
+          blocked: checking || !!choice,
           revision: undefined,
           refresh: accounts.reload,
         })}

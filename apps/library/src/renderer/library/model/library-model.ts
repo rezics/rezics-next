@@ -24,7 +24,7 @@ export const libraryPageSize = 60;
 
 // A return from details should never have to mount every preceding game to restore keyboard focus.
 export function libraryWindow(
-  games: readonly Instance[],
+  games: readonly { id: string }[],
   returnId?: string,
   earlier = 0,
   later = 0,
@@ -66,18 +66,23 @@ export type RailGroup = {
   collection?: LibraryGroup;
 };
 export const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
-export const byName = (a: Instance, b: Instance) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id);
-export const byKind = (a: Instance, b: Instance) => collator.compare(kinds[a.kind], kinds[b.kind]) || byName(a, b);
+type Sortable = { id: string; name: string; kind: string };
+export const byName = (a: Sortable, b: Sortable) => collator.compare(a.name, b.name) || a.id.localeCompare(b.id);
+export function kindName(kind: string) {
+  return Object.hasOwn(kinds, kind) ? kinds[kind as Instance['kind']] : kind;
+}
+export const byKind = (a: Sortable, b: Sortable) =>
+  collator.compare(kindName(a.kind), kindName(b.kind)) || byName(a, b);
 
-export function gameOrder({ field, direction, group }: GameSort, played: GameLibrary['lastPlayed']) {
+export function shelfOrder({ field, direction, group }: GameSort) {
   const sign = direction === 'asc' ? 1 : -1;
-  return (a: Instance, b: Instance) => {
+  return (a: Sortable & { time: number }, b: Sortable & { time: number }) => {
     if (field === 'kind') return sign * byKind(a, b);
-    if (group === 'kind' && a.kind !== b.kind) return collator.compare(kinds[a.kind], kinds[b.kind]);
+    if (group === 'kind' && a.kind !== b.kind) return collator.compare(kindName(a.kind), kindName(b.kind));
     if (field === 'title') return sign * byName(a, b);
-    // Unplayed games have no date. They stay after played games in either direction.
-    const first = played[a.id];
-    const second = played[b.id];
+    // Items without a usage date stay last in either direction.
+    const first = a.time;
+    const second = b.time;
     if (!first || !second) return Number(!!second) - Number(!!first) || byName(a, b);
     return sign * (first - second) || byName(a, b);
   };

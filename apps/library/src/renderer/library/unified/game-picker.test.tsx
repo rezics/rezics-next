@@ -2,7 +2,8 @@ import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { typedShelves, type SourcePage } from '../../../shared/library-cloud';
 import { withDesktop } from '../../desktop-test';
-import type { GameShelfProps } from './index';
+import { emptyLibrary, indexLibrary } from '../model/library-model';
+import type { GamePickerProps } from './index';
 import { matchGames } from './matches';
 
 const subjectId = '018943aa-abcd-7abc-9abc-0123456789ab';
@@ -14,19 +15,17 @@ test('same titles and installation platforms never move unlinked games into an o
   const entries = [{ subjectId, title: null }];
   const instances = [steam, disc, unrelated];
   const steamOnly = matchGames(entries, instances, 'steam', '');
-  expect(steamOnly.online[0]?.copies).toEqual([steam]);
-  expect(steamOnly.local).toEqual([unrelated]);
+  expect(steamOnly[0]?.copies).toEqual([steam]);
   const exact = matchGames(entries, instances, 'all', 'disc');
-  expect(exact.online[0]?.copies).toEqual([disc]);
-  expect(exact.local).toEqual([]);
+  expect(exact[0]?.copies).toEqual([disc]);
   const relinked = matchGames(entries, [unrelated], 'all', '');
-  expect(relinked.online[0]?.copies).toEqual([]);
-  expect(relinked.local).toEqual([unrelated]);
+  expect(relinked[0]?.copies).toEqual([]);
+  expect(matchGames(entries, [unrelated], 'installed', '')).toEqual([]);
 });
 
 test('switching accounts while paging retires the previous private results and review, including late responses', () =>
   withDesktop(async ({ root, click, input, text, window }) => {
-    const { GameShelf } = await import('./index');
+    const { GamePicker } = await import('./index');
     const late = Promise.withResolvers<SourcePage>();
     const close = mock((_account: string, _request: unknown) => {});
     const first: SourcePage = {
@@ -35,7 +34,7 @@ test('switching accounts while paging retires the previous private results and r
       metadataUnavailable: false,
       next: 'next',
     };
-    const api: GameShelfProps['api'] = {
+    const api: GamePickerProps['api'] = {
       async searchInstallGames() {
         throw new Error('Unexpected public search');
       },
@@ -54,10 +53,12 @@ test('switching accounts while paging retires the previous private results and r
         }
       },
     };
+    const data = { ...emptyLibrary, instances: [unrelated] };
+    const library = { data, index: indexLibrary(data), error: undefined, reload() {} };
     const render = (accountId: string | null) =>
       act(async () =>
         root.render(
-          <GameShelf
+          <GamePicker
             api={api}
             accountId={accountId}
             resources={{
@@ -65,10 +66,11 @@ test('switching accounts while paging retires the previous private results and r
                 throw new Error('Unexpected save');
               },
             }}
-            instances={[unrelated]}
+            active
+            library={library}
             openGame={() => {}}
-            openResource={() => {}}
-            reloadInstances={() => {}}
+            saved={() => {}}
+            close={() => {}}
           />,
         ),
       );
@@ -80,8 +82,8 @@ test('switching accounts while paging retires the previous private results and r
     expect(close).toHaveBeenCalledWith('first', expect.any(String));
     await act(async () => late.resolve(first));
     expect(text()).not.toContain('Private game');
-    expect(text()).toContain('Harbor');
-    expect(window.document.querySelector('input')?.value).toBe('');
+    expect(text()).not.toContain('Harbor');
+    expect(window.document.querySelector('input[name=gameFilter]')?.value).toBe('');
     await render(null);
     expect(close).toHaveBeenCalledWith('second', expect.any(String));
     expect(text()).not.toContain('Games I own');

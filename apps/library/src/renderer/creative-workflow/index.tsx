@@ -1,4 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { ToolbarButton } from '@rezics/ui/toolbar';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Check, Copy, FileJson, FolderSearch, FolderTree, Search, Workflow as WorkflowIcon } from 'lucide-react';
@@ -231,10 +232,7 @@ function choiceSummary(item: Inspection, inventory: Inventory | undefined) {
 export function WorkflowInspector() {
   return (
     <Dialog>
-      <DialogTrigger render={<Button variant="ghost" size="sm" className="ui-control-sm" />}>
-        <WorkflowIcon />
-        ComfyUI workflows
-      </DialogTrigger>
+      <DialogTrigger render={<ToolbarButton label="ComfyUI workflows" icon={<WorkflowIcon />} compact />} />
       <DialogContent className="library-dialog workflow-dialog">
         <InspectionPanel />
       </DialogContent>

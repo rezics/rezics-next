@@ -44,6 +44,7 @@ type Choice = { prior: CreativeTool | undefined; review: ToolReview };
 export function useCreativeTools(api?: CreativeToolsApi) {
   const remote = useRemote(api?.listCreativeTools ?? inactive);
   const [choice, setChoice] = useState<Choice>();
+  const [removing, remove] = useState<CreativeTool>();
   const picker = useAction();
   const { data, pending, error, accept, reload } = remote;
   useEffect(() => {
@@ -89,25 +90,23 @@ export function useCreativeTools(api?: CreativeToolsApi) {
     ...remote,
     picker,
     choice,
+    removing,
+    remove,
     pick,
     choose: () => void picker.run(() => pick()),
     closeReview: () => setChoice(undefined),
   };
 }
 
-type Tools = Omit<ReturnType<typeof useCreativeTools>, 'data'> & {
-  data: CreativeTool[] | undefined;
-  query?: string;
-};
+export type Tools = ReturnType<typeof useCreativeTools>;
+
 type Props = {
   tools: Tools;
   api: CreativeToolsApi;
-  layout?: 'list' | 'grid';
-  onSaved?: (tool: CreativeTool) => void;
   onOpened: (id: string) => void;
   onRemoved: (id: string) => void;
-  onRelocated?: () => void;
-  renderActions?: (tool: CreativeTool) => ReactNode;
+  onSaved: (tool: CreativeTool) => void;
+  onRelocated: () => void;
 };
 
 function Review({
@@ -268,20 +267,30 @@ function LastAttempt({ tool }: { tool: CreativeTool }) {
   );
 }
 
-function Shortcut({
+export type ToolControls = {
+  label: string;
+  blocked: boolean;
+  issue: string | undefined;
+  start: () => void;
+  locate: () => void;
+  commands: ReactNode;
+  error: ReactNode;
+};
+
+export function ToolItem({
   api,
   tools,
   tool,
-  remove,
   onOpened,
   actions,
+  children,
 }: {
   api: CreativeToolsApi;
   tools: Tools;
   tool: CreativeTool;
-  remove: () => void;
   onOpened: Props['onOpened'];
   actions: ReactNode;
+  children?: (controls: ToolControls) => ReactNode;
 }) {
   const action = useAction();
   const issue = problem(tool);
@@ -303,6 +312,23 @@ function Shortcut({
     });
   }
 
+  const commands = (
+    <>
+      <LastAttempt tool={tool} />
+      {actions}
+      <DropdownMenuItem disabled={blocked || tool.running} onClick={locate}>
+        <FolderSearch />
+        Locate
+      </DropdownMenuItem>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem disabled={blocked || tool.running} variant="destructive" onClick={() => tools.remove(tool)}>
+        <Trash2 />
+        Remove shortcut
+      </DropdownMenuItem>
+    </>
+  );
+  const error = <Failure error={action.error} reveal />;
+  if (children) return children({ label, blocked, issue, start, locate, commands, error });
   return (
     <li id={id} tabIndex={-1} className="tool-entry" aria-labelledby={id + '-title'} aria-describedby={id + '-path'}>
       <div className="tool-summary">
@@ -374,95 +400,74 @@ function Shortcut({
             <Ellipsis />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-64" align="end">
-            <DropdownMenuGroup>
-              <LastAttempt tool={tool} />
-              {actions}
-              <DropdownMenuItem disabled={blocked || tool.running} onClick={locate}>
-                <FolderSearch />
-                Locate
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled={blocked || tool.running} variant="destructive" onClick={remove}>
-                <Trash2 />
-                Remove shortcut
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
+            <DropdownMenuGroup>{commands}</DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <Failure error={action.error} reveal />
+      {error}
     </li>
   );
 }
 
-export function CreativeTools({
+export function ToolDetail({
   tools,
   api,
-  layout = 'list',
+  tool,
+  onOpened,
+  actions,
+}: Pick<Props, 'tools' | 'api' | 'onOpened'> & { tool: CreativeTool; actions: ReactNode }) {
+  return (
+    <section aria-label="Desktop tool" className="tool-library">
+      <ul className="tool-list" data-layout="list">
+        <ToolItem key={tool.revision} tool={tool} tools={tools} api={api} onOpened={onOpened} actions={actions} />
+      </ul>
+      <div className="actions">
+        <WorkflowInspector />
+        <Button
+          size="icon-sm"
+          className="ui-touch-target"
+          variant="ghost"
+          title="Refresh tools"
+          onClick={tools.reload}
+          disabled={tools.pending}
+          aria-label="Refresh tools"
+        >
+          <RefreshCw />
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+export function ToolDialogs({
+  tools,
+  api,
   onSaved,
   onRelocated,
-  onOpened,
   onRemoved,
-  renderActions,
-}: Props) {
-  const [removing, setRemoving] = useState<CreativeTool>();
+  query,
+}: Omit<Props, 'onOpened'> & { query: string }) {
+  const { removing, remove } = tools;
   const [returnTo, setReturnTo] = useState<string>();
 
   useEffect(() => {
     if (!returnTo || tools.pending) return;
     const target = document.getElementById(returnTo);
-    if (!target && returnTo !== 'creative-tools-title' && tools.query && !tools.error && onRelocated) {
+    if (!target && returnTo !== 'library-search' && query && !tools.error) {
       // The old location may be the very search that found this tool.
       onRelocated();
       requestAnimationFrame(() => document.getElementById(returnTo)?.focus());
     } else {
-      (target ?? document.getElementById('creative-tools-title') ?? document.getElementById('library-search'))?.focus();
+      (target ?? document.getElementById('library-search'))?.focus();
     }
     setReturnTo(undefined);
-  }, [tools.pending, tools.query, tools.error, returnTo, onRelocated]);
-
-  if (tools.query?.trim() && tools.data?.length === 0 && !tools.choice && !tools.error && !tools.picker.error)
-    return null;
+  }, [tools.pending, query, tools.error, returnTo, onRelocated]);
 
   return (
-    <section aria-labelledby="creative-tools-title" className="tool-library">
-      <div className="section-heading">
-        <h2 id="creative-tools-title" tabIndex={-1}>
-          Tools
-        </h2>
-        <div className="actions">
-          <WorkflowInspector />
-          <Button
-            size="icon-sm"
-            className="ui-touch-target"
-            variant="ghost"
-            title="Refresh tools"
-            disabled={tools.pending}
-            onClick={tools.reload}
-            aria-label="Refresh tools"
-          >
-            <RefreshCw />
-          </Button>
-        </div>
-      </div>
+    <>
       <Failure error={tools.error} retry={tools.reload} />
       <Failure error={tools.picker.error} retry={tools.error ? undefined : tools.choose} reveal />
       {!tools.data && tools.pending && <Pending>Loading tools…</Pending>}
-      {!!tools.data?.length && (
-        <ul aria-label="Installed tools" className="tool-list" data-layout={layout}>
-          {tools.data.map((tool) => (
-            <Shortcut
-              key={tool.revision}
-              tool={tool}
-              api={api}
-              tools={tools}
-              remove={() => setRemoving(tool)}
-              onOpened={onOpened}
-              actions={renderActions?.(tool)}
-            />
-          ))}
-        </ul>
-      )}
       {tools.choice && (
         <Review
           api={api}
@@ -472,7 +477,7 @@ export function CreativeTools({
             tools.closeReview();
             setReturnTo('tool-' + tool.id);
             tools.reload();
-            if (!tools.choice?.prior) onSaved?.(tool);
+            if (!tools.choice?.prior) onSaved(tool);
           }}
         />
       )}
@@ -480,18 +485,18 @@ export function CreativeTools({
         <RemoveShortcut
           tool={removing}
           api={api}
-          close={() => setRemoving(undefined)}
+          close={() => remove(undefined)}
           removed={() => {
             onRemoved(removing.id);
             const items = tools.data ?? [];
             const index = items.findIndex((item) => item.id === removing.id);
             const neighbor = items[index + 1] ?? items[index - 1];
-            setRemoving(undefined);
-            setReturnTo(neighbor ? 'tool-' + neighbor.id : 'creative-tools-title');
+            remove(undefined);
+            setReturnTo(neighbor ? 'tool-' + neighbor.id : 'library-search');
             tools.reload();
           }}
         />
       )}
-    </section>
+    </>
   );
 }

@@ -1,10 +1,10 @@
 import type { WorkspaceKey } from '@rezics/launcher-contract';
-import { isLibraryId, isLibraryScope, type LibraryRef } from '@rezics/library-contract';
+import { isLibraryId, isLibraryScope, type LibraryRef, type LibraryResourceKind } from '@rezics/library-contract';
 
 export const workspaceIcons = ['library', 'gamepad', 'briefcase', 'palette', 'book', 'music', 'code', 'star'] as const;
 export const workspaceAccents = ['blue', 'teal', 'indigo', 'plum', 'amber', 'rose'] as const;
 export const workspaceThemes = ['inherit', 'system', 'light', 'dark'] as const;
-export const workspaceRules = ['all', 'games', 'tools', 'manual'] as const;
+export const workspaceRules = ['all', 'games', 'work', 'manual'] as const;
 
 export type Workspace = {
   id: string;
@@ -27,7 +27,6 @@ export type WorkspaceProfile = {
   all: Workspace[];
   current: string;
   startup: string | null;
-  home: 'resources' | 'shelf' | 'installed';
 };
 
 export function newWorkspace(id: string): Workspace {
@@ -49,16 +48,22 @@ export function newWorkspace(id: string): Workspace {
   };
 }
 
-const everything: Workspace = { ...newWorkspace('all'), name: 'All', rule: 'all', icon: 'library', accent: 'indigo' };
+const everything: Workspace = {
+  ...newWorkspace('all'),
+  name: 'All',
+  rule: 'all',
+  icon: 'library',
+  accent: 'blue',
+  layout: 'grid',
+};
 const defaults: WorkspaceProfile = {
   all: [
     everything,
     { ...newWorkspace('games'), name: 'Games', rule: 'games', icon: 'gamepad', accent: 'blue', layout: 'grid' },
-    { ...newWorkspace('work'), name: 'Work', rule: 'tools', icon: 'briefcase', accent: 'teal', showExtensions: false },
+    { ...newWorkspace('work'), name: 'Work', rule: 'work', icon: 'briefcase', accent: 'teal', showExtensions: false },
   ],
   current: 'all',
   startup: null,
-  home: 'resources',
 };
 
 // Only the device's local scope is shared across accounts. Keep labels and device bindings out of preferences.
@@ -94,12 +99,14 @@ export function workspaceResources(space: Workspace, accountId: string | null) {
   });
 }
 
-export function matchesRule(space: Workspace, key: WorkspaceKey) {
-  if (key.startsWith('resource:')) return space.id === 'all';
+export function matchesRule(space: Workspace, key: WorkspaceKey, kind?: LibraryResourceKind) {
+  // Use the authorized definition for its current kind. The device key carries no portable metadata.
+  if (key.startsWith('resource:'))
+    return space.rule === 'all' || (kind !== undefined && space.rule === (kind === 'game' ? 'games' : 'work'));
   return (
     space.rule === 'all' ||
     (space.rule === 'games' && key.startsWith('game:')) ||
-    (space.rule === 'tools' && key.startsWith('tool:'))
+    (space.rule === 'work' && key.startsWith('tool:'))
   );
 }
 
@@ -109,7 +116,18 @@ export function membershipOf(space: Workspace) {
   return (key: WorkspaceKey) => included.has(key) || (!excluded.has(key) && matchesRule(space, key));
 }
 
-// Store only exceptions to the current rule. Clearing an exception restores automatic membership.
+export function resourceInWorkspace(
+  space: Workspace,
+  account: string | null,
+  ref: LibraryRef,
+  kind: LibraryResourceKind,
+) {
+  if (ref.scope !== 'local' && !account) return false;
+  const key = resourceKey(ref, account);
+  return space.included.includes(key) || (!space.excluded.includes(key) && matchesRule(space, key, kind));
+}
+
+// A saved item's kind can change independently. Its explicit inclusion or exclusion takes priority.
 export function withMembership(space: Workspace, keys: WorkspaceKey[], member: boolean): Workspace {
   if (space.id === 'all') return space;
   const included = new Set(space.included);
@@ -117,7 +135,7 @@ export function withMembership(space: Workspace, keys: WorkspaceKey[], member: b
   for (const key of keys) {
     included.delete(key);
     excluded.delete(key);
-    if (member !== matchesRule(space, key)) (member ? included : excluded).add(key);
+    if (key.startsWith('resource:') || member !== matchesRule(space, key)) (member ? included : excluded).add(key);
   }
   const next = { ...space, included: [...included], excluded: [...excluded] };
   const includes = membershipOf(next);
@@ -204,6 +222,5 @@ export function readProfile(value: unknown): WorkspaceProfile {
   if (!ids.has('all')) all.unshift(everything);
   const startup = 'startup' in value && typeof value.startup === 'string' && value.startup ? value.startup : null;
   const last = 'current' in value && typeof value.current === 'string' ? value.current : defaults.current;
-  const home = 'home' in value && (value.home === 'installed' || value.home === 'shelf') ? value.home : defaults.home;
-  return visibleProfile({ all, current: startup ?? last, startup, home });
+  return visibleProfile({ all, current: startup ?? last, startup });
 }

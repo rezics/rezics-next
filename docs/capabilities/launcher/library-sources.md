@@ -1,48 +1,52 @@
 # Library sources on the desktop
 
-Open **Library → Games**. With a connected account the [game shelf](../../../apps/library/src/renderer/library/unified/index.tsx)
-opens your private **Video games** page alongside games on this device. Switch to **Visual novels**,
-**Games I own** or **Collections** to read another source. This uses a temporary selection. It leaves
-your [saved source order](#choose-and-read-sources) alone.
+In a desktop [workspace](workspaces.md), choose **Library → Add to library → Find a game**.
+The [picker](../../../apps/library/src/renderer/library/unified/index.tsx) opens **Video games** for a connected
+account. Choose **Visual novels**, **Games I own**, **Collections** or the public **Catalogue** to look
+elsewhere. Browsing leaves the workspace and your [saved source order](#choose-and-read-sources) unchanged.
 
 ## Find and open a game
 
 A title can have several local copies. Choose **Open** beside the installation you want. Return from
 game details to the same source, page and filters. If two Collection entries on the page refer to one
-Subject, Games shows one row at its first occurrence with the entry count. Collections can contain
-other kinds of work. A game with no linked installation still appears on its online page.
+Subject, the first occurrence shows the entry count. Collections can contain other kinds of work.
+A game with no linked installation still appears on its online page.
 
-**Other games on this device** lists the remaining local entries, including unlinked games and games
-that might appear on a later online page. **On this device** gives you the entire local list. This
-also works offline. Use the [local game library](library.md) to manage installations and collections.
+Use **Filter this page** to search titles and linked installations locally. Use **Next page** even if
+the page is empty or nothing matches. **First page** restarts the current source. A failed read offers
+**Retry**. You can still choose another source. A failed local read leaves online titles available.
+Changing accounts discards the previous selection and any pending review.
 
-The filter searches this **online page** and all local games. Use **Next page** even when no match
-appears on the current page. **First page** restarts the online source. **Next games** and
-**Previous games** move through the local results. Losing access or changing accounts clears the
-affected online results. If the local read fails, try it again while browsing online titles.
+Close the picker to return to the workspace. The [Library shelf](library.md) already includes local
+games, including those without a Catalogue link. Importing a local game works offline.
 
 ## Start with a Catalogue game
 
-Choose **Catalogue** to look up a game even when it has no private record or installation. Without
-an account, choose **Browse Catalogue online**. In offline mode that choice enables the public
-search when the network is available. Reconnecting by itself sends no search. The public field
-starts blank and your device filter stays on the device.
+Choose **Catalogue** to look up a game even when it has no private record or installation. In offline
+mode, choose **Browse Catalogue online** when the network is available. Public search and saving on
+this device work without signing in. Reconnecting by itself sends no search. The public field starts
+blank and the private page filter stays on the device.
 
 Enter a title, REZICS link or Subject ID and choose **Find game**. Each page offers up to eight
 matches. Use **Next page** or Page Down for later namesakes. **Choose game** shows the exact
-Catalogue reference and any linked local copies. You can open one directly. A public match says
-nothing about ownership.
+Catalogue reference and any linked local copies. **Back to search** restores the same search and
+page. A public match says nothing about ownership.
 
-Choose **Save** beside an online title to create a private [game resource](../../products/applications/library.md#keep-a-game-of-your-own).
-Review the Catalogue reference and game name. **Save on this device** keeps the definition local.
+## Save a private game
+
+Choose **Save** beside a result to create a private [game resource](../../products/applications/library.md#keep-a-game-of-your-own).
+Review the Catalogue reference and name. **Save on this device** keeps the definition local.
 With a connected account, **Save to my account** makes it available to your other devices. If the
-Catalogue ID is unsupported, the dialog explains that the game will have no Catalogue link.
-Saving opens the resource so you can choose its installation separately. The resource contains
-no local installation ID, path or ownership claim. Retry the same choice in the dialog if saving is interrupted.
+Catalogue ID is unsupported, the picker explains that the game will have no Catalogue link.
+Retry the same choice in the picker if saving is interrupted.
+
+Saving opens the new resource from the workspace. Choose its installation separately. The definition
+contains no installation ID, path or ownership claim. Return to the same result and use **Resource**
+to reopen it. **Close** returns to the workspace.
 
 ## My assets
 
-In **REZICS online → Assets**, check the Launcher account above the list. A browser can use another account.
+In **REZICS online → Assets**, check the connected account above the list. A browser can use another account.
 Allow **Read online collections** and **Read Subjects for collections and activity** on this device.
 The [same four Types as Web](../../../packages/client/src/distribution.ts) come from your private
 [Everything Collection](../library/copies.md#personal-asset-library). A wish or Copy alone can put a
@@ -77,7 +81,7 @@ accounts invalidates the review. [Host coverage](../../../apps/library/src/main/
 
 ## Games I own
 
-In **Library → Games → Games I own**, search for Steam, then choose **Owned on Steam**.
+In **Find a game → Games I own**, search for Steam, then choose **Owned on Steam**.
 Use **Change platform** to read a different inventory. The list uses
 your private Library records even when no game is installed. It includes games, visual novels, game
 releases and add-ons. Public availability on a store and local installations never create ownership.
@@ -139,13 +143,13 @@ headers, in groups of four. Opening a Collection rechecks its header and request
 `library_entry:list` and `progress_session:list`. Native access decisions still apply on every page.
 
 - **Missing or no longer visible** covers a removed source and any source hidden by a native 404.
-  Launcher does not probe other routes to distinguish them. Retry or remove that source.
+  Library does not probe other routes to distinguish them. Retry or remove that source.
 - **Access denied** means the required permissions are unavailable. A rejected bearer reports expired
   or revoked access. Review the device permissions and sign in again. An ended account session closes
   access to all its source results.
 - **Preparing** means the dynamic result is pending. Retry later. A stale cursor requires restarting
   at the first page. Neither response supplies evidence of an empty Collection.
-- Titles use the Launcher's language preferences. A full read reporting `semantic_not_ready` retries in
+- Titles use the desktop app’s language preferences. A full read reporting `semantic_not_ready` retries in
   basic view. When labels are unavailable, Subject IDs still identify local matches.
 
 The [main process](../../../apps/library/src/main/library-cloud.ts) holds the account review, active
@@ -156,11 +160,11 @@ profile. The [panel](../../../apps/library/src/renderer/library/sources/library-
 by Subject ID on this device. Matching costs one pass over installations plus the displayed results and
 their matches. Names, launch paths, local associations and member lists stay out of the profile.
 
-The [game shelf join](../../../apps/library/src/renderer/library/unified/matches.ts) indexes up to
-24 results by Subject ID and partitions the current local list in one pass. This keeps each installation
-reachable exactly once even when a Collection repeats a Subject. It renders up to 24 other local games
-at a time and six linked copies per title. **Next copies** reaches a seventh installation. A local
-filter or relink repeats the join without another private read. Explicit game and platform searches use
+The [game picker](../../../apps/library/src/renderer/library/unified/matches.ts) indexes up to
+24 results by Subject ID and checks the local list once. Only exact matches appear. Each installation
+appears once even when a Collection repeats a Subject. The picker shows up to six linked copies per
+title. **Next copies** reaches a seventh installation. A local filter or relink repeats the join without
+another private read. Explicit game and platform searches use
 the public Catalogue reader with the entered query or ID, locale, type filter and any cursor.
 The [picker](../../../apps/library/src/renderer/platform-picker.tsx) keeps these searches separate
 from the local filter and private Library reads.
@@ -188,10 +192,11 @@ again. A replay receipt may precede another device's changes.
 [Main process fixtures](../../../apps/library/src/main/library-cloud.test.ts) cover selection boundaries,
 continuations, rename, failed sources, teardown and replay. [Panel fixtures](../../../apps/library/src/renderer/library/sources/library-cloud.test.tsx)
 exercise the ordered review and local matching across relinks.
-[Games fixtures](../../../apps/library/src/renderer/library/unified/game-shelf.test.tsx) cover namesakes
-and switching accounts during a pending read. [Stories](../../../apps/library/src/renderer/library/unified/game-shelf.stories.tsx)
-include a sparse owned page, a repeated Collection member, a seventh copy and a ninth Catalogue
-match saved locally without signing in.
+[Game picker fixtures](../../../apps/library/src/renderer/library/unified/game-picker.test.tsx) cover namesakes
+and switching accounts during a pending read. [Stories](../../../apps/library/src/renderer/library/unified/game-picker.stories.tsx)
+include a sparse owned page, a repeated Collection member, an interrupted save, a seventh copy
+and a ninth Catalogue match saved locally without signing in. Return from each detail to check
+the current page and focused action.
 
 For packaged qualification, save a mixed selection on one device, rename a Collection and reopen on another device with two editions. Change
 the order concurrently, interrupt an upload and withdraw read permission during paging. Confirm the

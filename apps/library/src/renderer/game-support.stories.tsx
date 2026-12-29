@@ -9,7 +9,7 @@ import {
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { marketplaceExamples } from '../shared/marketplace';
-import { LauncherApp } from './main';
+import { LibraryApp } from './main';
 import { withDesktop } from './stories/desktop';
 import { libraryFor } from './stories/library';
 
@@ -35,7 +35,7 @@ const manifest: ExtensionManifest = {
 
 const meta = {
   title: 'Packages/Game support',
-  component: LauncherApp,
+  component: LibraryApp,
   args: { development: false },
   parameters: {
     layout: 'fullscreen',
@@ -151,7 +151,7 @@ const meta = {
       },
     };
   }),
-} satisfies Meta<typeof LauncherApp>;
+} satisfies Meta<typeof LibraryApp>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const LocalProvider: Story = {

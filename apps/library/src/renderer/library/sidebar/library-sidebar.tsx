@@ -2,7 +2,7 @@ import type { Instance, LibraryFilter } from '@rezics/launcher-contract';
 import { LibraryRailGroup, LibraryRailItem } from '@rezics/ui/library-rail';
 import { Button } from '@rezics/ui/shadcn/button';
 import { GameMenu } from '../shelf/game-menu';
-import { Folder, FolderPlus, Gamepad2, Heart, ListFilter, Plus } from 'lucide-react';
+import { Folder, FolderPlus, Gamepad2, Heart, LayoutGrid, ListFilter, Plus } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { GameArt } from '../shelf/library-covers';
 import { LibraryFilters } from './library-filters';
@@ -139,8 +139,9 @@ function groupingPreference(key: string): Grouping {
 export function GameSidebar({
   workspaceId,
   title,
-  hasTools,
-  toolMatches,
+  mixed,
+  filters,
+  results,
   index,
   filter,
   change,
@@ -160,8 +161,9 @@ export function GameSidebar({
 }: {
   workspaceId: string;
   title: string;
-  hasTools: boolean;
-  toolMatches?: ReactNode;
+  mixed: boolean;
+  filters: ReactNode;
+  results: ReactNode;
   index: LibraryScope;
   filter: LibraryFilter;
   change: (filter: LibraryFilter) => void;
@@ -182,7 +184,8 @@ export function GameSidebar({
   const preference = 'rezics.library.grouping.' + workspaceId;
   const [grouping, setGrouping] = useState<Grouping>(() => groupingPreference(preference));
   const filtered = hasFilter(filter);
-  const rows = useMemo(() => railGroups(index, grouping, matched, filtered), [index, grouping, matched, filtered]);
+  const games = filtered ? matched : index.all;
+  const rows = useMemo(() => railGroups(index, grouping, games, filtered), [index, grouping, games, filtered]);
   const [choice, choose] = useState<{ grouping: Grouping; id: string | null; active: string | undefined }>();
   const chosen = choice?.grouping === grouping ? choice : undefined;
   const source = chosen?.id ? rows.find((row) => row.id === chosen.id) : undefined;
@@ -195,16 +198,22 @@ export function GameSidebar({
   return (
     <>
       <div className="rail-home">
-        <Button variant="ghost" aria-current={isHome ? 'page' : undefined} onClick={home} title={title}>
-          <Gamepad2 aria-hidden="true" /> <bdi className="truncate">{title}</bdi>
-          {!hasTools && <span>{index.all.length}</span>}
+        <Button
+          variant="ghost"
+          aria-current={isHome ? 'page' : undefined}
+          onClick={home}
+          aria-label={'Show ' + title}
+          title={title}
+        >
+          {mixed ? <LayoutGrid aria-hidden="true" /> : <Gamepad2 aria-hidden="true" />}{' '}
+          <bdi className="truncate">{title}</bdi>
         </Button>
         <Button variant="ghost" size="icon-sm" onClick={create} title="New collection" aria-label="New collection">
           <FolderPlus />
         </Button>
       </div>
       <LibraryFilters
-        hasTools={hasTools}
+        mixed={mixed}
         instances={index.all}
         filter={filter}
         change={change}
@@ -218,9 +227,10 @@ export function GameSidebar({
         }}
         save={save}
       />
+      {filters}
       {/* Start each result set at its first window without remounting the search field. */}
-      <nav key={JSON.stringify([grouping, filter])} className="rail-games" aria-label="Game list">
-        {filtered ? toolMatches : pinned}
+      <nav key={JSON.stringify([grouping, filter])} className="rail-games" aria-label="Library shortcuts">
+        {filtered ? results : pinned}
         {rows.map((row) => (
           <GameRows
             key={row.id}
@@ -236,10 +246,8 @@ export function GameSidebar({
             renderActions={renderActions}
           />
         ))}
-        {!matched.length && !toolMatches && (
-          <p className="rail-empty">
-            {filtered ? 'No games match.' : index.all.length ? 'No games here yet.' : 'Your games will appear here.'}
-          </p>
+        {!games.length && !results && (
+          <p className="rail-empty">{filtered ? 'No matches.' : 'Your installed games will appear here.'}</p>
         )}
       </nav>
       <Button variant="ghost" className="rail-add" onClick={add}>

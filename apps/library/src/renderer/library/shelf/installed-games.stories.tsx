@@ -1,12 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
-import { LauncherApp } from '../../main';
+import { LibraryApp } from '../../main';
 import { withDesktop } from '../../stories/desktop';
 
 const meta = {
   title: 'Library/Installed Games',
-  tags: ['api-owner'],
-  component: LauncherApp,
+  component: LibraryApp,
   args: { development: false },
   parameters: {
     docs: {
@@ -16,7 +15,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof LauncherApp>;
+} satisfies Meta<typeof LibraryApp>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -80,7 +79,7 @@ export const FindAndFavorite: Story = {
     await canvas.findByRole('navigation', { name: 'REZICS Library' });
     const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
     if (sidebar) await userEvent.click(sidebar);
-    const search = await canvas.findByRole('searchbox', { name: 'Search installed games' });
+    const search = await canvas.findByRole('searchbox', { name: 'Search workspace' });
     await userEvent.type(search, 'Orchard');
     await userEvent.hover(await canvas.findByRole('button', { name: /^Apricot Orchard Local game/ }));
     await userEvent.click(canvas.getByRole('button', { name: 'Favorite Apricot Orchard' }));
@@ -98,7 +97,7 @@ export const ReturnFromLastPage: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Show more games (8)' }));
     const last = await canvas.findByRole('button', { name: /^Summit Express Local game/ });
     await userEvent.click(last);
-    await userEvent.click(await canvas.findByRole('button', { name: 'All games' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'All games', exact: true }));
     await expect(await canvas.findByRole('button', { name: /^Summit Express Local game/ })).toHaveFocus();
     await expect(canvas.getByRole('button', { name: 'Show previous games (60)' })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'List view' }));
@@ -115,7 +114,7 @@ export const BrowseCollectionInPlace: Story = {
     await canvas.findByRole('heading', { name: 'All games 68' });
     const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
     if (sidebar) await userEvent.click(sidebar);
-    const rail = within(canvas.getByRole('navigation', { name: 'Game list' }));
+    const rail = within(canvas.getByRole('navigation', { name: 'Library shortcuts' }));
     const favorites = rail.getByRole('button', { name: 'Collapse Favorites' });
     const collection = rail.getByRole('button', { name: 'Expand Minecraft' });
     await userEvent.click(collection);
@@ -190,7 +189,7 @@ export const FirstImport: Story = {
     await click('Choose game executable');
     await userEvent.click(await within(canvas.getByRole('main')).findByRole('button', { name: 'Import game' }));
     await canvas.findByRole('heading', { name: 'Lantern Crossing' });
-    await click('Launcher');
+    await click('Library');
     await click('Import a game');
     await click('Scan a folder');
     await click('Choose games folder');

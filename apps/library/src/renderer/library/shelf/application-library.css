@@ -27,19 +27,6 @@
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
 }
-.app-groups {
-  display: grid;
-  gap: 28px;
-  grid-template-columns: minmax(0, 1fr);
-}
-.app-groups #app-games {
-  font-size: 18px;
-  font-weight: 680;
-  margin-bottom: 14px;
-}
-.shelf-heading.app-heading {
-  gap: 14px;
-}
 .app-shortcuts {
   margin: 6px 0 22px;
 }
@@ -84,36 +71,4 @@
 .existing-options label:hover,
 .existing-options label:focus-within {
   background: var(--muted);
-}
-.app-jump {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: -5px 0 14px;
-  color: var(--tint);
-}
-.app-jump button {
-  background: var(--soft);
-}
-.app-groups h2[tabindex] {
-  scroll-margin-block-start: 1.5rem;
-}
-@media (min-width: 1100px) {
-  .app-heading + .app-jump {
-    display: none;
-  }
-  .app-groups[data-mixed='true'] .tool-list[data-layout='list'] .tool-entry {
-    min-height: 72px;
-  }
-  .app-groups[data-mixed='true'] {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    align-items: start;
-    gap: clamp(22px, 3vw, 60px);
-  }
-  .app-groups[data-mixed='true'] #app-games {
-    height: 32px;
-    display: flex;
-    align-items: center;
-    margin-bottom: 10px;
-  }
 }

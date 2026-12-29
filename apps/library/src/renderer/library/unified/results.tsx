@@ -1,34 +1,39 @@
-import type { Instance } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { CloudApi, PlatformChoice } from '../../../shared/library-cloud';
+import { Search } from 'lucide-react';
+import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import type { PlatformChoice } from '../../../shared/library-cloud';
 import { Failure, Pending } from '../../actions';
 import { Identifier } from '../../identifier';
-import type { InstallationFilter } from '../../installation-filter';
+import { InstallationFilters, type InstallationFilter } from '../../installation-filter';
 import { CataloguePicker } from '../../platform-picker';
 import { installationLabels } from '../model/library-model';
 import { SourceName, sourcePeers, sourceTitle } from '../sources/source-labels';
-import { DeviceGames, OnlineGames } from './games';
-import type { GameShelfProps } from './index';
+import { Games } from './games';
+import type { GamePickerProps, SaveChoice } from './index';
 import { matchGames } from './matches';
-import { useGameSource, type Source } from './online';
+import type { useGameSource, Source } from './online';
 
-type ResultsProps = GameShelfProps & {
-  cloud: CloudApi | undefined;
+type ResultsProps = Pick<GamePickerProps, 'api' | 'library' | 'openGame' | 'saved' | 'active'> & {
+  remote: ReturnType<typeof useGameSource>;
   source: Source;
-  editions: ReadonlyMap<string, string>;
-  filter: InstallationFilter;
-  query: string;
+  review(choice: SaveChoice): void;
   restart(): void;
 };
 
-function Collections({ directory, pending, choose, browse }: ReturnType<typeof useGameSource>) {
+function Collections({
+  directory,
+  pending,
+  choose,
+  browse,
+  heading,
+}: ReturnType<typeof useGameSource> & { heading: RefObject<HTMLDivElement | null> }) {
   if (directory?.status !== 'ready') return null;
   const peers = sourcePeers(directory.choices);
   return (
     <section className="grid min-w-0 gap-2" aria-label="My Collections">
-      <div className="section-heading">
+      <div className="section-heading" ref={heading} tabIndex={-1}>
         <h2>My Collections</h2>
         <span className="muted" role="status">
           Page {directory.number}
@@ -73,36 +78,38 @@ function Collections({ directory, pending, choose, browse }: ReturnType<typeof u
   );
 }
 
-export function Results(props: ResultsProps) {
-  const { cloud, accountId, source, filter, query, instances, instancesError, active = true, restart } = props;
-  const remote = useGameSource(cloud, accountId ?? null, source);
+export function Results({ api, active, library, source, remote, restart, openGame, review, saved }: ResultsProps) {
   const { page, pending, search, turn } = remote;
-  const catalogue = source === 'catalogue';
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<InstallationFilter>('all');
   const [publicGame, setPublicGame] = useState<PlatformChoice>();
+  const catalogue = source === 'catalogue';
+  const field = useId();
+  const { index, error, data, reload } = library;
+  const issue = error ?? data?.issue;
+  const installations = issue ? 'unavailable' : data ? 'ready' : 'loading';
+  const { all: instances, editionLabels } = index;
   const result = page?.result;
   const selection = page?.selection;
-  const selected = !!result || !!publicGame;
-  const { online, local } = useMemo(() => {
+  const games = useMemo(() => {
     const entries = publicGame ? [{ subjectId: publicGame.id, title: publicGame.title }] : (result?.entries ?? []);
-    return matchGames(entries, instancesError ? [] : instances, filter, query);
-  }, [result, publicGame, instances, instancesError, filter, query]);
+    return installations === 'ready'
+      ? matchGames(entries, instances, filter, query)
+      : matchGames(entries, [], 'all', query);
+  }, [result, publicGame, instances, installations, filter, query]);
   const platforms = useMemo(() => installationLabels(instances), [instances]);
-  const heading = useRef<HTMLHeadingElement>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
+  const heading = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const moved = useRef(false);
   useLoadingFeedback(active && pending, 'activity');
 
-  function open(game: Instance, button: HTMLButtonElement) {
-    trigger.current = button;
-    props.openGame(game);
-  }
   useLayoutEffect(() => {
     if (!active || !trigger.current) return;
-    const target = trigger.current;
-    trigger.current = null;
     const frame = requestAnimationFrame(() => {
-      if (target.isConnected) target.focus();
-      else document.getElementById('game-shelf-search')?.focus();
+      const target = trigger.current?.isConnected ? trigger.current : heading.current;
+      target?.focus();
+      target?.scrollIntoView?.({ block: 'nearest' });
+      trigger.current = null;
     });
     return () => cancelAnimationFrame(frame);
   }, [active]);
@@ -111,44 +118,48 @@ export function Results(props: ResultsProps) {
     if (!active || pending || !moved.current) return;
     moved.current = false;
     heading.current?.focus();
-  }, [pending, page, publicGame, active]);
+  }, [pending, page, publicGame, active, remote.directory]);
 
   const choose = (item: Parameters<typeof remote.choose>[0]) => {
     moved.current = true;
     remote.choose(item);
   };
-  const next = result?.next;
-  const copies = { editions: props.editions, platforms, open };
   const changeSource = (source === 'owned' || source === 'collections') && (
-    <Button variant="outline" size="sm" className="ui-control-sm justify-self-start" onClick={restart}>
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={pending}
+      className="ui-control-sm justify-self-start"
+      onClick={restart}
+    >
       {source === 'owned' ? 'Change platform' : 'Change Collection'}
     </Button>
   );
   return (
     <>
       {catalogue && (
-        <section className="grid min-w-0 gap-2" aria-label="Public Catalogue">
-          <label htmlFor="game-shelf-search" className="font-semibold">
-            Find a game in the public Catalogue
-          </label>
-          <CataloguePicker
-            gameField="game-shelf-search"
-            disabled={pending}
-            run={remote.run}
-            search={(term, cursor) => {
-              setPublicGame(undefined);
-              return props.api.searchInstallGames(term, cursor);
-            }}
-            action={() => 'Choose game'}
-            choose={(item) => {
-              moved.current = true;
-              setPublicGame(item);
-            }}
-          />
-          <p className="muted">
-            This search sends your title, link or ID to REZICS. Local filters stay on this device.
-          </p>
-        </section>
+        <div hidden={!!publicGame}>
+          <section className="grid min-w-0 gap-2" aria-label="Public Catalogue">
+            <label htmlFor={field} className="font-semibold">
+              Find a game in the public Catalogue
+            </label>
+            <p className="muted">
+              This search sends your title, link or ID to REZICS. Local filters stay on this device.
+            </p>
+            <CataloguePicker
+              gameField={field}
+              keepPageOnChoose
+              disabled={pending}
+              run={remote.run}
+              search={api.searchInstallGames}
+              action={() => 'Choose game'}
+              choose={(item) => {
+                moved.current = true;
+                setPublicGame(item);
+              }}
+            />
+          </section>
+        </div>
       )}
       {pending && !result && <Pending>{catalogue ? 'Finding games…' : 'Reading your Library…'}</Pending>}
       <Failure
@@ -158,9 +169,8 @@ export function Results(props: ResultsProps) {
       {page?.problem && changeSource}
       {source === 'owned' && !selection && search && (
         <section className="grid min-w-0 gap-2" aria-label="Choose a platform">
-          <h2>Games I own</h2>
           <p className="muted">
-            Choose a platform to see copies marked Owned in your private Library, including games you haven’t installed.
+            Search the public Catalogue for a platform to see the games you marked as owned there.
           </p>
           <CataloguePicker
             disabled={pending}
@@ -171,52 +181,81 @@ export function Results(props: ResultsProps) {
           />
         </section>
       )}
-      {source === 'collections' && <Collections {...remote} choose={choose} />}
-      <div
-        className={
-          selected && local.length
-            ? 'grid min-w-0 items-start gap-6 @min-[52rem]:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] @min-[52rem]:gap-9'
-            : 'grid min-w-0 gap-4'
-        }
-      >
-        {selected && (
-          <section className="grid min-w-0 gap-2" aria-label="Online games" aria-busy={pending}>
-            <div className="section-heading">
-              <h2 className="min-w-0 wrap-anywhere" tabIndex={-1} ref={heading}>
-                {publicGame ? (
-                  <>
-                    Catalogue game <Identifier value={publicGame.id} label="Catalogue game" full />
-                  </>
-                ) : !selection ? null : 'source' in selection ? (
-                  selection.source.kind === 'shelf' ? (
-                    'My Library'
-                  ) : (
+      {source === 'collections' && (
+        <Collections
+          {...remote}
+          heading={heading}
+          choose={choose}
+          browse={(next) => {
+            moved.current = true;
+            remote.browse(next);
+          }}
+        />
+      )}
+      {(result || publicGame) && (
+        <section className="grid min-w-0 gap-2" aria-label="Online games" aria-busy={pending}>
+          <div ref={heading} tabIndex={-1} className="grid min-w-0 gap-2">
+            {publicGame && (
+              <>
+                <div className="section-heading">
+                  <Identifier value={publicGame.id} label="Catalogue game" full />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ui-control-sm"
+                    onClick={() => {
+                      setPublicGame(undefined);
+                      requestAnimationFrame(() => document.getElementById(field)?.focus());
+                    }}
+                  >
+                    Back to search
+                  </Button>
+                </div>
+                {publicGame.description && (
+                  <p className="muted wrap-anywhere">
+                    <bdi>{publicGame.description}</bdi>
+                  </p>
+                )}
+              </>
+            )}
+            {selection && changeSource && (
+              <div className="section-heading">
+                <h2 className="min-w-0 wrap-anywhere">
+                  {'source' in selection ? (
                     <>
                       <bdi>{selection.title === selection.source.id ? 'Unnamed collection' : selection.title}</bdi>{' '}
                       <Identifier value={selection.source.id} label="Collection" />
                     </>
-                  )
-                ) : (
-                  <>
-                    Owned on <bdi>{selection.title}</bdi> <Identifier value={selection.id} label="Platform" />
-                  </>
-                )}
-              </h2>
-              {page && (
-                <div className="actions">
-                  <span className="muted" role="status">
-                    Page {page.number} · {online.length} {online.length === 1 ? 'title' : 'titles'}
-                  </span>
-                  {changeSource}
-                </div>
-              )}
-            </div>
-            {publicGame?.description && (
-              <p className="muted wrap-anywhere">
-                <bdi>{publicGame.description}</bdi>
-              </p>
+                  ) : (
+                    <>
+                      Owned on <bdi>{selection.title}</bdi> <Identifier value={selection.id} label="Platform" />
+                    </>
+                  )}
+                </h2>
+                {changeSource}
+              </div>
             )}
             {source === 'collections' && <p className="muted">Collections can include other kinds of work.</p>}
+            {result && (
+              <div className="actions">
+                <label className="installed-search">
+                  <Search aria-hidden="true" />
+                  <Input
+                    name="gameFilter"
+                    type="search"
+                    maxLength={160}
+                    placeholder="Filter this page"
+                    aria-label="Filter this page"
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                  />
+                </label>
+                {installations === 'ready' && (
+                  <InstallationFilters value={filter} change={setFilter} instances={instances} />
+                )}
+              </div>
+            )}
+            <Failure error={issue} retry={reload} />
             {result?.metadataUnavailable && (
               <p className="muted" role="status">
                 {source === 'owned'
@@ -224,24 +263,36 @@ export function Results(props: ResultsProps) {
                   : 'Some Catalogue titles are unavailable.'}
               </p>
             )}
-            {!online.length && (
-              <p className="muted">
-                {query || filter !== 'all' ? 'No matches on this page.' : 'No visible titles on this page.'}
-              </p>
-            )}
-            <OnlineGames
-              key={publicGame?.id ?? page?.number}
-              {...copies}
-              personal={!!accountId}
-              games={online}
-              resources={props.resources}
-              active={active}
-              openResource={props.openResource}
-              instancesError={instancesError}
-              novel={source === 'visual-novels'}
-            />
-            {page && (next || page.number > 1) && (
-              <nav className="actions" aria-label="Online games pages">
+          </div>
+          {!games.length && (
+            <p className="muted">
+              {query || filter !== 'all' ? 'No matches on this page.' : 'No visible titles on this page.'}
+            </p>
+          )}
+          <Games
+            key={publicGame?.id ?? page?.number}
+            editions={editionLabels}
+            platforms={platforms}
+            games={games}
+            disabled={pending}
+            installations={installations}
+            novel={source === 'visual-novels'}
+            open={(game, button) => {
+              trigger.current = button;
+              openGame(game);
+            }}
+            save={(choice, button) => {
+              trigger.current = button;
+              if ('game' in choice) review(choice);
+              else saved(choice);
+            }}
+          />
+          {page && result && (
+            <nav className="section-heading" aria-label="Online games pages">
+              <span className="muted" role="status">
+                Page {page.number} · {games.length} {games.length === 1 ? 'title' : 'titles'}
+              </span>
+              <div className="actions">
                 {page.number > 1 && (
                   <Button
                     variant="outline"
@@ -254,32 +305,23 @@ export function Results(props: ResultsProps) {
                     First page
                   </Button>
                 )}
-                {next && (
+                {result.next && (
                   <Button
                     variant="outline"
                     disabled={pending}
                     onClick={() => {
                       moved.current = true;
-                      turn(next);
+                      turn(result.next ?? undefined);
                     }}
                   >
                     Next page
                   </Button>
                 )}
-              </nav>
-            )}
-          </section>
-        )}
-        {!instancesError && (!selected || local.length > 0) && (
-          <DeviceGames
-            key={JSON.stringify([filter, query, page?.number])}
-            {...copies}
-            games={local}
-            other={selected}
-            filtered={!!query || filter !== 'all'}
-          />
-        )}
-      </div>
+              </div>
+            </nav>
+          )}
+        </section>
+      )}
     </>
   );
 }

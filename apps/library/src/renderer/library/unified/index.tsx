@@ -1,135 +1,151 @@
 import type { Instance } from '@rezics/launcher-contract';
 import type { LibraryReader, LibraryRef } from '@rezics/library-contract';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
-import { Plus, Search } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { forCloudAccount, type CloudBridge } from '../../../shared/cloud';
+import { forCloudAccount } from '../../../shared/cloud';
 import type { DesktopApi } from '../../../shared/desktop';
 import { typedShelves } from '../../../shared/library-cloud';
-import { Failure } from '../../actions';
-import { InstallationFilters, type InstallationFilter } from '../../installation-filter';
+import { useAction } from '../../actions';
 import { useOnlineCatalogue } from '../../library-mode';
-import { editionNames } from '../model/library-model';
+import type { LibraryState } from '../model/library-state';
+import type { GameMatch } from './matches';
+import { useGameSource, type Source } from './online';
 import { Results } from './results';
-import type { Source } from './online';
+import { SaveGame } from './save-game';
 
-export type GameShelfProps = {
-  api: CloudBridge & Pick<DesktopApi, 'searchInstallGames'>;
+export type GamePickerProps = {
+  api: Pick<DesktopApi, 'runCloudCommand' | 'searchInstallGames'>;
   resources: Pick<LibraryReader, 'save'>;
-  accountId?: string | null | undefined;
-  active?: boolean | undefined;
-  instances: readonly Instance[];
-  editions?: ReadonlyMap<string, string>;
-  instancesError?: string | undefined;
-  reloadInstances(): void;
+  accountId: string | null;
+  library: Pick<LibraryState, 'index' | 'data' | 'error' | 'reload'>;
+  active: boolean;
   openGame(instance: Instance): void;
-  openResource(ref: LibraryRef): void;
-  addGame?: (() => void) | undefined;
-  connect?: (() => void) | undefined;
+  saved(ref: LibraryRef): void;
+  close(): void;
 };
 
-const choices: { id: Source; title: string }[] = [
-  ...typedShelves.flatMap(({ source, title }) => (source.kind === 'shelf' ? [{ id: source.id, title }] : [])),
-  { id: 'owned', title: 'Games I own' },
-  { id: 'collections', title: 'Collections' },
-  { id: 'device', title: 'On this device' },
-  { id: 'catalogue', title: 'Catalogue' },
+const choices: { value: Source; label: string }[] = [
+  ...typedShelves.flatMap(({ source, title }) => (source.kind === 'shelf' ? [{ value: source.id, label: title }] : [])),
+  { value: 'owned', label: 'Games I own' },
+  { value: 'collections', label: 'Collections' },
+  { value: 'catalogue', label: 'Catalogue' },
 ];
 
-export function GameShelf(props: GameShelfProps) {
-  return <Shelf key={props.accountId ?? 'offline'} {...props} />;
+export function GamePicker(props: GamePickerProps) {
+  const online = useOnlineCatalogue();
+  const accountId = online.visible ? props.accountId : null;
+  return <Picker key={accountId ?? 'guest'} {...props} accountId={accountId} online={online} />;
 }
 
-function Shelf(props: GameShelfProps) {
-  const { api, accountId, instances, instancesError, reloadInstances, addGame, connect } = props;
-  const online = useOnlineCatalogue();
-  const [visited, setVisited] = useState(props.active !== false);
-  const [source, setSource] = useState<Source>(accountId ? 'video-games' : 'device');
-  const [filter, setFilter] = useState<InstallationFilter>('all');
-  const [query, setQuery] = useState('');
+type PickerProps = GamePickerProps & { online: ReturnType<typeof useOnlineCatalogue> };
+
+function Picker(props: PickerProps) {
+  const [visited, setVisited] = useState(props.active);
+  const [source, setSource] = useState<Source>(props.accountId ? 'video-games' : 'catalogue');
   const [generation, setGeneration] = useState(0);
-  const cloud = useMemo(() => (accountId ? forCloudAccount(api, accountId) : undefined), [accountId, api]);
-  const editions = useMemo(() => props.editions ?? editionNames(instances), [props.editions, instances]);
-  // A different account can sign in while an installation detail is open.
-  if (!visited && props.active === false) return null;
+  // A new account can connect while an installation is open. Wait for a visible visit.
+  if (!visited && !props.active) return null;
   if (!visited) setVisited(true);
-  const catalogue = source === 'catalogue';
-  if (catalogue && !online.visible) setSource('device');
-  const hint = source === 'device' ? 'Search games on this device' : 'Filter this page and device';
   return (
-    <div className="@container grid min-w-0 gap-4">
-      <div className="section-heading">
-        <h1>Games</h1>
-        {addGame && (
-          <Button variant="outline" className="ui-control" onClick={addGame}>
-            <Plus aria-hidden="true" /> Import game
-          </Button>
-        )}
-      </div>
-      <div className="actions" role="group" aria-label="Game source">
-        {choices
-          .filter(({ id }) => cloud || id === 'device' || id === 'catalogue')
-          .map(({ id, title }) => (
-            <Button
-              key={id}
-              size="sm"
-              className="ui-control-sm"
-              variant={source === id ? 'secondary' : 'ghost'}
-              aria-pressed={source === id}
-              disabled={id === 'catalogue' && !online.visible && !online.open}
-              onClick={() => {
-                if (id === 'catalogue' && !online.visible) online.open?.();
-                setSource(id);
-              }}
-            >
-              {id === 'catalogue' && !cloud ? 'Browse Catalogue online' : title}
+    <Review
+      key={source + generation}
+      {...props}
+      source={source}
+      choose={setSource}
+      restart={() => setGeneration((old) => old + 1)}
+    />
+  );
+}
+
+export type SaveChoice = { game: GameMatch; remember(ref: LibraryRef): void };
+
+function Review({
+  source,
+  choose,
+  restart,
+  online,
+  ...props
+}: PickerProps & { source: Source; choose(source: Source): void; restart(): void }) {
+  const { active, api, accountId, close, resources, saved } = props;
+  const cloud = useMemo(() => (accountId ? forCloudAccount(api, accountId) : undefined), [api, accountId]);
+  // Keep the private handle outside the dialog portal during an installation or resource visit.
+  const remote = useGameSource(cloud, accountId, source);
+  const [choice, setChoice] = useState<SaveChoice>();
+  const action = useAction();
+  const back = () => setChoice(undefined);
+
+  return (
+    <ResponsiveDialog
+      open={active}
+      onOpenChange={(open) => {
+        if (!active || open || action.pending) return;
+        if (choice) back();
+        else close();
+      }}
+      title={choice ? 'Save as a game' : 'Find a game'}
+      description={
+        choice
+          ? 'Choose an installation separately on each device.'
+          : !online.visible
+            ? 'Connect an account for private shelves, owned games and Collections.'
+            : accountId
+              ? 'Save a private game or open a linked installation.'
+              : 'Save a game on this device or open a linked installation.'
+      }
+      closeLabel={choice ? 'Back' : 'Close'}
+      finalFocus={() => false}
+      className="gap-4 sm:max-w-2xl"
+    >
+      <div hidden={!!choice} inert={!active}>
+        <div className="grid min-w-0 gap-3">
+          {accountId && (
+            <div className="actions" role="group" aria-label="Game source">
+              {choices.map(({ value, label }) => (
+                <Button
+                  key={value}
+                  size="sm"
+                  className="ui-control-sm"
+                  variant={source === value ? 'secondary' : 'ghost'}
+                  aria-pressed={source === value}
+                  onClick={() => choose(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          )}
+          {online.visible ? (
+            <Results
+              {...props}
+              active={active && !choice}
+              source={source}
+              restart={restart}
+              remote={remote}
+              review={setChoice}
+            />
+          ) : online.open ? (
+            <Button className="ui-control justify-self-start" onClick={online.open}>
+              Browse Catalogue online
             </Button>
-          ))}
-      </div>
-      {!cloud && !catalogue && (
-        <div className="actions">
-          <p className="muted">
-            {online.open
-              ? 'Connect an account to see private shelves, owned games and Collections.'
-              : 'Reconnect to search the public Catalogue. Your local games are still available.'}
-          </p>
-          {connect && (
-            <Button size="sm" variant="outline" onClick={connect}>
-              Connect to REZICS
-            </Button>
+          ) : (
+            <p className="muted">Reconnect to search the public Catalogue. You can still import a local game.</p>
           )}
         </div>
+      </div>
+      {choice && (
+        <SaveGame
+          game={choice.game}
+          personal={!!accountId}
+          resources={resources}
+          action={action}
+          saved={(ref) => {
+            choice.remember(ref);
+            back();
+            saved(ref);
+          }}
+        />
       )}
-      {!catalogue && (
-        <div className="actions">
-          <label className="installed-search">
-            <Search aria-hidden="true" />
-            <Input
-              id="game-shelf-search"
-              name="gameFilter"
-              type="search"
-              maxLength={160}
-              placeholder={source === 'device' ? 'Search this device' : 'Find on page or device'}
-              aria-label={hint}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </label>
-          {!instancesError && <InstallationFilters value={filter} change={setFilter} instances={instances} />}
-        </div>
-      )}
-      <Failure error={instancesError} retry={reloadInstances} />
-      <Results
-        key={source + generation}
-        {...props}
-        cloud={cloud}
-        source={source}
-        editions={editions}
-        filter={instancesError || catalogue ? 'all' : filter}
-        query={catalogue ? '' : query}
-        restart={() => setGeneration((old) => old + 1)}
-      />
-    </div>
+    </ResponsiveDialog>
   );
 }

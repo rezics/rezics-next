@@ -103,6 +103,8 @@ export type LocalImportContribution<Api> = {
 };
 
 export type LaunchSetup = {
+  /** Wait for all provider reads before acting on a required choice or starting the game. */
+  checking: boolean;
   issue?: string | undefined;
   playLabel?: string | undefined;
   requiredChoice?:

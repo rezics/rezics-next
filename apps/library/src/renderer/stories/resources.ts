@@ -77,6 +77,36 @@ export function resourceFixture(populated = false): ResourceBridge {
       const items = rows.slice(offset, offset + (query.limit ?? 24));
       return { items, next: offset + items.length < rows.length ? String(offset + items.length) : null };
     },
+    async shelf(query) {
+      const page =
+        'resourceId' in query
+          ? { items: [...records.values()].filter((item) => item.id === query.resourceId), next: null }
+          : await commands.find!(query);
+      return {
+        next: page.next,
+        items: page.items.map((item) => {
+          if (item.targets.length > 1)
+            return {
+              item,
+              preview: {
+                status: 'targets' as const,
+                linked: item.targets
+                  .filter((target) => binding({ scope: query.scope, resourceId: item.id, targetId: target.id }))
+                  .map((target) => target.id),
+              },
+            };
+          const target = item.targets[0];
+          if (!target || target.kind === 'link' || target.kind === 'roblox') return { item };
+          const link = binding({ scope: query.scope, resourceId: item.id, targetId: target.id });
+          return {
+            item,
+            preview: link
+              ? { status: 'linked' as const, bindingId: link.id, location: link.location }
+              : { status: 'unbound' as const },
+          };
+        }),
+      };
+    },
     async get(scope, resourceId) {
       local(scope);
       return records.get(resourceId) ?? null;
@@ -107,6 +137,10 @@ export function resourceFixture(populated = false): ResourceBridge {
       return null;
     },
   };
+  return bridgeFor(commands);
+}
+
+export function bridgeFor(commands: Partial<LibraryDesktopApi>): ResourceBridge {
   return {
     async resourceCall(_, command, args) {
       const action = commands[command];

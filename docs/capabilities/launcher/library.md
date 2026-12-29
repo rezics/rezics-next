@@ -8,7 +8,7 @@ Connected players can also [choose online Library sources](library-sources.md) a
 
 ## Installation and ownership
 
-Use **Library filters → Installed** for all local installations on this device. A standalone game, a
+In All or Games, choose **Game filters → Installed** to see local installations on this device. A standalone game, a
 game with an unknown source, a managed release and a prepared Minecraft instance all qualify. An
 unprepared Minecraft instance needs installation. Archived instances stay out until restored. A local
 record can still need a moved executable or a license before it will launch.
@@ -42,9 +42,14 @@ Each filter can include up to 64 distinct sources.
 
 Choose the **Games** [workspace](workspaces.md) to focus Library on games.
 Use a game's options menu to pin it in the current
-workspace or choose **Workspaces** to change where that installation appears. **Add existing** brings
+workspace or choose **Workspaces** to change where that installation appears. **Add to library → Add existing** brings
 an installed game or tool into this workspace. Adding a tool keeps the game list and its controls.
 The workspace search finds games, tools and saved items. Installation filters apply to installations.
+
+Choose **Play** or **Continue** on a card to start that exact copy with its current setup.
+**Continue** uses the current reading preset. It never changes the journal or picks a save slot.
+**Install** opens Minecraft preparation. **Set up** opens the decision the provider needs.
+Click the cover for detail, including protected play, tracking options and save recovery.
 
 Each workspace remembers its search, selected game collection, shelf order and shelf grouping while Library is open.
 The sidebar can group by collection or game type, or show a single alphabetical list. Sidebar grouping, grid or list
@@ -74,8 +79,9 @@ Restoring from the device-wide archive opens the game in the current workspace i
 or in the full library otherwise. Collection membership survives restoration. If a game stops matching
 the current search or collection while open, going back clears that selection to reveal the game.
 **Collections** shows square covers. Create a collection there, from a game's menu or by saving a
-search. Use the list options above the search field for grouping and game types. Use **Library filters**
-for installation status and source, history, reading status, Minecraft loader, favorites, Subject links and release source.
+search. In Games, the list options above search control grouping and game types. In mixed workspaces,
+find these under **Game filters** along with installation status and source, history, reading status,
+Minecraft loader, favorites, Subject links and release source.
 Select several values within a group to include any of them. Search matches normalized names, types,
 versions and loaders. Press Ctrl+F to focus it. Right-click a game or use its options menu to manage
 membership and cover art. Choose [Add to Steam](steam-shortcuts.md) for a non-Steam shortcut to

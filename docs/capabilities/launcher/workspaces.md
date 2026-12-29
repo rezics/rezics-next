@@ -5,6 +5,17 @@ Choose **Offline mode** to start with local folders, tools and games. Use the wo
 the mark to narrow the same shelf to **Games** or **Work**. **All** keeps every active installation,
 tool shortcut and accessible saved item available even after you customize the presets.
 
+## Find an item
+
+Use **Filter items** in the sidebar to choose a source, a type or the status on this device.
+For example, **Personal** and **Needs a link** show items that still need a local copy.
+**Clear filters** restores the workspace. A source can have another page even when nothing
+on its current page matches. Use that source’s page controls to continue.
+
+The grid and list order the current pages together with local games and tools. Use **Show more**
+for additional installations. A source keeps its place when you inspect one of its items.
+The heading omits the total while any source has more pages or is unavailable.
+
 ## Keep a project nearby
 
 In **Library**, select a project and choose **Workspaces** in its menu. Select **Work**, pin the
@@ -13,7 +24,8 @@ current name. Choosing your checkout is a separate step on each device. Adding a
 leaves its definition, team access and other members' folders alone.
 
 The sidebar lists individual memberships, pins first, with six resources per page. All shows pinned
-resources there. Choose **All** in **Library** to browse the authorized sources.
+resources there. **Find by → Folder** also checks the team projects you pinned or added
+to the workspace. In other teams, only those specific projects can appear.
 The device remembers local shortcuts. Personal and team shortcuts appear only for the connected account
 that added them. The sidebar reads each visible name again. If a resource is unavailable, reopen it to
 check access or remove the shortcut through **Workspaces**.
@@ -24,8 +36,8 @@ resource. Changing accounts or switching offline clears the selection.
 
 ## Organize an application
 
-To put a recording tool beside your games, choose **Work → Add → Add tool**, review its executable and
-save. Switch to **Games → Add existing**, select the tool and confirm. Select several applications
+To put a recording tool beside your games, choose **Work → Add to library → Add tool**, review its executable and
+save. Switch to **Games → Add to library → Add existing**, select the tool and confirm. Select several applications
 across searches in one visit. Compare paths for tools and installation details for games with the same
 name. You can also choose **Workspaces** from an item's menu and change several memberships at once.
 

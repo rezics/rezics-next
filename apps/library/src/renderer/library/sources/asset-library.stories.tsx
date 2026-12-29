@@ -1,14 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { AssetEntry } from '../../../shared/library-cloud';
-import { LauncherApp } from '../../main';
+import { LibraryApp } from '../../main';
 import { withDesktop } from '../../stories/desktop';
 
 const meta = {
   title: 'Library/Creative assets',
-  component: LauncherApp,
+  component: LibraryApp,
   args: { development: false },
   tags: ['api-owner'],
-} satisfies Meta<typeof LauncherApp>;
+} satisfies Meta<typeof LibraryApp>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

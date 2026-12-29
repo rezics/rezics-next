@@ -16,11 +16,12 @@ import {
   DropdownMenuTrigger,
 } from '@rezics/ui/shadcn/dropdown-menu';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ListToolbar } from '@rezics/ui/toolbar';
-import { ChevronDown, FileSearch, FolderSearch, Link2, Plus, X } from 'lucide-react';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { ToolbarButton } from '@rezics/ui/toolbar';
+import { FileSearch, FolderSearch, Link2, X } from 'lucide-react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Failure, useAction } from '../actions';
-import { BrowseSource } from './browse';
+import type { Workspace } from '../workspace-model';
+import { useResourceRows, type ResourceRow } from './browse';
 import { ResourceDetail } from './detail';
 import { ResourceEditor, type EditRequest } from './editor';
 import { locationText } from './link';
@@ -28,25 +29,67 @@ import {
   ChosenTeam,
   type TeamChoice,
   ResourceDialog,
-  SearchField,
+  Source,
   TeamField,
   resourceNames,
   scopeName,
+  teamName,
   typeOptions,
-  useCurrentVisit,
-  useSearch,
-  type ResourceLibraryProps,
+  useSearchTerm,
+  type ResourceContext,
 } from './shared';
 import './resources.css';
 
-export type { ResourceLibraryProps };
+export type { ResourceRow };
 
-export function ResourceLibrary(props: ResourceLibraryProps) {
-  return <LibraryVisit key={props.accountId ?? 'offline'} {...props} />;
-}
+export type ResourceShelf = {
+  rows: ResourceRow[];
+  pages: ReactNode;
+  controls: ReactNode;
+  filters: string[];
+  findBy: ReactNode;
+  create: () => void;
+  offer: ReactNode;
+  open: (ref: LibraryRef, trigger?: HTMLElement) => void;
+  openShortcut: (ref: LibraryRef, trigger: HTMLElement) => void;
+  detail: ReactNode;
+  identifying: boolean;
+  showGames: boolean;
+  showTools: boolean;
+  incomplete: boolean;
+  loading: boolean;
+  reset: () => void;
+};
 
-function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderActions }: ResourceLibraryProps) {
-  const { text, setText, query } = useSearch();
+type Props = ResourceContext & {
+  version: number;
+  active: boolean;
+  query: string;
+  workspace: Workspace;
+  onSaved: (ref: LibraryRef) => void;
+};
+
+export function useResourceVisit({
+  api,
+  accountId,
+  selected,
+  onSelect,
+  onInspect,
+  renderActions,
+  active,
+  version,
+  query: text,
+  workspace,
+  onSaved,
+}: Props) {
+  const query = useSearchTerm(text);
+  // A target ID can recur in a personal copy of a local project.
+  const owner = selected && selected.scope + '/' + selected.resourceId;
+  const [copyChoice, setCopyChoice] = useState<{ owner: typeof owner; copies: Record<string, string | undefined> }>();
+  const copies = copyChoice && copyChoice.owner === owner ? copyChoice.copies : {};
+  function chooseCopy(targetId: string, binding?: string) {
+    setCopyChoice({ owner, copies: { ...copies, [targetId]: binding } });
+  }
   const [kind, setKind] = useState<LibraryResourceKind | ''>('');
   const [team, setTeam] = useState<TeamChoice>({
     id: selected?.scope.startsWith('organization:') ? selected.scope.slice(13) : '',
@@ -56,31 +99,40 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
   const [editor, setEditor] = useState<EditRequest>();
   const [offer, setOffer] = useState<BindingLocation>();
   const [identify, setIdentify] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [revisions, setRevisions] = useState<Record<string, number>>({});
+  const [retries, retry] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [blocked, setBlocked] = useState<LibraryScope>();
   const [message, setMessage] = useState('');
   const [trail, setTrail] = useState<LibraryRef[]>([]);
   const picker = useAction();
-  const visit = useCurrentVisit();
+  // Discard private state before rendering the new session. Remounting the entire desktop
+  // would also discard an unrelated, unsaved reading journal during a network change.
+  const [context, setContext] = useState({ api, workspace: workspace.id });
+  if (context.api !== api || context.workspace !== workspace.id) {
+    setContext({ api, workspace: workspace.id });
+    setKind('');
+    setTeam({ id: '' });
+    setFilter(accountId ? 'all' : 'local');
+    setModal(undefined);
+    setEditor(undefined);
+    setOffer(undefined);
+    setIdentify(false);
+    setCopyChoice(undefined);
+    setBlocked(undefined);
+    setMessage('');
+    setTrail([]);
+  }
+  const ticket = useRef(0);
   const view = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement>(null);
   const selectionKey =
     selected && [selected.scope, selected.resourceId, selected.targetId, selected.revision].join('/');
-  const previous = useRef(selectionKey);
+
   const online = !!accountId;
-  const teamScope = 'organization:' + team.id;
+  const teamId = 'organization:' + team.id;
+  const teamScope = isLibraryScope(teamId) ? teamId : undefined;
   const readOnly = filter === teamScope && team.owner === false;
-  const sources: LibraryScope[] = !online
-    ? ['local']
-    : filter === 'all'
-      ? ['local', 'personal', ...(isLibraryScope(teamScope) ? [teamScope] : [])]
-      : [filter];
   const current = selected?.scope;
-  const invalidate = useCallback((scope: LibraryScope) => {
-    setRevisions((values) => ({ ...values, [scope]: (values[scope] ?? 0) + 1 }));
-  }, []);
   const sourceFailed = useCallback(
     (scope: LibraryScope) => {
       // A failing page may be the first notice of withdrawn team access.
@@ -88,6 +140,7 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
         scope === 'organization:' + value.id && value.owner !== undefined ? { id: value.id } : value,
       );
       if (scope === current) setRefresh((value) => value + 1);
+      setEditor((value) => (value?.scope === scope ? undefined : value));
     },
     [current],
   );
@@ -97,6 +150,7 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
       if (unavailable) {
         setMessage('');
         setEditor(undefined);
+        setCopyChoice(undefined);
         setTeam((value) => (current === 'organization:' + value.id ? { id: value.id } : value));
       }
     },
@@ -104,25 +158,61 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
   );
 
   useLayoutEffect(() => {
+    opener.current = null;
+  }, [api, workspace.id]);
+  const previous = useRef({ active, key: selectionKey, text });
+  useLayoutEffect(() => {
     const was = previous.current;
-    previous.current = selectionKey;
-    if (was === selectionKey) return;
-    setFiltersOpen(false);
-    if (selectionKey) {
-      const detail = view.current?.querySelector<HTMLElement>('.resource-detail');
-      detail?.focus({ preventScroll: true });
-      detail?.scrollIntoView({ block: 'nearest' });
-    } else if (was && opener.current?.isConnected && document.activeElement?.id !== 'resource-search') {
-      opener.current.focus();
+    previous.current = { active, key: selectionKey, text };
+    if (!active) {
+      setModal(undefined);
+      setEditor(undefined);
+      return;
     }
-  }, [selectionKey]);
+    if (text !== was.text && was.key === selectionKey) {
+      if (selected) select(null);
+      setIdentify(false);
+      return;
+    }
+    if (was.active && was.key === selectionKey) return;
+    if (selectionKey) {
+      const article = view.current?.querySelector<HTMLElement>('.resource-detail');
+      article?.focus({ preventScroll: true });
+      article?.scrollIntoView({ block: 'nearest' });
+    } else if (was.key && document.activeElement?.id !== 'library-search') {
+      const button = opener.current;
+      const target = button?.isConnected ? button : button?.id && document.getElementById(button.id);
+      if (target) target.focus();
+      if (!target || document.activeElement !== target) document.getElementById('library-search')?.focus();
+      opener.current = null;
+    }
+  }, [active, selectionKey, text]);
+  useLayoutEffect(
+    () => () => {
+      ticket.current++;
+    },
+    [active, api, workspace.id],
+  );
 
-  function select(ref: LibraryRef | null, source?: HTMLButtonElement) {
-    setMessage('');
+  function unblock() {
+    if (blocked) retry((value) => value + 1);
     setBlocked(undefined);
+  }
+  function select(ref: LibraryRef | null, source?: HTMLElement) {
+    setMessage('');
+    unblock();
     setTrail([]);
-    if (source) opener.current = source;
+    setCopyChoice(undefined);
+    if (source || (ref && !selected)) opener.current = source ?? null;
     onSelect(ref);
+  }
+  function reset() {
+    ticket.current++;
+    setFilter(online ? 'all' : 'local');
+    setKind('');
+    setIdentify(false);
+    setOffer(undefined);
+    select(null);
   }
   function filterBy(value: string) {
     if (value === 'team') {
@@ -135,117 +225,137 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
     }
   }
   function startLocation(kind: 'folder' | 'file') {
+    const attempt = ++ticket.current;
     void picker.run(async () => {
       const location = await api.pick(kind);
-      if (location && visit.current) {
+      if (location && attempt === ticket.current) {
         setOffer(location);
         setIdentify(true);
         select(null);
       }
     });
   }
-  function create(scope: LibraryScope) {
-    setEditor({ mode: 'create', scope, ...(offer && 'path' in offer && { locationKind: offer.kind }) });
+  function create() {
+    const scope = filter === 'all' || readOnly ? 'local' : filter;
+    setEditor({
+      mode: 'create',
+      scope,
+      kind: (!identify && kind) || (workspace.rule === 'games' ? 'game' : 'project'),
+      ...(offer && 'path' in offer && { locationKind: offer.kind }),
+    });
   }
   function saved(destination: LibraryRef | null, choice?: TeamChoice) {
     if (!editor) return;
     const scope = destination?.scope ?? editor.scope;
     setEditor(undefined);
-    invalidate(scope);
     setRefresh((value) => value + 1);
     if (scope.startsWith('organization:'))
       setTeam((value) => choice ?? (scope === teamScope ? value : { id: scope.slice(13) }));
-    if (!sources.includes(scope)) setFilter(scope);
+    if (filter !== 'all' && scope !== filter) setFilter(scope);
+    if (destination && (editor.mode === 'create' || editor.mode === 'copy')) onSaved(destination);
     select(destination);
     setMessage(destination ? 'Resource saved.' : 'Resource deleted. Files are unchanged.');
   }
-  function openLink(ref: LibraryRef) {
+  function openLink(ref: LibraryRef, source?: HTMLElement) {
     setModal(undefined);
     setOffer(undefined);
     setIdentify(false);
-    if (ref.scope.startsWith('organization:'))
-      setTeam((value) => (ref.scope === teamScope ? value : { id: ref.scope.slice(13) }));
-    setFilter(ref.scope);
-    select(ref);
+    select(ref, source);
   }
-  return (
-    <ChosenTeam value={team}>
-      <div className="resource-library" ref={view}>
-        <ListToolbar
-          label="Library"
-          className="resource-toolbar"
-          scope={<h1>Library</h1>}
-          actions={
-            <>
-              <DropdownMenu>
-                <DropdownMenuTrigger render={<Button size="sm" variant="ghost" disabled={picker.pending} />}>
-                  <FolderSearch /> Find by <ChevronDown />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-auto">
-                  <DropdownMenuItem onClick={() => startLocation('folder')}>
-                    <FolderSearch />
-                    Folder
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => startLocation('file')}>
-                    <FileSearch />
-                    File
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={() => setModal('link')}>
-                    <Link2 />
-                    Library link
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-              <Button onClick={() => create(filter === 'all' || readOnly ? 'local' : filter)}>
-                <Plus />
-                {readOnly ? 'New on device' : 'New resource'}
-              </Button>
-            </>
-          }
+
+  const searching = identify && !!offer;
+  const local = !searching && (filter === 'all' || filter === 'local');
+  const results = useResourceRows({
+    api,
+    accountId: accountId ?? null,
+    workspace,
+    active,
+    filter,
+    team: teamScope,
+    query: searching ? '' : query,
+    kind: searching ? '' : kind,
+    identify: searching ? offer : undefined,
+    version: version + retries,
+    blocked,
+    unavailable: sourceFailed,
+  });
+  const changing = !searching && text.trim() !== query;
+  const shelf: ResourceShelf = {
+    ...results,
+    rows: changing ? [] : results.rows,
+    incomplete: changing || results.incomplete,
+    loading: changing || results.loading,
+    identifying: searching,
+    filters: [
+      ...(filter !== 'all' && online ? [filter === teamScope ? teamName(team) : scopeName(filter)] : []),
+      ...(kind && !searching ? [resourceNames[kind]] : []),
+    ],
+    showGames: local && (!kind || kind === 'game'),
+    showTools: local && (!kind || kind === 'software'),
+    create,
+    reset,
+    open: select,
+    openShortcut: openLink,
+    findBy: (
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          disabled={picker.pending}
+          render={<ToolbarButton icon={<FolderSearch />} label="Find by" disclosure compact />}
         />
-        {/* Keep the search visible after blur so a pointer press below it finishes on the same target. */}
-        <div className="resource-filters" data-open={filtersOpen} onFocus={() => setFiltersOpen(true)}>
-          {!identify && (
-            <SearchField
-              id="resource-search"
-              label="Search resources"
-              value={text}
-              onChange={(value) => {
-                setText(value);
-                select(null);
-              }}
-            />
-          )}
-          <ChoiceField
+        <DropdownMenuContent align="end" className="w-auto">
+          <DropdownMenuItem onClick={() => startLocation('folder')}>
+            <FolderSearch />
+            Folder
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => startLocation('file')}>
+            <FileSearch />
+            File
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setModal('link')}>
+            <Link2 />
+            Library link
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    ),
+    controls: (
+      <div className="resource-filters">
+        <ChoiceField
+          className="resource-filter"
+          aria-label="Library source"
+          value={filter.startsWith('organization:') ? 'team' : filter}
+          onValueChange={filterBy}
+          items={[
+            ...(online ? [{ value: 'all', label: 'All libraries' }] : []),
+            { value: 'local', label: 'This device' },
+            { value: 'personal', label: 'Personal', disabled: !online },
+            { value: 'team', label: 'Team', disabled: !online },
+          ]}
+        />
+        {!identify && (
+          <ChoiceField<LibraryResourceKind | ''>
             className="resource-filter"
-            aria-label="Library source"
-            value={filter.startsWith('organization:') ? 'team' : filter}
-            onValueChange={filterBy}
-            items={[
-              ...(online ? [{ value: 'all', label: 'All libraries' }] : []),
-              { value: 'local', label: 'This device' },
-              { value: 'personal', label: 'Personal', disabled: !online },
-              { value: 'team', label: 'Team', disabled: !online },
-            ]}
+            aria-label="Resource type"
+            value={kind}
+            items={[{ value: '', label: 'All types' }, ...typeOptions(resourceNames)]}
+            onValueChange={(value: LibraryResourceKind | '') => {
+              setKind(value);
+              select(null);
+            }}
           />
-          {!identify && (
-            <ChoiceField<LibraryResourceKind | ''>
-              className="resource-filter"
-              aria-label="Resource type"
-              value={kind}
-              items={[{ value: '', label: 'All types' }, ...typeOptions(resourceNames)]}
-              onValueChange={(value: LibraryResourceKind | '') => {
-                setKind(value);
-                select(null);
-              }}
-            />
-          )}
-          {filter.startsWith('organization:') && (
+        )}
+        {filter === teamScope && (
+          <>
+            <Source scope={filter} />
             <Button variant="ghost" size="sm" onClick={() => setModal('team')}>
               Change team
             </Button>
-          )}
-        </div>
+          </>
+        )}
+      </div>
+    ),
+    offer: !!(message || offer || picker.error) && (
+      <>
         <Failure error={picker.error} />
         {message && (
           <p role="status" className="muted">
@@ -281,71 +391,62 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
             </Button>
           </div>
         )}
-        <div className="resource-columns" data-selected={!!selected} data-blocked={!!blocked && sources.length === 1}>
-          <div className="resource-results">
-            {sources
-              .filter((scope) => scope !== blocked)
-              .map((scope) => (
-                <BrowseSource
-                  key={scope + '-' + (revisions[scope] ?? 0)}
-                  api={api}
-                  scope={scope}
-                  query={identify ? '' : query}
-                  kind={identify ? '' : kind}
-                  identify={identify ? offer : undefined}
-                  selected={selected}
-                  create={() => create(scope)}
-                  unavailable={sourceFailed}
-                  multiple={sources.length > 1 && (scope !== teamScope || team.owner !== false)}
-                  clear={() => {
-                    setText('');
-                    setKind('');
-                    select(null);
-                  }}
-                  select={select}
-                />
-              ))}
+      </>
+    ),
+    detail: active && selected && (
+      <div className="resource-visit" ref={view}>
+        {selected.scope === 'local' || online ? (
+          <ResourceDetail
+            key={selected.scope + selected.resourceId}
+            selected={selected}
+            api={api}
+            onSelect={onSelect}
+            copies={copies}
+            chooseCopy={chooseCopy}
+            renderActions={renderActions}
+            offer={offer}
+            onInspect={onInspect}
+            edit={setEditor}
+            revision={refresh}
+            accessChanged={accessChanged}
+            linked={() => {
+              setMessage('');
+              setOffer(undefined);
+              setIdentify(false);
+            }}
+            openRelated={(ref) => {
+              setCopyChoice(undefined);
+              setTrail((prior) => [...prior, selected].slice(-24));
+              onSelect(ref);
+            }}
+            back={() => {
+              const origin = trail.at(-1);
+              if (!origin || origin.scope !== selected.scope) return select(null);
+              unblock();
+              setCopyChoice(undefined);
+              setTrail((prior) => prior.slice(0, -1));
+              onSelect(origin);
+            }}
+          />
+        ) : (
+          <div className="resource-detail stack" tabIndex={-1}>
+            <p role="alert">Sign in to view this library.</p>
+            <Button variant="outline" onClick={() => select(null)}>
+              Back to this device
+            </Button>
           </div>
-          {selected &&
-            (selected.scope === 'local' || online ? (
-              <ResourceDetail
-                key={selected.scope + selected.resourceId}
-                selected={selected}
-                api={api}
-                onSelect={onSelect}
-                renderActions={renderActions}
-                offer={offer}
-                onInspect={onInspect}
-                edit={setEditor}
-                revision={refresh}
-                accessChanged={accessChanged}
-                linked={() => {
-                  setMessage('');
-                  if (identify) invalidate(selected.scope);
-                  setOffer(undefined);
-                  setIdentify(false);
-                }}
-                openRelated={(ref) => {
-                  setTrail((prior) => [...prior, selected].slice(-24));
-                  onSelect(ref);
-                }}
-                back={() => {
-                  const origin = trail.at(-1);
-                  if (!origin || origin.scope !== selected.scope) return select(null);
-                  setBlocked(undefined);
-                  setTrail((prior) => prior.slice(0, -1));
-                  onSelect(origin);
-                }}
-              />
-            ) : (
-              <div className="resource-detail stack" tabIndex={-1}>
-                <p role="alert">Sign in to view this library.</p>
-                <Button variant="outline" onClick={() => select(null)}>
-                  Back to this device
-                </Button>
-              </div>
-            ))}
-        </div>
+        )}
+      </div>
+    ),
+  };
+  const inTeam = (content: ReactNode) => content && <ChosenTeam value={team}>{content}</ChosenTeam>;
+  return {
+    ...shelf,
+    pages: inTeam(shelf.pages),
+    controls: inTeam(shelf.controls),
+    detail: inTeam(shelf.detail),
+    dialogs: active && (
+      <ChosenTeam value={team}>
         {editor && (
           <ResourceEditor
             api={api}
@@ -371,9 +472,9 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
           />
         )}
         {modal === 'link' && <LinkDialog connected={online} open={openLink} close={() => setModal(undefined)} />}
-      </div>
-    </ChosenTeam>
-  );
+      </ChosenTeam>
+    ),
+  };
 }
 
 function TeamDialog({

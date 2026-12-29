@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { LauncherApp } from '../../renderer/main';
+import { LibraryApp } from '../../renderer/main';
 import { withDesktop } from '../../renderer/stories/desktop';
 
 const meta = {
   title: 'Library/Mod profiles',
-  component: LauncherApp,
+  component: LibraryApp,
   args: { development: false },
   parameters: {
     docs: {
@@ -14,7 +14,7 @@ const meta = {
       },
     },
   },
-} satisfies Meta<typeof LauncherApp>;
+} satisfies Meta<typeof LibraryApp>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

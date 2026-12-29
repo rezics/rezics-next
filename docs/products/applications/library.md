@@ -46,13 +46,15 @@ A project can use several repositories and two projects can use the same one.
 
 On a new computer, associate the checkout once. A partial checkout might have only Web.
 You can also choose just a component folder, including one without Git. That choice gives
-no access to its parent. Keep local folders on the device. Sharing the project leaves each
+no access to its parent. On the shelf, a project with a direct Web link shows **Web linked**.
+Open the project to see **Linked here** beside each directly associated component.
+Choose a target to check the current location, including inherited checkouts. Keep local folders on the device. Sharing the project leaves each
 member in charge of their own folders, tools and worktree selection.
 
 ## Share a destination
 
-1. On the Web, open **My Library → Resources**. On the desktop, choose the personal or
-   team source in **Library**. Team members can read a project and choose their own
+1. On the Web, open **My Library → Resources**. On the desktop, use **Library → Filter items**
+   to choose the personal or team source. Team members can read a project and choose their own
    folders. A team owner can change its definition.
 2. To share a personal project with a team, review the project and select the team.
    Choose each repository in the team library or detach the component. The copy has
