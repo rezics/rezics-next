@@ -7,10 +7,11 @@ Consider a Friday group choosing between [DOORS](https://www.roblox.com/games/65
 One Roblox Player handles the first two. The player wants to put DOORS in both Friday and
 Finish later, keep a note for each game and find the agreed game again next week.
 
-For the [Windows x64 Launcher in development](../../products/applications/launcher.md), the most
-promising experiment is to keep public game links beside installed games in a personal
-[workspace](../../launcher/workspaces.md). Hand off to Roblox for play. Test whether the group
-returns for its own choices and notes when a browser bookmark would also get it to the game.
+[Workspaces](../../launcher/workspaces.md) and collections already organize games across providers.
+Once the group agrees on a game, it still needs a destination. The [server browser](../../launcher/game-servers.md)
+lets players compare published addresses for games such as Minecraft Java. A REZICS server
+Subject can outlive a change of address. A saved local copy preserves the endpoint a player reviewed.
+Roblox manages access to its own sessions. This browser has no Roblox session feed or join adapter.
 
 ## What players can already do
 
@@ -48,6 +49,7 @@ The licence links identify each tagged repository's primary licence. This compar
 | Task | Contract | Implementation | Exposed today | Evidence and gap |
 | --- | --- | --- | --- | --- |
 | Open a publisher's game | [External play](../../../apps/web/src/features/catalogue/game-reader/README.md#playing-and-getting-a-game) | [Link selection](../../../apps/web/src/features/catalogue/game-reader/external.ts) | [Web game reader](../../../apps/web/src/features/catalogue/game-reader/reading/external.tsx) shows eligible destinations and their hosts. | [Selection cases](../../../apps/web/tests/game-reader.test.ts) cover disclosure. Opening the link establishes no play session. |
+| Choose a server | [Server records](../../catalogue/games.md#index-a-multiplayer-server) | [Public search](../../../packages/launcher-core/src/plugins/server-catalogue.ts) and [extension lists](../../launcher/extension-sdk.md#contribute-a-server-list) | [Servers](../../../apps/launcher/src/plugins/game-servers/index.tsx) supports address review, local saves and Minecraft Java Quick Play. | [Acceptance cases](../../areas/launcher.capabilities.md#desktop-jobs) distinguish a game launch from a confirmed join. |
 | Pin games and tools | [Workspaces](../../launcher/workspaces.md) | [Game and tool references](../../../packages/launcher-contract/src/library.ts) | [Desktop workspace](../../../apps/launcher/src/renderer/workspaces.tsx) and [palette](../../launcher/command-palette.md) | [Restart cases](../../../apps/launcher/src/renderer/workspace-model.test.ts) cover both kinds. The [reader](../../../apps/launcher/src/renderer/workspace-model.ts) drops other keys on reload. |
 | Open an installed tool | [Installed tools](../../launcher/creative-tools.md) | [Reviewed executable](../../../packages/launcher-core/src/creative-tools.ts) | Add tool saves a shortcut. Open starts it without project arguments. | [File replacement fixture](../../../packages/launcher-core/test/creative-tools.test.ts) uses Linux executables. Studio on Windows remains unverified. |
 | Review time | [Activity](../../launcher/activity.md) | [Completed sessions](../../../packages/launcher-core/src/plugins/game-footprints.ts) | Optional local capture for linked games, separate private upload. | [Host evidence](../../launcher/host-evidence.md) covers export. One running Player can span both games. |
@@ -57,7 +59,7 @@ can already show a REZICS Collection and open linked installations. A player who
 game link has no installation to select. The [extension contract](../../launcher/plugin-architecture.md)
 leaves new launch actions with the host. A layout change alone would lose the link on restart.
 
-## What to try first
+## Further experiments for Roblox
 
 1. **Return to the agreed game.** Save a player-supplied public Roblox game page locally with a
    name, optional note and stable shortcut ID. Search and pin it in multiple workspaces. Show

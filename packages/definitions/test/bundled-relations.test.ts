@@ -62,6 +62,7 @@ test('bundled item properties declare relation metadata except qualifier-only an
     'wdt:P155': ['wdt:P156', 'order', 'date'],
     'wdt:P144': ['wdt:P4969', 'derivation', 'name'],
     'schema:exampleOfWork': ['schema:workExample', 'derivation', 'date'],
+    'schema:game': ['schema:gameServer', 'association', 'name'],
     'rezics:spinOffOf': ['wdt:P2512', 'derivation', 'name'],
     'wdt:P8646': ['rezics:expansion', 'derivation', 'name'],
     'wdt:P361': ['wdt:P527', 'membership', 'name'],

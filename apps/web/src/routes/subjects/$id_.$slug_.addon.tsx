@@ -5,7 +5,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { addonPublicIntentFits, parseAddonPublicVisit } from '../../features/catalogue/addon-public-visit';
 import { AddonProfileSession } from '../../features/catalogue/addon-profile-session';
-import { classificationHandoffSearch } from '../../features/catalogue/classification-create-return';
+import { classificationHandoffSearch } from '../../features/catalogue/classification-handoff-search';
 import { getLocale } from '../../paraglide/runtime';
 import { m } from '../../paraglide/messages.js';
 import { canonicalRedirect, subjectHref } from '../../subject/subject-href';

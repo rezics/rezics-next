@@ -1,8 +1,13 @@
 types:
+  schema:GameServer: "ゲームサーバー"
   schema:VideoGame: コンピュータゲーム
   wd:Q20631656: 'リリース'
   wd:Q209163: '追加コンテンツ'
 properties:
+  schema:game: "対象ゲーム"
+  rezics:serverAddress: "サーバーアドレス"
+  rezics:serverRegion: "サーバーの地域"
+  rezics:serverVersion: "ゲームのバージョン"
   rezics:gamePlayUrl: 'ブラウザーで遊べるURL'
   schema:downloadUrl: 'ダウンロードURL'
   rezics:gameStoreUrl: 'ストアURL'
@@ -26,6 +31,7 @@ properties:
   schema:minValue: 最小値
   wdt:P8646: 以下の拡張パック
 inverseProperties:
+  schema:game: "このゲームのサーバー"
   schema:gamePlatform: 'このプラットフォームのゲーム'
   wdt:P31: 'この種類のリリース'
   wdt:P437: 'この媒体のリリース'
@@ -34,6 +40,7 @@ inverseProperties:
   wdt:P408: 'このエンジンを使うゲーム'
   wdt:P8646: '拡張作品'
 typeDescriptions:
+  schema:GameServer: "アドレスやゲームのバージョンが変わっても同じサーバーとして扱う、マルチプレイ用のサーバー。"
   schema:VideoGame: '対応機種の集約情報を持つゲーム作品。特定のソフトウェアリリースや個人の所蔵物とは区別します。'
   wd:Q20631656: '一つ以上の作品を収録する、独立して識別されたソフトウェアリリース。機種や言語の一覧だけで別のリリースを作りません。'
   wd:Q209163: '拡張パックやDLCを含む、独立して参照できるゲームの追加作品。作品としての同一性がないパッチや配布ファイル、同梱素材は含めません。'
@@ -105,6 +112,10 @@ libraryProfiles:
       digital:
         owned: '所持'
 propertyDescriptions:
+  schema:game: "このサーバーでプレイするゲーム。"
+  rezics:serverAddress: "公開ホスト名またはアドレス。ポート番号は任意です。IPv6 は角括弧で囲みます。プライベートアドレス、招待リンク、認証情報は入力しないでください。"
+  rezics:serverRegion: "運営者が公表しているサーバーの地域。"
+  rezics:serverVersion: "運営者が公表しているゲームのバージョンまたは対応範囲。"
   rezics:gamePlayUrl: 'このゲームをブラウザーで遊べるHTTPSページ。'
   schema:downloadUrl: 'このゲームまたはこの版を入手できるHTTPSリンク。'
   rezics:gameStoreUrl: 'このゲームまたはこの版のストアのHTTPSページ。'

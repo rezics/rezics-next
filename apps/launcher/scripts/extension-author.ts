@@ -5,6 +5,8 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import wardrobe from '../../../examples/launcher/agent-sdk/diorama/manifest.json';
 import wardrobeFixture from '../../../examples/launcher/agent-sdk/diorama/fixture.json';
+import sunday from '../../../examples/launcher/extensions/sunday/manifest.json';
+import sundayFixture from '../../../examples/launcher/extensions/sunday/fixture.json';
 // Bun imports the portable TypeScript source as text for the compiled host.
 import sdk from '../../../examples/launcher/agent-sdk/sdk.ts' with { type: 'text' };
 import type { Fixture } from '../../../examples/launcher/agent-sdk/sdk';
@@ -66,6 +68,8 @@ function starter(id: string, template: unknown): { contributes: ExtensionManifes
       };
     case 'resource':
       return { contributes: validateExtensionManifest(wardrobe).contributes, fixture: parseFixture(wardrobeFixture) };
+    case 'servers':
+      return { contributes: validateExtensionManifest(sunday).contributes, fixture: parseFixture(sundayFixture) };
     case 'loader':
       return {
         contributes: {
@@ -100,7 +104,7 @@ function starter(id: string, template: unknown): { contributes: ExtensionManifes
         },
       };
     default:
-      throw new Error('Choose a command, library, game, resource or loader template.');
+      throw new Error('Choose a command, library, game, servers, resource or loader template.');
   }
 }
 

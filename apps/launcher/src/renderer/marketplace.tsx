@@ -3,7 +3,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Check, Copy, Gamepad2, Layers, Library, PanelsTopLeft, Search, Terminal } from 'lucide-react';
+import { Check, Copy, Gamepad2, Layers, Library, PanelsTopLeft, Search, Server, Terminal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   marketplaceExamples,
@@ -173,14 +173,22 @@ function GitHubSearch({
   );
 }
 
+function exampleIcon(contributes: ExtensionManifest['contributes']) {
+  if (contributes.libraries) return Library;
+  if (contributes.games) return Gamepad2;
+  if (contributes.servers) return Server;
+  if (contributes.loaders) return Layers;
+  if (contributes.commands) return Terminal;
+  return PanelsTopLeft;
+}
+
 function Example({
   manifest,
   state,
   locked,
   previewExample,
 }: Pick<Props, 'state' | 'locked' | 'previewExample'> & { manifest: ExtensionManifest }) {
-  const { games, libraries, loaders, commands } = manifest.contributes;
-  const Icon = libraries ? Library : games ? Gamepad2 : loaders ? Layers : commands ? Terminal : PanelsTopLeft;
+  const Icon = exampleIcon(manifest.contributes);
   const { kinds, targets } = describeExtension(manifest);
   return (
     <li className="market-example">

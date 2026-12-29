@@ -113,6 +113,7 @@ const permission = t.Object(
   {
     kind: t.Enum([
       'libraries',
+      'servers',
       'settings',
       'games',
       'collection',
@@ -124,6 +125,7 @@ const permission = t.Object(
     ] as const),
     id: t.String(),
     title: t.String(),
+    address: t.Optional(t.String()),
     executable: t.Optional(t.String()),
     evidence: t.Optional(t.Array(t.String())),
     saveDirectories: t.Optional(t.Array(t.String())),

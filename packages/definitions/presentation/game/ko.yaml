@@ -1,8 +1,13 @@
 types:
+  schema:GameServer: "게임 서버"
   schema:VideoGame: 비디오 게임
   wd:Q20631656: '릴리스'
   wd:Q209163: '추가 콘텐츠'
 properties:
+  schema:game: "지원 게임"
+  rezics:serverAddress: "서버 주소"
+  rezics:serverRegion: "서버 지역"
+  rezics:serverVersion: "게임 버전"
   rezics:gamePlayUrl: '브라우저 플레이 URL'
   schema:downloadUrl: '다운로드 URL'
   rezics:gameStoreUrl: '스토어 URL'
@@ -26,6 +31,7 @@ properties:
   schema:minValue: 최솟값
   wdt:P8646: 다음의 확장팩임
 inverseProperties:
+  schema:game: "이 게임의 서버"
   schema:gamePlatform: '이 플랫폼의 게임'
   wdt:P31: '이 유형의 출시판'
   wdt:P437: '이 매체의 출시판'
@@ -34,6 +40,7 @@ inverseProperties:
   wdt:P408: '이 엔진을 사용하는 게임'
   wdt:P8646: '확장 작품'
 typeDescriptions:
+  schema:GameServer: "주소나 게임 버전이 바뀌어도 같은 서버로 식별할 수 있는 멀티플레이어 게임 서버입니다."
   schema:VideoGame: '여러 플랫폼 정보를 모아 기록하는 게임 작품입니다. 특정 소프트웨어 출시판이나 개인 소장본과 구별합니다.'
   wd:Q20631656: '하나 이상의 작품을 담은 독립적으로 식별되는 소프트웨어 출시판입니다. 플랫폼과 언어 목록만으로 새 출시판을 만들지 않습니다.'
   wd:Q209163: '확장팩과 DLC를 포함해 독립적으로 참조할 수 있는 게임의 추가 작품입니다. 작품 정체성이 없는 패치, 다운로드 파일, 동봉 자산은 해당하지 않습니다.'
@@ -105,6 +112,10 @@ libraryProfiles:
       digital:
         owned: '소장'
 propertyDescriptions:
+  schema:game: "이 서버에서 플레이하는 게임입니다."
+  rezics:serverAddress: "공개 호스트 이름이나 주소에 포트 번호를 추가할 수 있습니다. IPv6 주소는 대괄호로 묶으세요. 사설 주소, 초대 링크, 로그인 정보는 입력하지 마세요."
+  rezics:serverRegion: "운영자가 공개한 서버 지역입니다."
+  rezics:serverVersion: "운영자가 공개한 게임 버전 또는 지원 버전 범위입니다."
   rezics:gamePlayUrl: '브라우저에서 이 게임을 플레이할 수 있는 HTTPS 페이지입니다.'
   schema:downloadUrl: '이 게임 또는 해당 출시 버전을 받을 수 있는 HTTPS 링크입니다.'
   rezics:gameStoreUrl: '이 게임 또는 해당 출시 버전의 HTTPS 스토어 페이지입니다.'

@@ -1,9 +1,64 @@
-# Games, visual novels and add-ons
+# Games, visual novels, add-ons and servers
 
 Distinguish the work from a software release or an add-on. Compare the editions the page actually returned.
 To repair a classification, keep the exact statement and its source through the return.
 
 [Catalogue guide](README.md) · [Software and galleries](media.md) · [Release and file evidence](releases.md) · [Relationship editing](relationships.md)
+
+## Index a multiplayer server
+
+Use [Game server](https://schema.org/GameServer) for a named multiplayer server that players
+can return to. After [activating the definitions](create.md#publish-a-definition), open
+[New Subject](create.md#direct-generic-identity-intake) at `/{locale}/catalogue/new`, choose
+**Game server**, select the data language and search the name. Check the operator, game and
+region before creating another record. Agents use the same Type with [Subject creation](create.md#create-a-catalogue-subject).
+
+For example, give North and South separate Subject IDs even if both run the same game.
+Use **Edit facts** on North when its address or game version changes. Cite the operator's
+public listing for each [server fact](../../packages/definitions/catalogue/game.yaml).
+
+| Field | What to enter |
+| --- | --- |
+| `schema:game` | One existing `schema:VideoGame` Subject. Both servers can link to it. The reverse relation is derived. |
+| `rezics:serverAddress` | One public host or bracketed IPv6 address with an optional port, such as `north.example:25565`. Use `schema:url` for the website. |
+| `rezics:serverRegion` | The published region, such as `EU West`. |
+| `rezics:serverVersion` | The advertised game version or range, such as `1.21.x`. |
+
+Leave unknown facts out. A server without an address can still appear by name or game.
+Keep private addresses, credentials, invitations, transient sessions, player counts and
+latency out of the record. A catalogue entry establishes neither connectivity nor compatibility.
+The [Launcher server browser](../launcher/game-servers.md) handles connection choices separately.
+
+The Game Zone starter includes the `game/servers` saved filter. For a basic
+[Subject search](../search/conditions.md), post the following body to `POST /v1/subjects:search`.
+The Type filter and optional plain search terms use the ordinary Search gate and Subject access.
+
+```json
+{
+  "filter": { "type": { "in": ["schema:GameServer"] } },
+  "properties": ["schema:game", "rezics:serverAddress", "rezics:serverRegion", "rezics:serverVersion"],
+  "limit": 20
+}
+```
+
+To find only servers for one game, replace `filter` with the following condition and substitute
+the game's Subject ID. This requires `search_advanced`. Servers with no game link stay in the
+general listing. Add another `statement` to the same `and` for an exact published region or
+version. String filters accept at most 128 UTF-16 code units per value.
+
+```json
+{
+  "and": [
+    { "type": { "in": ["schema:GameServer"] } },
+    { "statement": { "property": "schema:game", "in": ["018f0000-0000-7000-8000-00a000000001"] } }
+  ]
+}
+```
+
+Read `subjects[].id`, `labels` and the disclosed `facts` on the same page. The game item supplies
+its own ID and labels. Other server facts carry string values. Leave withheld fields empty.
+To reach a 21st server, repeat the same request with `next` as `cursor`. Follow the continuation
+even on a short page and stop at a null `next`.
 
 ## Read a game work and its editions
 

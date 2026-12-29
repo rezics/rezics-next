@@ -7,7 +7,6 @@ import {
   claimClassificationReturn,
   classificationCreatedTypeAdmitted,
   classificationCreateHref,
-  classificationHandoffSearch,
   classificationMissingConceptAdmitted,
   classificationStatementInput,
   classificationTargetUnchosen,
@@ -18,6 +17,7 @@ import {
   restoreClassificationDrafts,
   snapshotClassificationDrafts,
 } from '../src/features/catalogue/classification-create-return';
+import { classificationHandoffSearch } from '../src/features/catalogue/classification-handoff-search';
 import { classificationFactOutcome } from '../src/features/catalogue/character-classification-review';
 import { statementInput } from '../src/features/catalogue/statement-editor';
 import type { FactDraft } from '../src/features/catalogue/subject-facts';

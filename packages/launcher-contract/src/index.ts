@@ -42,6 +42,7 @@ export * from './library-import.ts';
 import type { LocalGameApi } from './local-game.ts';
 
 export * from './game-atlas.ts';
+export * from './game-servers.ts';
 import type { GameAtlasApi } from './game-atlas.ts';
 
 export type DestinationId = 'info' | 'guide' | 'community' | 'atlas';

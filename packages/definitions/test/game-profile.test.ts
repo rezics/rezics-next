@@ -1,5 +1,7 @@
+import { admitFilter, parseFilter } from '@rezics/filter';
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
+import { checkSubjectInput } from '../src/validate.ts';
 import { readInventory } from './support/inventory.ts';
 
 const workFacets = [
@@ -128,6 +130,49 @@ test('a game, its releases by platform and language and its add-ons are catalogu
     expect(properties[credit]?.qualifiers).toEqual(
       expect.arrayContaining(['wdt:P1932', 'schema:position', 'wdt:P3831']),
     );
+});
+
+test('independent servers can share a game and remain discoverable with incomplete connection details', () => {
+  const game = '018f0000-0000-7000-8000-00a000000001';
+  const fact = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
+  const link = { 'schema:game': [fact('schema:game', game)] };
+  const address = (...hosts: string[]) => ({
+    'rezics:serverAddress': hosts.map((host) => fact('rezics:serverAddress', host)),
+  });
+  const server = (name: string, statements: object) =>
+    checkSubjectInput({ type: 'schema:GameServer', labels: { en: name }, statements }, bundledRelease);
+  const north = server('North', {
+    ...link,
+    ...address('north.example:25565'),
+    'rezics:serverRegion': [fact('rezics:serverRegion', 'EU West')],
+    'rezics:serverVersion': [fact('rezics:serverVersion', '1.21.x')],
+  });
+  const south = server('South', { ...link, ...address('[2001:db8::1]') });
+  for (const entry of [north, south, server('West', link)]) {
+    expect(entry.violations).toEqual([]);
+    expect(entry.targets).toEqual([
+      { pointer: '/statements/schema:game/0/value/content', id: game, targets: ['schema:VideoGame'] },
+    ]);
+  }
+  expect(server('East', address('east.example'))).toEqual({ violations: [], targets: [] });
+  expect(server('Shared', address('a.example', 'b.example')).violations).toContainEqual({
+    pointer: '/statements/rezics:serverAddress/1',
+    code: 'out_of_range',
+  });
+  for (const invalid of ['user@north.example', 'https://north.example/invite']) {
+    expect(server('North', address(invalid)).violations).toContainEqual({
+      pointer: '/statements/rezics:serverAddress/0/value/content',
+      code: 'invalid_format',
+    });
+  }
+
+  const conditions = [
+    { statement: { property: 'schema:game', in: [game] } },
+    { statement: { property: 'rezics:serverRegion', in: ['EU West'] } },
+    { statement: { property: 'rezics:serverVersion', in: ['1.21.x'] } },
+  ];
+  const filter = parseFilter({ and: [{ saved: 'game/servers' }, ...conditions] });
+  expect(admitFilter(filter, bundledRelease)).toEqual({ and: [{ type: { in: ['schema:GameServer'] } }, ...conditions] });
 });
 
 test('Bangumi game fields are bundled or omitted with a reason', () => {

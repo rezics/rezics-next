@@ -52,12 +52,12 @@ const fixture = {
         type: 'object',
         required: ['kind', 'id'],
         properties: {
-          kind: { enum: ['games', 'views', 'surfaces', 'libraries', 'commands', 'loaders', 'resources'] },
+          kind: { enum: ['games', 'servers', 'views', 'surfaces', 'libraries', 'commands', 'loaders', 'resources'] },
           id: { type: 'string' },
           argument: { type: 'string' },
           expect: {
             description:
-              'A command output string, ordered loader array of {name, enabled}, or resource scope {modId, folder, format: "zip"}.',
+              'A command output string, normalized server address, ordered loader array of {name, enabled}, or resource scope {modId, folder, format: "zip"}.',
           },
           files: { type: 'array', items: { type: 'string' } },
           state: { type: 'string' },

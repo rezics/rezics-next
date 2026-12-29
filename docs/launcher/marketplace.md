@@ -34,6 +34,9 @@ The desktop bundles the reviewed source examples with the application.
 - Review **Fabric mod guide** for an offline [WebAssembly command](extension-sdk.md#webassembly-providers).
   Expand **Code · WebAssembly** to check the target and command ID before installing.
 - Try **Local shelves** to add layouts to Library without writing scripts.
+- Select **Servers** and search by server name, address, game, region or version. Try
+  [**Sunday servers**](extension-sdk.md#contribute-a-server-list) to review two example addresses
+  and find the list under **Servers** → **Extensions**. These example addresses do not host games.
 - Search for `.pak` to compare two loader implementations. **Starlight** supplies the
   `example.starlight/game` target for **Starlight Loader** and **Starlight folders**.
   **Starlight Loader** also declares a required package version. The fictional game requires a
@@ -184,6 +187,9 @@ returns a report ID. Changing accounts discards an open draft. No report is queu
    confirm the clean current release stays available without a rollback action.
 7. Submit a fixture report with an approved account. Confirm a switched account cannot submit the
    first account's draft.
+8. Offline, select **Servers** and search for `lantern.example Europe`. Review **Sunday servers**
+   and confirm both destinations are visible. Install the list and filter **Servers** → **Extensions**
+   by `example.sunday`. Disable the extension and confirm the source disappears.
 
 For deterministic checks from the repository root, run
 

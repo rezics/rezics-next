@@ -82,7 +82,8 @@ export const workbenchCommands = {
   },
   'extension-context': {
     input: 'json',
-    description: 'Discover games, loaders, views and commands in the library or a selected instance.',
+    description:
+      'Discover server lists in the library, and games, loaders, views and commands for the current context.',
     async run({ workbench }, argument) {
       return { value: await workbench.context(optionalText(record(argument).instanceId, 120)) };
     },

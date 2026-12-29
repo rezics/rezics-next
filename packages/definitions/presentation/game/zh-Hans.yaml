@@ -1,8 +1,13 @@
 types:
+  schema:GameServer: "游戏服务器"
   schema:VideoGame: 电子游戏
   wd:Q20631656: '版本'
   wd:Q209163: '追加内容'
 properties:
+  schema:game: "运行的游戏"
+  rezics:serverAddress: "服务器地址"
+  rezics:serverRegion: "服务器地区"
+  rezics:serverVersion: "游戏版本"
   rezics:gamePlayUrl: '网页游玩网址'
   schema:downloadUrl: '下载网址'
   rezics:gameStoreUrl: '商店网址'
@@ -26,6 +31,7 @@ properties:
   schema:minValue: 最小值
   wdt:P8646: 资料片原作
 inverseProperties:
+  schema:game: "该游戏的服务器"
   schema:gamePlatform: '此平台的游戏'
   wdt:P31: '此类型的发行版本'
   wdt:P437: '此媒介的发行版本'
@@ -34,6 +40,7 @@ inverseProperties:
   wdt:P408: '使用此引擎的游戏'
   wdt:P8646: '扩充作品'
 typeDescriptions:
+  schema:GameServer: "玩家可以反复访问的多人游戏服务器。地址或游戏版本变化后仍沿用同一条目。"
   schema:VideoGame: '汇总平台信息的电子游戏作品，与具体软件发行版及个人副本分开。'
   wd:Q20631656: '体现一部或多部作品、可独立识别的软件发行版；平台和语言列表本身不会产生多个发行版。'
   wd:Q209163: '可独立引用的游戏追加作品，包括资料片和 DLC；没有独立作品身份的补丁、下载文件或附带素材不算。'
@@ -105,6 +112,10 @@ libraryProfiles:
       digital:
         owned: '拥有'
 propertyDescriptions:
+  schema:game: "玩家在这台服务器上游玩的游戏。"
+  rezics:serverAddress: "公开的主机名或地址，端口可选。IPv6 地址请用方括号括起。请勿填写内网地址、邀请链接或登录凭据。"
+  rezics:serverRegion: "运营方公布的服务器所在地区。"
+  rezics:serverVersion: "运营方公布的游戏版本或支持的版本范围。"
   rezics:gamePlayUrl: '可在浏览器中游玩本游戏的 HTTPS 页面。'
   schema:downloadUrl: '获取本游戏或此发行版本的 HTTPS 链接。'
   rezics:gameStoreUrl: '本游戏或此发行版本的 HTTPS 商店页面。'
