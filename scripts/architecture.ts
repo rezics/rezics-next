@@ -120,6 +120,7 @@ const KINDS = new Set<ModuleKind>([
   'UI/transport library',
 ]);
 const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mts', '.cts', '.mjs', '.cjs']);
+const DATA_EXTENSIONS = new Set(['.json', '.webp']);
 const EMITTED_SOURCE_EXTENSIONS: Record<string, string[]> = {
   '.js': ['.ts', '.tsx', '.d.ts', '.js'],
   '.jsx': ['.tsx', '.ts', '.d.ts', '.jsx'],
@@ -452,6 +453,12 @@ function workspaceExportTargets(
   return [...results].sort();
 }
 
+// Vite resource queries select a loader. Preserve leading # package aliases
+// and keep the original specifier for diagnostics.
+function resourcePath(specifier: string) {
+  return specifier.replace(/(?<=.)[?#].*$/, '');
+}
+
 export function resolveSpecifier(
   root: string,
   fromPath: string,
@@ -459,9 +466,7 @@ export function resolveSpecifier(
   packages: Map<string, string>,
   knownFiles: KnownFiles,
 ): string[] {
-  // Vite resource queries select a loader, not a different workspace export.
-  // Preserve leading # package aliases and the original spelling in diagnostics.
-  specifier = specifier.replace(/(?<=.)[?#].*$/, '');
+  specifier = resourcePath(specifier);
   const exportedTargets = workspaceExportTargets(root, specifier, packages, knownFiles);
   if (exportedTargets.length) return exportedTargets;
   const targets = new Set<string>();
@@ -2009,10 +2014,15 @@ function relativeProvider(
   deleted?: ReadonlySet<string>,
 ) {
   if (!/^\.\.?\//.test(path)) return;
-  const candidate = join(dirname(file), path);
+  // A loader can change a code module's exports. Match data by explicit file name only.
+  const resource = resourcePath(path);
+  const data = DATA_EXTENSIONS.has(extname(resource));
+  const candidate = join(dirname(file), data ? resource : path);
   let found = resolveCandidate(root, candidate, tracked);
   if (!found.length && deleted?.size) found = resolveCandidate(root, candidate, deleted);
-  if (found.length && found.every((target) => target === found[0])) return found[0];
+  const [provider] = found;
+  if (!provider || (!data && DATA_EXTENSIONS.has(extname(provider)))) return;
+  if (found.every((target) => target === provider)) return provider;
 }
 
 // Keep the pre-edit guide and the published check on the same literal path rules.
@@ -2028,6 +2038,10 @@ function callerCandidates(
   const needles = new Set<string>();
   for (const file of providers) {
     const ext = extname(file);
+    if (DATA_EXTENSIONS.has(ext)) {
+      for (const end of ["'", '"', '?', '#']) needles.add('/' + basename(file) + end);
+      continue;
+    }
     const stem = basename(file, ext);
     const forms = [basename(file), stem];
     for (const [emitted, sources] of Object.entries(EMITTED_SOURCE_EXTENSIONS))
@@ -2069,7 +2083,7 @@ function callerCandidates(
     const file = tip ? key.slice(tip.length + 1) : key;
     for (const match of line.matchAll(/['"](\.\.?\/[^'"\r\n]+)['"]/g)) {
       // Skip unrelated directories before probing each resolution against the working tree.
-      if (!tip && !resolveCandidate(root, join(dirname(file), match[1]!), providers).length) continue;
+      if (!tip && !relativeProvider(root, file, match[1]!, providers)) continue;
       const provider = relativeProvider(root, file, match[1]!, tracked, deleted);
       if (provider && providers.has(provider)) callers.add(key);
     }
@@ -2082,15 +2096,18 @@ function callerCandidates(
 // Use one working-tree search. A popular production entry must not exhaust the
 // separate allowance for its tests, stories and scripts.
 export function sourceCallers(root: string, manifest: ArchitectureManifest, file: string, all = false) {
-  if (!CODE_EXTENSIONS.has(extname(file)) || !isProductionPath(file, manifest)) return;
+  const data = DATA_EXTENSIONS.has(extname(file));
+  if (!data && (!CODE_EXTENSIONS.has(extname(file)) || !isProductionPath(file, manifest))) return;
   const files = workingFiles(root);
   if (!files.has(file)) return;
+  if (data && gitOutput(root, ['--literal-pathspecs', 'ls-files', '-z', '--', file]) !== file + '\0') return;
   const limit = 128;
   const callers = callerCandidates(root, process.env, new Set([file]), files, limit);
   if (!callers.length) return;
   const maxBytes = 8 * 1024 * 1024;
   const path = join(root, file);
-  const known = lstatSync(path).size <= maxBytes ? providerBindings(file, readText(path), new Set()) : undefined;
+  const known =
+    !data && lstatSync(path).size <= maxBytes ? providerBindings(file, readText(path), new Set()) : undefined;
   const missing = new Set<string>();
   const production: string[] = [];
   const outside: string[] = [];
@@ -2099,21 +2116,32 @@ export function sourceCallers(root: string, manifest: ArchitectureManifest, file
   function list(group: string[]) {
     if (group.length > limit) return 'Over ' + limit + ' candidate files. Inspect the callers directly.';
     const matches = new Map<string, Set<string>>();
+    function record(key: string, label: string) {
+      if (!matches.has(key)) matches.set(key, new Set());
+      matches.get(key)!.add(label);
+    }
     let remaining = maxBytes;
     for (const caller of group) {
       if (!files.has(caller)) continue;
       remaining -= lstatSync(join(root, caller)).size;
       if (remaining < 0) return 'Over 8 MiB of caller source. Inspect the callers directly.';
       const text = readText(join(root, caller));
+      const syntax = 'Check syntax before relying on this caller list.';
+      if (data) {
+        const { imports, errors } = collectImports(text, caller);
+        for (const { specifier, line } of imports)
+          if (relativeProvider(root, caller, specifier, files) === file) record(caller + ':' + line, specifier);
+        if (errors.length) record(caller, syntax);
+        continue;
+      }
       const parsed = namedUses(caller, text, (specifier, name, offset, typeOnly) => {
         if (relativeProvider(root, caller, specifier, files) !== file) return;
         const key = caller + ':' + text.slice(0, offset).split('\n').length;
-        if (!matches.has(key)) matches.set(key, new Set());
-        matches.get(key)!.add(typeOnly ? 'type ' + name : name);
+        record(key, typeOnly ? 'type ' + name : name);
         if (known && name !== 'default' && !known.declarations.has(name) && !known.types.has(name))
           missing.add(key + ' — ' + file + ' does not export ' + name);
       });
-      if (parsed === false) matches.set(caller, new Set(['Check syntax before relying on this caller list.']));
+      if (parsed === false) record(caller, syntax);
     }
     return preview([...matches].map(([place, names]) => place + ' — ' + [...names].sort().join(', ')));
   }
@@ -2262,7 +2290,12 @@ export function reviewPublishedImports(
   const formerLeaves = new Set<string>();
   const incomplete = new Set<string>();
   const generated = architectureTargets(manifest, []);
-  const deleted = new Set(removed.filter((path) => CODE_EXTENSIONS.has(extname(path)) && !generated.has(path)));
+  const deleted = new Set(
+    removed.filter((path) => {
+      const ext = extname(path);
+      return !generated.has(path) && (CODE_EXTENSIONS.has(ext) || DATA_EXTENSIONS.has(ext));
+    }),
+  );
   let parserUnavailable = false;
   if (files.length + deleted.size > maxFiles) throw new Error('Large publication.');
   const additions = new Map<string, ImportEdge[]>();

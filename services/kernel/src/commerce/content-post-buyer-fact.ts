@@ -17,8 +17,6 @@ import { routeOf } from '../route/route.ts';
 import { decodeCapturedContentPost } from './benefit.ts';
 import lookup from './content-post-buyer-fact.sql';
 
-export type { ContentPostBuyerFactReader };
-
 /** Native current buyer-home reader for one stable Post; it never asks Content to authorize bytes. */
 export function createContentPostBuyerFactReader(config: {
   pool: Pool;

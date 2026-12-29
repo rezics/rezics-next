@@ -1022,7 +1022,10 @@ export async function authorizeNativeCollectionMetadata(
 }
 
 /** Admission to the Collections surface alone grants no authority over a Collection or its members. */
-export async function readCollectionGate(pool: Pool, context: CollectionAuthority) {
+export async function readCollectionGate(
+  pool: Pool,
+  context: Pick<CollectionAuthority, 'actor' | 'at' | 'access' | 'deadline' | 'allowance'>,
+) {
   const ledger = new CollectionSourceLedger(context.allowance, context.deadline);
   try {
     // Access prepares both gate actions from one current membership inverse. Charge the native

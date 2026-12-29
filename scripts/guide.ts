@@ -107,8 +107,6 @@ function ownerContext(path: string, all: boolean) {
     } catch {
       directImports = 'Could not read direct imports or the boundary baseline. Ownership is still available.';
     }
-  }
-  if (production && !production.issue && existsSync(join(root, file))) {
     try {
       callers = sourceCallers(root, manifest, file, all);
     } catch {
