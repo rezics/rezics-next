@@ -9,8 +9,8 @@ export const longCredit = {
 };
 
 /** Vary text lengths in the populated response; keep its actual statement and related target identities. */
-export function longCreditPage() {
-  const page = structuredClone(qualifiedRelationsPage());
+export function longCreditPage(realm?: string) {
+  const page = structuredClone(qualifiedRelationsPage({ realm }));
   // Exercise released, localized headings rather than this fixture's authored English heading.
   delete page.document.content.find((node) => node.props.id === 'cast')!.props.title;
   for (const read of Object.values(page.reads)) {

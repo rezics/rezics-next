@@ -199,6 +199,22 @@ export const ShortRelations: Story = {
   play: sideStoriesSelected,
 };
 
+export const QuotationsFromSideStories: Story = {
+  ...ShortRelations,
+  name: 'Return from Quotations to the selected Side stories',
+  tags: ['!dev', '!autodocs', 'interaction'],
+  play: async ({ canvasElement }) => {
+    await sideStoriesSelected({ canvasElement });
+    const menu = canvasElement.querySelector<HTMLElement>('[data-slot="subject-tools"]')!;
+    await userEvent.click(menu.querySelector('summary')!);
+    await userEvent.click(within(menu).getByRole('link', { name: m.quotation_title() }));
+    const back = await within(canvasElement).findByRole('link', { name: m.quotation_return() });
+    await expect(back).toHaveAttribute('href', relations());
+    await userEvent.click(back);
+    await sideStoriesSelected({ canvasElement });
+  },
+};
+
 export const RenamedRelations: Story = {
   name: 'Open Side stories after the book was renamed',
   args: { visitor: 'Signed In' },

@@ -101,6 +101,7 @@ export function qualifiedRelationsPage(
           subject: {
             ...fixtures.subjects[0],
             id: qualifiedSubject.id,
+            context: context.id,
             labels: { en: qualifiedSubject.label },
             statements: {},
           },
