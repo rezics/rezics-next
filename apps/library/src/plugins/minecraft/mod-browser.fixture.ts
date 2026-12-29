@@ -11,6 +11,27 @@ export function modBrowserFixture(): Partial<DesktopApi> {
     listInstalled: async () => [],
     readMinecraftModFolder: async () => ({ exists: false, files: [], duplicates: [] }),
     onModFolderChanged: () => () => {},
+    async listPackages(kind, query = '') {
+      const items = ['Contour lines', 'River crossings']
+        .map((title, i) => ({ id: 'survey-' + i, kind, title, publisher: 'Trail maps', summary: '' }))
+        .filter(({ title }) => title.toLowerCase().includes(query.toLowerCase()));
+      return { items, nextCursor: null };
+    },
+    async listReleases(packageId) {
+      return {
+        items: [
+          {
+            packageId,
+            id: packageId + '-stable',
+            version: packageId === 'survey-0' ? '1.4' : '2.5',
+            compatibility: { kind: 'minecraft-mod', gameVersion: '1.21.1', loader: 'fabric' },
+            artifact: { url: 'https://example.invalid/' + packageId + '.jar', size: 120, sha256: 'a'.repeat(64) },
+            requires: [],
+          },
+        ],
+        nextCursor: null,
+      };
+    },
     async searchMods(_instance, query, cursor) {
       const hits = projects.filter(({ title }) => title.toLowerCase().includes(query.toLowerCase()));
       const start = Number(cursor ?? 0);

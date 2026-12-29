@@ -15,8 +15,9 @@ you can inspect the list but cannot change mods.
    when a connection is available. Opening Mods alone does not request provider data.
 2. Search Modrinth by name or try a suggested search. **Next projects** shows up to 25 more projects
    for the instance's Minecraft version and loader. Check the project ID when titles repeat.
-   Open **Versions** to browse 12 builds at a time. On longer lists, type a version, title or release ID
-   to find an older build. **Stable releases only** filters every compatible release in the response,
+   Open **Versions** for several projects to compare builds. Each list shows 12 at a time
+   and keeps its own filters. Find older builds by version, title or release ID.
+   **Stable releases only** filters every compatible release in the response,
    even when the newest builds are all previews. Use Page Down and Page Up in the filter or page
    controls. Fabric also offers the REZICS catalogue. Check each release's Minecraft version.
 3. Pick an exact release. Review the destination, provider, requested mod, required changes, release IDs
