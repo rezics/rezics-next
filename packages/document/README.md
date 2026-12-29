@@ -153,8 +153,10 @@ In Blocks, a `video` node has a stable block `id`, a required `reference` and op
 ```
 
 Use `isVideoReference` from `@rezics/document/snapshot` before inserting a reference.
-A lone `subjectId` follows the work's current selection. Supply a `timelineId` to keep
-one cut and optionally a `packageRevisionId` for an exact encode. IDs use lowercase UUIDs.
+A lone `subjectId` follows the work's current selection. A `sourceId` fixes a specific public
+watch statement or hosted publication, including when its cut is unknown. Supply a `timelineId`
+to keep one cut and optionally a `packageRevisionId` for an exact encode. All supplied
+conditions apply together. IDs use lowercase UUIDs.
 Times are nonnegative safe integer milliseconds on that cut. The exclusive end requires a
 start. The runtime also checks that the end exceeds the start. `videoInterval` preserves
 millisecond precision in the readable label.
