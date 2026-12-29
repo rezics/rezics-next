@@ -8,7 +8,14 @@ import { CopyLink } from '../media/copy-link';
 import { m } from '../paraglide/messages.js';
 import { connectStream, playbackBase, type Controls, type PlaybackFault } from './engine';
 import { momentReference, videoHref, videoParameters, videoTime } from './links';
-import type { VideoRequirements } from './resolve';
+import {
+  matchesAudio,
+  matchingTracks,
+  selectedTracks,
+  subtitleIndex,
+  type SelectedTracks,
+  type VideoRequirements,
+} from './resolve';
 
 type Props = {
   playback: VideoPlayback;
@@ -26,7 +33,8 @@ type Props = {
       }
     | undefined;
   preferences?: VideoRequirements | undefined;
-  onFault: (reason: PlaybackFault) => void;
+  restore?: SelectedTracks | undefined;
+  onFault: (reason: PlaybackFault, tracks?: SelectedTracks | null) => void;
   onPosition?: ((seconds: number) => void) | undefined;
 };
 
@@ -154,6 +162,16 @@ function Moments({
   );
 }
 
+function showing(video: HTMLVideoElement) {
+  return Array.from(video.querySelectorAll('track')).findIndex((element) => element.track.mode === 'showing');
+}
+
+function selectText(video: HTMLVideoElement, index: number) {
+  video.querySelectorAll('track').forEach((element, i) => {
+    element.track.mode = index === i ? 'showing' : 'disabled';
+  });
+}
+
 function TrackControls({
   controls,
   video,
@@ -166,16 +184,12 @@ function TrackControls({
   const [subtitle, setSubtitle] = useState('-1');
   const audioChosen = useRef(false);
   const subtitlesChosen = useRef(false);
-  const text = video.querySelectorAll('track');
   function change(index: number) {
-    text.forEach((element, i) => {
-      element.track.mode = index === i ? 'showing' : 'disabled';
-    });
+    selectText(video, index);
     setSubtitle(String(index));
   }
   useEffect(() => {
-    const changed = () =>
-      setSubtitle(String(Array.from(text).findIndex((element) => element.track.mode === 'showing')));
+    const changed = () => setSubtitle(String(showing(video)));
     changed();
     video.textTracks.addEventListener('change', changed);
     return () => video.textTracks.removeEventListener('change', changed);
@@ -255,7 +269,7 @@ function TrackControls({
 
 /** Mount only for a requested playback or an explicitly admitted review. */
 export function Stream(props: Props) {
-  const { playback, title, locale, start, range, standalone, preferences } = props;
+  const { playback, title, locale, start, range, standalone, preferences, restore } = props;
   const o = { locale: locale as never };
   const ref = useRef<HTMLVideoElement>(null);
   const [video, setVideo] = useState<HTMLVideoElement>();
@@ -273,10 +287,47 @@ export function Stream(props: Props) {
       return;
     }
     let live = true;
+    let loaded = false;
+    let started = false;
+    let audioTimer: number | undefined;
+    let current: Controls | undefined;
     const hidden = () => {
       if (document.hidden) element.pause();
     };
+    const fail = (reason: PlaybackFault) => {
+      if (!live) return;
+      live = false;
+      const tracks = started
+        ? selectedTracks(playback, current?.audio[current.audioIndex], showing(element))
+        : undefined;
+      callbacks.current.onFault(reason, tracks);
+    };
     const ready = () => {
+      if (!live || !loaded || started) return;
+      if (restore) {
+        const match = matchingTracks(playback.tracks, restore);
+        if (!match) return fail('media');
+        const index = match.subtitles ? subtitleIndex(playback, match.subtitles) : -1;
+        if (index === undefined) return fail('media');
+        if (match.audio) {
+          const audio = match.audio;
+          if (current?.audio.length) {
+            const options = current.audio.flatMap((track, i) => (matchesAudio(audio, track) ? [i] : []));
+            const selected = options[0];
+            if (selected === undefined || options.length !== 1) return fail('media');
+            if (current.audioIndex !== selected) {
+              if (audioTimer === undefined) {
+                audioTimer = window.setTimeout(() => fail('media'), 5000);
+                current.setAudio(selected);
+              }
+              return;
+            }
+          } else if (playback.tracks.filter((track) => track.kind === 'audio').length > 1) return fail('media');
+        }
+        window.clearTimeout(audioTimer);
+        selectText(element, index);
+      }
+      started = true;
       if (start > 0) element.currentTime = start;
       setVideo(element);
       if (document.hidden) return setManualPlay(true);
@@ -284,18 +335,32 @@ export function Stream(props: Props) {
         if (live && element.paused) setManualPlay(true);
       });
     };
-    element.addEventListener('loadedmetadata', ready, { once: true });
+    const metadata = () => {
+      loaded = true;
+      // Native audio tracks are announced by the engine on this same event.
+      queueMicrotask(ready);
+    };
+    element.addEventListener('loadedmetadata', metadata, { once: true });
     document.addEventListener('visibilitychange', hidden);
-    const disconnect = connectStream(element, playback, start, setControls, (reason) => {
-      if (live) callbacks.current.onFault(reason);
-    });
+    const disconnect = connectStream(
+      element,
+      playback,
+      start,
+      (tracks) => {
+        current = tracks;
+        setControls(tracks);
+        if (loaded && !started) queueMicrotask(ready);
+      },
+      fail,
+    );
     return () => {
       live = false;
+      window.clearTimeout(audioTimer);
       document.removeEventListener('visibilitychange', hidden);
-      element.removeEventListener('loadedmetadata', ready);
+      element.removeEventListener('loadedmetadata', metadata);
       disconnect();
     };
-  }, [playback, start, valid]);
+  }, [playback, start, valid, restore]);
   if (!valid) return null;
   return (
     <div data-slot="video-stream" className="grid min-w-0 gap-3">
@@ -338,7 +403,10 @@ export function Stream(props: Props) {
             kind={captions ? 'captions' : 'subtitles'}
             label={label}
             srcLang={language}
-            onError={() => setCaptionError(true)}
+            onError={(event) => {
+              if (restore?.subtitles && event.currentTarget.track.mode === 'showing') props.onFault('media', null);
+              else setCaptionError(true);
+            }}
             onLoad={() => setCaptionError(false)}
           />
         ))}
@@ -353,7 +421,7 @@ export function Stream(props: Props) {
           type="button"
           className="ui-control justify-self-start"
           aria-controls={id}
-          onClick={() => void video?.play().catch(() => props.onFault('media'))}
+          onClick={() => void video?.play().catch(() => props.onFault('media', null))}
         >
           {m.asset_media_play({}, o)}
         </Button>
@@ -362,7 +430,7 @@ export function Stream(props: Props) {
         <TrackControls
           controls={controls}
           playback={playback}
-          preferences={preferences}
+          preferences={restore ? undefined : preferences}
           video={video}
           locale={locale}
         />

@@ -1,4 +1,4 @@
-import type { VideoPlayback, VideoResolution } from '@rezics/definitions/video';
+import type { VideoPlayback, VideoRequest, VideoResolution } from '@rezics/definitions/video';
 import { YouTubePlayer } from '@rezics/ui/gallery';
 import { Button } from '@rezics/ui/shadcn/button';
 import { lazy, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -10,8 +10,8 @@ import {
   resolveVideo,
   resumePoint,
   type VideoOption,
+  type SelectedTracks,
   type VideoRequirements,
-  type WatchChoice,
 } from './resolve';
 import {
   DeviceChoice,
@@ -27,8 +27,13 @@ const Stream = lazy(async () => ({ default: (await import('./stream')).Stream })
 const LocalVideo = lazy(async () => ({ default: (await import('./stream')).LocalVideo }));
 type Player =
   | { option: Extract<VideoOption, { mode: 'youtube' }>; start: number }
-  | { option: Extract<VideoOption, { mode: 'stream' }>; start: number; playback: VideoPlayback };
-type Admission = { delivery: VideoResolution; destinations: WatchChoice[] | null; cursor?: string };
+  | {
+      option: Extract<VideoOption, { mode: 'stream' }>;
+      start: number;
+      playback: VideoPlayback;
+      restore?: SelectedTracks | undefined;
+    };
+type Admission = { delivery: VideoResolution; cursor?: string };
 type Cue = { timelineId: string; seconds: number };
 const pageSize = 12;
 
@@ -65,14 +70,13 @@ function useVisit(incarnation: unknown) {
   }, []);
   return {
     visit: identity.current.visit,
-    reader: session.subject ?? null,
     checking: session.state === 'unknown',
     admitted: !suspended && (session.state === 'signed-out' || session.state === 'signed-in'),
   };
 }
 
 export function VideoView(props: ViewProps) {
-  const { visit, reader, admitted, checking } = useVisit(props.incarnation);
+  const { visit, admitted, checking } = useVisit(props.incarnation);
   const { locale, conceal, screen, spoilerLevel, requirements, showPoster } = props;
   const key = JSON.stringify([
     visit,
@@ -92,14 +96,18 @@ export function VideoView(props: ViewProps) {
           : m.own_media_container_unavailable({}, { locale: locale as never })}
       </p>
     );
-  return <Viewer key={key} {...props} reader={reader} />;
+  return <Viewer key={key} {...props} />;
 }
 
-function Viewer(props: ViewProps & { reader: string | null }) {
-  const { title, locale, occurrence, reference, reader, screen, expandable, standaloneHref, realm } = props;
+function Viewer(props: ViewProps) {
+  const { title, locale, occurrence, reference, screen, expandable, standaloneHref, realm } = props;
   const o = { locale: locale as never };
   const client = useContext(VideoReaderContext);
   const target = playbackTarget(props);
+  const selection: VideoRequest['resolve'] = {
+    ...target,
+    spoilerLevel: props.spoilerLevel === 1 || props.spoilerLevel === 2 ? props.spoilerLevel : 0,
+  };
   const [revealed, setRevealed] = useState(!props.conceal);
   const [page, setPage] = useState<Admission | null>();
   const [pending, setPending] = useState(false);
@@ -142,22 +150,13 @@ function Viewer(props: ViewProps & { reader: string | null }) {
     const signal = controller.signal;
     setPending(true);
     try {
-      const [delivery, destinations] = await Promise.all([
-        client.resolve({ ...target, ...(cursor && { cursor }) }, { signal }),
-        screen || reference.packageRevisionId || cursor ? [] : client.watch(props, reader, signal).catch(() => null),
-      ]);
+      const delivery = await client.resolve({ ...selection, ...(cursor && { cursor }) }, { signal });
       if (signal.aborted) return;
-      if (!Array.isArray(delivery.sources) || typeof delivery.blocked !== 'boolean')
+      if (!Array.isArray(delivery.sources) || !Array.isArray(delivery.watch) || typeof delivery.blocked !== 'boolean')
         throw new Error('Invalid video resolution');
       const provider = active?.option;
-      if (
-        delivery.blocked !== false ||
-        (!cursor &&
-          provider?.mode === 'youtube' &&
-          !destinations?.some(({ statement }) => statement === provider.choice.statement))
-      )
-        stop();
-      setPage({ delivery, destinations, ...(cursor && { cursor }) });
+      if (delivery.blocked || (!cursor && provider?.mode === 'youtube' && !sameDestination(provider, delivery))) stop();
+      setPage({ delivery, ...(cursor && { cursor }) });
       setOffset(0);
     } catch {
       if (signal.aborted) return;
@@ -196,7 +195,6 @@ function Viewer(props: ViewProps & { reader: string | null }) {
       resolveVideo({
         reference,
         delivery: page.delivery,
-        destinations: page.destinations ?? [],
         requirements: preferences,
         manual,
       }),
@@ -236,7 +234,7 @@ function Viewer(props: ViewProps & { reader: string | null }) {
       </div>
     );
 
-  const { delivery, destinations, cursor } = page;
+  const { delivery, cursor } = page;
   if (!choices || choices.restricted)
     return screen && !pinned ? null : (
       <p role="status" className="text-sm">
@@ -264,13 +262,13 @@ function Viewer(props: ViewProps & { reader: string | null }) {
       ? videoPoster(selected.source.posterUrl)
       : undefined;
 
-  function failure(option: VideoOption, reason: PlaybackFault) {
+  function failure(option: VideoOption, reason: PlaybackFault, tracks?: SelectedTracks | null) {
     stop();
     if (reason === 'media' && fallback.current && option.mode === 'stream') {
-      const equivalent = equivalentStream(option, eligible, attempted.current);
+      const equivalent = equivalentStream(option, eligible, attempted.current, tracks);
       if (equivalent) {
         fallback.current = false;
-        void start(equivalent);
+        void start(equivalent, tracks ?? undefined);
         return;
       }
     }
@@ -280,39 +278,37 @@ function Viewer(props: ViewProps & { reader: string | null }) {
       void load();
     }
   }
-  async function authorizeDestination(option: Exclude<VideoOption, { mode: 'stream' }>, signal: AbortSignal) {
-    const [fresh, watch] = await Promise.all([
-      client.resolve(target, { signal }).catch((error) => {
-        if (signal.aborted) return null;
-        if (requestFault(error) !== 'access') throw error;
-        failure(option, 'access');
-        return null;
-      }),
-      client.watch(props, reader, signal).catch(() => null),
-    ]);
-    if (signal.aborted || !fresh) return;
+  function sameDestination(option: Exclude<VideoOption, { mode: 'stream' }>, delivery: VideoResolution) {
     const admitted = resolveVideo({
       reference,
-      delivery: fresh,
-      destinations: watch ?? [],
+      delivery,
       manual: option.key,
-      requirements: preferences,
+      requirements: { ...preferences, sourceId: option.choice.statement },
     }).selected;
     if (
-      !admitted ||
-      admitted.mode === 'stream' ||
-      admitted.mode !== option.mode ||
-      admitted.href !== option.href ||
-      admitted.choice.statement !== option.choice.statement ||
-      admitted.timelineId !== option.timelineId
-    ) {
-      failure(option, 'access');
-      return;
-    }
-    return admitted;
+      admitted &&
+      admitted.mode !== 'stream' &&
+      admitted.mode === option.mode &&
+      admitted.href === option.href &&
+      admitted.timelineId === option.timelineId
+    )
+      return admitted;
   }
 
-  async function start(option: VideoOption) {
+  async function authorizeDestination(option: Exclude<VideoOption, { mode: 'stream' }>, signal: AbortSignal) {
+    try {
+      const fresh = await client.resolve(selection, { signal });
+      if (signal.aborted) return;
+      const admitted = sameDestination(option, fresh);
+      if (admitted) return admitted;
+    } catch (error) {
+      if (signal.aborted) return;
+      if (requestFault(error) !== 'access') throw error;
+    }
+    failure(option, 'access');
+  }
+
+  async function start(option: VideoOption, restore?: SelectedTracks) {
     if (attempted.current.has(option.key) || option.mode === 'link') return;
     attempted.current.add(option.key);
     stop();
@@ -334,7 +330,7 @@ function Viewer(props: ViewProps & { reader: string | null }) {
           playback.durationMs !== durationMs
         )
           return failure(option, 'access');
-        setActive({ option, start, playback });
+        setActive({ option, start, playback, restore });
       } else {
         const admitted = await authorizeDestination(option, signal);
         if (signal.aborted || admitted?.mode !== 'youtube') return;
@@ -398,7 +394,9 @@ function Viewer(props: ViewProps & { reader: string | null }) {
           {active &&
             ('playback' in active ? (
               <Stream
+                key={active.playback.manifestUrl}
                 playback={active.playback}
+                restore={active.restore}
                 title={title}
                 locale={locale}
                 start={active.start}
@@ -418,7 +416,7 @@ function Viewer(props: ViewProps & { reader: string | null }) {
                 }
                 preferences={preferences}
                 onPosition={(time) => mark(active.option, time)}
-                onFault={(reason) => failure(active.option, reason)}
+                onFault={(reason, tracks) => failure(active.option, reason, tracks)}
               />
             ) : (
               <YouTubePlayer
@@ -443,13 +441,7 @@ function Viewer(props: ViewProps & { reader: string | null }) {
           )}
         </Suspense>
       </div>
-      {destinations === null && (
-        <div className="flex flex-wrap items-center gap-3 text-sm" role="status">
-          {m.video_player_links_failed({}, o)}
-          {retry}
-        </div>
-      )}
-      {!eligible.length && !file && destinations !== null && (
+      {!eligible.length && !file && (
         <p role="status" className="text-sm text-muted-foreground">
           {choices.options.length || cursor || delivery.nextCursor
             ? m.video_player_no_match({}, o)
@@ -470,6 +462,7 @@ function Viewer(props: ViewProps & { reader: string | null }) {
             <li className="min-w-0 py-2 first:pt-0 last:pb-0" key={option.key}>
               <SourceAction
                 option={option}
+                reference={reference}
                 locale={locale}
                 primary={!file && !active && selected === option}
                 poster={selected === option ? poster : undefined}

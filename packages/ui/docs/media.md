@@ -85,6 +85,15 @@ Mount `YouTubePlayer` only after the user explicitly selects the verified provid
 [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference) binds to
 the privacy-enhanced frame without autoplay. Keep the provider's controls, including captions,
 available if the optional API cannot load. A refusal or startup timeout returns control to the caller.
+Use the [shared resolver](../../../apps/web/src/video/resolve.ts) for the server-disclosed watch
+statements and hosted releases. A fresh check of the selected statement precedes loading the
+provider or showing an outbound link. For a timed YouTube passage the outbound link carries the
+cited whole-second start. Tell the reader that the provider page continues beyond the clip.
+Private playback positions stay out of outbound links.
+
+Automatic recovery is limited to an authorized equivalent stream. Match the live audio and caption
+choices by language, label and caption kind, including an explicit Off choice. Package-local indices
+can change. Ambiguous or missing tracks leave the viewer in control of the next source.
 
 ## Check changed behavior
 

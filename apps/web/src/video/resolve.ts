@@ -1,26 +1,44 @@
 import {
   videoLanguageKey,
+  type VideoPlayback,
   type VideoReference,
   type VideoResolution,
   type VideoSource,
   type VideoTrack,
+  type VideoWatchSource,
 } from '@rezics/definitions/video';
+import { catalogueWatchUrl } from '@rezics/definitions/contract';
 import { validReference } from './links';
 import { galleryVideoAddresses, galleryVideoKey, parseGalleryVideo } from '@rezics/ui/gallery';
 
 type Destination = NonNullable<ReturnType<typeof parseGalleryVideo>>;
 
 /** Projected from a disclosed statement. No URL implies language, status or a timeline. */
-export type WatchChoice = {
+export type WatchChoice = Omit<VideoWatchSource, 'statementId' | 'url'> & {
   statement: string;
   source: Destination;
-  edition?: string;
-  timelineId?: string;
-  preferred?: boolean;
-  official?: boolean;
-  audio?: string[];
-  subtitles?: string[];
 };
+
+/** Retain each statement's own evidence, including language variants. Distinct edit claims
+ * on one provider identity invalidate timing on every variant before any user filters run. */
+export function watchDestinations(watch: readonly VideoWatchSource[]): WatchChoice[] {
+  const choices: WatchChoice[] = [];
+  const edits = new Map<string, string | null>();
+  for (const { statementId, url, ...evidence } of watch) {
+    const address = catalogueWatchUrl(url);
+    const source = address && parseGalleryVideo(address);
+    if (!source || !statementId) continue;
+    choices.push({ ...evidence, statement: statementId, source });
+    if (!evidence.timelineId) continue;
+    const key = galleryVideoKey(source);
+    if (!edits.has(key)) edits.set(key, evidence.timelineId);
+    else if (edits.get(key) !== evidence.timelineId) edits.set(key, null);
+  }
+  for (const choice of choices) {
+    if (edits.get(galleryVideoKey(choice.source)) === null) delete choice.timelineId;
+  }
+  return choices;
+}
 
 export type VideoRequirements = {
   audio?: string;
@@ -90,28 +108,24 @@ function streamOption(source: VideoSource): Hosted {
 
 function destinationOption(choice: WatchChoice): VideoOption | undefined {
   const { source } = choice;
-  const key = galleryVideoKey(source);
+  const audio = languages(choice.audio);
+  const subtitles = languages(choice.subtitles);
+  const key = JSON.stringify([galleryVideoKey(source), audio, subtitles, choice.edition, choice.timelineId]);
   const details = {
     choice,
     key,
     preferred: !!choice.preferred,
     timelineId: choice.timelineId,
-    audio: languages(choice.audio),
-    subtitles: languages(choice.subtitles),
+    audio,
+    subtitles,
     captions: [],
   };
   if (source.provider === 'youtube') {
     const addresses = galleryVideoAddresses(source);
     if (addresses) return { ...details, mode: 'youtube', provider: source, host: 'YouTube', href: addresses.watch };
   } else {
-    let url;
-    try {
-      url = new URL(source.href);
-    } catch {
-      return;
-    }
-    if (parseGalleryVideo(url)?.provider === 'external')
-      return { ...details, mode: 'link', host: url.hostname, href: url.href };
+    const url = new URL(source.href);
+    return { ...details, mode: 'link', host: url.hostname, href: url.href };
   }
 }
 
@@ -127,13 +141,11 @@ function priority(choice: VideoOption) {
 export function resolveVideo({
   reference,
   delivery,
-  destinations,
   requirements = {},
   manual,
 }: {
   reference: VideoReference;
   delivery: VideoResolution;
-  destinations: readonly WatchChoice[];
   requirements?: VideoRequirements;
   manual?: string | undefined;
 }): VideoChoices {
@@ -144,7 +156,7 @@ export function resolveVideo({
     (!audio || option.audio.includes(audio)) &&
     (!subtitles || option.subtitles.includes(subtitles)) &&
     (!requirements.captions || (subtitles ? option.captions.includes(subtitles) : option.captions.length > 0));
-  if (delivery.blocked !== false || !validReference(reference))
+  if (delivery.blocked !== false || !Array.isArray(delivery.watch) || !validReference(reference))
     return { options, local: false, restricted: true, meetsRequirements };
   const byKey = new Map<string, VideoOption>();
   function admit(option: VideoOption) {
@@ -162,24 +174,13 @@ export function resolveVideo({
   for (const source of delivery.sources) {
     if (covers(source, reference)) admit(streamOption(source));
   }
-  const edits = new Map<string, string | null>();
-  for (const choice of destinations) {
-    if (!choice.timelineId) continue;
-    const key = galleryVideoKey(choice.source);
-    if (!edits.has(key)) edits.set(key, choice.timelineId);
-    else if (edits.get(key) !== choice.timelineId) edits.set(key, null);
-  }
-  for (const choice of destinations) {
-    const conflict = edits.get(galleryVideoKey(choice.source)) === null;
-    if (
-      reference.packageRevisionId ||
-      (reference.timelineId && (conflict || reference.timelineId !== choice.timelineId))
-    )
-      continue;
-    const option = destinationOption(choice);
-    if (!option || (option.mode === 'link' && reference.startMs !== undefined)) continue;
-    if (conflict) option.timelineId = undefined;
-    admit(option);
+  if (!reference.packageRevisionId) {
+    for (const choice of watchDestinations(delivery.watch)) {
+      if (reference.timelineId && reference.timelineId !== choice.timelineId) continue;
+      const option = destinationOption(choice);
+      if (!option || (option.mode === 'link' && reference.startMs !== undefined)) continue;
+      admit(option);
+    }
   }
   options.push(...byKey.values());
   options.sort((a, b) => priority(a) - priority(b));
@@ -195,8 +196,79 @@ export function resolveVideo({
   return { options, selected, local, restricted: false, meetsRequirements };
 }
 
+// Track numbers and HLS indices belong to one package. Off is an explicit choice.
+// Missing or ambiguous evidence withholds recovery instead of accepting the next default.
+export type SelectedTracks = { audio: VideoTrack | null; subtitles: VideoTrack | null };
+type Audio = { name: string; language: string };
+const audioTrack = (track: VideoTrack) => track.kind === 'audio' || track.kind === 'muxed';
+
+function unique<T>(items: T[]) {
+  return items.length === 1 ? items[0] : undefined;
+}
+
+function trackLabel(track: Pick<VideoTrack, 'language' | 'label'>) {
+  return !track.label || track.label === track.language ? '' : track.label.normalize();
+}
+
+function matches(track: VideoTrack, selected: Pick<VideoTrack, 'language' | 'label' | 'captions'>) {
+  const language = videoLanguageKey(selected.language);
+  return (
+    !!language &&
+    language !== 'und' &&
+    videoLanguageKey(track.language) === language &&
+    trackLabel(selected) === trackLabel(track) &&
+    !!selected.captions === !!track.captions
+  );
+}
+
+export function matchesAudio(track: VideoTrack, audio: Audio) {
+  if (!audioTrack(track) || videoLanguageKey(audio.language) !== videoLanguageKey(track.language)) return false;
+  // The verified master appends the package-local track ID to distinguish identical names.
+  const name = (track.label || track.language || 'und').normalize();
+  return audio.name === name || audio.name === name + ' (' + track.id + ')' || (!audio.name && !track.label);
+}
+
+export function selectedTracks(
+  playback: Pick<VideoPlayback, 'tracks' | 'subtitles'>,
+  audio: Audio | undefined,
+  showing: number,
+): SelectedTracks | null {
+  const available = playback.tracks.filter(audioTrack);
+  const chosen = audio ? unique(available.filter((track) => matchesAudio(track, audio))) : unique(available);
+  if ((audio || available.length) && !chosen) return null;
+  const subtitle = playback.subtitles[showing];
+  const text =
+    subtitle && unique(playback.tracks.filter((track) => track.kind === 'subtitle' && matches(track, subtitle)));
+  if (showing !== -1 && !text) return null;
+  const selection = { audio: chosen ?? null, subtitles: text ?? null };
+  return matchingTracks(playback.tracks, selection) ? selection : null;
+}
+
+export function matchingTracks(tracks: VideoTrack[], selection: SelectedTracks): SelectedTracks | undefined {
+  const available = tracks.filter(audioTrack);
+  const audio = selection.audio
+    ? unique(available.filter((track) => matches(track, selection.audio!)))
+    : available.length
+      ? undefined
+      : null;
+  const subtitles = selection.subtitles
+    ? unique(tracks.filter((track) => track.kind === 'subtitle' && matches(track, selection.subtitles!)))
+    : null;
+  if (audio !== undefined && subtitles !== undefined) return { audio, subtitles };
+}
+
+export function subtitleIndex(playback: VideoPlayback, track: VideoTrack) {
+  return unique(playback.subtitles.flatMap((item, i) => (matches(track, item) ? [i] : [])));
+}
+
 /** A transport retry may only cross to an untried, independently admitted equivalent stream. */
-export function equivalentStream(option: Hosted, eligible: VideoOption[], attempted: ReadonlySet<string>) {
+export function equivalentStream(
+  option: Hosted,
+  eligible: VideoOption[],
+  attempted: ReadonlySet<string>,
+  selection?: SelectedTracks | null,
+) {
+  if (selection === null) return;
   return eligible.find(
     (other) =>
       other.mode === 'stream' &&
@@ -204,10 +276,27 @@ export function equivalentStream(option: Hosted, eligible: VideoOption[], attemp
       !attempted.has(other.key) &&
       other.timelineId === option.timelineId &&
       other.source.durationMs === option.source.durationMs &&
+      (!selection || matchingTracks(other.source.tracks, selection)) &&
       option.audio.every((language) => other.audio.includes(language)) &&
       option.subtitles.every((language) => other.subtitles.includes(language)) &&
       option.captions.every((language) => other.captions.includes(language)),
   );
+}
+
+// Outbound links carry only an explicitly cited start. A private saved position or a live cue
+// is never turned into a shareable URL. YouTube accepts whole seconds and has no outbound end.
+export function watchAction(reference: VideoReference, option: Exclude<VideoOption, { mode: 'stream' }>) {
+  if (
+    option.mode !== 'youtube' ||
+    !reference.timelineId ||
+    reference.timelineId !== option.timelineId ||
+    reference.startMs === undefined
+  )
+    return { href: option.href, openEnded: false };
+  const url = new URL(option.href);
+  const seconds = Math.floor(reference.startMs / 1000);
+  url.searchParams.set('t', seconds + 's');
+  return { href: url.href, seconds, openEnded: reference.endMs !== undefined };
 }
 
 /** The user's explicit provider action is the earliest point that a time can leave this page. */
