@@ -113,8 +113,8 @@ export async function loadRelatedLabelChoice(
       { name: 'semantic_related_label_choice_v1' },
     ),
   );
-  if (row?.id !== id) return;
-  return { ...row, labels: (row.labels ?? {}) as Item['labels'] };
+  if (row?.id !== id || row.security_revision === null) return;
+  return { ...row, security_revision: row.security_revision, labels: (row.labels ?? {}) as Item['labels'] };
 }
 
 /** Read current foreign identity without collecting labels for the caller's disclosure decision. */
