@@ -229,3 +229,56 @@ test('expired registration after active handle barrier terminalizes account befo
   expect(await internal.resolveHandle(p.handle)).toMatchObject({ accountId: next.accountId });
   await expect(internal.activate({ ...p, key: key() })).rejects.toBeInstanceOf(LifecycleDeniedError);
 });
+
+test.serial.each(['reassignment', 'expiry'] as const)(
+  'expired pending registration releases once after handle %s',
+  async (removal) => {
+    const { handle, accountId, reservationId, expiresAt } = await pending(`early_${removal}`);
+    const original = { handle, accountId, reservationId, expiresAt };
+    const claim = async () =>
+      (
+        await reader.query('SELECT * FROM access.handle_claim WHERE route=$1 AND normalized_handle=$2', [
+          routeOf(reservationId),
+          handle,
+        ])
+      ).rows[0];
+    instant += REGISTRATION_TTL_MS - 1;
+    const expire = { ...original, key: key() };
+    await expect(internal.expireRegistration(expire)).rejects.toBeInstanceOf(LifecycleDeniedError);
+    instant += 1;
+    expect(clock().toISOString()).toBe(expiresAt);
+    if (removal === 'expiry') {
+      await internal.expireHandle({ handle, key: key() });
+      expect(await claim()).toBeUndefined();
+    }
+
+    const next = await pending(handle);
+    expect(next.accountId).not.toBe(accountId);
+    const successor = await claim();
+    expect(successor).toMatchObject({
+      state: 'pending',
+      account_id: next.accountId,
+      reservation_id: next.reservationId,
+    });
+    const release = { ...original, key: key() };
+    try {
+      await expect(internal.releaseExpiredRegistrationHandle(release)).rejects.toBeInstanceOf(LifecycleDeniedError);
+      await internal.expireRegistration(expire);
+      expect(await row(accountId)).toMatchObject({ state: 'deleted', fenced: true });
+      const released = await internal.releaseExpiredRegistrationHandle(release);
+      expect(released).toMatchObject({ value: { accountId, handle }, replayed: false });
+      expect(await internal.releaseExpiredRegistrationHandle(release)).toEqual({ ...released, replayed: true });
+      await expect(
+        internal.releaseExpiredRegistrationHandle({ ...release, reservationId: next.reservationId }),
+      ).rejects.toBeInstanceOf(IdempotencyConflictError);
+      await expect(internal.releaseExpiredRegistrationHandle({ ...original, key: key() })).rejects.toBeInstanceOf(
+        LifecycleDeniedError,
+      );
+    } finally {
+      expect(await claim()).toEqual(successor);
+    }
+    await internal.claimHandle({ ...next, key: key() });
+    await internal.activate({ ...next, key: key() });
+    expect(await internal.resolveHandle(handle)).toEqual({ accountId: next.accountId, redirect: false });
+  },
+);
