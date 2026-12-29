@@ -123,10 +123,16 @@ export function videoMediaPlaylist(
     '#EXT-X-MAP:URI="' + name(0) + '"',
   ];
   let seconds = 0;
+  let previousNs = 0;
   for (const [index, duration] of durations.entries()) {
     requireMedia(duration > 0 && Math.round(duration) <= verified.target, 'Invalid verified duration');
     seconds += duration;
-    lines.push('#EXTINF:' + duration.toFixed(9).replace(/\.?0+$/, '') + ',', name(index + 1));
+    // Round endpoints so that EXTINF precision does not accumulate error.
+    const endNs = Math.round(seconds * 1e9);
+    const interval = (endNs - previousNs) / 1e9;
+    requireMedia(interval > 0, 'Non-advancing playlist interval');
+    lines.push('#EXTINF:' + interval.toFixed(9).replace(/\.?0+$/, '') + ',', name(index + 1));
+    previousNs = endNs;
   }
   requireMedia(Math.abs(seconds - track.seconds) < 1e-6, 'Playlist does not cover the verified track');
   lines.push('#EXT-X-ENDLIST');

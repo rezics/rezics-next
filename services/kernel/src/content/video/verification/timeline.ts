@@ -53,8 +53,10 @@ export function advanceMedia(
   const primary = streams.findIndex((s) => s.kind === 'video');
   const index = primary < 0 ? 0 : primary;
   const span = spans[index]!;
-  const scale = streams[index]!.scale;
-  let seconds = (span.end - span.start) / scale;
+  const { scale, clock: previous } = streams[index]!;
+  // Use successive presentation endpoints. Summing each fragment's own span
+  // would lose or duplicate a rounding tick at every fractional frame cut.
+  let seconds = (span.end - (previous?.end ?? span.start)) / scale;
   if (primary >= 0) boundary = align(boundary, part.index, scale, span);
   const advanced = streams.map((stream, i) => {
     const current = spans[i]!;
@@ -62,12 +64,20 @@ export function advanceMedia(
     const decodeOrigin = clock?.decodeOrigin ?? current.decodeStart;
     const samples = (clock?.samples ?? 0) + current.samples;
     if (clock) {
-      requireMedia(current.decodeStart === clock.nextDecode, 'Discontinuous decode time');
+      // Separate CMAF outputs round the last sample duration and the next
+      // tfdt independently. Only allow a sub-millisecond video tick when
+      // both clocks show the same discrepancy. AAC remains sample exact.
+      const gap = current.decodeStart - clock.nextDecode;
+      const presentationGap = current.start - clock.end;
+      requireMedia(
+        gap === 0 || (stream.kind === 'video' && stream.scale > 1000 && Math.abs(gap) === 1 && gap === presentationGap),
+        'Discontinuous decode time',
+      );
       const tolerance = stream.scale >= 1000 ? 1 : 0;
       const elapsed = current.start - clock.origin;
       const decoded = current.decodeStart - clock.decodeOrigin;
       requireMedia(
-        Math.abs(current.start - clock.end) <= tolerance && Math.abs(elapsed - decoded) <= tolerance,
+        Math.abs(presentationGap) <= tolerance && Math.abs(elapsed - decoded) <= tolerance,
         'Discontinuous presentation time',
       );
     }

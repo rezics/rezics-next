@@ -30,8 +30,11 @@ within that fragment. See [ISO BMFF byte streams](https://www.w3.org/TR/mse-byte
 [AVC key frames](https://www.w3.org/TR/webcodecs-avc-codec-registration/#encodedvideochunk-type) and
 [HLS fragmented MP4](https://www.rfc-editor.org/rfc/rfc8216.html#section-3.3).
 
-Track clocks can start away from zero. Decode times must be contiguous. Composition offsets place B frames
-on the presentation timeline. Compare video switch points within 2 ms and allow 100 ms at audio edges for
+Track clocks can start away from zero. AAC decode times must be contiguous. Separate video fragments
+can round the final sample duration and next decode timestamp independently. Allow one video tick under
+1 ms only when the decode and presentation gaps agree. Derive segment durations from successive verified
+presentation endpoints and round the cumulative playlist time to avoid drift. Composition offsets place
+B frames on the presentation timeline. Compare video switch points within 2 ms and allow 100 ms at audio edges for
 priming and padding. Audio segment counts can differ. The sealed count catches an omitted tail. Comparing
 the measured video span with the planned duration within 50 ms also catches a shortened count when the
 missing interval exceeds that tolerance. Use the measured video duration in milliseconds for the cut.
