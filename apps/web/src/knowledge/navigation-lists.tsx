@@ -1,5 +1,5 @@
 import { placementLabels } from './placement-labels';
-import { NotebookInformation, notebookChoices } from './notebook-identity';
+import { NotebookClue, NotebookInformation, notebookChoices } from './notebook-identity';
 import { knowledgeControl } from './workspace';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -116,7 +116,8 @@ export function KnowledgeOwnedNotebookList({
       ) : null}
       {opened ? (
         <ul className="min-w-0 space-y-3">
-          {notebookChoices(page.notebooks, locale).map(({ row, date, reference, repeated }) => {
+          {notebookChoices(page.notebooks, locale).map((choice) => {
+            const { row, detail } = choice;
             const selected = selectedId === row.notebookId;
             return (
               <li
@@ -128,18 +129,9 @@ export function KnowledgeOwnedNotebookList({
                     <p className="min-w-0 wrap-anywhere font-medium" dir="auto">
                       {row.title}
                     </p>
-                    <p className="text-sm text-muted-foreground">
-                      {m.knowledge_organization_notebook_created({}, options)} ·{' '}
-                      <time dateTime={row.createdAt}>{date}</time>
-                      {reference ? (
-                        <>
-                          {' '}
-                          · <bdi>{reference}</bdi>
-                        </>
-                      ) : null}
-                    </p>
+                    <NotebookClue choice={choice} locale={locale} />
                   </div>
-                  <NotebookInformation notebookId={row.notebookId} locale={locale} />
+                  <NotebookInformation notebookId={row.notebookId} choice={choice} locale={locale} />
                 </div>
                 <Button
                   type="button"
@@ -148,7 +140,7 @@ export function KnowledgeOwnedNotebookList({
                   aria-pressed={selected}
                   disabled={busy}
                   aria-describedby={`notebook-${row.notebookId}`}
-                  onClick={() => onSelect(row, repeated ? [date, reference].filter(Boolean).join(' · ') : undefined)}
+                  onClick={() => onSelect(row, detail || undefined)}
                 >
                   {selected
                     ? m.knowledge_private_selected_notebook({}, options)

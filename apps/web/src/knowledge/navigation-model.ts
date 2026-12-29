@@ -23,6 +23,8 @@ export type KnowledgeNavigationSnapshot = Readonly<{
   state: 'preparing' | 'ready' | 'denied' | 'unavailable' | 'changed' | 'signed-out' | 'retired';
   frontier: KnowledgeNavigationFrontier;
   page?: KnowledgeNavigationPage;
+  /** While More is in flight, the visible rows still belong to the last successful request. */
+  retainedRequest?: KnowledgeNavigationRequest;
 }>;
 export type KnowledgeNavigationReader = (
   request: KnowledgeNavigationRequest,
@@ -65,7 +67,11 @@ export class KnowledgeNavigationReading {
       previous.frontier.request.subjectId === frontier.request.subjectId
         ? previous.page
         : undefined;
-    this.publish({ state: 'preparing', frontier, ...(retained ? { page: retained } : {}) });
+    this.publish({
+      state: 'preparing',
+      frontier,
+      ...(retained ? { page: retained, retainedRequest: previous.retainedRequest ?? previous.frontier.request } : {}),
+    });
     let result: KnowledgeNavigationResult;
     try {
       result = await this.read(frontier.request);

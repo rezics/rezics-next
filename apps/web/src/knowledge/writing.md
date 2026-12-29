@@ -299,8 +299,10 @@ The Notes product link opens `/knowledge`. In Notes and the directory, **New pri
 opens `/knowledge/new?destination=notebook` with the private editor ready for writing.
 Only filing prepares a command. An existing notebook supplies its own Subject. A new one
 needs an explicit Subject selection. Keep the same editor mounted while the location changes.
-The directory offers creation under its existing grants and shows the supplied titles and
-creation dates in native order. Filtering the directory by Subject uses
+The directory offers creation under its existing grants and shows supplied titles in native order.
+Show the creation day for matching titles and a short reference when the day matches too.
+Notebook details gives the exact creation time and a copyable notebook ID for any row.
+Filtering the directory by Subject uses
 the same authorized notebook query as the Subject page. Each choice starts at the first page, retires the previous
 cursor and clears rows from the previous disclosure scope. More retains the current page while waiting, then replaces
 it. A refusal removes the rows and dates. A denied Subject can be cleared to request the unfiltered directory.
@@ -309,8 +311,8 @@ Guests see the same action. Sign-in returns to creation for that Subject and any
 Copying returns to the cited publication. Neither return submits a command or reads private data before admission.
 The notebook picker in creation lists the writer’s notebooks. Choosing an existing notebook or selecting a
 notebook starts the corresponding bounded read. Confirming placement leaves a compact destination summary above
-the draft. Changing it preserves the writing. Choose by title and creation date. Only rows that still
-look alike need a compact code. Carry the same display label through the destination and copy review.
+the draft. Changing it preserves the writing. The picker and directory share the same
+[notebook comparison](notebook-identity.tsx). Carry the same display label through the destination and copy review.
 Labels stay separate from the exact placement and notebook operands. Structural identifiers and the
 duplicate body preview are disclosures. Restore keeps the admitted title through retry and receipt,
 scoped to the current visit. The title never replaces the original file, digest or request binding.
@@ -733,8 +735,8 @@ control. Neither reading nor opening the current version changes the reference.
 
 ## Notebook navigation orientation
 
-Only a focused keyboard page action or deliberate keyboard document return requests orientation;
-pointer actions and ordinary observations preserve the reader's focus. One ephemeral request is cancelled by
+Only a focused keyboard page action or deliberate keyboard return requests orientation.
+Pointer actions and ordinary observations preserve the reader's focus. One ephemeral request is cancelled by
 focus movement, pointer use, another key, window departure, a superseding request or owner replacement. Embedded
 navigation leaves orientation to its caller. More and Retry may orient their own branch result or failure
 boundary; disclosure retains focus on its expanded control;
@@ -742,8 +744,15 @@ no focus request starts a read. The organization-enabled notebook caller shares 
 commands, history and native producer keep their existing state contracts. Native page order, sparse continuation, exact-cursor Retry and explicit first-page
 Restart retain their existing contracts and twenty-row bound.
 
-A deliberate return consumes the existing one-slot frontier and selected document once, then makes the existing
-fresh native observation. A matching current result restores the selected document link; a missing selection or a
+A return from a notebook consumes its directory position once. Keep the selected ID, the visible page request,
+its optional Subject label and any distinguishing date or reference in the [same visit](navigation-return.ts)
+for up to 15 minutes. The active outline may also have one document return. Opening a retained row during
+More returns to the page it came from. A fresh read must admit that page again. The [later notebooks
+example](../stories/content/knowledge/knowledge-notebook-directory.stories.tsx) has three journals with the
+same name. Filter by The Little Prince, open More and return to the journal ending in 12.
+
+A deliberate document return consumes the saved frontier and selected document once, then makes a
+fresh native observation. A matching current result restores the selected link. A missing selection or a
 failed/changed reading orients its boundary only while the keyboard request still owns focus. Pointer return restores
 the position and selection without orientation. Expired or changed coordinates keep explicit Restart; return stores
 no page rows, body, DOM target or private data in persistent storage. StrictMode reattachment preserves the same live
