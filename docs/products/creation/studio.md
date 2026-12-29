@@ -9,6 +9,9 @@ of the first public release plan.
 
 ## Submit a video
 
+To [use an external video or show it on a game](../../capabilities/creation/video.md), start with
+the catalogue work. Hosting is optional.
+
 If your account has access, choose **Videos** → **New video**. Search for the catalogue work
 or save a private draft and link it later. Add rights evidence and credit. Check which tracks
 will be included before you start transfer. Keep the original until verification finishes.

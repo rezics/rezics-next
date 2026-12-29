@@ -53,6 +53,11 @@ R2 group.
 
 ## Video object storage
 
+See [video operations](../src/content/video/operations.md) for exact actions, grants and playback
+authority. The [worker](../src/content/video/worker.ts) advances verification and retirement.
+[Capacity and recovery](../src/content/video/operations.md#capacity-and-recovery) covers its
+leases, page limits and retry behavior.
+
 The [video port](../src/content/video/storage/index.ts) uses the same private bucket or development
 root as images. Its keys always start with `v/<packageRevisionId>/`. Content owns that revision
 for its entire lifetime. A new encode receives a new revision and never reuses a retired key.

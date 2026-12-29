@@ -69,6 +69,7 @@ by its statement. An artwork or video title opens its Subject even when no file 
 the supplied caption, credit and purpose on this occurrence. Apply spoiler and suitability controls
 before revealing the entry. Keep uploaded screenshots and their media credits on the attachment.
 
+Follow the [video reference](../creation/video.md#choose-the-reference) to play a particular cut or source.
 Playback requires a separately admitted source. A video can have a REZICS delivery, a file selected
 on the device or an explicit external watch destination. A supported embedded player can resume near
 its last position. A provider failure leaves the internal title and other available choices intact.

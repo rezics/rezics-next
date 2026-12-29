@@ -96,17 +96,21 @@ citations.
 
 In **Cite**, choose **Video** to find a video, film or episode. From an open video in a
 Post, **Cite this source** brings the cut and time into Cite in a new tab. Cite checks
-the public record. You can return to the Post by closing the tab.
+the public record. You can return to the Post by closing the tab. You can also paste
+a public REZICS video link. Review the source, cut and time shown after selecting the work.
 
 Choose **Follow the current selection** for the work as a whole. To keep one edit,
-use **Choose a cut** and select its label and duration. **More cuts** continues the list.
+use **Choose a cut or source** and compare the edition and cut ID. **More cuts** continues
+the list. **Require a specific source** keeps a single watch statement or published stream.
+If timing evidence is missing, cite that source as a whole. **Allow any source for this cut**
+keeps the edit when you remove a source restriction.
 Enter a start in seconds or minutes and seconds, such as `00:42`. The optional end is
 exclusive, so `00:49.000` finishes a seven-second passage. Leave both fields blank for
 the whole cut. Select **Require this exact encode** only when a different encoding of
 the same cut would change the evidence.
 
 The entry link opens the selected cut in a new tab. Check the passage before adding it.
-A project preserves the selected cut, optional encode and times. Different cuts can cite
+A project preserves the selected source, cut, optional encode and times. Different cuts can cite
 the same seconds. Plain text includes the exact link. CSL and BibLaTeX group passages
 under the same work. A public catalogue check cannot guarantee playback. An unavailable
 cut remains identifiable without substituting a different edit.

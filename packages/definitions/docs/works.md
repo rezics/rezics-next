@@ -168,8 +168,11 @@ addresses, upload and player routes, access tokens, signed URLs and expiring gra
 | `schema:version` | One cited edition or cut label, up to 250 characters |
 | `rezics:watchTimeline` | One lowercase public timeline UUID with evidence of exact correspondence |
 
-A citation grants no playback rights. Only the delivery authority can verify a current timeline
-match. URL, title, status and duration alone cannot establish one.
+A citation grants no playback rights. Only the [delivery authority](../../../services/kernel/src/content/video/operations.md)
+can verify a current timeline match. URL, title, status and duration alone cannot establish one.
+A cut can predate hosting. Keep its UUID when proposing the same edit in Studio. A conflicting
+cut on another spelling of that destination withholds time alignment. Use [video references](../../../docs/capabilities/creation/video.md)
+to distinguish a fixed destination from a cut that can move between encodings.
 
 When the host Type admits `rezics:galleryVideo`, link the work by Subject ID. Use
 `rezics:galleryVideoPurpose` for the role of that appearance. Released roles are `trailer`, `mv`,

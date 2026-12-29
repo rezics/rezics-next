@@ -486,6 +486,10 @@ These ordered readers can seek a bounded prefix of a single native index across 
   reads up to 21 active caption keys. Validate placement on each page and bind the generation
   to the cursor. Check current Realm disclosure and hydrate admitted definitions by exact key
   on the same snapshot. Each question and its Realm share a home.
+- [Video Studio](../../services/kernel/src/content/video/operations.md#capacity-and-recovery)
+  uses full coverage for staff queues. Seek at most 13 submissions, check the first 12 and close
+  that page under the same generation. Recheck the exact account, Subject and current presentation
+  before returning decisions or release details. The uploader's own queue uses the account home.
 - [Video appearances in Posts](../../services/kernel/src/content/video/posts.md) read up to
   13 candidate keys for an admitted work. Bind the placement generation to the sealed cursor
   and recheck coverage at close. Resolve each Post through its own current disclosure before
