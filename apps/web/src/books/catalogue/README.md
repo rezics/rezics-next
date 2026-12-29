@@ -115,6 +115,10 @@ If the link is gone, focus can move to the result status. A persisted departure 
 before freezing. Editing the ISBN or submitting again clears the return bookmark. History retains no labels,
 candidate list or private draft data.
 
+If a signed-in session changes during submission or a return lookup, show the current public answer
+in place. Cancel the earlier reader’s automatic opening and focus restoration, even if the same
+account signs back in before the answer arrives.
+
 The [mounted catalogue fixture](../../../tests/book-library-catalogue.test.tsx) covers Back during Edition
 loading, changed labels and order, a copy return with or without the selected Edition, a new match after
 contribution and edits during a delayed return read.
