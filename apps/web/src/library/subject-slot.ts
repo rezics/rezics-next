@@ -1,5 +1,5 @@
 import { configured, type SessionEnv } from '../session/client';
-import { cookie, SESSION_COOKIE, sessionStoreName, validId } from '../session/cookies';
+import { selectSiteSession } from '../session/cookies';
 
 /** Identity of the session actually used by this read, never an expected browser identity. */
 export type SubjectLibraryReadIdentity = { viewer: string; csrfToken: string | null };
@@ -16,11 +16,12 @@ export async function readSubjectSlotSession(
   sessionEnv: Partial<SessionEnv>,
 ): Promise<SubjectSlotSession> {
   if (!configured(sessionEnv)) return { state: 'unavailable', csrfToken: null };
-  const id = cookie(request, SESSION_COOKIE);
-  if (!validId(id)) return { state: 'signed-out', csrfToken: null };
+  const site = selectSiteSession(request, sessionEnv);
   try {
-    const name = sessionStoreName(request, id, sessionEnv);
-    const credential = await sessionEnv.SESSIONS.get(sessionEnv.SESSIONS.idFromName(name)).credential();
+    const credential =
+      site.status === 'selected'
+        ? await sessionEnv.SESSIONS.get(sessionEnv.SESSIONS.idFromName(site.name)).credential()
+        : site;
     if (credential.status === 'absent') return { state: 'signed-out', csrfToken: null };
     if (credential.status !== 'active') return { state: 'unavailable', csrfToken: null, sessionUnavailable: true };
     return {
