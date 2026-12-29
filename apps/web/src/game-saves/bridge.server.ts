@@ -5,7 +5,7 @@ import { directKernelFetch } from '../kernel/direct-fetch';
 import { readAdmittedResult } from '../kernel/exposure';
 import { MediaProblem } from '../media/kernel';
 import type { Locale } from '../paraglide/runtime';
-import { boundedBytes, rawJson } from '../security/bounded-body';
+import { readBoundedJson } from '../security/bounded-body';
 import { isDocumentNavigation } from '../security/document-navigation';
 import type { SessionEnv } from '../session/client';
 import { isAllowedSiteOrigin } from '../session/csrf';
@@ -90,7 +90,7 @@ export async function gameSaveResponse(
     if (!hasKernelOrigin()) return refused(503);
     let body: unknown;
     try {
-      body = rawJson(await boundedBytes(request, 132 * 1024));
+      body = await readBoundedJson(request, 132 * 1024);
     } catch (error) {
       return refused(error instanceof RangeError ? 413 : 400);
     }
