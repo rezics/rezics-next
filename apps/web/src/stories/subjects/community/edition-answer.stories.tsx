@@ -1,11 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, waitFor, within } from 'storybook/test';
 import { editionContributor, prepareEditionCorrection } from '../../../kernel/fake/book-identifiers';
 import {
   acceptedEditionReply,
   editionDiscussion,
   prepareReplyExample,
   replyEdition,
+  withdrawEditionReply,
 } from '../../../kernel/fake/book-reply-evidence';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
@@ -58,6 +61,33 @@ export const Cleared: Story = {
 export const Direct: Story = {
   name: 'Open the shared revision independently',
   render: () => visit('edited', true),
+};
+
+export const InspectSeveralEditions: Story = {
+  ...Direct,
+  name: 'Review two printings before the reply is withdrawn',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const action = m.reply_evidence_action();
+    await userEvent.click(await canvas.findByRole('button', { name: action }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: action });
+    const picker = within(dialog);
+    const editions = () => dialog.querySelectorAll<HTMLButtonElement>('button[data-edition]');
+    await waitFor(() => expect(editions()).toHaveLength(3));
+    const [first, second, third] = editions();
+    const edit = () => picker.queryAllByRole('link', { name: m.reply_evidence_edition_edit() });
+    await userEvent.click(first!);
+    await userEvent.click(second!);
+    await waitFor(() => expect(edit()).toHaveLength(2));
+    await expect(second).toHaveFocus();
+    await userEvent.click(first!);
+    await expect(edit()).toHaveLength(1);
+    await expect(edit()[0]!.getAttribute('href')).toContain(second!.dataset.edition);
+    withdrawEditionReply();
+    await userEvent.click(third!);
+    await expect(await picker.findByText(m.reply_evidence_unavailable())).toBeVisible();
+    await expect(edit()).toHaveLength(0);
+  },
 };
 
 export const ChangedText: Story = {

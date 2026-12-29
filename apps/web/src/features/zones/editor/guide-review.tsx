@@ -44,7 +44,8 @@ export function GuideReferences({
 }) {
   const [filters, setFilters] = useState<Filters>(initial);
   const [position, setPosition] = useState(1);
-  const [active, setActive] = useState<{ link: GuideLink; edit: boolean }>();
+  const [expanded, setExpanded] = useState<ReadonlySet<GuideLink>>();
+  const [editing, setEditing] = useState<GuideLink>();
   const [focusIndex, setFocusIndex] = useState<number>();
   const [last, setLast] = useState<string>();
   const region = useRef<HTMLDetailsElement>(null);
@@ -65,15 +66,27 @@ export function GuideReferences({
   const offset = (current - 1) * windowSize;
   const filtered = !!(filters.query || filters.from || filters.to || filters.kind !== 'all');
   const repaired = draft && last ? entries.find((entry) => entry.id === last)?.link : undefined;
+  // A new draft can reuse a grid slot for another link. Keep details within this review window.
+  useLayoutEffect(() => {
+    setExpanded(undefined);
+    setEditing(undefined);
+  }, [review, filters, current]);
+
+  function toggle(link: GuideLink) {
+    const next = new Set(expanded);
+    if (next.has(link)) {
+      next.delete(link);
+      if (editing === link) setEditing(undefined);
+    } else next.add(link);
+    setExpanded(next);
+  }
   function change(next: Filters) {
     setFilters(next);
-    setActive(undefined);
     setLast(undefined);
     setPosition(1);
   }
   function move(index: number) {
     setPosition(Math.floor(index / windowSize) + 1);
-    setActive(undefined);
     setFocusIndex(index);
   }
   useLayoutEffect(() => {
@@ -172,7 +185,6 @@ export function GuideReferences({
       <ol className="divide-y">
         {matches.slice(offset, offset + windowSize).map((entry, index) => {
           const at = offset + index;
-          const open = active?.link === entry.link;
           return (
             <GuideRow
               key={entry.id}
@@ -184,11 +196,11 @@ export function GuideReferences({
               locale={locale}
               disabled={disabled}
               editable={editable}
-              open={open}
-              editing={open && active.edit}
+              open={expanded?.has(entry.link) ?? false}
+              editing={editing === entry.link}
               onPreview={onPreview}
-              onToggle={() => setActive(open ? undefined : { link: entry.link, edit: false })}
-              onEdit={(edit) => setActive({ link: entry.link, edit })}
+              onToggle={() => toggle(entry.link)}
+              onEdit={(edit) => setEditing(edit ? entry.link : undefined)}
               onNavigate={(event) => {
                 if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
                 const target =

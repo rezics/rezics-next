@@ -218,9 +218,10 @@ can differ even when their previews agree. Opening one row repeats the associati
 check and adds at most one anonymous Global Subject read under the same deadline.
 Resolve only the selected original. Return its record revision and the
 [editor’s edition facts](../subject/edition-correction-facts.ts). A changed link set
-retires the choices. A failed inspection can retry in place. Changing pages or
-closing the row drops the inspection. Reading all 128 records would take up to
-32 preview windows and 128 deliberate inspections. There is no speculative scan.
+retires the choices. Each edition in the current window opens independently, with
+its own retry. Closing one drops only its inspection. Changing pages or choosing
+**Keep for comparison** closes all inspections. Reading all 128 records would take
+up to 32 preview windows and 128 deliberate inspections. There is no speculative scan.
 
 To [compare two printings](../../../../docs/research/product-visits/printingpair.md),
 keep the first original ID and observed revision in this open chooser. The second

@@ -249,9 +249,12 @@ occurrences matching the other filters. An alias can also have a missing heading
 **Text changed only** compares the displayed label with the saved grid slot at the
 same address and language, excluding pending path rewrites.
 
-Open one row to inspect or edit it. Use Up and Down across windows of eight links
-or Home and End for the first and last match. Repairing an issue leaves the next
-match in its place when available. **Clear filters** returns to the entire list.
+Open several rows to compare destinations and guest checks. Each row closes independently.
+You can inspect another link while editing one. **Change link** moves the editor to that row.
+Apply your edit to the draft before switching editors, changing filters or leaving the current
+window of eight links. Use Up and Down across windows or Home and End for the first and last
+match. Repairing an issue leaves the next match in its place when available. **Clear filters**
+returns to the entire list.
 [How to distinguish similar links](../../research/product-visits/linkdeskcheck.md)
 
 Match a Section’s continuation or a LinkGrid address under this exact Zone ID.
