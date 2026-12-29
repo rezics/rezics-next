@@ -4,7 +4,7 @@ import { checkHostPressureProgram } from './check-host-pressure.ts';
 import { parseRemotePhysicalRunReceipt, parseRunLifetimeFailure, RUN_PRESSURE_FAILURE_MARKER } from './remote-check.ts';
 import { remoteLifetimeInfrastructureCause } from './worker-check.ts';
 
-test('pressure admission distinguishes lock contention, unavailable samples and a measured pause', () => {
+test('only valid pressure observations and committed state can sustain a pause recovery or shed', () => {
   const result = spawnSync(
     'python3',
     [
@@ -13,18 +13,57 @@ test('pressure admission distinguishes lock contention, unavailable samples and 
         `
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
-with TemporaryDirectory() as root, patch.object(Path, 'read_text') as read:
-    with (Path(root) / '.host-pressure.lock').open('a') as lock:
+with TemporaryDirectory() as root:
+    saved = Path(root) / '.host-pressure.json'
+    def sample(now, io, boot='boot'):
+        def read(path):
+            if path == saved: return path.read_bytes().decode()
+            value = {'boot_id': boot, 'memory': 'full avg10=0', 'io': io}[path.name]
+            if isinstance(value, OSError): raise value
+            return value
+        with patch.object(Path, 'read_text', read), patch.object(time, 'monotonic', return_value=now):
+            return update_host_pressure(root, True)
+
+    severe, healthy = 'full avg10=25', 'full avg10=0'
+    unavailable = 'unavailable', False, None
+    assert sample(0, severe)[:2] == ('paused', False)
+    before = saved.read_bytes()
+    with (Path(root) / '.host-pressure.lock').open('a') as lock, patch.object(Path, 'read_text') as read:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         assert update_host_pressure(root, True) == ('state-lock', False, None)
         read.assert_not_called()
-    for missing in [OSError(), 'some avg10=0', 'full avg10=nan']:
-        read.side_effect = ['boot', 'full avg10=0', missing]
-        assert update_host_pressure(root, True) == ('unavailable', False, None)
-    assert not (Path(root) / '.host-pressure.json').exists()
-    read.side_effect = ['boot', 'full avg10=0', 'full avg10=10', FileNotFoundError()]
-    admission, shed, evidence = update_host_pressure(root, True)
-    assert admission == 'paused' and not shed and evidence['ioFull'] == 10
+    assert saved.read_bytes() == before
+    for now in range(1, 16):
+        assert sample(now, [OSError(), 'some avg10=0', 'full avg10=nan'][now % 3]) == unavailable
+    admission, shed, evidence = sample(16, severe)
+    assert admission == 'paused' and not shed and evidence['sustainedMs'] == 0
+    assert sample(31, severe)[1]
+
+    pending = Path(root) / '.host-pressure.json.pending'
+    pending.write_text('{')
+    assert sample(32, severe) == unavailable
+    assert not pending.exists()
+    assert json.loads(saved.read_text()) == {'boot': 'boot', 'paused': True, 'lastShed': 31}
+    assert sample(33, healthy)[0] == 'paused'
+    assert sample(34, 'some avg10=0') == unavailable
+    assert sample(63, healthy)[0] == 'paused'
+    assert sample(64, healthy, boot='') == unavailable
+    assert sample(93, healthy)[0] == 'paused'
+    assert sample(123, healthy)[0] == 'clear'
+
+    assert sample(124, severe)[0] == 'paused'
+    with patch.object(Path, 'read_bytes', side_effect=OSError()):
+        assert sample(125, severe) == unavailable
+    assert sample(140, severe) == unavailable
+    assert sample(141, severe)[2]['sustainedMs'] == 0
+
+    for invalid in [{}, {'paused': 0}, {'paused': True, 'healthySince': False},
+                    {'paused': True, 'severeSince': '0'}, {'paused': True, 'severeSince': -1},
+                    {'paused': True, 'lastShed': float('nan')}, {'paused': True, 'lastShed': 143}]:
+        saved.write_text(json.dumps({'boot': 'boot', **invalid}))
+        assert sample(142, healthy) == unavailable
+    assert sample(1, healthy, boot='new-boot')[0] == 'clear'
+    assert sample(2, healthy, boot='new-boot')[0] == 'clear'
 `,
     ],
     { encoding: 'utf8' },

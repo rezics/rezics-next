@@ -56,26 +56,51 @@ def update_host_pressure(directory, ordinary=False):
                         return sample
                     break
             raise ValueError('missing or invalid full pressure')
+        unavailable = 'unavailable', False, None
+        path = root / '.host-pressure.json'
+        pending = root / '.host-pressure.json.pending'
+        # Under this lock a pending file denotes a gap, never a committed observation.
+        interrupted = pending.exists()
         try:
+            previous = json.loads(path.read_text())
+            if not isinstance(previous, dict) or not isinstance(previous.get('boot'), str) or not previous['boot'].strip():
+                raise ValueError('invalid pressure state')
+        except FileNotFoundError:
+            previous = {}
+        except (OSError, ValueError, RecursionError):
+            # Invalidate any timers once the committed state can be read again.
+            if not interrupted:
+                pending.touch()
+            return unavailable
+        try:
+            if interrupted:
+                raise ValueError('interrupted pressure observation')
             boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
             if not boot:
                 raise ValueError('missing boot identity')
             memory_full, io_full = full('memory'), full('io')
+            now = time.monotonic()
+            if previous.get('boot') == boot:
+                if type(previous.get('paused')) is not bool:
+                    raise ValueError('invalid pressure pause')
+                for key in ('healthySince', 'severeSince', 'lastShed'):
+                    if key in previous and (type(previous[key]) not in (int, float) or not 0 <= previous[key] <= now):
+                        raise ValueError('invalid pressure timestamp')
         except (OSError, ValueError, KeyError):
-            return 'unavailable', False, None
-        path = root / '.host-pressure.json'
-        try:
-            previous = json.loads(path.read_text())
-            if not isinstance(previous, dict): previous = {}
-        except (OSError, ValueError):
-            previous = {}
-        now = time.monotonic()
-        state, shed = pressure_transition(previous, memory_full, io_full, now, boot, ordinary)
+            # An observation gap breaks both continuous intervals. Keep the pause and shed cooldown.
+            state = dict(previous)
+            state.pop('healthySince', None)
+            state.pop('severeSince', None)
+            result = unavailable
+        else:
+            state, shed = pressure_transition(previous, memory_full, io_full, now, boot, ordinary)
+            admission = 'paused' if state['paused'] else 'clear'
+            result = admission, shed, {'memoryFull': memory_full, 'ioFull': io_full,
+                'sustainedMs': max(0, round((now - state.get('severeSince', now)) * 1000))}
         if state != previous:
-            pending = root / '.host-pressure.json.pending'
             pending.write_text(json.dumps(state, sort_keys=True))
             os.replace(pending, path)
-        admission = 'paused' if state['paused'] else 'clear'
-        return admission, shed, {'memoryFull': memory_full, 'ioFull': io_full,
-            'sustainedMs': max(0, round((now - state.get('severeSince', now)) * 1000))}
+        elif interrupted:
+            pending.unlink()
+        return result
 `;
