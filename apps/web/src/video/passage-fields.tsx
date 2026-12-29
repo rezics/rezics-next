@@ -18,8 +18,9 @@ type Fields = {
   change: (value?: Passage) => void;
 };
 
-function Cuts({ subjectId, use, change }: Pick<Fields, 'subjectId' | 'use' | 'change'>) {
+function Cuts({ subjectId, use, change, value }: Fields) {
   const [page, setPage] = useState<{ cursor?: string }>({});
+  const [requireSource, fix] = useState<boolean | undefined>(value?.sourceId ? true : undefined);
   const [result, setResult] = useState<VideoResolution | 'error'>();
   useEffect(() => {
     const controller = new AbortController();
@@ -47,33 +48,39 @@ function Cuts({ subjectId, use, change }: Pick<Fields, 'subjectId' | 'use' | 'ch
       </div>
     );
   const sources = result.blocked ? [] : result.sources.filter((source) => source.subjectId === subjectId);
-  const external = result.blocked ? [] : externalPassages(watchDestinations(result.watch));
-  const timelines = external.map((cut) => cut.timelineId);
+  const watch = result.blocked ? [] : watchDestinations(result.watch);
+  const fixed = requireSource ?? (!sources.length && !!watch.length && !watch.some((choice) => choice.timelineId));
+  const external = externalPassages(watch, fixed);
+  const identifiers = external.map((cut) => (cut.sourceId ?? cut.timelineId)!);
+  const hostedIds = sources.map((source) => (fixed ? source.publicationId : source.packageRevisionId));
   const next = !result.blocked && result.nextCursor;
   return (
     <div className="grid min-w-0 gap-1">
+      {(!!watch.length || !!sources.length || fixed) && !result.blocked && (
+        <label className="ui-touch-target flex items-center gap-2">
+          <NativeCheckbox checked={fixed} onChange={(event) => fix(event.currentTarget.checked)} />
+          {m.document_video_require_source()}
+        </label>
+      )}
       {sources.map((source) => (
         <Button
           type="button"
           key={source.publicationId}
           variant="outline"
           className="ui-control h-auto w-full justify-start whitespace-normal text-start"
-          onClick={() => change(selectedPassage(source))}
+          onClick={() => change(selectedPassage(source, fixed))}
         >
           <span className="min-w-0 flex-1 wrap-anywhere">{source.label}</span>
           <bdi className="tabular-nums">{videoTime(source.durationMs)}</bdi>
           <bdi className="font-mono text-xs">
-            {shortenIdentifier(
-              source.packageRevisionId,
-              sources.map((entry) => entry.packageRevisionId),
-            )}
+            {shortenIdentifier(fixed ? source.publicationId : source.packageRevisionId, hostedIds)}
           </bdi>
         </Button>
       ))}
-      {external.map((cut) => (
+      {external.map((cut, index) => (
         <Button
           type="button"
-          key={'watch:' + cut.timelineId}
+          key={'watch:' + identifiers[index]}
           variant="outline"
           className="ui-control h-auto w-full justify-start whitespace-normal text-start"
           onClick={() => change(cut)}
@@ -84,7 +91,7 @@ function Cuts({ subjectId, use, change }: Pick<Fields, 'subjectId' | 'use' | 'ch
               <span className="block text-xs text-muted-foreground">{m.document_video_whole_cut_only()}</span>
             )}
           </span>
-          <bdi className="font-mono text-xs">{shortenIdentifier(cut.timelineId, timelines)}</bdi>
+          <bdi className="font-mono text-xs">{shortenIdentifier(identifiers[index]!, identifiers)}</bdi>
         </Button>
       ))}
       {!sources.length && !external.length && !next && <p role="status">{m.document_video_no_cuts()}</p>}
@@ -109,7 +116,7 @@ export function PassageFields({ subjectId, use, value, change }: Fields) {
   const toggle = useRef<HTMLButtonElement>(null);
   const error = useId();
   const valid = !!passageReference(subjectId, value);
-  const wholeOnly = value?.externalTiming === 'whole';
+  const wholeOnly = !!value && (!value.timelineId || value.externalTiming === 'whole');
   function select(next?: Passage) {
     change(next);
     choose(false);
@@ -119,10 +126,24 @@ export function PassageFields({ subjectId, use, value, change }: Fields) {
     <div className="grid min-w-0 gap-2 text-sm">
       <div className="flex flex-wrap items-baseline gap-2">
         {value ? (
-          <span className="wrap-anywhere font-medium">
-            {value.label || m.document_video_cut()} ·{' '}
-            <bdi className="font-mono">{shortenIdentifier(value.timelineId)}</bdi>
-            {value.durationMs !== undefined && ' · ' + videoTime(value.durationMs)}
+          <span className="grid min-w-0 gap-1 wrap-anywhere font-medium">
+            {value.sourceId && (
+              <span>
+                {m.video_player_fixed()} · <bdi className="font-mono">{shortenIdentifier(value.sourceId)}</bdi>
+              </span>
+            )}
+            {(value.timelineId || value.label) && (
+              <span>
+                <bdi>{value.label || m.document_video_cut()}</bdi>
+                {value.timelineId && (
+                  <>
+                    {' '}
+                    · <bdi className="font-mono">{shortenIdentifier(value.timelineId)}</bdi>
+                  </>
+                )}
+                {value.durationMs !== undefined && ' · ' + videoTime(value.durationMs)}
+              </span>
+            )}
           </span>
         ) : (
           <span>{m.document_video_follow()}</span>
@@ -138,13 +159,27 @@ export function PassageFields({ subjectId, use, value, change }: Fields) {
         >
           {choosing ? m.action_cancel() : m.document_video_choose()}
         </Button>
+        {value?.sourceId && value.timelineId && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ui-control-sm"
+            onClick={() => {
+              const { sourceId: _source, label: _label, externalTiming: _timing, ...cut } = value;
+              select(cut);
+            }}
+          >
+            {m.document_video_any_source()}
+          </Button>
+        )}
         {value && (
           <Button type="button" variant="ghost" size="sm" className="ui-control-sm" onClick={() => select()}>
             {m.document_video_follow()}
           </Button>
         )}
       </div>
-      {choosing && <Cuts subjectId={subjectId} use={use} change={select} />}
+      {choosing && <Cuts subjectId={subjectId} use={use} value={value} change={select} />}
       {wholeOnly && <p className="text-muted-foreground">{m.document_video_whole_cut_only()}</p>}
       {value && !wholeOnly && (
         <>

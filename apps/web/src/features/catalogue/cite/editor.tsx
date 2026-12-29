@@ -1,6 +1,7 @@
 import type { VideoReference } from '@rezics/document/snapshot';
 import { PassageFields } from '../../../video/passage-fields';
 import { passageReference, type Passage } from '../../../video/passage';
+import { hasVideoFragment, pastedVideoLink, videoLinkChoice, type VideoChoice } from '../../../video/pasted-link';
 import { passageKey, passagePath, videoSource } from './passage';
 import { useId, useState, type ReactNode } from 'react';
 import { EntityPicker } from '@rezics/ui/entity-picker';
@@ -29,7 +30,7 @@ export function FinderField({
   locale: Locale;
   action?: ReactNode;
   find: Finder;
-  choose: (id: string, isbn?: string) => void;
+  choose: (id: string, isbn?: string, video?: VideoReference) => void;
 }) {
   const o = { locale };
   const id = useId();
@@ -79,20 +80,34 @@ export function FinderField({
           value={[]}
           src={coverSrc}
           className="[&_[role=option]_.line-clamp-2]:line-clamp-none"
-          canSearchAll={(text) => entryInput(text).kind === 'name'}
+          canSearchAll={(text) => !hasVideoFragment(text) && entryInput(text).kind === 'name'}
           searchPage={find.page && ((text, signal, cursor) => find.page!(text, signal, cursor, filter))}
           search={async (text, signal) => {
-            const result = await find(text, filter, signal);
+            const link = hasVideoFragment(text) ? pastedVideoLink(text) : undefined;
+            if (link === null) {
+              setFeedback({ validation: m.document_video_link_invalid({}, o) });
+              return [];
+            }
+            const result = await find(link?.subjectId ?? text, filter, signal);
             signal.throwIfAborted();
             const editions = result.kind === 'ready' && result.items.length > 1 && result.items[0]?.isbn;
             const message = entryFeedback(result, locale);
             setFeedback(message ?? (editions ? { notice: m.literary_edition_choose({}, o) } : undefined));
             if (message?.validation) return [];
             if (result.kind !== 'ready') throw new Error('Citation lookup unavailable');
+            if (link) {
+              const choice = videoLinkChoice(result.items[0], link);
+              if (choice) return [choice];
+              setFeedback({ validation: m.document_video_unavailable({}, o) });
+              return [];
+            }
             return result.items;
           }}
-          onValueChange={([choice]: EntryChoice[]) => {
-            if (choice) choose(choice.id, choice.isbn);
+          onValueChange={([choice]: (EntryChoice & VideoChoice)[]) => {
+            if (!choice) return;
+            // Explicitly choosing the whole work also replaces a previous pin on that same work.
+            const video = choice.video ?? (choice.types.some(videoSource) ? { subjectId: choice.id } : undefined);
+            choose(choice.id, choice.isbn, video);
           }}
         />
       </div>

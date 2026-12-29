@@ -145,8 +145,9 @@ export function CiteWorkspace({
     const matches = !isbn || (!!source?.isbn && normalizeBookIsbn(source.isbn) === isbn);
     // Remember where the writer checked the locator, even across retries or multiple replacements.
     const locationSource = draft?.locationSource ?? id;
-    const previous = position === null ? pin : rows[position]?.video;
-    const passage = draft?.id === id ? draft.passage : previous?.subjectId === id ? savedPassage(previous) : undefined;
+    const previous = pin ?? (position === null ? undefined : rows[position]?.video);
+    const passage =
+      !pin && draft?.id === id ? draft.passage : previous?.subjectId === id ? savedPassage(previous) : undefined;
     const authors = rows.find((row) => row.id === id)?.authors ?? [];
     setDraft({
       id,
@@ -500,7 +501,9 @@ export function CiteWorkspace({
                     </Button>
                   )
                 }
-                choose={(id, isbn) => void inspect(id, draft?.position ?? null, draft?.location ?? '', isbn)}
+                choose={(id, isbn, video) =>
+                  void inspect(id, draft?.position ?? null, draft?.location ?? '', isbn, undefined, video)
+                }
               />
               {!populated && (
                 <p className="border-t pt-4 text-sm text-muted-foreground">
