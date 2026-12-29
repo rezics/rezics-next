@@ -307,11 +307,6 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/content/edition-subject.ts",
-          "edge": "value import \"../semantic/language.ts\" #1 => services/kernel/src/semantic/language.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/edition-subject.ts",
           "edge": "value import \"../semantic/read-subject-reference.sql\" #1 => services/kernel/src/semantic/read-subject-reference.sql"
         },
         {
