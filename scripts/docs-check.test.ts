@@ -266,9 +266,11 @@ describe('documentation links and owner rules', () => {
     write(
       'docs/development/source.md',
       '[gone](../gone.md#missing) and [anchor](./target.md#absent)\n' +
-        '[code](../../src/) [unknown](../../local/) [no heading](../../src/#unknown)\n',
+        '[code](../../src/) [unknown](../../local/) [no heading](../../src/#unknown)\n' +
+        '[baseline](../../src/migrations/)\n',
     );
     write('src/example.ts', 'export {};\n');
+    write('src/migrations/current/baseline.sql', 'select 1;\n');
     write('docs/development/target.md', '# Present\n');
     write('docs/development/inbound.md', '[removed](./deleted.md)\n');
     write('docs/development/deleted.md', '# Deleted\n');
@@ -276,6 +278,7 @@ describe('documentation links and owner rules', () => {
     write('local/untracked.ts', 'export {};\n');
     const full = await runDocsCheck(root);
     expect(output(full)).not.toContain('target ../../src/ does not resolve');
+    expect(output(full)).not.toContain('target ../../src/migrations/ does not resolve');
     expect(output(full)).toContain('target ../../local/ does not resolve');
     expect(output(full)).toContain('target ../../src/#unknown does not resolve');
     expect(output(full)).toContain(
@@ -285,10 +288,16 @@ describe('documentation links and owner rules', () => {
       'link-anchor | docs/development/source.md | target ./target.md#absent has no matching anchor',
     );
     rmSync(path.join(root, 'docs/development/deleted.md'));
+    execFileSync('git', ['mv', 'src/migrations/current/baseline.sql', 'src/baseline.sql'], { cwd: root });
+    write('src/migrations/generated.ts', 'export {};\n');
     const changed = await runDocsCheck(root, ['--changed', 'HEAD']);
     expect(output(changed)).toContain(
       'link-target | docs/development/inbound.md | target ./deleted.md does not resolve',
     );
+    expect(output(changed)).toContain(
+      'link-target | docs/development/source.md | target ../../src/migrations/ does not resolve',
+    );
+    expect(output(changed)).not.toContain('target ../../src/#unknown');
   });
 
   test('changed mode checks changed Markdown without scanning unrelated broken links', async () => {
