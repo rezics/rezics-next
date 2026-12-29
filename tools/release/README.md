@@ -239,6 +239,11 @@ public key set on Account. Refresh the mounted catalogue projection when changin
 Use a private `main-web.json` with AUTH_ISSUER, API_RESOURCE, WEBSITE_CLIENT_ID, WEBSITE_CLIENT_KEY
 (the serialized private JWK), SITE_ORIGINS, PUBLIC_ORIGIN, KERNEL_ORIGIN and TURNSTILE_SITE_KEY.
 The tool supplies the registered WEBSITE_SCOPES. Provision the Worker storage in the intended account.
+For hosted video, configure the [private Content storage group](../../services/kernel/docs/content.md#video-object-storage)
+in both main-api.env and main-worker.env for the same environment-specific MEDIA bucket.
+Keep the API read credential separate from the job worker's storage access. Never put either in main-web.json.
+Refresh Account's operation catalogue and obtain fresh consent for the intended video scopes.
+Each video action and its Global exposure grant remain separate decisions.
 The standalone Account build omits optional links to an unlaunched Website.
 
 A migrated store with no books can pass the API health check. For
