@@ -165,7 +165,7 @@ test('the production route creates Book and Anime releases, then retries only th
   const bookPost = requests.find(({ method, url }) => method === 'POST' && url === '/v1/subjects');
   expect(bookPost).toBeDefined();
   expect(bookPost!.authorization).toStartWith('Bearer ');
-  expect(bookPost!.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(bookPost!.idempotencyKey).toMatch(/^"[0-9a-f-]{36}"$/i);
   const bookInput = JSON.parse(bookPost!.body!) as CreatedInput;
   expect(bookInput.type).toBe('bf:Instance');
   expect(bookInput.labels.en).toBe('Native paperback edition');

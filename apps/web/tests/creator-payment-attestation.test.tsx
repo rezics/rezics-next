@@ -104,7 +104,7 @@ test('native markPaid binds route, reference, original key, current session and 
     ]);
     expect(await call.json()).toEqual({ paidReference: input.paidReference });
     expect(call.headers.get('authorization')).toBe(`Bearer current-${name}`);
-    expect(call.headers.get('idempotency-key')).toBe(input.idempotencyKey);
+    expect(call.headers.get('idempotency-key')).toBe(`"${input.idempotencyKey}"`);
     expect([call.cache, call.redirect]).toEqual(['no-store', 'manual']);
   }
   const count = calls.length;

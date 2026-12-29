@@ -44,7 +44,7 @@ mock.module('@tanstack/react-start/server', () => ({
 }));
 const { loadOffer } = await import('../src/checkout/offer.server');
 const { loadOrderPage } = await import('../src/checkout/order.server');
-const { loadBuyerEntitlementCurrent, loadBuyerEntitlementsCurrent } = await import('../src/checkout/entitlements');
+const { loadBuyerEntitlementCurrent, loadBuyerEntitlementsCurrent } = await import('../src/checkout/entitlement-read');
 
 const buyer = 'Bearer current-buyer';
 const renderReceipt = (order: Parameters<typeof OrderPage>[0]['order']) => {

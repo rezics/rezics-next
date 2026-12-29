@@ -498,7 +498,7 @@ test('Relation Editor proposal/exact-slot family keeps independent native associ
     });
     expect(proposal.authorization).toBe('Bearer fixture');
     expect(proposal.session).toBe('relation-session');
-    expect(proposal.key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(proposal.key).toMatch(/^"[0-9a-f-]{36}"$/);
     expect(selected).toBe(0);
     await confirm(region(), m.candidate_accept());
     expect(commands[0]).toMatchObject({ operation: 'accept', head: null, slot: journey.slot });

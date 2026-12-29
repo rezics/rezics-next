@@ -4,16 +4,15 @@ import { useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../kernel/query';
 import { useCreatorCurrentOrigin, useCreatorIntent } from './creator-current-origin';
+import { readCreatorStatementCurrent, readCreatorStatementsCurrent } from './creator-statements';
 import {
   acceptsStatementsCurrent,
-  readCreatorStatementCurrent,
-  readCreatorStatementsCurrent,
   type CreatorStatementCurrentRead,
   type CreatorStatementData,
   type CreatorStatementsAddress,
   type CreatorStatementsCurrentRead,
   type CreatorStatementsData,
-} from './creator-statements';
+} from './creator-statement-admission';
 import { CreatorStatementPage } from './creator-statement-page';
 import { CreatorStatementsPage, StatementPayment } from './creator-statements-page';
 import { CreatorPaymentAttestation } from './creator-payment-attestation-form';

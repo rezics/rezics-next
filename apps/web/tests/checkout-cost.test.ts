@@ -315,7 +315,7 @@ test('checkout start stays within its bound as s grows', async () => {
       method: 'POST',
       path: '/v1/orders',
       authorization: `Bearer ${accessToken}`,
-      idempotencyKey,
+      idempotencyKey: `"${idempotencyKey}"`,
       body: { offerId: targetOfferId, expectedOfferRevision: 3 },
     });
     expect(counts.r2).toBe(0);

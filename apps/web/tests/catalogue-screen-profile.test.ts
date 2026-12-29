@@ -92,7 +92,7 @@ test('Film television and episode editor uses actual released metadata native wr
   });
   const write = native.calls.find((call) => call.method === 'POST')!;
   expect(write.body).toEqual(draft.item);
-  expect(write.key).toBe(command.key);
+  expect(write.key).toBe(`"${command.key}"`);
   expect(Object.keys(write.body as object).sort()).toEqual(['aliases', 'descriptions', 'labels', 'statements', 'type']);
   expect(native.calls.at(-1)).toMatchObject({
     path: `/v1/subjects/${catalogueCreatedId}`,
@@ -167,5 +167,5 @@ test('Screen corrections keep unchanged qualifiers and per-field uncertain keys 
   expect(creates).toHaveLength(2);
   expect(creates[0]!.body).toEqual(command.item);
   expect(creates[1]!.body).toEqual(creates[0]!.body);
-  expect(creates[1]!.key).toBe(command.key);
+  expect(creates[1]!.key).toBe(`"${command.key}"`);
 });

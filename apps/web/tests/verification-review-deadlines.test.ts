@@ -114,7 +114,7 @@ for (const body of [false, true]) {
       expect((await performOperation(client, 'Bearer renewed', operation)).state).toBe('accepted');
       expect(calls[1]!.url).toBe(calls[0]!.url);
       expect(await calls[1]!.json()).toEqual(await calls[0]!.json());
-      expect(calls.every((call) => call.headers.get('idempotency-key') === JSON.stringify(operation.key))).toBe(true);
+      expect(calls.every((call) => call.headers.get('idempotency-key') === `"${operation.key}"`)).toBe(true);
     });
 }
 

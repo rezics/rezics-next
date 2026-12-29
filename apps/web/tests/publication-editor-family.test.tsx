@@ -378,7 +378,7 @@ test('independent publication creation, local corrections, immutable recovery an
     expect(uncertain.loads()).toBe(1); // Even a refresh hint cannot rewrite an uncertain command.
     const posts = uncertain.fixture.calls.filter((call) => call.method === 'POST');
     expect(posts).toHaveLength(2);
-    expect(posts[0]).toMatchObject({ body: original.item, key: original.key, authorization: 'Bearer fixture' });
+    expect(posts[0]).toMatchObject({ body: original.item, key: `"${original.key}"`, authorization: 'Bearer fixture' });
     expect(posts[1]).toEqual(posts[0]);
     expect(uncertain.fixture.calls).toHaveLength(12);
     expect(uncertain.fixture.receipts.size).toBe(1);

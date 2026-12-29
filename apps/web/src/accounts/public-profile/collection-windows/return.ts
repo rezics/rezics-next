@@ -2,11 +2,26 @@ import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
+import type { AccountView } from '../../../features/pages/account-profile-reading';
+import type { readAgentPage } from '../../../features/pages/agent-actions';
+import { useProfileReading } from '../reader-presentation/adapter';
 
 type Withdrawal = { state: 'preparing' } | { state: 'unavailable'; retry: () => void };
 
 /** The overview and the named window can both outlive their public listing in browser history. */
-export function usePublicProfileReturn(key: readonly (string | null)[], view?: string) {
+export function usePublicProfileVisit({
+  queryKey: key,
+  data,
+  handle,
+  locale,
+  view,
+}: {
+  queryKey: readonly (string | null)[];
+  data: Awaited<ReturnType<typeof readAgentPage>>;
+  handle: string;
+  locale: string;
+  view?: Exclude<AccountView, 'overview' | 'realms'>;
+}) {
   // The route recreates the public key on render. Keep the same visit until its coordinates change.
   const queryIdentity = JSON.stringify(key);
   const router = useRouter();
@@ -67,5 +82,13 @@ export function usePublicProfileReturn(key: readonly (string | null)[], view?: s
       client.removeQueries({ queryKey: JSON.parse(queryIdentity), exact: true });
     };
   }, [client, queryIdentity, view]);
-  return withdrawal;
+  // Withdraw private preferences with the public response. A book directory has no profile reading controls.
+  const reading = useProfileReading({
+    handle,
+    locale,
+    path: view === undefined ? { kind: 'overview' } : { kind: 'view', view },
+    enabled: !withdrawal && data.kind === 'page' && (view !== undefined || !data.bookCredits),
+    owner: data,
+  });
+  return { withdrawal, reading };
 }

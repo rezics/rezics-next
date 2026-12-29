@@ -1,7 +1,7 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { renderToString } from 'react-dom/server';
 import * as start from '../.storybook/react-start';
-import type { BuyerEntitlement, BuyerEntitlementsPage } from '../src/checkout/entitlements';
+import type { BuyerEntitlement, BuyerEntitlementsPage } from '../src/checkout/entitlement-read';
 import { mappedEntitlement, revokedEntitlement } from '../src/kernel/fake/entitlements';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));

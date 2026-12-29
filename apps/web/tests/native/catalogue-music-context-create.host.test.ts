@@ -140,8 +140,8 @@ suite.test('guest, unavailable observation, revoked grant, and a stale sealed co
     await page.getByRole('alert').filter({ hasText: m.catalogue_create_denied() }).waitFor();
     const stale = await creationPosts(stack, staleLabel);
     expect(stale.map((request) => request.responseStatus)).toEqual([403]);
-    expect(stale[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(blockedCommand).toContain(stale[0]!.idempotencyKey!);
+    expect(stale[0]?.idempotencyKey).toMatch(/^"[0-9a-f-]{36}"$/i);
+    expect(blockedCommand).toContain(JSON.parse(stale[0]!.idempotencyKey!));
   });
 });
 

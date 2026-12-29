@@ -115,12 +115,12 @@ test('an authorized person reviews an actual imported subject candidate accepts 
   ).toEqual([
     {
       path: `/v1/subjects/${fixture.id}/candidates/${fixture.candidate.id}:accept`,
-      key: accept.key,
+      key: `"${accept.key}"`,
       body: { context: candidateContext, expected_head: null },
     },
     {
       path: `/v1/subjects/${fixture.id}:adopt`,
-      key: adopt.key,
+      key: `"${adopt.key}"`,
       body: {
         context: candidateContext,
         property: candidateProperty,

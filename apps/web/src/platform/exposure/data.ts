@@ -259,7 +259,7 @@ export async function commandExposure(
   try {
     const target = client.platform.exposure({ group: operation.group });
     const options = {
-      headers: { authorization, 'idempotency-key': operation.key },
+      headers: { authorization, 'idempotency-key': JSON.stringify(operation.key) },
       fetch: { cache: 'no-store' as const },
     };
     // Generated bindings send native colon custom methods; native uses normal admission/write rates.

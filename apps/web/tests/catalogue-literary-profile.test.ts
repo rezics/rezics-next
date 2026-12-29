@@ -57,7 +57,7 @@ test('Book and book-series work editor uses actual released metadata native writ
   expect(result.id).toBe(literaryWorkId);
   expect(result.reader).toBeInstanceOf(Promise);
   const writes = fixture.calls.filter((call) => call.path === '/v1/subjects' && call.method === 'POST');
-  expect(writes.map((call) => call.key)).toEqual([command.key, command.key]);
+  expect(writes.map((call) => call.key)).toEqual([`"${command.key}"`, `"${command.key}"`]);
   expect(writes[0]!.body).toEqual(command.item);
   expect(fixture.receipts.size).toBe(1);
   gate.resolve();
@@ -146,7 +146,7 @@ test('Literary create reuses an exact body while each request still observes cur
         if (path === `/v1/definitions/releases/${active.digest}`)
           return Response.json(sendWrongDigest ? original : active);
         if (path === '/v1/subjects' && request.method === 'POST') {
-          expect(request.headers.get('idempotency-key')).toBe(command.key);
+          expect(request.headers.get('idempotency-key')).toBe(`"${command.key}"`);
           expect(await request.json()).toEqual(item);
           return Response.json(work, { status: 201, headers: { 'rezics-session-token': 'literary-write' } });
         }

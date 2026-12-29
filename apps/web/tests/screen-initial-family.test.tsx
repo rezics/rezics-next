@@ -649,7 +649,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     expect(write).toMatchObject({
       path: '/v1/subjects',
       authorization: 'Bearer fixture',
-      key: frozen.key,
+      key: `"${frozen.key}"`,
       body: frozen.item,
     });
     await click(host, m.catalogue_create_retry());

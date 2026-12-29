@@ -1,6 +1,6 @@
 import { historySlice } from './commerce-history';
 import { purchaseSubject } from './purchase-subject';
-import type { BuyerEntitlement } from '../../checkout/entitlements';
+import type { BuyerEntitlement } from '../../checkout/entitlement-read';
 import type { FakeRoute } from '../fake-modules';
 import paid from '../recorded/order-paid.json';
 import type { ContentEditionTerms } from '../../checkout/benefit';

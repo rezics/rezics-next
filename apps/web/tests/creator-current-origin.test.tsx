@@ -9,7 +9,10 @@ import type {
   CreatorOfferMutation,
   CreatorOfferResult,
 } from '../src/checkout/creator-offers';
-import type { CreatorStatementCurrentRead, CreatorStatementsCurrentRead } from '../src/checkout/creator-statements';
+import type {
+  CreatorStatementCurrentRead,
+  CreatorStatementsCurrentRead,
+} from '../src/checkout/creator-statement-admission';
 import type { CreatorSalesCurrentRead } from '../src/checkout/creator-sales';
 import { creatorSaleFixture } from '../src/kernel/fake/creator-sales';
 import { configuredPriceExample, creatorOfferFixture } from '../src/kernel/fake/creator-offers';

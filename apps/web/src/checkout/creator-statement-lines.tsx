@@ -7,7 +7,7 @@ import { useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { ResourceDetails } from '../resource-details';
 import { ResourceIdentifier } from '../resource-identifier';
-import type { CreatorStatementLine } from './creator-statements';
+import type { CreatorStatementLine } from './creator-statement-admission';
 import { StatementAmount, StatementAmountDetails, StatementTime, statementMonth } from './creator-statements-page';
 import { recordedMoneyUnit } from './money-schema';
 

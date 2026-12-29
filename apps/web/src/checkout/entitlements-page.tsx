@@ -9,7 +9,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
-import type { BuyerEntitlement, BuyerEntitlementsPage, EntitlementsRead } from './entitlements';
+import type { BuyerEntitlement, BuyerEntitlementsPage, EntitlementsRead } from './entitlement-read';
 import { entitlementHistoryRepairHref } from './entitlement-history-address';
 import { subjectCover } from './subject-cover';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';

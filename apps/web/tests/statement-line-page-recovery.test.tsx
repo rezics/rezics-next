@@ -3,7 +3,7 @@ import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, type ComponentProps } from 'react';
 import * as start from '../.storybook/react-start';
 import type { CreatorStatementPage } from '../src/checkout/creator-statement-page';
-import type { CreatorStatementCurrentRead, CreatorStatementLine } from '../src/checkout/creator-statements';
+import type { CreatorStatementCurrentRead, CreatorStatementLine } from '../src/checkout/creator-statement-admission';
 import { creatorLineFixture, creatorStatementFixture } from '../src/kernel/fake/creator-statements';
 
 // UNRUN: focused presentation and actual current-reader regressions for controller execution.

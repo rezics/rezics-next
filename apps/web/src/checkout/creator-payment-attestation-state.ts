@@ -1,4 +1,4 @@
-import type { CreatorStatement } from './creator-statements';
+import type { CreatorStatement } from './creator-statement-admission';
 
 export type PaymentAttestationInput = {
   statementId: string;

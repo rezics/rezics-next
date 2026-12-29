@@ -5,9 +5,9 @@ import { CreatorStatementPage } from '../../../checkout/creator-statement-page';
 import {
   hasStatementAddressIssue,
   isCreatorStatementId,
-  readCreatorStatementCurrent,
   statementDetailSearch,
-} from '../../../checkout/creator-statements';
+} from '../../../checkout/creator-statement-search';
+import { readCreatorStatementCurrent } from '../../../checkout/creator-statements';
 import { requireSignedIn } from '../../../session/guard';
 import { pageHead } from '../../../shell/head';
 import { pageHeadContext } from '../../../shell/head-context';

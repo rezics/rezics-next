@@ -71,7 +71,7 @@ export async function startCheckout(request: Request, sessionEnv: Partial<Sessio
   try {
     const headers = {
       authorization: credential,
-      'idempotency-key': fields.idempotencyKey,
+      'idempotency-key': JSON.stringify(fields.idempotencyKey),
     };
     const input = { offerId: fields.offerId, expectedOfferRevision: fields.expectedOfferRevision };
     result = await kernelClient().orders.post(input, { headers, fetch: { cache: 'no-store', redirect: 'manual' } });

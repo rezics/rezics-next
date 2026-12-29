@@ -154,11 +154,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/community/discovery-source.ts",
-          "edge": "type import \"../content/discovery-events.ts\" #1 => services/kernel/src/content/discovery-events.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/community/member-page.ts",
           "edge": "value import \"../access/current-resource-roles.ts\" #1 => services/kernel/src/access/current-resource-roles.ts"
         },
@@ -231,22 +226,12 @@
         {
           "rule": "rule 2",
           "file": "services/kernel/src/content/commands.ts",
-          "edge": "value import \"../community/discovery-source.ts\" #1 => services/kernel/src/community/discovery-source.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/commands.ts",
           "edge": "value import \"../community/membership-history.sql\" #1 => services/kernel/src/community/membership-history.sql"
         },
         {
           "rule": "rule 2",
           "file": "services/kernel/src/content/discovery-mutation.ts",
           "edge": "value import \"../community/discovery-source.ts\" #1 => services/kernel/src/community/discovery-source.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/content/discovery.ts",
-          "edge": "type import \"../community/discovery-source.ts\" #1 => services/kernel/src/community/discovery-source.ts"
         },
         {
           "rule": "rule 2",
@@ -1111,11 +1096,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
-          "edge": "value import \"../accounts/public-profile/reader-presentation/adapter\" #1 => apps/web/src/accounts/public-profile/reader-presentation/adapter.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
           "edge": "value import \"../features/pages/agent-page\" #1 => apps/web/src/features/pages/agent-page.ts"
         },
         {
@@ -1132,11 +1112,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
           "edge": "value import \"../media/share-card-page\" #1 => apps/web/src/media/share-card-page.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}.tsx",
-          "edge": "value import \"../accounts/public-profile/reader-presentation/adapter\" #1 => apps/web/src/accounts/public-profile/reader-presentation/adapter.ts"
         },
         {
           "rule": "rule 2",
@@ -1190,18 +1165,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/creator/statements/$id.tsx",
-          "edge": "value import \"../../../checkout/creator-statements\" #1 => apps/web/src/checkout/creator-statements.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/creator/statements/index.tsx",
           "edge": "value import \"../../../checkout/creator-statements-page\" #1 => apps/web/src/checkout/creator-statements-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/creator/statements/index.tsx",
-          "edge": "value import \"../../../checkout/creator-statements\" #1 => apps/web/src/checkout/creator-statements.ts"
         },
         {
           "rule": "rule 2",
@@ -1245,18 +1210,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/entitlements/$id.tsx",
-          "edge": "value import \"../../checkout/entitlements\" #1 => apps/web/src/checkout/entitlements.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/routes/entitlements/index.tsx",
           "edge": "value import \"../../checkout/entitlements-page\" #1 => apps/web/src/checkout/entitlements-page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/entitlements/index.tsx",
-          "edge": "value import \"../../checkout/entitlements\" #1 => apps/web/src/checkout/entitlements.ts"
         },
         {
           "rule": "rule 2",
@@ -1381,22 +1336,7 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/my/zones/index.tsx",
-          "edge": "type import \"../../../features/zones/manage/model\" #1 => apps/web/src/features/zones/manage/model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/my/zones/index.tsx",
           "edge": "value import \"../../../features/zones/editor/owner-lifetime\" #1 => apps/web/src/features/zones/editor/owner-lifetime.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/my/zones/index.tsx",
-          "edge": "value import \"../../../features/zones/manage/model\" #1 => apps/web/src/features/zones/manage/model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/my/zones/new.tsx",
-          "edge": "type import \"../../../features/zones/manage/model\" #1 => apps/web/src/features/zones/manage/model.ts"
         },
         {
           "rule": "rule 2",
@@ -1760,11 +1700,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/showcase-people/character.tsx",
-          "edge": "value import \"../../catalogue/character-profile-entry\" #1 => apps/web/src/features/catalogue/character-profile-entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/showcase-people/character.tsx",
           "edge": "value import \"../../catalogue/character-profile\" #1 => apps/web/src/features/catalogue/character-profile.ts"
         },
         {
@@ -1811,11 +1746,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-frame.tsx",
           "edge": "value import \"../catalogue/album-profile-entry\" #1 => apps/web/src/features/catalogue/album-profile-entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-frame.tsx",
-          "edge": "value import \"../catalogue/character-profile-entry\" #1 => apps/web/src/features/catalogue/character-profile-entry.tsx"
         },
         {
           "rule": "rule 2",
@@ -1926,11 +1856,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject.tsx",
           "edge": "value import \"../catalogue/catalogue-file-reader/reader\" #1 => apps/web/src/features/catalogue/catalogue-file-reader/reader.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject.tsx",
-          "edge": "value import \"../catalogue/character-profile-entry\" #1 => apps/web/src/features/catalogue/character-profile-entry.tsx"
         },
         {
           "rule": "rule 2",

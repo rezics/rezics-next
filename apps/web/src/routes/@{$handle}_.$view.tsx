@@ -1,7 +1,6 @@
 import { readAgentPage } from '../features/pages/agent-actions';
 import { PublicRealmsRoute } from '../accounts/public-profile/realm-windows/route';
 import { PublicAccountState } from '../accounts/public-profile/state';
-import { usePublicProfileReturn } from '../accounts/public-profile/collection-windows/return';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
@@ -10,7 +9,7 @@ import { agentPageHead, agentPagePaths, agentPathView, agentViewAvailable } from
 import { canonicalRedirect, keepSearch } from '../subject/subject-href';
 import { agentPath } from '../features/pages/agent';
 import { agentViewQuery } from '../features/pages/agent-queries';
-import { useProfileReading } from '../accounts/public-profile/reader-presentation/adapter';
+import { usePublicProfileVisit } from '../accounts/public-profile/collection-windows/return';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
 import { AccountCollectionWindowsScope, useAccountCollectionWindows } from '../accounts/public-profile/page-binding';
 import { PublicProfilePage } from '../accounts/public-profile/page';
@@ -155,7 +154,7 @@ function NamedAccountViewRoute({
 }: {
   view: Exclude<ReturnType<typeof agentPathView>, undefined | 'realms' | 'overview'>;
 }) {
-  const { handle, view: rawView } = Route.useParams();
+  const { handle } = Route.useParams();
   const { cursor: suppliedCursor } = Route.useSearch();
   const locale = getLocale();
   const router = useRouter();
@@ -171,14 +170,7 @@ function NamedAccountViewRoute({
       ? { refetchOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false }
       : {}),
   });
-  const withdrawal = usePublicProfileReturn(query.queryKey, view);
-  const reading = useProfileReading({
-    handle,
-    locale,
-    path: { kind: 'view', view: rawView },
-    enabled: !withdrawal && data.kind === 'page',
-    owner: data,
-  });
+  const { withdrawal, reading } = usePublicProfileVisit({ queryKey: query.queryKey, data, handle, locale, view });
   const windows = useAccountCollectionWindows({
     ...(!withdrawal && data.kind === 'page' ? { page: data.page } : {}),
     failure: data.kind === 'state' ? data.state : undefined,

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement, type ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
-import type { CreatorStatement } from '../src/checkout/creator-statements';
+import type { CreatorStatement } from '../src/checkout/creator-statement-admission';
 import { CreatorStatementsPage } from '../src/checkout/creator-statements-page';
 import {
   creatorStatementFixture,

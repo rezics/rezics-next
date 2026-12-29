@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
 import { PublicAccountState } from '../accounts/public-profile/state';
-import { usePublicProfileReturn } from '../accounts/public-profile/collection-windows/return';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
@@ -9,7 +8,7 @@ import { agentPageHead, agentPagePaths } from '../features/pages/agent-page';
 import { canonicalRedirect, keepSearch } from '../subject/subject-href';
 import { agentPath } from '../features/pages/agent';
 import { agentPageQuery } from '../features/pages/agent-queries';
-import { useProfileReading } from '../accounts/public-profile/reader-presentation/adapter';
+import { usePublicProfileVisit } from '../accounts/public-profile/collection-windows/return';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
 import { PublicProfilePage } from '../accounts/public-profile/page';
 import { publicAccountProfileBinding } from './accounts/-public-profile-binding';
@@ -79,14 +78,7 @@ function AgentRoute() {
   const { searchStr, publicHref } = useLocation();
   const query = agentPageQuery(handle, locale, searchStr);
   const { data, dataUpdatedAt } = useSuspenseQuery(query);
-  const withdrawal = usePublicProfileReturn(query.queryKey);
-  const reading = useProfileReading({
-    handle,
-    locale,
-    path: { kind: 'overview' },
-    enabled: !withdrawal && data.kind === 'page' && !data.bookCredits,
-    owner: data,
-  });
+  const { withdrawal, reading } = usePublicProfileVisit({ queryKey: query.queryKey, data, handle, locale });
   const retryAddress = useRef<string | null>(null);
   useLayoutEffect(() => {
     const requested = retryAddress.current;

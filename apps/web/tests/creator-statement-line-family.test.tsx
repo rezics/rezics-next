@@ -3,7 +3,7 @@ import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
 import { act, useState, type ComponentProps } from 'react';
 import type { CreatorStatementPage } from '../src/checkout/creator-statement-page';
-import type { CreatorStatementLine } from '../src/checkout/creator-statements';
+import type { CreatorStatementLine } from '../src/checkout/creator-statement-admission';
 import {
   creatorLineFixture,
   creatorStatementFixture,
