@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject, type ReactElement, type ReactNode } from 'react';
 import { DownloadIcon, ImageIcon, LinkIcon, Share2Icon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -11,11 +11,12 @@ import {
 } from '@rezics/ui/shadcn/dialog';
 import { ShareLinkField } from './share-link-field';
 import { m } from '../paraglide/messages.js';
-import { bookPosterPng } from './book-poster';
 import { bookPosterSize } from './share-card';
 
 export type BookShareProps = { href: string; detail?: string; poster?: string | undefined; title: string };
-type Poster = { kind: 'idle' | 'loading' | 'failed' } | { kind: 'ready'; url: string; file: File };
+const idle = { kind: 'idle' } as const;
+type Poster = Pick<BookShareProps, 'href' | 'poster' | 'title'> &
+  ({ kind: 'loading' | 'failed' } | { kind: 'ready'; url: string; file: File });
 
 export function BookShareDialog({
   trigger,
@@ -69,7 +70,9 @@ export function BookShareActions({
   beforeCopy?: () => Promise<boolean>;
 }) {
   const [copy, setCopy] = useState<'idle' | 'pending' | 'copied' | 'manual'>('idle');
-  const [image, setImage] = useState<Poster>({ kind: 'idle' });
+  const [result, setResult] = useState<Poster>();
+  // A corrected title can keep the same slug. An Edition can keep the link but lose its Work poster.
+  const image = result?.href === href && result.poster === poster && result.title === title ? result : idle;
   const [shareFailed, setShareFailed] = useState(false);
   const download = useRef<HTMLAnchorElement>(null);
   const focusDownload = useRef(false);
@@ -79,13 +82,17 @@ export function BookShareActions({
   const request = useRef<AbortController | null>(null);
   const objectUrl = useRef<string | null>(null);
 
-  useEffect(
-    () => () => {
+  useLayoutEffect(() => {
+    setResult(undefined);
+    setShareFailed(false);
+    return () => {
       request.current?.abort();
+      request.current = null;
       if (objectUrl.current) URL.revokeObjectURL(objectUrl.current);
-    },
-    [],
-  );
+      objectUrl.current = null;
+      focusDownload.current = false;
+    };
+  }, [href, poster, title]);
 
   async function copyLink() {
     if (copy === 'pending') return;
@@ -106,8 +113,11 @@ export function BookShareActions({
     if (!poster || request.current) return;
     const controller = new AbortController();
     request.current = controller;
-    setImage({ kind: 'loading' });
+    const source = { href, poster, title };
+    setResult({ ...source, kind: 'loading' });
     try {
+      const { bookPosterPng } = await import('./book-poster');
+      controller.signal.throwIfAborted();
       const blob = await bookPosterPng(poster, controller.signal);
       if (controller.signal.aborted) return;
       const name = title
@@ -118,20 +128,22 @@ export function BookShareActions({
       const url = URL.createObjectURL(file);
       objectUrl.current = url;
       focusDownload.current = trigger === document.activeElement;
-      setImage({ kind: 'ready', url, file });
+      setResult({ ...source, kind: 'ready', url, file });
     } catch {
-      if (!controller.signal.aborted) setImage({ kind: 'failed' });
+      if (!controller.signal.aborted) setResult({ ...source, kind: 'failed' });
     } finally {
-      request.current = null;
+      if (request.current === controller) request.current = null;
     }
   }
 
   async function shareFile(file: File) {
+    const url = objectUrl.current;
     setShareFailed(false);
     try {
       await navigator.share({ files: [file] });
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === 'AbortError')) setShareFailed(true);
+      if (url !== objectUrl.current || (error instanceof DOMException && error.name === 'AbortError')) return;
+      setShareFailed(true);
     }
   }
 
@@ -198,7 +210,7 @@ export function BookShareActions({
           {m.book_share_unavailable()}
         </p>
       )}
-      {shareFailed && (
+      {image.kind === 'ready' && shareFailed && (
         <p role="status" className="text-muted-foreground">
           {m.book_share_send_failed()}
         </p>
