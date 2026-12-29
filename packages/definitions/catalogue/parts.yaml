@@ -73,7 +73,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      schema_org_type: https://schema.org/CreativeWork
+      schema_org_type: https://schema.org/VideoObject
   Scene:
     is_a: CreativeWork
     class_uri: rezics:Scene

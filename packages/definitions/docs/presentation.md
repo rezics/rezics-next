@@ -164,7 +164,7 @@ equivalence, change native identity or follow automatically from a class name,
 Wikidata ID or mapping. [Web JSON-LD](../../../docs/capabilities/search/seo.md#structured-data) tries
 `schemaOrgType`, then the existing `schema:` mapping, then `Thing`.
 
-The [1.0.37 bundle](../release/rezics.json) groups the following Types by class.
+The [released bundle](../release/rezics.json) groups the following Types by class.
 Book work and edition both use Book. Fictional characters and food use Thing.
 The instrument Type `wd:Q34379` has no explicit class.
 
@@ -180,7 +180,7 @@ The instrument Type `wd:Q34379` has no explicit class.
 | `rezics:AnimeRelease`, `rezics:AssetVersion`, `rezics:CreativeAsset`, `rezics:Package`, `rezics:PackageRelease` | `https://schema.org/CreativeWork` |
 | `wd:Q2620972`, `wd:Q209163`, `wd:Q20631656`, `rezics:DocumentWork`, `rezics:GameBundle` | `https://schema.org/CreativeWork` |
 | `rezics:GameEdition`, `rezics:GameEnding`, `rezics:GameLevel`, `rezics:GameQuest`, `rezics:GameRoute` | `https://schema.org/CreativeWork` |
-| `rezics:Performance`, `rezics:RecipeStep`, `rezics:Scene`, `rezics:SoftwareComponent`, `rezics:VideoWork` | `https://schema.org/CreativeWork` |
+| `rezics:Performance`, `rezics:RecipeStep`, `rezics:Scene`, `rezics:SoftwareComponent` | `https://schema.org/CreativeWork` |
 | `wd:Q7725310` | `https://schema.org/CreativeWorkSeries` |
 | `skos:Concept` | `https://schema.org/DefinedTerm` |
 | `skos:ConceptScheme` | `https://schema.org/DefinedTermSet` |
@@ -209,6 +209,7 @@ The instrument Type `wd:Q34379` has no explicit class.
 | `rezics:AIModel`, `rezics:AIModelFamily`, `rezics:AIModelRelease`, `rezics:GameElement`, `rezics:Benchmark` | `https://schema.org/Thing` |
 | `wd:Q95074`, `wd:Q2095`, `rezics:SoftwareRelease` | `https://schema.org/Thing` |
 | `schema:VideoGame`, `wd:Q689445` | `https://schema.org/VideoGame` |
+| `rezics:VideoWork` | `https://schema.org/VideoObject` |
 | `wd:Q34379` | Omitted |
 
 ## URL slug

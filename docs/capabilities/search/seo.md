@@ -196,7 +196,13 @@ occurrences and their notes, private reader state and occurrence IDs. Collection
 and unlisted head policy, and post-hydration curator state under
 [Collection presentation](../library/collection-presentation.md) and [library and Collections](../library/README.md).
 
-The 24 concrete profile mappings and the explicit `schema_org_type` annotation
+An independent Video work and its visible gallery appearances share the released `VideoObject` class,
+Subject ID and localized catalogue URL. The [gallery projection](../../../apps/web/src/features/catalogue/subject-gallery/publication.ts)
+keeps each public placement in display order with its own caption and credit. Only anonymous Global
+overviews with a matching release supply these facts. Use the work’s stated whole seconds for duration.
+Omit playback destinations, upload grants and local file locations.
+
+The concrete profile mappings and the explicit `schema_org_type` annotation
 rule are authoritative in the [definitions README](../../../packages/definitions/docs/presentation.md#schemaorg-subject-types), with
 [research evidence](../../research/index/web-types.md). The optional
 `schemaOrgType` release field supplies a full Schema.org IRI. The web consumer

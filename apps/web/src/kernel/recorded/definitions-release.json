@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:e01e7363b6e768ce2c7c220870912d689b11232299120daf3e9de5052fef4a6f",
+  "digest": "sha256:1e2a9ce43edfabe9e60274652fdb5f9982ba1d6acd6d85ea7b7d41e9693d86c4",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -6143,7 +6143,7 @@
           "imageAspect": "landscape",
           "keyFacts": ["schema:author", "schema:duration", "schema:datePublished"]
         },
-        "schemaOrgType": "https://schema.org/CreativeWork",
+        "schemaOrgType": "https://schema.org/VideoObject",
         "descriptions": {
           "en": "An identified video such as a trailer or music video, with optional access links.",
           "de": "Ein eigenständiges Video wie ein Trailer oder Musikvideo, auch ohne verfügbare Wiedergabe.",

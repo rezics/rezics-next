@@ -1,10 +1,14 @@
 import {
+  PAGE_GLOBAL_CONTEXT,
   relatedWorkProperties,
   documentRead,
   planReads,
   platformRegistry,
   type CompositionDocument,
 } from '@rezics/composition';
+import { catalogueWatchUrl } from '@rezics/definitions/contract';
+import { videoType, visible } from '../catalogue/subject-gallery/model';
+import { publicGalleryVideos } from '../catalogue/subject-gallery/publication';
 import type { PublicFigure } from './subject-ratings';
 import { originalLanguage } from '../../subject/language';
 import { keepSearch, subjectHref } from '../../subject/subject-href';
@@ -69,6 +73,29 @@ export function subjectPageRealm(page: SubjectPageData): string | undefined {
   return page.requestedRealm ?? (page.context?.population.kind === 'realm' ? page.context.population.id : undefined);
 }
 
+function publicCatalogueDefinitions(page: SubjectPageData, read: NonNullable<ReturnType<typeof subjectBody>>) {
+  if (
+    page.account ||
+    read.account ||
+    page.requestedReader != null ||
+    page.requestedRealm !== undefined ||
+    page.requestedBoard !== undefined ||
+    page.board !== undefined ||
+    page.continuation ||
+    (page.requestedView && page.requestedView !== 'overview') ||
+    // Native Global reads name their Context on the Subject. A Realm selection also supplies page.context.
+    read.subject.context !== PAGE_GLOBAL_CONTEXT ||
+    (page.context && (page.context.population.kind !== 'global' || page.context.id !== PAGE_GLOBAL_CONTEXT)) ||
+    (page.viewer &&
+      (!('state' in page.viewer) ||
+        page.viewer.state !== 'anonymous' ||
+        page.viewer.account !== undefined ||
+        page.viewer.context !== PAGE_GLOBAL_CONTEXT))
+  )
+    return;
+  return subjectCatalogueTagDefinitions(read.subject, page.catalogue);
+}
+
 export function subjectPageJsonLd(
   page: SubjectPageData,
   locale: string,
@@ -96,27 +123,37 @@ export function subjectPageJsonLd(
   const path = keepSearch(subjectHref({ id: read.subject.id, label: subjectLabel }, locale).href);
   const href = contextHref(path, subjectPageRealm(page));
   const asset = isAssetProfile(read.subject.type);
-  const assetDefinitions =
-    asset &&
-    !page.account &&
-    !read.account &&
-    !subjectPageRealm(page) &&
-    (!page.context || read.subject.context === page.context.id)
-      ? subjectCatalogueTagDefinitions(read.subject, page.catalogue)
-      : undefined;
-  const schemaOrgType = options.schemaOrgType ?? assetDefinitions?.types[read.subject.type]?.schemaOrgType;
+  const video = read.subject.type === videoType;
+  const definitions = publicCatalogueDefinitions(page, read);
+  const videoSchema = definitions?.types[videoType]?.schemaOrgType;
+  if (video && !videoSchema) return;
+  const schemaOrgType = video
+    ? videoSchema
+    : (options.schemaOrgType ?? (asset ? definitions?.types[read.subject.type]?.schemaOrgType : undefined));
+  const statements: typeof read.subject.statements = Object.create(null);
+  for (const [property, rows] of Object.entries(read.subject.statements)) {
+    if (asset && assetSchemaFields.has(property)) continue;
+    if (
+      rows.some((row) => row.property.data_type === 'document') &&
+      !documents?.properties.includes(property) &&
+      !recipeOverlay?.fields.some((field) => field.property === property)
+    )
+      continue;
+    if (video) {
+      // Viewing options and delivery grants cannot supply public media locators.
+      if (!property.startsWith('schema:') || !definitions?.types[videoType]?.properties.includes(property)) continue;
+      const datatype = definitions.properties[property]?.datatype;
+      statements[property] = rows.filter(
+        (row) =>
+          row.property.id === property &&
+          row.property.data_type === datatype &&
+          visible(row, 0) &&
+          (datatype !== 'url' || (row.value.type === 'value' && !!catalogueWatchUrl(row.value.content))),
+      );
+    } else statements[property] = rows;
+  }
   const graph = subjectJsonLd({
-    subject: {
-      ...read.subject,
-      statements: Object.fromEntries(
-        Object.entries(read.subject.statements).filter(([property, statements]) => {
-          if (asset && assetSchemaFields.has(property)) return false;
-          if (!statements.some((statement) => statement.property.data_type === 'document')) return true;
-          if (documents?.properties.includes(property)) return true;
-          return recipeOverlay?.fields.some((field) => field.property === property);
-        }),
-      ),
-    },
+    subject: { ...read.subject, statements },
     documents: read.documents,
     related: read.related,
     ...(read.summary === undefined ? {} : { summary: read.summary }),
@@ -177,7 +214,17 @@ export function subjectPageJsonLd(
   };
   visit(page.document.content);
   const [subjectNode] = graph['@graph'];
-  if (assetDefinitions) addAssetMetadata(subjectNode, read.subject, read.related, assetDefinitions, locale, origin);
+  if (asset && definitions) addAssetMetadata(subjectNode, read.subject, read.related, definitions, locale, origin);
+  if (definitions && videoSchema && read.subject.statements['rezics:galleryVideo']?.length) {
+    const videos = publicGalleryVideos({ subject: read.subject, related: read.related, definitions, locale }).map(
+      ({ id, label, type, caption, credit }) => ({
+        ...publicSubjectReference(id, label, type, locale, origin, { schemaOrgType: videoSchema }),
+        ...(caption ? { caption } : {}),
+        ...(credit ? { creditText: credit } : {}),
+      }),
+    );
+    if (videos.length) subjectNode.video = videos;
+  }
   for (const [property, references] of inverseItems) {
     const existing = Object.hasOwn(subjectNode, property)
       ? Array.isArray(subjectNode[property])
