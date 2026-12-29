@@ -47,6 +47,12 @@ tombstones and conflict review. A record carries only the issue fingerprint and
 a reviewed revision fingerprint or `true` when a reader marks an opening
 without a comparable version. A removal makes the issue unread.
 
+In the [queue](queue-rows.tsx), open a title to read the post or use **Mark read** to record the
+observed version. Check the compact age for its publication time. For matching titles from the
+same author, show the dates and distinguish same-day posts by short reference. A changed post
+shows its current excerpt when available. **Mark this version read** acknowledges the correction.
+**Select page** starts with starred posts and **Up next** picks unchecked.
+
 For each [admitted opening](social.ts), recompute the key from the signed-in
 reader, writer and thread. Read up to five keys in one read-only transaction
 within the reader’s range. Opening a page never changes a mark or infers a
