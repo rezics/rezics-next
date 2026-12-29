@@ -23,6 +23,7 @@ import org.json.JSONObject;
 public final class MainActivity extends BridgeActivity {
     private static final String READER_STATE = "readerPath";
     private static final String LAUNCH_CHAPTER = "launchChapter";
+    private static final String LAUNCH_COLLECTION = "launchCollection";
     private static final String RETRY_QUERY = "?retry=1";
     private static final String DOWNLOADS_QUERY = "?downloads=1";
     private static final long GRANT_WAIT_MS = 60_000;
@@ -91,6 +92,8 @@ public final class MainActivity extends BridgeActivity {
                     // Recreation repeats the launch intent even on cancellation from a later chapter.
                     OfflineChapterStore.Chapter launch = OfflineChapterStore.readerChapter(webOrigin, startPath);
                     if (launch != null && launch.href().equals(state.getString(LAUNCH_CHAPTER))) startPath = saved;
+                } else if (!signInReturn && viewHref(launchIntent) != null) {
+                    startPath = links.restoreCollectionLayout(startPath, state.getString(LAUNCH_COLLECTION), saved);
                 }
             }
         }
@@ -282,10 +285,13 @@ public final class MainActivity extends BridgeActivity {
         super.onSaveInstanceState(state);
         if (bridge != null) {
             String current = bridge.getWebView().getUrl();
-            state.putString(READER_STATE,
-                current == null || isErrorPage(current) || isHandoffDocument(current) ? readerPathToRetry : retryPath(current));
-            OfflineChapterStore.Chapter launch = OfflineChapterStore.readerChapter(webOrigin, launchPath(getIntent()));
+            String saved = current == null || isErrorPage(current) || isHandoffDocument(current)
+                ? readerPathToRetry : retryPath(current);
+            state.putString(READER_STATE, saved);
+            String path = launchPath(getIntent());
+            OfflineChapterStore.Chapter launch = OfflineChapterStore.readerChapter(webOrigin, path);
             if (launch != null) state.putString(LAUNCH_CHAPTER, launch.href());
+            else if (links.sameCollection(path, saved)) state.putString(LAUNCH_COLLECTION, path);
         }
     }
 
