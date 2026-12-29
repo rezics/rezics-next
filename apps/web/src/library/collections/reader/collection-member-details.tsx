@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { browserPublicOrigin } from '../../../shell/origin';
 import { memberHref, memberTitle, memberType } from '../collection-resource';
 import { collectionSharedMemberAddress } from '../../../subject/collection-return';
 import { subjectHref } from '../../../subject/subject-href';
@@ -129,16 +130,21 @@ export function CollectionMemberNote({ note, heading: Heading = 'h4' }: { note: 
   );
 }
 
+/** Resolve permanent links on Main only when copying. Browsing stays on the current site. */
+export function copyCollectionLink(href: string) {
+  return navigator.clipboard.writeText(new URL(href, browserPublicOrigin()).href);
+}
+
 /** Only navigation carries the reader's Collection address, filters and occurrence. */
 function copyCollectionReference(id: string, label: string, locale: string) {
   const target = subjectHref({ id, label }, locale);
-  return navigator.clipboard.writeText(new URL(target.href, window.location.origin).href);
+  return copyCollectionLink(target.href);
 }
 
 export function copyCollectionMemberReference(member: CollectionReadMember) {
   const href = memberHref(member, getLocale(), true);
   if (!href) throw new Error('Collection member is unavailable');
-  return navigator.clipboard.writeText(new URL(href, window.location.origin).href);
+  return copyCollectionLink(href);
 }
 
 /** Clipboard is an external boundary: denied/unavailable writes keep an explicit outcome by their exact action. */

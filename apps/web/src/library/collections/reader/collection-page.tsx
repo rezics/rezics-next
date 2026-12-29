@@ -41,6 +41,7 @@ import { CollectionAddMembers } from '../editor/collection-add-members';
 import {
   CollectionLinkCopy,
   collectionPositionScopeMessage,
+  copyCollectionLink,
   copyCollectionMemberReference,
   type CollectionReadMember,
 } from './collection-member-details';
@@ -1656,7 +1657,7 @@ function CollectionPageLifetime({
 
   function writeCurrentLink(href: string) {
     if (!mounted.current || !admission.observed()) throw new Error('Collection visit retired');
-    return navigator.clipboard.writeText(`${window.location.origin}${href}`);
+    return copyCollectionLink(href);
   }
 
   async function copyLink(href: string) {

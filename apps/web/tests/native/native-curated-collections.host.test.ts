@@ -867,13 +867,15 @@ async function sharePublishedBookOccurrence() {
   await sender.bringToFront();
   await detail.getByRole('button', { name: 'Copy collection link from this item', exact: true }).click();
   await browserExpect(detail.getByText('Link copied.', { exact: true })).toBeVisible();
-  const sharedUrl = new URL(await sender.evaluate(() => navigator.clipboard.readText()));
-  expect(sharedUrl.origin).toBe(listUrl.origin);
-  expect(sharedUrl.pathname).toBe(`${listUrl.pathname}/members/${shared.id}`);
+  const copied = new URL(await sender.evaluate(() => navigator.clipboard.readText()));
+  expect(copied.origin).toBe(publicOrigin);
+  expect(copied.pathname).toBe(`${listUrl.pathname}/members/${shared.id}`);
   // The default list layout drops its selector, along with the sender's cursor.
-  expect(sharedUrl.search).toBe('');
-  expect(sharedUrl.hash).toBe(`#collection-member-${shared.id}`);
-  const returnAddress = sharedUrl.pathname + sharedUrl.search + sharedUrl.hash;
+  expect(copied.search).toBe('');
+  expect(copied.hash).toBe(`#collection-member-${shared.id}`);
+  const returnAddress = copied.pathname + copied.search + copied.hash;
+  // The native stack serves the public route on its own transport, separate from PUBLIC_ORIGIN.
+  const sharedUrl = new URL(returnAddress, listUrl.origin);
 
   const readerContext = await fixture.auth.newContext('anonymous', {
     viewport: { width: 390, height: 844 },
