@@ -17,6 +17,7 @@ import { subjectBody } from './subject-read';
 import { pageRelationProperties, subjectPageTitle, subjectPageType } from './subject-page-summary';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from './route-support';
 import { SubjectHeaderActions } from './subject-reactions-view';
+import { catalogueCoverReport } from './subject-cover-report';
 import { subjectHref } from '../../subject/subject-href';
 import { RatingsContext, RatingsRecoveryContext, RatingPopulationsContext } from './subject-ratings-view';
 import { RatingControlContext } from './rating-control-context';
@@ -48,17 +49,12 @@ type LibraryData = InferDataFromTag<unknown, ReturnType<typeof subjectLibraryQue
 export function SubjectOverviewReader({
   data,
   search,
-  reportCover,
   posterPath,
   renderFootprintUsage,
   renderLibrarySlot,
 }: {
   data: ReturnType<OverviewRoute['useLoaderData']>;
   search: ReturnType<OverviewRoute['useSearch']>;
-  reportCover: (
-    subject: Pick<OverviewRead['subject'], 'id' | 'statements'>,
-    cover: NonNullable<OverviewRead['summary']>['cover'] | undefined,
-  ) => ComponentProps<typeof SubjectHeaderActions>['coverReport'];
   posterPath: (page: { id: string; locale: Locale }) => string;
   renderFootprintUsage: (id: string) => ReactNode;
   renderLibrarySlot: (
@@ -81,7 +77,6 @@ export function SubjectOverviewReader({
     (definitions
       ? collectionProfile(definitions, coverRead.subject.type)
       : bundledCollectionProfile(coverRead.subject.type));
-  const coverReport = coverRead && reportCover(coverRead.subject, coverRead.summary?.cover);
   // The region checks this exact loader source. Observe it without starting a second read.
   useQuery({
     ...subjectPageQuery(id, locale, 'overview', data.realm, initialReader, page.requestedBoard),
@@ -263,7 +258,7 @@ export function SubjectOverviewReader({
                     session={browserSession}
                     returnTo={returnTo}
                     verification={verification}
-                    {...(coverReport ? { coverReport } : {})}
+                    getCoverReport={coverRead && (() => catalogueCoverReport(coverRead.subject, coverRead.summary))}
                     secondaryActions={session === 'signed-in' && renderFootprintUsage(id)}
                   />
                 }
@@ -299,7 +294,7 @@ function OverviewHeaderActions({
   ...props
 }: Pick<
   ComponentProps<typeof SubjectHeaderActions>,
-  'panelTarget' | 'canonicalHref' | 'verification' | 'coverReport' | 'returnTo' | 'secondaryActions'
+  'panelTarget' | 'canonicalHref' | 'verification' | 'getCoverReport' | 'returnTo' | 'secondaryActions'
 > & {
   id: string;
   locale: string;

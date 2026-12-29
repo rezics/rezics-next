@@ -14,6 +14,8 @@ import type { SubjectReactions } from './subject-reactions';
 import type { FollowActionPresentation } from '../../library/follow-control';
 import { FollowTargetControl } from '../../library/follow-target-control';
 
+type CoverReport = () => ReportEntry | undefined;
+
 const actionRowClass =
   'flex min-w-0 w-full flex-wrap gap-2 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:wrap-anywhere';
 
@@ -21,7 +23,7 @@ export function SubjectMoreActions({
   id,
   canonicalHref,
   verification,
-  coverReport,
+  getCoverReport,
   placement = 'row',
   showFollow = true,
   bookActions,
@@ -33,7 +35,7 @@ export function SubjectMoreActions({
   id: string;
   canonicalHref: string;
   verification?: VerificationConfig | undefined;
-  coverReport?: ReportEntry | undefined;
+  getCoverReport?: CoverReport | undefined;
   placement?: 'row' | 'detail-lead';
   showFollow?: boolean;
   bookActions?:
@@ -48,11 +50,12 @@ export function SubjectMoreActions({
   const opener = triggerRef ?? ownTrigger;
   const detail = useContext(SubjectDetailContext);
   if (detail && placement === 'row') return null;
+  const reportEntry = verification?.sitekey ? getCoverReport?.() : undefined;
   const resource = {
     target: { kind: 'subject' as const, id },
     canonicalHref,
     verification,
-    ...(coverReport && verification?.sitekey ? { reportEntry: coverReport } : {}),
+    ...(reportEntry ? { reportEntry } : {}),
   };
   if (placement === 'row') return <ResourceMoreActions {...resource} />;
 
@@ -112,7 +115,7 @@ export function SubjectHeaderActions({
   returnTo,
   canonicalHref,
   verification,
-  coverReport,
+  getCoverReport,
   personalReady = true,
   reactionOrigin,
   reactionRecovery,
@@ -128,7 +131,7 @@ export function SubjectHeaderActions({
   returnTo: string;
   canonicalHref?: string;
   verification: VerificationConfig;
-  coverReport?: ReportEntry;
+  getCoverReport?: CoverReport | undefined;
   personalReady?: boolean;
   reactionOrigin?: { key: string; reader: string | null; isCurrent(): boolean };
   reactionRecovery?: { failed: boolean; pending: boolean; retry(): void };
@@ -201,7 +204,7 @@ export function SubjectHeaderActions({
               id={id}
               canonicalHref={canonicalHref ?? returnTo.split(/[?#]/u, 1)[0]!}
               verification={verification}
-              coverReport={coverReport}
+              getCoverReport={getCoverReport}
             />
           </div>
         )}
