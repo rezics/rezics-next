@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { readFileSync } from 'node:fs';
+import { handbookRoute } from '../../../scripts/handbook';
 import { researchContract } from '../../../scripts/docs-research';
 
 // Astro loads this module from both its source and a generated server chunk.
@@ -33,34 +34,10 @@ export function sourceURL(path: string, tree = false) {
   return `${upstream}/${tree ? 'tree' : 'blob'}/${revision}/${path}`;
 }
 
-function route(file: string): string | undefined {
-  if (!file.endsWith('.md')) return;
-  if (file === 'CONTRIBUTING.md') return 'engineering/contributing';
-  if (file === 'docs/README.md') return 'index';
-  // Only source guides outside docs/ get an extra namespace.
-  const source = !file.startsWith('docs/');
-  let path: string;
-  if (file.startsWith('docs/')) path = file.slice(5);
-  else if (/^(?:apps|services|packages)\/[^/]+\//.test(file)) {
-    if (file.endsWith('/THIRD_PARTY_NOTICES.md') || file.includes('/project.inlang/') || file.includes('/public/'))
-      return;
-    path = file.replace(/^([^/]+\/[^/]+)\/docs\//, '$1/').replace('/.storybook/', '/storybook/configuration/');
-  } else if (/^(?:examples|ref|scripts|specs|tools)\//.test(file)) {
-    path = file.replace(/^scripts\/docs\//, 'scripts/');
-  } else return;
-  return (
-    (source ? 'engineering/' : '') +
-    path
-      .replace(/\/README\.md$|\.md$/, '')
-      .toLowerCase()
-      .replaceAll(/[._]/g, '-')
-  );
-}
-
 export const pages = new Map<string, string>();
 export const destinations = new Set<string>();
 for (const file of files) {
-  const slug = route(file);
+  const slug = handbookRoute(file);
   if (!slug) continue;
   if (destinations.has(slug)) throw new Error(`Duplicate handbook address /${slug}/ for ${file}`);
   pages.set(file, slug);

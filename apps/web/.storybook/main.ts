@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeConfig, type UserConfig } from 'vite';
+import { readJourneyDirectory } from '../../../scripts/storybook/read-journeys.ts';
 import webMessages from '../project.inlang/paraglide.config.ts';
 import { browserChunkName } from '../scripts/browser-chunks.ts';
 import { clientModuleSelectorEsm } from '../scripts/client-module-esm.ts';
@@ -396,6 +397,17 @@ const config: StorybookConfig = {
     // Keep the grouped preview messages separate from the app's per-message build output.
     const previewMessages = resolve(app, '.temp/storybook-paraglide');
     config.plugins.push(
+      {
+        name: 'rezics-journeys',
+        resolveId(id) {
+          if (id === 'virtual:rezics-journeys') return '\0' + id;
+        },
+        load(id) {
+          if (id !== '\0virtual:rezics-journeys') return;
+          const directory = readJourneyDirectory(resolve(app, '../..'), (path) => this.addWatchFile(path));
+          return 'export default ' + JSON.stringify(directory);
+        },
+      },
       ...appMessagePlugin(app, {
         ...webMessages,
         project: resolve(app, 'project.inlang'),

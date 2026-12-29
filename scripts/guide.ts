@@ -12,7 +12,8 @@ import {
 import { localDocumentLinks } from './docs-check.ts';
 import { sourceCallers, sourceImportReview } from './architecture.ts';
 import { acceptanceReferences } from './acceptance-references.ts';
-import { capacityTerms, findJourneys, inJourneyTopic, journeyPath, journeyTopics } from './storybook/journeys.ts';
+import { capacityTerms, indexJourneys, inJourneyTopic, journeyPath, storybookOrigin } from './storybook/journeys.ts';
+import { readJourneyDirectory } from './storybook/read-journeys.ts';
 import { decisions, findDecisions, matches } from './storybook/component-choices.ts';
 
 const root = join(import.meta.dir, '..');
@@ -200,7 +201,8 @@ async function guide(query: string, path?: string, all = false) {
   if (words[0]?.toLowerCase() === 'products') return { ...productGuide(words.slice(1)), context };
   const capacity = capacityTerms.includes(words[0]!.toLowerCase());
   if (capacity || words[0]?.toLowerCase() === 'journeys') {
-    const origin = 'https://storybook.rezics.com/?path=';
+    const origin = storybookOrigin + '/?path=';
+    const { findJourneys, journeyTopics } = indexJourneys(readJourneyDirectory(root));
     const results = findJourneys(words.slice(1), capacity ? 'capacity' : undefined);
     return {
       guide: origin + journeyPath(capacity ? 'capacity' : undefined),
@@ -213,13 +215,22 @@ async function guide(query: string, path?: string, all = false) {
       topics: journeyTopics
         .filter(({ id }) => !results.length || results.some((item) => inJourneyTopic(item, id)))
         .map(({ id, title }) => ({ id, title, guide: origin + journeyPath(id) })),
-      journeys: results.map(({ topic, title, task, steps, capacity: boundary }) => ({
-        topic,
-        title,
-        task,
-        ...(capacity ? { boundary } : {}),
-        steps: steps.map((step) => ({ ...step, url: origin + '/story/' + step.story })),
-      })),
+      journeys: results.map(
+        ({ id, title, topic, source, url, owner, access, task, expected, evidence, steps, capacity: boundary }) => ({
+          id,
+          title,
+          topic,
+          source,
+          url,
+          owner,
+          access,
+          task,
+          expected,
+          evidence,
+          steps,
+          ...(boundary && { boundary }),
+        }),
+      ),
       hint: results.length ? undefined : 'Try fewer words or use a topic ID from the list.',
       context,
     };
@@ -268,7 +279,7 @@ if (import.meta.main) {
     console.log('List tasks without arguments. Use --path for owner documents, acceptance references and examples.');
     console.log('Use --all for all cited stories, module entries, dependencies and caller locations.');
     console.log('bun run guide products [task]');
-    console.log('bun run guide journeys [topic, task or story ID]');
+    console.log('bun run guide journeys [topic, task, Handbook heading, story ID or URL]');
     console.log('bun run guide capacity [topic, task or story ID] [--path <caller>]');
     console.log('bun run guide journeys time loop');
     console.log('bun run guide select --path apps/web/src/feeds/editor.tsx');

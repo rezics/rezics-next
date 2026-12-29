@@ -420,6 +420,9 @@ Check the save time. **Edit selection** lets you add more memos.
 
 [Follow a first draft from two memos](../../research/product-visits/firstpage.md).
 
+In the sample notebook, [find the 129th note](https://storybook.rezics.com/?path=/story/pages-knowledge-workspace--filter-branch).
+Clear the filter to return to the same branch.
+
 For just a passage, confirm the location first. Choose **Use a saved memo**
 for an empty page or **Add a memo passage** once you have started writing.
 Select the words and review the plain text before inserting it.

@@ -41,6 +41,10 @@ warfare. Start in **Books**, choose **Book** and search for the words you rememb
 3. Choose **Apply**. To widen the search, remove just the exclusion above the results.
    The title, required tag and both minimums stay in place.
 
+Try the [filtered results for The Glass Almanac](https://storybook.rezics.com/?path=/story/discover-search-book-results--matching-almanac).
+Remove Warfare to see a second book. The [full walkthrough](../../journeys/discovery.md#try-find-books-by-tags)
+also starts from the title or the open filters.
+
 Both minimums include the number you enter. An entry with no recorded chapter count
 will drop out, even if one of its editions lists 105 chapters. Choose **Edition** to
 search the edition’s own counts. Counts can be estimates. Open **Contents** to check

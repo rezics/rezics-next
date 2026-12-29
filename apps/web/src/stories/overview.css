@@ -44,6 +44,7 @@
 .catalogue-groups > div a,
 .catalogue-parent a,
 .catalogue-topics strong,
+.journey-reading a,
 .catalogue-journeys li a {
   display: flex;
   align-items: center;
@@ -108,7 +109,8 @@
 
   .catalogue-directory .catalogue-row a,
   .catalogue-groups > div a,
-  .catalogue-journeys li a {
+  .catalogue-journeys li a,
+  .journey-reading a {
     font-size: 15px;
   }
 }
@@ -190,8 +192,20 @@
   font-weight: 700;
 }
 
+.journey-reading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.journey-reading a::after {
+  content: '↗' / '';
+  margin-inline-start: 4px;
+}
+
 .catalogue-journeys p {
-  margin: 0;
+  margin: 4px 0;
+  font-size: 15px;
   line-height: 1.5;
 }
 

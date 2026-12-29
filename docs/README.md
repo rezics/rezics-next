@@ -5,6 +5,7 @@ This is the internal handbook for people and agents building REZICS. The
 Start with a task and follow it to the product decision, caller and evidence.
 
 - **[Products](products/README.md)** What can someone do, where do they return and which steps are still missing?
+- **[Reader journeys](journeys/README.md)** Try a decision with sample data and follow it to the guide and acceptance case.
 - **[Capabilities](capabilities/README.md)** Which decisions and operations can other products reuse?
 - **[Design](design/README.md)** Where does an interaction belong and how do we review it?
 - **[Architecture](architecture/README.md)** Which modules may collaborate and what must work at scale?
@@ -61,6 +62,7 @@ supplies the code. [Verify the actual caller](development/verification.md).
 
 ```sh
 bun run guide products benchmarks
+bun run guide journeys "Find a long book"
 bun run guide --path services/kernel/src/content/benchmark-reports/disclosure.ts
 bun scripts/architecture.ts --map services/kernel/src/content/benchmark-reports apps/web/src/benchmarks
 ```
