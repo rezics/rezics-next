@@ -28,6 +28,7 @@
 !packages/filter/src/**
 !packages/geo/src/**
 !packages/launcher-contract/src/**
+!packages/library-contract/src/**
 !packages/money/src/**
 !packages/narrata/src/**
 !packages/openings/src/**
