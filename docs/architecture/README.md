@@ -29,10 +29,10 @@ to compare a new service boundary with the existing local operation.
 4. Remove resolved exceptions from [the baseline](boundary-baseline.json). Each entry records an
    owner, a reason and a particular existing violation. The baseline may only shrink. A resolved edge cannot return under an unused entry.
 
-Use `bun run guide --path <source>` before moving exports. It separates direct import findings
-from recorded exceptions. Check `callersInProduction` and `callersOutsideProduction` for named
-uses, including types. `missingExports` flags names absent from explicit exports. Each group
-follows relative literals in 128 tracked files up to 8 MiB. Use `--all` past four results.
+Use `bun run guide --path <source>` before moving exports. `directImports.missingExports` flags
+names missing from relative TypeScript providers, even in tests, scripts and stories. For production
+files, check `callersInProduction`, `callersOutsideProduction` and their `missingExports` too.
+Each group reads up to 128 files and 8 MiB. Use `--all` past four results.
 Review computed imports and untracked callers separately.
 
 For Kernel source, the guide and publication review also report imported values read during
@@ -108,8 +108,8 @@ Use [the checker](../../scripts/architecture.ts) for a specific dependency inves
 | `bun scripts/architecture.ts --changed <base>` | Report new violations, added exceptions and reactivated exceptions since a Git revision |
 | `bun scripts/architecture.ts --update-baseline` | Remove only unused entries after a full scan. Review the diff. Missing roots, parser or ownership errors prevent edits. Other findings still fail the audit |
 
-Closeout follows relative literals. It checks new named imports and re-exports against explicit
-TypeScript providers. Lost types, values and files without replacements reach unchanged fixtures.
+Closeout checks new relative named imports and re-exports against explicit TypeScript providers
+inside and outside production. Lost types, values and files also reach unchanged fixtures.
 Values include namespace and JSX members, literal `await import()` and ordered `Promise.all` bindings.
 Review aliases, computed access, wildcards and shadowing separately. Syntax errors preserve other
 findings and make `--imports` exit 2.

@@ -1,4 +1,4 @@
-import { selectExactAccount } from '../kernel/mentions';
+import { matchesActiveHandle } from '../kernel/mention-handles';
 import type { KernelClient } from '@rezics/client';
 import { checkDocument } from '@rezics/document';
 import { replyParentExcerpt } from '../threads/reply-parent-excerpt';
@@ -20,12 +20,15 @@ export async function loadRealmAuthor(
   signal: AbortSignal,
   principal?: string,
 ): Promise<RealmAuthorResult> {
+  signal.throwIfAborted();
   const options = { fetch: { signal, cache: 'no-store' as const } };
-  async function resolveRealm(): Promise<Failure | { realmId: string; title: string }> {
+  async function resolveRealm(): Promise<Failure | { realmId: string; title: string } | undefined> {
     let realmId = fields.realm.toLowerCase();
     if (!realmIdPattern.test(realmId)) {
       const address = await client.realmAddresses({ address: realmId }).get(options);
       if (address.error) return failed(address.status, 'missing-realm');
+      // Skip the point read without masking a denial from the parallel account lookup.
+      if (signal.aborted) return;
       realmId = address.data.realmId;
     }
     const result = await client.realms({ realmId }).get(options);
@@ -41,11 +44,14 @@ export async function loadRealmAuthor(
     }
     const lookup = await client.accounts.get({ query: { handle: fields.author }, ...options });
     if (lookup.error) return failed(lookup.status, 'missing-author');
-    return selectExactAccount(lookup.data.accounts, fields.author) ?? ({ state: 'missing-author' } as const);
+    const account = lookup.data.accounts.find(matchesActiveHandle(fields.author));
+    if (!account || !('handle' in account) || !account.handle) return { state: 'missing-author' } as const;
+    return { accountId: account.id, handle: account.handle };
   }
   const [realm, account] = await Promise.all([resolveRealm(), resolveAccount()]);
-  if ('state' in realm) return realm;
+  if (realm && 'state' in realm) return realm;
   if ('state' in account) return account;
+  if (!realm || signal.aborted) throw signal.reason;
   const owner = client.accounts({ accountId: account.accountId });
   const query = {
     realmId: realm.realmId,
@@ -60,6 +66,7 @@ export async function loadRealmAuthor(
       return fields.cursor && (result.status === 400 || result.status === 422)
         ? { state: 'restart' }
         : failed(result.status, 'missing-realm');
+    signal.throwIfAborted();
     if (result.data.posts.some((post) => post.authorId !== account.accountId)) return { state: 'unavailable' };
     return {
       ...page,
@@ -78,6 +85,7 @@ export async function loadRealmAuthor(
     return fields.cursor && (result.status === 400 || result.status === 422)
       ? { state: 'restart' }
       : failed(result.status, 'missing-realm');
+  signal.throwIfAborted();
   if (result.data.threads.some((thread) => thread.authorId !== account.accountId || thread.kind !== fields.kind))
     return { state: 'unavailable' };
   return {

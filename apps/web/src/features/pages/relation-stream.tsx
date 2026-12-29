@@ -19,14 +19,7 @@ import { gameReaderEntry } from '../catalogue/game-reader/model';
 import { useEditionFilters } from '../catalogue/edition-filters';
 import { editionProperty } from '../catalogue/work-release-cards';
 import { creditVisit } from '../catalogue/credit-inspection/model';
-import {
-  episodeMembershipProperty,
-  episodeType,
-  matchesScreenMembership,
-  screenMembershipPosition,
-  seasonType,
-  wholeScreenNumber,
-} from '../catalogue/screen-episode-membership';
+import { appendSeasonEpisodePositions } from '../catalogue/screen-episode-reader/season-contents';
 import { holderItems } from './overview-holder-items';
 import { statementItems } from './overview-statement-items';
 import { admitRelationRetryAt, relationRetryAfterFromCause, relationRetryBlocks } from './relation-retry-admission';
@@ -216,48 +209,20 @@ export function relationStreamItems(section: Section, value: OverviewValue, limi
     return statementItems(section, section.read.kind === 'relations' ? section.read.property : undefined, limit, value);
 
   const found = holderItems(section.body, limit, value.locale, value.reader.spoilerLevel);
-  if (
-    !found ||
-    value.readingView !== 'contents' ||
-    value.subjectType !== seasonType ||
-    !value.subject ||
-    section.read.id !== value.subject ||
-    section.read.property !== episodeMembershipProperty
-  )
-    return found;
-
-  const membership = value.relationDirections?.find(
-    (entry) => entry.direction === 'inverse' && entry.property === episodeMembershipProperty,
-  );
-  if (
-    membership?.state !== 'admitted' ||
-    membership.release !== value.releaseDigest ||
-    !membership.qualifiers.some((part) => part.id === 'schema:position' && part.datatype === 'string')
-  )
-    return found;
-
-  const options = { locale: value.locale as never };
-  for (const item of found.items) {
-    if (item.gated || item.summary?.type !== episodeType || !item.statement || !item.credit) continue;
-    const { statement } = item.credit;
-    if (!matchesScreenMembership(statement, item.statement, value.subject)) continue;
-    const position = screenMembershipPosition(statement);
-    if (position)
-      item.notes.push(
-        wholeScreenNumber.test(position)
-          ? m.screen_episode_reader_numbered({ kind: m.screen_episode_reader_episode({}, options), position }, options)
-          : position,
-      );
-  }
+  if (found) appendSeasonEpisodePositions(section.read, value, found.items);
   return found;
 }
 
-function windowItems(section: Section | undefined, value: OverviewValue): Item[] | undefined {
-  if (!section?.ok || !admitRelationPage(section).ok) return;
-  const decoded = relationStreamItems(section, value);
-  if (!decoded) return;
+function projectRelationWindow(section: Section | undefined, value: OverviewValue) {
+  if (!section?.ok) return;
+  const admission = admitRelationPage(section);
+  if (!admission.ok) return admission.reason;
+  return relationStreamItems(section, value)?.items;
+}
+
+function uniqueWindowItems(items: readonly Item[]): Item[] {
   const unique = new Map<string, Item>();
-  for (const item of decoded.items) {
+  for (const item of items) {
     const identity = item.statement ?? item.id;
     if (!unique.has(identity)) unique.set(identity, item);
   }
@@ -393,7 +358,7 @@ function StreamState({
     returnState?: ReturnType<typeof workCastVisitReturn>;
     pending: boolean;
     error?: { status?: number | undefined; retryAt?: number | undefined } | undefined;
-    completion?: { count: number; terminal: boolean; trigger: HTMLAnchorElement | null } | undefined;
+    completion?: { terminal: boolean; trigger: HTMLAnchorElement | null } | undefined;
   };
   const [state, setState] = useState<State>(() => {
     const pageCursor = currentCursor(section, routeHref);
@@ -495,7 +460,8 @@ function StreamState({
       actualReading?.admitted === true);
   const readerUnavailable = owner.expectedReader !== null && !currentSession;
   const visiblePage = currentSession ? page : undefined;
-  const decodedItems = windowItems(visiblePage, value);
+  const projected = projectRelationWindow(visiblePage, value);
+  const decodedItems = Array.isArray(projected) ? uniqueWindowItems(projected) : undefined;
   const malformedPage = visiblePage?.ok && decodedItems === undefined;
   const stopped = currentSession ? progress.stopped : undefined;
   const visiblePending = currentSession && pending;
@@ -735,13 +701,13 @@ function StreamState({
         result.ok && (!section.ok || !sameRelationStream(section.read, result.read))
           ? { ok: false, status: 409 }
           : result;
-      const admission = next.ok ? admitRelationPage(next) : undefined;
-      if (next.ok && admission && !admission.ok && admission.reason === 'over-limit') {
+      const nextItems = projectRelationWindow(next, value);
+      if (nextItems === 'over-limit') {
         setState((previous) =>
           owner.matches(generation) ? { ...previous, error: {}, completion: undefined } : previous,
         );
       } else {
-        if (next.ok && !windowItems(next, value)) next = { ok: false };
+        if (next.ok && !Array.isArray(nextItems)) next = { ok: false };
         const rateLimited = !next.ok && next.status === 429;
         const retryAt = !next.ok && next.status === 429 ? admitRelationRetryAt(next.retryAfter) : undefined;
         if (next.ok && owner.expectedReader !== null) {
@@ -778,7 +744,6 @@ function StreamState({
             error: next.ok ? undefined : { status: next.status },
             completion: next.ok
               ? {
-                  count: windowItems(next, value)!.length,
                   terminal: !nextCursor || !!nextProgress.stopped,
                   trigger: focusTrigger,
                 }
@@ -988,10 +953,10 @@ function StreamState({
               : null
             : visibleCompletion
               ? stopped
-                ? m.relation_window_completed_stop({ label: title, count: visibleCompletion.count }, options)
+                ? m.relation_window_completed_stop({ label: title, count: items.length }, options)
                 : visibleCompletion.terminal
-                  ? m.relation_window_completed_end({ label: title, count: visibleCompletion.count }, options)
-                  : m.relation_window_completed_more({ label: title, count: visibleCompletion.count }, options)
+                  ? m.relation_window_completed_end({ label: title, count: items.length }, options)
+                  : m.relation_window_completed_more({ label: title, count: items.length }, options)
               : null}
       </p>
       {visibleCompletion?.terminal && (!characterPage || stopped) && (

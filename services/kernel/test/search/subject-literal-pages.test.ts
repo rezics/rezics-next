@@ -96,7 +96,7 @@ test('a late exact Book title wins one sealed 51-page order and old cursors cann
             retried = true;
           }
           expect(opening.filter(({ name }) => name === 'semantic_filter_bootstrap_v2')).toHaveLength(1);
-          expect(opening.filter(({ name }) => name === 'semantic_filter_source_definition_v2')).toHaveLength(1);
+          expect(opening.filter(({ name }) => name === 'semantic_filter_source_definition_v3')).toHaveLength(1);
         }
         const closing = calls.slice(window + 1);
         expect(closing.some(({ name }) => name === completeBookContinuationWindow.name)).toBe(true);

@@ -101,12 +101,14 @@ function ownerContext(path: string, all: boolean) {
   }
   let directImports;
   let callers;
-  if (production && !production.issue && existsSync(join(root, file))) {
+  if (!directory && !production?.issue && existsSync(join(root, file))) {
     try {
       directImports = sourceImportReview(root, manifest, file, all);
     } catch {
       directImports = 'Could not read direct imports or the boundary baseline. Ownership is still available.';
     }
+  }
+  if (production && !production.issue && existsSync(join(root, file))) {
     try {
       callers = sourceCallers(root, manifest, file, all);
     } catch {

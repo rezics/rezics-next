@@ -191,7 +191,7 @@ function plans() {
         [defineSQL.sql, [3, 40, 5, 128, 0, 0, 1]],
         // The keyed lookup can return the retained definition before registration.
         [lookupSQL.sql, [4, 32, 4, -1, 0, 0, 1]],
-        [definitionSQL.sql, [3, 24, 3, -1, 0, 0, 1]],
+        [definitionSQL.sql, [4, 32, 4, -1, 0, 0, 1]],
         // Revalidating a cached release bounds the statement and restores the connection's prior timeout.
         [readStatementTimeout.sql, [1, 8, 1, 1024, 0, 0, 1]],
         [restoreStatementTimeout.sql, [1, 8, 1, 512, 0, 0, 1]],

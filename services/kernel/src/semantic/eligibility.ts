@@ -1,4 +1,4 @@
-import { appendSql, correlateSql, sqlParameter } from '../database/pg-parameters.ts';
+import { sqlParameter } from '../database/pg-parameters.ts';
 import { ordinaryPermissionPoint, withCompiledPermissionChecks } from '../access/permission.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { currentReadSnapshot } from './read.ts';
@@ -10,8 +10,7 @@ import {
 } from '../access/global-read-preparation.ts';
 import { canObserveGuestSearchGroups, PlatformClosedError } from '../access/gates/admission.ts';
 import { accessEvidenceDeadline } from '../access/evidence-deadline.ts';
-import openingAdmission from '../access/gates/opening-admission.sql';
-import { withManagementReadConnection } from '../access/management-read-connection.ts';
+import { createGuestSearchReader, type BookGlobalCompanion } from '../access/gates/catalogue.ts';
 import { createResourcePublicEligibility, type ResourceEligibility } from '../access/eligibility.ts';
 import type {
   ResourceEligibilityPrepareContext,
@@ -54,6 +53,8 @@ import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-val
 import detailEligibility from './detail-eligibility.sql';
 import subjectPublicEvidence from './scope-leaf-evidence-eligibility.sql';
 import readSubjectRelatedStates from './read-subject-related-states.sql';
+
+export type { BookGlobalCompanion };
 
 export function prepareSubjectReadDecisions(deps: { access: Access; actor: Actor; pool: Pool; deadline: number }) {
   const { access, actor, pool, deadline } = deps;
@@ -377,91 +378,12 @@ function globalEligibility(
   });
 }
 
-function bookSearchOpeningSql() {
-  return memoizedValue(
-    bookSearchOpeningSql,
-    () => `SELECT admission.open, context.kind, clock_timestamp()::text AS "databaseAt"
-  FROM (${openingAdmission.sql.trim().replace(/;$/, '')}) admission
-  LEFT JOIN LATERAL (
-    ${correlateSql(contextPublicEvidence, { route: '0', context_id: '$3' })}
-  ) context ON admission.open`,
-  );
+function guestSearchReader() {
+  return memoizedValue(guestSearchReader, () => createGuestSearchReader(contextPublicEvidence, contextPublicExists));
 }
 
-function bookGlobalReadSql() {
-  return memoizedValue(
-    bookGlobalReadSql,
-    () => `SELECT EXISTS (${contextPublicExists.sql.trim().replace(/;$/, '')}) AS active,
-  clock_timestamp() < $3::timestamptz AS live`,
-  );
-}
-
-/** The Global reader owns its query, parameters and verdict. A public
- * projection may append its own static SELECT on the same closing cut.
- * No decision returned by that projection can supply an Access fact. */
-type PublicBookStatement = { text: string; values: readonly unknown[]; name?: string };
-export type BookGlobalCompanion = (
-  client: AccessClient,
-  dispatch: <Row extends Record<string, unknown>>(statement: PublicBookStatement) => Promise<Row>,
-) => Promise<void>;
-
-function publicAdmissionSql() {
-  return memoizedValue(publicAdmissionSql, () => correlateSql(openingAdmission, { groups: '$4', at: '$5' }));
-}
-
-async function closePublicBook(
-  client: AccessClient,
-  deadline: string,
-  groups: readonly string[],
-  clock: () => Date,
-  close: BookGlobalCompanion,
-) {
-  let decision: { active: boolean; live: boolean; atMs: number } | undefined;
-  let used = false;
-  await close(client, async <Row extends Record<string, unknown>>(projection: PublicBookStatement) => {
-    if (used) throw new Error('Book disclosure observation already used');
-    used = true;
-    const values: unknown[] = [0, GLOBAL_CONTEXT, deadline, groups, clock().toISOString()];
-    const text = appendSql(values, projection.text, projection.values);
-    const {
-      rows: [row],
-    } = await client.query<{ active: boolean; live: boolean; open: boolean; atMs: number; projection: Row }>({
-      ...(projection.name && { name: projection.name }),
-      text: `SELECT access.*, floor(extract(epoch FROM clock_timestamp()) * 1000)::float8 AS "atMs",
-                    admission.open AND EXISTS (
-                    SELECT FROM core.partition WHERE partition_no=0 AND write_state='active' AND moved_to IS NULL
-                  ) AS open, (SELECT row_to_json(checked) FROM (${text}) checked) AS projection
-                  FROM (${bookGlobalReadSql()}) access CROSS JOIN (${publicAdmissionSql()}) admission`,
-      values,
-    });
-    if (
-      !row ||
-      typeof row.active !== 'boolean' ||
-      !Number.isSafeInteger(row.atMs) ||
-      typeof row.live !== 'boolean' ||
-      typeof row.open !== 'boolean' ||
-      !row.projection
-    )
-      throw new Error('Book disclosure observation is invalid');
-    if (!row.open) throw new PlatformClosedError();
-    decision = { active: row.active, live: row.live, atMs: row.atMs };
-    return row.projection;
-  });
-  if (!decision) throw new Error('Missing Book disclosure observation');
-  return decision;
-}
-
-async function readBookGlobalContextDeadline(client: AccessClient, databaseDeadline: string) {
-  const {
-    rows: [observed],
-  } = await client.query<{ active: boolean; live: boolean }>({
-    name: 'semantic_book_global_access_v1',
-    text: bookGlobalReadSql(),
-    values: [0, GLOBAL_CONTEXT, databaseDeadline],
-  });
-  if (typeof observed?.active !== 'boolean' || typeof observed.live !== 'boolean')
-    throw new Error('Book Global Context observation is invalid');
-  return observed;
+function readBookGlobalContextDeadline(client: AccessClient, databaseDeadline: string) {
+  return guestSearchReader().check(client, databaseDeadline);
 }
 
 const currentBookGlobalRead = {
@@ -536,15 +458,8 @@ async function observeSearchOpening(
 ) {
   const instant = at.toISOString();
   const { pool, deadline } = context;
-  const { row, observedAt } = await withManagementReadConnection(pool, openingDeadline ?? deadline, async (client) => {
-    const observedAt = Date.now();
-    const { rows } = await client.query<{ open: boolean; kind: string | null; databaseAt: string }>({
-      name: 'semantic_book_search_opening_v1',
-      text: bookSearchOpeningSql(),
-      values: [groups, instant, GLOBAL_CONTEXT],
-    });
-    return { row: rows[0], observedAt };
-  });
+  const reader = guestSearchReader();
+  const { row, observedAt } = await reader.open(pool, openingDeadline ?? deadline, groups, instant);
   if (typeof row?.open !== 'boolean') throw new Error('Exposure catalogue read failed');
   if (!row.open) throw new PlatformClosedError();
   const currentContext = row.kind === null ? null : { kind: row.kind };
@@ -558,7 +473,7 @@ async function observeSearchOpening(
       if (!pending) throw new Error('Book peer observation already consumed');
       const close = pending;
       pending = undefined;
-      return closePublicBook(
+      return reader.close(
         client,
         new Date(deadline).toISOString(),
         groups,
@@ -582,7 +497,7 @@ async function observeSearchOpening(
               if (!read) return readBookGlobalContextDeadline(client, deadline);
               const close = read;
               read = undefined;
-              return closePublicBook(client, deadline, groups, disclosureClock ?? (() => new Date()), close);
+              return reader.close(client, deadline, groups, disclosureClock ?? (() => new Date()), close);
             },
           });
         }

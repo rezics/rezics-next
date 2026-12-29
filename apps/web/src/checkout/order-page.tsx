@@ -12,7 +12,8 @@ import { SubjectCover } from './subject-cover';
 import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from './buyer-current-origin';
 import { BenefitDetails, BenefitReader } from './benefit-details';
 import { OrderAccessRecovery } from './order-access-recovery';
-import { BuyerLink, BuyerRecord } from './buyer-layout';
+import { BuyerLink } from './buyer-link';
+import { BuyerRecord } from './buyer-layout';
 import { ReceiptAmounts } from './purchase-summary';
 import {
   createReconciliationRequest,

@@ -1,4 +1,4 @@
-import { BuyerLink } from '../checkout/buyer-layout';
+import { BuyerLink } from '../checkout/buyer-link';
 import { EditionTechnicalDetails } from './edition-identity';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { DocumentBody } from '../document-body';

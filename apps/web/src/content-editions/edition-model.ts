@@ -1,5 +1,5 @@
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
-import { UUID } from '../checkout/price';
+import { isEditionReferenceId } from './reference-id';
 import { parseEditionMetadata, parseEditionRevision, type EditionApi, type EditionMetadata } from './edition-api';
 import { editionDocumentDigest } from './edition-digest';
 import type { DocumentImagePresentation, DocumentMediaRead } from '../threads/document-media';
@@ -33,7 +33,7 @@ function documentImageIds(body: DocumentSnapshot): string[] | null {
   const ids = new Set<string>();
   const visit = (node: DocumentNode): boolean => {
     const id = node.attrs?.src;
-    if (node.type === 'image' && typeof id === 'string' && UUID.test(id)) ids.add(id);
+    if (node.type === 'image' && typeof id === 'string' && isEditionReferenceId(id)) ids.add(id);
     return ids.size <= 32 && (node.content ?? []).every(visit);
   };
   return visit(body.doc) ? [...ids] : null;

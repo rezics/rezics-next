@@ -18,6 +18,7 @@ import { NativeCollectionWork } from '../../src/library/collection-native-work.t
 import { outputCaptureFootprint } from '../../src/semantic/identity-public-output-work.ts';
 import stageSQL from '../../src/semantic/identity-public-output-stage.sql';
 import transitionInsertSQL from '../../src/semantic/identity-public-output-transition.sql';
+import definitionSQL from '../../src/semantic/public-filter-source-binding-definition.sql';
 import { composePublicIdentityOutputCapture } from '../../src/composition/semantic.ts';
 import {
   createPublicIdentitySourceCapture,
@@ -852,6 +853,16 @@ test('all eight finite axes settle a late failed child without a new allowance a
   expect(() => oneQuery.query(async () => null)).toThrow('Source query was not uniquely dispatched');
   oneQuery.settle();
   expect(() => oneQuery.query(async () => null)).toThrow('Source query was not uniquely dispatched');
+  const values = [randomUUID(), String(Number.MAX_SAFE_INTEGER)];
+  expect(outputCaptureFootprint(ledger, definitionSQL.sql, values)).toBeUndefined();
+  ledger.admitResultBytes('public-output-definition', 4096);
+  expect(outputCaptureFootprint(ledger, definitionSQL.sql, values)).toMatchObject({
+    identityMetadataRows: 4,
+    nativeRows: 32,
+    nativePoints: 4,
+    statements: 1,
+    bytes: 4096 + Buffer.byteLength(definitionSQL.sql) + Buffer.byteLength(JSON.stringify(values)),
+  });
   expect(outputCaptureFootprint(ledger, 'SELECT unknown_custody_authority()', [])).toBeUndefined();
   expect(() => ledger.reserve(undefined)).toThrow();
   for (const sql of [stageSQL.sql, transitionInsertSQL.sql]) {

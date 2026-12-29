@@ -3067,7 +3067,8 @@
         "apps/web/src/features/pages/subject-publication-entry.ts",
         "apps/web/src/features/pages/public-subject-reading.ts",
         "apps/web/src/features/pages/route.tsx",
-        "apps/web/src/features/pages/subject-relation-window.ts"
+        "apps/web/src/features/pages/subject-relation-window.ts",
+        "apps/web/src/search/realm-picker-choices.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",
@@ -3428,7 +3429,8 @@
         "apps/web/src/checkout/money-schema.ts",
         "apps/web/src/checkout/subject-purchase.ts",
         "apps/web/src/checkout/buyer-history-visit.ts",
-        "apps/web/src/checkout/creator-offer-editor.tsx"
+        "apps/web/src/checkout/creator-offer-editor.tsx",
+        "apps/web/src/checkout/buyer-link.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/checkout/creator-offer-address-page.tsx",
@@ -3977,7 +3979,8 @@
         "apps/web/src/features/catalogue/type-frame.ts",
         "apps/web/src/features/catalogue/character-work-visit/chapter-link.ts",
         "apps/web/src/zones/page-choice.ts",
-        "apps/web/src/features/catalogue/catalogue-file-sources.tsx"
+        "apps/web/src/features/catalogue/catalogue-file-sources.tsx",
+        "apps/web/src/features/catalogue/screen-episode-reader/season-contents.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",

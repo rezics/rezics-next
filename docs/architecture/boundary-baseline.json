@@ -1159,16 +1159,6 @@
       "violations": [
         {
           "rule": "rule 2",
-          "file": "apps/web/src/content-editions/edition-model.ts",
-          "edge": "value import \"../checkout/price\" #1 => apps/web/src/checkout/price.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/content-editions/edition-read.ts",
-          "edge": "value import \"../checkout/price\" #1 => apps/web/src/checkout/price.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/identity/page-loaders.ts",
           "edge": "value import \"../threads/thread-page\" #1 => apps/web/src/threads/thread-page.ts"
         },

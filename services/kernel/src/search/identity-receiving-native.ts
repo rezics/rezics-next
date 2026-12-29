@@ -194,8 +194,8 @@ export function createSearchIdentityReceivingNative(
     }
   }
   async function definition(id: string, releaseDigest: string, work: SearchNativeReceivingWork) {
-    // The retained capture and keys are capped in SQL and charged at their maximum before loading.
-    work.reserve({ rows: 3, points: 3, statements: 1, bytes: nativeDefinitionByteLimit + 4096, engineRequests: 0 });
+    // Reserve the definition, Source, partition and base-release witness before loading the capped payload.
+    work.reserve({ rows: 4, points: 4, statements: 1, bytes: nativeDefinitionByteLimit + 4096, engineRequests: 0 });
     let loaded: Awaited<ReturnType<typeof readPublicFilterSourceDefinition>>;
     try {
       requireAccessDeadline(work.context.deadline);

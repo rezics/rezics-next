@@ -16,7 +16,10 @@ import {
 } from '../../command/command.ts';
 import { readPartition } from '../../partition/partition.ts';
 import { nativeSourceQuery } from '../../database/native-source-query.ts';
+import { appendSql, correlateSql } from '../../database/pg-parameters.ts';
 import { hasQueryAccounting, withBoundedReadConnection } from '../../database/pool.ts';
+import { memoizedValue } from '../../memoized.ts';
+import { PlatformClosedError } from '../contract/errors.ts';
 import { remaining } from '../deadline.ts';
 import type { AccessClient, AccountActor, AccessContext, Resource } from '../../request/access.ts';
 import { partitionOf, routeOf } from '../../route/route.ts';
@@ -121,6 +124,122 @@ export async function areExposureGroupsOpen(pool: Pool, groups: readonly string[
   );
   if (typeof opening?.open !== 'boolean') throw new Error('Exposure catalogue read failed');
   return opening.open && !groups.some(requiresExplicitExposureGrant);
+}
+
+type GuestSearchGroups = readonly ['search_advanced'] | readonly ['search', 'search_advanced'];
+type GlobalContextPoint<Row> = {
+  readonly sql: string;
+  readonly params: readonly string[];
+  readonly '~reylo': { input: { route: number; context_id: string }; element: Row };
+};
+
+/** The Global reader owns its query, parameters and verdict. A public
+ * projection may append its own static SELECT on the same closing cut.
+ * No decision returned by that projection can supply an Access fact. */
+type PublicBookStatement = { text: string; values: readonly unknown[]; name?: string };
+export type BookGlobalCompanion = (
+  client: AccessClient,
+  dispatch: <Row extends Record<string, unknown>>(statement: PublicBookStatement) => Promise<Row>,
+) => Promise<void>;
+
+/** Bind Semantic's two fixed Global points once. The opening observes the gates,
+ * Context and database clock together. Disclosure uses the caller's existing
+ * client and can include one projection on that same statement snapshot. */
+export function createGuestSearchReader(
+  contextPublicEvidence: GlobalContextPoint<{ kind: string }>,
+  contextPublicExists: GlobalContextPoint<{ present: number | null }>,
+) {
+  function bookSearchOpeningSql() {
+    return memoizedValue(
+      bookSearchOpeningSql,
+      () => `SELECT admission.open, context.kind, clock_timestamp()::text AS "databaseAt"
+  FROM (${openingAdmission.sql.trim().replace(/;$/, '')}) admission
+  LEFT JOIN LATERAL (
+    ${correlateSql(contextPublicEvidence, { route: '0', context_id: '$3' })}
+  ) context ON admission.open`,
+    );
+  }
+
+  function bookGlobalReadSql() {
+    return memoizedValue(
+      bookGlobalReadSql,
+      () => `SELECT EXISTS (${contextPublicExists.sql.trim().replace(/;$/, '')}) AS active,
+  clock_timestamp() < $3::timestamptz AS live`,
+    );
+  }
+
+  function publicAdmissionSql() {
+    return memoizedValue(publicAdmissionSql, () => correlateSql(openingAdmission, { groups: '$4', at: '$5' }));
+  }
+
+  function open(pool: Pool, deadline: number, groups: GuestSearchGroups, instant: string) {
+    return withManagementReadConnection(pool, deadline, async (client) => {
+      const observedAt = Date.now();
+      const { rows } = await client.query<{ open: boolean; kind: string | null; databaseAt: string }>({
+        name: 'semantic_book_search_opening_v1',
+        text: bookSearchOpeningSql(),
+        values: [groups, instant, GLOBAL_CONTEXT.id],
+      });
+      return { row: rows[0], observedAt };
+    });
+  }
+
+  async function closePublicBook(
+    client: AccessClient,
+    deadline: string,
+    groups: GuestSearchGroups,
+    clock: () => Date,
+    close: BookGlobalCompanion,
+  ) {
+    let decision: { active: boolean; live: boolean; atMs: number } | undefined;
+    let used = false;
+    await close(client, async <Row extends Record<string, unknown>>(projection: PublicBookStatement) => {
+      if (used) throw new Error('Book disclosure observation already used');
+      used = true;
+      const values: unknown[] = [0, GLOBAL_CONTEXT.id, deadline, groups, clock().toISOString()];
+      const text = appendSql(values, projection.text, projection.values);
+      const {
+        rows: [row],
+      } = await client.query<{ active: boolean; live: boolean; open: boolean; atMs: number; projection: Row }>({
+        ...(projection.name && { name: projection.name }),
+        text: `SELECT access.*, floor(extract(epoch FROM clock_timestamp()) * 1000)::float8 AS "atMs",
+                    admission.open AND EXISTS (
+                    SELECT FROM core.partition WHERE partition_no=0 AND write_state='active' AND moved_to IS NULL
+                  ) AS open, (SELECT row_to_json(checked) FROM (${text}) checked) AS projection
+                  FROM (${bookGlobalReadSql()}) access CROSS JOIN (${publicAdmissionSql()}) admission`,
+        values,
+      });
+      if (
+        !row ||
+        typeof row.active !== 'boolean' ||
+        !Number.isSafeInteger(row.atMs) ||
+        typeof row.live !== 'boolean' ||
+        typeof row.open !== 'boolean' ||
+        !row.projection
+      )
+        throw new Error('Book disclosure observation is invalid');
+      if (!row.open) throw new PlatformClosedError();
+      decision = { active: row.active, live: row.live, atMs: row.atMs };
+      return row.projection;
+    });
+    if (!decision) throw new Error('Missing Book disclosure observation');
+    return decision;
+  }
+
+  async function readBookGlobalContextDeadline(client: AccessClient, databaseDeadline: string) {
+    const {
+      rows: [observed],
+    } = await client.query<{ active: boolean; live: boolean }>({
+      name: 'semantic_book_global_access_v1',
+      text: bookGlobalReadSql(),
+      values: [0, GLOBAL_CONTEXT.id, databaseDeadline],
+    });
+    if (typeof observed?.active !== 'boolean' || typeof observed.live !== 'boolean')
+      throw new Error('Book Global Context observation is invalid');
+    return observed;
+  }
+
+  return { open, check: readBookGlobalContextDeadline, close: closePublicBook };
 }
 
 export async function requireExposurePartition(client: AccessClient, home: number) {

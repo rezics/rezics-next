@@ -8,6 +8,7 @@ import {
   type AddedBinding,
   type RemovedBindings,
   changedBindings,
+  changedImports,
   namedUses,
   providerBindings,
   syntaxParser,
@@ -1863,7 +1864,8 @@ function directImportReview(
 function workingFiles(root: string): KnownFiles {
   return {
     has(path: string) {
-      if (path.startsWith('../') || path.split('/').some((part) => part.startsWith('.') || part === 'node_modules'))
+      // Storybook contains maintained callers and providers outside production roots.
+      if (path.split('/').some((part) => (part.startsWith('.') && part !== '.storybook') || part === 'node_modules'))
         return false;
       try {
         return lstatSync(join(root, path), { throwIfNoEntry: false })?.isFile() === true;
@@ -1878,31 +1880,50 @@ function workingFiles(root: string): KnownFiles {
 
 /** Read one working file and resolve just its direct imports, including uncommitted neighbors. */
 export function sourceImportReview(root: string, manifest: ArchitectureManifest, file: string, all = false) {
-  if (!CODE_EXTENSIONS.has(extname(file)) || !isProductionPath(file, manifest)) return;
+  if (!CODE_EXTENSIONS.has(extname(file))) return;
+  const files = workingFiles(root);
+  if (!files.has(file)) return;
   const source = lstatSync(join(root, file));
   if (!source.isFile() || source.size > 8 * 1024 * 1024) throw new Error('Expected a source file up to 8 MiB.');
-  const { imports, errors } = collectImports(readText(join(root, file)), file);
+  const text = readText(join(root, file));
+  const production = isProductionPath(file, manifest);
+  const named = text.includes('import') || text.includes('export');
+  if (!production && !named) return;
+  const { imports, errors } = production ? collectImports(text, file) : { imports: [], errors: [] };
   if (errors.length) throw new Error('Incomplete import list.');
-  if (!imports.length) return;
-  const files = workingFiles(root);
-  const { issues, retained, outsideRoots, initializers } = directImportReview(
-    root,
-    manifest,
-    new Map([[file, imports]]),
-    files,
-    { baseline: loadBaseline(root) },
-  );
-  if (!issues.length && !retained.length && !outsideRoots.length && !initializers.length) return;
+  const { issues, retained, outsideRoots, initializers } = imports.length
+    ? directImportReview(root, manifest, new Map([[file, imports]]), files, { baseline: loadBaseline(root) })
+    : { issues: [], retained: [], outsideRoots: [], initializers: [] };
+  let missing: string[] = [];
+  let bindingReview: string | undefined;
+  try {
+    const changes = named ? changedImports(file, undefined, text) : { added: [] };
+    if (!changes) throw new Error('Incomplete binding list.');
+    const incomplete = new Set<string>();
+    missing = addedBindingAdvice(
+      root,
+      process.env,
+      undefined,
+      new Map([[file, changes.added]]),
+      files,
+      128,
+      incomplete,
+    );
+    if (incomplete.size) bindingReview = 'Check syntax in providers with incomplete exports.';
+  } catch {
+    bindingReview = 'Named import review unavailable. Check the relative providers directly.';
+  }
+  const count = Math.max(issues.length, retained.length, outsideRoots.length, initializers.length, missing.length);
+  if (!count && !bindingReview) return;
   const limit = all ? Infinity : 4;
   return {
+    missingExports: missing.length ? missing.slice(0, limit) : undefined,
+    bindingReview,
     review: issues.length ? issues.slice(0, limit) : undefined,
     recordedExceptions: retained.length ? retained.slice(0, limit) : undefined,
     kernelInitializers: initializers.length ? initializers.slice(0, limit) : undefined,
     checkWhetherShipped: outsideRoots.length ? outsideRoots.slice(0, limit) : undefined,
-    more:
-      Math.max(issues.length, retained.length, outsideRoots.length, initializers.length) > limit
-        ? 'Use --all for every direct import finding.'
-        : undefined,
+    more: count > limit ? 'Use --all for every direct import finding.' : undefined,
   };
 }
 
@@ -2111,7 +2132,7 @@ export function sourceCallers(root: string, manifest: ArchitectureManifest, file
 function addedBindingAdvice(
   root: string,
   env: NodeJS.ProcessEnv,
-  tip: string,
+  tip: string | undefined,
   added: Map<string, AddedBinding[]>,
   tracked: KnownFiles,
   maxFiles: number,
@@ -2129,15 +2150,23 @@ function addedBindingAdvice(
   if (uses.size > maxFiles) throw new Error('Large provider set.');
   const files = [...uses.keys()];
   const notices = new Set<string>();
-  for (let i = 0; i < files.length; i += 64) {
-    const batch = files.slice(i, i + 64).map((file) => tip + ':' + file);
-    for (const [key, text] of publicationBlobs(root, env, batch)) {
-      const provider = key.slice(tip.length + 1);
-      const known = providerBindings(provider, text, incomplete);
-      if (!known) continue;
-      for (const { caller, name, line } of uses.get(provider)!)
-        if (!known.declarations.has(name) && !known.types.has(name))
-          notices.add(caller + ':' + line + ' — ' + provider + ' does not export ' + name);
+  function check(provider: string, text: string) {
+    const known = providerBindings(provider, text, incomplete);
+    if (!known) return;
+    for (const { caller, name, line } of uses.get(provider)!)
+      if (!known.declarations.has(name) && !known.types.has(name))
+        notices.add(caller + ':' + line + ' — ' + provider + ' does not export ' + name);
+  }
+  if (tip) {
+    for (const { blobs } of publishedSources(root, env, files, [tip]))
+      for (const [key, text] of blobs) check(key.slice(tip.length + 1), text);
+  } else {
+    let remaining = 8 * 1024 * 1024;
+    for (const file of files) {
+      const path = join(root, file);
+      remaining -= lstatSync(path).size;
+      if (remaining < 0) throw new Error('Large local providers.');
+      check(file, readText(path));
     }
   }
   return [...notices].sort();
@@ -2221,7 +2250,12 @@ export function reviewPublishedImports(
   maxFiles = Infinity,
   removed: readonly string[] = [],
 ) {
-  const files = paths.filter((file) => CODE_EXTENSIONS.has(extname(file)) && isProductionPath(file, manifest));
+  const files: string[] = [];
+  const support: string[] = [];
+  for (const file of paths) {
+    if (!CODE_EXTENSIONS.has(extname(file))) continue;
+    (isProductionPath(file, manifest) ? files : support).push(file);
+  }
   const detached = new Map<string, Set<string>>();
   const addedBindings = new Map<string, AddedBinding[]>();
   const removedExports = new Map<string, RemovedBindings>();
@@ -2294,6 +2328,30 @@ export function reviewPublishedImports(
       'Boundary exception review unavailable. Compare the baseline and confirm unused records with the full architecture scan.',
     ];
   }
+  // Tests, stories and scripts can add a stale named import after its provider
+  // moved on another branch. They never contribute production boundary edges.
+  const supportBindings = new Map<string, AddedBinding[]>();
+  if (!parserUnavailable && support.length) {
+    try {
+      if (support.length > maxFiles) throw new Error('Large support publication.');
+      for (const { batch, blobs } of publishedSources(root, env, support, [tip, base])) {
+        for (const file of batch) {
+          const source = blobs.get(tip + ':' + file);
+          if (source === undefined) throw new Error('Missing published support source.');
+          if (!source.includes('import') && !source.includes('export')) continue;
+          const changes = changedImports(file, blobs.get(base + ':' + file), source);
+          if (!changes) incomplete.add(file);
+          else if (changes.added.length) supportBindings.set(file, changes.added);
+        }
+      }
+    } catch {
+      exceptions.unshift(
+        Number.isFinite(maxFiles)
+          ? 'Check imports outside production with bun scripts/architecture.ts --imports ' + base + ' ' + tip
+          : 'Review named imports outside production directly. The source comparison was unavailable.',
+      );
+    }
+  }
   if (parserUnavailable)
     exceptions.unshift(
       'Review named imports, removed exports and Kernel initializers manually. The syntax parser was unavailable.',
@@ -2302,6 +2360,7 @@ export function reviewPublishedImports(
     !additions.size &&
     !kernel.size &&
     !addedBindings.size &&
+    !supportBindings.size &&
     !removedExports.size &&
     !deleted.size &&
     !withdrawn.size &&
@@ -2320,9 +2379,10 @@ export function reviewPublishedImports(
   const tracked = new Set(tree.stdout.split('\0'));
   const moved: string[] = [];
   const supplied = { has: (path: string) => tracked.has(path) || generated.has(path) };
-  if (addedBindings.size) {
+  for (const bindings of [addedBindings, supportBindings]) {
+    if (!bindings.size) continue;
     try {
-      moved.push(...addedBindingAdvice(root, env, tip, addedBindings, supplied, maxFiles, incomplete));
+      moved.push(...addedBindingAdvice(root, env, tip, bindings, supplied, maxFiles, incomplete));
     } catch {
       exceptions.unshift(
         Number.isFinite(maxFiles)

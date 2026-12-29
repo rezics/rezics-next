@@ -41,8 +41,18 @@ export async function enqueuePublicFilterCoverage(
       continue;
     }
     subjects.set(impact.subject.toLowerCase(), impact.route);
-    if (impact.kind === 'subject') keys.add(PUBLIC_FILTER_SUBJECT_SCOPE);
-    else for (const key of impact.keys) keys.add(publicFilterCoverageKey(key));
+    if (impact.kind === 'subject') {
+      keys.add(PUBLIC_FILTER_SUBJECT_SCOPE);
+      continue;
+    }
+    for (const key of impact.keys) {
+      keys.add(publicFilterCoverageKey(key));
+      // Search projects selected name statements into the same titles and aliases as stored terms.
+      if (key.kind !== 'property') continue;
+      if (key.property === 'schema:name') keys.add(publicFilterCoverageKey({ kind: 'field', field: 'labels' }));
+      if (key.property === 'schema:alternateName')
+        keys.add(publicFilterCoverageKey({ kind: 'field', field: 'aliases' }));
+    }
   }
   if (PUBLIC_FILTER_CATALOGUE_TEXT_KEYS.some((key) => keys.has(key))) keys.add(CATALOGUE_TEXT_SCOPE);
   // Keep ALL-key current subject metadata independently of the query closure. An
