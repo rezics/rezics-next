@@ -119,6 +119,7 @@ export function TypeList({
         ? {
             supportSlot: (
               <WorkLibraryAction
+                subjectType={hit.type}
                 signedIn={homeSignedIn ?? value.viewer?.state === 'account'}
                 title={title}
                 href={href}
@@ -332,6 +333,7 @@ export function ZoneTypeList(props: Record<string, unknown>) {
         ? {
             supportSlot: (
               <WorkLibraryAction
+                subjectType={hit.type}
                 signedIn={homeSignedIn === true}
                 title={label.text || value.unlabelled}
                 href={href}
