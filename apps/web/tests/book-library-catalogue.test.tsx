@@ -400,16 +400,17 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     expect(restored.textContent).toBe(current.label);
     expect(document.activeElement).toBe(restored);
 
-    const addCopy = row(chosen.id)!.querySelector('a[href*="/library/copies?"]')!;
-    await act(async () => user.click(addCopy));
-    expect(visit.state.location.publicHref).toBe(`/en/library/copies?subjectId=${chosen.id}`);
+    const copyHref = `/en/library/copies?subjectId=${chosen.id}`;
+    const copyLink = () => row(chosen.id)?.querySelector('a[href*="/library/copies?"]');
+    await act(async () => user.click(copyLink()!));
+    expect(visit.state.location.publicHref).toBe(copyHref);
     expect(host.querySelector('h1')?.textContent).toBe('Copy handoff');
     expect(intake()).toBeNull();
 
     await back();
     observeReads(3);
     await reply([current]);
-    const restoredCopy = row(chosen.id)!.querySelector('a[href*="/library/copies?"]')!;
+    const restoredCopy = copyLink()!;
     expect(document.activeElement).toBe(restoredCopy);
     await act(async () => user.click(restoredCopy));
     await back();
@@ -463,6 +464,45 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     expect(intake()).toBeNull();
     await act(async () => user.click(bookForm().querySelector('button[type="submit"]')!));
     expect(visit.state.location.publicHref).toBe('/en/books');
+
+    // Change readers during a fresh submission, then switch away and back in one batch on resubmission.
+    const replaceReader = (subjects: string[]) =>
+      act(async () => {
+        for (const subject of subjects) client.setQueryData(['session'], viewer(subject));
+      });
+    await act(async () => user.type(input(), '0-8044-2957-X'));
+    for (const { submitting, returning } of [
+      { submitting: ['B'], returning: ['A'] },
+      { submitting: ['B', 'A'], returning: ['B', 'A'] },
+    ]) {
+      const before = reads.length;
+      await act(async () => user.click(bookForm().querySelector('button[type="submit"]')!));
+      observeReads(before + 1);
+      await replaceReader(submitting);
+      await reply([current]);
+      expect(visit.history.location.href).toBe(`/en/books?isbn=${normalized}`);
+      expect(input().value).toBe(normalized);
+      expect(Reflect.get(window.history.state!, 'bookIsbnReturn')).toBeUndefined();
+      expect(row(chosen.id)?.querySelector('a')?.textContent).toBe(current.label);
+
+      await act(async () => user.click(copyLink()!));
+      expect(visit.state.location.publicHref).toBe(copyHref);
+      await back();
+      observeReads(before + 2);
+      expect(Reflect.get(window.history.state!, 'bookIsbnReturn')).toEqual({
+        isbn: normalized,
+        action: 'copy',
+        editionId: chosen.id,
+      });
+      await replaceReader(returning);
+      expect(document.activeElement).toBe(document.body);
+      await reply([chosen]);
+      expect(input().value).toBe(normalized);
+      expect(row(chosen.id)?.querySelector('a')?.textContent).toBe(chosen.label);
+      expect(copyLink()?.getAttribute('href')).toBe(copyHref);
+      expect(document.activeElement).toBe(document.body);
+      expect(reads).toHaveLength(before + 2);
+    }
   } finally {
     await act(async () => root.render(null));
     unbind();
