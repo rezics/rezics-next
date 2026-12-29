@@ -57,3 +57,12 @@ export function publicFilterCoverageKeys(
     ]),
   ].sort();
 }
+
+// Reserve the bounded property checks before dispatch, even when a published key
+// already covers the request. One store, restore, authority and placement
+// lookup plus two indexed exclusions for each of at most eight properties.
+export const CATALOGUE_PROPERTY_PROOF_POINTS = 4 + 2 * 8;
+export function cataloguePropertyProofPoints(keys: readonly PublicFilterDependencyKey[]): number {
+  const count = keys.filter((key) => key.kind === 'property').length;
+  return count ? Math.min(CATALOGUE_PROPERTY_PROOF_POINTS, 4 + 2 * count) : 0;
+}

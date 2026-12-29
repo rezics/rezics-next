@@ -26,10 +26,24 @@ and checksums when declared. Qualifier-only codes and URLs stay out. The resulti
 immutable publication definition. The compiler and Source binding both reject an unsupported, duplicate or unordered list, or an
 attempt to add it to a filtered capture. A change to the setting does not alter an active publication.
 
-Readers still have their own predicate, snapshot, order and disclosure checks. Only a matching release, generation
-and complete dependency subset can attach. A missing property can require independent enrollment. Every added
-key widens the receiver's obligations. A pending change to any enrolled key can delay a text-only reader sharing
-that parent. Property enrollment alone cannot clear a withdrawal.
+With no configuration, a full Subject publication can also prove up to eight additional property
+dependencies per request. [Source](../public-filter-source-binding.ts) reads every released facet during
+the original publication. A selected statement without an exact indexed representation records a gap for
+its property in the same transaction as the accepted repair page. Gaps are scoped to that bootstrap.
+
+The original publication pins its database, restore generation, placement and publication authority at
+its first snapshot. For every otherwise missing property, the reader checks both the gap index and the
+most recent native privacy enqueue across all homes. The latter retains its transaction ID after delivery.
+A transaction at or above the snapshot's lower bound might overlap the scan. Such a transaction, a
+different lineage, a projection gap or an uncovered non-property input prevents reuse. The reader pays
+for the lineage and two indexed exclusions per property within its existing budget. The original
+registration, contiguous ACK, active publication, pending inputs and current disclosure checks still apply
+at attachment and on revalidation. No caller can add fields to the publication or retain a closed cursor.
+
+A missing proof at capture uses independent enrollment. A subsequent full publication can establish a
+new snapshot. Explicit enrollment still gives the receiver responsibility for future reductions. A pending
+change to an enrolled key can delay a text-only reader sharing that parent. Property enrollment alone cannot
+clear a withdrawal.
 
 A first-public name-ordered Book TypeList can attach after up to eight direct Subject withdrawals. Its predicate uses the original’s type and its order uses
 that original’s labels and ID. Source checks the entire outstanding privacy interval against the moderation commands

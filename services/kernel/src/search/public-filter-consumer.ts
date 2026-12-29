@@ -3741,6 +3741,18 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (work.scoredLiteral) return { status: 'preparing', repair: job, cost: m.cost };
     }
     const input = recovery.bootstrap.definition.capture;
+    // The native prepared page nominates identities only. The current predicate
+    // is disclosed separately, between its own population START and FINAL.
+    const attachedSubject =
+      page !== undefined &&
+      inlinePublishedPreparation &&
+      !publication &&
+      !config.discoveryTarget &&
+      work.bootstrap.snapshot === 'prepared' &&
+      work.bootstrap.coveragePublication !== undefined &&
+      !('representation' in input || 'purpose' in input || 'facetPopulation' in input) &&
+      hasNativePublicFilterRepair(binding) &&
+      publicFilterSourceOrigin(config.source)?.pool === config.pool;
     const facet = 'facetPopulation' in input ? input.facetPopulation : undefined;
     if (facet !== undefined) {
       if (
@@ -4123,7 +4135,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                       raw as readonly SearchResult['hits'][number][],
                       m,
                       context,
-                      catalogue !== undefined,
+                      attachedSubject || catalogue !== undefined,
                       priorTerminals && { work, rawCount, priorTerminals },
                     );
             } catch (error) {
@@ -4337,10 +4349,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // Both the first delivery and recovery use the same guarded handoff.
     const transferDiscoveryPit = servingDiscovery && !work.independentPit;
     if (!work.adopted && !publication) {
-      // Native adopt joins the exact PIT and performs the Source CAS. The
-      // Book capture has already recovered the cut before opening that PIT.
+      // Native adopt joins the newly retained observation and performs the
+      // Source CAS. The same invocation already recovered this exact cut.
       const recovered =
-        bookCut || freshPit
+        bookCut || freshPit || attachedSubject
           ? recovery
           : m.takePreparation(await binding.recover({ bootstrap: work.bootstrap.id }, context));
       if (recovered.status === 'pending') return { status: 'preparing', repair: job, cost: m.cost };
@@ -4406,7 +4418,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (
         !isDeepStrictEqual(adopted.queried, q) ||
         !isDeepStrictEqual(retainedBootstrap(adopted.bootstrap), work.bootstrap) ||
-        (relevancePage &&
+        ((relevancePage || attachedSubject) &&
           (!isDeepStrictEqual(adopted.bootstrap.definition, recovery.bootstrap.definition) ||
             adopted.bootstrap.definition.readDefinition !== q.consumer.readDefinition ||
             adopted.bootstrap.definition.meaning.digest !== meaning.digest))
@@ -4517,6 +4529,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     }
 
     if (publication) return { status: 'captured', queried: q, repair: job, cost: m.cost };
+    if (page && attachedSubject) {
+      // Transfer committed this observation's exact work before releasing the
+      // registration. Keep the adopted cut local to this one page. A cursor
+      // restoration rejoins the native owners and pays for that lookup.
+      page.capturedCut = {
+        definition: recovery.bootstrap.definition,
+        covered: recovery.bootstrap.covered,
+        queried: structuredClone(q),
+      };
+      return { status: 'captured', queried: q, repair: job, cost: m.cost };
+    }
     if (page && bookCut) {
       // Native adoption has bound this exact cut and PIT. START checks the
       // live publication and immutable definition before the first search.
@@ -5323,7 +5346,10 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             ...(bookRegistrationReplay && { bookRegistrationReplay }),
             ...(rankedOpening && { rankedBookWorkParts: rankedOpening }),
             ...(assetRegistration !== undefined && { assetRegistration }),
+            // A statement facet keeps one durable generation across page sizes.
+            // Its smallest support FINAL requires the independent home baseline.
             ...(!publication &&
+            !('facetPopulation' in canonical) &&
             ('representation' in canonical
               ? Boolean(config.discoveryTarget)
               : 'purpose' in canonical || canonical.catalogueCoverage !== true)
@@ -5701,7 +5727,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const restoring = page?.id === null && (prefix !== undefined || (!mixed && page.queried === null));
       const restoringMixed = mixed && restoring;
       const restorePage = restoring ? (mixed ? 'mixed' : 'subject') : undefined;
-      const captured = mixed ? page?.capturedCut : undefined;
+      const captured = mixed || q.snapshot.kind === 'prepared' ? page?.capturedCut : undefined;
       const retainedCut = captured && isDeepStrictEqual(captured.queried, q) ? captured : undefined;
       const firstBookHandoff = page?.firstBookHandoff;
       const firstBookReservation = page?.firstBookReservation;
@@ -6266,7 +6292,13 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         const attachedPage =
           page !== undefined &&
           work.bootstrap.coveragePublication !== undefined &&
-          ('purpose' in plan ? q.snapshot.kind === 'pit' : preparedCataloguePlan(plan) !== undefined);
+          ('purpose' in plan
+            ? q.snapshot.kind === 'pit'
+            : preparedCataloguePlan(plan) !== undefined ||
+              (q.snapshot.kind === 'prepared' &&
+                !config.discoveryTarget &&
+                hasNativePublicFilterRepair(binding) &&
+                publicFilterSourceOrigin(config.source)?.pool === config.pool));
         const checked = await ownRows(
           raw as SearchResult['hits'],
           m,
