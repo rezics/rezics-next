@@ -109,16 +109,24 @@ For a compromised credential replace the affected binding, verify it, then revok
 
 ## First Account and Vault deployment
 
-1. Run `bun run release init` for a fresh staging profile. Staging uses `REZICS_RELEASE_HOME/staging`,
-   defaulting to the primary checkout's `.temp/.vault/releases/staging`. Use `--domain` for a different
+1. Run `bun run release init` from the primary checkout for a fresh staging profile. Staging uses
+   `REZICS_RELEASE_HOME/staging`, defaulting to `.temp/.vault/releases/staging` in the tool checkout.
+   From a worktree, set `REZICS_RELEASE_HOME` to the absolute path of the primary checkout's
+   `.temp/.vault/releases` before init and keep it set for subsequent commands. Use `--domain` for a different
    staging domain. For a new production installation only, `bun run release init --env production`
-   initializes the separate operator profile once. Preserve the current issuer and journal on existing installations.
+   initializes the separate operator profile once. Use the production directory, Docker project and
+   journal name with the production suffix, and pass `--env production` on every hosted environment command.
+   Preserve the current issuer and journal on existing installations.
 2. In the new directory complete `account-api.env` with the Turnstile secret, verified sender and mail
    provider credentials, and `account-web.json` with the matching site key and a working privacy contact. Use one-line raw
    values without shell quotes in Docker files. Follow [Account configuration](../../services/auth/production.md).
-   The generated profile registers Vault independently of Main. For Account alone remove both Vault client
-   settings. Keep each environment's keys separate. Increment `configRevision` when changing settings.
-   If 3100 is occupied, set `accountPort` in `config.json` and point the ingress at the new port.
+   The generated profile registers Vault independently of Main. For **Account alone**, delete the
+   `VAULT_ORIGIN`, `VAULT_PUBLIC_JWKS` and `VAULT_SESSION_SECRET` lines from `account-api.env`.
+   A blank value still counts as configured. The [private session listener](../../services/auth/production.md#private-vault-session-listener)
+   requires the Vault client. Leaving its secret behind blocks both provisioning and startup.
+   Keep each environment's keys separate. Increment `configRevision` when changing settings.
+   If the Account origin port is occupied, set `accountPort` in `config.json` and update the ingress.
+   Staging adds 10000 to that setting, so the default 3100 becomes 13100.
 3. Prepare the four databases and a dedicated journal. The example below runs on the Docker host.
    It creates a new **private** PostgreSQL cluster with four owners and no host database port. With managed
    databases, create the isolated network yourself and replace all generated URLs with your TLS connections.
@@ -135,29 +143,32 @@ docker volume create rezics-staging-erasures
    Only admit trusted edge traffic. Preserve Host and accept the client IP header only from that edge.
    Exclude request bodies, bearer values, cookies, query strings and OAuth redirects from logs. Apply
    rate limits at the edge to login, registration, pairing and unauthenticated polling. Respect
-   [Vault transport limits](../../services/vault/README.md#first-start). Keep private Auth listeners on 3101 and the Docker-only session listener on 8083 off public routes. Cloudflare routes Auth pages to the Worker and native endpoints to the
-   issuer origin. Neither the Main Worker nor a running Main API is required for the beta.
-5. Dispatch `account-api`, `account-web`, `platform`, `vault-sync` and `vault-web` builds. Run
-   `bun run release migrate account-api <run-id>` before first startup. This explicit job applies Platform
+   [Vault transport limits](../../services/vault/README.md#first-start). Keep the private Auth listener
+   (13101 in staging, 3101 in production) and Docker-only session listener (8083) off public routes.
+   Cloudflare routes Auth pages to the Worker and native endpoints to the issuer origin.
+   Neither the Main Worker nor a running Main API is required for the beta.
+5. Dispatch `account-api` and `account-web` builds. For hosted Vault also build `platform`, `vault-sync` and `vault-web`.
+   Run `bun run release migrate account-api <run-id>` before first startup. This explicit job applies Platform
    and Auth migrations from the selected image. Each Account API activation produces public scope
    bindings under its image digest. Workers read only the bindings of the last verified Account release.
    Rehearse and back up data before subsequent schema changes. An ordinary deploy never invokes this job.
    Use the same Account API candidate for migration and activation. Sync initializes its own fresh database.
-6. Deploy Account API and Web, then Platform, Sync and Vault Web. For production use the production
-   directory, Docker project and journal name with the production suffix, and pass `--env production`
-   on every hosted environment command. The generated Platform profile starts closed. Register the first human
-   and complete [governance bootstrap and direct grants](../../services/kernel/src/access/gates/README.md#hosted-vault).
+   For a privately provisioned first account, run the [one-off provisioning command](../../services/auth/production.md#private-provisioning)
+   after migration. Keep the receipt for retries and stop the one-off container before starting Account API.
+6. Deploy Account API, then Account Web. Check `bun run release status` and verify sign-in and sign-out
+   on the issuer with a synthetic account. For Account alone, stop here.
+   For hosted Vault, deploy Platform, Sync and Vault Web in that order. The generated Platform profile
+   starts closed. Use the provisioned human or register one, then complete
+   [governance bootstrap and direct grants](../../services/kernel/src/access/gates/README.md#hosted-vault).
    Run the operator scripts with `governor.env` in an isolated process, never in the listener.
    Set `VAULT_ACCESS_ENABLED=true` in `platform.env`, increment the config revision and redeploy just
-   Platform. Setting it to false suspends hosted admissions without changing grants. For immediate
+   Platform. Verify admission for a directly granted account and refusal for an ungranted one.
+   Setting it to false suspends hosted admissions without changing grants. For immediate
    isolation stop the private listener. Protected requests fail closed. Do not disable local export.
 7. Run the [hosted Vault journeys](../../docs/areas/vault.capabilities.md#hosted-approval) with synthetic
    accounts and credentials. Rehearse interruption, rollback, loss of Access, expiry and revoke/regrant
    while a stream is open. Prove restoration with the matching [database and independent journal](../../services/vault/README.md#recover-the-service).
    Complete the independent security review before using real passwords.
-
-For a privately provisioned first account, run the [one-off provisioning command](../../services/auth/production.md#private-provisioning)
-before opening traffic. Keep the receipt for retries, stop the one-off container and verify the grant decision separately.
 
 ### Administering the beta from Docker
 
@@ -215,16 +226,26 @@ authorization revocation and admission before reopening.
 
 ## Adding Main
 
-Keep the API and worker credentials separate from Auth credentials. Configure `main-api.env` and
-`main-worker.env` using the existing Kernel [HTTP configuration](../../services/kernel/src/server-host.ts)
-and [worker configuration](../../services/kernel/src/worker.ts). Follow the [Main admission prerequisites](../../services/platform/README.md#future-main-admission). Use a separate kernel database, independent receipt, route and session keys, and the configured Auth
-issuer, audience and JWKS URL. Provide the [private Auth transport](../../services/auth/production.md)
-for worker continuations. Enable Main registration with the exact site origins and a separate Website
+Main remains closed. Follow the [Main admission prerequisites](../../services/platform/README.md#future-main-admission)
+before deployment. Configure `main-api.env` and `main-worker.env` using the
+[Kernel environment](../../services/kernel/README.md#environment) and
+[worker startup requirements](../../services/kernel/docs/worker.md#launch-and-stop).
+Share Main's kernel database, receipt, route and session keys between the two processes. Keep them
+separate from Account. Set `KERNEL_WRITE_RATE_SECRET` for API writes and `KERNEL_RATING_COUNTER_SECRET`
+for worker registration. Supply the configured Auth issuer, audience and JWKS URL. Provide the
+[private Auth transport](../../services/auth/production.md#private-worker-listener) for worker continuations.
+Enable Main registration with the exact site origins and a separate Website
 public key set on Account. Refresh the mounted catalogue projection when changing the registration.
 Use a private `main-web.json` with AUTH_ISSUER, API_RESOURCE, WEBSITE_CLIENT_ID, WEBSITE_CLIENT_KEY
 (the serialized private JWK), SITE_ORIGINS, PUBLIC_ORIGIN, KERNEL_ORIGIN and TURNSTILE_SITE_KEY.
 The tool supplies the registered WEBSITE_SCOPES. Provision the Worker storage in the intended account.
 The standalone Account build omits optional links to an unlaunched Website.
+
+A migrated store with no books can pass the API health check. For
+[first-public qualification](../../docs/scope.md#release-sequence), prepare approved representative data
+in the retained environment. Verify the
+[search indexes](../../services/kernel/docs/search.md#rebuilding-the-search-index) and confirm a reader
+can find a known book, open an available chapter and return to it from their Library.
 
 ### Optional Zone homes
 
