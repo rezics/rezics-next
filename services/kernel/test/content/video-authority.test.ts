@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import type { VideoDraft, VideoOperationRequest, VideoPlan } from '@rezics/definitions/video';
 import { LOCAL_MEDIA_MAX_OBJECT_BYTES, LOCAL_MEDIA_ROOT } from '../../src/content/local-media.ts';
 import { canReadVideoScope, canReadVideoTarget, readVideoTarget } from '../../src/content/video/authority.ts';
@@ -6,7 +7,6 @@ import { createVideoStorage, videoKey, videoPrefix } from '../../src/content/vid
 import { startVideoVerification } from '../../src/content/video/verification/index.ts';
 import type { VerificationJob } from '../../src/content/video/verification-work.ts';
 import { runVideoWorkPage } from '../../src/content/video/worker.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT as context } from '../../src/semantic/definitions.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { grantAccountActions } from './support/native-board-host.ts';
@@ -16,18 +16,21 @@ import { postPublicationFixture } from './support/post-publication-fixture.ts';
 const part = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
 const url = 'https://example.org/watch/harbour';
 
-async function trailer(native: Awaited<ReturnType<typeof postPublicationFixture>>) {
+type Publication = Awaited<ReturnType<typeof postPublicationFixture>>;
+
+function watchStatement(href: string, timelineId?: string) {
+  return {
+    ...part('rezics:watchUrl', href),
+    ...(timelineId ? { qualifiers: [part('rezics:watchTimeline', timelineId)] } : {}),
+    references: [{ parts: [part('schema:url', 'https://example.org/releases/harbour')] }],
+  };
+}
+
+async function trailer(native: Publication, timelineId?: string) {
   const { subject } = await native.command('/v1/subjects', {
     type: 'rezics:VideoWork',
     labels: { en: 'Harbour trailer' },
-    statements: {
-      'rezics:watchUrl': [
-        {
-          ...part('rezics:watchUrl', url),
-          references: [{ parts: [part('schema:url', 'https://example.org/releases/harbour')] }],
-        },
-      ],
-    },
+    statements: { 'rezics:watchUrl': [watchStatement(url, timelineId)] },
   });
   return { id: subject.id as string, statementId: subject.statements['rezics:watchUrl'][0].id as string };
 }
@@ -90,118 +93,138 @@ test('removing one gallery statement leaves the work, a second placement and its
   }
 }, 180_000);
 
-// Resume at the durable inspection and playlist checkpoints. One encode
-// finishes before account deletion. The other two fall due afterwards.
-async function queuedEncodes(
-  native: Awaited<ReturnType<typeof postPublicationFixture>>,
-  owner: string,
-  subjectId: string,
-) {
-  const route = routeOf(owner)!;
-  const id = newId(route);
-  const later = newId(route);
-  const uninspected = newId(route);
-  const ids = [id, later, uninspected];
-  const draft = {
+function draftFor(subjectId: string): VideoDraft {
+  return {
     title: 'Harbour trailer',
     context,
     subjectId,
     rights: { evidence: 'Studio agreement', territories: [], languages: [], allowEmbed: true, retainMaster: false },
-  } satisfies VideoDraft;
+  };
+}
+
+// The native HTTP host has no upload backend. Resume a caller-created draft
+// at the stored inspection or playlist checkpoint, preserving its chosen cut.
+async function queueEncode(native: Publication, id: string, seconds: number, delayed?: VerificationJob['phase']) {
   const track = { id: 1, kind: 'video', width: 640, height: 360 } as const;
-  const plan = { durationMs: 4000, tracks: [track] } satisfies VideoPlan;
-  const job = {
-    phase: 'playlists',
-    progress: {
-      hash: 'a'.repeat(64),
-      next: 0,
-      verified: {
-        durationMs: plan.durationMs,
-        target: 4,
-        tracks: [{ ...track, count: 1, seconds: 4, codecs: 'avc1.42001e', channels: 0, peak: 8000, average: 8000 }],
-      },
-    },
-  } satisfies VerificationJob;
-  const inspection = {
-    phase: 'verify',
-    progress: {
-      hash: 'c'.repeat(64),
-      state: startVideoVerification(plan, [{ trackId: 1, count: 1 }]),
-      index: -1,
-      track: 0,
-    },
-  } satisfies VerificationJob;
-  const { pool } = native;
+  const plan = { durationMs: seconds * 1000, tracks: [track] } satisfies VideoPlan;
+  const hash = createHash('sha256').update(id).digest('hex');
+  const job: VerificationJob =
+    delayed === 'verify'
+      ? {
+          phase: 'verify',
+          progress: { hash, state: startVideoVerification(plan, [{ trackId: 1, count: 1 }]), index: -1, track: 0 },
+        }
+      : {
+          phase: 'playlists',
+          progress: {
+            hash,
+            next: 0,
+            verified: {
+              durationMs: plan.durationMs,
+              target: seconds,
+              tracks: [{ ...track, count: 1, seconds, codecs: 'avc1.42001e', channels: 0, peak: 8000, average: 8000 }],
+            },
+          },
+        };
+  const { pool, system } = native;
   await pool.query(
-    `INSERT INTO content.video_submission(id,route,owner_id,subject_id,timeline_id,draft,state,plan,counts,
-       reserved_parts,confirmed_parts,verified_parts,reserved_bytes,confirmed_bytes,created_at,updated_at)
-     SELECT id,$2,$3,$4,id,$5,'verifying',$6,'[{"trackId":1,"count":1}]',
-       2,2,CASE WHEN id=$7 THEN 0 ELSE 2 END,5000,5000,now(),now()
-     FROM unnest($1::uuid[]) AS packages(id)`,
-    [ids, route, owner, subjectId, draft, plan, uninspected],
+    `UPDATE content.video_submission SET state='verifying',plan=$3,counts='[{"trackId":1,"count":1}]',
+       revision=revision+2,expires_at=NULL,reserved_parts=2,confirmed_parts=2,verified_parts=$4,
+       reserved_bytes=5000,confirmed_bytes=5000
+     WHERE id=$1 AND owner_id=$2 AND state='draft'`,
+    [id, system.actors.other.actor.accountId, plan, job.phase === 'verify' ? 0 : 2],
   );
   await pool.query(
     `INSERT INTO content.video_part(package_id,part_index,track_id,name,byte_count,sha256,etag,duration)
-     SELECT id,idx,1,'t1-'||idx||'.m4s',size,repeat('b',64),'object',CASE WHEN id<>$2 THEN seconds END
-     FROM unnest($1::uuid[]) AS packages(id)
-     CROSS JOIN (VALUES (0,1000,NULL),(1,4000,4)) AS parts(idx,size,seconds)`,
-    [ids, uninspected],
+     VALUES ($1,0,1,'t1-0.m4s',1000,repeat('b',64),'object',NULL),
+            ($1,1,1,'t1-1.m4s',4000,repeat('b',64),'object',$2)`,
+    [id, job.phase === 'verify' ? null : seconds],
   );
   await pool.query(
-    `INSERT INTO content.video_job(package_id,route,phase,available_at,progress)
-     VALUES ($1,$3,$4,now()-interval '1 minute',$5),
-            ($2,$3,$4,now()+interval '1 day',$5),($6,$3,$7,now()+interval '1 day',$8)`,
-    [id, later, route, job.phase, job.progress, uninspected, inspection.phase, inspection.progress],
+    `UPDATE content.video_job SET phase=$2,available_at=now()+$3::interval,progress=$4
+     WHERE package_id=$1 AND phase='expire'`,
+    [id, job.phase, delayed ? '1 day' : '-1 minute', job.progress],
   );
-  return { id, later, ids };
 }
 
-test('work restoration requires a new handle and uploader erasure leaves only the cited external source', async () => {
-  const native = await postPublicationFixture();
+async function studio(native: Publication) {
+  const { pool, system, author } = native;
   const storage = createVideoStorage({
     kind: 'local',
     root: LOCAL_MEDIA_ROOT,
     maxObjectBytes: LOCAL_MEDIA_MAX_OBJECT_BYTES,
   });
-  const { pool, system, author } = native;
-  const packages: string[] = [];
+  const global = { id: context, route: 0 };
+  const grantor = nativeOperator(system);
+  await grantAccountActions(system.kernel, grantor, global, author.actor.accountId, [
+    'gate:video_review',
+    'video:review',
+    'gate:video_publish',
+    'video:publish',
+    'gate:video_view',
+    'video:view',
+    'gate:video_moderate',
+    'video:moderate',
+  ]);
+  const uploader = system.actors.other;
+  const owner = { accountId: uploader.actor.accountId, bearer: uploader.bearer };
+  await grantAccountActions(system.kernel, grantor, global, owner.accountId, ['gate:video_upload', 'video:upload']);
+  const video = <K extends keyof VideoOperationRequest>(op: K, input: VideoOperationRequest[K], status = 200) =>
+    native.command('/v1/videos/' + op, input, status);
+  const upload = async <K extends 'create' | 'edit' | 'read'>(op: K, input: VideoOperationRequest[K], status = 200) => {
+    const result = await native.call('POST', '/v1/videos/' + op, input, { other: true });
+    expect(result.status, JSON.stringify(result.value)).toBe(status);
+    return result.value;
+  };
+  const packages = new Set<string>();
+  async function queue(id: string, seconds: number, delayed?: VerificationJob['phase']) {
+    packages.add(id);
+    await queueEncode(native, id, seconds, delayed);
+  }
+  async function finish() {
+    await runVideoWorkPage(pool, storage, () => new Date());
+    await runVideoWorkPage(pool, storage, () => new Date());
+  }
+  async function review(id: string, status = 200) {
+    const pending = await video('read', { id });
+    expect(pending).toMatchObject({ state: 'ready', review: 'pending' });
+    return video(
+      'review',
+      {
+        id,
+        revision: pending.revision,
+        digest: pending.digest,
+        decision: 'approved',
+        reason: 'Cleared for exhibition',
+      },
+      status,
+    );
+  }
+  async function cleanup() {
+    for (const id of packages) await storage.purge(videoPrefix(id));
+  }
+  return { storage, owner, video, upload, queue, finish, review, cleanup };
+}
+
+test('work restoration requires a new handle and uploader erasure leaves only the cited external source', async () => {
+  const native = await postPublicationFixture();
+  let client: Awaited<ReturnType<typeof studio>> | undefined;
   try {
+    client = await studio(native);
+    const { pool, system } = native;
+    const { storage, owner, video, upload, queue, finish, review } = client;
     const work = await trailer(native);
     const subjectId = work.id;
     const runtime = accountDeletionRuntime(system);
-    const owner = await runtime.person();
-    await grantAccountActions(
-      system.kernel,
-      nativeOperator(system),
-      { id: context, route: 0 },
-      author.actor.accountId,
-      [
-        'gate:video_review',
-        'video:review',
-        'gate:video_publish',
-        'video:publish',
-        'gate:video_view',
-        'video:view',
-        'gate:video_moderate',
-        'video:moderate',
-      ],
-    );
-    const { id, later, ids } = await queuedEncodes(native, owner.accountId, subjectId);
-    packages.push(...ids);
-    await runVideoWorkPage(pool, storage, () => new Date());
-    await runVideoWorkPage(pool, storage, () => new Date());
-
-    const video = <K extends keyof VideoOperationRequest>(op: K, input: VideoOperationRequest[K], status = 200) =>
-      native.command('/v1/videos/' + op, input, status);
-    const pending = await video('read', { id });
-    expect(pending).toMatchObject({ state: 'ready', review: 'pending' });
-    const approved = await video('review', {
-      id,
-      revision: pending.revision,
-      digest: pending.digest,
-      decision: 'approved',
-      reason: 'Cleared for exhibition',
-    });
+    const draft = draftFor(subjectId);
+    const { id } = await upload('create', draft);
+    const { id: later } = await upload('create', draft);
+    const { id: uninspected } = await upload('create', draft);
+    await queue(id, 4);
+    await queue(later, 4, 'playlists');
+    await queue(uninspected, 4, 'verify');
+    await finish();
+    const approved = await review(id);
     const release = await video('publish', {
       id,
       subjectId,
@@ -286,7 +309,145 @@ test('work restoration requires a new handle and uploader erasure leaves only th
     expect((await storage.list(videoPrefix(later))).objects).toEqual([]);
   } finally {
     try {
-      for (const id of packages) await storage.purge(videoPrefix(id));
+      await client?.cleanup();
+    } finally {
+      await native.close();
+    }
+  }
+}, 180_000);
+
+test('an external cut keeps its duration across replacement without moving a source pin', async () => {
+  const native = await postPublicationFixture();
+  let client: Awaited<ReturnType<typeof studio>> | undefined;
+  try {
+    client = await studio(native);
+    const { owner, video, upload, queue, finish, review } = client;
+    const timelineId = crypto.randomUUID();
+    const { id: subjectId, statementId } = await trailer(native, timelineId);
+    const reference = { subjectId, timelineId };
+    const target = { reference, context, use: 'watch' } as const;
+    const pinned = (sourceId: string) => ({ ...target, reference: { ...reference, sourceId } });
+    const watch = [{ statementId, url, timelineId }];
+    const empty = { blocked: false, watch: [], sources: [], nextCursor: null };
+    expect(await video('resolve', target)).toEqual({ ...empty, watch });
+
+    const draft = draftFor(subjectId);
+    const adopted = { ...draft, timelineId };
+    const unknown = { ...draft, timelineId: crypto.randomUUID() };
+    await upload('create', unknown, 404);
+    const original = await upload('create', adopted);
+    expect(original.timelineId).toBe(timelineId);
+    await upload('edit', { id: original.id, revision: original.revision, draft: unknown }, 404);
+    const fresh = await upload('edit', { id: original.id, revision: original.revision, draft });
+    expect(fresh.timelineId).not.toBe(timelineId);
+    const restored = await upload('edit', { id: original.id, revision: fresh.revision, draft: adopted });
+    expect(restored.timelineId).toBe(timelineId);
+
+    // Both reviews finish before the first publication binds a duration.
+    const longer = await upload('create', adopted);
+    await queue(original.id, 4);
+    await queue(longer.id, 5);
+    await finish();
+    const first = await review(original.id);
+    const conflicting = await review(longer.id);
+    const scope = { subjectId, context, audience: 'public', featured: true } as const;
+    const release = await video('publish', { ...scope, id: first.id, revision: first.revision, digest: first.digest });
+    const [live] = release.publications;
+    const replace = { id: live.id, revision: live.revision };
+    await video(
+      'publish',
+      {
+        ...scope,
+        id: conflicting.id,
+        revision: conflicting.revision,
+        digest: conflicting.digest,
+        replace,
+      },
+      409,
+    );
+    expect(await video('resolve', target)).toMatchObject({
+      watch,
+      sources: [{ publicationId: live.id, timelineId, durationMs: 4000 }],
+    });
+    expect(await video('resolve', pinned(statementId))).toEqual({ ...empty, watch });
+    expect(await video('resolve', pinned(live.id))).toMatchObject({ watch: [], sources: [{ publicationId: live.id }] });
+
+    // The two URLs identify one provider video but name different cuts.
+    // The first work's published timeline cannot settle this work's conflict.
+    const { subject: alternate } = await native.command('/v1/subjects', {
+      type: 'rezics:VideoWork',
+      labels: { en: 'Harbour alternate trailer' },
+      statements: {
+        'rezics:watchUrl': [
+          watchStatement('https://youtu.be/HarbourTest', timelineId),
+          watchStatement('https://www.youtube.com/watch?v=HarbourTest', crypto.randomUUID()),
+        ],
+      },
+    });
+    const alternatives = await video('resolve', { ...target, reference: { subjectId: alternate.id } });
+    expect(alternatives.watch).toHaveLength(2);
+    for (const source of alternatives.watch) expect(source).not.toHaveProperty('timelineId');
+    await upload('create', { ...adopted, subjectId: alternate.id }, 404);
+
+    // Once the watch statement is hidden only the published cut can authorize reuse.
+    await grantAccountActions(
+      native.system.kernel,
+      nativeOperator(native.system),
+      { id: context, route: 0 },
+      owner.accountId,
+      ['moderation:hide'],
+    );
+    const hidden = await native.call(
+      'POST',
+      `/v1/subjects/${subjectId}/candidates/${statementId}:hide`,
+      { reason: 'Retire the provider listing' },
+      { other: true },
+    );
+    expect(hidden.status).toBe(200);
+    expect(await video('resolve', pinned(statementId))).toEqual(empty);
+    const next = await upload('create', adopted);
+    const mismatch = await upload('create', adopted);
+    await queue(next.id, 4);
+    await queue(mismatch.id, 5);
+    await finish();
+    await review(mismatch.id, 409);
+    const approved = await review(next.id);
+    const replacement = await video('publish', {
+      ...scope,
+      id: approved.id,
+      revision: approved.revision,
+      digest: approved.digest,
+      replace,
+    });
+    const [current] = replacement.publications;
+    expect(await video('resolve', target)).toMatchObject({
+      watch: [],
+      sources: [{ publicationId: current.id, packageRevisionId: next.id, timelineId }],
+    });
+    expect(await video('resolve', pinned(live.id))).toEqual(empty);
+    const selection = { publicationId: current.id, revision: current.revision };
+    expect(await video('begin', { ...pinned(current.id), ...selection })).toMatchObject({
+      packageRevisionId: next.id,
+      timelineId,
+    });
+    await video('begin', { ...pinned(live.id), ...selection }, 404);
+    const previous = await upload('read', { id: first.id });
+    expect(previous.revision).toBeGreaterThan(release.revision);
+    expect(previous.publications).toMatchObject([{ id: live.id, state: 'withdrawn' }]);
+    await video(
+      'moderate',
+      {
+        id: first.id,
+        subjectId,
+        revision: release.revision,
+        suspended: true,
+        reason: 'Observed before replacement',
+      },
+      412,
+    );
+  } finally {
+    try {
+      await client?.cleanup();
     } finally {
       await native.close();
     }
