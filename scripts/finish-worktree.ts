@@ -162,10 +162,17 @@ function reportMigrationChanges(root: string, tip: string, changes: [string, str
 }
 
 /** Inspect only changed guides and their aggregate scopes at the published revision. */
-export async function publishedDocumentSizeIssues(root: string, tip: string, changes: [string, string][]) {
+export async function publishedDocumentIssues(root: string, tip: string, changes: [string, string][]) {
   if (!changes.length) return [];
   if (changes.length > 1024) throw new Error('Large document change');
-  const { BUDGETS_PATH, BASELINE_PATH, documentSizePolicy } = await import('./docs-check.ts');
+  const {
+    BUDGETS_PATH,
+    BASELINE_PATH,
+    documentSizePolicy,
+    researchStudy,
+    researchOwnerCandidates,
+    researchOwnerIssue,
+  } = await import('./docs-check.ts');
   function objects(args: string[], input = '') {
     const result = spawnSync('git', ['--no-replace-objects', '--no-lazy-fetch', '--literal-pathspecs', ...args], {
       cwd: root,
@@ -175,7 +182,7 @@ export async function publishedDocumentSizeIssues(root: string, tip: string, cha
       timeout: 2500,
       maxBuffer: 1024 * 1024,
     });
-    if (result.error || result.status !== 0) throw new Error('Cannot read published document sizes');
+    if (result.error || result.status !== 0) throw new Error('Cannot read published documents');
     return result.stdout.split('\0');
   }
 
@@ -223,7 +230,33 @@ export async function publishedDocumentSizeIssues(root: string, tip: string, cha
       sizes.set(row.slice(tab + 1), size);
     }
   }
-  return policy.review(sizes).violations.sort();
+  const issues = policy.review(sizes).violations;
+  const studies = changes.filter(([status, file]) => status !== 'D' && researchStudy(file)).map(([, file]) => file);
+  if (!studies.length) return issues.sort();
+
+  try {
+    // Read only changed studies and test candidate modes at the same tip, even after a concurrent publication.
+    const batch = (files: string[]) => files.map((file) => tip + ':' + file + '\0').join('');
+    const content = objects(['cat-file', '-Z', '--batch=%(objectmode)'], batch(studies));
+    if (content.length !== studies.length * 2 + 1) throw new Error('Unexpected study content');
+    const owners = studies.map((file, i) =>
+      regular(content[i * 2]!) ? researchOwnerCandidates(root, file, content[i * 2 + 1]!) : [],
+    );
+    const targets = [...new Set(owners.flat())];
+    const modes = targets.length ? objects(['cat-file', '-Z', '--batch-check=%(objectmode)'], batch(targets)) : [''];
+    if (modes.length !== targets.length + 1) throw new Error('Unexpected owner metadata');
+    const present = new Set(targets.filter((_, index) => regular(modes[index]!)));
+    for (const [index, file] of studies.entries()) {
+      const issue = researchOwnerIssue(
+        file,
+        owners[index]!.find((candidate) => present.has(candidate)),
+      );
+      if (issue) issues.push(issue);
+    }
+  } catch {
+    issues.push('Could not verify changed research owners at ' + tip + '. Check their Current contract links.');
+  }
+  return issues.sort();
 }
 
 function refTip(cwd: string, ref: string): string | undefined {
@@ -634,15 +667,15 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
     if (documents.length) {
       const review = `bun scripts/docs-check.ts --changed ${base}`;
       try {
-        const issues = await publishedDocumentSizeIssues(root, tip, documents);
+        const issues = await publishedDocumentIssues(root, tip, documents);
         for (const issue of issues.slice(0, 8))
           console.warn('Review ' + issue.slice(0, 320).replace(/[\x00-\x1f\x7f]/g, '?'));
         if (issues.length) {
           const more = issues.length > 8 ? String(issues.length - 8) + ' more findings. ' : '';
-          console.warn(more + 'Inspect document sizes at ' + tip + ' with ' + review);
+          console.warn(more + 'Inspect documents at ' + tip + ' with ' + review);
         }
       } catch {
-        console.warn(`Document size review unavailable. Publication and retirement succeeded. Inspect with ${review}`);
+        console.warn(`Document review unavailable. Publication and retirement succeeded. Inspect with ${review}`);
       }
     }
     if (added.length || removed.length || sources.length) {

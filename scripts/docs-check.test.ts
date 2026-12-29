@@ -5,6 +5,7 @@ import { lstat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { runDocsCheck } from './docs-check';
+import { publishedDocumentIssues } from './finish-worktree';
 
 let root: string;
 
@@ -123,6 +124,19 @@ describe('documentation budgets and research', () => {
     expect(output(await runDocsCheck(root, ['--changed', 'HEAD']))).toContain(`link-anchor | ${file}`);
     write(file, '# A study\n\n[Current contract](study.md)\n');
     expect(output(await runDocsCheck(root))).toContain(`research-contract | ${file}`);
+  });
+
+  test('publication checks the owner in the study revision even if the checkout already supplies it', async () => {
+    const file = 'docs/research/index/handoffs.md';
+    write(file, '# Handoffs\n\n[Current contract](../../opportunities.md)\n');
+    commit();
+    const tip = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
+    write('docs/opportunities.md', '# Opportunities\n');
+    commit();
+    expect((await publishedDocumentIssues(root, tip, [['A', file]])).join('\n')).toContain(
+      'research-contract | ' + file,
+    );
+    expect(await publishedDocumentIssues(root, 'HEAD', [['A', file]])).toEqual([]);
   });
 
   test('studies must be regular files even when the destination is tracked', async () => {
