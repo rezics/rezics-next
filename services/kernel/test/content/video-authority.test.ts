@@ -7,6 +7,7 @@ import { createVideoStorage, videoKey, videoPrefix } from '../../src/content/vid
 import { startVideoVerification } from '../../src/content/video/verification/index.ts';
 import type { VerificationJob } from '../../src/content/video/verification-work.ts';
 import { runVideoWorkPage } from '../../src/content/video/worker.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT as context } from '../../src/semantic/definitions.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { grantAccountActions } from './support/native-board-host.ts';
@@ -267,6 +268,19 @@ test('work restoration requires a new handle and uploader erasure leaves only th
     const master = await storage.head(videoKey(id, first.name));
     expect(master).not.toBeNull();
     expect(await video('playback-admission', first)).toMatchObject({ key: master!.key, sha256: master!.sha256 });
+
+    // A temporarily fenced uploader is not a definitive withdrawal. Neither
+    // the external link nor an empty poster may hide an incomplete hosted read.
+    const custody = partitionOf(routeOf(id)!);
+    await pool.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [custody]);
+    try {
+      const moved = { code: 'partition_unavailable', retryable: true };
+      expect(await video('resolve', target, 503)).toMatchObject(moved);
+      expect(await video('summaries', { targets: [target] }, 503)).toMatchObject(moved);
+      expect(await video('read', { id }, 503)).toMatchObject(moved);
+    } finally {
+      await pool.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [custody]);
+    }
 
     const restriction = { context, subjectId, reason: 'Review the distribution agreement' };
     const suspension = await video('restrict', { ...restriction, workRevision: release.workRevision, suspended: true });
