@@ -1,25 +1,8 @@
 import { IdentifierDetail } from '../resource-identifier';
 import { ResourceDetails } from '../resource-details';
-import type { EditionMetadata, EditionSubjectIdentity } from './edition-api';
+import type { EditionMetadata } from './contract';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-
-export function editionSubjectName(subject?: EditionSubjectIdentity | null): string {
-  if (subject?.kind === 'available') return subject.label.value;
-  if (subject?.kind === 'withheld') return m.edition_identity_withheld();
-  if (subject?.kind === 'missing') return m.edition_identity_missing();
-  return m.edition_identity_unavailable();
-}
-
-export function editionRevisionDate(value?: string | null): string {
-  return value
-    ? new Intl.DateTimeFormat(getLocale(), {
-        dateStyle: 'long',
-        timeStyle: 'short',
-        timeZone: 'UTC',
-      }).format(new Date(value)) + ' UTC'
-    : m.edition_identity_date_missing();
-}
+import { editionRevisionDate, editionSubjectName } from './edition-format';
 
 /** Edition recognition has no shared control equivalent. Native display metadata
  * is separate from the immutable, selectable technical references. */
