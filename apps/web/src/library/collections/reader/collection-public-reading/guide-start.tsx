@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import { collectionSharedMemberAddress } from '../../../../subject/collection-return';
-import { copyCollectionMemberReference } from '../collection-member-details';
+import { copyCollectionLink, copyCollectionMemberReference } from '../collection-member-details';
 import { CollectionContextLink, CollectionReadMembers } from '../collection-reading';
 import type { SharedCollectionContext, SharedCollectionMember } from './guide-start-query';
 import { readingTarget } from '../../reading-schedule';
@@ -39,7 +39,6 @@ export function CollectionGuideStart({
   }
   const previous = anchor >= 0 && adjacent(anchor - 1);
   const next = anchor >= 0 && adjacent(anchor + 1);
-  const copy = (href: string) => navigator.clipboard.writeText(new URL(href, window.location.origin).href);
   const surface = useRef<HTMLDivElement>(null);
   usePublicCollectionRestore(surface);
 
@@ -105,7 +104,7 @@ export function CollectionGuideStart({
             }
           : {})}
         returnSource={page}
-        shareMembers={{ pageHref: collectionAddress, copy }}
+        shareMembers={{ pageHref: collectionAddress, copy: copyCollectionLink }}
         onCopy={copyCollectionMemberReference}
       />
       {point && target && currentHref && (

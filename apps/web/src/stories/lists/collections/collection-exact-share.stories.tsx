@@ -1,4 +1,5 @@
 import { memberPageLabel } from '../../../library/collections/directory/collection-page-trail';
+import { listReadingDestination } from '../../../library/collections/collection-list-link';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { exactCollectionShare, exactCollectionShareFixture } from '../../../kernel/fake/collection-exact-share';
@@ -6,6 +7,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { prepareCollectionSave, prepareSavedCollection } from '../../../kernel/fake/favorite-records';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { browserPublicOrigin } from '../../../shell/origin';
 import { PageStory, type PageStoryContext } from '../../page';
 
 const meta = {
@@ -73,7 +75,7 @@ async function expectSharedNote(occurrence: HTMLElement) {
   await expect(note.clientWidth).toBeGreaterThan(occurrence.closest('[data-collection-members]')!.clientWidth / 2);
 }
 
-async function copyShare(detail: HTMLElement, click: (button: HTMLElement) => Promise<void>) {
+async function copyShare(detail: HTMLElement, expected: string, click: (button: HTMLElement) => Promise<void>) {
   const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
   const copied: string[] = [];
   Object.defineProperty(navigator, 'clipboard', {
@@ -83,8 +85,14 @@ async function copyShare(detail: HTMLElement, click: (button: HTMLElement) => Pr
   try {
     await click(within(detail).getByRole('button', { name: m.collection_reading_share_from_here() }));
     await expect(await within(detail).findByText(m.collection_reading_copy_done())).toBeVisible();
-    await expect(copied).toHaveLength(1);
-    return new URL(copied[0]!);
+    // Main accepts the copied link and rejects the same path on the preview host.
+    const main = browserPublicOrigin();
+    const local = new URL(expected, window.location.origin);
+    await expect(listReadingDestination(local.href, main, getLocale())).toBeUndefined();
+    await expect(copied).toEqual([main + expected]);
+    const destination = listReadingDestination(copied[0]!, main, getLocale());
+    await expect(destination).toBe(expected);
+    return destination!;
   } finally {
     if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
     else Reflect.deleteProperty(navigator, 'clipboard');
@@ -120,11 +128,10 @@ export const ShareFromCollection: Story = {
     await expect(note).toBeVisible();
     const grid = second!.closest('[data-collection-members]')!;
     await expect(note.clientWidth).toBeGreaterThan(Math.min(480, grid.clientWidth / 2));
-    const copied = await copyShare(detail, (button) => userEvent.click(button));
+    const href = await copyShare(detail, `/${getLocale()}${publicPath}?layout=grid${fragment}`, (button) =>
+      userEvent.click(button),
+    );
     await expect(note).toBeVisible();
-    const href = `${copied.pathname}${copied.search}${copied.hash}`;
-    await expect(copied.origin).toBe(window.location.origin);
-    await expect(href).toBe(`/${getLocale()}${publicPath}?layout=grid${fragment}`);
 
     await expect(parentHistory).toBeDefined();
     parentHistory!.push(href);
@@ -187,11 +194,10 @@ export const ReadExactOccurrence: Story = {
     const detail = await within(occurrence).findByRole('region', { name: title });
     await expectSharedNote(occurrence);
     await expect(main.queryByText(original.note!, { exact: true })).toBeNull();
-    const copied = await copyShare(detail, async (button) => {
+    await copyShare(detail, returnHref, async (button) => {
       button.focus();
       await userEvent.keyboard('{Enter}');
     });
-    await expect(copied.href).toBe(new URL(returnHref, window.location.origin).href);
     await expect(within(detail).getByRole('button', { name: m.collection_reading_share_from_here() })).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await expect(opener).toHaveFocus();
@@ -349,16 +355,16 @@ export const FindExactOccurrenceInCollection: Story = {
     const label = m.library_member_occurrence({ title, position: 1 });
     await userEvent.click(inspect(source!, label));
     const details = await within(source!).findByRole('region', { name: label });
-    const copied = await copyShare(details, (button) => userEvent.click(button));
-    const shareAddress = `/${getLocale()}${publicPath}${fragment}`;
-    await expect(`${copied.pathname}${copied.search}${copied.hash}`).toBe(shareAddress);
+    const shareAddress = await copyShare(details, `/${getLocale()}${publicPath}${fragment}`, (button) =>
+      userEvent.click(button),
+    );
     locatorHistory!.push(shareAddress);
 
     const locate = await contextLink(canvas);
     const [landing] = await expectReadingOrder(canvasElement, [duplicate.id]);
     await expectSharedNote(landing!);
     const target = new URL(locate.href, window.location.origin);
-    await expect(target.pathname).toBe(copied.pathname);
+    await expect(target.pathname).toBe(`/${getLocale()}${publicPath}`);
     await expect(target.searchParams.get('view')).toBe('context');
     await expect(target.searchParams.has('layout')).toBe(false);
     await expect(target.searchParams.has('cursor')).toBe(false);
