@@ -178,6 +178,7 @@ function home(accountId: string) {
 }
 const wake = (accountId: string) => [{ type: SEMANTIC_ERASURE_SCHEDULED, subject: accountId, data: { accountId } }];
 const event = (accountId: string) => [{ type: SEMANTIC_ERASURE_PROGRESS, subject: accountId, data: { accountId } }];
+export { event as semanticErasureProgressEvents };
 
 export async function readSemanticErasure(pool: Pool, accountId: string): Promise<SemanticErasureProgress | null> {
   const { route } = home(accountId);

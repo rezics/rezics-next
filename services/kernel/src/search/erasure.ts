@@ -1,4 +1,4 @@
-import { SEMANTIC_ERASURE_PROGRESS } from '../semantic/account-erasure.ts';
+import { subjectErasureSourceAdvanced } from '../semantic/account-erasure-source-progress.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool, QueryResult, QueryResultRow } from 'pg';
 import { ERASURE_PARTICIPANTS, acknowledgeErasure } from '../access/erasure.ts';
@@ -46,9 +46,6 @@ import type { SearchNativePorts } from './native-ports.ts';
 const eventType = 'com.rezics.access.account-tombstoned.v1';
 const workflowName = 'search.erasure';
 const sourceChanged = Symbol('Search erasure Source changed');
-const sourceProgress = (accountId: string) => [
-  { type: SEMANTIC_ERASURE_PROGRESS, subject: accountId, data: { accountId } },
-];
 export type SearchErasurePendingReason =
   | 'source-unavailable'
   | 'configuration-unavailable'
@@ -755,7 +752,7 @@ async function advanceSearchErasure(
           [...keys, page.receipt.id],
         );
         turn.check();
-        return updated.rowCount === 1 ? { value: true, events: sourceProgress(accountId) } : noEffect(false);
+        return updated.rowCount === 1 ? subjectErasureSourceAdvanced(accountId) : noEffect(false);
       },
     );
     turn.check();
@@ -799,7 +796,7 @@ async function advanceSearchErasure(
         );
         turn.check();
         if (updated.rowCount !== 1) throw sourceChanged;
-        return { value: true, events: sourceProgress(accountId) };
+        return subjectErasureSourceAdvanced(accountId);
       },
     );
     turn.check();
