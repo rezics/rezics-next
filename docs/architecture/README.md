@@ -32,7 +32,10 @@ to compare a new service boundary with the existing local operation.
 Use `bun run guide --path <source>` before moving exports. `directImports.missingExports` flags
 names missing from relative TypeScript providers, even in tests, scripts and stories. For production
 files, check `callersInProduction`, `callersOutsideProduction` and their `missingExports` too.
-Each group reads up to 128 files and 8 MiB. Use `--all` past four results.
+Before moving a tracked JSON or WebP file, look up its path even outside production roots.
+Both caller groups list explicit relative imports, including loader queries such as `?url`.
+Each group reads up to 128 caller files and 8 MiB. Use `--all` past four results.
+If a group exceeds its limit, the guide flags that group and still reports the other one.
 Review computed imports and untracked callers separately.
 
 For Kernel source, the guide and publication review also report imported values read during
@@ -50,6 +53,11 @@ aliases and package exports, even when the primary checkout has local edits.
 Withdrawing an exact source entry also rechecks its relative callers, even if neither file changed.
 Restricting an entry to composition preserves eligible roots. Review package aliases and wildcards with
 the captured-base comparison.
+
+When a JSON or WebP file moves or disappears, closeout identifies callers that still import the
+old path. It checks the published files and declared generated entries first. Editing a recording,
+image or package version in place leaves its import path intact.
+
 Check whether newly imported code outside the roots ships. The same advice covers JSON and SQL
 value imports inside a root that omits their file type. Register shipped inputs under the owner,
 including [Search mappings](../../services/kernel/db/search/indices/subjects.json). Keep tools and fixtures excluded.
@@ -64,8 +72,9 @@ caller, target or import occurrence disappears, or an exact entry becomes availa
 The notice never edits the baseline. Confirm the retired entries with the full
 [`--update-baseline` scan](#commands-and-exit-codes) and review the deletions.
 
-Closeout inspects up to 1,024 changed JS/TS sources in groups of at most 128. When a group exceeds
-8 MiB, it uses Git object sizes to retry smaller groups, keeping both revisions of a file together.
+Closeout counts deleted JSON and WebP paths toward the 1,024-file limit for production changes
+and deletions. It reads JS/TS sources in groups of at most 128. When a group exceeds 8 MiB,
+it uses Git object sizes to retry smaller groups, keeping both revisions of a file together.
 A single pair over 8 MiB still needs manual review. Closeout prints the first eight issues and a
 command to inspect the full list. An unavailable lookup leaves publication intact. Use the comparison
 with a [captured base](#commands-and-exit-codes) for wider changes such as cycles, changed package
