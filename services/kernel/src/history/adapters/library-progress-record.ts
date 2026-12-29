@@ -14,7 +14,6 @@ import source from './library-progress-record.sql';
 
 export const PROGRESS_RECORD = 'progress_session.record';
 export const PROGRESS_ORIGINAL_UNAVAILABLE = 'library-progress-original-unavailable';
-const humanOwner = roles.owner | roles.actor | roles.principal | roles['acting-human'];
 type LockedCopy = Readonly<{
   epoch: number;
   roleDigest: Buffer;
@@ -47,6 +46,7 @@ export function isProgressRecord(locator: HistoryLocator): boolean {
 
 function exactOwner({ locator, partition, accounts }: HistoryArtifact, barrier: HistoryBarrier) {
   const [account] = accounts;
+  const humanOwner = roles.owner | roles.actor | roles.principal | roles['acting-human'];
   return (
     accounts.length === 1 &&
     account?.roles === humanOwner &&
