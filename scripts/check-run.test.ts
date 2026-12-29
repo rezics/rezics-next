@@ -220,9 +220,9 @@ function candidate(options: { web?: boolean; output?: string; tmpfs?: boolean } 
     join(root, 'package.json'),
     JSON.stringify({ name: 'candidate-fixture', private: true, packageManager: 'bun@1.2.3' }) + '\n',
   );
-  mkdirSync(join(root, 'src'), { recursive: true });
+  mkdirSync(join(root, 'src/removed'), { recursive: true });
   writeFileSync(join(root, 'src/input.ts'), 'export const value = 7;\n');
-  writeFileSync(join(root, 'src/deleted.ts'), 'export const removed = true;\n');
+  writeFileSync(join(root, 'src/removed/deleted.ts'), 'export const removed = true;\n');
   if (options.web) {
     mkdirSync(join(root, 'apps/web'), { recursive: true });
     writeFileSync(
@@ -863,7 +863,7 @@ test('generic driver freezes tracked edits, staged index, deletions, and admitte
   git(fixture.root, 'add', 'src/staged.ts');
   writeFileSync(join(fixture.root, 'src/staged.ts'), 'working tree version of staged file\n');
   writeFileSync(join(fixture.root, 'src/untracked.ts'), 'untracked source\n');
-  rmSync(join(fixture.root, 'src/deleted.ts'));
+  rmSync(join(fixture.root, 'src/removed'), { recursive: true });
   let inspected = false;
   const result = await runCheck(argsFor(fixture, ['bun', 'test', 'test/unit.test.ts']), {
     transport: async (options) => {
@@ -873,7 +873,8 @@ test('generic driver freezes tracked edits, staged index, deletions, and admitte
       );
       expect(git(options.workspace, 'show', ':src/staged.ts')).toBe('index version');
       expect(await Bun.file(join(options.workspace, 'src/untracked.ts')).text()).toBe('untracked source\n');
-      expect(existsSync(join(options.workspace, 'src/deleted.ts'))).toBe(false);
+      expect(git(options.workspace, 'show', ':src/removed/deleted.ts')).toBe('export const removed = true;');
+      expect(existsSync(join(options.workspace, 'src/removed'))).toBe(false);
       finish(options, 'a', 0);
       inspected = true;
       return 0;

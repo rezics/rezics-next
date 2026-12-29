@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import {
   chmodSync,
   closeSync,
+  constants,
   copyFileSync,
   existsSync,
   lstatSync,
@@ -405,11 +406,6 @@ function ensureSafeParent(root: string, relativePath: string): string {
   return join(root, ...parts);
 }
 
-function removeCandidateFile(root: string, path: string): void {
-  const target = ensureSafeParent(root, path);
-  rmSync(target, { recursive: true, force: true });
-}
-
 function validateNonOverlappingReturns(paths: readonly string[]): string[] {
   const declarations = validateArtifactDeclarations(paths);
   for (const path of declarations) {
@@ -431,15 +427,8 @@ function validateNonOverlappingReturns(paths: readonly string[]): string[] {
 
 async function copyFrozenInput(sourceRoot: string, targetRoot: string, file: string): Promise<void> {
   const source = resolve(sourceRoot, file);
+  const stat = lstatSync(source);
   const target = ensureSafeParent(targetRoot, file);
-  let stat;
-  try {
-    stat = lstatSync(source);
-  } catch {
-    removeCandidateFile(targetRoot, file);
-    return;
-  }
-  rmSync(target, { recursive: true, force: true });
   if (stat.isSymbolicLink()) {
     const beforeTarget = readlinkSync(source);
     assertContainedSymlink(sourceRoot, source, beforeTarget);
@@ -450,7 +439,7 @@ async function copyFrozenInput(sourceRoot: string, targetRoot: string, file: str
   }
   if (!stat.isFile()) throw new CheckRunUnavailable(`check-run: unsupported source input type: ${file}`);
   const before = await hashFile(source);
-  copyFileSync(source, target);
+  copyFileSync(source, target, constants.COPYFILE_EXCL);
   chmodSync(target, stat.mode & 0o777);
   const after = await hashFile(source);
   const frozen = await hashFile(target);
@@ -501,7 +490,6 @@ export async function prepareCandidateSnapshot(
   const beforeFingerprint = await inputFingerprint(root, files, excludedInputs, signal);
   signal?.throwIfAborted();
   const indexTree = candidateIndexTree(root, head);
-  const baseFiles = gitList(root, ['ls-tree', '-rz', '--name-only', sourceRevision]);
   const scratchBase = scratchParent ?? join(root, '.temp');
   mkdirSync(scratchBase, { recursive: true, mode: 0o700 });
   const scratch = allocation
@@ -520,8 +508,21 @@ export async function prepareCandidateSnapshot(
   const frozen = allocation?.workspace ?? join(scratch, 'workspace');
   let worktreeRegistered = false;
   try {
+    // Only admitted working files belong on disk. read-tree installs the candidate index separately below.
     const add = Bun.spawnSync(
-      ['git', '-c', 'core.hooksPath=/dev/null', '-C', root, 'worktree', 'add', '--detach', frozen, sourceRevision],
+      [
+        'git',
+        '-c',
+        'core.hooksPath=/dev/null',
+        '-C',
+        root,
+        'worktree',
+        'add',
+        '--detach',
+        '--no-checkout',
+        frozen,
+        sourceRevision,
+      ],
       { cwd: root, stdin: allocation?.lockFd ?? 'ignore', stdout: 'pipe', stderr: 'pipe', timeout: 60_000 },
     );
     if (add.exitCode !== 0)
@@ -530,9 +531,6 @@ export async function prepareCandidateSnapshot(
       );
     worktreeRegistered = true;
     signal?.throwIfAborted();
-    const selected = new Set(files);
-    for (const tracked of baseFiles) if (!selected.has(tracked)) removeCandidateFile(frozen, tracked);
-    for (const excluded of excludedInputs) removeCandidateFile(frozen, excluded);
     // Small cached file reads can resolve entirely in microtasks, starving the CLI's signal handler.
     for (const [index, file] of files.entries()) {
       if (signal && index % 128 === 0) await Bun.sleep(0);
