@@ -136,12 +136,14 @@ export function ApplicationRail({
   openTool,
   home,
   existing,
+  resources,
 }: {
   library: LibraryState;
   apps: Apps;
   close: () => void;
   home: boolean;
   existing?: (() => void) | undefined;
+  resources?: ReactNode;
 } & Pick<ShortcutsProps, 'openGame' | 'openTool'>) {
   const shortcuts = { openGame, openTool };
   const toolMatches = apps.visibleTools ?? [];
@@ -155,7 +157,7 @@ export function ApplicationRail({
     <>
       <div className="rail-home">
         <Button variant="ghost" aria-current={home ? 'page' : undefined} onClick={() => library.browse()}>
-          <LibraryBig /> Library <span>{library.scope.all.length + (apps.scopedTools?.length ?? 0)}</span>
+          <LibraryBig /> Applications <span>{library.scope.all.length + (apps.scopedTools?.length ?? 0)}</span>
         </Button>
       </div>
       <div className="rail-search">
@@ -184,9 +186,10 @@ export function ApplicationRail({
           )
         ) : (
           <>
+            {resources}
             <Shortcuts {...shortcuts} entries={apps.pins} />
             <Shortcuts {...shortcuts} recent entries={apps.recent} />
-            {!apps.pins.length && !apps.recent.length && (
+            {!resources && !apps.pins.length && !apps.recent.length && (
               <p className="rail-empty">Pin applications from their Workspaces menu for quick access here.</p>
             )}
           </>
@@ -215,6 +218,7 @@ export function WorkspaceButton({
       size="icon-sm"
       variant="ghost"
       aria-label={'Workspaces for ' + entry.name}
+      aria-description={entry.detail}
       title={pinned ? 'Pinned · Manage workspaces' : 'Workspaces and pinning'}
       onClick={() => state.membership(entry.key, entry.name, entry.detail)}
     >
@@ -407,7 +411,7 @@ export function AddExisting({
             Add to <bdi>{state.active.name}</bdi>
           </DialogTitle>
           <DialogDescription>
-            Choose from the rest of your library. Each application keeps its original files and settings.
+            Choose an installed game or tool. For a resource, use Workspaces in its Library menu.
           </DialogDescription>
         </DialogHeader>
         <Input
@@ -461,7 +465,7 @@ export function AddExisting({
                   ? 'No matching applications.'
                   : tools.error || library.error
                     ? 'No other applications available.'
-                    : 'Everything in your library is already here.'}
+                    : 'All installed games and tools are already here.'}
             </p>
           )}
         </div>

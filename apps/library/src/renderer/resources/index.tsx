@@ -51,6 +51,7 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
   const [editor, setEditor] = useState<EditRequest>();
   const [offer, setOffer] = useState<BindingLocation>();
   const [identify, setIdentify] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [revisions, setRevisions] = useState<Record<string, number>>({});
   const [refresh, setRefresh] = useState(0);
   const [blocked, setBlocked] = useState<LibraryScope>();
@@ -89,6 +90,7 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
     const was = previous.current;
     previous.current = selectionKey;
     if (was === selectionKey) return;
+    setFiltersOpen(false);
     if (selectionKey) {
       const detail = view.current?.querySelector<HTMLElement>('.resource-detail');
       detail?.focus({ preventScroll: true });
@@ -185,7 +187,8 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
           </>
         }
       />
-      <div className="resource-filters">
+      {/* Keep the search visible after blur so a pointer press below it finishes on the same target. */}
+      <div className="resource-filters" data-open={filtersOpen} onFocus={() => setFiltersOpen(true)}>
         {!identify && (
           <SearchField
             id="resource-search"

@@ -151,6 +151,10 @@ async function verify(output: string, sandbox: string, executablePath: string, o
     await context.setOffline(true);
     await view.waitForFunction(() => !navigator.onLine);
     await button('Offline mode').click();
+    await view.getByRole('searchbox', { name: 'Search resources' }).waitFor();
+    await view.keyboard.press('Control+f');
+    await view.locator('#resource-search:focus').waitFor();
+    await capture('library-offline');
     await openGamesWorkspace(view);
     await text('Your local library is empty').waitFor();
     await view.reload();

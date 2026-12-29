@@ -77,7 +77,7 @@ const icons = {
 };
 const ruleNames = { all: 'Games and tools', games: 'All games', tools: 'All tools', manual: 'Choose individually' };
 const themes = { inherit: 'Library default', system: 'System', light: 'Light', dark: 'Dark' };
-const warning = 'Couldn’t save workspaces on this device. Changes apply until you close the launcher.';
+const warning = 'Couldn’t save workspaces on this device. Changes apply until you close Library.';
 
 function readWorkspaces() {
   try {
@@ -453,7 +453,7 @@ function WorkspaceEditor({ state, editing }: { state: WorkspaceState; editing: W
         <DialogHeader>
           <DialogTitle>Delete {editing.name}?</DialogTitle>
           <DialogDescription>
-            This removes the workspace and its pins. Your games, tools and files stay on this device.
+            This removes the workspace and its pins. Your resources, games, tools and files stay in place.
             {state.active.id === editing.id && state.startup === editing.id
               ? ' The full library will open now and at startup.'
               : state.active.id === editing.id
@@ -614,6 +614,7 @@ function WorkspaceEditor({ state, editing }: { state: WorkspaceState; editing: W
 function membershipLabel(space: Workspace, key: WorkspaceKey, included: boolean) {
   if (space.id === 'all') return 'Always included';
   if (!included && space.pins.includes(key)) return 'Pin will be removed';
+  if (key.startsWith('resource:')) return included ? 'Added individually' : 'Not included';
   if (included !== matchesRule(space, key)) return included ? 'Added individually' : 'Excluded';
   return ruleNames[space.rule];
 }

@@ -2,7 +2,8 @@
 
 Open **Command palette** from the top bar or press **Ctrl+Shift+P** (**⌘+Shift+P** on macOS).
 The shortcut leaves text editing, input composition and other open dialogs and menus alone.
-**Ctrl+F** continues to search the [library sidebar](library.md#navigation).
+Choose **Library**, **Games shelf** or **Launcher** to move between them. **Ctrl+F** focuses the
+current Library search or the [Launcher sidebar](library.md#navigation).
 
 ## Find an installation or destination
 

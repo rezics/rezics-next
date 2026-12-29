@@ -141,7 +141,8 @@ function itemKeys(value: unknown): WorkspaceKey[] {
   return [
     ...new Set(
       value.filter(
-        (key): key is WorkspaceKey => typeof key === 'string' && (/^(game|tool):.+/.test(key) || !!readResourceKey(key)),
+        (key): key is WorkspaceKey =>
+          typeof key === 'string' && (/^(game|tool):.+/.test(key) || !!readResourceKey(key)),
       ),
     ),
   ];
@@ -203,6 +204,6 @@ export function readProfile(value: unknown): WorkspaceProfile {
   if (!ids.has('all')) all.unshift(everything);
   const startup = 'startup' in value && typeof value.startup === 'string' && value.startup ? value.startup : null;
   const last = 'current' in value && typeof value.current === 'string' ? value.current : defaults.current;
-  const home = 'home' in value && (value.home === 'resources' || value.home === 'shelf') ? value.home : 'installed';
+  const home = 'home' in value && (value.home === 'installed' || value.home === 'shelf') ? value.home : defaults.home;
   return visibleProfile({ all, current: startup ?? last, startup, home });
 }

@@ -335,11 +335,18 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
   });
 }
 
-export function withDesktop(profile: Profile, setup?: () => Partial<DesktopApi>, home: 'resources' | 'installed' = profile === 'welcome' ? 'resources' : 'installed') {
+export function withDesktop(
+  profile: Profile,
+  setup?: () => Partial<DesktopApi>,
+  home: 'resources' | 'installed' = profile === 'welcome' ? 'resources' : 'installed',
+) {
   return () => {
     const values = new Map<string, string>();
     if (home === 'installed')
-      values.set('rezics.launcher.workspaces', JSON.stringify({ ...readProfile(null), current: 'games', home: 'installed' }));
+      values.set(
+        'rezics.launcher.workspaces',
+        JSON.stringify({ ...readProfile(null), current: 'games', home: 'installed' }),
+      );
     if (profile !== 'welcome') values.set('rezics.launcher.mode', profile === 'game-links' ? 'web' : 'offline');
     const storage: Storage = {
       get length() {

@@ -13,7 +13,7 @@ import {
 } from './workspace-model';
 
 test('resource shortcuts stay with one account and scope while local folders stay on the device', () => {
-  const id = '018943aa-abcd-4abc-9abc-0123456789ab';
+  const id = '018943aa-abcd-7abc-9abc-0123456789ab';
   const project = { scope: 'personal', resourceId: id } as const;
   const personal = resourceKey(project, 'one');
   const team = resourceKey({ ...project, scope: `organization:${id}` }, 'one');

@@ -9,9 +9,10 @@ import {
   type MinecraftPreparationMode,
   type Session,
 } from '@rezics/launcher-contract';
+import type { BindingLocation, LibraryRef } from '@rezics/library-contract';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
 import { MetaLine } from '@rezics/ui/meta-line';
-import { Toaster } from '@rezics/ui/toaster';
+import { toast, Toaster } from '@rezics/ui/toaster';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent } from '@rezics/ui/shadcn/tabs';
@@ -29,13 +30,14 @@ import {
   ArrowLeft,
   ExternalLink,
   LibraryBig,
+  AppWindow,
   PanelLeft,
   Play,
   Puzzle,
   Server,
   Wrench,
 } from 'lucide-react';
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import {
@@ -59,6 +61,11 @@ import {
   WorkspaceButton,
 } from './library/shelf/application-library';
 import { WorkspaceSwitcher, useWorkspaces } from './workspaces';
+import { resourceKey, workspaceResources } from './workspace-model';
+import { ResourceShortcuts, resourceSource } from './library/shelf/resource-shortcuts';
+import { LibraryViews, useLibraryHome, type LibraryHome } from './library-home';
+import { ResourceLibrary } from './resources';
+import { GameShelf } from './library/unified';
 import { DropdownMenuItem } from '@rezics/ui/shadcn/dropdown-menu';
 import { CreativeTools, useCreativeTools } from '../plugins/creative-tools';
 import { ArchivedInstances } from './archived-instances';
@@ -101,16 +108,17 @@ import './library/library.css';
 import './appearance.css';
 import './library/shelf/application-library.css';
 
-type GameNavigation = { panel: string; focusId?: string };
+type GameNavigation = { panel: string; focusId?: string; world?: string };
 
 type SurfacePage =
-  | { type: 'library'; instanceId?: string; reviewAgent?: true }
+  | { type: 'online'; instanceId?: string; reviewAgent?: true }
   | { type: 'downloads' }
-  | { type: 'game'; instance: Instance; navigation?: GameNavigation };
+  | { type: 'game'; instance: Instance; navigation?: GameNavigation; returnTo?: LibraryHome };
 type View =
   | SurfacePage
+  | LibraryHome
   | { type: 'installed'; returnId?: string; toolId?: string; restore?: string }
-  | { type: 'tool'; id: string }
+  | { type: 'tool'; id: string; returnTo?: LibraryHome }
   | { type: 'open-source'; from?: Instance }
   | {
       type: 'extensions';
@@ -127,12 +135,27 @@ type View =
   | { type: 'create'; kind: string; destination?: string };
 
 function Launcher({ account }: { account: ReactNode }) {
+  const api = window.launcher;
   const offline = useOfflineMode();
   const accountId = useDeviceAccount();
   const accountName = useDeviceAccountName();
-  const [view, commitView] = useState<View>({ type: 'installed' });
+  const { principal, identity, resources, shortcutsVersion, selected, select, isCurrent } = useLibraryHome(
+    api,
+    offline,
+    accountId,
+  );
   const journal = useJournalDeparture();
   const { protect } = journal;
+  const workspaces = useWorkspaces((id): void => commitView({ type: 'installed', restore: id }), protect, principal);
+  const { active, includes } = workspaces;
+  const [view, commitView] = useState<View>(() => ({ type: workspaces.startup ? 'installed' : workspaces.home }));
+  const home = view.type === 'resources' || view.type === 'shelf';
+  const returnTo = view.type === 'game' || view.type === 'tool' ? view.returnTo : undefined;
+  const source = home ? view : returnTo;
+  const keepShelf = source?.type === 'shelf' || source?.fromShelf;
+  useLayoutEffect(() => {
+    if ((home || view.type === 'installed') && workspaces.home !== view.type) workspaces.change({ home: view.type });
+  }, [home, view.type, workspaces]);
   const setView = useCallback(
     (next: View, prepare?: () => void) => {
       const navigate = () => {
@@ -146,20 +169,24 @@ function Launcher({ account }: { account: ReactNode }) {
   );
   const [railOpen, setRailOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
-  if (offline && (view.type === 'library' || view.type === 'open-source')) commitView({ type: 'installed' });
+  const [visit, startVisit] = useState(0);
+  if (offline && (view.type === 'online' || view.type === 'open-source')) commitView({ type: workspaces.home });
   const handoff = useContext(InstallHandoff);
   // Commit the destination before the previous review's passive cleanup runs.
   useLayoutEffect(() => {
     if (handoff) handoff.current = view.type === 'downloads';
   }, [handoff, view.type]);
   const positions = useRef(new Map<string, number>());
-  const workspaces = useWorkspaces((id) => commitView({ type: 'installed', restore: id }), protect);
-  const { active, includes } = workspaces;
   const lastView = useRef(view);
   const content = useRef<HTMLElement>(null);
   useEffect(() => {
     if (lastView.current === view) return;
+    const previousView = lastView.current;
     lastView.current = view;
+    if (view.type === 'shelf' && previousView.type === 'game' && previousView.returnTo?.type === 'shelf') {
+      setRailOpen(false);
+      return;
+    }
     const position = view.type === 'installed' && view.restore ? (positions.current.get(view.restore) ?? 0) : 0;
     if (document.querySelector('.workspace-dialog[role="dialog"]')) {
       setRailOpen(false);
@@ -188,14 +215,13 @@ function Launcher({ account }: { account: ReactNode }) {
       }
     }
     if (view.type === 'game' && view.navigation?.focusId) return;
-    const title = content.current?.querySelector('h1');
+    const title = content.current?.querySelector<HTMLElement>('h1:not([hidden] *)');
     if (title) {
       title.tabIndex = -1;
       title.focus({ preventScroll: true });
     }
     content.current?.scrollTo(0, position);
   }, [view]);
-  const api = window.launcher;
   const includesGame = useCallback((game: Instance) => includes(`game:${game.id}`), [includes]);
   const hasGames =
     active.rule === 'games' || active.rule === 'all' || active.included.some((key) => key.startsWith('game:'));
@@ -279,6 +305,11 @@ function Launcher({ account }: { account: ReactNode }) {
         !document.querySelector('[role="dialog"], [role="alertdialog"]')
       ) {
         event.preventDefault();
+        if (home) {
+          flushSync(() => setRailOpen(false));
+          document.getElementById(view.type === 'shelf' ? 'game-shelf-search' : 'resource-search')?.focus();
+          return;
+        }
         // The next keystroke can arrive before the next animation frame.
         if (window.matchMedia('(width < 680px)').matches) flushSync(() => setRailOpen(true));
         document.getElementById('library-search')?.focus();
@@ -286,7 +317,7 @@ function Launcher({ account }: { account: ReactNode }) {
     };
     document.addEventListener('keydown', search);
     return () => document.removeEventListener('keydown', search);
-  }, []);
+  }, [home, view.type]);
   useEffect(
     () =>
       api.onInstalledChanged((archivedInstanceIds) => {
@@ -342,7 +373,7 @@ function Launcher({ account }: { account: ReactNode }) {
   }, [api, reloadInstances]);
 
   function manageView(provider: string | undefined, page: SurfacePage, label: string) {
-    const instanceId = page.type === 'game' ? page.instance.id : page.type === 'library' ? page.instanceId : undefined;
+    const instanceId = page.type === 'game' ? page.instance.id : page.type === 'online' ? page.instanceId : undefined;
     setView({
       type: 'extensions',
       origin: { page, label },
@@ -394,9 +425,51 @@ function Launcher({ account }: { account: ReactNode }) {
     openGame(instance);
   }
 
-  function openLibrary() {
-    setView({ type: 'library' });
+  function openOnline() {
+    setView({ type: 'online' });
   }
+  function openResource(ref: LibraryRef) {
+    if (!isCurrent() || lastView.current !== view) return;
+    setView({ type: 'resources', ...(view.type === 'shelf' && { fromShelf: true }) }, () => {
+      // A sidebar shortcut starts its own visit, without the last project's offered folder or repository origin.
+      if (view.type === 'resources') startVisit((value) => value + 1);
+      select(ref);
+    });
+  }
+  function inspect(location: BindingLocation) {
+    if (!isCurrent() || lastView.current !== view || view.type !== 'resources' || !('instanceId' in location)) return;
+    if (location.kind === 'tool') {
+      tools.reload();
+      setView({ type: 'tool', id: location.instanceId, returnTo: view });
+      return;
+    }
+    const instance = library.index.byId.get(location.instanceId);
+    if (!instance || library.error || (location.kind !== 'game' && instance.kind !== 'minecraft')) {
+      reloadInstances();
+      toast.add({ title: 'Installation unavailable. Check Launcher and try again.' });
+      return;
+    }
+    setView({
+      type: 'game',
+      instance,
+      returnTo: view,
+      ...(location.kind === 'world' && {
+        navigation: { panel: 'saves', focusId: 'saves-heading', world: location.world },
+      }),
+    });
+  }
+  const memberships = useMemo(() => workspaceResources(active, principal), [active, principal]);
+  const resourceShortcuts = memberships.length > 0 && (
+    <ResourceShortcuts
+      key={JSON.stringify([identity, active.id, shortcutsVersion])}
+      api={resources}
+      state={workspaces}
+      entries={memberships}
+      selected={view.type === 'resources' ? selected : null}
+      open={openResource}
+    />
+  );
+  const views = home && <LibraryViews current={view.type} open={setView} />;
   function openInstalled() {
     setView({ type: 'installed' });
   }
@@ -404,8 +477,9 @@ function Launcher({ account }: { account: ReactNode }) {
     setView({ type: 'archive' });
   }
   const installed = view.type === 'installed';
-  const localSection = installed || view.type === 'collections';
-  const inCollection = hasGames && !!library.current && (installed || view.type === 'game' || view.type === 'create');
+  const localSection = installed || home || view.type === 'collections';
+  const inCollection =
+    hasGames && !!library.current && !returnTo && (installed || view.type === 'game' || view.type === 'create');
   const extensions = view.type === 'extensions' || view.type === 'support';
   const support = (instanceId?: string) => setView({ type: 'support', ...(instanceId && { instanceId }) });
   const openServers = () => setView({ type: 'servers', ...(game?.minecraft?.prepared && { preferred: game.id }) });
@@ -469,15 +543,26 @@ function Launcher({ account }: { account: ReactNode }) {
         <nav aria-label="REZICS Library">
           <Button
             variant="ghost"
+            aria-current={home ? 'page' : undefined}
+            onClick={() => setView(returnTo ?? { type: workspaces.home === 'shelf' ? 'shelf' : 'resources' })}
+          >
+            <LibraryBig aria-hidden="true" />
+            Library
+          </Button>
+          <Button
+            variant="ghost"
             aria-current={
-              (!inCollection && installed) || (view.type === 'game' && !inCollection) || view.type === 'archive'
+              (!inCollection && installed) ||
+              (view.type === 'game' && !inCollection) ||
+              view.type === 'archive' ||
+              view.type === 'tool'
                 ? 'page'
                 : undefined
             }
             onClick={() => library.browse()}
           >
-            <LibraryBig aria-hidden="true" />
-            Library
+            <AppWindow aria-hidden="true" />
+            Launcher
           </Button>
           {hasGames && (
             <Button
@@ -517,7 +602,7 @@ function Launcher({ account }: { account: ReactNode }) {
             <Search aria-hidden="true" />
           </Button>
           {!offline && (
-            <Button variant="ghost" aria-label="REZICS online" title="REZICS online" onClick={openLibrary}>
+            <Button variant="ghost" aria-label="REZICS online" title="REZICS online" onClick={openOnline}>
               <ExternalLink />
               <span>REZICS online</span>
             </Button>
@@ -560,8 +645,18 @@ function Launcher({ account }: { account: ReactNode }) {
         )}
       </header>
       <aside className="rail" id="library-rail">
-        {!gameShelf ? (
+        {home ? (
+          <>
+            {views}
+            <div className="rail-games">
+              {resourceShortcuts}
+              <Shortcuts entries={apps.pins} openTool={showTool} openGame={openGame} label="Pinned applications" />
+              <Shortcuts entries={apps.recent} recent openTool={showTool} openGame={openGame} />
+            </div>
+          </>
+        ) : !gameShelf ? (
           <ApplicationRail
+            resources={resourceShortcuts}
             library={library}
             apps={apps}
             home={installed}
@@ -586,7 +681,14 @@ function Launcher({ account }: { account: ReactNode }) {
                 />
               ) : undefined
             }
-            pinned={!apps.term && <Shortcuts entries={apps.pins} openTool={showTool} openGame={openFromShelf} />}
+            pinned={
+              !apps.term && (
+                <>
+                  {resourceShortcuts}
+                  <Shortcuts entries={apps.pins} openTool={showTool} openGame={openFromShelf} />
+                </>
+              )
+            }
             renderActions={gameActions}
             index={library.scope}
             matched={library.matched}
@@ -635,18 +737,54 @@ function Launcher({ account }: { account: ReactNode }) {
           if (installed) positions.current.set(active.id, event.currentTarget.scrollTop);
         }}
       >
-        {(hasGames || !installed) && <LibraryNotice library={library} />}
+        {views}
+        {keepShelf && (
+          <div hidden={view.type !== 'shelf'}>
+            <GameShelf
+              key={identity}
+              api={api}
+              accountId={principal}
+              resources={resources}
+              active={view.type === 'shelf'}
+              instances={instances}
+              editions={library.index.editionLabels}
+              instancesError={library.error ?? library.data?.issue}
+              reloadInstances={reloadInstances}
+              openGame={(instance) => setView({ type: 'game', instance, returnTo: { type: 'shelf' } })}
+              openResource={openResource}
+              addGame={() => setView({ type: 'create', kind: 'local' })}
+            />
+          </div>
+        )}
+        {!home && (hasGames || !installed) && <LibraryNotice library={library} />}
         {gameWorkspace && active.included.some((key) => key.startsWith('tool:')) && !hasTools && installed && (
           <Failure error={tools.error} retry={tools.reload} />
         )}
-        {view.type === 'tool' ? (
+        {view.type === 'resources' ? (
+          <ResourceLibrary
+            key={JSON.stringify([identity, visit])}
+            api={resources}
+            accountId={principal}
+            selected={selected}
+            onSelect={select}
+            onInspect={inspect}
+            renderActions={(ref, resource) =>
+              entryActions(resourceKey(ref, principal), resource.name, resourceSource(ref))
+            }
+          />
+        ) : view.type === 'shelf' ? null : view.type === 'tool' ? (
           <>
-            <Button className="shelf-back" variant="ghost" size="sm" onClick={openInstalled}>
+            <Button
+              className="shelf-back"
+              variant="ghost"
+              size="sm"
+              onClick={returnTo ? () => setView(returnTo) : openInstalled}
+            >
               <ArrowLeft />
-              Back to {active.name}
+              Back to {returnTo ? 'Library' : active.name}
             </Button>
             <div className="section-heading">
-              <h1>Search result</h1>
+              <h1>{returnTo ? 'Tool' : 'Search result'}</h1>
               {tools.data?.some((tool) => tool.id === view.id) && !includes(`tool:${view.id}`) && (
                 <Button
                   variant="outline"
@@ -695,7 +833,7 @@ function Launcher({ account }: { account: ReactNode }) {
                 hasPreparations={!!(activePreparations.length || interruptedPreparations.length || latestFinished)}
                 openGame={openPanel}
                 openExtensions={() => setView({ type: 'extensions' })}
-                openOnline={offline ? undefined : openLibrary}
+                openOnline={offline ? undefined : openOnline}
                 openCatalogue={offline ? undefined : () => setView({ type: 'open-source' })}
               />
             </DownloadsSurface>
@@ -782,7 +920,7 @@ function Launcher({ account }: { account: ReactNode }) {
               <Packages api={api} />
             </div>
           </>
-        ) : view.type === 'library' ? (
+        ) : view.type === 'online' ? (
           <div className="stack">
             <h1>REZICS online</h1>
             {accountId && (
@@ -858,6 +996,7 @@ function Launcher({ account }: { account: ReactNode }) {
           <Game
             key={game.id}
             journal={journal}
+            returnTo={returnTo}
             workspaceTitle={workspaceTitle}
             onLaunched={() => workspaces.opened(`game:${game.id}`)}
             workspaceAction={
@@ -877,22 +1016,24 @@ function Launcher({ account }: { account: ReactNode }) {
             }
             support={() => support(game.id)}
             back={() =>
-              setView({ type: 'installed', returnId: game.id }, () => {
-                if (includesGame(game) && !library.visible.some((candidate) => candidate.id === game.id))
-                  shelf.browse();
-              })
+              returnTo
+                ? setView(returnTo)
+                : setView({ type: 'installed', returnId: game.id }, () => {
+                    if (includesGame(game) && !library.visible.some((candidate) => candidate.id === game.id))
+                      shelf.browse();
+                  })
             }
             session={session}
             refresh={reloadInstances}
             openInstance={created}
             openPanel={openPanel}
             openArchive={openArchive}
-            openCloud={!offline && accountId ? () => setView({ type: 'library', instanceId: game.id }) : undefined}
+            openCloud={!offline && accountId ? () => setView({ type: 'online', instanceId: game.id }) : undefined}
             offerRepair={
               !offline && accountId && game.kind === 'local' && !game.openSource
                 ? async (patch, revision, reviewed) => {
                     await forCloudAccount(api, accountId).offerAgentRepair(game.id, patch, revision, reviewed);
-                    if (lastView.current === view) setView({ type: 'library', instanceId: game.id, reviewAgent: true });
+                    if (lastView.current === view) setView({ type: 'online', instanceId: game.id, reviewAgent: true });
                   }
                 : undefined
             }
@@ -968,7 +1109,24 @@ function Launcher({ account }: { account: ReactNode }) {
         openGame={openFromShelf}
         openCollection={(id) => library.browse(id)}
         destinations={[
-          { id: 'library', title: 'Library', keywords: 'all games', open: () => library.browse() },
+          {
+            id: 'library',
+            title: 'Library',
+            keywords: 'resources project repository folder',
+            open: () => setView({ type: 'resources' }),
+          },
+          {
+            id: 'shelf',
+            title: 'Games shelf',
+            keywords: 'personal connected local games',
+            open: () => setView({ type: 'shelf' }),
+          },
+          {
+            id: 'launcher',
+            title: 'Launcher',
+            keywords: 'installed games applications tools',
+            open: () => library.browse(),
+          },
           { id: 'workspaces', title: 'Manage workspaces', open: workspaces.manage },
           {
             id: 'add-tool',
@@ -1000,7 +1158,7 @@ function Launcher({ account }: { account: ReactNode }) {
           { id: 'archive', title: 'Archived instances', open: openArchive },
           ...(!offline
             ? [
-                { id: 'online', title: 'REZICS online', open: openLibrary },
+                { id: 'online', title: 'REZICS online', open: openOnline },
                 { id: 'open-source', title: 'Open-source games', open: () => setView({ type: 'open-source' }) },
               ]
             : []),
@@ -1012,6 +1170,7 @@ function Launcher({ account }: { account: ReactNode }) {
 }
 
 type GameProps = {
+  returnTo: LibraryHome | undefined;
   journal: ReturnType<typeof useJournalDeparture>;
   onLaunched: () => void;
   workspaceTitle: string;
@@ -1059,6 +1218,7 @@ function GameSetup(props: GameProps) {
 }
 
 function GameWorkspace({
+  returnTo,
   journal,
   workspaceAction,
   onLaunched,
@@ -1191,6 +1351,7 @@ function GameWorkspace({
         <Saves
           key={activeSession?.sessionId ?? 'closed'}
           edition={edition}
+          initialWorld={initialNavigation?.world}
           instance={instance}
           running={activeSession !== null}
           automatic={automaticBackup}
@@ -1234,9 +1395,13 @@ function GameWorkspace({
       <div className="game-nav">
         <Button variant="ghost" size="sm" onClick={back}>
           <ArrowLeft aria-hidden="true" data-icon="inline-start" />
-          {library.current && library.visible.some((item) => item.id === instance.id)
-            ? library.current.title
-            : workspaceTitle}
+          {returnTo
+            ? returnTo.type === 'shelf'
+              ? 'Back to games'
+              : 'Back to Library'
+            : library.current && library.visible.some((item) => item.id === instance.id)
+              ? library.current.title
+              : workspaceTitle}
         </Button>
         <div className="actions">
           <Button

@@ -25,7 +25,10 @@ const examples: LibraryResource[] = [
     kind: 'project',
     name: 'REZICS Next',
     description: 'Web client and services',
-    targets: [{ id: id(2), kind: 'folder', name: 'Web' }, { id: id(3), kind: 'folder', name: 'Kernel' }],
+    targets: [
+      { id: id(2), kind: 'folder', name: 'Web' },
+      { id: id(3), kind: 'folder', name: 'Kernel' },
+    ],
   },
   {
     id: id(4),
@@ -39,7 +42,12 @@ const examples: LibraryResource[] = [
   },
 ];
 
+function local(scope: string) {
+  if (scope !== 'local') throw new Error('This canvas only contains local resources.');
+}
+
 function binding(ref: LibraryRef): BindingView | undefined {
+  local(ref.scope);
   const instanceId = 'game-river';
   const location: BindingLocation | undefined =
     ref.resourceId === id(4) && ref.targetId === id(6)
@@ -49,23 +57,32 @@ function binding(ref: LibraryRef): BindingView | undefined {
         : ref.resourceId === id(1) && ref.targetId === id(2)
           ? { kind: 'folder', path: '/home/olivia/rezics/apps/web' }
           : undefined;
-  if (location) return { id: id(7), ref, location, preferred: true, status: 'ready', revision: 1 };
+  if (location) {
+    const key = location.kind === 'world' ? 7 : location.kind === 'minecraft' ? 8 : 9;
+    return { id: id(key), ref, location, preferred: true, status: 'ready', revision: 1 };
+  }
 }
 
 // This canvas owns an isolated, local Library. Inspecting an installation only navigates within the renderer.
 export function resourceFixture(populated = false): ResourceBridge {
   const records = new Map((populated ? examples : []).map((resource) => [resource.id, resource]));
   const commands: Partial<LibraryDesktopApi> = {
+    async teams() {
+      return { items: [], next: null };
+    },
     async find(query) {
+      local(query.scope);
       const offset = Number(query.cursor ?? 0);
       const rows = Array.from(records.values()).filter((row) => matchesLibraryQuery(row, query));
       const items = rows.slice(offset, offset + (query.limit ?? 24));
       return { items, next: offset + items.length < rows.length ? String(offset + items.length) : null };
     },
-    async get(_, resourceId) {
+    async get(scope, resourceId) {
+      local(scope);
       return records.get(resourceId) ?? null;
     },
-    async save({ id, draft, expectedRevision }) {
+    async save({ scope, id, draft, expectedRevision }) {
+      local(scope);
       if ((records.get(id)?.revision ?? 0) !== expectedRevision) throw new Error('Review the latest version.');
       const revision = expectedRevision + 1;
       if (draft) records.set(id, { id, revision, ...draft });
@@ -82,7 +99,9 @@ export function resourceFixture(populated = false): ResourceBridge {
     },
     async open({ ref }) {
       const item = binding(ref);
-      return item && 'instanceId' in item.location ? { status: 'inspect', location: item.location } : { status: 'cancelled' };
+      return item && 'instanceId' in item.location
+        ? { status: 'inspect', location: item.location }
+        : { status: 'cancelled' };
     },
     async pick() {
       return null;

@@ -411,7 +411,7 @@
   overflow-wrap: anywhere;
 }
 @container resources (width < 700px) {
-  .resource-library:has(.resource-columns[data-selected='true']) .resource-filters:not(:focus-within) {
+  .resource-library:has(.resource-columns[data-selected='true']) .resource-filters:not([data-open='true']):not(:focus-within) {
     position: absolute;
     clip-path: inset(50%);
     height: 1px;
