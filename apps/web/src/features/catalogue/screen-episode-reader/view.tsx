@@ -12,7 +12,7 @@ import { fieldLabel, PlainLink, type PageLink, type Snak, type Stmt, spoilerLeve
 import { ValueExplanationEntry } from '../value-explanation-entry';
 import { m } from '../../../paraglide/messages.js';
 import { useScreenReadingApplication } from '../screen-reading-application';
-import { wholeScreenNumber } from '../screen-episode-membership';
+import { wholeScreenNumber } from '../screen-episode-membership.ts';
 import type { ScreenEpisodeEntry, ScreenEpisodeRead } from './read';
 import {
   screenEpisodeContinuationHref,
