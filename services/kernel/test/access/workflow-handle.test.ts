@@ -273,6 +273,19 @@ test.serial.each(['held', 'former'] as const)(
   },
 );
 
+test('expired registration leaves the same account’s newer reservation untouched', async () => {
+  const original = await pending('renewed_signup');
+  const { handle, accountId } = original;
+  instant = Date.parse(original.expiresAt);
+  const next = (await internal.reserveHandle({ handle, accountId, key: key() })).value;
+  expect(next.reservationId).not.toBe(original.reservationId);
+  const successor = await handleClaim(next);
+  expect(successor).toMatchObject({ account_id: accountId, reservation_id: next.reservationId });
+  await expirePending({ ...original, key: key() });
+  await internal.releaseExpiredRegistrationHandle({ ...original, key: key() });
+  expect(await handleClaim(next)).toEqual(successor);
+});
+
 test.serial.each(['reassignment', 'expiry'] as const)(
   'expired pending registration releases once after handle %s',
   async (removal) => {

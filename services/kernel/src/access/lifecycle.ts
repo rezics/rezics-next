@@ -760,13 +760,14 @@ export function createLifecycleInternals(
               Date.parse(account.expiresAt) <= Date.parse(authoritativeTimeValue(currentCommand(tx).time)),
           );
           const receipt = await fence(tx, account, true, transactionId);
-          await expiryInsert.run(tx, {
+          const expiry = await expiryInsert.run(tx, {
             route,
             account_id: input.accountId,
             reservation_id: input.reservationId,
             handle: input.handle,
             transaction_id: transactionId,
           });
+          requireAllowed(affected(expiry));
           return receipt;
         },
       );
@@ -927,7 +928,7 @@ export function createLifecycleInternals(
               claim.expiresAt &&
               Date.parse(claim.expiresAt) > Date.parse(authoritativeTimeValue(currentCommand(tx).time)),
           );
-          await accountCreate.run(tx, {
+          const pending = await accountCreate.run(tx, {
             route,
             account_id: input.accountId,
             kind: 'actor',
@@ -937,6 +938,7 @@ export function createLifecycleInternals(
             expires_at: claim.expiresAt,
             transaction_id: transactionId,
           });
+          requireAllowed(affected(pending));
           await grants(tx, input.accountId, input.accountId, '', transactionId, ACTOR_ACTIONS);
           return {
             accountId: input.accountId,
