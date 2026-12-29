@@ -71,7 +71,7 @@ export function ContinueRow({
     const linkLabel = m.home_continue_label({ title }, options);
     const menuLabel = m.home_continue_actions({ title }, options);
     const details = subjectHref({ id: entry.subjectId, label: title }, locale).href;
-    const read = bookReadLink(details, entry.summary);
+    const read = entry.summary?.id === entry.subjectId ? bookReadLink(details, entry.summary) : undefined;
     const menuEntries = [
       ...(read ? [{ type: 'link' as const, label: m.book_subject_read({}, options), href: read }] : []),
       {
