@@ -215,6 +215,22 @@ test('default native worker removes private sessions/history, labels, archives, 
   expect((await retire()).status).toBe(200);
   expect((await f.request(as, 'GET', `/v1/progressSessions/${session.id}`)).status).toBe(404);
   const owner = [routeOf(as.accountId), as.accountId];
+  // Each page must release the target identities before deleting live and retired records.
+  await f.db.admin.query(
+    'INSERT INTO library.resource_head(route,account_id,generation) VALUES($1,$2,gen_random_uuid())',
+    owner,
+  );
+  await f.db.admin.query(
+    `WITH owned AS (
+       INSERT INTO library.resource(route,account_id,resource_id,revision,draft)
+       SELECT $1,$2,gen_random_uuid(),2,
+              CASE WHEN i=1 THEN '{"kind":"project","name":"Private","targets":[]}'::jsonb END
+       FROM generate_series(1,101) AS i RETURNING route,account_id,resource_id
+     )
+     INSERT INTO library.resource_target(route,account_id,resource_id,target_id)
+     SELECT route,account_id,resource_id,gen_random_uuid() FROM owned`,
+    owner,
+  );
   const syncTotals = () => syncReadingTotals(f.db.pool, partitionOf(routeOf(as.accountId)!), subjectId);
   const totals = () => f.json(null, 'GET', '/v1/subjects/' + subjectId + '/readingSignals', 200);
   await f.json(as, 'PUT', '/v1/libraryReadingFeedback/' + subjectId, 200, {
@@ -298,6 +314,9 @@ test('default native worker removes private sessions/history, labels, archives, 
     'fic',
     'fic_post',
     'reading_day',
+    'resource_target',
+    'resource',
+    'resource_head',
     'list_import_mal',
     'bangumi_upload',
     'bangumi_upload_row',
@@ -350,6 +369,9 @@ test('default native worker removes private sessions/history, labels, archives, 
     'fic',
     'fic_post',
     'reading_day',
+    'resource_target',
+    'resource',
+    'resource_head',
     'list_import_mal',
     'vndb_import',
     'vndb_label_adoption',

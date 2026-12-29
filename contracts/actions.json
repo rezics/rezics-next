@@ -83,6 +83,8 @@
   ["library_entry:update",{"anonymous":false,"authority":"own-account"}],
   ["library_pin:list",{"anonymous":false}],
   ["library_pin:update",{"anonymous":false}],
+  ["library_resource:read",{"anonymous":false,"authority":"own-account"}],
+  ["library_resource:write",{"anonymous":false,"authority":"own-account"}],
   ["manuscript:create",{"anonymous":false,"authority":"own-account","x-resource-types":["content.manuscript"]}],
   ["manuscript:edit_title",{"anonymous":false,"x-resource-types":["content.manuscript"]}],
   ["manuscript:erase",{"anonymous":false,"x-resource-types":["content.manuscript"]}],
