@@ -55,6 +55,7 @@ function parse(state: Store, bot: Deployment, msg: Message): Input | null {
     (chat.type === 'private' && chat.id !== from.id) ||
     !Number.isSafeInteger(chat.id) ||
     !Number.isSafeInteger(from.id) ||
+    from.id <= 0 ||
     !Number.isSafeInteger(msg.date) ||
     !Number.isSafeInteger(msg.message_id) ||
     msg.message_id <= 0
@@ -109,6 +110,7 @@ function help(name: string, language: string) {
       : `Start privately at https://t.me/${name}?start=connect to publish under your REZICS account. Never paste a pairing code in a group.`,
     words.helpShare,
     words.helpPost,
+    words.claim,
     words.helpPrivate,
     words.helpWatch,
     words.zh
@@ -184,7 +186,13 @@ export class Commands {
       const commit = await preparePublication(state, { ...input, destination, text, mode }, now, this.bot);
       return () => {
         const error = commit();
-        if (error && (mode === 'command' || mode === 'relay' || !state.limited(`warn:${user}`, now, 60_000, 1)))
+        if (
+          error &&
+          (mode === 'command' ||
+            mode === 'relay' ||
+            mode === 'contribute' ||
+            !state.limited(`warn:${user}`, now, 60_000, 1))
+        )
           this.notice(input, error, now);
       };
     };
@@ -231,12 +239,23 @@ export class Commands {
     }
     // A busy group cannot rate-limit an admin out of withdrawing consent.
     const withdrawing =
-      (command === 'topic' && args === 'off') || (command === 'settings' && (args === 'off' || args === 'relay off'));
+      (command === 'topic' && args === 'off') ||
+      (command === 'settings' && (args === 'off' || args === 'relay off' || args === 'contributions off'));
     if (
       !withdrawing &&
       (state.limited(`commands:${user}`, now, 60_000, 24) || state.limited(`commands-in:${chat}`, now, 60_000, 35))
     )
       return ignore;
+    if (command === 'claim' || (command === 'start' && args === 'claim')) {
+      if (chat < 0)
+        return notice(
+          (words.zh ? '私聊认领帖子 ' : 'Review your posts privately at ') +
+            'https://t.me/' +
+            this.bot.profile.username +
+            '?start=claim',
+        );
+      return notice(words.claim + '\n' + this.bot.web + '/' + input.language + '/external-identities');
+    }
     if ((command === 'start' && args !== 'connect') || command === 'help')
       return notice(help(this.bot.profile.username, input.language));
     if (command === 'connect' || command === 'disconnect' || command === 'start') {
@@ -302,6 +321,9 @@ export class Commands {
               : words.readOnly,
             words.adminHint,
             ...(this.bot.relayChat === chat ? [group?.relay ? words.relayOn : words.relayHint] : []),
+            ...(this.bot.contributionChats?.has(chat)
+              ? [state.contributions(chat) ? words.contributionHint : words.contributionOff]
+              : []),
             words.topicHint,
           ].join('\n\n'),
         );
@@ -317,6 +339,15 @@ export class Commands {
             ? `本群的 Telegram ID 为 ${chat}。请仅提供给本机器人的运营者。`
             : `Telegram group ID ${chat}. Share it only with your deployment operator.`,
         );
+      if (args === 'contributions on' || args === 'contributions off') {
+        if (!group || !this.bot.contributionChats?.has(chat)) return notice(words.contributionOff);
+        return () => {
+          const enabled = args === 'contributions on';
+          if (enabled) state.run('INSERT OR IGNORE INTO contribution_groups(chat) VALUES(?)', chat);
+          else state.stopContributions(chat);
+          this.notice(input, enabled ? words.contributionHint : words.contributionOff, now);
+        };
+      }
       if (args === 'relay on' || args === 'relay off') {
         if (!group || this.bot.relayChat !== chat) return notice(words.relayDenied);
         const enable = args === 'relay on';
@@ -404,6 +435,21 @@ export class Commands {
       };
     }
 
+    if (command === 'contribute') {
+      if (!group || !this.bot.contributionChats?.has(chat) || !state.contributions(chat))
+        return notice(words.contributionOff);
+      const content = args.match(/^public\s+([\s\S]+)$/)?.[1]?.trim();
+      if (!content) return notice(words.contributionHint);
+      if (input.replying)
+        return anchor?.card === 1
+          ? write({ threadId: anchor.threadId, postId: anchor.postId }, content, 'contribute')
+          : notice(words.contributionHint);
+      const split = content.search(/[|\n]/);
+      const title = content.slice(0, split).trim();
+      const text = content.slice(split + 1).trim();
+      if (split <= 0 || !title || title.length > 1024 || !text) return notice(words.contributionHint);
+      return write({ title }, text, 'contribute');
+    }
     if (command === 'relay') {
       if (!group?.relay || this.bot.relayChat !== chat) return notice(words.relayOff);
       if (input.replying) {

@@ -1,3 +1,4 @@
+import { PublicClaims } from '../../account-verification/public-claims';
 import { ActionBar } from '@rezics/ui/toolbar';
 import { collectionItemCount } from '../../shell/collection-item-count';
 import { useOperation } from '../../kernel/exposure';
@@ -299,6 +300,7 @@ export function AccountIdentity(props: Record<string, unknown>) {
               </p>
             )}
           </div>
+          {!compact && <PublicClaims key={profile.id} scope={{ accountId: profile.id }} locale={value.locale} />}
           <div data-slot="agent-actions" className="contents">
             <ActionBar
               label={m.library_entry_actions({ title: name }, options)}

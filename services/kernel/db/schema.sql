@@ -1925,7 +1925,7 @@ CREATE FUNCTION core.staff_audit_target(command text, result jsonb) RETURNS text
     WHEN command IN ('access.exposure.open', 'access.exposure.close') THEN result->>'group'
     WHEN command IN ('access.account.suspend', 'access.account.reinstate', 'access.account.set_rate_tier',
                      'access.agent-verification.approve', 'access.agent-verification.reject',
-                     'access.agent-verification.revoked') THEN result->>'accountId'
+                     'access.agent-verification.revoked', 'access.agent-claim.revoke') THEN result->>'accountId'
     WHEN command IN ('access.grant.create', 'access.grant.change', 'access.grant.revoke',
                      'access.role-grant.create', 'access.role-grant.change', 'access.role-grant.revoke')
          AND result#>>'{resource,id}' = '00000000-0000-8000-8000-000000000000'

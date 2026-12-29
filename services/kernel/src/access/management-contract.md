@@ -227,7 +227,7 @@ decision text additionally requires current `account:verify_agent` authority, cl
 `agent_verification`. The staff overview removes decision text and change details.
 
 The [projection](staff-audit/source.ts) uses committed account command receipts for exposure changes,
-suspension, reinstatement, rate tiers, Global grants and roles, verification decisions, moderation, report
+suspension, reinstatement, rate tiers, Global grants and roles, verification decisions and claim revocations, moderation, report
 triage, Global proposal decisions and catalogue publication. It omits private sharing, minimized payloads,
 withdrawals and failed attempts. It never copies bodies, statements, credentials, evidence or report notes.
 Suspension reasons do not appear in command receipts. The reader never infers them from current state. Recorded

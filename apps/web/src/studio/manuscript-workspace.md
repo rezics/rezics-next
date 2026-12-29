@@ -9,6 +9,18 @@ creation receipt refers to an opening that has since changed or become public, S
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
+## Choose a byline
+
+[Choose the name readers see](../../../../docs/products/creation/studio.md#choose-the-name-readers-see)
+under the opening title. **Publish as** reads one page of usable names at a time. The
+selected record stays visible across pages. Creating a new name is a separate operation
+from creating the Book. If confirmation fails, retry the same name to recover the result.
+Leaving the draft does not remove a created name.
+
+Review the name and record reference before publishing the opening. If the claim ended,
+reopen the picker, choose a different name and save. A draft edit leaves the public
+credit unchanged until you publish the new opening.
+
 ## Start a chapter from a scene
 
 In an untouched **New chapter**, choose **From chapter** beside **From file**. In the **Reference**

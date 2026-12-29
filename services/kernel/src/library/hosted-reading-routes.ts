@@ -62,6 +62,9 @@ function hostedReadingSchemas() {
         canonicalBytes: t.String(),
         sha256: digest,
         authorId: id,
+        byline: t.Optional(
+          t.Object({ subjectId: t.Optional(id), label: t.String({ minLength: 1, maxLength: 512 }) }, closed),
+        ),
         licence: t.String({ minLength: 1, maxLength: 128 }),
       },
       closed,

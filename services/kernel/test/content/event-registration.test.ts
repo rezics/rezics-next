@@ -33,6 +33,14 @@ const media = { mediaId, containerId };
 const manuscript = { catalogueId: containerId, documentId: itemId };
 const manuscriptDecision = { targetKind: 'manuscript' as const, targetId: itemId, securityRevision: '2' };
 const fixtures = {
+  'com.rezics.content.contribution.submitted.v1': { postId: itemId },
+  'com.rezics.content.contribution.indexed.v1': {},
+  'com.rezics.content.contribution.claimed.v1': {
+    ...authored,
+    ...threadIndex,
+    originalActorId: crypto.randomUUID(),
+    opening: true,
+  },
   'com.rezics.content.conversation-activity.projected.v1': {
     postIds: [itemId],
     sourceEpoch: 1,

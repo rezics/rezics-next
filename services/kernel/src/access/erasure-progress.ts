@@ -70,6 +70,8 @@ export const ERASURE_DISCOVERY_ROLES: readonly (readonly [string, string, Routin
     'route:int,account_id:uuid,direction:text,receipt_id:uuid',
     '',
   ],
+  ['agent_claim', 'account_id', 'partitions', 'route:int,claim_id:uuid', ''],
+  ['external_identity', 'account_id', 'zero', 'route:int,account_id:uuid,provider:text', ''],
   ['agent_verification_request', 'account_id', 'zero', 'route:int,request_id:uuid', ''],
   ['agent_verification_request', 'requested_by', 'zero', 'route:int,request_id:uuid', ''],
   ['agent_verification_request', 'decided_by', 'zero', 'route:int,request_id:uuid', ''],

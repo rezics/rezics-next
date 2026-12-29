@@ -98,6 +98,8 @@ export const ADDITIONAL_NATIVE_ERASURE_GROUPS = [
   ['opening_standing', 'account_id'],
   ['opening_notice', 'account_id'],
   ['opening_notice', 'host_id'],
+  ['agent_claim', 'account_id'],
+  ['external_identity', 'account_id'],
 ] as const;
 
 export function nativeErasureTable(store: string): string {

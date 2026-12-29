@@ -185,13 +185,34 @@ alternate human identities. [Rating counting key][access-rating] · [Voting rule
 
 ### Verify representation
 
-Catalogue people, publishers and groups are Subjects. Representing one requires reviewed evidence,
-creates a public profile link and grants no catalogue editing rights. Verification is gated and
-evidence remains private. The account may release a claim and governance may revoke it. The policy
-permits multiple Subjects for pen names. The current account record stores one verified Subject.
-[Verification commands][verification] · [Workflow][verification-work] · [Verification policy][access-verification]
+Sign in to one REZICS account. Auth and Kernel Access share its immutable account ID. The
+account holds the manuscript and permissions. Its primary Agent is the public catalogue
+identity derived from that account. An indexed Person or Organization can exist before
+anyone signs in. Author, director and translator are credits on a particular work.
 
-Access records an immutable source intent for each verification and reversal in the original
+| What the person wants | Relationship | Result |
+| --- | --- | --- |
+| Publish an original book under their usual name | Default account identity | Studio is ready on first use |
+| Use a new pen name | Created pen name | New Person with a private management link |
+| Use a pen name already in the catalogue | Reviewed pen name | An additional byline on the exact indexed Person |
+| Join duplicate pages that identify the same person or organization | Reviewed self | One canonical page with a reversible redirect |
+| Establish authority to represent a person or organization | Reviewed representative | A separate relationship, optionally shown to readers |
+
+The author chooses which links to publish. Management of several names gives the account
+no additional ratings, sign-in identities, publishing grants, editorial rights, or rights to
+the indexed works. Releasing a relationship closes future use. Sourced facts retain their
+own evidence and previous editions can retain their published byline. See
+[Studio](../../products/creation/studio.md#choose-the-name-readers-see),
+[claim operations][access-verification] and the [canonical workflow][verification-work].
+
+[Claiming a Telegram post](../../products/community/posts.md#claim-a-telegram-post) uses
+a [separate proof of control](../../../services/bot/README.md#allow-claims-across-groups).
+A group defines the posting venue. A sender can claim an eligible post from any participating
+group without creating another public identity. This proof cannot settle a catalogue claim.
+
+### Publish a canonical identity change
+
+Access records an immutable source intent for each self verification and reversal in the original
 account-home command. Each workflow must confirm native publication of the exact job, including
 its mapping and both fixed participants. A local merge or removal cannot establish that outcome.
 Check publication before writing the page, completing verification and finishing the work. Check

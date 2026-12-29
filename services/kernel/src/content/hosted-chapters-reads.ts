@@ -6,7 +6,11 @@ import { routeOf } from '../route/route.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { ContentNotFoundError, snapshot } from './reads.ts';
 import { readManuscriptEstimate } from './hosted-manuscript-estimate.ts';
-import { prepareManuscriptOpening, readManuscriptChapterSources } from './manuscript-disclosure.ts';
+import {
+  prepareManuscriptOpening,
+  publicManuscriptByline,
+  readManuscriptChapterSources,
+} from './manuscript-disclosure.ts';
 import { validateHostedTarget } from './hosted-target.ts';
 import { RevisionPreconditionError } from './command-errors.ts';
 import {
@@ -55,6 +59,7 @@ import {
   type OrderedHostedPlacement,
   type HostedPageView,
   type HostedResolutionView,
+  type HostedByline,
 } from './hosted-chapters-model.ts';
 
 function identity(catalogueId: string, revisionId?: string): number {
@@ -190,11 +195,20 @@ async function prepareCatalogue(
         'postId' in target ? !posts.withheld.has(target) : current.has(hostedTargetKey(target)),
     };
   };
-  const finishOccurrences = async (items: readonly HostedOccurrenceView[]) => {
+  const finishOccurrences = async (items: readonly HostedOccurrenceView[], includeByline = false) => {
+    let byline: HostedByline | undefined;
     const final = await finishChapters(
       items.flatMap((item) => (item.availability === 'available' && item.kind === 'chapter' ? [item.target] : [])),
+      includeByline && !privateRead
+        ? async (client) => {
+            const head = opening.value;
+            if (!head || 'documentKind' in head) throw new ContentNotFoundError();
+            byline = await publicManuscriptByline(client, head);
+          }
+        : undefined,
     );
     return {
+      byline,
       anchors: final.anchors,
       items: items.map((item) =>
         item.availability === 'available' && item.kind === 'chapter' && !final.admits(item.target)
@@ -308,6 +322,7 @@ export async function readHostedCatalogue(
     selection.revisionId === undefined && selection.kind !== 'structure',
   );
   const stampRequested =
+    !selected.original &&
     context.actor.kind === 'anonymous' &&
     releaseAuthor !== undefined &&
     routeOf(releaseAuthor) !== null &&
@@ -351,7 +366,8 @@ export async function readHostedCatalogue(
     (!('documentKind' in final.opening) || final.opening.documentKind === 'opening')
       ? final.opening.title
       : null;
-  const currentReleaseAt = title !== null && final.opening.authorId === releaseAuthor ? releasedAt : undefined;
+  const currentReleaseAt =
+    stampRequested && title !== null && final.opening.authorId === releaseAuthor ? releasedAt : undefined;
   return {
     value: {
       ...selected.view,
@@ -534,7 +550,11 @@ export async function resolveHostedOccurrence(
       };
     }
   }
-  const final = await selected.finishOccurrences([occurrence]);
+  const manuscript = placement.kind === 'chapter' && 'documentId' in placement.target;
+  const final = await selected.finishOccurrences([occurrence], manuscript && document !== null);
+  if (document && final.byline) {
+    document = { ...document, authorId: final.byline.subjectId ?? document.authorId, byline: final.byline };
+  }
   anchors.push(...final.anchors);
   occurrence = final.items[0]!;
   const value: HostedResolutionView = {

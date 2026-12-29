@@ -327,6 +327,14 @@ export function ACCESS_EVENTS() {
           { accountId: identity },
           { additionalProperties: false },
         ),
+        'com.rezics.access.external-identity.changed.v1': Type.Object(
+          { accountId: identity },
+          { additionalProperties: false },
+        ),
+        'com.rezics.access.agent-claim.changed.v1': Type.Object(
+          { accountId: identity, claimId: identity },
+          { additionalProperties: false },
+        ),
         'com.rezics.access.agent-verification.reversing.v1': verificationReversal,
         'com.rezics.access.agent-verification.reversed.v1': verificationReversal,
         'com.rezics.access.agent-verification.requested.v1': Type.Object(

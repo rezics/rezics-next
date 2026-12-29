@@ -120,6 +120,7 @@ function prepareDiscovery() {
 
 const fixtures = {
   createBook: prepareManuscript('empty'),
+  penNames: prepareManuscript('empty', { penNames: 25 }),
   discovery: prepareDiscovery,
   references: prepareOpeningReferences,
   conflict: prepareManuscript('conflict'),
@@ -131,7 +132,7 @@ const fixtures = {
   placed: prepareManuscript('placed'),
   returning: prepareManuscript('placed'),
   citations: prepareManuscript('pasted-citations'),
-  published: prepareManuscript('published'),
+  published: prepareManuscript('published', { penNames: 2 }),
   update: prepareManuscript('opening-update'),
   firstReferences: prepareManuscript('first-references'),
   withdrawn: prepareManuscript('share-withdrawn'),
@@ -158,7 +159,7 @@ function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtur
             ? bookPath + '&chapter=new'
             : scenario === 'empty'
               ? '/studio?books=1'
-              : scenario === 'createBook'
+              : scenario === 'createBook' || scenario === 'penNames'
                 ? '/studio?books=new'
                 : scenario === 'placed'
                   ? placedChapterPath
@@ -284,6 +285,22 @@ export const EmptyAuthor: Story = {
 export const NewBook: Story = {
   name: 'New book',
   render: () => <ManuscriptPage scenario="createBook" />,
+};
+
+export const PublicPenName: Story = {
+  name: 'Read a published opening under a pen name',
+  render: () => (
+    <PageStory
+      path={`/books/${catalogueId}/read?view=opening`}
+      visitor="Signed Out"
+      prepareFixture={fixtures.published}
+    />
+  ),
+};
+
+export const PenNames: Story = {
+  name: 'Choose between two pen names called Kaoru',
+  render: () => <ManuscriptPage scenario="penNames" />,
 };
 
 export const ManyChapters: Story = {

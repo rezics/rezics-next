@@ -3,6 +3,7 @@ import { routeOf } from '../route/route.ts';
 import { lockKnowledgeRevisionAccounts, readAccountCommandState } from './access-port.ts';
 import { RevisionPreconditionError } from './commands.ts';
 import type { ManuscriptSnapshot, ManuscriptWrite } from './manuscript-store.ts';
+import { savedByline, currentByline } from './manuscript-byline.ts';
 import source from './manuscript-title-source.sql';
 import { ContentNotFoundError } from './reads.ts';
 
@@ -44,6 +45,11 @@ export async function openingTitle(tx: CommandTransaction, write: ManuscriptWrit
     source: titleFromRevisionId ?? null,
   });
   if (!row || row.head_title == null || row.source_title == null) throw new RevisionPreconditionError();
+  // The title editor cannot change attribution. Withdrawal must survive loss of the claim.
+  if (change.kind !== 'edit' && write.visibility !== 'draft' && write.byline === undefined) {
+    const byline = savedByline(row);
+    if (byline && !(await currentByline(tx, authorId, byline))) throw new ContentNotFoundError();
+  }
   if (change.kind === 'visibility' && write.visibility === 'draft' && (row.head_terminal || !row.head_title))
     return { title: '', editor: null };
   if (row.head_terminal || (row.head_title === '') !== Boolean(write.replaceErasedTitle))

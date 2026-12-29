@@ -69,6 +69,14 @@ document also returns the saved `subjectIds` for this exact selection, up to 128
 routed IDs or an empty array. Check each Subject independently. Drafts, Posts, metadata and
 Library resume omit these references.
 
+Use `authorId` as public attribution on a released body. It carries the pen name's
+Subject ID when the published opening selects a pen name, otherwise the source account
+ID. A manuscript body can include `byline.label` and, for a pen name, `byline.subjectId`.
+Library resume and translated originals use the same public projection. The current
+published opening supplies this credit even for earlier releases. Reused Posts keep
+their own attribution. Obtain editing authority independently. Original Books omit
+the account-specific release author stamp.
+
 ## Choose or pin a language
 
 There are two requests with different failure behavior. The

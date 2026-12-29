@@ -236,6 +236,8 @@ function readRecoveryTransport(fallback: typeof fetch) {
         accountId: 'story-viewer',
         accountKind: 'actor',
         requestedBy: 'story-viewer',
+        relationship: 'self' as const,
+        visibility: 'public' as const,
         catalogueSubjectId: draft.subject,
         state: 'pending',
         reason: null,

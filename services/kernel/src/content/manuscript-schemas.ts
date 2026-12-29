@@ -3,7 +3,7 @@ import { t } from 'elysia';
 import { memoizedValue } from '../memoized.ts';
 import { CONTENT_UTC_TIMESTAMP_PATTERN } from './contract/index.ts';
 import { HOSTED_PAGE_LIMIT } from './contract/hosted-chapters-limits.ts';
-import { HostedDocumentTargetSchema, HostedIdSchema } from './hosted-chapters-schemas.ts';
+import { HostedBylineSchema, HostedDocumentTargetSchema, HostedIdSchema } from './hosted-chapters-schemas.ts';
 
 const closed = { additionalProperties: false } as const;
 const title = t.String({ minLength: 1, maxLength: 256 });
@@ -25,6 +25,10 @@ function buildManuscriptSchemas() {
     },
     closed,
   );
+  const byline = t.Optional(
+    t.Union([t.Null(), t.Object({ claimId: HostedIdSchema, subjectId: HostedIdSchema, label: title }, closed)]),
+  );
+  const ManuscriptBookSchema = t.Object({ ...ManuscriptInputSchema.properties, byline }, closed);
   const privateTitle = t.Union([title, t.Literal('')]);
   const recipient = t.Union([
     t.Null(),
@@ -49,6 +53,7 @@ function buildManuscriptSchemas() {
   const ManuscriptRevisionSchema = t.Object(
     {
       ...ManuscriptInputSchema.properties,
+      byline,
       titleFromRevisionId: t.Optional(HostedIdSchema),
       replaceErasedTitle: t.Optional(t.Literal(true)),
     },
@@ -57,7 +62,11 @@ function buildManuscriptSchemas() {
   const ManuscriptVisibilitySchema = t.Object({ visibility }, closed);
   const ManuscriptSelectionSchema = t.Object({ revisionId: t.Optional(HostedIdSchema) }, closed);
   const PublicManuscriptOpeningSchema = t.Object(
-    { ...ManuscriptInputSchema.properties, ...HostedDocumentTargetSchema.properties },
+    {
+      ...ManuscriptInputSchema.properties,
+      ...HostedDocumentTargetSchema.properties,
+      byline: t.Optional(HostedBylineSchema),
+    },
     closed,
   );
   const ManuscriptViewSchema = t.Object(
@@ -65,6 +74,8 @@ function buildManuscriptSchemas() {
       ...ManuscriptInputSchema.properties,
       ...HostedDocumentTargetSchema.properties,
       title: privateTitle,
+      byline,
+      accountLabel: t.Optional(HostedBylineSchema.properties.label),
       authorId: HostedIdSchema,
       headRevisionId: HostedIdSchema,
       publishedRevisionId: t.Optional(HostedIdSchema),
@@ -148,6 +159,7 @@ function buildManuscriptSchemas() {
   return {
     ManuscriptCatalogueParams,
     ManuscriptDocumentParams,
+    ManuscriptBookSchema,
     ManuscriptInputSchema,
     ManuscriptTitleSchema,
     ManuscriptEditorSchema,

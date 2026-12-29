@@ -33,6 +33,8 @@ const pending: AgentVerificationRequest = {
   accountId: 'alice',
   accountKind: 'actor',
   requestedBy: 'alice',
+  relationship: 'self' as const,
+  visibility: 'public' as const,
   catalogueSubjectId: 'subject-1',
   statement: 'This is me.',
   links: [{ label: 'Homepage', url: 'https://example.test' }],

@@ -1,10 +1,16 @@
+import { readSnapshotPartitions } from '../database/read-snapshot.ts';
 import { jsonParameter } from '../database/json.ts';
 import { admitIdentityTerminalCapture, runIdentityTerminalCommand } from './identity-terminal-closure-command.ts';
 import { recordSemanticProducerRole } from './erasure-producer.ts';
 import { initializeSubjectPagePublication } from './subject-page-publication-store.ts';
 import { subjectPageFacts, recordSubjectPageDiff } from './subject-page-publication-native.ts';
 import type { Pool, PoolClient } from 'pg';
-import type { CommandAuthorization, CommandTransaction } from '../command/command.ts';
+import {
+  currentCommand,
+  currentCommandReceipt,
+  type CommandAuthorization,
+  type CommandTransaction,
+} from '../command/command.ts';
 import { bindCommandHistoryEvidence } from '../history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../history/contract/index.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
@@ -17,6 +23,7 @@ import { itemFacts, resolveItem, type FactRow, type Item } from './item.ts';
 import { accountAgentId, accountAgentsForSubjects, type AccountAgentLink } from './agents.ts';
 import { AccountAgentScopeGrowthError, AccountAgentVerificationError } from './agents.ts';
 import { SUBJECT_REVISED } from './events.ts';
+import claimSubjects from './agent-claim-subjects.sql';
 import accountAgentSubject from './account-agent-subject.sql';
 import insertAccountAgentSubject from './account-agent-subject-insert.sql';
 import readAccountAgentRevocation from './account-agent-read-revocation.sql';
@@ -219,6 +226,109 @@ async function createUnlabeledAgent(
     value: resolveItem(id, [], type, {}, { revision: 1, release, context: GLOBAL_CONTEXT }),
     events: [{ type: 'com.rezics.subject.created.v1', subject: id, data: { id } }],
   };
+}
+
+export type ClaimSubject = {
+  id: string;
+  type: 'schema:Person' | 'schema:Organization';
+  label: string | null;
+  linked: boolean;
+  verified: boolean;
+};
+
+/** No account locator or submitted evidence crosses this adapter. */
+export async function readClaimSubjects(client: Queryable, ids: readonly string[]): Promise<Map<string, ClaimSubject>> {
+  if (ids.length > 50) throw new RangeError('An agent claim page accepts at most 50 subjects');
+  const homes = new Map<number, string[]>();
+  for (const id of new Set(ids)) {
+    const route = routeOf(id);
+    if (route === null) continue;
+    const home = partitionOf(route);
+    const group = homes.get(home) ?? [];
+    group.push(id);
+    homes.set(home, group);
+  }
+  const result = new Map<string, ClaimSubject>();
+  if (homes.size) await readSnapshotPartitions(client, [...homes.keys()]);
+  for (const [home, group] of homes) {
+    const found = await claimSubjects.run(client, {
+      partition_no: home,
+      routes: group.map((id) => routeOf(id)!),
+      subject_ids: group,
+    });
+    for (const row of listed(found as ClaimSubject[] | ClaimSubject | null)) result.set(row.id, row);
+  }
+  return result;
+}
+
+/** Like the primary Account agent producer, this trusted projection creates only
+ * one exact new Person. Its input is a fresh, private self-update authorization.
+ * The projection never installs a public account backlink or editorial grants.
+ */
+export function penNameProducer(owner: CommandAuthorization, subjectId: string): CommandAuthorization {
+  const route = routeOf(subjectId);
+  if (
+    route === null ||
+    routeOf(owner.resource.id) !== owner.resource.route ||
+    owner.action !== 'account:update' ||
+    owner.resource.id === subjectId
+  )
+    throw new TypeError('A new pen name requires its exact owner');
+  return Object.freeze<CommandAuthorization>({
+    ...owner,
+    action: 'subject:create',
+    resource: Object.freeze({ route, id: subjectId }),
+    async authorize(tx, attempt, evidence) {
+      if (attempt.basis?.actorAccountId !== owner.resource.id || attempt.basis.requestedBy !== null)
+        throw owner.denied();
+      return owner.authorize(tx, attempt, evidence);
+    },
+  });
+}
+
+export async function createPenNameSubject(
+  tx: CommandTransaction,
+  input: { accountId: string; subjectId: string; name: string; transactionId: string },
+) {
+  const command = currentCommand(tx);
+  const { accountId, subjectId, name, transactionId } = input;
+  const route = routeOf(subjectId);
+  if (
+    route === null ||
+    routeOf(accountId) === null ||
+    partitionOf(route) !== command.partition ||
+    currentCommandReceipt(tx).kind !== 'access.agent-claim.create' ||
+    command.basis?.actorAccountId !== accountId ||
+    command.basis.requestedBy !== null ||
+    command.transactionId !== transactionId ||
+    command.authorization?.resource.id !== subjectId ||
+    command.authorization.action !== 'subject:create' ||
+    command.authorization.mode !== 'execute'
+  )
+    throw new TypeError('Invalid pen name projection');
+  const active = await activeRelease(tx);
+  const type = 'schema:Person';
+  if (!active?.release.types[type]) throw new NoActiveDefinitionReleaseError();
+  await admitIdentityTerminalCapture(tx, [subjectId]);
+  await recordSemanticProducerRole(tx, transactionId, accountId, 'subject');
+  const created = await createUnlabeledAgent(tx, transactionId, subjectId, type, active.digest);
+  const labeled = await syncAgentLabel(
+    tx,
+    transactionId,
+    route,
+    {
+      id: subjectId,
+      type,
+      revision: 1,
+      release: active.digest,
+      labels: {},
+      redirect: null,
+      redirect_receipt: null,
+    },
+    name,
+    'und',
+  );
+  return [...created.events, ...labeled.events];
 }
 
 async function ensureInTransaction(

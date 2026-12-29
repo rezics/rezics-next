@@ -148,7 +148,7 @@ export const ResumeDecisionJourney: Story = {
     });
     await expect(attempts).toEqual([
       {
-        key: saved?.key,
+        key: JSON.stringify(saved?.key),
         path: `/v1/verification-requests/${requestId}:approve`,
         body: { reason: savedDecision.reason },
       },
@@ -170,7 +170,7 @@ export const VerificationStatusNavigation: Story = {
     const view = within(canvasElement);
     const before = canvasElement.ownerDocument.location.href;
     await userEvent.click(await view.findByRole('link', { name: m.av_status_title() }));
-    await view.findByRole('heading', { name: m.av_status_title() });
+    await view.findByRole('heading', { name: m.agentclaim_title() });
     await view.findByText(m.av_pending());
     await expect(canvasElement.ownerDocument.location.href).toBe(before);
   },

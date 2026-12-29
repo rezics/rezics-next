@@ -795,6 +795,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   });
   accessRoutes(app, {
     pool: dependencies.pool,
+    routeKey: dependencies.routeKey,
     clock,
     tokens,
     access: () => resolveAccess({ actions: actionCatalogue(app), realmRoleReader }),

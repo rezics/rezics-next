@@ -239,6 +239,7 @@ export function useOperationAttempt(
       lifetime.pending &&
       (lifetime.pending.key !== operation.key ||
         lifetime.pending.targetId !== operation.targetId ||
+        lifetime.pending.requestId !== operation.requestId ||
         lifetime.pending.action !== operation.action ||
         lifetime.pending.reason !== operation.reason)
     )

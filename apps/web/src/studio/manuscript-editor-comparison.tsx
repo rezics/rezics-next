@@ -1,3 +1,5 @@
+import { bylineCopy } from './manuscript-byline-copy';
+import { ResourceIdentifier } from '../resource-identifier';
 import { documentTextOutsideSpoilers, schemaForProfile } from '@rezics/document';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useMemo, useState } from 'react';
@@ -67,6 +69,8 @@ export function ManuscriptComparison({
   const removed = previous.size + added - head.subjectIds.length;
   const reordered = !added && !removed && source.subjectIds.some((id, index) => id !== head.subjectIds[index]);
   const excerpt = diff?.excerpt;
+  const bylineChanged =
+    source.byline?.subjectId !== head.byline?.subjectId || source.byline?.label !== head.byline?.label;
   const titleChanged = source.title !== head.title;
   const rows = [
     { label: m.studio_comparison_added({}, options), count: diff?.added },
@@ -103,7 +107,7 @@ export function ManuscriptComparison({
               ) : null,
             )}
             {diff?.reordered ? <li>{m.studio_comparison_reordered({}, options)}</li> : null}
-            {!titleChanged && !rows.some((row) => row.count) && !diff?.reordered ? (
+            {!titleChanged && !bylineChanged && !rows.some((row) => row.count) && !diff?.reordered ? (
               <li>{m.studio_comparison_same({}, options)}</li>
             ) : null}
             {added || removed ? (
@@ -123,6 +127,15 @@ export function ManuscriptComparison({
               <div key={label} className="grid min-w-0 content-start gap-2">
                 <h4 className="font-medium">{label}</h4>
                 <p className="whitespace-pre-wrap">{view.title}</p>
+                {bylineChanged && (
+                  <p className="studio-action-row">
+                    {bylineCopy[locale].byline} ·{' '}
+                    <bdi>{view.byline?.label ?? head.accountLabel ?? bylineCopy[locale].account}</bdi>
+                    {view.byline && (
+                      <ResourceIdentifier label={view.byline.label} value={view.byline.subjectId} locale={locale} />
+                    )}
+                  </p>
+                )}
                 {source.licence !== head.licence ? (
                   <p>
                     {m.own_drafts_licence({}, options)} · {view.licence}

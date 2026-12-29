@@ -8,6 +8,7 @@ import {
   InvalidHostedStructureError,
   type HostedDependencies,
 } from './hosted-chapters-model.ts';
+import { accountBylineLabel, savedByline, type StoredByline } from './manuscript-byline.ts';
 import { prepareManuscriptOpening, verifiedManuscriptBody } from './manuscript-disclosure.ts';
 import type { ManuscriptPage, ManuscriptPageInput, ManuscriptView, ManuscriptVisibility } from './manuscript-model.ts';
 import type { Anchored, ReadContext } from './model.ts';
@@ -84,7 +85,7 @@ const ownedHead = `SELECT m.head_revision_id, m.visibility, m.security_revision:
   WHERE m.route=$1 AND m.catalogue_id=$2 AND m.document_id=$4
     AND ${liveDocument} AND ${availableRevision}`;
 
-type RevisionRow = {
+type RevisionRow = StoredByline & {
   security_revision: string;
   head_revision_id: string;
   visibility: ManuscriptVisibility;
@@ -113,7 +114,7 @@ export async function readManuscriptDocument(
       const { rows } = await client.query<RevisionRow>(
         `SELECT h.head_revision_id, h.visibility, h.security_revision, r.revision_id,
               content.manuscript_title_value(r.route,r.catalogue_id,r.revision_id,r.title,r.title_editor_id) AS title, r.body,
-              encode(r.body_sha256,'hex') AS sha256, r.licence, r.subject_ids
+              encode(r.body_sha256,'hex') AS sha256, r.licence, r.subject_ids, r.byline_claim_id, r.byline_subject_id, r.byline_label
        FROM (${ownedHead}) h
        JOIN content.manuscript_revision r ON r.route=$1 AND r.catalogue_id=$2 AND r.document_id=$4
          AND r.revision_id=COALESCE($5::uuid,h.head_revision_id)
@@ -123,7 +124,8 @@ export async function readManuscriptDocument(
       if (!rows[0]) throw new ContentNotFoundError();
       versions.set(documentId, rows[0].security_revision);
       if (documentId === catalogueId && revisionId !== undefined) titles.set(rows[0].revision_id, rows[0].title);
-      return { row: rows[0], authorId: actor.accountId, publication };
+      const accountLabel = documentId === catalogueId ? await accountBylineLabel(client, actor.accountId) : null;
+      return { row: rows[0], authorId: actor.accountId, publication, accountLabel };
     },
   );
   const { row, authorId } = result.value;
@@ -135,7 +137,8 @@ export async function readManuscriptDocument(
       documentId,
       revisionId: row.revision_id,
       headRevisionId: row.head_revision_id,
-      ...(documentId === catalogueId ? result.value.publication : {}),
+      ...(documentId === catalogueId ? { ...result.value.publication, byline: savedByline(row) } : {}),
+      ...(result.value.accountLabel ? { accountLabel: result.value.accountLabel } : {}),
       visibility: row.visibility,
       title: row.title,
       body: verifiedManuscriptBody(row.body, row.sha256),

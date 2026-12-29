@@ -37,7 +37,7 @@ type Story = StoryObj<typeof meta>;
 export const SignedIn: Story = {
   play: async ({ canvasElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
-    await expect(await main.findByRole('link', { name: m.av_my_verification() })).toHaveAttribute(
+    await expect(await main.findByRole('link', { name: m.agentclaim_title() })).toHaveAttribute(
       'href',
       `/${getLocale()}/accounts/${human.id}/verification`,
     );
@@ -77,7 +77,7 @@ export const Reviewer: Story = {
       'href',
       `/${getLocale()}/review/account-verifications`,
     );
-    await expect(view.getByRole('link', { name: m.av_my_verification() })).toBeVisible();
+    await expect(view.getByRole('link', { name: m.agentclaim_title() })).toBeVisible();
   },
 };
 export const ReviewRoundTrip: Story = {
@@ -102,7 +102,7 @@ export const ReviewRoundTrip: Story = {
       expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     }
     await userEvent.click(back);
-    await view.findByRole('link', { name: m.av_my_verification() });
+    await view.findByRole('link', { name: m.agentclaim_title() });
     await expect(await reviewerLink()).toBeVisible();
   },
 };

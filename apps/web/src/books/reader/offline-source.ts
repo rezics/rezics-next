@@ -3,7 +3,7 @@ import * as v from 'valibot';
 import type { DownloadedChapter } from './download-selection';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { bodySearch, hostedBookHref } from './address';
-import { hostedId, hostedTargetSchema } from './native-api';
+import { hostedByline, hostedId, hostedTargetSchema } from './native-api';
 import {
   bookPublicationFromNative,
   bookSelectionFromNative,
@@ -51,6 +51,7 @@ const manifestSchema = v.strictObject({
       canonicalBytes: v.pipe(v.string(), v.minLength(1), v.maxLength(Math.ceil(2_097_152 / 3) * 4)),
       sha256: digest,
       authorId: hostedId,
+      byline: v.exactOptional(hostedByline),
       licence: v.literal('CC0-1.0'),
     }),
   }),
@@ -101,6 +102,7 @@ export async function createOfflineHostedBookSource(value: unknown): Promise<Off
     address,
     publicationTitle,
     title: resolution.occurrence.title,
+    ...(resolution.document.byline ? { byline: resolution.document.byline } : {}),
     currentStructureRevisionId: publication.structureRevisionId,
     ancestors: [],
     contents: { kind: 'contents', publication, selection, parentOccurrenceId: null, cursor: null },

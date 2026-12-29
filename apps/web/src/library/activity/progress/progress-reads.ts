@@ -45,10 +45,11 @@ type ProgressInputRules = ProfileProgressInputRules | NativeProgressInputRules;
 type NativeDetailOptions = NonNullable<Parameters<ReturnType<KernelClient['progressSessions']>['get']>[0]>;
 type NativeDetailQuery = NonNullable<NativeDetailOptions['query']>;
 type NativePresentationQuery = NonNullable<NativeDetailQuery['presentation']>;
+type NativeSubjectPage = NonNullable<Awaited<ReturnType<KernelClient['progressSessions']['get']>>['data']>;
 type NativeDiscoveryGet = KernelClient['progressSessionDiscovery']['get'];
 type NativeDiscoveryQuery = NonNullable<NonNullable<Parameters<NativeDiscoveryGet>[0]>['query']>;
 type NativeDiscoveryPage = NonNullable<Awaited<ReturnType<NativeDiscoveryGet>>['data']>;
-/** Opt in on the existing owner point read, independently of current subject summaries. */
+/** Read the accepted unit independently of current Subject summaries. */
 export function nativeProgressPresentationQuery(): { presentation: NativePresentationQuery } {
   return { presentation: 'FULL' };
 }
@@ -375,10 +376,7 @@ function subjectOf(subject: RawSubject | undefined): LibrarySubject | null {
   return presentSubject(subject);
 }
 
-function presentSession(
-  session: RawSession,
-  presentation?: NativeProgressPresentation | typeof unavailablePresentation,
-): ProgressSessionCore {
+function presentSession(session: RawSession & Pick<NativeProgressSession, 'presentation'>): ProgressSessionCore {
   const measures = presentMeasures(session.measures, session.unit);
   return {
     id: session.id,
@@ -386,14 +384,7 @@ function presentSession(
     versionSubjectId: session.versionSubjectId,
     mode: session.mode,
     unit: session.unit,
-    ...(presentation
-      ? presentationFields(presentation)
-      : {
-          ...(session.unitLabel === undefined ? {} : { unitLabel: session.unitLabel }),
-          ...(session.unitLabelLanguage === undefined ? {} : { unitLabelLanguage: session.unitLabelLanguage }),
-          ...(session.unitCountForms === undefined ? {} : { unitCountForms: session.unitCountForms }),
-          ...(session.dimension === undefined ? {} : { dimension: session.dimension }),
-        }),
+    ...presentationFields(nativeProgressPresentation(session) ?? unavailablePresentation),
     total: session.total,
     amount: session.amount,
     locator: session.locator,
@@ -530,14 +521,14 @@ async function readList(
   cursor?: string,
 ): Promise<ProgressIndexPage> {
   const result = await client.progressSessions.get({
-    query: { ...libraryListQuery(cursor), subjectId },
+    query: { ...libraryListQuery(cursor), ...nativeProgressPresentationQuery(), subjectId },
     headers: { authorization },
     fetch: { cache: 'no-store', redirect: 'manual' },
   });
-  const page = readAddressData<{ progressSessions: RawSession[]; next: string | null }>(result, 'cursor');
+  const page = readAddressData<NativeSubjectPage>(result, 'cursor');
   if (page.next !== null && progressAddressIssue({ cursor: page.next }))
     throw new Error('Native progress index returned an invalid cursor');
-  return { sessions: page.progressSessions.map((session) => presentSession(session)), next: page.next };
+  return { sessions: page.progressSessions.map(presentSession), next: page.next };
 }
 
 export async function readProgressDiscovery(
@@ -576,7 +567,7 @@ export async function readProgressDiscovery(
     sessions: page.progressSessions
       .filter((session) => session.state !== 'retired')
       .map((session) => ({
-        ...presentSession(session, nativeProgressPresentation(session) ?? unavailablePresentation),
+        ...presentSession(session),
         allowedActions: session.allowedActions,
       })),
     next: page.next,
@@ -644,7 +635,7 @@ async function readOne(client: KernelClient, sessionId: string, authorization: s
 export async function readProgressSessionCore(client: KernelClient, sessionId: string, authorization: string) {
   const session = await readOne(client, sessionId, authorization);
   if (session.id !== sessionId || session.state !== 'active') throw new StaleCursorError();
-  return presentSession(session, nativeProgressPresentation(session) ?? unavailablePresentation);
+  return presentSession(session);
 }
 
 async function readChanges(client: KernelClient, sessionId: string, authorization: string, cursor?: string) {
@@ -779,7 +770,7 @@ export async function loadProgressSession(
     ...(input.changes && !changesResult.stale ? { changesCursor: input.changes } : {}),
     ...(input.units && !unitsResult.stale ? { unitsCursor: input.units } : {}),
     session: {
-      ...presentSession(session, nativeProgressPresentation(session) ?? unavailablePresentation),
+      ...presentSession(session),
       ...(source.success ? { hostedSource: source.output } : {}),
       changes: changes.changes.map(presentChange),
       changesNext: changes.next,

@@ -1,3 +1,4 @@
+import { referenceId } from '../../subject/pasted-reference';
 import type { KernelClient } from '@rezics/client';
 import type { ManagedAuthNavigation } from './auth-navigation';
 import type { AccountIdentity as Identity } from '../reference';
@@ -49,10 +50,12 @@ export type DetailLoad = PageFailure | { state: 'ready'; value: Detail; authActi
 export type Cursors = { organizationsCursor?: string; operatorsCursor?: string; membersCursor?: string };
 
 // Detail pagination must never send a directory coordinate as its own operator cursor.
-export type ManagementSearch = Cursors & { fromOrganizations?: string; fromOperators?: string };
+export type ManagementSearch = Cursors & { claimSubject?: string; fromOrganizations?: string; fromOperators?: string };
 
 export function readCursors(value: Record<string, unknown>): ManagementSearch {
   const result: ManagementSearch = {};
+  if (typeof value.claimSubject === 'string' && referenceId.test(value.claimSubject))
+    result.claimSubject = value.claimSubject;
   for (const key of [
     'organizationsCursor',
     'operatorsCursor',

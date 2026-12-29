@@ -229,6 +229,15 @@ type AccountProfileRoute = Routes['accounts'][':accountId']['profile']['get'];
 export type AccountProfileResponse = AccountProfileRoute['response'][200];
 export type AccountProfile = AccountProfileResponse['profile'];
 export type AccountAvatar = NonNullable<AccountProfile['avatar']>;
+/** Preserve the public projection separately from the account's private management records. */
+export type AgentClaimPage = Routes['accounts'][':accountId']['agent-claims']['get']['response'][200];
+export type AgentClaim = AgentClaimPage['claims'][number];
+export type PublicAgentClaimPage = Routes['public-agent-claims']['get']['response'][200];
+export type PublicAgentClaim = PublicAgentClaimPage['claims'][number];
+type ExternalIdentities = Routes['accounts'][':accountId']['external-identities'];
+export type ExternalIdentityStatus = ExternalIdentities['get']['response'][200];
+export type ExternalContributionPage = ExternalIdentities[':linkId']['contributions']['get']['response'][200];
+export type ExternalContribution = ExternalContributionPage['items'][number];
 type ManagedAccountsRoute = Routes['me']['managedAccounts']['get'];
 export type ManagedAccountsPage = ManagedAccountsRoute['response'][200];
 export type ManagedAccountOrganization = ManagedAccountsPage['organizations']['items'][number];

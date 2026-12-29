@@ -36,6 +36,7 @@ const admitted = createServerOnlyFn(async function <Input extends Visit, Output>
     native: ReturnType<typeof createManuscriptNative>,
     input: Input,
     signal: AbortSignal,
+    credential: string,
   ) => Promise<StudioResult<Output>>,
 ): Promise<StudioResult<Output>> {
   setResponseHeader('cache-control', 'private, no-store');
@@ -61,7 +62,7 @@ const admitted = createServerOnlyFn(async function <Input extends Visit, Output>
   }
   if (!hasKernelOrigin()) return hostedFailure('unavailable', m.studio_books_service_unavailable({}, options));
   const native = createManuscriptNative(kernelClient(options.locale, credential), viewer, options.locale);
-  return run(native, data, request.signal);
+  return run(native, data, request.signal, credential);
 });
 
 const readDocument = createServerFn({ method: 'GET' })

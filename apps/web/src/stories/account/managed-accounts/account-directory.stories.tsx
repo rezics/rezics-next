@@ -147,7 +147,7 @@ export const Empty: Story = {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
     await expect(main.getByRole('link', { name: m.settings_heading() })).toBeVisible();
-    await expect(main.getByRole('link', { name: m.av_my_verification() })).toBeVisible();
+    await expect(main.getByRole('link', { name: m.agentclaim_title() })).toBeVisible();
     await expect(main.getByText(m.managed_no_organizations())).toBeVisible();
     await expect(main.getByText(m.managed_no_responsibilities())).toBeVisible();
     await expect(main.queryByRole('link', { name: m.managed_create_organization() })).toBeNull();

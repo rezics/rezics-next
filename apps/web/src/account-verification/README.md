@@ -1,4 +1,41 @@
-# Account verification review
+# Account identities and verification
+
+Open **Accounts → Pen names and verification** to manage your account. For an organization,
+open its details and choose **Verification status**. A Person or Organization record offers
+**Claim or represent this entry** in its resource menu. The directory carries its exact Subject
+ID across account choice and pagination. Sign-in precedes the private visit. The shared
+[application form](../settings/verification.md) resolves the exact selection against current
+Search admission and the active definition release. The visitor can change it before submitting.
+
+A self-claim requests the public identity of this account. A pen name or representative link
+keeps its own catalogue record. The applicant starts these links privately and can publish one
+later. Choose **Add a pen name** only when creating a new Person. A byline can name that Person
+while the link to the account stays private. Work roles stay with their credits. Representation
+confers neither authorship nor catalogue editing rights.
+
+## Manage links
+
+The latest application can be unrelated to the current public identity. Compare publication
+only for self-claims. Keep the self-release command on that identity even after a later pen
+name is approved. Each independent link offers only its returned operations. Confirm the
+exact name and Subject ID before publishing, hiding, removing or revoking a link. Publishing
+changes both public destinations. A visibility command carries the observed old value. A lost
+response retains the exact command and key for deliberate retry during the mounted visit.
+
+The [private client](claims.ts) reads a single 20-row window and an opaque continuation.
+A namesake on row 25 must remain reachable and distinguishable from row one. A new name
+returns to the first window. A change to an existing row rereads its current coordinate.
+The Studio byline picker uses the separate byline window. Continue through an empty page
+with a cursor. Staff use the governance inventory after reviewer admission. It is never a
+fallback for personal reads. A revocation requires a reason and targets one account and
+claim ID.
+
+The public profile and catalogue entry use the [public list](public-claims.tsx) with no
+viewer credentials. Read up to 20 public relations at a time and resolve catalogue-side
+handles in one bounded account batch. Omit missing handles. A declared name and a reviewed
+link are visibly distinct. Public requests carry no private claim ID, statement or links.
+
+## Review applications
 
 The [Accounts directory](../../../../docs/capabilities/accounts/management.md#accounts-directory) and verification status link to review
 only after the same reviewer check. Discovery of `account.revoke_verification` allows one native pending-list
@@ -20,7 +57,7 @@ reconciliation replays that input before another decision is allowed. Feedback r
 list refresh and after the application leaves the pending page. Late responses cannot update another viewer or
 account scope. A restored draft grants no authority: current native authorization and completion remain decisive.
 
-The transport and command contracts are unchanged. Approval acceptance is distinct from public verification.
+Approval acceptance is distinct from public verification. Withdrawal names the original request ID.
 
 Reviewer requests use the existing Web account ten-second deadline for headers and body decoding, composed with
 caller cancellation. Queue account and subject labels resolve independently in parallel; failed labels remain
@@ -65,7 +102,7 @@ and current handle before offering the public profile. A failed check calls for 
 with no verified link can be checked later, but approval alone supplies neither a deadline nor a
 guarantee that a link will appear. The profile independently checks permission to return to status.
 
-Compare the current public subject with the latest application by ID. Show the kind when known
+Compare the current public subject with the latest self-claim by ID. Show the kind when known
 and expose the differing IDs when the entries would otherwise be indistinguishable. Release and
 revocation concern the current public identity. Repeat that identity by those actions and reset
 unsubmitted confirmation when the observed subject or request changes.

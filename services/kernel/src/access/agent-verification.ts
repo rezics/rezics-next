@@ -9,6 +9,15 @@ import {
   publishedAccountIdentityUndo,
   accountIdentityUnavailable,
 } from './agent-verification-identity.ts';
+import {
+  AgentVerificationConflictError,
+  approveAgentRelationship,
+  claimChanged,
+  declareAgentHistory,
+  type ClaimRelationship,
+  type ClaimVisibility,
+} from './agent-claim-store.ts';
+export { AgentVerificationConflictError } from './agent-claim-store.ts';
 import { agentIdentityMaintenance } from './adapters/bind.ts';
 import { createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
@@ -57,6 +66,8 @@ export type AccountVerificationLink = { label: string; url: string };
 export type AgentVerificationRequestInput = {
   accountId: string;
   subject: string;
+  relationship?: 'self' | ClaimRelationship;
+  visibility?: ClaimVisibility;
   statement: string;
   links: readonly AccountVerificationLink[];
   key: string;
@@ -68,6 +79,8 @@ export type AgentVerificationRequest = {
   accountKind: 'actor' | 'organization';
   requestedBy: string | null;
   catalogueSubjectId: string;
+  relationship: 'self' | ClaimRelationship;
+  visibility: ClaimVisibility;
   statement: string;
   links: AccountVerificationLink[];
   state: AgentVerificationState;
@@ -87,10 +100,10 @@ export type AgentVerificationStatus = {
 
 const REQUEST_OPERATION = 'account.request_verification';
 const WITHDRAW_OPERATION = 'account.withdraw_verification';
-const TERMINAL_REQUEST_STATES = new Set<AgentVerificationState>(['withdrawn', 'failed', 'rejected']);
+const TERMINAL_REQUEST_STATES = new Set<AgentVerificationState>(['approved', 'withdrawn', 'failed', 'rejected']);
 const ACCOUNT_AUTHORITY_ACTIONS = new Set(['account:read', 'account:update', 'account:manage']);
 
-type VerificationAccount = {
+export type VerificationAccount = {
   route: number;
   accountId: string;
   kind: 'actor' | 'organization';
@@ -111,6 +124,8 @@ type VerificationRow = {
   accountKind: 'actor' | 'organization';
   requestedBy: string | null;
   catalogueSubjectId: string;
+  relationship: 'self' | ClaimRelationship;
+  visibility: ClaimVisibility;
   statement: string;
   links: unknown;
   state: AgentVerificationState;
@@ -123,7 +138,7 @@ type VerificationRow = {
   updatedAt: string;
 };
 
-type VerificationContext = AccessContext & { actor: Actor };
+export type VerificationContext = AccessContext & { actor: Actor };
 const FIRST_CREATED_AT = '0001-01-01 00:00:00+00';
 const FIRST_REQUEST_ID = '00000000-0000-0000-0000-000000000000';
 
@@ -131,13 +146,6 @@ export class AgentVerificationDeniedError extends Error {
   constructor() {
     super('Account agent verification is not authorized');
     this.name = 'AgentVerificationDeniedError';
-  }
-}
-
-export class AgentVerificationConflictError extends Error {
-  constructor() {
-    super('The verification request is no longer pending');
-    this.name = 'AgentVerificationConflictError';
   }
 }
 
@@ -170,6 +178,8 @@ function asRequest(row: VerificationRow): AgentVerificationRequest {
     accountKind: row.accountKind,
     requestedBy: row.requestedBy,
     catalogueSubjectId: row.catalogueSubjectId,
+    relationship: row.relationship,
+    visibility: row.visibility,
     statement: row.statement,
     links: row.links as AccountVerificationLink[],
     state: row.state,
@@ -216,6 +226,11 @@ function validRequestInput(input: AgentVerificationRequestInput): boolean {
     routeOf(input.accountId) !== null &&
     routeOf(input.subject) !== null &&
     input.subject !== input.accountId &&
+    (input.relationship === undefined || ['self', 'pen_name', 'representative'].includes(input.relationship)) &&
+    (input.visibility === undefined ||
+      input.visibility === 'public' ||
+      (input.visibility === 'private' &&
+        (input.relationship === 'pen_name' || input.relationship === 'representative'))) &&
     typeof input.statement === 'string' &&
     Array.from(input.statement).length >= 1 &&
     Array.from(input.statement).length <= 2000 &&
@@ -237,17 +252,18 @@ function currentActorAccount(account: VerificationAccount | null, actor: Extract
   );
 }
 
-function humanAccount(account: VerificationAccount | null, actor: Extract<Actor, { kind: 'account' }>): boolean {
+export function humanAccount(account: VerificationAccount | null, actor: Extract<Actor, { kind: 'account' }>): boolean {
   return currentActorAccount(account, actor) && account?.operatorAccountId === null;
 }
 
-function freshAccountAuthorization(
+export function freshAccountAuthorization(
   access: Access,
   actor: Actor,
   accountId: string,
   action: string,
   context: VerificationContext,
-  reversing = false,
+  purpose: 'self' | 'release' | 'secondary' = 'self',
+  home = 0,
 ) {
   const route = routeOf(accountId);
   if (actor.kind !== 'account' || route === null || context.pool === undefined)
@@ -270,13 +286,13 @@ function freshAccountAuthorization(
                 route: actingRoute,
                 account_id: actor.accountId,
               })) as VerificationAccount | null);
-        if (!(reversing ? currentActorAccount(acting, actor) : humanAccount(acting, actor))) return false;
+        if (!(purpose === 'release' ? currentActorAccount(acting, actor) : humanAccount(acting, actor))) return false;
         return (
           target?.state === 'active' &&
           !target.fenced &&
           ((actor.accountId === accountId && target.kind === 'actor') ||
             (actor.accountId !== accountId && target.kind === 'organization')) &&
-          (reversing ||
+          (purpose !== 'self' ||
             (!target.agentVerified &&
               target.agentSubjectId === null &&
               target.pendingAgentSubjectId === null &&
@@ -284,11 +300,11 @@ function freshAccountAuthorization(
         );
       },
     },
-    context: { ...context, partition: reversing ? partitionOf(route) : 0 },
+    context: { ...context, partition: purpose === 'release' ? partitionOf(route) : home },
   });
 }
 
-function globalCommandAuthorization(access: Access, actor: Actor, context: VerificationContext, partition = 0) {
+export function globalCommandAuthorization(access: Access, actor: Actor, context: VerificationContext, partition = 0) {
   if (actor.kind !== 'account' || context.pool === undefined) throw new AgentVerificationDeniedError();
   return resourceAuthorization({
     access,
@@ -308,7 +324,7 @@ function globalCommandAuthorization(access: Access, actor: Actor, context: Verif
   });
 }
 
-async function authorizeRead(
+export async function authorizeRead(
   pool: Pool,
   access: Access,
   actor: Actor,
@@ -381,14 +397,8 @@ function requestCommandEligible(
   account: VerificationAccount | null,
   request: AgentVerificationRequest | null,
 ): boolean {
-  if (
-    !account ||
-    account.agentVerified ||
-    account.agentSubjectId ||
-    account.pendingAgentSubjectId ||
-    account.pendingAgentReceiptId
-  )
-    return false;
+  // A canonical page does not consume the account's ability to claim a different byline.
+  if (!account) return false;
   return request === null || TERMINAL_REQUEST_STATES.has(request.state);
 }
 
@@ -583,17 +593,23 @@ export function createAgentVerificationCommands(config: { pool: Pool; access: Ac
         routeOf(input.subject) === null
       )
         throw new ProblemError('invalid_request');
+      const relationship = input.relationship ?? 'self';
+      const visibility = input.visibility ?? (relationship === 'self' ? 'public' : 'private');
+      if (relationship === 'pen_name' && actor.accountId !== input.accountId) throw new ProblemError('invalid_request');
       const authorization = freshAccountAuthorization(
         config.access,
         actor,
         input.accountId,
         actor.accountId === input.accountId ? 'account:update' : 'account:manage',
         context,
+        relationship === 'self' ? 'self' : 'secondary',
       );
       const requestId = newId(0);
       const digest = requestDigest('account.request_agent_verification', actor, {
         accountId: input.accountId,
         subject: input.subject,
+        relationship,
+        visibility,
         statement: input.statement,
         links: input.links,
       });
@@ -617,6 +633,7 @@ export function createAgentVerificationCommands(config: { pool: Pool; access: Ac
               await pendingAccountRead.run(tx as PoolClient, { account_id: input.accountId }),
             )[0];
             if (existing) throw new AgentVerificationConflictError();
+            await declareAgentHistory(tx, 'access.agent-verification.request', input.accountId);
             const [saved] = rows<VerificationRow>(
               await insertRequest.run(tx as PoolClient, {
                 request_id: requestId,
@@ -624,6 +641,8 @@ export function createAgentVerificationCommands(config: { pool: Pool; access: Ac
                 account_kind: actor.accountId === input.accountId ? 'actor' : 'organization',
                 requested_by: actor.accountId,
                 catalogue_subject_id: input.subject,
+                relationship,
+                visibility,
                 statement: input.statement,
                 links: [...input.links],
                 transaction_id: transactionId,
@@ -660,7 +679,7 @@ export function createAgentVerificationCommands(config: { pool: Pool; access: Ac
 
     async withdraw(
       context: VerificationContext,
-      input: { accountId: string; key: string },
+      input: { accountId: string; requestId: string; key: string },
     ): Promise<CommandOutcome<AgentVerificationRequest>> {
       input = { ...input };
       const { actor } = context;
@@ -668,13 +687,21 @@ export function createAgentVerificationCommands(config: { pool: Pool; access: Ac
         actor.kind !== 'account' ||
         context.pool !== config.pool ||
         routeOf(input.accountId) === null ||
+        routeOf(input.requestId) !== 0 ||
         typeof input.key !== 'string' ||
         input.key.length < 1 ||
         input.key.length > 255
       )
         throw new ProblemError('invalid_request');
       const action = actor.accountId === input.accountId ? 'account:update' : 'account:manage';
-      const authorization = freshAccountAuthorization(config.access, actor, input.accountId, action, context);
+      const authorization = freshAccountAuthorization(
+        config.access,
+        actor,
+        input.accountId,
+        action,
+        context,
+        'secondary',
+      );
       return runCommand(
         config.pool,
         {
@@ -686,13 +713,18 @@ export function createAgentVerificationCommands(config: { pool: Pool; access: Ac
           receipt: {
             kind: 'access.agent-verification.withdraw',
             key: input.key,
-            digest: requestDigest('account.withdraw_agent_verification', actor, { accountId: input.accountId }),
+            digest: requestDigest('account.withdraw_agent_verification', actor, {
+              accountId: input.accountId,
+              requestId: input.requestId,
+            }),
           },
         },
         async (tx, { transactionId }) => {
+          await declareAgentHistory(tx, 'access.agent-verification.withdraw', input.accountId);
           const [saved] = rows<VerificationRow>(
             await withdrawRequest.run(tx as PoolClient, {
               account_id: input.accountId,
+              request_id: input.requestId,
               transaction_id: transactionId,
             }),
           );
@@ -769,6 +801,18 @@ async function decide(
       },
     },
     async (tx, { transactionId }) => {
+      const pending = rows<VerificationRow>(await requestRead.run(tx, { request_id: input.requestId }))[0];
+      if (pending?.state !== 'pending') throw new AgentVerificationConflictError();
+      if (isApproval && (pending.requestedBy === actor.accountId || pending.accountId === actor.accountId))
+        throw new AgentVerificationDeniedError();
+      await declareAgentHistory(
+        tx,
+        isApproval ? 'access.agent-verification.approve' : 'access.agent-verification.reject',
+        pending.accountId,
+        1,
+        pending.requestedBy,
+      );
+      if (isApproval) await approveAgentRelationship(tx, pending, transactionId);
       const [saved] = rows<VerificationRow>(
         await decideRequest.run(tx as PoolClient, {
           request_id: input.requestId,
@@ -781,6 +825,8 @@ async function decide(
       );
       if (!saved) throw new AgentVerificationConflictError();
       const value = asRequest(saved);
+      if (isApproval && value.relationship !== 'self')
+        return { value, events: [claimChanged(value.accountId, value.id)] };
       return {
         value,
         events: [
@@ -820,7 +866,7 @@ export async function readAgentVerificationWorkflowRequest(
   const row = rows<VerificationRow>(await requestRead.run(pool, { request_id: requestId }))[0];
   // Attribution is erased only after the decision consumer is terminal. A
   // delayed workflow read must not recreate its old principal or authority.
-  return row && row.requestedBy !== null
+  return row && row.relationship === 'self' && row.requestedBy !== null
     ? {
         id: row.id,
         accountId: row.accountId,
@@ -1212,7 +1258,7 @@ async function reverse(
           input.accountId,
           actor.accountId === input.accountId ? 'account:update' : 'account:manage',
           context,
-          true,
+          'release',
         );
   const before = (
     await runCommand(

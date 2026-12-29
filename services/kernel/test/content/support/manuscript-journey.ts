@@ -1,3 +1,4 @@
+import type { ManuscriptByline } from '../../../src/content/manuscript-model.ts';
 import { expect } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
@@ -104,7 +105,9 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
     for (const value of [catalogueId, documentId, target.revisionId]) expect(routeOf(value)).toBe(route);
   }
 
-  async function createBook(input = manuscript('A ferry leaves the harbour.', 'Across the inlet')) {
+  async function createBook(
+    input: Input & { byline?: ManuscriptByline } = manuscript('A ferry leaves the harbour.', 'Across the inlet'),
+  ) {
     const opening = await post<HostedDocumentTarget>('/v1/manuscripts', input, { status: 201 });
     const { catalogueId } = opening;
     checkReceipt(opening, input, catalogueId, catalogueId);
@@ -131,6 +134,7 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
         ...draft,
         ...target,
         authorId,
+        ...(target.documentId === catalogueId ? { byline: input.byline ?? null, accountLabel: '@author' } : {}),
         visibility,
         headRevisionId: target.revisionId,
         ...(visibility === 'published' ? { publishedRevisionId: target.revisionId, openingChanged: false } : {}),
@@ -186,8 +190,15 @@ function journey(system: NativeContentSystem, writer: ContentCredential) {
       });
       expect(result.occurrence).toHaveProperty('target', target);
       expect(result.document).toEqual({
-        ...documentEvidence(draft, authorId),
-        ...('documentId' in target ? { subjectIds: draft.subjectIds } : {}),
+        ...documentEvidence(draft, 'documentId' in target && input.byline ? input.byline.subjectId : authorId),
+        ...('documentId' in target
+          ? {
+              byline: input.byline
+                ? { subjectId: input.byline.subjectId, label: input.byline.label }
+                : { label: '@author' },
+              subjectIds: draft.subjectIds,
+            }
+          : {}),
       });
       expect(JSON.stringify(result)).not.toContain(draft.title);
     }

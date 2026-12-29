@@ -145,6 +145,11 @@ export function progressSessionFixture(options: {
     };
   }
 
+  function readView(item: ProgressSession, full: boolean, url: URL) {
+    const presentation = url.searchParams.get('presentation') === 'FULL' ? options.presentation?.(item) : undefined;
+    return { ...sessionView(item, full), presentation };
+  }
+
   function clear() {
     sessions.clear();
     calls.length = 0;
@@ -327,7 +332,7 @@ export function progressSessionFixture(options: {
         .sort((left, right) => (left.startedAt < right.startedAt ? 1 : left.startedAt > right.startedAt ? -1 : 0));
       const page = pageOf(rows, url.searchParams.get('cursor'), bounded, `sessions:${owner}`);
       if (page.stale) return json(problem(409, 'stale_cursor'), 409, true);
-      return json({ progressSessions: page.slice.map((item) => sessionView(item, full)), next: page.next });
+      return json({ progressSessions: page.slice.map((item) => readView(item, full, url)), next: page.next });
     }
     const action = /^\/v1\/progressSessions\/([^/]+):(record|complete|abandon)$/.exec(url.pathname);
     if (action && request.method === 'POST') {
@@ -369,8 +374,7 @@ export function progressSessionFixture(options: {
     if (one && request.method === 'GET') {
       const item = sessions.get(one[1]!);
       if (!item) return json(problem(404, 'not_found'), 404, true);
-      const presentation = url.searchParams.get('presentation') === 'FULL' ? options.presentation?.(item) : undefined;
-      return json({ progressSession: { ...sessionView(item, full), presentation } });
+      return json({ progressSession: readView(item, full, url) });
     }
     return json(problem(404, 'not_found'), 404, true);
   }

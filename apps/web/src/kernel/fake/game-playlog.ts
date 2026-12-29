@@ -2,7 +2,7 @@ import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
 import { game, gameRelated, gameReleases, gameId, gameSummary } from '../fixtures/game-showcase';
 import { emptyProgressJournal } from './empty-progress-journal';
-import { recordedProgressPresentation } from './library-progress-labels';
+import { progressListSession, recordedProgressPresentation } from './library-progress-labels';
 
 const states = ['planned', 'in_progress', 'paused', 'completed', 'dropped'];
 const date = (index: number) => new Date(Date.UTC(2026, 9, 28 - index)).toISOString();
@@ -193,6 +193,8 @@ function read(request: Request) {
         (!q.has('subjectId') || s.subjectId === q.get('subjectId')) &&
         (!q.has('state') || s.state === q.get('state')),
     );
+    if (pathname === '/v1/progressSessions' && q.get('presentation') === 'FULL')
+      return { status: 200, progressSessions: selected.map(progressListSession), next: null };
     const allowed = { allowed: true, reason: null };
     const closed = { allowed: false, reason: 'session_not_active' };
     return {

@@ -1,4 +1,4 @@
-import { recordedProgressPresentation } from './library-progress-labels';
+import { progressListSession, recordedProgressPresentation } from './library-progress-labels';
 import { discoveryActions } from './library-progress-story';
 import { emptyProgressJournal } from './empty-progress-journal';
 import {
@@ -1055,14 +1055,16 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/progressSessions',
     story: ({ request }) => {
-      const id = new URL(request.url).searchParams.get('subjectId') ?? undefined;
+      const query = new URL(request.url).searchParams;
+      const id = query.get('subjectId') ?? undefined;
       if (!isAnimeShowcase(id)) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      const sessions = [anime.id, animeSeasons[0]!.id].includes(id)
+        ? [animeProgressSession(id, language(request))]
+        : [];
       return {
         status: 200,
-        progressSessions: [anime.id, animeSeasons[0]!.id].includes(id)
-          ? [animeProgressSession(id, language(request))]
-          : [],
+        progressSessions: query.get('presentation') === 'FULL' ? sessions.map(progressListSession) : sessions,
         next: null,
       };
     },

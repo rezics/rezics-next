@@ -72,6 +72,17 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'community.realm.claim-withdraw': 5001,
   'community.realm.admission': 5002,
   'access.private_file.change': 6101,
+  'content.contribution.claim': 2016,
+  'access.external-identity.link': 6102,
+  'access.external-identity.unlink': 6103,
+  'access.agent-claim.create': 6104,
+  'access.agent-claim.visibility': 6105,
+  'access.agent-claim.release': 6106,
+  'access.agent-claim.revoke': 6107,
+  'access.agent-verification.request': 6108,
+  'access.agent-verification.withdraw': 6109,
+  'access.agent-verification.approve': 6110,
+  'access.agent-verification.reject': 6111,
 });
 export type CommandHistoryKind = string;
 export type CommandHistoryScopes = Readonly<{ response: HistoryScope; events: readonly HistoryScope[] }>;

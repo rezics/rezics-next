@@ -54,6 +54,8 @@ function validRequest(value: unknown, accountId: string): value is AgentVerifica
     (value.accountKind === 'actor' || value.accountKind === 'organization') &&
     (value.requestedBy === null || typeof value.requestedBy === 'string') &&
     typeof value.catalogueSubjectId === 'string' &&
+    (value.relationship === 'self' || value.relationship === 'pen_name' || value.relationship === 'representative') &&
+    (value.visibility === 'private' || value.visibility === 'public') &&
     typeof value.statement === 'string' &&
     Array.isArray(value.links) &&
     value.links.length <= 5 &&
@@ -206,7 +208,13 @@ export async function requestVerification(
     const result = await withVerificationDeadline(
       (signal) =>
         client.accounts({ accountId }).$requestVerification.post(
-          { subject: input.subject, statement: input.statement, links: input.links },
+          {
+            subject: input.subject,
+            statement: input.statement,
+            links: input.links,
+            ...(input.relationship ? { relationship: input.relationship } : {}),
+            ...(input.visibility ? { visibility: input.visibility } : {}),
+          },
           {
             headers: { authorization, 'idempotency-key': settingsCommandKeyHeader(input.idempotencyKey) } as {
               'idempotency-key': string;
@@ -232,6 +240,7 @@ export async function withdrawVerification(
   accountId: string,
   authorization: string,
   idempotencyKey: string,
+  requestId: string,
   caller?: AbortSignal,
   mediaFailure: SettingsContentFailureReader = () => undefined,
 ): Promise<VerificationCommandResult> {
@@ -239,7 +248,7 @@ export async function withdrawVerification(
     const result = await withVerificationDeadline(
       (signal) =>
         client.accounts({ accountId }).$withdrawVerification.post(
-          {},
+          { requestId },
           {
             headers: { authorization, 'idempotency-key': settingsCommandKeyHeader(idempotencyKey) } as {
               'idempotency-key': string;

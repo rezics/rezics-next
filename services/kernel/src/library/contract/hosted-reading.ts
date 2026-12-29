@@ -97,6 +97,7 @@ export type HostedReadingDocument = Readonly<{
   canonicalBytes: string;
   sha256: string;
   authorId: string;
+  byline?: Readonly<{ subjectId?: string; label: string }>;
   licence: string;
 }>;
 

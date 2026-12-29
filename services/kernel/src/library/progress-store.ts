@@ -462,8 +462,8 @@ export async function pageSessionsWithCursor(
   route: number,
   accountId: string,
   subjectId: string,
-  page: ProgressSessionPage,
-): Promise<PositionedSession[]> {
+  page: ProgressSessionPage & { presentation?: 'FULL' },
+) {
   assertLimit(page.limit);
   const rows = await sessionSubjectPagePlan({
     route,
@@ -474,7 +474,11 @@ export async function pageSessionsWithCursor(
     has_cursor: page.after !== null,
     limit: Math.min(MAX_PROGRESS_PAGE_SIZE, page.limit),
   }).run(client);
-  return rows.map((row) => ({ session: asSession(row), cursorStartedAt: sessionCursorTime(row.startedAt) }));
+  return rows.map((row) => ({
+    session: asSession(row),
+    cursorStartedAt: sessionCursorTime(row.startedAt),
+    ...(page.presentation === 'FULL' && { libraryProfilePin: row.libraryProfilePin }),
+  }));
 }
 
 export async function sessionHistory(

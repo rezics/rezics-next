@@ -3,6 +3,15 @@
 -- a second contributor. Empty titles are terminal private redactions.
 ALTER TABLE content.manuscript_revision
   ADD COLUMN title_editor_id uuid,
+  ADD COLUMN byline_claim_id uuid,
+  ADD COLUMN byline_subject_id uuid,
+  ADD COLUMN byline_label text,
+  ADD CONSTRAINT manuscript_byline_check CHECK (
+    (byline_claim_id IS NULL AND byline_subject_id IS NULL AND byline_label IS NULL)
+    OR (catalogue_id=document_id AND availability='available' AND byline_claim_id IS NOT NULL
+      AND byline_subject_id IS NOT NULL AND byline_label IS NOT NULL
+      AND char_length(byline_label) BETWEEN 1 AND 256 AND btrim(byline_label)<>'')
+  ),
   DROP CONSTRAINT manuscript_revision_title_check,
   ADD CONSTRAINT manuscript_revision_title_check CHECK (
     (char_length(title) BETWEEN 1 AND 256 AND btrim(title)<>'') OR
@@ -92,15 +101,20 @@ BEGIN
                  WHERE d.route=OLD.route AND d.catalogue_id=OLD.catalogue_id AND d.document_id=OLD.document_id
                    AND d.availability='erased') THEN
     NEW.title_editor_id := NULL;
+    NEW.byline_claim_id := NULL;
+    NEW.byline_subject_id := NULL;
+    NEW.byline_label := NULL;
     RETURN NEW;
   ELSIF TG_OP='UPDATE' AND OLD.title_editor_id IS NOT NULL AND NEW.title_editor_id IS NULL
     AND OLD.availability='available' AND NEW.availability='available'
     AND ROW(NEW.route,NEW.catalogue_id,NEW.document_id,NEW.revision_id,NEW.base_security_revision,
             NEW.body,NEW.body_sha256,NEW.licence,NEW.subject_ids,NEW.media_ids,
+            NEW.byline_claim_id,NEW.byline_subject_id,NEW.byline_label,
             NEW.recorded_transaction_id,NEW.recorded_at)
         IS NOT DISTINCT FROM
         ROW(OLD.route,OLD.catalogue_id,OLD.document_id,OLD.revision_id,OLD.base_security_revision,
             OLD.body,OLD.body_sha256,OLD.licence,OLD.subject_ids,OLD.media_ids,
+            OLD.byline_claim_id,OLD.byline_subject_id,OLD.byline_label,
             OLD.recorded_transaction_id,OLD.recorded_at)
     AND content.manuscript_title_terminal(OLD.route,OLD.title_editor_id)
     AND EXISTS (
@@ -183,8 +197,8 @@ BEGIN
           WHERE a.route=OLD.route AND a.catalogue_id=OLD.catalogue_id AND a.document_id=OLD.document_id
             AND a.revision_id=OLD.head_revision_id AND b.revision_id=NEW.head_revision_id
             AND a.availability='available' AND b.availability='available'
-            AND ROW(a.body_sha256,a.licence,a.subject_ids,a.media_ids)
-                = ROW(b.body_sha256,b.licence,b.subject_ids,b.media_ids)
+            AND ROW(a.body_sha256,a.licence,a.subject_ids,a.media_ids,a.byline_claim_id,a.byline_subject_id,a.byline_label)
+                IS NOT DISTINCT FROM ROW(b.body_sha256,b.licence,b.subject_ids,b.media_ids,b.byline_claim_id,b.byline_subject_id,b.byline_label)
             AND ((a.title=b.title AND a.title_editor_id IS NOT DISTINCT FROM b.title_editor_id
                     AND (b.title<>'' OR NEW.visibility='draft'))
               OR (NEW.visibility='draft' AND b.title='' AND b.title_editor_id IS NULL
@@ -205,8 +219,8 @@ BEGIN
        WHERE a.route=OLD.route AND a.catalogue_id=OLD.catalogue_id AND a.document_id=OLD.document_id
          AND a.revision_id IN (OLD.published_revision_id,OLD.copy_source_revision_id,OLD.head_revision_id)
          AND b.revision_id=NEW.head_revision_id
-         AND ROW(a.title,a.body_sha256,a.licence,a.subject_ids,a.media_ids)
-             = ROW(b.title,b.body_sha256,b.licence,b.subject_ids,b.media_ids)
+         AND ROW(a.title,a.body_sha256,a.licence,a.subject_ids,a.media_ids,a.byline_claim_id,a.byline_subject_id,a.byline_label)
+             IS NOT DISTINCT FROM ROW(b.title,b.body_sha256,b.licence,b.subject_ids,b.media_ids,b.byline_claim_id,b.byline_subject_id,b.byline_label)
        ORDER BY (a.revision_id IS NOT DISTINCT FROM OLD.published_revision_id) DESC,
                 (a.revision_id IS NOT DISTINCT FROM OLD.copy_source_revision_id) DESC
        LIMIT 1;
