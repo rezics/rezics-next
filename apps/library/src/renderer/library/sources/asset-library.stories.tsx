@@ -7,7 +7,6 @@ const meta = {
   title: 'Library/Creative assets',
   component: LibraryApp,
   args: { development: false },
-  tags: ['api-owner'],
 } satisfies Meta<typeof LibraryApp>;
 export default meta;
 type Story = StoryObj<typeof meta>;
