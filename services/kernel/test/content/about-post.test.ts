@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { allowedWebsiteScope } from '@rezics/auth-contract';
 import { ABOUT_POST } from '@rezics/definitions/about-post';
 import { fromPlainText, withDocumentIds } from '@rezics/document';
 import { realmAwareContentAccess } from '../../src/http/kernel.ts';
@@ -97,7 +98,7 @@ test('a game release can introduce itself with a reviewed paragraph or photos fr
     await adopt([old], null);
     const uploader = await nativeWebsiteCredentials(native.system).issue({
       accountId: actors.author.actor.accountId,
-      scopes: [...native.system.actions.keys()],
+      scopes: [...native.system.actions.keys()].filter(allowedWebsiteScope),
     });
     const { id: photo } = await reserveAvailableImage(native.system, kernel, uploader, uploader, thread.id, storage);
     const second = await native.revise(first.value.post, {

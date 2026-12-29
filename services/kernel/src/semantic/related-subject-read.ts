@@ -4,12 +4,13 @@ import { anonymousSubjectObservationSql } from './anonymous-subject-observation.
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { Item } from './contract/item-values.ts';
-import { RELATED_SUBJECT_BATCH_LIMIT as BATCH_LIMIT } from './contract/subject-values.ts';
+import { GLOBAL_SUBJECT_CONTEXT, RELATED_SUBJECT_BATCH_LIMIT as BATCH_LIMIT } from './contract/subject-values.ts';
 import { observedActiveRelease, routeZeroReleasePointer } from './definition-release-read.ts';
 import { withReadTransaction } from './read.ts';
 import { slotId } from './slots.ts';
 import readRelatedStatement from './read-related.sql';
 import readRelatedIdentities from './read-related-identities.sql';
+import readLabelChoices from './read-label-choices.sql';
 
 function listed<T>(result: T[] | T | null): T[] {
   if (result == null) return [];
@@ -90,6 +91,30 @@ function loadRelatedInEpisode(
 export function loadRelated(client: object, ids: readonly string[]): Promise<Map<string, RelatedState>> {
   assertBatch(ids, 'A related read accepts at most 256 ids');
   return queryRelated(client as Queryable, ids);
+}
+
+/** Observe the original-language slot and current labels on the authorized home.
+ * Keep the requested identity and its fences even if a redirect is present. */
+export async function loadRelatedLabelChoice(
+  client: Queryable,
+  id: string,
+): Promise<(RelatedState & { original: string | null }) | undefined> {
+  const route = routeOf(id);
+  if (route === null) return;
+  const [row] = listed(
+    await nativeSourceQuery(
+      client,
+      readLabelChoices,
+      {
+        partition_no: partitionOf(route),
+        context_id: GLOBAL_SUBJECT_CONTEXT,
+        subjects: [{ route, id, original: slotId(id, 'schema:inLanguage') }],
+      },
+      { name: 'semantic_related_label_choice_v1' },
+    ),
+  );
+  if (row?.id !== id) return;
+  return { ...row, labels: (row.labels ?? {}) as Item['labels'] };
 }
 
 /** Read current foreign identity without collecting labels for the caller's disclosure decision. */

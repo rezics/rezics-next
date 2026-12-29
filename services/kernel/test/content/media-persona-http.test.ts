@@ -244,7 +244,7 @@ test('a moderator reserves and claims media on their own container like any auth
   const website = await system.auth.issue({
     accountId: moderator.actor.accountId,
     clientId: system.auth.websiteClient.id,
-    scopes: [...system.actions.keys()],
+    scopes: system.actors.worker.actor.scopes,
   });
   expect(
     (

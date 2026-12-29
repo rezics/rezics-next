@@ -110,7 +110,7 @@ test('native curator captions preserve measurement, exact wording, bounded histo
     const replacement = await system.auth.issue({
       accountId: fixture.member.id,
       clientId: system.auth.websiteClient.id,
-      scopes: system.auth.ordinaryScopes,
+      scopes: ['realm:read'],
     });
     const replacementActor = { id: fixture.member.id, bearer: replacement.bearer };
     expect((await call('GET', continuation, replacementActor)).status).toBe(400);

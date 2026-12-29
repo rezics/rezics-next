@@ -2,6 +2,7 @@ import type { ResourceReader } from '../resource/reader.ts';
 import { REACTION_TARGET_FAMILIES, type ReactionTarget } from './reaction-resource.ts';
 import { reserveIngressBody } from '../http/body.ts';
 import type { BookReviewStarBand } from '@rezics/composition';
+import { languageRanges } from '@rezics/definitions/language';
 import { memoizedValue } from '../memoized.ts';
 import { contentValidator } from './schema-validation.ts';
 import { readAuthorErasureAdmission, type AuthorErasureAdmission } from './author-erasure-admission.ts';
@@ -387,6 +388,19 @@ function subjectThreadsResponse() {
 function subjectCommunityResponse() {
   return memoizedValue(subjectCommunityResponse, () => strictContentSchema(SubjectCommunityResponseSchema()));
 }
+
+function varySubjectLabels(headers: Record<string, unknown>) {
+  const key = Object.keys(headers).find((name) => name.toLowerCase() === 'vary') ?? 'vary';
+  const fields = String(headers[key] ?? '')
+    .split(',')
+    .map((field) => field.trim())
+    .filter(Boolean);
+  if (fields.includes('*')) return;
+  for (const name of ['Authorization', 'Accept-Language'])
+    if (!fields.some((field) => field.toLowerCase() === name.toLowerCase())) fields.push(name);
+  headers[key] = fields.join(', ');
+}
+
 function authorThreadsQuery() {
   return memoizedValue(authorThreadsQuery, () =>
     strictContentSchema(
@@ -2287,14 +2301,14 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           security: readSecurity,
         },
       },
-      async ({ params: { id }, query, actor, admission, job, session, set }) => {
+      async ({ params: { id }, query, actor, admission, job, session, set, request }) => {
         existingId(id);
         return contentOperation(() =>
           admission.run('normal', job, async () => {
             const page = await listSubjectThreads(
               dependencies,
               id,
-              { actor, deadline: job.deadline },
+              { actor, deadline: job.deadline, languages: languageRanges(request.headers.get('accept-language')) },
               {
                 place: query.place,
                 kind: query.kind,
@@ -2313,6 +2327,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
             );
             session.record(sessionComponent(page.anchor));
             for (const anchor of page.anchors) session.record(sessionComponent(anchor));
+            varySubjectLabels(set.headers);
             if (actor.kind === 'account') set.headers['cache-control'] = 'private, no-store';
             return {
               entry: page.entry,
@@ -2383,14 +2398,14 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           security: readSecurity,
         },
       },
-      async ({ params: { id }, query, actor, admission, job, session, set }) => {
+      async ({ params: { id }, query, actor, admission, job, session, set, request }) => {
         existingId(id);
         return contentOperation(() =>
           admission.run('normal', job, async () => {
             const page = await listSubjectCommunity(
               dependencies,
               id,
-              { actor, deadline: job.deadline },
+              { actor, deadline: job.deadline, languages: languageRanges(request.headers.get('accept-language')) },
               {
                 kind: query.kind ?? 'all',
                 sort: query.sort ?? 'newest',
@@ -2400,6 +2415,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
               },
             );
             for (const anchor of page.anchors) session.record(sessionComponent(anchor));
+            varySubjectLabels(set.headers);
             if (actor.kind === 'account') set.headers['cache-control'] = 'private, no-store';
             return { entries: page.entries, entry: page.entry, next: page.next };
           }),
