@@ -9,7 +9,7 @@ import { Download, Pause, Play } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { downloadLocalBlob } from '../../../shell/local-download';
-import type { PreviewReference } from '../catalogue';
+import type { PreviewReference } from '../selection';
 import { CellPosition, SheetDetails } from './sheet-details';
 import { cellRect, previewSettings, sheetComparison, type ImageSettings } from './sheet';
 import { demoSettings, readRaster, releaseRaster, type Raster } from './source';

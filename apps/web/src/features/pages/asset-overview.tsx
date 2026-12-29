@@ -10,7 +10,7 @@ import type { Reader } from '../../subject/reader';
 import { dividedSheet } from '../catalogue/divided-sheet';
 import { assetCodeLabel } from '../catalogue/asset-codes';
 import { assetGalleryPreview } from '../catalogue/subject-gallery/reading';
-import { suggestedTool } from '../asset-tools/catalogue';
+import { suggestedTool } from '../asset-tools/selection';
 import { AssetToolEntry } from '../asset-tools/entry';
 import { CatalogueFileSources } from '../catalogue/catalogue-file-sources';
 import { AssetVersionComparison } from './asset-version-comparison';
@@ -329,18 +329,47 @@ function AssetLinks({ field, reading }: { field: AssetField; reading: Reading })
   );
 }
 
-export function AssetLead({ reading, showOverview }: { reading: AssetReading; showOverview?: () => void }) {
-  const { subject, locale, fields, technical, viewer, reader, components } = reading;
-  const asset = reading.inspect === 'asset';
-  if (!reading.inspect) return null;
-  const options = { locale: locale as never };
-  const kind = fields.find((field) => field.kind)?.rows[0]?.content;
-  const formats =
-    fields.find((field) => field.property === 'schema:encodingFormat')?.rows.map((row) => row.content) ?? [];
-  const tool = asset && suggestedTool(kind, formats);
+// Only the first supported visible format matters. VFX never needs the format list.
+function* previewFormats(fields: AssetField[]) {
+  const formats = fields.find((field) => field.property === 'schema:encodingFormat');
+  if (formats) for (const row of formats.rows) yield row.content;
+}
+
+function localPreview(reading: AssetReading, kind: string | undefined) {
+  const tool = suggestedTool(kind, previewFormats(reading.fields));
+  if (!tool) return null;
+  const { subject, locale, technical, viewer } = reading;
   const settings = previewSettings(technical);
   const reference =
     tool === 'model' ? modelReference(reading) : tool === 'image' ? spriteReference(reading) : undefined;
+  return (
+    <AssetToolEntry
+      key={JSON.stringify([
+        subject.id,
+        subject.revision,
+        subject.context,
+        subject.release,
+        reading.realm,
+        viewer,
+        locale,
+        tool,
+        settings,
+        reference,
+      ])}
+      locale={locale}
+      tool={tool}
+      settings={settings}
+      reference={reference}
+    />
+  );
+}
+
+export function AssetLead({ reading, showOverview }: { reading: AssetReading; showOverview?: () => void }) {
+  const { locale, fields, reader, components } = reading;
+  const asset = reading.inspect === 'asset';
+  if (!reading.inspect) return null;
+  const options = { locale: locale as never };
+  const kind = asset ? fields.find((field) => field.kind)?.rows[0]?.content : undefined;
   const facts = fields.filter((field) => field.group === 'fact');
   const licence = fields.find(
     (field) => field.property === 'schema:license' || field.property === 'rezics:licenseName',
@@ -401,26 +430,7 @@ export function AssetLead({ reading, showOverview }: { reading: AssetReading; sh
               {...reading}
             />
           )}
-          {tool && (
-            <AssetToolEntry
-              key={JSON.stringify([
-                subject.id,
-                subject.revision,
-                subject.context,
-                subject.release,
-                reading.realm,
-                viewer,
-                locale,
-                tool,
-                settings,
-                reference,
-              ])}
-              locale={locale}
-              tool={tool}
-              settings={settings}
-              reference={reference}
-            />
-          )}
+          {asset && localPreview(reading, kind)}
         </div>
       )}
       {components.map((field) => (

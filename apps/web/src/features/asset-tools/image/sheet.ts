@@ -1,19 +1,9 @@
+import type { SpriteReference } from '../selection';
+
 export type Size = { width: number; height: number };
 export type Grid = { columns: number; rows: number };
 export type Pixel = { x: number; y: number };
 export type ImageSettings = { spriteColumns?: number; spriteRows?: number; frameRate?: number };
-
-export type SpriteReference = {
-  tool: 'image';
-  title: { text: string; lang?: string | undefined };
-  version: string | undefined;
-  width: number | undefined;
-  height: number | undefined;
-  columns: number | undefined;
-  rows: number | undefined;
-  frameCount: number | undefined;
-  fps: string | undefined;
-};
 
 export function isUsableImage({ width, height }: Size) {
   return width > 0 && height > 0 && width <= 8192 && height <= 8192 && width * height <= 16_777_216;

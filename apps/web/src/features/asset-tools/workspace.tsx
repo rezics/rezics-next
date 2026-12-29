@@ -1,4 +1,4 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ArrowDown, ArrowUp, Columns2, Eraser, FolderOpen, X } from 'lucide-react';
 import {
@@ -15,7 +15,8 @@ import {
 } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useAudioPair } from './audio/pair';
-import { acceptsFile, comparisonTools, tools, type PreviewReference, type Settings, type Tool } from './catalogue';
+import { acceptsFile, comparisonTools, toolHref, toolNames, tools, type Settings, type Tool } from './catalogue';
+import type { PreviewReference } from './selection';
 
 // Browser-only engines are independent chunks. The surrounding Subject and file controls survive an engine failure.
 const engines = {
@@ -285,6 +286,27 @@ export function FilePreview({ tool, file, locale }: { tool: Tool; file: File; lo
         </Suspense>
       </EngineBoundary>
     </div>
+  );
+}
+
+export function ToolNavigation({ tool, locale }: { tool: Tool; locale: string }) {
+  return (
+    <nav className="flex flex-wrap gap-2" aria-label={m.asset_tool_all()}>
+      {toolNames.map((key) => {
+        const { icon: Icon, label } = tools[key];
+        return (
+          <a
+            key={key}
+            className={buttonVariants({ variant: key === tool ? 'default' : 'outline' })}
+            href={toolHref(locale, key)}
+            aria-current={key === tool ? 'page' : undefined}
+          >
+            <Icon aria-hidden />
+            {label()}
+          </a>
+        );
+      })}
+    </nav>
   );
 }
 
