@@ -78,7 +78,7 @@ import { sanitizedClientIp, verifyTurnstile, type TurnstileConfiguration } from 
 import type { Pool } from 'pg';
 import type { AuthService } from './index.ts';
 import { isRefusal } from './native-proof-minimization.ts';
-import { recordRegistrationActivation, type NativeConsumerRuntime } from './erasure-consumers.ts';
+import { expireDueAutomation, recordRegistrationActivation, type NativeConsumerRuntime } from './erasure-consumers.ts';
 import { readRegistrationPage, REGISTRATION_EMAIL_MAX_LENGTH } from './registration-page.ts';
 
 type Command = { accountId: string; key: string };
@@ -747,8 +747,8 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
         [id, now()],
       );
     });
-    // startAccountErasure admits pending-registration cleanup only after the stage is terminal and the
-    // handle release is recorded. Erasing first made later registration failures report erase-auth-owner 503.
+    // The running registration records its own expiry before erasure.
+    // An interrupted automation has a separate cleanup-only due consumer.
     const finishExpiredRegistration = async (claim: Reservation, id: string, accountId: string) => {
       await expire(claim);
       await release(claim);
@@ -1794,20 +1794,35 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       let afterId = '';
       while (true) {
         const rows = (
-          await database.query<Stage & { due_expires_at: string }>(
-            'SELECT registration_id,request_key,handle,account_id,reservation_id,expires_at,completed_at,expired_at,expires_at::text AS due_expires_at FROM auth_registration_stage WHERE completed_at IS NULL AND expired_at IS NULL AND expires_at<=$1 AND (expires_at,registration_id)>($2::timestamptz,$3) ORDER BY expires_at,registration_id LIMIT 64',
+          await database.query<Stage & { due_expires_at: string; automated: boolean }>(
+            `SELECT registration_id,request_key,handle,account_id,reservation_id,expires_at,completed_at,expired_at,
+               expires_at::text AS due_expires_at,(creation_binding IS NOT NULL OR erasure_operator_id IS NOT NULL) AS automated
+             FROM auth_registration_stage
+             WHERE completed_at IS NULL AND expired_at IS NULL AND expires_at<=$1
+               AND (expires_at,registration_id)>($2::timestamptz,$3)
+             ORDER BY expires_at,registration_id LIMIT 64`,
             [now(), afterExpiry, afterId],
           )
         ).rows;
         for (const row of rows) {
           const automated = (
             await database.query<{ workflow_id: string }>(
-              "SELECT workflow_id FROM auth_workflow_request WHERE request->>'kind'='automated' AND request->>'registrationId'=$1",
+              "SELECT workflow_id FROM auth_workflow_request WHERE request->>'kind'='automated' AND request->>'registrationId'=$1 LIMIT 2",
               [row.registration_id],
             )
-          ).rows[0];
-          if (automated) {
-            await resumeRequest(automated.workflow_id);
+          ).rows;
+          if (row.automated || automated.length) {
+            active();
+            // Never route an absent or ambiguous automation through the
+            // public registration workflow. Its original witness stays due.
+            if (row.automated && automated.length === 1)
+              await expireDueAutomation(
+                database,
+                nativeConsumers,
+                row.registration_id,
+                automated[0]!.workflow_id,
+                row.due_expires_at,
+              );
             continue;
           }
           const ref = reference(row);
