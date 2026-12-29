@@ -19,6 +19,7 @@ import {
   MODULE_MAP_TRUNCATION,
   modulesForPaths,
   parseArchitectureArguments,
+  reviewPublishedImports,
   sourceImportReview,
   validateBaseline,
   validateManifest,
@@ -463,6 +464,79 @@ describe('architecture boundaries', () => {
     const missing = auditArchitecture(root, current, baseline(), buildGraph(root, current));
     expect(missing.complete).toBe(false);
     expect(missing.errors.join('\n')).toContain('public entry @fixture/foo has no target');
+  });
+
+  test('publication follows lost named re-exports through stable package entries', () => {
+    const root = fixtureRoot();
+    const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+    const commit = () => {
+      git('add', '.');
+      git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '--no-gpg-sign', '-qm', 'Fixture');
+      return git('rev-parse', 'HEAD');
+    };
+    git('init', '-q');
+    const provider = 'packages/foo/src/index.ts';
+    const pkg = 'packages/foo/package.json';
+    const entries = (redirect: string) =>
+      JSON.stringify({
+        name: '@fixture/foo',
+        exports: {
+          './transfer': './src/index.ts',
+          './redirect': redirect,
+          './conditional': { types: './src/source.ts', default: './src/index.ts' },
+        },
+      });
+    put(root, pkg, entries('./src/index.ts'));
+    put(
+      root,
+      'packages/foo/src/source.ts',
+      'export class Parse {} export const records = []; export type Row = string;',
+    );
+    put(root, provider, "export { Parse, records as csv, type Row } from './source';");
+    put(
+      root,
+      'apps/web/src/relay.ts',
+      [
+        "export { csv as rows } from '@fixture/foo/transfer';",
+        "export type { Parse, Row } from '@fixture/foo/transfer';",
+      ].join('\n'),
+    );
+    put(root, 'apps/web/src/page.ts', 'import { Parse as Reader, type AlreadyMissing } from "@fixture/foo/transfer";');
+    put(
+      root,
+      'apps/web/src/other.ts',
+      [
+        "import { Parse } from '@fixture/foo/redirect';",
+        "import { Parse as Conditional } from '@fixture/foo/conditional';",
+      ].join('\n'),
+    );
+    put(root, 'apps/web/tests/example.ts', "import { csv } from '@fixture/foo/transfer';");
+    const base = commit();
+    put(root, provider, "export type { Parse } from './source';");
+    put(root, pkg, entries('./src/source.ts'));
+    const tip = commit();
+    put(root, provider, "export type { Parse } from './source'; export const version = 2;");
+    const next = commit();
+    put(root, pkg, '{}');
+
+    // Only two unchanged production callers should consume the bounded search.
+    // Closeout omits package.json from the changed source list.
+    const review = (paths: string[], limit: number) =>
+      reviewPublishedImports(root, manifest([]), paths, base, tip, process.env, limit);
+    const result = review([provider], 2);
+    expect(result.issues).toEqual([
+      'apps/web/src/page.ts:1 — ' + provider + ' no longer exports Parse',
+      'apps/web/src/relay.ts:1 — ' + provider + ' no longer exports csv',
+      'apps/web/src/relay.ts:2 — ' + provider + ' no longer exports Row',
+    ]);
+    expect(result.exceptions).toEqual([]);
+    expect(result.incomplete).toEqual([]);
+    expect(review([provider, pkg], Infinity)).toEqual(result);
+
+    // An additive edit leaves the previous findings alone, even below the caller count.
+    const later = reviewPublishedImports(root, manifest([]), [provider], tip, next, process.env, 1);
+    expect(later.issues).toEqual([]);
+    expect(later.exceptions).toEqual([]);
   });
 
   test('prints a compact map', () => {
