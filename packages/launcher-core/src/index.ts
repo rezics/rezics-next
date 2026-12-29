@@ -7,6 +7,7 @@ import { CreativeTools } from './creative-tools.ts';
 import { portableMinecraftMods } from './portable-mods.ts';
 import {
   isDestinationId,
+  hasGameDestination,
   overlayPanelLimit,
   isEarlierMinecraftRelease,
   minecraftInPlaceUpgradeMessages,
@@ -18,6 +19,7 @@ import {
   type CatalogInstallPreview,
   type CatalogInstallReview,
   type DestinationId,
+  type GameAtlas,
   type LauncherApi,
   type LauncherReleaseActivation,
   type LauncherReleaseActivationResult,
@@ -379,6 +381,15 @@ export function createLauncher(options: LauncherOptions): Launcher {
   const savePaths = async (game: StoredInstance) => (await instances.saveRoots(game)).map(({ path }) => path);
   let confirmHandoff: (() => Promise<void>) | undefined;
   let sessionAtlasVersion: string | null = null;
+  let sessionAtlasSelection = 0;
+  function updateAtlas(atlas: GameAtlas | null) {
+    const version = atlas?.version ?? null;
+    if (version !== sessionAtlasVersion) {
+      sessionAtlasVersion = version;
+      sessionAtlasSelection++;
+    }
+    return atlasDestinations(atlas, sessionAtlasSelection);
+  }
   let latestEditedPanels: OverlayPanel[] = [];
   let activeProcess:
     | { sessionId: string; child: ChildProcess; stopped: () => void; stopping?: Promise<void> }
@@ -388,6 +399,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
   function notify(value: Session | null) {
     if (!value?.pid || value.protection) {
       sessionAtlasVersion = null;
+      sessionAtlasSelection = 0;
       if (value) value = { ...value, destinations: value.destinations.filter((link) => link.id !== 'atlas') };
     }
     session = value;
@@ -1264,8 +1276,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
       });
       const loadPanels = async () => {
         const atlas = await atlases.read(id).catch(() => null);
-        sessionAtlasVersion = atlas?.version ?? null;
-        gameDestinations = atlasDestinations(atlas);
+        gameDestinations = updateAtlas(atlas);
         // Use the latest committed edit if one completed during the startup ledger read.
         const previousPanels = latestEditedPanels;
         contributedPanels = await workbench.panels(instance);
@@ -2036,9 +2047,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
       locks.run(instanceLock(id), async () => {
         const atlas = await atlases.set(id, version, href);
         if (session?.instanceId === id && session.pid > 0 && !session.protection) {
-          sessionAtlasVersion = atlas.version;
           const other = session.destinations.filter((item) => item.id !== 'atlas');
-          notify({ ...session, destinations: [...other, ...atlasDestinations(atlas)] });
+          notify({ ...session, destinations: [...other, ...updateAtlas(atlas)] });
         }
         return atlas;
       }),
@@ -2046,13 +2056,13 @@ export function createLauncher(options: LauncherOptions): Launcher {
       locks.run(instanceLock(id), async () => options.openExternal(await atlases.resolve(id, version))),
     discoverGameAtlases: (id, subject) =>
       locks.run(instanceLock(id), async () => options.openExternal(await atlases.discover(id, subject))),
-    async openDestination(sessionId, destination) {
+    async openDestination(sessionId, destination, selection) {
       const current = session;
       if (
         !current ||
         current.sessionId !== sessionId ||
         !isDestinationId(destination) ||
-        !current.destinations.some(({ id }) => id === destination)
+        !hasGameDestination(current, destination, selection)
       ) {
         throw new Error('This game session or destination is no longer available.');
       }
@@ -2062,6 +2072,7 @@ export function createLauncher(options: LauncherOptions): Launcher {
         return locks.run(instanceLock(current.instanceId), async () => {
           const href = await atlases.resolve(current.instanceId, version);
           if (session?.sessionId !== sessionId || !session.pid) throw new Error('This game session has ended.');
+          if (sessionAtlasSelection !== selection) throw new Error('The Atlas shortcut changed.');
           await options.openExternal(href);
         });
       }

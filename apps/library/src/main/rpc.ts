@@ -289,9 +289,9 @@ export function createDesktopRpc(
     },
     stopGame: (id) => core.stopGame(text(id)),
     currentSession: () => core.currentSession(),
-    openDestination(id, destination) {
+    openDestination(id, destination, selection) {
       if (!isDestinationId(destination)) throw new Error('Select an available REZICS destination.');
-      return links.open(text(id), destination);
+      return links.open(text(id), destination, selection);
     },
     openRezicsLibrary: () => core.openRezicsLibrary(),
     openGameInfo: (id) => core.openGameInfo(text(id)),

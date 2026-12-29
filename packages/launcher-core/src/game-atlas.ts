@@ -76,8 +76,8 @@ function parseLink(input: unknown, base: string, fallback: string): GameAtlasLin
   return link.href.length <= gameAtlasLinkLimit ? link : null;
 }
 
-export function atlasDestinations(atlas: GameAtlas | null): Session['destinations'] {
-  return atlas?.link ? [{ id: 'atlas', label: 'Open Atlas · r' + atlas.link.revision }] : [];
+export function atlasDestinations(atlas: GameAtlas | null, selection: number): Session['destinations'] {
+  return atlas?.link ? [{ id: 'atlas', label: 'Open Atlas · r' + atlas.link.revision, selection }] : [];
 }
 
 export function gameAtlases(instances: Instances, web: URL, language = 'en') {

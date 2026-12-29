@@ -1,4 +1,4 @@
-import type { DestinationId, Session } from '@rezics/launcher-contract';
+import { atlasChangeNotice, gameDestinationKey, type DestinationId, type Session } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CircleAlert, RotateCcw } from 'lucide-react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
@@ -36,26 +36,30 @@ export function SessionLinks({
 }) {
   const action = useAction();
   const links = useRef<HTMLDivElement>(null);
-  const [atlasChanged, setAtlasChanged] = useState(false);
-  if (atlasChanged && (offline || !session.destinations.some(({ id }) => id === 'atlas'))) setAtlasChanged(false);
+  const [previousAtlas, setPreviousAtlas] = useState<string>();
+  const notice = previousAtlas && !offline ? atlasChangeNotice(previousAtlas, session.destinations) : undefined;
   const preserveFocus = useCallback((button: HTMLElement | null) => {
     if (!button) return;
     return () => {
       // A removed or replaced choice must never move Enter to another destination.
       if (document.hasFocus() && document.activeElement === button) {
         links.current?.focus({ preventScroll: true });
-        setAtlasChanged(button.dataset.destination === 'atlas');
+        setPreviousAtlas(button.dataset.destination === 'atlas' ? button.textContent?.trim() : undefined);
       }
     };
   }, []);
   const available = session.destinations.some(({ id }) => id === failed);
   useLayoutEffect(() => {
-    if (failed || atlasChanged) links.current?.scrollIntoView({ block: 'nearest' });
+    if (offline) setPreviousAtlas(undefined);
+    if (notice && document.hasFocus() && document.activeElement === document.body) {
+      links.current?.focus({ preventScroll: true });
+    }
+    if (failed || notice) links.current?.scrollIntoView({ block: 'nearest' });
     else if (links.current?.contains(document.activeElement))
       document.activeElement?.scrollIntoView({ block: 'nearest' });
-  }, [failed, railOpen, offline, atlasChanged]);
+  }, [failed, railOpen, offline, notice]);
 
-  if (!failed && (offline || !session.destinations.length)) return null;
+  if (!failed && !notice && (offline || !session.destinations.length)) return null;
   return (
     <div
       className="session-links"
@@ -63,7 +67,7 @@ export function SessionLinks({
       role="group"
       aria-label="Game links"
       tabIndex={-1}
-      onBlur={() => setAtlasChanged(false)}
+      onBlur={() => setPreviousAtlas(undefined)}
     >
       {failed && (
         <div id="game-link-failure" role="alert" tabIndex={-1}>
@@ -79,19 +83,19 @@ export function SessionLinks({
           </p>
         </div>
       )}
-      <p role="status" className={atlasChanged ? 'session-link-update' : 'sr-only'}>
-        {atlasChanged && 'Atlas revision changed. Tab to choose again.'}
+      <p role="status" className={notice ? 'session-link-update' : 'sr-only'}>
+        {notice}
       </p>
       {!offline &&
         session.destinations.map((target) => (
           <Button
-            key={target.id === 'atlas' ? `atlas:${target.label}` : target.id}
+            key={gameDestinationKey(target)}
             data-destination={target.id}
             ref={preserveFocus}
             variant={target.id === failed ? 'secondary' : 'ghost'}
             disabled={action.pending}
             focusableWhenDisabled
-            onClick={() => void action.run(() => api.openDestination(session.sessionId, target.id))}
+            onClick={() => void action.run(() => api.openDestination(session.sessionId, target.id, target.selection))}
           >
             {target.id === failed && <RotateCcw aria-hidden="true" />}
             {target.label}
