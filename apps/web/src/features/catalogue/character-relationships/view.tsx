@@ -18,7 +18,7 @@ import { catalogueEntries } from '../catalogue-entry';
 import type { RelationTransport, RelationDraft, RelationSlot } from '../../../subject/relation-candidates';
 import { RelationEditor } from '../relation-editor';
 import { useConsentFocus } from '../statement-consent-focus';
-import { associationNames, CharacterRelationshipsGroups } from '../../pages/character-relationships';
+import { associationNames, CharacterRelationshipsGroups } from './groups';
 import { associationCorrection } from './correction';
 import {
   advanceCharacterRelationshipsCursor,
@@ -377,7 +377,8 @@ function CharacterRelationshipsLive({
       {m.candidate_reload({}, o)}
     </Button>
   );
-  const names = read && drafts.length ? associationNames(read, locale) : undefined;
+  // Rows and open drafts share names from this reading only.
+  const names = read && (!concealed || drafts.length > 0) ? associationNames(read, locale) : undefined;
   function holderLabel(draft: OpenDraft) {
     if (!read || !names) return;
     if (read.public.subject.id === draft.id)
@@ -435,12 +436,13 @@ function CharacterRelationshipsLive({
       )}
       <div hidden={concealed} className="min-w-0 space-y-5">
         <RelationDraftNavigation drafts={drafts} prefix={streamId} locale={locale} />
-        {read && !concealed && (
+        {read && !concealed && names && (
           <>
             <CharacterRelationshipsGroups
               id={id}
               locale={locale}
               read={read}
+              names={names}
               streamId={streamId}
               selectedWork={selectedWork}
               busy={busy}
