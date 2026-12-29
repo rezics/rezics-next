@@ -80,15 +80,20 @@ jobs:
         if: inputs.dry_run != true
         working-directory: apps/handbook/dist
         run: |
-          for attempt in {1..15}; do
-            if curl -fsS --max-time 15 https://handbook.rezics.com/ | cmp -s index.html - &&
-               curl -fsS --max-time 15 https://handbook.rezics.com/products/ | cmp -s products/index.html - &&
-               curl -fsS --max-time 15 https://handbook.rezics.com/engineering/ | cmp -s engineering/index.html - &&
-               curl -fsS --max-time 15 https://handbook.rezics.com/pagefind/pagefind-entry.json | cmp -s pagefind/pagefind-entry.json - &&
-               curl -fsS --max-time 15 https://handbook.rezics.com/sitemap-index.xml | cmp -s sitemap-index.xml -; then
-              exit 0
-            fi
-            sleep 2
+          origin=https://handbook.rezics.com
+          fetched="$RUNNER_TEMP/handbook-live"
+          verify() {
+            local file
+            for file in index.html products/index.html engineering/index.html pagefind/pagefind-entry.json sitemap-index.xml; do
+              if ! curl -fsS --max-time 15 "$origin/${file%index.html}" -o "$fetched" || ! cmp "$file" "$fetched"; then
+                echo "Waiting for $file to match $GITHUB_SHA"
+                return 1
+              fi
+            done
+          }
+          for attempt in {1..30}; do
+            if verify; then exit 0; fi
+            sleep 3
           done
           echo "::error::The live handbook does not match the built files."
           exit 1
