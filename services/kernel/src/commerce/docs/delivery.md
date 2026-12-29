@@ -128,27 +128,29 @@ its original binding; partial-refund and terminal account/receipt/admission rule
 
 The selected benefit is Content's immutable `content.edition`, action `edition:read`, bound to its native
 `resource {route,id}` and `version {revisionId,sha256}`. Commerce imports the canonical
-`ContentEditionBenefit` and `ContentEditionBuyerFactReader` from Access's `content-benefit.ts`.
+`ContentEditionBenefit` and `ContentBuyerSource` from Access's [benefit contract](../../access/content-benefit.ts).
 The capture producer's `content_edition` JSONB is immutable across offer, order and entitlement; SQL NULL
 means UNKNOWN historical mapping and never supplies an edition fact. Current sale authority and final source
 availability remain Content's independent responsibility. Confirm [public discovery](discovery.md)
 and [actual paid use](acceptance.md) independently. Public and free access retain their own rules.
 
-`createContentEditionBuyerFactReader({pool,clock?})` in `content-edition-buyer-fact.ts` is the sole native current
-Commerce reader. The kernel resolver constructs it once with its existing pool/clock and supplies it to the same
-Access instance alongside the full mounted catalogue and Realm role reader. Its only input is the exact canonical
-benefit, buyer account, caller's live Core `AuthoritativeTime` and unchanged finite request deadline. It neither
-mints a replacement T nor calls Content, Access, provider services or a source checkout.
+`createContentEditionBuyerFactReader({pool})` in `content-edition-buyer-fact.ts` owns the native
+Commerce read. The kernel selects this operation alongside the stable Post reader.
+[Commerce](../native-content-purchase.ts) checks both factory identities for the
+[Access adapter](../../access/adapters/content-purchases.ts). Each reader retains the selected pool
+and uses the exact canonical benefit, buyer account, caller's live Core `AuthoritativeTime` and unchanged
+finite request deadline. Neither reader mints a replacement T, asks Content for permission, contacts
+a provider or checks out a source connection.
 
 One released read-only repeatable-read transaction checks the buyer-home partition, current active account and
 native authentication fence, then seeks the exact route/account/benefit composite index. All these reads address
 that same buyer home. `entitlement_edition_buyer_lookup` excludes revoked and UNKNOWN rows, indexes every benefit
 operand and orders by entitlement ID. A limit of two detects ambiguous active purchases without examining history
-or performing per-order reads; ambiguity is unavailable, rather than choosing one purchase arbitrarily. A verified
-empty range returns null. Missing/fenced/moved dependencies, malformed current tuples, future grants and ambiguous
+or performing per-order reads. Ambiguity is unavailable. A verified empty range delivers null. Missing/fenced/moved dependencies, malformed current tuples, future grants and ambiguous
 matches throw existing typed 503 errors. The reader validates native account/entitlement/order routes, immutable
-source/version/hash binding and actual positive safe-integer entitlement revision. It calls only Accounts'
-opaque issuer, after commit and connection release, with the original live T and fixed deadline.
+source/version/hash binding and actual positive safe-integer entitlement revision. After commit and release,
+it rechecks the live T and deadline and completes the invocation inside Access. The native operation returns
+void. Only Access issues and verifies an opaque buyer fact.
 
 Access reads each distinct applicable actor/principal once; a fact supplies only its exact buyer grant operand.
 Scopes, principal authority, denials, assignments, account eligibility and deadlines remain mandatory. Content must

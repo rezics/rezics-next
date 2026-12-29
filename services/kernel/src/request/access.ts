@@ -14,8 +14,9 @@ export {
 import type { AccessWorkAccounting, AccessWorkProducer } from '../access/work.ts';
 import type {
   AuthenticatedContentBenefit,
-  ContentEditionBuyerFactReader,
-  ContentPostBuyerFactReader,
+  ContentBuyerRead,
+  ContentEditionBenefit,
+  ContentPostBenefit,
 } from '../access/content-benefit.ts';
 import { throwAccessUnavailable } from '../access/unavailable.ts';
 import { hasOriginalAuthenticator } from '../access/authentication-work.ts';
@@ -102,19 +103,9 @@ export type AccessConfig = {
   actions: ActionCatalogue;
   resourceRoles?: ResourceRoleCatalogue;
   realmRoleReader?: AccessRealmRoleReader;
-  /** Trusted Commerce current native reader; never supplied by HTTP input. */
-  contentEditionBuyerFactReader?: ContentEditionBuyerFactReader;
-  /** Commerce owns the finite footprint and actual receipt of its callback. */
-  contentEditionBuyerFactWork?: AccessWorkProducer<
-    Parameters<ContentEditionBuyerFactReader>[0],
-    Awaited<ReturnType<ContentEditionBuyerFactReader>>
-  >;
-  /** Trusted Commerce current Post buyer lookup; never supplied by HTTP input. */
-  contentPostBuyerFactReader?: ContentPostBuyerFactReader;
-  contentPostBuyerFactWork?: AccessWorkProducer<
-    Parameters<ContentPostBuyerFactReader>[0],
-    Awaited<ReturnType<ContentPostBuyerFactReader>>
-  >;
+  /** Accounting sees the native read input and no buyer evidence. */
+  contentEditionBuyerFactWork?: AccessWorkProducer<ContentBuyerRead<ContentEditionBenefit>, void>;
+  contentPostBuyerFactWork?: AccessWorkProducer<ContentBuyerRead<ContentPostBenefit>, void>;
   /** Outside a command, permission checks bind this instant. Absent uses PostgreSQL clock_timestamp(). */
   clock?: () => Date;
 };

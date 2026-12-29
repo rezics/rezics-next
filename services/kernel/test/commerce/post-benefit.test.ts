@@ -4,7 +4,7 @@ import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { randomUUID } from 'node:crypto';
-import { matchesContentPostBuyerFact } from '../../src/access/authenticated-benefit.ts';
+import type { ContentPostBenefit, ContentPurchaseObservation } from '../../src/access/content-benefit.ts';
 import { usesPostListingBuyerPlan, withPostListingBuyerPlan } from '../../src/access/post-listing-plan.ts';
 import { createGrantCommands } from '../../src/access/grant-commands.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
@@ -238,7 +238,17 @@ test('one Post purchase covers eligible history and future revisions while fixed
   expect(await currentBuyer(Date.now())).toMatchObject([{ buyerId: buyer.actor.accountId, id: null }]);
 
   // The owner can still charge BEGIN and SET independently for the same exact buyer probe.
-  const readBuyer = createContentPostBuyerFactReader({ pool: native.database.pool });
+  const source = createContentPostBuyerFactReader({ pool: native.database.pool });
+  async function readBuyer(input: Parameters<typeof source>[0]) {
+    const observations: (ContentPurchaseObservation<ContentPostBenefit> | null)[] = [];
+    expect(
+      await source(input, (observation) => {
+        observations.push(observation);
+      }),
+    ).toBeUndefined();
+    expect(observations).toHaveLength(1);
+    return observations[0]!;
+  }
   const time = await withConnection(native.database.pool, (client) => mintReadTime(client));
   try {
     const statements: string[] = [];
@@ -387,8 +397,9 @@ test('one Post purchase covers eligible history and future revisions while fixed
     };
     await withPostListingBuyerPlan(listingTime, async () => {
       const current = await readBuyer(input);
-      expect(matchesContentPostBuyerFact(current, input)).toBe(true);
-      expect(matchesContentPostBuyerFact(current, { ...input, buyerAccountId: foreign.actor.accountId })).toBe(false);
+      expect(current).toMatchObject(input);
+      expect(current?.time).toBe(listingTime);
+      expect(await readBuyer({ ...input, buyerAccountId: foreign.actor.accountId })).toBeNull();
       fake.refundRemaining(postOrder.checkoutSessionId!, 'remaining');
       await refreshCheckout(commands, postOrder, stripe, randomUUID());
       expect(await readBuyer(input)).toBeNull();

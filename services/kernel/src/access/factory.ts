@@ -1,3 +1,4 @@
+import { foreignPurchasePool, forwardContentPurchases } from './content-purchases.ts';
 import { accessActionCatalogue } from './action-declarations.ts';
 export { INTERNAL_ACTIONS, accessActionCatalogue, assertInternalActionDeclarations } from './action-declarations.ts';
 export { supportsDefinitionPoint } from './permission-point.ts';
@@ -148,11 +149,13 @@ export function privateSubjectBearer(access: Access, actor: AccountActor, pool: 
  */
 export function createAccess(config: AccessConfig): Access {
   const actions = accessActionCatalogue(config.actions);
-  const clock = config.clock ?? (() => new Date(Date.now()));
+  const configuredClock = config.clock;
+  const clock = configuredClock ?? (() => new Date(Date.now()));
   const authentication = createAuthenticator(config.auth, clock);
   const admission = createCommandAdmission(authentication.identity, clock);
   const prepared = new WeakMap<object, Prepared>();
   const standingAccounts = new WeakMap<AccountActor, PermissionAccount>();
+  const purchases = forwardContentPurchases(config);
   const permissions = permissionAccess({
     actions,
     resourceRoles: config.resourceRoles,
@@ -196,13 +199,10 @@ export function createAccess(config: AccessConfig): Access {
       };
     },
     ...(config.realmRoleReader ? { realmRoleReader: config.realmRoleReader } : {}),
-    ...(config.contentEditionBuyerFactReader
-      ? { contentEditionBuyerFactReader: config.contentEditionBuyerFactReader }
-      : {}),
+    ...purchases?.permission,
     ...(config.contentEditionBuyerFactWork ? { contentEditionBuyerFactWork: config.contentEditionBuyerFactWork } : {}),
-    ...(config.contentPostBuyerFactReader ? { contentPostBuyerFactReader: config.contentPostBuyerFactReader } : {}),
     ...(config.contentPostBuyerFactWork ? { contentPostBuyerFactWork: config.contentPostBuyerFactWork } : {}),
-    ...(config.clock ? { clock: config.clock } : {}),
+    ...(configuredClock ? { clock: configuredClock } : {}),
   });
   async function preparePermission(
     actor: Actor,
@@ -217,9 +217,10 @@ export function createAccess(config: AccessConfig): Access {
     if (!actions.has(action)) return null;
     try {
       requireAccessDeadline(context.deadline);
+      const pool = context.pool;
       const identity = actor.kind === 'account' ? authentication.identity(actor) : undefined;
       const standing = actor.kind === 'account' && standingAccounts.has(actor);
-      if (actor.kind === 'account' && !standing && (!identity || identity.pool !== context.pool)) return null;
+      if (actor.kind === 'account' && !standing && (!identity || identity.pool !== pool)) return null;
       const requestDeadline = Math.min(context.deadline, identity?.deadline ?? Infinity);
       requireAccessDeadline(requestDeadline);
       const expires = identity?.expires ?? Infinity;
@@ -230,7 +231,7 @@ export function createAccess(config: AccessConfig): Access {
         context.work &&
         actor.kind === 'account' &&
         !standing &&
-        !(await authentication.refresh(actor, { ...context, ...(nativeTime ? { time: nativeTime } : {}) }))
+        !(await authentication.refresh(actor, { ...context, pool, ...(nativeTime ? { time: nativeTime } : {}) }))
       )
         return null;
       if (identity?.durableTime && (identity.durableTime !== attempt?.time || identity.durableAction !== action))
@@ -242,13 +243,12 @@ export function createAccess(config: AccessConfig): Access {
         !attempt && identity ? identity.observedAt + 180_000 : Infinity,
       );
       const permissionContext = {
+        ...(purchases && pool !== purchases.pool ? { [foreignPurchasePool]: true } : {}),
         ...(context.work ? { work: context.work } : {}),
         ...(context.time ? { time: context.time } : {}),
         // Bounded permission reads carry this deadline on their native transport.
         // Keep the exact pool identity when the executor lends its pretransaction session.
-        pool: hasPretransactionReadSession(context.pool)
-          ? context.pool
-          : (deadlineClient(context.pool, deadline) as typeof context.pool),
+        pool: hasPretransactionReadSession(pool) ? pool : (deadlineClient(pool, deadline) as typeof pool),
         deadline,
       };
       if (actor.kind === 'anonymous' && !attempt && !page && !nativeTime && !context.work)
@@ -260,8 +260,8 @@ export function createAccess(config: AccessConfig): Access {
         !nativeTime &&
         !context.work &&
         !standing &&
-        !hasPretransactionReadSession(context.pool) &&
-        !hasQueryAccounting(context.pool);
+        !hasPretransactionReadSession(pool) &&
+        !hasQueryAccounting(pool);
       const preparation = attempt ? commandAccessContext(permissionContext, attempt) : permissionContext;
       const evidence = await within(deadline, () => {
         if (page) return permissions.preparePage!(actor, action, page, preparation);

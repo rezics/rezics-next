@@ -1,5 +1,6 @@
 import { createContentEditionBuyerFactReader } from '../commerce/content-edition-buyer-fact.ts';
 import { createContentPostBuyerFactReader } from '../commerce/content-post-buyer-fact.ts';
+import { contentPurchaseAccess } from '../access/adapters/content-purchases.ts';
 import { createAccess } from '../access/factory.ts';
 import { createRealmMembership } from '../community/membership.ts';
 import { bindNativeRealmRoleReader } from '../community/native-realm-role-reader.ts';
@@ -33,25 +34,22 @@ export function createKernelAccessResolver(options: {
   installedAccess: () => Access | undefined;
   realmRoleReader: AccessRealmRoleReader;
 } {
-  const factory = options.access ?? createAccess;
-  const contentEditionBuyerFactReader = createContentEditionBuyerFactReader({
-    pool: options.pool,
-    clock: options.clock,
-  });
-  const contentPostBuyerFactReader = createContentPostBuyerFactReader({
-    pool: options.pool,
-    clock: options.clock,
-  });
+  const { pool, clock } = options;
+  const selected = options.access ?? createAccess;
+  const factory =
+    typeof selected === 'function'
+      ? contentPurchaseAccess(selected, pool, createContentPostBuyerFactReader, createContentEditionBuyerFactReader)
+      : selected;
   let access: Access | undefined;
   let realmMembership: ReturnType<typeof createRealmMembership> | undefined;
   function membershipReader() {
     if (!realmMembership) {
       if (!access) throw new Error('Realm membership role reader is not installed');
       realmMembership = createRealmMembership({
-        pool: options.pool,
+        pool,
         access,
         referenceKeys: options.tokens,
-        clock: options.clock,
+        clock,
         deadlineNow: options.deadlineNow,
       });
     }
@@ -69,7 +67,7 @@ export function createKernelAccessResolver(options: {
       },
     );
   if (options.realmRoleReader === undefined) {
-    bindNativeRealmRoleReader(realmRoleReader, options.pool);
+    bindNativeRealmRoleReader(realmRoleReader, pool);
     // Forward the native invocation receipts with the reader. A callable proxy
     // alone loses the owner's work declaration and makes metered authority
     // unavailable even when the current membership itself is readable.
@@ -87,9 +85,7 @@ export function createKernelAccessResolver(options: {
       ...config,
       actions,
       realmRoleReader,
-      clock: options.clock,
-      contentEditionBuyerFactReader,
-      contentPostBuyerFactReader,
+      clock,
     }));
   };
   return { resolveAccess, realmRoleReader, installedAccess: () => access };

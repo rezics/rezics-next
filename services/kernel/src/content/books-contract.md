@@ -188,11 +188,11 @@ Draft, takedown, erased/removed source or ancestry, pending account-erasure fenc
 delivery before preparation and at final disclosure. Source erasure immediately disables edition reads. The existing
 [post cleanup](erased-post-cleanup.ts) nulls those same revision bytes; the edition has no surviving copy.
 
-The canonical benefit type is re-exported from [`access/content-benefit.ts`](../access/content-benefit.ts). Kernel composition mounts
-Commerce's `createContentEditionBuyerFactReader` on `AccessConfig.contentEditionBuyerFactReader`; Commerce never
-calls Content recursively. The Access owner's opaque issuer and formula integration and Commerce's native current
-entitlement reader are installed; the reader issues a fact only after releasing its buyer-home checkout. Native owner/direct
-grants still use the ordinary formula. No Content permission evaluator is added.
+The canonical benefit type comes from [Access](../access/content-benefit.ts).
+[Kernel composition](../http/kernel-access.ts) selects Commerce's exact edition and Post readers.
+After Commerce releases its buyer-home checkout, [Access](../access/publishing-contract.md#authenticated-content-benefits)
+binds the current observation privately and evaluates the ordinary formula. Content receives the complete
+Access check. Native owner and direct grants still use the same formula.
 
 | Operation | Touches | Bound | Growth check |
 | --- | --- | --- | --- |

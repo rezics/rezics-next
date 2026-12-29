@@ -21,27 +21,26 @@ export type ContentEditionBenefit = Readonly<{
 /** Closed Commerce-to-Access target contract; adding a target requires an explicit owner arm. */
 export type AuthenticatedContentBenefit = ContentPostBenefit | ContentEditionBenefit;
 
-declare const editionBuyerFact: unique symbol;
-declare const postBuyerFact: unique symbol;
-export type ContentEditionBuyerFact = { readonly [editionBuyerFact]: true };
-export type ContentPostBuyerFact = { readonly [postBuyerFact]: true };
+/** Only the selected buyer and live request enter a native Commerce read. */
+export type ContentBuyerRead<B extends AuthenticatedContentBenefit> = Readonly<{
+  benefit: B;
+  buyerAccountId: string;
+  time: AuthoritativeTime;
+  deadline: number;
+}>;
 
-export type ContentEditionBuyerFactReader = (
-  input: Readonly<{
-    benefit: ContentEditionBenefit;
-    buyerAccountId: string;
-    time: AuthoritativeTime;
-    deadline: number;
-  }>,
-) => Promise<ContentEditionBuyerFact | null>;
-export type ContentPostBuyerFactReader = (
-  input: Readonly<{
-    benefit: ContentPostBenefit;
-    buyerAccountId: string;
-    time: AuthoritativeTime;
-    deadline: number;
-  }>,
-) => Promise<ContentPostBuyerFact | null>;
+/** Data from the current Commerce checkout. The shape alone proves nothing. */
+export type ContentPurchaseObservation<B extends AuthenticatedContentBenefit> = ContentBuyerRead<B> &
+  Readonly<{
+    entitlementId: string;
+    entitlementRevision: number;
+  }>;
+
+/** Only the selected native source receives Access's invocation-local completion. */
+export type ContentBuyerSource<B extends AuthenticatedContentBenefit> = (
+  input: ContentBuyerRead<B>,
+  complete: (purchase: ContentPurchaseObservation<B> | null) => void,
+) => Promise<void>;
 
 /** Copy only the exact native selector; this is never entitlement evidence. */
 export function copyContentEditionBenefit(benefit: ContentEditionBenefit): ContentEditionBenefit {
