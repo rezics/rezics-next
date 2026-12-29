@@ -43,7 +43,7 @@ export default defineConfig({
       head: [{ tag: 'style', content: pageTheme('attribute') }],
       customCss: ['./src/handbook.css'],
       // Display embedded document and query examples as plain text.
-      expressiveCode: { shiki: { langAlias: { painless: 'txt', markdown: 'txt' } } },
+      expressiveCode: { shiki: { langAlias: { painless: 'txt', markdown: 'txt', md: 'txt' } } },
       // Keep concise guides discoverable alongside long engineering contracts.
       pagefind: process.env.NODE_ENV === 'production' && { ranking: { pageLength: 0.65, termFrequency: 0.8 } },
       pagination: false,

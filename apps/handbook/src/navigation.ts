@@ -39,7 +39,7 @@ let navigation: ReturnType<typeof tree> | undefined;
 
 export const onRequest = defineRouteMiddleware(async ({ locals }) => {
   const route = locals.starlightRoute;
-  const current = route.entry.id;
+  const current = route.entry.id || 'index';
   const branches = await (import.meta.env.DEV ? tree() : (navigation ??= tree()));
   function items({ id, title, children }: Branch): Item[] {
     const selected = current === id;

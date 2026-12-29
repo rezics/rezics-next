@@ -5,7 +5,7 @@ import { destinations } from './documents';
 
 const { id, data } = Astro.locals.starlightRoute.entry;
 const parts = id.split('/');
-const section = parts[0] === 'index' ? 'Handbook' : parts[0]!;
+const section = !parts[0] || parts[0] === 'index' ? 'Handbook' : parts[0]!;
 const parents = [];
 while (parts.length > 1) {
   parts.pop();
