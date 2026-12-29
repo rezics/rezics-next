@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 import { BookReadActionContext } from '../../books/reader/book-read-action-context';
-import { WorkPublication } from './work-publication';
+import { WorkPublication } from './work-publication-line';
 import { ResourceDetails } from '../../resource-details';
 import { m } from '../../paraglide/messages.js';
 import { platformRegistry } from '@rezics/composition';

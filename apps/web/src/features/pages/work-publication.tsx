@@ -1,5 +1,4 @@
-import { MetaLine } from '@rezics/ui/meta-line';
-import { useContext, useMemo, type ReactElement, type ReactNode } from 'react';
+import { useContext, useMemo, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { Reader } from '../../subject/reader';
 import { formatCount } from '../count';
@@ -10,39 +9,8 @@ import { SeriesMembershipProvider } from './series-membership';
 import { pageText, type Related, type Subject } from './shared';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata';
 import { publicPublicationStatements } from './subject-metadata';
+import { WorkPublication } from './work-publication-line';
 import { wholeWorkQuantity, workQuantity } from './work-quantity';
-
-export function WorkPublication({
-  parts,
-  dateLabel,
-  published,
-  slot = 'work-publication',
-}: {
-  parts: ReactNode[] | ReactElement;
-  dateLabel: string;
-  published: ReactNode;
-  slot?: string;
-}) {
-  const line = Array.isArray(parts)
-    ? parts.length > 0 && (
-        <p>
-          <MetaLine items={parts} />
-        </p>
-      )
-    : parts;
-  if (!line && !published) return null;
-  return (
-    <div data-slot={slot} className="space-y-1 text-sm leading-relaxed wrap-anywhere text-muted-foreground">
-      {line}
-      {published && (
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <span>{dateLabel}</span>
-          {published}
-        </div>
-      )}
-    </div>
-  );
-}
 
 const publicationLabels = {
   'schema:BookSeries': m.book_overview_first_published,
