@@ -19,7 +19,7 @@ import { browserObservation } from '../../reader/lifetime/index';
 import { useSession } from '../../session/query';
 import type { OverviewValue } from './overview-context';
 import { useOverview } from './overview-section';
-import { PublicAccountState } from '../../accounts/public-profile/view';
+import { PublicAccountState } from '../../accounts/public-profile/state';
 import { AccountList, useContributionIdentity } from './account-page-application';
 import { PublicShowcase } from './account-showcase';
 import { linkClass, webUrl } from './shared';

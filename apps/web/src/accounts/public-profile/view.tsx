@@ -1,71 +1,17 @@
-import { useId, type MouseEvent, type Ref } from 'react';
+import type { MouseEvent, Ref } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { formatCount, type Count } from '../../features/count';
 import type { ViewTab } from '../../features/pages/views';
-import type { ViewTabLabels } from '../../features/pages/view-tabs';
+import type { viewNames } from '../../features/pages/view-labels';
 import { realmsWindowHref } from './realm-windows/address';
 import type { Movement } from './realm-windows/visit';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
 import { ContentItem } from '@rezics/ui/content-item';
 import { m } from '../../paraglide/messages.js';
 import { accountHref } from '../../subject/subject-href';
-import { isCanonicalPublicHandle } from './handle';
-import type { PublicReadState, PublicRealms } from './read';
-
-export function PublicAccountState({
-  state,
-  retry,
-  requestedHandle,
-  page = false,
-}: {
-  state: PublicReadState | 'invalid-cursor';
-  page?: boolean;
-  requestedHandle?: string;
-  retry?: ((event: MouseEvent<HTMLButtonElement>) => void) | undefined;
-}) {
-  const headingId = useId();
-  const showHandle = page && state === 'unavailable' && isCanonicalPublicHandle(requestedHandle);
-  const text =
-    state === 'denied'
-      ? m.public_account_denied()
-      : state === 'preparing'
-        ? m.public_account_preparing()
-        : state === 'invalid-cursor'
-          ? m.public_account_cursor_expired()
-          : m.public_account_unavailable();
-  return (
-    <Empty role={state === 'unavailable' ? 'alert' : 'status'} className="p-6 sm:p-10">
-      <EmptyHeader>
-        {page ? (
-          <EmptyTitle>
-            <h1 id={headingId} className="wrap-anywhere">
-              {m.public_account_heading()}
-              {showHandle && (
-                <>
-                  {' '}
-                  · <bdi dir="ltr">@{requestedHandle}</bdi>
-                </>
-              )}
-            </h1>
-          </EmptyTitle>
-        ) : null}
-        <EmptyDescription>{text}</EmptyDescription>
-      </EmptyHeader>
-      {state === 'unavailable' && retry && (
-        <Button
-          variant="outline"
-          className="ui-control"
-          aria-describedby={showHandle ? headingId : undefined}
-          onClick={retry}
-        >
-          {m.public_account_retry()}
-        </Button>
-      )}
-    </Empty>
-  );
-}
+import { PublicAccountState } from './state';
+import type { PublicRealms } from './read';
 
 /** These are public destinations. Realms has its own native publication flag and no public total. */
 export function PublicAccountLinks({
@@ -80,7 +26,7 @@ export function PublicAccountLinks({
   locale: string;
   realms: boolean;
   links: readonly ViewTab[];
-  labels: ViewTabLabels['names'] | undefined;
+  labels: ReturnType<typeof viewNames> | undefined;
   active: string;
 }) {
   const destinations: { view: string; label: string; count?: Count }[] = labels

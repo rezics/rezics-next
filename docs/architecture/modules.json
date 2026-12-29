@@ -3210,7 +3210,8 @@
         "apps/web/src/accounts/preview/artwork.ts",
         "apps/web/src/accounts/preview/profile-card.tsx",
         "apps/web/src/accounts/preview/read.ts",
-        "apps/web/src/accounts/public-profile/contribution-windows/author-navigation.tsx"
+        "apps/web/src/accounts/public-profile/contribution-windows/author-navigation.tsx",
+        "apps/web/src/accounts/public-profile/state.tsx"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -3252,6 +3253,7 @@
         "apps/web/src/accounts/intervention-return.tsx",
         "apps/web/src/accounts/management/directory-route.tsx",
         "apps/web/src/accounts/public-profile/collection-windows/return.ts",
+        "apps/web/src/accounts/public-profile/page.tsx",
         "apps/web/src/accounts/public-profile/reader-presentation/published-profile.tsx",
         "apps/web/src/accounts/public-profile/view-selection.ts",
         "apps/web/src/accounts/publishing/settings.tsx",
@@ -4535,7 +4537,8 @@
         "apps/web/src/favorites/reader.ts",
         "apps/web/src/favorites/saved-source.ts",
         "apps/web/src/features/feed/home-work-library/action.tsx",
-        "apps/web/src/features/feed/home-work-library/catalogue.ts"
+        "apps/web/src/features/feed/home-work-library/catalogue.ts",
+        "apps/web/src/features/achievement-live/profile-badges.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
@@ -4558,6 +4561,7 @@
         "apps/web/src/favorites/page.tsx",
         "apps/web/src/features/achievement-live/notice-proof.tsx",
         "apps/web/src/features/achievement-live/pages.tsx",
+        "apps/web/src/features/achievement-live/projections.tsx",
         "apps/web/src/features/asset-tools/workspace.tsx",
         "apps/web/src/features/check-in/current.tsx",
         "apps/web/src/features/geography/map-visit.ts",

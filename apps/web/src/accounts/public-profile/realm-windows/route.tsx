@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useLocation, useRouter } from '@tanstack/react-router';
-import { PublicAccountState, PublicRealmsPage } from '../view';
+import { PublicAccountState } from '../state';
+import { PublicRealmsPage } from '../view';
 import type { PublicRealms, PublicReadState } from '../read';
 import { realmsWindowHref } from './address';
 import { realmsVisit, type Movement } from './visit';
