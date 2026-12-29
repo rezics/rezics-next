@@ -8,12 +8,21 @@ the same novel, maintain different reading lists and make independent moderation
 
 ## Find and join a group
 
-Open the **Realms** directory, choose a community and check **About**. Read the latest
-discussions and choose **Join** where the Realm allows people to join directly.
-If your request was received and membership is still pending, choose **Check membership**.
-This checks your status without sending another request. If you can participate after joining,
-**Getting started** suggests a discussion or offers to start one. Open a thread to see whether you can reply.
-Use the Realm name above the conversation to return.
+Open **Realms** or search for a community. A private group can show its name and
+introduction while keeping its discussions private. Other groups share their introduction
+only by link. Sign in with the account you want to use.
+
+- If you see **Join**, you can join directly.
+- If the group asks for approval, send one request. You can include a short message for
+  the managers. Reopen the same page to check the decision or withdraw a pending request.
+  Unanswered requests expire after 30 days.
+- If a manager invited you, open the link with the invited account. Check the group name
+  before accepting or declining. Invitations last seven days. Forwarding the link gives
+  another account no access.
+
+After approval or acceptance, membership can take a moment to appear. Check your status
+before sending another request. **Getting started** suggests a discussion or offers to start
+one when you can participate. Open a thread to see whether you can reply.
 
 Find your memberships under **Your Realms**. Joining can also add a [follow](follows.md).
 After leaving, check **Library** under **Following** if you also want to stop updates.
@@ -29,7 +38,7 @@ link. A public group with the same name may be a different Realm.
    **Check account in Settings**. You can also open **Settings → Account**.
 2. Under **Your account**, check the handle and open **Account details** to see your
    account ID. If you see an ID instead of a handle, select it to copy the full value.
-   Share it privately only if a trusted manager asks. A manager can add you to a protected Realm.
+   Share it privately only if a trusted manager asks. A manager can add you to a private Realm.
 3. Use your browser's **Back** button and choose **Try again**, or reopen the original
    link. If the change is still pending, the same missing page can appear.
 
@@ -202,8 +211,8 @@ section sends no new publication alert. For a combination of filters use a saved
 
 ### Set up sections and tags
 
-In a public or protected Realm you manage, open **Manage Realm → Discussion classification**.
-In a protected Realm the directory stays inside the group. A shared link cannot admit a visitor.
+In a public or private Realm you manage, open **Manage Realm → Discussion classification**.
+In a private Realm the discussion directory stays inside the group. A shared link cannot admit a visitor.
 This section requires access to both the private list and field settings.
 Create a **Section** field with **Direct selection**, make it required and allow one choice.
 Add at least one unrestricted option, such as **Questions**. Mark **Announcements** for
@@ -271,10 +280,46 @@ later. This leaves the book's catalogue tags and discussion sections alone.
 
 Choose **Create Realm**. You can leave the encyclopedia closed. As owner you can manage
 settings and members immediately. Creating the Realm leaves you outside the membership
-list. You can join a public Realm from its home page. In a protected Realm, ask another
-manager to add you if you want to be a member.
+list. If you also want to join, use the group's joining options or ask another manager to add you.
 
-Choose **Add member** on the creation receipt or open **Manage Realm → Community → Members**.
+### Choose who can find and read the Realm
+
+In **Realm access**, choose the arrangement your readers need. You can also use
+**Customize access** to change where people find the group, who can read discussions
+and how new members join.
+
+| Your group | Choose | What a visitor sees |
+| --- | --- | --- |
+| Open community | Public · Open to all | Discussions and a way to join immediately |
+| Public discussions with reviewed membership | Public · Approval required | Discussions and a request form |
+| Private group that welcomes applications | Private · Approval required | A searchable introduction with a request form |
+| Private group that shares a link | Private · Apply by link | An introduction and a request form at that link |
+| Searchable private group for invitees | Private · Invitation only | An introduction without a request form |
+| Group whose existence is private | Hidden · Invitation only | No public page, even with a link |
+| Public group pausing new memberships | Public · Membership paused | Discussions without an option to join |
+
+For a listed or unlisted private group, write a **Public introduction** you are happy
+to share with anyone. Visitors can see the title and address too. The summary stays
+inside the group. Hiding a public Realm from search leaves its discussions public.
+Changing a private Realm to public may also make earlier discussions and its summary
+public. Review them first.
+
+Approval controls membership. A public Realm can still allow visitors to post.
+Choose private discussions if people must be admitted before they can read them.
+You can pause new requests and invitations without removing current members.
+Changing who can find, read or join the Realm cancels outstanding requests and
+invitations. Renaming the Realm keeps them.
+
+### Manage new members
+
+Open **Manage Realm → Community → Members → Requests and invitations**. Check the
+account and any message before approving or rejecting. Someone whose request you
+reject can apply again. You can also invite a specific account. Copy the link shown
+after creating the invitation and share it privately with that person. A hidden Realm
+requires this link even when it has a custom address. Revoke a pending invitation if
+you chose the wrong person.
+
+To admit someone directly without waiting for their response, choose **Add member** on the creation receipt or open **Manage Realm → Community → Members**.
 Enter the person's profile link on this site, handle or exact account ID. Compare the
 handle when names match. Cancel a wrong selection or confirm once for the right account.
 Choose **Check member status** to see whether the membership is current. If the read

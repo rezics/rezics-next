@@ -1,5 +1,6 @@
 import type { HomeRealmRequest } from '../features/pages/realm-lookup';
 import { getLocale } from '../paraglide/runtime.js';
+import { publicRealmDestinations } from '../community/realm-discovery/source';
 
 /** Keep the anonymous directory order and continuation, without projecting full discovery cards. */
 export async function readPublicRealmChoices(cursor: string | undefined, signal: AbortSignal) {
@@ -11,7 +12,11 @@ export async function readPublicRealmChoices(cursor: string | undefined, signal:
   signal.throwIfAborted();
   if (result.kind !== 'ready') throw new Error('Realm directory unavailable');
   return {
-    realms: result.realms.map(({ realmId, name, address }) => ({ realmId, title: name, address })),
+    realms: publicRealmDestinations(result.realms).map(({ realmId, name, address }) => ({
+      realmId,
+      title: name,
+      address,
+    })),
     next: result.next,
   };
 }

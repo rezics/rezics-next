@@ -13,10 +13,10 @@ export type CommunityDomainPorts = Readonly<{
   within: typeof import('../access/authenticate.ts').within;
   PLATFORM_RESOURCE: typeof import('../access/bootstrap-governance.ts').PLATFORM_RESOURCE;
   deriveAccess: (base: Access, overrides: Partial<Access>) => Access;
-  declareRealmClaimWithdrawalHistory: (
+  declareRealmSubjectHistory: (
     tx: CommandTransaction,
     kind: string,
-    claimant: { accountId: string; accountRoute: number },
+    subject: { accountId: string; accountRoute: number },
   ) => Promise<void>;
   accessCommandAttempt: typeof import('../access/command-admission.ts').accessCommandAttempt;
   admitGroup: typeof import('../access/gates/admission.ts').admitGroup;
@@ -105,7 +105,7 @@ export let canShareDiscussionReadSnapshot: CommunityDomainPorts['canShareDiscuss
 export let within: CommunityDomainPorts['within'];
 export let PLATFORM_RESOURCE: CommunityDomainPorts['PLATFORM_RESOURCE'];
 export let deriveAccess: CommunityDomainPorts['deriveAccess'];
-export let declareRealmClaimWithdrawalHistory: CommunityDomainPorts['declareRealmClaimWithdrawalHistory'];
+export let declareRealmSubjectHistory: CommunityDomainPorts['declareRealmSubjectHistory'];
 export let accessCommandAttempt: CommunityDomainPorts['accessCommandAttempt'];
 export let admitGroup: CommunityDomainPorts['admitGroup'];
 export let commandAccessContext: CommunityDomainPorts['commandAccessContext'];
@@ -195,7 +195,7 @@ export function bindCommunityDomainPorts(ports: CommunityDomainPorts): void {
     within,
     PLATFORM_RESOURCE,
     deriveAccess,
-    declareRealmClaimWithdrawalHistory,
+    declareRealmSubjectHistory,
     accessCommandAttempt,
     admitGroup,
     commandAccessContext,

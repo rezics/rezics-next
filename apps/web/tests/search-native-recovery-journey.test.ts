@@ -41,6 +41,8 @@ const card = {
   address: null,
   name: 'A public Realm',
   description: 'A native summary',
+  visibility: 'public' as const,
+  joinPolicy: 'open' as const,
   avatar: null,
 };
 

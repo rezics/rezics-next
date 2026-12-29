@@ -3,7 +3,8 @@ import { readViewerActions, readRealmPresentationImages } from './domain-ports.t
 import type { ViewerActionBindings, ViewerActionResources } from '../access/viewer-actions.ts';
 import type { Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { prepareRealmDiscovery, realmDiscoveryRound } from './realm-discovery-read.ts';
+import { prepareRealmPreviews } from './realm-preview.ts';
+import { realmDiscoveryRound } from './realm-discovery-read.ts';
 import type { RealmDiscoveryDependencies, RealmDiscoveryKey } from './realm-discovery.ts';
 import type { RealmEntryCard, RealmEntryPresentation } from './realm-discovery-entry-contract.ts';
 
@@ -30,7 +31,7 @@ export async function readRealmDiscoveryEntryBatch(
     const partition = partitionOf(route);
     groups.set(partition, [...(groups.get(partition) ?? []), { route, id }]);
   }
-  const decisions = await prepareRealmDiscovery(deps, deadline);
+  const decisions = await prepareRealmPreviews(deps, deadline);
   const cards = new Map<
     string,
     Awaited<ReturnType<typeof realmDiscoveryRound>>['cards'] extends Map<string, infer C> ? C : never
@@ -41,7 +42,9 @@ export async function readRealmDiscoveryEntryBatch(
   }
   const actionResults = new Map<string, Awaited<ReturnType<typeof readViewerActions>>['resources'][number]>();
   if (runtime) {
-    const refs = [...cards.keys()].map((id) => ({ type: 'community.realm', id }));
+    const refs = [...cards].flatMap(([id, card]) =>
+      card.visibility === 'public' ? [{ type: 'community.realm', id }] : [],
+    );
     for (let offset = 0; offset < refs.length; offset += 100) {
       try {
         const batch = await readViewerActions(
@@ -92,16 +95,22 @@ export async function readRealmDiscoveryEntryBatch(
     const type = 'community.realm';
     const actions = actionResults.get(`${type}/${id}`);
     const admitted = actions && 'viewerActions' in actions;
-    const destination = admitted
-      ? { kind: 'realm' as const, realmId: id, address: realm.address }
-      : { kind: 'unavailable' as const };
+    const destination =
+      card.visibility === 'protected' || admitted
+        ? { kind: 'realm' as const, realmId: id, address: realm.address }
+        : { kind: 'unavailable' as const };
     result.set(id, {
       id,
       address: realm.address,
       title: realm.title,
       description: realm.description,
       binding: JSON.stringify([card.binding, mediaBinding]),
-      presentation: { identity: { kind: 'realm', id, name: realm.name }, avatar },
+      presentation: {
+        identity: { kind: 'realm', id, name: realm.name },
+        visibility: card.visibility,
+        joinPolicy: card.joinPolicy,
+        avatar,
+      },
       destination,
       actions: admitted
         ? { status: 'available', resourceType: type, resourceId: id, viewerActions: actions.viewerActions }

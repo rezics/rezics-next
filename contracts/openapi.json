@@ -329123,8 +329123,117 @@
         ]
       }
     },
+    "/v1/realmAddresses/{address}/preview": {
+      "get": {
+        "operationId": "realm_address.preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "address",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "address": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "discoverability": {
+                      "enum": [
+                        "listed",
+                        "unlisted"
+                      ],
+                      "type": "string"
+                    },
+                    "joinPolicy": {
+                      "enum": [
+                        "open",
+                        "approval_required",
+                        "invite_only",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "publicDescription": {
+                      "maxLength": 1024,
+                      "type": "string"
+                    },
+                    "realmId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "public",
+                        "protected"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "realmId",
+                    "address",
+                    "title",
+                    "publicDescription",
+                    "visibility",
+                    "discoverability",
+                    "joinPolicy"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Read just the public introduction of a listed or unlisted Realm by address",
+        "x-action": "realm:read",
+        "x-exposure": "public",
+        "x-private-response": true
+      }
+    },
     "/v1/realms": {
       "post": {
+        "description": "Public defaults to listed and open. Protected defaults to hidden and invite_only. Listed or unlisted private introductions use the title, address and publicDescription only. Open joining requires public reading. Hidden requires protected reading and either invite_only or closed.",
         "operationId": "realm.create",
         "parameters": [
           {
@@ -329144,6 +329253,27 @@
                 "properties": {
                   "contextId": {
                     "format": "uuid",
+                    "type": "string"
+                  },
+                  "discoverability": {
+                    "enum": [
+                      "listed",
+                      "unlisted",
+                      "hidden"
+                    ],
+                    "type": "string"
+                  },
+                  "joinPolicy": {
+                    "enum": [
+                      "open",
+                      "approval_required",
+                      "invite_only",
+                      "closed"
+                    ],
+                    "type": "string"
+                  },
+                  "publicDescription": {
+                    "maxLength": 1024,
                     "type": "string"
                   },
                   "summary": {
@@ -329281,11 +329411,28 @@
                           "format": "uuid",
                           "type": "string"
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "headRevisionId": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "orphanedAt": {
@@ -329358,6 +329505,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -329449,6 +329600,9 @@
                         "address",
                         "state",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "contextId",
                         "ownershipState",
                         "orphanedAt",
@@ -329530,6 +329684,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Create a Realm with separate discovery, reading and admission settings",
         "x-action": "realm:create",
         "x-exposure": "public",
         "x-rate-limit": {
@@ -329544,7 +329699,7 @@
     },
     "/v1/realms/discovery": {
       "get": {
-        "description": "All lists discoverable Realms by native identity. Popular ranks public discussion volume in the previous 30 complete UTC days, and Trending ranks the previous complete UTC day. Examines at most min(limit,20) candidates; sparse and empty pages can have next. Deduplicate Realm IDs across pages.",
+        "description": "All includes listed private communities with only their public introductions. Popular ranks listed public discussion volume in the previous 30 complete UTC days, and Trending ranks the previous complete UTC day. Examines at most min(limit,20) candidates; sparse and empty pages can have next. Deduplicate Realm IDs across pages.",
         "operationId": "realms.discovery",
         "parameters": [
           {
@@ -329783,6 +329938,15 @@
                             "maxLength": 160,
                             "type": "string"
                           },
+                          "joinPolicy": {
+                            "enum": [
+                              "open",
+                              "approval_required",
+                              "invite_only",
+                              "closed"
+                            ],
+                            "type": "string"
+                          },
                           "name": {
                             "maxLength": 1024,
                             "minLength": 1,
@@ -329791,6 +329955,13 @@
                           "realmId": {
                             "format": "uuid",
                             "type": "string"
+                          },
+                          "visibility": {
+                            "enum": [
+                              "public",
+                              "protected"
+                            ],
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -329798,6 +329969,8 @@
                           "address",
                           "name",
                           "description",
+                          "visibility",
+                          "joinPolicy",
                           "avatar"
                         ],
                         "type": "object"
@@ -329910,11 +330083,28 @@
                           "format": "uuid",
                           "type": "string"
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "headRevisionId": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "orphanedAt": {
@@ -329987,6 +330177,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -330078,6 +330272,9 @@
                         "address",
                         "state",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "contextId",
                         "ownershipState",
                         "orphanedAt",
@@ -330142,6 +330339,7 @@
         ]
       },
       "patch": {
+        "description": "Switching to public can expose previously private discussions. Send both discoverability and joinPolicy when changing visibility to override its creation defaults. Other edits retain omitted settings. A policy change expires pending applications and invitations. Membership, grants and follows are independent.",
         "operationId": "realm.update",
         "parameters": [
           {
@@ -330187,6 +330385,23 @@
                   },
                   "contextId": {
                     "format": "uuid",
+                    "type": "string"
+                  },
+                  "discoverability": {
+                    "enum": [
+                      "listed",
+                      "unlisted",
+                      "hidden"
+                    ],
+                    "type": "string"
+                  },
+                  "joinPolicy": {
+                    "enum": [
+                      "open",
+                      "approval_required",
+                      "invite_only",
+                      "closed"
+                    ],
                     "type": "string"
                   },
                   "presentation": {
@@ -330238,6 +330453,10 @@
                       "rules"
                     ],
                     "type": "object"
+                  },
+                  "publicDescription": {
+                    "maxLength": 1024,
+                    "type": "string"
                   },
                   "readingSchedule": {
                     "items": {
@@ -330434,11 +330653,28 @@
                           "format": "uuid",
                           "type": "string"
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "headRevisionId": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "orphanedAt": {
@@ -330511,6 +330747,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -330602,6 +330842,9 @@
                         "address",
                         "state",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "contextId",
                         "ownershipState",
                         "orphanedAt",
@@ -330849,6 +331092,7 @@
             "bearerAuth": []
           }
         ],
+        "summary": "Change the current Realm revision and access policy",
         "x-action": "realm:manage",
         "x-exposure": "public",
         "x-rate-limit": {
@@ -330962,11 +331206,28 @@
                           "format": "uuid",
                           "type": "string"
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "headRevisionId": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "orphanedAt": {
@@ -331039,6 +331300,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -331130,6 +331395,9 @@
                         "address",
                         "state",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "contextId",
                         "ownershipState",
                         "orphanedAt",
@@ -331211,6 +331479,680 @@
         ],
         "x-action": "realm:manage",
         "x-exposure": "public",
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        },
+        "x-resource-types": [
+          "community.realm"
+        ]
+      }
+    },
+    "/v1/realms/{realmId}/admissions": {
+      "get": {
+        "description": "Managers with current read access can inspect up to 20 entries per page. Follow next even on a short or empty page. Restart from the first page after an access policy change.",
+        "operationId": "realm.admissions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "accountId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "createdAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "expiresAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          },
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "identity": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "displayName": {
+                                "maxLength": 4096,
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "handle": {
+                                "maxLength": 64,
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "handle",
+                              "displayName"
+                            ],
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          },
+                          "kind": {
+                            "enum": [
+                              "request",
+                              "invitation"
+                            ],
+                            "type": "string"
+                          },
+                          "message": {
+                            "maxLength": 500,
+                            "type": "string"
+                          },
+                          "state": {
+                            "const": "pending",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "accountId",
+                          "kind",
+                          "state",
+                          "message",
+                          "createdAt",
+                          "expiresAt",
+                          "identity"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 20,
+                      "type": "array"
+                    },
+                    "joinPolicy": {
+                      "enum": [
+                        "open",
+                        "approval_required",
+                        "invite_only",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "next": {
+                      "maxLength": 4096,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "realmId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "realmId",
+                    "title",
+                    "joinPolicy",
+                    "items",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_2824cbe3e61e73ee"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_4a732541d9827e6d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Review pending requests and invitations",
+        "x-action": "realm:manage",
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-resource-types": [
+          "community.realm"
+        ]
+      },
+      "post": {
+        "description": "Use the exact account and entry ID for decisions. An invitation lasts seven days and requires the recipient to accept it. Approval starts membership processing. A decision receipt does not confirm membership.",
+        "operationId": "realm.manage_admission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "action": {
+                        "const": "invite",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "accountId"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "accountId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "action": {
+                        "enum": [
+                          "approve",
+                          "reject",
+                          "revoke"
+                        ],
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "id",
+                      "accountId"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "state": {
+                      "enum": [
+                        "pending",
+                        "approved",
+                        "accepted",
+                        "withdrawn",
+                        "rejected",
+                        "declined",
+                        "revoked",
+                        "expired"
+                      ],
+                      "type": "string"
+                    },
+                    "workflowId": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "workflowId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_2824cbe3e61e73ee"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Approve or reject a request, issue or revoke an invitation",
+        "x-action": "realm:manage",
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        },
+        "x-resource-types": [
+          "community.realm"
+        ]
+      }
+    },
+    "/v1/realms/{realmId}/admissions/me": {
+      "get": {
+        "description": "Use the receiving account. A live invitation can reveal the name of a hidden Realm to that account only. Check member and settlement separately from the decision.",
+        "operationId": "realm.own_admission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "entry": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "accountId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "expiresAt": {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        "id": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "kind": {
+                          "enum": [
+                            "request",
+                            "invitation"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "maxLength": 500,
+                          "type": "string"
+                        },
+                        "state": {
+                          "enum": [
+                            "pending",
+                            "approved",
+                            "accepted",
+                            "withdrawn",
+                            "rejected",
+                            "declined",
+                            "revoked",
+                            "expired"
+                          ],
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "accountId",
+                        "kind",
+                        "state",
+                        "message",
+                        "createdAt",
+                        "expiresAt"
+                      ],
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "joinPolicy": {
+                      "enum": [
+                        "open",
+                        "approval_required",
+                        "invite_only",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "member": {
+                      "type": "boolean"
+                    },
+                    "realmId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "settlement": {
+                      "enum": [
+                        "none",
+                        "processing",
+                        "joined",
+                        "ended",
+                        "failed"
+                      ],
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "realmId",
+                    "title",
+                    "joinPolicy",
+                    "member",
+                    "settlement",
+                    "entry"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_2824cbe3e61e73ee"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Check your request, invitation and membership",
+        "x-action": "realm:join",
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-resource-types": [
+          "community.realm"
+        ]
+      },
+      "post": {
+        "description": "Requests last 30 days. Supply the current entry ID to withdraw, accept or decline. A successful acceptance records your decision. Check your membership before opening private content.",
+        "operationId": "realm.respond_admission",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "const": "request",
+                        "type": "string"
+                      },
+                      "message": {
+                        "maxLength": 500,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "withdraw",
+                          "accept",
+                          "decline"
+                        ],
+                        "type": "string"
+                      },
+                      "id": {
+                        "format": "uuid",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "id"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "state": {
+                      "enum": [
+                        "pending",
+                        "approved",
+                        "accepted",
+                        "withdrawn",
+                        "rejected",
+                        "declined",
+                        "revoked",
+                        "expired"
+                      ],
+                      "type": "string"
+                    },
+                    "workflowId": {
+                      "maxLength": 200,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "state",
+                    "workflowId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_2824cbe3e61e73ee"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Apply, withdraw a request or respond to your invitation",
+        "x-action": "realm:join",
+        "x-exposure": "public",
+        "x-private-response": true,
         "x-rate-limit": {
           "family": "write",
           "units": 1
@@ -339533,11 +340475,28 @@
                           "format": "uuid",
                           "type": "string"
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "headRevisionId": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "orphanedAt": {
@@ -339610,6 +340569,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -339701,6 +340664,9 @@
                         "address",
                         "state",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "contextId",
                         "ownershipState",
                         "orphanedAt",
@@ -344479,6 +345445,114 @@
         "x-resource-types": [
           "community.realm"
         ]
+      }
+    },
+    "/v1/realms/{realmId}/preview": {
+      "get": {
+        "operationId": "realm.preview",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "address": {
+                      "maxLength": 64,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "discoverability": {
+                      "enum": [
+                        "listed",
+                        "unlisted"
+                      ],
+                      "type": "string"
+                    },
+                    "joinPolicy": {
+                      "enum": [
+                        "open",
+                        "approval_required",
+                        "invite_only",
+                        "closed"
+                      ],
+                      "type": "string"
+                    },
+                    "publicDescription": {
+                      "maxLength": 1024,
+                      "type": "string"
+                    },
+                    "realmId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "title": {
+                      "maxLength": 1024,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "visibility": {
+                      "enum": [
+                        "public",
+                        "protected"
+                      ],
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "realmId",
+                    "address",
+                    "title",
+                    "publicDescription",
+                    "visibility",
+                    "discoverability",
+                    "joinPolicy"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "summary": "Read just the public introduction of a listed or unlisted Realm by ID",
+        "x-action": "realm:read",
+        "x-exposure": "public",
+        "x-private-response": true
       }
     },
     "/v1/realms/{realmId}/publicDiscussionClassifications": {
@@ -353243,11 +354317,28 @@
                             "null"
                           ]
                         },
+                        "discoverability": {
+                          "enum": [
+                            "listed",
+                            "unlisted",
+                            "hidden"
+                          ],
+                          "type": "string"
+                        },
                         "governanceReadOnly": {
                           "type": "boolean"
                         },
                         "head": {
                           "format": "uuid",
+                          "type": "string"
+                        },
+                        "joinPolicy": {
+                          "enum": [
+                            "open",
+                            "approval_required",
+                            "invite_only",
+                            "closed"
+                          ],
                           "type": "string"
                         },
                         "ownershipState": {
@@ -353306,6 +354397,10 @@
                             "rules"
                           ],
                           "type": "object"
+                        },
+                        "publicDescription": {
+                          "maxLength": 1024,
+                          "type": "string"
                         },
                         "realmId": {
                           "format": "uuid",
@@ -353435,6 +354530,9 @@
                         "summary",
                         "contextId",
                         "visibility",
+                        "discoverability",
+                        "joinPolicy",
+                        "publicDescription",
                         "state",
                         "ownershipState",
                         "governanceReadOnly",
@@ -410012,10 +411110,28 @@
                                                   "name"
                                                 ],
                                                 "type": "object"
+                                              },
+                                              "joinPolicy": {
+                                                "enum": [
+                                                  "open",
+                                                  "approval_required",
+                                                  "invite_only",
+                                                  "closed"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              "visibility": {
+                                                "enum": [
+                                                  "public",
+                                                  "protected"
+                                                ],
+                                                "type": "string"
                                               }
                                             },
                                             "required": [
                                               "identity",
+                                              "visibility",
+                                              "joinPolicy",
                                               "avatar"
                                             ],
                                             "type": "object"
@@ -410518,13 +411634,21 @@
                                     ]
                                   },
                                   "entry": {
-                                    "enum": [
-                                      "allowed",
-                                      "disabled",
-                                      "unavailable",
-                                      "sign-in"
-                                    ],
-                                    "type": "string"
+                                    "anyOf": [
+                                      {
+                                        "enum": [
+                                          "allowed",
+                                          "disabled",
+                                          "unavailable",
+                                          "sign-in"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "preview",
+                                        "type": "string"
+                                      }
+                                    ]
                                   },
                                   "follow": {
                                     "anyOf": [

@@ -12,8 +12,11 @@ The direct and configured routes share the [discovery home and full catalogue](.
 Popular and Trending open the selected ranking. All Realms returns to the unranked catalogue.
 Keep the selected order alongside the results,
 show the UTC period for ranked orders and disclose qualification through the help control. Keep the compact
-heading and ranking help in embedded Search. Both use the same linked heading and independent
-resource actions. Image credits belong on [About](../realm-page-lifetime.md#public-page-composition).
+heading and ranking help in embedded Search. Both use the same linked heading and show the current
+reading and joining rules even if the introduction is empty. The single row link opens a private
+introduction without a follow or authoring action. Private results are excluded from ranked pages.
+The guest picker and Connect preserve the directory cursor while omitting private introductions from
+publication choices. Image credits belong on [About](../realm-page-lifetime.md#public-page-composition).
 Sort changes belong to a new Search reader. Continue and Retry keep a successful window visible while
 waiting. A sparse page can continue. Closure removes every row.
 
@@ -50,8 +53,8 @@ returns to the exact window visited, even when it was sparse. A direct cursor of
 invented predecessor.
 
 Creation explains visibility and membership before saving. Setup for an existing Realm uses its own heading.
-Each visibility option describes its effect beside the radio button at every width. Receipts and
-address-only forms omit this guidance.
+One [preset chooser](../realm-setup-lifetime.md) combines reading and joining. Expand Customize access
+to choose visibility, discovery and joining independently. Receipts and address-only forms omit this guidance.
 Changing destination goes through the [setup departure guard](../realm-setup-lifetime.md).
 A successful creation focuses the confirmed identity and offers home and setup links. Creation alone does
 not establish membership.

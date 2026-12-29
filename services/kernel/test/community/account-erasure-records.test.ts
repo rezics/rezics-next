@@ -114,6 +114,55 @@ async function erase(state: Awaited<ReturnType<typeof setup>>, ids: string[]) {
   return { erased, reasonsKeptUntil, found };
 }
 
+test.serial(
+  'account erasure removes an applicant and their private message without retaining it in history',
+  async () => {
+    const state = await setup();
+    const { driver, fixture, system, account } = state;
+    const { realm } = await json<{ realm: Realm }>(
+      await driver.request({
+        actor: fixture.owner,
+        method: 'POST',
+        path: '/v1/realms',
+        key: key(),
+        body: {
+          title: 'Private applications',
+          visibility: 'protected',
+          discoverability: 'unlisted',
+          joinPolicy: 'approval_required',
+        },
+      }),
+      201,
+    );
+    const message = `Private introduction ${crypto.randomUUID()}`;
+    const { id } = await json<{ id: string }>(
+      await driver.request({
+        actor: account,
+        method: 'POST',
+        path: `/v1/realms/${realm.realmId}/admissions/me`,
+        key: key(),
+        body: { action: 'request', message },
+      }),
+      200,
+    );
+    await drain(driver, [realm.realmId, account.id]);
+    const row = () =>
+      system.database.pool.query(
+        'SELECT account_id, message FROM community.realm_admission WHERE route=$1 AND realm_id=$2 AND admission_id=$3',
+        [routeOf(realm.realmId), realm.realmId, id],
+      );
+    expect((await row()).rows).toEqual([{ account_id: account.id, message }]);
+    const events = await system.database.pool.query(
+      "SELECT data FROM core.outbox WHERE subject=$1 AND type='com.rezics.community.realm.admission.changed.v1'",
+      [realm.realmId],
+    );
+    expect(events.rows).toEqual([{ data: { realmId: realm.realmId, admissionId: id } }]);
+    await erase(state, [realm.realmId]);
+    expect((await row()).rows).toEqual([]);
+  },
+  120_000,
+);
+
 // Each phase is called only after native Auth has committed the account's erasure obligation.
 test.serial(
   'account erasure deletes bans against the account, removes it from bans it issued, membership operations and curator verdicts, and keeps only ban reasons of the last six months until their expiry',

@@ -70,6 +70,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'library.resource.put': 4004,
   'progress_session.record': 4005,
   'community.realm.claim-withdraw': 5001,
+  'community.realm.admission': 5002,
   'access.private_file.change': 6101,
   'content.contribution.claim': 2016,
   'access.external-identity.link': 6102,

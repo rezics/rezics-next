@@ -63,10 +63,16 @@ Semantic owns Contexts and definitions. Web owns controls. A Space address or fo
 membership or resource authority. Realm participation can be public without membership. Direct owner
 and moderator resource roles are separate from membership. Creating a Realm creates no owner membership.
 
-A person can join a public Realm or a manager can add them directly. Neither action creates
-an implicit invitation, recipient approval or request to join.
-HTTP 202 indicates acceptance while settlement is pending. Web can use existing membership and
-participation reads to check join or leave. An arbitrary participation denial cannot establish a ban.
+The [Realm policy](../../../services/kernel/src/community/docs/settings.md#discovery-reading-and-joining)
+controls self-service admission. Immediate join requires an open public Realm. A request needs a
+manager's approval. An invitation needs the named account's acceptance. A manager can still add another
+account directly under the existing authority, including when applications and invitations are closed.
+Each route to membership shares the same publication and inverse limits. Self-leave remains independent.
+
+[Requests and invitations](../../../services/kernel/src/community/docs/admissions.md) record the human
+decision separately from membership settlement. A successful decision returns HTTP 200.
+Direct join and manager-add can return HTTP 202 while membership is still processing. A request, invitation, receipt or successful decision grants no membership by itself.
+Reread the current membership after processing. An arbitrary participation denial cannot establish a ban.
 
 ### Remove a member or impose a ban
 

@@ -14,6 +14,7 @@ import {
   createNativeContentSystemWithWriteRateOverrides,
   type NativeContentSystem,
 } from '../content/support/native-system.ts';
+import { changeRealmFixture } from './support/realm-state.ts';
 
 let system: NativeContentSystem;
 let at: string;
@@ -177,24 +178,11 @@ test('own status conceals unrelated, denied and removed native points while know
     scopes: ['realm:read'],
   });
   for (const path of [exact, mine]) expect((await request('GET', path, readOnly.bearer)).status).toBe(404);
-  await system.database.pool.query(`UPDATE community.realm SET visibility='protected' WHERE route=$1 AND realm_id=$2`, [
-    routeOf(realm.realmId),
-    realm.realmId,
-  ]);
+  await changeRealmFixture(system.database.pool, realm.realmId, 'protected', at);
   for (const path of [exact, mine]) expect((await request('GET', path)).status).toBe(404);
-  await system.database.pool.query(
-    `UPDATE community.realm SET visibility='public', state='removed' WHERE route=$1 AND realm_id=$2`,
-    [routeOf(realm.realmId), realm.realmId],
-  );
-  for (const path of [exact, mine]) expect((await request('GET', path)).status).toBe(404);
-  await system.database.pool.query(`UPDATE community.realm SET state='active' WHERE route=$1 AND realm_id=$2`, [
-    routeOf(realm.realmId),
-    realm.realmId,
-  ]);
-  await system.database.pool.query(
-    `UPDATE community.realm SET state='removed', removed_at=now(), remover_role='owner' WHERE route=$1 AND realm_id=$2`,
-    [routeOf(realm.realmId), realm.realmId],
-  );
+  await changeRealmFixture(system.database.pool, realm.realmId, 'public', at);
+  expect(await status(mine)).toMatchObject({ requestId: pending.value.requestId });
+  await changeRealmFixture(system.database.pool, realm.realmId, 'remove', at);
   for (const path of [exact, mine]) expect((await request('GET', path)).status).toBe(404);
 });
 

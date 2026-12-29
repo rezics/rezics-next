@@ -1,5 +1,6 @@
 import { t } from 'elysia';
 import type { Static } from 'typebox';
+import { RealmVisibilitySchema, RealmJoinPolicySchema } from './realm-policy.ts';
 import type { FollowingRealmActions, FollowingRealmDestination } from '../library/contract/presentation.ts';
 
 const closed = { additionalProperties: false } as const;
@@ -27,6 +28,8 @@ export const RealmEntryPresentationSchema = t.Object(
       },
       closed,
     ),
+    visibility: RealmVisibilitySchema,
+    joinPolicy: RealmJoinPolicySchema,
     avatar: RealmEntryAvatarSchema,
   },
   closed,
@@ -47,7 +50,7 @@ export const RealmEntryRowSchema = t.Object(
   {
     id,
     destination,
-    entry: advice,
+    entry: t.Union([advice, t.Literal('preview')]),
     admission: advice,
     follow: RealmEntryFollowSchema,
   },

@@ -9,6 +9,7 @@ import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import type { Actor, Access } from '../../src/request/access.ts';
 import { capture, checkGrowth, openGrowthDatabase, seed, type GrowthDatabase } from '../support/growth.ts';
 import { seedDiscussionPlace, seedDiscussionPlaces } from './support/discussion-place-seed.ts';
+import { changeRealmFixture } from '../community/support/realm-state.ts';
 
 const contentRoute = 0x1234;
 const boardRoute = 0x5678;
@@ -158,22 +159,6 @@ async function grant(id: string, action: string) {
     [routeOf(id), id, reader, action],
   );
 }
-async function realmVisibility(realmId: string, visibility: 'public' | 'protected') {
-  const route = routeOf(realmId)!;
-  const result = await database.admin.query(
-    `WITH revision AS (
-       INSERT INTO community.realm_revision
-         (route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author)
-       SELECT route,realm_id,$3,head_revision_id,'Discussion Realm','',$4,context_id,transaction_timestamp(),creator
-       FROM community.realm WHERE route=$1 AND realm_id=$2
-       RETURNING revision_id,visibility
-     )
-     UPDATE community.realm SET head_revision_id=revision.revision_id,visibility=revision.visibility
-     FROM revision WHERE route=$1 AND realm_id=$2`,
-    [route, realmId, newId(route), visibility],
-  );
-  expect(result.rowCount).toBe(1);
-}
 async function state(kind: 'thread' | 'post', id: string, visibility: string) {
   await database.admin.query(
     `UPDATE content.${kind} SET visibility=$3,security_revision=security_revision+1
@@ -275,7 +260,7 @@ test('erasure and taken-down chain facts require authenticated grants and scopes
   await grant(f.post, 'post:read');
   expect((await read(actor)).value?.id).toBe(child);
   expect((await read(await authenticate(reader, ['post:read']))).value).toBeNull();
-  await realmVisibility(f.realmId, 'protected');
+  await changeRealmFixture(database.admin, f.realmId, 'protected');
   try {
     expect((await read(actor)).value).toBeNull();
     await grant(f.board, 'board:read');
@@ -292,7 +277,7 @@ test('erasure and taken-down chain facts require authenticated grants and scopes
     expect((await read(actor)).value).toBeNull();
     expect((await readPost(deps(), f.thread, newId(contentRoute), ctx(actor))).value).toBeNull();
   } finally {
-    await realmVisibility(f.realmId, 'public');
+    await changeRealmFixture(database.admin, f.realmId, 'public');
   }
 });
 
@@ -353,7 +338,7 @@ test('final native checks reject changed chain signatures and a Realm protected 
         // Post preparation follows the initial Realm read and precedes its final recheck.
         if (!changed && args[1] === 'post:read' && args[2].id === f.post) {
           changed = true;
-          if (change === 'realm') await realmVisibility(f.realmId, 'protected');
+          if (change === 'realm') await changeRealmFixture(database.admin, f.realmId, 'protected');
           else if (change === 'chain') await state('post', f.post, 'protected');
           else
             await database.admin.query(
@@ -370,7 +355,7 @@ test('final native checks reject changed chain signatures and a Realm protected 
       expect((await readPost(deps(observed), f.thread, f.post, ctx(actor))).value).toBeNull();
       expect(changed).toBe(true);
     } finally {
-      if (changed && change === 'realm') await realmVisibility(f.realmId, 'public');
+      if (changed && change === 'realm') await changeRealmFixture(database.admin, f.realmId, 'public');
     }
   }
 });

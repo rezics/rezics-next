@@ -73,8 +73,8 @@ export function RealmEntryControls({
       state: !reply ? 'failed' : reply.ok ? 'successful' : reply.reason === 'unavailable' ? 'uncertain' : 'failed',
     });
   }
-  if (!row && !signIn) return null;
-  const destination = row?.destination;
+  if (!row || row.entry === 'preview') return null;
+  const destination = row.destination;
   const href =
     destination?.kind === 'realm' ? discoveryRealmHref(destination.realmId, destination.address, locale) : undefined;
   return (

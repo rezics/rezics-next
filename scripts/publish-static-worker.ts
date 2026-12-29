@@ -14,6 +14,21 @@ const sites = {
 type Site = keyof typeof sites;
 export type CloudflareCommand = (args: string[]) => Promise<string>;
 
+export class CloudflareCommandError extends Error {
+  readonly interruptedUpload: boolean;
+
+  constructor(args: string[], code: number, output: string) {
+    const operation = args.slice(0, 3).join(' ');
+    super(`cf ${operation} failed with exit code ${code}`);
+    // Match the pinned CLI's final diagnostic only. Never infer a failed upload from a missing ID.
+    this.interruptedUpload =
+      operation === 'workers versions create' &&
+      code === 1 &&
+      !/Worker Version ID:/i.test(output) &&
+      output.trimEnd().split('\n').at(-1)?.trim() === '{"error":{"kind":"command","message":"fetch failed"}}';
+  }
+}
+
 function commandFor(site: Site): CloudflareCommand {
   const cwd = resolve(import.meta.dir, '..', sites[site].project);
   return async (args) => {
@@ -29,8 +44,9 @@ function commandFor(site: Site): CloudflareCommand {
     ]);
     if (stdout) process.stdout.write(stdout);
     if (stderr) process.stderr.write(stderr);
-    if (code !== 0) throw new Error(`cf ${args.slice(0, 3).join(' ')} failed with exit code ${code}`);
-    return stripVTControlCharacters(`${stdout}\n${stderr}`);
+    const output = stripVTControlCharacters(`${stdout}\n${stderr}`);
+    if (code !== 0) throw new CloudflareCommandError(args, code, output);
+    return output;
   };
 }
 
@@ -48,7 +64,14 @@ export async function publishStaticWorker(
     return;
   }
   if (!commit || !/^[0-9a-f]{40}$/.test(commit)) throw new Error('Expected a full Git commit SHA.');
-  const output = await cf([...upload, '--message', commit]);
+  const createVersion = () => cf([...upload, '--message', commit]);
+  const output = await createVersion().catch(async (error: unknown) => {
+    if (!(error instanceof CloudflareCommandError && error.interruptedUpload)) throw error;
+    // A lost response can leave an inactive version. Only the acknowledged result may be activated.
+    console.warn(`Retrying the ${name} version upload once after cf lost its connection.`);
+    await Bun.sleep(1_000);
+    return createVersion();
+  });
   // The project command reports the ID on stderr. Never deploy the latest version by position.
   const version = output.match(/Worker Version ID:\s*([0-9a-f-]{36})\b/i)?.[1];
   if (!version) throw new Error(`Missing uploaded Worker version ID for ${name}.`);

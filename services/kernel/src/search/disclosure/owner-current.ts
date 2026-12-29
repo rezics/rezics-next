@@ -276,7 +276,8 @@ export async function readOwnerCandidates(
           : decimal(realm.revision)
             ? candidate.revision === realm.revision
             : candidate.revision === candidate.sourcePosition && realm.sourcePosition === candidate.sourcePosition;
-      if (!current || realm.address === null) return undefined;
+      // A current listing can open by native ID before its first address claim.
+      if (!current) return undefined;
     } else {
       const review = value as DiscoveryOwnerMetadataSummary<'review'>;
       if (!candidate.sourceVersion || review.sourceVersion !== candidate.sourceVersion) return undefined;

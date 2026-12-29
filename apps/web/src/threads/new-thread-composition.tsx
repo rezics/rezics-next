@@ -352,7 +352,7 @@ function NewThreadEditor({
   const subjectRealm = bound && origin.subjectRoot && board.realmId === placeId;
   const visibility =
     board.visibility === 'protected'
-      ? m.realm_setup_protected()
+      ? m.realm_policy_private()
       : (subjectRealm && board.visibility === 'public') || (review && placeId === PAGE_GLOBAL_CONTEXT)
         ? m.realm_setup_public()
         : null;

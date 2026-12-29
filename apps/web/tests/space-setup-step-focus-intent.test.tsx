@@ -31,6 +31,9 @@ const realm = {
   address: 'reading-circle',
   summary: '',
   visibility: 'public' as const,
+  discoverability: 'listed' as const,
+  joinPolicy: 'open' as const,
+  publicDescription: '',
   governanceReadOnly: false,
   contextId: null,
 };

@@ -25,7 +25,7 @@ to a third-party service. [Directory transport cases](../tests/realm-app-directo
 ## Realm setup
 
 Use [the setup page](../src/community/realm-setup-page.tsx) at `/realms/new` to create a Realm with
-a name and visibility. The summary and encyclopedia catalogue are optional. Show the current signed-in
+a name and an access preset. The summary and encyclopedia catalogue are optional. Show the current signed-in
 account before Create. It receives the initial owner role. Joining remains a separate choice.
 
 The receipt links to the new Realm and the Settings section of `/realms/$id/manage`.
@@ -33,6 +33,23 @@ Read the Realm and current viewer actions before showing the editor. A bookmarke
 bypass an orphan's read-only state. Keep the settings and address commands independent, each with the
 current head, CSRF token and its own request key. See [setup lifetime](../src/community/realm-setup-lifetime.md)
 for session changes, unsaved work, current-head review and retries.
+
+### Choose how people find, read and join a Realm
+
+Start with a preset and expand Customize access for the three independent settings.
+Public and private describe who can read the content. Listed, unlisted and hidden control discovery.
+Open, approval required, invitation only and membership paused control entry. The API still calls private
+content `protected`. A public Realm can be unlisted and can require membership approval while keeping
+its discussions public. A private Realm cannot allow open joining. Hidden Realms require private content
+and allow invitations or paused membership. Direct addition by an authorized manager remains separate.
+
+For a searchable private Realm, choose Private · Approval required and write an optional public introduction.
+For a private application link, choose Private · Apply by link. Private · Invitation only lists the
+introduction. Hidden · Invitation only removes it. A private summary never supplies a missing introduction.
+Expanding the audience requires an explicit confirmation tied to the reviewed draft and current head.
+Changing any of the three policies expires outstanding applications and invitations. See
+[admission and introductions](realm-access.md#introductions-and-admission) and
+[manager review](../src/community/members/README.md#requests-and-invitations).
 
 ### Choose an encyclopedia catalogue
 

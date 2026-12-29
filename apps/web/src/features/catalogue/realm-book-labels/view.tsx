@@ -320,7 +320,7 @@ function LabelVisit({ book, title, transport }: Props) {
                   preview={where.realmPreview}
                 />
                 <span className="text-muted-foreground">
-                  {page.realm.visibility === 'public' ? m.realm_setup_public() : m.realm_setup_protected()}
+                  {page.realm.visibility === 'public' ? m.realm_setup_public() : m.realm_policy_private()}
                 </span>
               </div>
               {!link && (

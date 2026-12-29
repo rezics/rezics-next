@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { loadRealmDiscovery } from '../../community/realm-discovery/source';
+import { loadRealmDiscovery, publicRealmDestinations } from '../../community/realm-discovery/source';
 import { isPublicationScopeId } from '../../threads/publication-scope';
 import { readHomeRealm } from './realm-lookup';
 
@@ -66,7 +66,7 @@ export async function connectChoices(request: Request, anonymous: () => KernelCl
       if (result.kind === 'restart') return new Response(null, { status: 409, headers });
       if (result.kind !== 'ready') return unavailable();
       return page(
-        result.realms.map(({ realmId, name, address }) => ({
+        publicRealmDestinations(result.realms).map(({ realmId, name, address }) => ({
           id: realmId,
           label: name.slice(0, 256),
           details: address ?? '',

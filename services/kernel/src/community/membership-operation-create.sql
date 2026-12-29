@@ -4,7 +4,7 @@ INSERT INTO community.realm_membership_operation (
   requested_at, recorded_transaction_id, source_digest, original_minimum_authn_epoch,
   original_operator_account_id, original_delegation_transaction_id, original_delegation_issued_valid,
   creation_command_kind, creation_idempotency_key, creation_request_digest,
-  creation_target_route, creation_target_id
+  creation_target_route, creation_target_id, admission_id
 ) VALUES (
   :route::integer, :operation_id::uuid, :kind::text, :realm_id::uuid, :member_account_id::uuid,
   :reservation_id::nullable(uuid), :ban_id::nullable(uuid),
@@ -13,5 +13,5 @@ INSERT INTO community.realm_membership_operation (
   :original_operator_account_id::nullable(uuid), :original_delegation_transaction_id::nullable(uuid),
   :original_delegation_issued_valid::nullable(text),
   :creation_command_kind::text, :creation_idempotency_key::text, :creation_request_digest::text,
-  :creation_target_route::integer, :creation_target_id::uuid
+  :creation_target_route::integer, :creation_target_id::uuid, :admission_id::nullable(uuid)
 );

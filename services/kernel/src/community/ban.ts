@@ -13,7 +13,8 @@ import { enqueueRealmRemoval } from './join.ts';
 import type { RealmDependencies } from './realm.ts';
 import openBan from './ban-open.sql';
 import closeBan from './ban-close.sql';
-import readRealm from './ban-realm.sql';
+import lockRealm from './membership-realm.sql';
+import expireAdmission from './admission-expire.sql';
 import readMembership from './membership-current.sql';
 import { assertRealmBanTarget } from './ban-protection.ts';
 import { realmBanExpiry, realmBanExpiryPattern } from './ban-expiration.ts';
@@ -92,7 +93,7 @@ export async function banAccount(
       const at = authoritativeTimeValue(command.time);
       if (expiresAt !== undefined && Date.parse(expiresAt) <= Date.parse(at)) throw new RealmBanInputError();
       const parameters = { route: resource.route, realm_id: input.realmId, account_id: input.accountId, at };
-      const realm = await readRealm.run(tx, parameters);
+      const realm = await lockRealm.run(tx, { ...resource, at });
       if (!realm) throw new GrantDeniedError();
       await assertRealmBanTarget(tx, { resource, accountId: input.accountId, at: command.time });
       const record = (
@@ -117,6 +118,7 @@ export async function banAccount(
           ...(end === null ? {} : { expiresAt: end }),
         });
       }
+      await expireAdmission.run(tx, parameters);
       const membership = await readMembership.run(tx, parameters);
       const value = {
         realmId: input.realmId,
@@ -213,7 +215,7 @@ export async function unbanAccount(
     async (tx, command) => {
       const at = authoritativeTimeValue(command.time);
       const parameters = { route: resource.route, realm_id: input.realmId, account_id: input.accountId, at };
-      if (!(await readRealm.run(tx, parameters))) throw new GrantDeniedError();
+      if (!(await lockRealm.run(tx, { ...resource, at }))) throw new GrantDeniedError();
       const closed = await closeBan.run(tx, { ...parameters, expected_episode: input.expectedEpisode ?? null });
       if (input.expectedEpisode !== undefined && closed.length === 0) throw new RealmBanEpisodeConflictError();
       for (const action of ['realm:join', 'realm:participate']) {

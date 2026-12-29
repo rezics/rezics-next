@@ -5,7 +5,7 @@ WITH input AS NOT MATERIALIZED (
   SELECT h.route, h.realm_id, h.head_revision_id, h.lifecycle_version, i.at
   FROM community.realm h CROSS JOIN input i
   WHERE h.route = i.route AND h.realm_id = i.id
-    AND h.state = 'active' AND h.visibility = 'public' AND h.created_at <= i.at
+    AND h.state = 'active' AND h.visibility = 'public' AND h.discoverability = 'listed' AND h.created_at <= i.at
 )
 SELECT h.head_revision_id, r.address, h.lifecycle_version::text AS realm_version,
        to_char(r.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS revision_created_at

@@ -2,7 +2,7 @@
 
 [Kernel Community](../README.md)
 
-Use [participation](../participation.ts), [joining](../join.ts) and [membership publication](../membership.ts) to check current authority. [My Realms](my-realms.md) reads confirmed membership. A [ban](bans.md) can change that access.
+Start with [requests, invitations and admission policy](admissions.md). Use [participation](../participation.ts), [joining](../join.ts) and [membership publication](../membership.ts) to check current authority. [My Realms](my-realms.md) reads confirmed membership. A [ban](bans.md) can change that access.
 
 ## Realm read and action authority
 
@@ -11,7 +11,7 @@ Use [participation](../participation.ts), [joining](../join.ts) and [membership 
 Publishing a Subject requires a configured catalogue in addition to publication authority.
 [Book labels](book-labels.md) require management and independent read eligibility, even for publishers.
 The takedown action applies to threads and posts in that Realm. The standing role grants
-active accounts `realm:participate`; `community.realm.member` grants both `realm:read`
+active accounts `realm:participate` and `realm:join`. The role `community.realm.member` grants both `realm:read`
 and `realm:participate` through the Realm's `member` group. `realmReadEligibility`
 supplies public read eligibility only while the current Realm is public.
 `readRealm(deps, actor, realmId, { deadline })` performs the head read inside that
@@ -43,6 +43,10 @@ ordinary floor. The single batch statement checks up to 100 exact Realm heads an
 ban keys per Realm. Its work envelope includes each negative probe and the two account IDs once per batch.
 Read-only governance suppresses `realm:manage` advice, including settings and address changes, as well
 as `realm:publish`. An independently authorized settings read still reports its read-only snapshot.
+The same current-head read limits `realm.join` to public, open Realms. This operation-level filter
+keeps `realm.leave` and the [admission operations](admissions.md) independently available under
+`realm:join`. The private status endpoint can admit a prospective member before they can read
+the Realm. A preview or a pending request never opens the full viewer-actions resource.
 
 ## Participation and grants
 
@@ -121,8 +125,9 @@ only after verifying the full native receipt key, transaction and committed resp
 evidence leaves the account hold in place. Source proofs remain physical custody obligations until erasure
 producers settle them.
 
-Cost: one active Realm lock, current membership/ban/authorization probes, one generation proof and exact receipt
-binding per publication/cancellation; constant rows/statements/output with logarithmic index blocks. The native
+Each publication takes one active Realm lock, current membership, ban and authorization probes,
+one generation proof and exact receipt binding. A join also consumes or supersedes at most one
+admission by Realm and account. Row and statement counts stay fixed with logarithmic index work. The native
 64/512/4096 growth series in `test/access/growth-realm-membership-transition.test.ts` includes the shared workflow,
 Access consumers, source proofs, transaction controls and DBOS work.
 

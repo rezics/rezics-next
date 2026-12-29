@@ -49,6 +49,7 @@ import { realmGovernanceAuthorization } from './realm-governance.ts';
 import type { RealmVotes } from './realm-votes.ts';
 import { type CommunityAmbient } from './ambient.ts';
 import { emptyRealmPresentation, realmPresentation, type RealmPresentation } from './presentation.ts';
+import { nextRealmPolicy, type RealmPolicy } from './realm-policy.ts';
 import { realmAppIds } from './realm-apps.ts';
 import {
   realmReadingSchedule,
@@ -62,42 +63,46 @@ import moveHead from './realm-head.sql';
 
 export type RealmDependencies = Readonly<{ pool: Pool; access: Access; routeKey: Uint8Array; clock: () => Date }>;
 export type RealmContext = Readonly<{ idempotencyKey: string; deadline: number }>;
-export type RealmInput = Readonly<{
-  title: string;
-  summary?: string;
-  visibility: 'public' | 'protected';
-  contextId?: string;
-  votes?: RealmVotes;
-}>;
-export type RealmUpdate = Readonly<{
-  realmId: string;
-  expectedHead: string;
-  title?: string;
-  summary?: string;
-  visibility?: 'public' | 'protected';
-  contextId?: string;
-  votes?: RealmVotes;
-  presentation?: RealmPresentation;
-  readingSchedule?: readonly RealmReadingScheduleEntry[];
-  appIds?: readonly string[];
-}>;
-export type Realm = Readonly<{
-  realmId: string;
-  address: string | null;
-  state: string;
-  visibility: string;
-  contextId: string | null;
-  headRevisionId: string;
-  createdAt: string;
-  creator: string;
-  predecessor: string | null;
-  title: string;
-  summary: string;
-  presentation: RealmPresentation;
-  appIds?: readonly string[];
-  revisionCreatedAt: string;
-  author: string;
-}>;
+export type RealmInput = Readonly<
+  Partial<RealmPolicy> & {
+    title: string;
+    summary?: string;
+    visibility: 'public' | 'protected';
+    contextId?: string;
+    votes?: RealmVotes;
+  }
+>;
+export type RealmUpdate = Readonly<
+  Partial<RealmPolicy> & {
+    realmId: string;
+    expectedHead: string;
+    title?: string;
+    summary?: string;
+    contextId?: string;
+    votes?: RealmVotes;
+    presentation?: RealmPresentation;
+    readingSchedule?: readonly RealmReadingScheduleEntry[];
+    appIds?: readonly string[];
+  }
+>;
+export type Realm = Readonly<
+  RealmPolicy & {
+    realmId: string;
+    address: string | null;
+    state: string;
+    contextId: string | null;
+    headRevisionId: string;
+    createdAt: string;
+    creator: string;
+    predecessor: string | null;
+    title: string;
+    summary: string;
+    presentation: RealmPresentation;
+    appIds?: readonly string[];
+    revisionCreatedAt: string;
+    author: string;
+  }
+>;
 /** Head read used by HTTP. The scheme and vote weights travel on the same row. */
 export type RealmView = Realm &
   RealmContinuity &
@@ -116,7 +121,7 @@ function account(actor: Actor) {
   if (actor.kind !== 'account') throw new GrantDeniedError();
   return actor;
 }
-function metadata(title: unknown, summary: unknown, visibility: unknown) {
+function metadata(title: unknown, summary: unknown) {
   if (
     typeof title !== 'string' ||
     [...title].length < 1 ||
@@ -124,8 +129,7 @@ function metadata(title: unknown, summary: unknown, visibility: unknown) {
     typeof summary !== 'string' ||
     [...summary].length > 4096 ||
     title.includes('\0') ||
-    summary.includes('\0') ||
-    (visibility !== 'public' && visibility !== 'protected')
+    summary.includes('\0')
   )
     throw new RealmInputError();
 }
@@ -235,7 +239,7 @@ export async function createRealm(
   const body = {
     title: input.title,
     summary: input.summary === undefined ? '' : input.summary,
-    visibility: input.visibility,
+    ...nextRealmPolicy(input),
     contextId: input.contextId,
     ...(votes === undefined ? {} : { votes }),
   };
@@ -278,7 +282,7 @@ export async function createRealm(
     },
     async (tx, command) => {
       bindRealmDiscoveryCommand(tx);
-      metadata(body.title, body.summary, body.visibility);
+      metadata(body.title, body.summary);
       const at = authoritativeTimeValue(command.time);
       const storedVotes = votes ?? inheritedVotes;
       await insert.run(tx, {
@@ -288,6 +292,8 @@ export async function createRealm(
         at,
         creator,
         visibility: body.visibility,
+        discoverability: body.discoverability,
+        join_policy: body.joinPolicy,
         context: contextId,
         votes: storedVotes,
       });
@@ -299,7 +305,10 @@ export async function createRealm(
         address: null,
         title: body.title,
         summary: body.summary,
+        public_description: body.publicDescription,
         visibility: body.visibility,
+        discoverability: body.discoverability,
+        join_policy: body.joinPolicy,
         context: contextId,
         at,
         author: creator,
@@ -348,6 +357,9 @@ export async function updateRealm(
     title: input.title,
     summary: input.summary,
     visibility: input.visibility,
+    discoverability: input.discoverability,
+    joinPolicy: input.joinPolicy,
+    publicDescription: input.publicDescription,
     contextId: input.contextId,
     ...(votes === undefined ? {} : { votes }),
     ...(presentation === undefined ? {} : { presentation }),
@@ -404,9 +416,9 @@ export async function updateRealm(
       if (previous.headRevisionId !== body.expectedHead) throw new RealmConflictError();
       const title = body.title === undefined ? previous.title : body.title,
         summary = body.summary === undefined ? previous.summary : body.summary;
-      const visibility = body.visibility === undefined ? previous.visibility : body.visibility,
-        contextId = body.contextId === undefined ? previous.contextId : body.contextId;
-      metadata(title, summary, visibility);
+      const { visibility, discoverability, joinPolicy, publicDescription } = nextRealmPolicy(body, previous);
+      const contextId = body.contextId === undefined ? previous.contextId : body.contextId;
+      metadata(title, summary);
       const selected = presentation ?? previous.presentation;
       const revision = newId(route);
       // No votes means the column default. The revision trigger then copies the predecessor.
@@ -419,6 +431,9 @@ export async function updateRealm(
         title,
         summary,
         visibility,
+        discoverability,
+        join_policy: joinPolicy,
+        public_description: publicDescription,
         context: contextId,
         at: authoritativeTimeValue(command.time),
         author,
@@ -434,6 +449,8 @@ export async function updateRealm(
           revision,
           expected: body.expectedHead,
           visibility,
+          discoverability,
+          join_policy: joinPolicy,
           context: contextId,
         }))
       )

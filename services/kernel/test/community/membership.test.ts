@@ -18,6 +18,7 @@ import {
   readMembershipInitiator,
   RealmMembershipRoleError,
 } from '../../src/community/membership.ts';
+import { manageRealmAdmission, respondRealmAdmission } from '../../src/community/admission.ts';
 import { enqueueRealmJoin, enqueueRealmLeave, enqueueRealmRemoval } from '../../src/community/join.ts';
 import { banAccount, unbanAccount } from '../../src/community/ban.ts';
 import { createPool, withConnection } from '../../src/database/pool.ts';
@@ -90,7 +91,7 @@ async function account(id: string) {
   );
 }
 
-async function install(memberRoute = 0x2140, visibility: 'public' | 'protected' = 'protected'): Promise<Installed> {
+async function install(memberRoute = 0x2140, visibility: 'public' | 'protected' = 'public'): Promise<Installed> {
   const route = 0x2130;
   const realmId = newId(route);
   const realmRevision = newId(route);
@@ -760,12 +761,91 @@ async function accept(installed: Installed, accountId: string, memberId = accoun
   return accepted(held, result.workflowId);
 }
 
+test('a hidden invitation expires at its exact boundary and a lifecycle change invalidates acceptance after reservation', async () => {
+  const { realmId, route, memberId, managerId } = await install(0x23d0, 'protected');
+  const held = holdingClient();
+  const deps = { ...acceptanceDependencies(held), workClient: async () => held.client };
+  const manager = await production.authenticate(pool, managerId, scopes);
+  const applicant = await production.authenticate(pool, memberId, scopes);
+  const context = () => ({ idempotencyKey: crypto.randomUUID(), deadline: Date.now() + 30_000 });
+  consent.set(managerId, scopes);
+  await admin.query(
+    `INSERT INTO access.resource_grant (route, resource_id, subject_id, action, valid, transaction_id)
+     VALUES ($1,$2,$3,'realm:read','(,)',$3)`,
+    [route, realmId, managerId],
+  );
+  const principal = { kind: 'realm' as const, id: realmId };
+  const authorization = await reference(memberId);
+  const input = {
+    kind: 'membership' as const,
+    principal,
+    memberAccountId: memberId,
+    role: 'member' as const,
+    authorization,
+  };
+  await expect(membership.authorize(authorization, input)).rejects.toBeInstanceOf(GrantDeniedError);
+  const expires = Date.now();
+  const expired = await manageRealmAdmission(
+    { ...deps, clock: () => new Date(expires - 7 * 86_400_000) },
+    manager,
+    realmId,
+    { action: 'invite', accountId: memberId },
+    context(),
+  );
+  await expect(
+    respondRealmAdmission(
+      { ...deps, clock: () => new Date(expires) },
+      applicant,
+      realmId,
+      { action: 'accept', id: expired.id },
+      context(),
+    ),
+  ).rejects.toMatchObject({ code: 'not_found' });
+  const offline = {
+    ...deps,
+    workClient: async () => {
+      throw new Error('Dispatcher unavailable');
+    },
+  };
+  const invitation = await manageRealmAdmission(
+    offline,
+    manager,
+    realmId,
+    { action: 'invite', accountId: memberId },
+    context(),
+  );
+  expect(held.stored.size).toBe(0);
+  const complete = context();
+  const accept = { action: 'accept' as const, id: invitation.id };
+  await expect(respondRealmAdmission(offline, applicant, realmId, accept, complete)).rejects.toThrow(
+    'Dispatcher unavailable',
+  );
+  expect(held.stored.size).toBe(0);
+  const decision = await respondRealmAdmission(deps, applicant, realmId, accept, complete);
+  expect(held.stored.size).toBe(1);
+  const pending = accepted(held, decision.workflowId!);
+  const sealed = { ...input, authorization: pending.authorization };
+  const carrier = await membership.authorize(pending.authorization, sealed);
+  const { value } = await ports().reserve({ accountId: memberId, principal, key: crypto.randomUUID() });
+  // Advance the lifecycle without changing the visible policy. The sealed
+  // operation and still-live manager authority no longer cover this episode.
+  await admin.query(
+    'UPDATE community.realm SET lifecycle_version = lifecycle_version + 2 WHERE route = $1 AND realm_id = $2',
+    [route, realmId],
+  );
+  await expect(membership.publish(carrier, sealed, value, crypto.randomUUID())).rejects.toBeInstanceOf(
+    GrantDeniedError,
+  );
+  expect(await memberRows(realmId, memberId)).toEqual([]);
+  await expect(membership.authorize(pending.authorization, sealed)).rejects.toBeInstanceOf(GrantDeniedError);
+}, 120_000);
+
 // Both accepted operations have a valid initiator. Delay the first one at
 // consent restoration, after minting its T and before opening the transaction.
 // The second command must install the protected group's role at its later T.
 for (const revoke of [false, true]) {
   test(`an earlier protected join restores ${revoke ? 'revoked' : 'current'} consent after another join installs the member grant`, async () => {
-    const installed = await install(0x23a0);
+    const installed = await install(0x23a0, 'protected');
     const { managerId, memberId, strangerId, realmId } = installed;
     consent.set(managerId, scopes);
     const principal = { kind: 'realm' as const, id: realmId };
@@ -819,7 +899,7 @@ for (const revoke of [false, true]) {
 }
 
 test('a future group role cannot authorize an earlier protected membership or cause an unbounded retry', async () => {
-  const installed = await install(0x23b0);
+  const installed = await install(0x23b0, 'protected');
   const { managerId, memberId, realmId, route } = installed;
   consent.set(managerId, scopes);
   const pending = await accept(installed, managerId, memberId);

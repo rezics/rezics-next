@@ -1,10 +1,13 @@
 # Realm setup caller lifetime
 
-A Realm needs a name and visibility. Its summary and encyclopedia catalogue are optional.
+A Realm needs a name and an access preset. Its summary and encyclopedia catalogue are optional.
 Show the signed-in account beside Create. It receives the initial owner role. Membership is a separate choice.
 Focus the saved name on creation. It links to Realm home. The receipt explains the owner's separate membership
-and links directly to [Members](members/README.md) and Settings. Public Realms allow self-join. In a protected
-Realm, a different manager can add the owner. Each destination checks its own current permissions.
+and links directly to [Members](members/README.md) and Settings. Only an open public Realm allows self-join.
+A different manager can add the owner directly. Each destination checks its own current permissions.
+Use the [access presets](../../docs/realm-management.md#choose-how-people-find-read-and-join-a-realm)
+to choose reading, discovery and joining. Changing a preset does not populate the public introduction
+from the internal summary.
 The management workspace checks current setup
 access before offering the editor. The editor reads the Realm and viewer actions, then uses the current head
 and a request key for settings or address changes. An orphaned Realm is read-only even at a bookmarked editor
@@ -34,7 +37,9 @@ Every command and read rechecks the caller before accepting a result. Commands r
 request key after an uncertain outcome. A definite conflict requires refreshing the current Realm head before
 editing again. Before replacing the saved baseline, the editor compares each field with the previous head.
 It adopts the new values for untouched fields and retains local edits for review. A settings PATCH carries only
-changed metadata and an explicitly selected Context. This preserves a second manager’s visibility restriction
+changed metadata and an explicitly selected Context. Treat reading, discovery and joining as one
+validated tuple for edits. Send all three choices together so a change in readership never selects
+a different default. A change to the draft or observed head invalidates consent to a wider audience. This preserves a second manager’s visibility restriction
 when the first organizer sets up a catalogue. Address edits remain independent.
 
 Changed settings, address and Context inputs and unsettled commands participate in authoring departure. Leaving
