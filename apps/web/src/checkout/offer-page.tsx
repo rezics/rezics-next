@@ -1,7 +1,7 @@
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { BuyerLink } from './buyer-layout';
+import { BuyerLink } from './buyer-link';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useBuyerCurrentOrigin, type BuyerCurrentOrigin } from './buyer-current-origin';
 import { m } from '../paraglide/messages.js';

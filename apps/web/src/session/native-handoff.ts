@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { hostedBookVisitSchema } from '../books/reader/address';
-import { UUID } from '../checkout/price';
+import { isEditionReferenceId } from '../content-editions/reference-id';
 import { problem } from '../media/kernel';
 import { locales } from '../paraglide/runtime.js';
 import { parseSearch } from '../router-search';
@@ -46,7 +46,7 @@ function hostedBookReturn(target: URL, value: string): string {
   const [, locale, kind, id, ...tail] = target.pathname.split('/');
   if (!locale || !locales.some((option) => option === locale) || !id) throw invalid();
 
-  if (kind === 'editions' && tail.length === 0 && UUID.test(id) && id === id.toLowerCase() && !target.search)
+  if (kind === 'editions' && tail.length === 0 && isEditionReferenceId(id) && id === id.toLowerCase() && !target.search)
     return value;
   if (kind !== 'books' || tail.length !== 1 || tail[0] !== 'read') throw invalid();
 
