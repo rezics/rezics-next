@@ -1,3 +1,4 @@
+import { passageKey } from './passage';
 import type { Row } from './project';
 import { orderOf, passageMarkers, type Chapter } from './chapters';
 
@@ -24,7 +25,7 @@ type Pair = { before?: Passage; after?: Passage; differences: Difference[] };
 function differences(before: Passage, after: Passage) {
   const changes: Difference[] = [];
   if (before.marker && after.marker && before.marker.number !== after.marker.number) changes.push('number');
-  if (before.location !== after.location) changes.push('location');
+  if (passageKey(before) !== passageKey(after)) changes.push('location');
   if (before.revision !== after.revision) changes.push('revision');
   if (JSON.stringify(before.authors) !== JSON.stringify(after.authors)) changes.push('authors');
   if (!!before.review !== !!after.review) changes.push('review');
@@ -57,7 +58,7 @@ export function comparePassages(
   const matched = new Map<Passage, Passage>();
   const remaining = new Set(right);
   for (const before of left) {
-    const exact = right.find((row) => row.id === before.id && row.location === before.location);
+    const exact = right.find((row) => passageKey(row) === passageKey(before));
     if (exact) {
       matched.set(before, exact);
       remaining.delete(exact);

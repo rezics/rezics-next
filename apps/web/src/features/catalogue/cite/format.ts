@@ -1,3 +1,4 @@
+import type { VideoReference } from '@rezics/document/snapshot';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import type { Author } from './authors';
@@ -42,8 +43,9 @@ export function formatCitation(
   locale: string,
   origin: string,
   authors?: Author[],
+  video?: VideoReference,
 ) {
-  return renderCitation(source, location, labels(locale as Locale), origin, authors);
+  return renderCitation(source, location, labels(locale as Locale), origin, authors, video);
 }
 
 export function formatBibliography(rows: readonly Row[], locale: Locale, origin: string, numbered: boolean) {

@@ -1,0 +1,60 @@
+import { isVideoReference, videoTime, type VideoReference } from '@rezics/document/snapshot';
+import type { VideoSource } from '@rezics/definitions/video';
+
+export const videoTypes: readonly string[] = ['rezics:VideoWork', 'schema:Movie', 'schema:Episode'];
+export function videoSource(type: string) {
+  return videoTypes.includes(type);
+}
+
+/** A blank start selects the whole cut. Parse up to three decimals without rounding a floating point time. */
+export function parseVideoTime(input: string): number | null {
+  const match = /^(?:(?:(\d{1,2}):)?(\d{1,2}):)?(\d{1,5})(?:\.(\d{1,3}))?$/.exec(input.trim());
+  if (!match) return null;
+  const [, h, m, s, fraction] = match;
+  if (m !== undefined && (Number(m) >= 60 || s!.length > 2 || Number(s) >= 60)) return null;
+  const seconds = Number(h ?? 0) * 3600 + Number(m ?? 0) * 60 + Number(s);
+  return seconds * 1000 + Number((fraction ?? '').padEnd(3, '0'));
+}
+
+export type Passage = {
+  timelineId: string;
+  packageRevisionId?: string;
+  exact: boolean;
+  start: string;
+  end: string;
+  durationMs?: number;
+  label?: string;
+};
+
+export function savedPassage(reference: VideoReference): Passage | undefined {
+  if (!reference.timelineId) return;
+  return {
+    timelineId: reference.timelineId,
+    ...(reference.packageRevisionId && { packageRevisionId: reference.packageRevisionId }),
+    exact: !!reference.packageRevisionId,
+    start: reference.startMs === undefined ? '' : videoTime(reference.startMs),
+    end: reference.endMs === undefined ? '' : videoTime(reference.endMs),
+  };
+}
+
+export function selectedPassage({ timelineId, packageRevisionId, durationMs, label }: VideoSource): Passage {
+  return { timelineId, packageRevisionId, durationMs, label, exact: false, start: '', end: '' };
+}
+
+/** Project only the identity and timing of a citation. Never spread a delivery source into a snapshot. */
+export function passageReference(subjectId: string, passage?: Passage): VideoReference | null {
+  if (!passage) return isVideoReference({ subjectId }) ? { subjectId } : null;
+  const { start, end, durationMs, timelineId, packageRevisionId, exact } = passage;
+  const startMs = start.trim() ? parseVideoTime(start) : undefined;
+  const endMs = end.trim() ? parseVideoTime(end) : undefined;
+  if (startMs === null || endMs === null || (exact && !packageRevisionId)) return null;
+  if (durationMs !== undefined && ((startMs ?? 0) >= durationMs || (endMs ?? 0) > durationMs)) return null;
+  const reference = {
+    subjectId,
+    timelineId,
+    ...(exact && packageRevisionId && { packageRevisionId }),
+    ...(startMs !== undefined && { startMs }),
+    ...(endMs !== undefined && { endMs }),
+  };
+  return isVideoReference(reference) ? reference : null;
+}

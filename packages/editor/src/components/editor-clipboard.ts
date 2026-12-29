@@ -1,7 +1,12 @@
 import { Extension, type Editor } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
 import type { DocumentProfile } from '@rezics/document';
-import { parseComponentAttributes, parseImageAttributes, parseMediaAttributes } from './document-component-data.ts';
+import {
+  parseComponentAttributes,
+  parseImageAttributes,
+  parseMediaAttributes,
+  parseVideoAttributes,
+} from './document-component-data.ts';
 import { validFormattingMetadata } from './document-style.ts';
 import { editorSnapshot, maxSnapshotBytes } from './rich-text-editor-snapshot.ts';
 
@@ -23,6 +28,10 @@ export function validateStructuredPastedHTML(html: string, admitted?: ReadonlySe
       return false;
   for (const element of root.querySelectorAll<HTMLElement>('[data-document-media]'))
     if (element.tagName !== 'FIGURE' || (admitted && !admitted.has('media')) || !parseMediaAttributes(element))
+      return false;
+  if (root.querySelector('figure[data-media="video"], video')) return false;
+  for (const element of root.querySelectorAll<HTMLElement>('[data-document-video]'))
+    if (element.tagName !== 'FIGURE' || (admitted && !admitted.has('video')) || !parseVideoAttributes(element))
       return false;
   if (
     admitted &&

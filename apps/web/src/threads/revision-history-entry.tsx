@@ -111,6 +111,7 @@ function HistoryDocument({
   return (
     <PostImageSources locale={locale} enabled={revision.mediaIds.length > 0} headingLevel={5}>
       <DocumentBody
+        linkedVideos
         className="mx-0! w-full overflow-x-auto [overflow-wrap:anywhere]"
         document={revision.body}
         mentions={mentions}

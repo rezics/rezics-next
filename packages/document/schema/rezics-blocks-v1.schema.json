@@ -451,6 +451,9 @@
                 "$ref": "#/$defs/blocks_media"
               },
               {
+                "$ref": "#/$defs/blocks_video"
+              },
+              {
                 "$ref": "#/$defs/blocks_extensionBlock"
               }
             ]
@@ -798,6 +801,9 @@
                 "$ref": "#/$defs/blocks_media"
               },
               {
+                "$ref": "#/$defs/blocks_video"
+              },
+              {
                 "$ref": "#/$defs/blocks_extensionBlock"
               }
             ]
@@ -1060,6 +1066,9 @@
                 "$ref": "#/$defs/blocks_media"
               },
               {
+                "$ref": "#/$defs/blocks_video"
+              },
+              {
                 "$ref": "#/$defs/blocks_extensionBlock"
               }
             ]
@@ -1244,6 +1253,9 @@
               },
               {
                 "$ref": "#/$defs/blocks_media"
+              },
+              {
+                "$ref": "#/$defs/blocks_video"
               },
               {
                 "$ref": "#/$defs/blocks_extensionBlock"
@@ -1508,6 +1520,9 @@
               },
               {
                 "$ref": "#/$defs/blocks_media"
+              },
+              {
+                "$ref": "#/$defs/blocks_video"
               },
               {
                 "$ref": "#/$defs/blocks_extensionBlock"
@@ -2003,6 +2018,9 @@
                 "$ref": "#/$defs/blocks_media"
               },
               {
+                "$ref": "#/$defs/blocks_video"
+              },
+              {
                 "$ref": "#/$defs/blocks_extensionBlock"
               }
             ]
@@ -2158,6 +2176,9 @@
               },
               {
                 "$ref": "#/$defs/blocks_media"
+              },
+              {
+                "$ref": "#/$defs/blocks_video"
               },
               {
                 "$ref": "#/$defs/blocks_extensionBlock"
@@ -2355,16 +2376,125 @@
                 },
                 {
                   "type": "string",
-                  "const": "video"
-                },
-                {
-                  "type": "string",
                   "const": "file"
                 }
               ]
             },
             "caption": {
               "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "blocks_video": {
+      "type": "object",
+      "required": [
+        "type",
+        "attrs"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "const": "video"
+        },
+        "attrs": {
+          "type": "object",
+          "required": [
+            "id",
+            "reference"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            },
+            "lang": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "dir": {
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "const": "ltr"
+                    },
+                    {
+                      "type": "string",
+                      "const": "rtl"
+                    },
+                    {
+                      "type": "string",
+                      "const": "auto"
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "reference": {
+              "type": "object",
+              "required": [
+                "subjectId"
+              ],
+              "properties": {
+                "subjectId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "timelineId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "packageRevisionId": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+                },
+                "startMs": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "endMs": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              },
+              "additionalProperties": false,
+              "dependentRequired": {
+                "packageRevisionId": [
+                  "timelineId"
+                ],
+                "startMs": [
+                  "timelineId"
+                ],
+                "endMs": [
+                  "startMs"
+                ]
+              }
+            },
+            "caption": {
+              "type": "string"
+            },
+            "conceal": {
+              "type": "boolean"
             }
           },
           "additionalProperties": false

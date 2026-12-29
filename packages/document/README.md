@@ -20,7 +20,7 @@ ProseMirror interchange standard.
 | ------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
 | Document Core | Snapshot envelope and common node/mark shape                                                                       | [Core schema](schema/rezics-document-core-v1.schema.json) |
 | Text          | Paragraphs, headings, quotations, lists, tasks, code, links, language, ruby, mentions, footnotes and text emphasis | [Text schema](schema/rezics-text-v1.schema.json)          |
-| Blocks        | Text plus tables, images, media and opaque components                                                              | [Blocks schema](schema/rezics-blocks-v1.schema.json)      |
+| Blocks        | Text plus tables, images, video references, audio, files and opaque components                                     | [Blocks schema](schema/rezics-blocks-v1.schema.json)      |
 
 ```ts
 import { fromPlainText, parseDocument, serializeDocument } from '@rezics/document';
@@ -130,6 +130,40 @@ input returns `null`. Neither result authorizes a read or establishes a revision
 
 Blocks images retain `src`, `alt`, `title`, `width`, `height` and `conceal` as
 content attributes. Media object references are added by the upload contract.
+
+### Video references
+
+In Blocks, a `video` node has a stable block `id`, a required `reference` and optional
+`caption`, `conceal`, `lang` and `dir`. This example cites seven seconds of one cut.
+
+```json
+{
+  "type": "video",
+  "attrs": {
+    "id": "first-horn",
+    "reference": {
+      "subjectId": "01958420-7d07-7223-80a8-650a77277811",
+      "timelineId": "01958420-7d07-7223-80a8-650a77277812",
+      "startMs": 42000,
+      "endMs": 49000
+    },
+    "caption": "The first horn"
+  }
+}
+```
+
+Use `isVideoReference` from `@rezics/document/snapshot` before inserting a reference.
+A lone `subjectId` follows the work's current selection. Supply a `timelineId` to keep
+one cut and optionally a `packageRevisionId` for an exact encode. IDs use lowercase UUIDs.
+Times are nonnegative safe integer milliseconds on that cut. The exclusive end requires a
+start. The runtime also checks that the end exceeds the start. `videoInterval` preserves
+millisecond precision in the readable label.
+
+Only these fields can occur in the reference. The host resolves visibility, delivery and
+duration on each visit. The caption is author text and shares the occurrence's spoiler
+setting. Generic `media` accepts only `audio` and `file`.
+
+### Normalized snapshots
 
 Normalized snapshots, including those from `fromPlainText` and `fromMarkdown`,
 are deeply frozen; copy one (for example with `structuredClone`) to change it.

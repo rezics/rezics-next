@@ -68,6 +68,7 @@ function SubjectReviewBody({ thread, href, locale }: { thread: CommunityThread; 
                   body: (
                     <div className="min-w-0 whitespace-normal">
                       <DocumentBody
+                        linkedVideos
                         document={body}
                         locale={locale}
                         className="mx-0! min-w-0 max-w-none! overflow-x-auto text-base! leading-[1.55]! wrap-anywhere [&_p]:my-0!"

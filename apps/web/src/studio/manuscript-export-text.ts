@@ -77,6 +77,7 @@ function manuscriptText(body: DocumentSnapshot, format: ManuscriptFormat) {
     switch (type) {
       case 'horizontalRule':
         return paragraph('* * *');
+      case 'video':
       case 'media':
       case 'image': {
         media = true;

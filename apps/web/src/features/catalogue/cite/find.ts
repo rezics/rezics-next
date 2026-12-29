@@ -2,9 +2,14 @@ import type { ReadBookIsbn } from '../../../books/catalogue/isbn-intake';
 import type { Locale } from '../../../paraglide/runtime.js';
 import type { searchSubjectChoices } from '../../../subject/choice-search';
 import { editionChoices, entryInput, type EntryMatches } from '../entry-lookup';
+import { videoSource, videoTypes } from '../../../video/passage';
 import type { ReadSource } from './project';
 
-export type Filter = 'all' | 'bf:Instance' | 'schema:MusicRecording';
+export type Filter = 'all' | 'bf:Instance' | 'schema:MusicRecording' | 'video';
+function filterTypes(filter: Filter) {
+  return filter === 'all' ? undefined : filter === 'video' ? videoTypes : filter;
+}
+
 export type Finder = {
   (text: string, filter: Filter, signal: AbortSignal): Promise<EntryMatches>;
   page?: (
@@ -28,18 +33,22 @@ export function citationFinder(
     const input = entryInput(text);
     switch (input.kind) {
       case 'name': {
-        const items = await byName(input.text, signal, filter === 'all' ? undefined : filter);
+        const items = await byName(input.text, signal, filterTypes(filter));
         signal.throwIfAborted();
         return { kind: 'ready', items };
       }
       case 'isbn':
-        return filter === 'schema:MusicRecording'
+        return filter === 'schema:MusicRecording' || filter === 'video'
           ? { kind: 'ready', items: [] }
           : editionChoices(input.isbn, locale, byIsbn, signal);
       case 'exact': {
         const result = await read(input.id, signal);
         signal.throwIfAborted();
-        if (!result || result.id !== input.id || (filter !== 'all' && result.subjectType !== filter))
+        if (
+          !result ||
+          result.id !== input.id ||
+          (filter === 'video' ? !videoSource(result.subjectType) : filter !== 'all' && result.subjectType !== filter)
+        )
           return { kind: 'ready', items: [] };
         return {
           kind: 'ready',
@@ -64,7 +73,7 @@ export function citationFinder(
     find.page = (text, signal, cursor, filter) => {
       const input = entryInput(text);
       return input.kind === 'name'
-        ? page(input.text, signal, cursor, filter === 'all' ? undefined : filter)
+        ? page(input.text, signal, cursor, filterTypes(filter))
         : Promise.resolve({ items: [], next: null });
     };
   return find;

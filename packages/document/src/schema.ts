@@ -6,6 +6,7 @@ import { Schema, type NodeSpec, type MarkSpec, type DOMOutputSpec } from 'prosem
 import { nodes as basicNodes, marks as basicMarks } from 'prosemirror-schema-basic';
 import { bulletList, orderedList, listItem } from 'prosemirror-schema-list';
 import { tableNodes } from 'prosemirror-tables';
+import { isVideoReference, videoReferenceSchema } from './video.ts';
 import type { DocumentProfile } from './types.ts';
 
 const closed = { additionalProperties: false };
@@ -92,8 +93,14 @@ export const nodeAttributes: Record<string, Record<string, TSchema>> = {
   media: {
     ...common,
     src: Type.String({ minLength: 1 }),
-    kind: choice(['audio', 'video', 'file']),
+    kind: choice(['audio', 'file']),
     caption: Type.Optional(Type.String()),
+  },
+  video: {
+    ...common,
+    reference: videoReferenceSchema,
+    caption: Type.Optional(Type.String()),
+    conceal: Type.Optional(Type.Boolean()),
   },
   extensionBlock: {
     ...common,
@@ -165,6 +172,7 @@ export const blocksNodeNames = [
   'tableHeader',
   'image',
   'media',
+  'video',
   'extensionBlock',
   'extensionInline',
 ] as const;
@@ -351,6 +359,24 @@ function createSchema(profile: DocumentProfile): Schema {
       atom: true,
       attrs: { src: {}, kind: {}, caption: { default: '' } },
       toDOM: (node) => ['figure', { 'data-media-kind': node.attrs.kind }, node.attrs.caption || node.attrs.src],
+    });
+    nodes.video = block({
+      group: 'block',
+      atom: true,
+      attrs: {
+        reference: {
+          validate: (value: unknown) => {
+            if (!isVideoReference(value)) throw new RangeError('Invalid video reference');
+          },
+        },
+        caption: { default: '' },
+        conceal: { default: false },
+      },
+      toDOM: (node) => [
+        'figure',
+        { 'data-document-video': JSON.stringify(node.attrs) },
+        node.attrs.conceal ? '' : node.attrs.caption,
+      ],
     });
     const extensionAttrs = {
       id: { default: null },

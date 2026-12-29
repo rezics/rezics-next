@@ -10,6 +10,8 @@ import {
   parseImageAttributes,
   mediaDOMAttributes,
   parseMediaAttributes,
+  videoDOMAttributes,
+  parseVideoAttributes,
 } from '../src/components/document-component-data.ts';
 import { applyImageProperties, applyMediaCaption, imageDimension } from '../src/components/editor-media-commands.ts';
 import {
@@ -82,6 +84,44 @@ test('opaque string metadata is JSON-escaped so HTML parsing cannot normalize au
   for (const field of ['definition', 'version', 'fallback'])
     expect(encoded[`data-document-component-${field}`]).not.toContain('\u0000');
   expect(parseComponentAttributes(element(encoded))).toEqual(attrs);
+});
+
+test('a concealed video cannot invoke the player host or expose its caption before disclosure', () => {
+  const reference = {
+    subjectId: '0193b000-0000-7000-8000-000000000102',
+    timelineId: '0193b000-0000-7000-8000-000000000103',
+    startMs: 5,
+    endMs: 1000,
+  };
+  const attrs = { id: 'video', reference, caption: 'Opening credits', conceal: true, lang: null, dir: null };
+  const clipboard = videoDOMAttributes(attrs);
+  expect(parseVideoAttributes(element(clipboard))).toEqual(attrs);
+  expect(
+    parseVideoAttributes(element(videoDOMAttributes({ ...attrs, reference: { ...reference, grant: 'foreign' } }))),
+  ).toBe(false);
+  expect(
+    parseMediaAttributes(element(mediaDOMAttributes({ id: 'fake', src: 'remote', caption: '', kind: 'video' }))),
+  ).toBe(false);
+  const show = (conceal: boolean) => {
+    const { editor } = editorStateFixture({ type: 'doc', content: [{ type: 'video', attrs: { ...attrs, conceal } }] });
+    return editorSnapshot(editor.state.doc, 'blocks');
+  };
+  const calls: unknown[] = [];
+  const renderVideo = (occurrence: unknown) => {
+    calls.push(occurrence);
+    return 'Open here';
+  };
+  const hidden = renderToStaticMarkup(createElement(DocumentBody, { document: show(true), renderVideo }));
+  expect(calls).toHaveLength(0);
+  expect(hidden).not.toContain(attrs.caption);
+  expect(hidden).not.toContain(reference.subjectId);
+  const document = show(false);
+  const inert = renderToStaticMarkup(createElement(DocumentBody, { document }));
+  expect(inert).toContain('00:00.005–00:01');
+  expect(inert).not.toContain('<video');
+  const visible = renderToStaticMarkup(createElement(DocumentBody, { document, renderVideo }));
+  expect(visible).toContain('Open here');
+  expect(calls).toEqual([{ id: attrs.id, reference, caption: attrs.caption, conceal: false }]);
 });
 
 test('image/media clipboard uses inert attributes and roundtrips every occurrence value', () => {
@@ -157,7 +197,7 @@ test('equal-byte media visit replacement retires property targets even when the 
 test('media captions change without changing the admitted kind/source; unavailable leaves stay readable', () => {
   const fixture = editorStateFixture({
     type: 'doc',
-    content: [{ type: 'media', attrs: { id: 'media', src: 'source', kind: 'video', caption: 'Before' } }],
+    content: [{ type: 'media', attrs: { id: 'media', src: 'source', kind: 'audio', caption: 'Before' } }],
   });
   const { editor } = fixture;
   expect(applyMediaCaption({ editor, node: editor.state.doc.firstChild!, getPos: () => 0 }, 'After', () => true)).toBe(
@@ -166,7 +206,7 @@ test('media captions change without changing the admitted kind/source; unavailab
   expect(editor.state.doc.firstChild!.attrs).toMatchObject({
     id: 'media',
     src: 'source',
-    kind: 'video',
+    kind: 'audio',
     caption: 'After',
   });
   const html = renderToStaticMarkup(

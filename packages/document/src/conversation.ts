@@ -203,7 +203,7 @@ function link(value: unknown) {
 function checkNode(node: DocumentNode) {
   // Imported records cannot claim native account mentions, opaque components or media grants.
   requireValid(
-    !['image', 'media', 'mention', 'extensionBlock', 'extensionInline'].includes(node.type),
+    !['image', 'media', 'video', 'mention', 'extensionBlock', 'extensionInline'].includes(node.type),
     'embedded resource',
   );
   for (const mark of node.marks ?? []) if (mark.type === 'link') link(mark.attrs?.href);

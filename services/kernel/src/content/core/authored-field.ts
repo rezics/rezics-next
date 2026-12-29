@@ -29,7 +29,7 @@ export function authoredFieldContainsMedia(document: unknown): boolean {
   const pending: DocumentNode[] = [document as DocumentNode];
   while (pending.length) {
     const node = pending.pop()!;
-    if (node.type === 'image' || node.type === 'media') return true;
+    if (node.type === 'image' || node.type === 'media' || node.type === 'video') return true;
     if (Array.isArray(node.content)) pending.push(...node.content);
   }
   return false;

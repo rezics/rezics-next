@@ -1,3 +1,7 @@
+import type { VideoReference } from '@rezics/document/snapshot';
+import { PassageFields } from '../../../video/passage-fields';
+import { passageReference, type Passage } from '../../../video/passage';
+import { passageKey, passagePath, videoSource } from './passage';
 import { useId, useState, type ReactNode } from 'react';
 import { EntityPicker } from '@rezics/ui/entity-picker';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -40,7 +44,7 @@ export function FinderField({
         {action}
       </div>
       <div className="flex flex-wrap gap-1">
-        {(['all', 'bf:Instance', 'schema:MusicRecording'] as const).map((kind) => (
+        {(['all', 'bf:Instance', 'schema:MusicRecording', 'video'] as const).map((kind) => (
           <Button
             key={kind}
             variant={kind === filter ? 'secondary' : 'ghost'}
@@ -58,7 +62,9 @@ export function FinderField({
               ? m.library_state_all({}, o)
               : kind === 'bf:Instance'
                 ? m.bd_list_edition({}, o)
-                : m.discovery_work_context_kind_recording({}, o)}
+                : kind === 'video'
+                  ? m.subject_gallery_video({}, o)
+                  : m.discovery_work_context_kind_recording({}, o)}
           </Button>
         ))}
       </div>
@@ -164,6 +170,7 @@ export type Draft = {
   source?: Source | null;
   location: string;
   locationSource: string;
+  passage?: Passage | undefined;
   position: number | null;
   authors: Author[];
   returnTo?: ExportReturn | undefined;
@@ -176,6 +183,7 @@ export function Editor({
   rows,
   change,
   changeAuthors,
+  changePassage,
   save,
   replace,
   cancel,
@@ -187,13 +195,16 @@ export function Editor({
   rows: Row[];
   change: (location: string) => void;
   changeAuthors: (authors: Author[]) => void;
-  save: (source: Source, location: string, authors: Author[]) => void;
+  changePassage?: (passage?: Passage) => void;
+  save: (source: Source, location: string, authors: Author[], video?: VideoReference) => void;
   replace?: () => void;
   cancel: () => void;
   retry: () => void;
 }) {
   const o = { locale };
-  const { source, location, position } = draft;
+  const { source, location, position, passage } = draft;
+  const playable = !!source && videoSource(source.subjectType);
+  const video = passage ? (playable ? passageReference(draft.id, passage) : null) : undefined;
   const transferred = draft.locationSource !== draft.id && !!line(location);
   const authors = prepareAuthors(draft.authors);
   const changed =
@@ -201,12 +212,19 @@ export function Editor({
   const conflict = !!source && !!draft.authors.length && !needsAuthors(source);
   const incomplete = draft.authors.some((a) => ('literal' in a ? !line(a.literal) : !line(a.family) || !line(a.given)));
   const preview =
-    source && !transferred && !conflict && authors && formatCitation(source, location, locale, origin, authors);
+    source &&
+    !transferred &&
+    !conflict &&
+    authors &&
+    video !== null &&
+    formatCitation(source, location, locale, origin, authors, video);
   const duplicate = rows.some(
-    (row, index) => index !== position && row.id === draft.id && row.location === line(location),
+    (row, index) =>
+      index !== position &&
+      passageKey(row) === passageKey({ id: draft.id, location: line(location), video: video ?? undefined }),
   );
   const submit = () => {
-    if (source && preview && authors && !duplicate) save(source, line(location), authors);
+    if (source && preview && authors && video !== null && !duplicate) save(source, line(location), authors, video);
   };
   const previous = position === null ? undefined : rows[position];
   return (
@@ -235,7 +253,11 @@ export function Editor({
               {m.cite_changed({}, o)}
             </p>
           )}
-          <Evidence source={source} locale={locale} />
+          <Evidence source={video ? { ...source, path: passagePath(source.path, video) } : source} locale={locale} />
+          {playable && changePassage && (
+            <PassageFields key={draft.id} subjectId={draft.id} use="watch" value={passage} change={changePassage} />
+          )}
+          {passage && !playable && <p role="alert">{m.document_video_unavailable({}, o)}</p>}
         </>
       ) : (
         <div className="space-y-2">
@@ -267,7 +289,7 @@ export function Editor({
           )}
         </div>
       )}
-      {source && !transferred && !conflict && authors && !preview && validLocation(location) && (
+      {source && video !== null && !transferred && !conflict && authors && !preview && validLocation(location) && (
         <p role="alert">{m.subject_citation_unavailable({}, o)}</p>
       )}
       {duplicate && (
