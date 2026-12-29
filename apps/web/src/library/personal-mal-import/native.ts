@@ -205,7 +205,10 @@ export function kernelMalPort(
   originConfigured: boolean,
 ): MalImportPort {
   const headers = (authorization: string) => ({ authorization });
-  const keyedHeaders = (authorization: string, key: string) => ({ authorization, 'idempotency-key': key });
+  const keyedHeaders = (authorization: string, key: string) => ({
+    authorization,
+    'idempotency-key': JSON.stringify(key),
+  });
   async function call<T>(
     command: MalCommand,
     send: (mal: MalSurface, authorization: string) => Promise<NativeResult>,
