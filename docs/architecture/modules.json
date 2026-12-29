@@ -3459,12 +3459,15 @@
         "apps/web/src/checkout/creator-statements-current.tsx",
         "apps/web/src/checkout/entitlement-history-address.ts",
         "apps/web/src/checkout/entitlements-current.tsx",
+        "apps/web/src/checkout/external-subject-channels.tsx",
         "apps/web/src/checkout/offer-page.tsx",
         "apps/web/src/checkout/offer.ts",
         "apps/web/src/checkout/order-history-address.tsx",
         "apps/web/src/checkout/order-page.tsx",
         "apps/web/src/checkout/order.ts",
-        "apps/web/src/checkout/orders-current.tsx"
+        "apps/web/src/checkout/orders-current.tsx",
+        "apps/web/src/checkout/payment-methods/initial.ts",
+        "apps/web/src/checkout/payment-methods/page.tsx"
       ],
       "allowedDependencies": [
         "browser-reader-lifetime",
@@ -4599,6 +4602,7 @@
         "apps/web/src/atlas/exploration-library.tsx",
         "apps/web/src/atlas/gallery.tsx",
         "apps/web/src/atlas/studio.tsx",
+        "apps/web/src/benchmarks/address.ts",
         "apps/web/src/benchmarks/workspace.tsx",
         "apps/web/src/books/opening-count-review.tsx",
         "apps/web/src/books/reader/downloaded-chapters.tsx",
