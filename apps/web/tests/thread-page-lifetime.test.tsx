@@ -28,6 +28,7 @@ const restoreDomGlobals = installDomGlobals({
   document: window.document,
   navigator: window.navigator,
   location: window.location,
+  history: window.history,
   HTMLElement: window.HTMLElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLFormElement: window.HTMLFormElement,
@@ -535,9 +536,12 @@ afterAll(async () => {
   slugReader.mockRestore();
   personalReader.mockRestore();
   notifyManager.setScheduler((callback) => setTimeout(callback, 0));
-  await window.happyDOM.close();
-  restoreDomGlobals();
-  mock.restore();
+  try {
+    await window.happyDOM.close();
+  } finally {
+    restoreDomGlobals();
+    mock.restore();
+  }
 });
 
 test('building a child favorites query does not publish a public thread update during render', async () => {
@@ -979,17 +983,27 @@ test('the reply composer shows the selected post excerpt and author without a pr
     preferences: withShelfAdvice({ spoilerLevel: 0, suitability: 'blur', shelf: {}, version: 1 }),
   });
   try {
+    // Resolve the real lazy module before the signed read admits the collapsed composer.
+    await import('../src/threads/subject-boards/post-editor');
     await page.settlePage(0, pageWithReply(threadId));
     await page.settlePersonal(0, personalFor(threadId, id(45)));
-    const editor = () => page.host.querySelector('#reply .ProseMirror[contenteditable="true"]');
-    await until(() => !!editor(), 'the prepared reply editor');
-    const prepared = editor();
-    const composer = page.host.querySelector(`section[aria-label="${m.thread_reply_label()}"]`);
+    const composer = page.host.querySelector<HTMLElement>(`section[aria-label="${m.thread_reply_label()}"]`);
+    expect(composer?.hidden).toBe(false);
     expect(composer?.getAttribute('aria-hidden')).toBe('true');
+    const prepared = composer?.querySelector('[data-editor-surface]');
+    expect(prepared?.isConnected).toBe(true);
     expect(preferences).not.toHaveBeenCalled();
-    const reply = page.host.querySelector<HTMLButtonElement>(`button[aria-label="${m.thread_reply_to_post()}"]`);
+
+    const reply = page.host.querySelector<HTMLButtonElement>(
+      `#post-${id(45)} button[aria-label="${m.thread_reply_to_post()}"]`,
+    );
     expect(reply?.disabled).toBe(false);
     await act(async () => reply!.click());
+    expect(composer?.getAttribute('aria-hidden')).toBe('false');
+    const editor = () => page.host.querySelector('#reply .ProseMirror[contenteditable="true"]');
+    await until(() => !!editor(), 'the expanded reply editor');
+    const active = editor();
+    expect(prepared?.contains(active)).toBe(true);
     expect(preferences).toHaveBeenCalledTimes(1);
     const context = composer?.querySelector('[data-slot="reply-context"]');
     expect(context?.textContent).toContain('Private reply body disclosure');
@@ -1004,7 +1018,7 @@ test('the reply composer shows the selected post excerpt and author without a pr
     expect(composer?.getAttribute('aria-hidden')).toBe('true');
     await act(async () => page.host.querySelector<HTMLButtonElement>('[data-slot="thread-reply-entry"]')!.click());
     expect(composer?.getAttribute('aria-hidden')).toBe('false');
-    expect(editor()).toBe(prepared);
+    expect(editor()).toBe(active);
     expect(preferences).toHaveBeenCalledTimes(1);
   } finally {
     preferences.mockRestore();
