@@ -159,13 +159,23 @@ function kindLabel({ subject, definitions, locale, realm }: Reading, property: s
   );
 }
 
-function AssetRows(reading: Reading & { fields: AssetField[] }) {
+function AssetRows(reading: Reading & { fields: AssetField[]; inspector?: boolean }) {
   const { fields, related, locale, link } = reading;
   return (
     <FactRows>
       {fields.map(({ property, rows, kind, label, group }) => (
-        <FactRow key={property} data-property={property} label={label.text} labelLang={label.lang}>
-          {rows.slice(0, 3).map(({ statement, content, qualifiers }) => (
+        <FactRow
+          key={property}
+          data-property={property}
+          label={label.text}
+          labelLang={label.lang}
+          className={
+            reading.inspector
+              ? 'grid-cols-2 sm:grid-cols-2 gap-x-2 py-2 [&_dd]:col-start-2 [&_dd]:text-end [&_dt]:font-normal [&_dt]:text-muted-foreground'
+              : undefined
+          }
+        >
+          {(reading.inspector ? rows : rows.slice(0, 3)).map(({ statement, content, qualifiers }) => (
             <FactValue
               key={statement.id}
               className={
@@ -364,10 +374,59 @@ function localPreview(reading: AssetReading, kind: string | undefined) {
   );
 }
 
-export function AssetLead({ reading, showOverview }: { reading: AssetReading; showOverview?: () => void }) {
+function inspectorField(field: AssetField) {
+  return field.group === 'fact' || field.property === 'rezics:compatibleWith';
+}
+
+export function assetDetail(
+  reading: AssetReading | undefined,
+  galleryHref: string | undefined,
+  showOverview: () => void,
+) {
+  if (!reading) return { media: null, inspector: null, preview: null };
+  const { fields, locale } = reading;
+  const options = { locale: locale as never };
+  const licenceName = fields.some(({ property }) => property === 'rezics:licenseName');
+  const licence = licenceName || fields.some(({ property }) => property === 'schema:license');
+  const kind = fields.find((field) => field.property === 'rezics:assetKind')?.rows[0]?.content;
+  const facts = fields.filter(
+    (field) => inspectorField(field) || (!licenceName && field.property === 'schema:license'),
+  );
+  return {
+    preview: !reading.readerPreferencesPending && reading.inspect === 'asset' && localPreview(reading, kind),
+    media: assetGalleryPreview({ ...reading, galleryHref }, (href, gallery) => (
+      <div className="min-w-0 space-y-2">
+        {gallery}
+        {href && (
+          <a className={action} href={href}>
+            {m.subject_gallery({}, options)}
+            <ArrowRight aria-hidden className="ms-1 size-4 rtl:rotate-180" />
+          </a>
+        )}
+      </div>
+    )),
+    inspector: (
+      <div className="min-w-0 space-y-3 text-sm">
+        {facts.length > 0 && <AssetRows {...reading} fields={facts} inspector />}
+        {!licence && <p className="text-muted-foreground">{m.asset_licence_missing({}, options)}</p>}
+        <AssetLead reading={reading} showOverview={showOverview} inspected />
+      </div>
+    ),
+  };
+}
+
+export function AssetLead({
+  reading,
+  showOverview,
+  inspected,
+}: {
+  reading: AssetReading;
+  showOverview?: () => void;
+  inspected?: boolean;
+}) {
   const { locale, fields, reader, components } = reading;
   const asset = reading.inspect === 'asset';
-  if (!reading.inspect) return null;
+  if (!reading.inspect && !inspected) return null;
   const options = { locale: locale as never };
   const kind = asset ? fields.find((field) => field.kind)?.rows[0]?.content : undefined;
   const facts = fields.filter((field) => field.group === 'fact');
@@ -376,7 +435,7 @@ export function AssetLead({ reading, showOverview }: { reading: AssetReading; sh
   );
   return (
     <div data-slot="asset-lead" className="min-w-0 space-y-2 text-sm lg:pb-2">
-      {(facts.length > 0 || asset) && (
+      {!inspected && (facts.length > 0 || asset) && (
         <div className="min-w-0 font-medium wrap-anywhere">
           {facts.map(({ property, rows, kind, label }, index) => (
             <span key={property}>
@@ -430,7 +489,7 @@ export function AssetLead({ reading, showOverview }: { reading: AssetReading; sh
               {...reading}
             />
           )}
-          {asset && localPreview(reading, kind)}
+          {asset && !inspected && localPreview(reading, kind)}
         </div>
       )}
       {components.map((field) => (
@@ -444,32 +503,38 @@ export function AssetOverview({
   reading,
   galleryHref,
   lead,
+  inspected,
 }: {
   reading: AssetReading;
   galleryHref: string | undefined;
   lead: boolean;
+  inspected?: boolean;
 }) {
   const { subject, definitions, locale, reader, related, realm, fields, technical, components } = reading;
   const kind = fields.find((field) => field.property === 'rezics:assetKind')?.rows[0]?.content;
   const requirements = fields.find((field) => field.property === 'rezics:requires');
   const options = { locale: locale as never };
-  const preview = assetGalleryPreview(
-    { subject, related, definitions, locale, reader, realm, galleryHref },
-    (href, gallery) => (
+  const preview =
+    !inspected &&
+    assetGalleryPreview({ subject, related, definitions, locale, reader, realm, galleryHref }, (href, gallery) => (
       <OverviewSection title={m.subject_gallery({}, options)} headingId="asset-gallery" href={href}>
         {gallery}
       </OverviewSection>
-    ),
-  );
+    ));
   const files = fields.find((field) => field.property === 'rezics:hasFile');
   // The lead already shows the kind, version and formats. Keep linked Files separate from the version's terms.
   const compact = fields.filter(
     (field) =>
       (field.group === 'destination' && field.property !== 'schema:contentUrl') ||
-      (field.group === 'fact' && (!reading.inspect || field.property === 'rezics:licenseName')),
+      (field.group === 'fact' && ((!inspected && !reading.inspect) || field.property === 'rezics:licenseName')),
   );
   const connections = fields.filter(
-    (field) => field.group === 'connection' && field !== requirements && !components.includes(field) && field !== files,
+    (field) =>
+      field.group === 'connection' &&
+      field !== requirements &&
+      !components.includes(field) &&
+      field !== files &&
+      !(inspected && (inspectorField(field) || field.property === 'schema:author')),
   );
   const identity = pageText(subject.labels, locale);
   const packageSubject = ['rezics:Package', 'rezics:PackageRelease'].includes(subject.type);

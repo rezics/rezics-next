@@ -32,7 +32,16 @@ function summary(entry: CatalogueEntry, locale: string): NonNullable<SubjectRead
     ...(entry.values && description.text
       ? { description: { language: description.lang ?? 'en', value: description.text } }
       : {}),
-    cover: image ? (landscape ? { ...image, height: 180 } : image) : null,
+    cover: image
+      ? landscape
+        ? {
+            ...image,
+            width: 960,
+            height: 540,
+            variants: ([320, 480, 960] as const).map((width) => ({ format: 'webp' as const, width })),
+          }
+        : image
+      : null,
   };
 }
 
@@ -54,7 +63,10 @@ export function exampleSubjectRead(entry: CatalogueEntry, locale: string, charac
       rezics: { release: release.digest, revision: 1 },
       ...part(id, value),
       qualifiers,
-      references: [],
+      references:
+        (id === 'rezics:licenseName' || id === 'schema:license') && entry.values?.['schema:license']
+          ? [{ hash: 'asset-terms', parts: [part('schema:url', entry.values['schema:license'])] }]
+          : [],
     };
     (statements[id] ??= []).push(statement);
   }
@@ -99,6 +111,32 @@ export function exampleSubjectRead(entry: CatalogueEntry, locale: string, charac
     summary: summary(entry, locale),
     account: null,
   };
+}
+
+export function exampleVersionLinks(parent: string, request: Request) {
+  const query = new URL(request.url).searchParams;
+  const property = 'rezics:versionOfAsset';
+  if (
+    entryById.get(parent)?.type !== 'rezics:CreativeAsset' ||
+    query.get('property') !== property ||
+    query.get('context') !== PAGE_GLOBAL_CONTEXT ||
+    query.has('cursor')
+  )
+    return;
+  const locale = query.get('language') ?? 'en';
+  const links = catalogue.flatMap((entry) => {
+    if (!entry.items?.[property]?.includes(parent)) return [];
+    const { subject, summary } = exampleSubjectRead(entry, locale);
+    return (subject.statements[property] ?? []).map((assertion) => ({
+      subject: subject.id,
+      summary,
+      assertion,
+      statement: assertion.id,
+    }));
+  });
+  const limit = Number(query.get('limit'));
+  if (!Number.isSafeInteger(limit) || limit < 1) return;
+  return { status: 200, links: links.slice(0, limit), partial: links.length > limit, next: null };
 }
 
 function relatedLabels(entry: CatalogueEntry) {
@@ -207,7 +245,7 @@ export function searchHit(entry: CatalogueEntry, locale: string) {
       target: { id: entry.id },
       state: 'ready',
       observation,
-      medium: { en: String(entry.year) },
+      medium: entry.year ? { en: String(entry.year) } : (release.release as Release).types[entry.type]!.labels,
       creators: [],
       facts: [],
       statistic: {

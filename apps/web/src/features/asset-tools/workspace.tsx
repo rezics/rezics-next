@@ -16,6 +16,7 @@ import {
 import { m } from '../../paraglide/messages.js';
 import { useAudioPair } from './audio/pair';
 import { acceptsFile, comparisonTools, toolHref, toolNames, tools, type Settings, type Tool } from './catalogue';
+import type { Preset } from './particles/profile';
 import type { PreviewReference } from './selection';
 
 // Browser-only engines are independent chunks. The surrounding Subject and file controls survive an engine failure.
@@ -277,12 +278,23 @@ function Preview({
 /** Use a file that is already present in this browser, without a picker or a demo fallback. */
 export function FilePreview({ tool, file, locale }: { tool: Tool; file: File; locale: string }) {
   if (!acceptsFile(tool, file)) return null;
+  return <PreviewEngine tool={tool} file={file} locale={locale} />;
+}
+
+type Sample = { tool: Tool; locale: string; particlePreset?: Preset | undefined };
+
+/** Only authored demo entries use a built-in sample. A failed file never falls back to one. */
+export function ToolSample(props: Sample) {
+  return <PreviewEngine {...props} file={null} />;
+}
+
+function PreviewEngine({ tool, file, locale, particlePreset }: Sample & { file: File | null }) {
   const Engine = engines[tool];
   return (
     <div className="@container min-w-0">
       <EngineBoundary locale={locale}>
         <Suspense fallback={<p role="status">{m.asset_tool_loading({}, { locale: locale as never })}</p>}>
-          <Engine locale={locale} file={file} />
+          <Engine locale={locale} file={file} particlePreset={particlePreset} />
         </Suspense>
       </EngineBoundary>
     </div>

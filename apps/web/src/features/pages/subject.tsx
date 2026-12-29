@@ -8,7 +8,8 @@ import { SubjectStreamDirectory, selectedStreamDocument } from './subject-stream
 import './subject-page-render-binding';
 import { VideoOverview } from '../catalogue/subject-gallery/reading';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
-import { AssetDiscovery, AssetLead, AssetOverview, projectAsset } from './asset-overview';
+import { isAssetShelf } from '../../library/asset-shelf';
+import { AssetDiscovery, AssetLead, AssetOverview, assetDetail, projectAsset } from './asset-overview';
 import { isAssetProfile } from './asset-publication';
 import { ReferenceFacts, RecipeMethod } from './reference-overview';
 import { PlatformOverview } from './platform-overview';
@@ -2153,7 +2154,9 @@ export function SubjectPage({
       ? projectAsset({
           subject: read.subject,
           related: read.related,
-          definitions: vocabulary,
+          definitions:
+            vocabulary ??
+            (geographyZone ? subjectCatalogueTagDefinitions(read.subject, page.zoneAssetVocabulary) : undefined),
           locale,
           reader: publicationReader,
           readerPreferencesPending,
@@ -2164,13 +2167,18 @@ export function SubjectPage({
       : undefined;
   const assetReturn =
     assetReading?.inspect && visitReturn?.startsWith(`/${locale}/subjects/`) ? visitReturn : undefined;
+  const zoneAsset =
+    detailTop && geographyZone && read && isAssetShelf(read.subject.type)
+      ? assetDetail(assetReading, viewHref('gallery'), () => select('overview'))
+      : undefined;
   const detailLead =
     detailTop && read && !bookTop
       ? {
           family,
+          asset: zoneAsset,
           inspection:
             chapterOverview ||
-            (assetReading?.inspect && (
+            (!zoneAsset && assetReading?.inspect && (
               <AssetLead key={detailScope} reading={assetReading} showOverview={() => select('overview')} />
             )),
           eventPlaces:
@@ -2711,7 +2719,14 @@ export function SubjectPage({
             {mangaReading}
           </>
         )}
-        {assetReading && <AssetOverview reading={assetReading} galleryHref={viewHref('gallery')} lead={detailTop} />}
+        {assetReading && (
+          <AssetOverview
+            reading={assetReading}
+            galleryHref={viewHref('gallery')}
+            lead={detailTop}
+            inspected={!!zoneAsset}
+          />
+        )}
         {!detailTop && platformOverview}
         {detailTop && vocabulary && read && read.subject.type === 'schema:Recipe' ? (
           <RecipeMethod
@@ -3243,7 +3258,9 @@ export function SubjectPage({
                   <PageData
                     pageSource={page}
                     propertyLabels={
-                      page.catalogue?.state === 'released' ? page.catalogue.definitions?.properties : undefined
+                      page.catalogue?.state === 'released'
+                        ? page.catalogue.definitions?.properties
+                        : assetReading?.definitions.properties
                     }
                     editionTranslator={editionTranslator}
                     bookLead={bookLead}

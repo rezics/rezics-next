@@ -27,6 +27,20 @@ versions. Only two columns are read, including choices retained across continuat
 The response is limited to 256 KiB. A failed read withdraws the earlier result. Changing the source,
 reader, locale or preferences retires the visit and cancels pending work.
 
+## From a Zone
+
+The [asset detail](asset-detail.tsx) opens the Zone's own Subject record. It can use the native
+Overview's vocabulary when the two reads agree on the Subject ID, type, Context, revision and
+release. Only the definitions inform asset facts and source labels. Statements, related records,
+gallery media and actions still come from the selected visit. An unavailable vocabulary leaves
+the admitted cover, title and Library controls usable.
+
+On wide screens the [inspector](asset-overview.tsx) pairs the preview with the selected format,
+cited licence, creator, compatibility and version action. On a phone the inspector follows the
+preview. Saving a version acts on that exact Subject. The [lantern example](../../stories/zones/examples/personal-assets.stories.tsx)
+opens two exports with the same title and version label. Compare their formats, then save the GLB
+and follow it to the personal Library.
+
 ## Distinguish versions with the same title
 
 The [Godot submission guide](https://docs.godotengine.org/en/stable/community/asset_library/submitting_to_assetlib.html)

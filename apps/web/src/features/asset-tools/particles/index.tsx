@@ -16,9 +16,14 @@ import {
 } from './profile';
 import { height, hz, width } from './simulation';
 
-type Props = { locale: string; file: File | null; settings?: CatalogueSettings | undefined };
+type Props = {
+  locale: string;
+  file: File | null;
+  settings?: CatalogueSettings | undefined;
+  particlePreset?: Preset | undefined;
+};
 
-export default function Particles({ locale, file, settings }: Props) {
+export default function Particles({ locale, file, settings, particlePreset }: Props) {
   const o = { locale: locale as never };
   const [loaded, setLoaded] = useState<{ file: File; profile: Profile | undefined }>();
   useEffect(() => {
@@ -40,7 +45,7 @@ export default function Particles({ locale, file, settings }: Props) {
   }, [file]);
   if (file && loaded?.file !== file) return <p role="status">{m.asset_particle_loading({}, o)}</p>;
   const catalogue = catalogueProfile(settings);
-  const initial = file ? loaded?.profile : catalogue.profile;
+  const initial = file ? loaded?.profile : particlePreset ? presets[particlePreset] : catalogue.profile;
   if (!initial) return <p role="alert">{m.asset_particle_bad({}, o)}</p>;
   return (
     <div className="@container min-w-0 space-y-3">

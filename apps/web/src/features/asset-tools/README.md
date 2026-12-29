@@ -52,6 +52,12 @@ The reference supplies no file, identity check or budget.
 
 ## Mounted examples
 
+The development [Assets preview](../../zones/previews/asset-detail.tsx) opens the built-in
+model, audio, sprite and particle examples from their illustrated entries. Each uses the
+ordinary engine and labels the example. Switching back to the cover releases the engine.
+The preview saves a browser bookmark for the selected export. The [configured Zone](../../stories/zones/examples/personal-assets.stories.tsx)
+uses the current reader’s Library and opens the empty local file picker.
+
 In Web Storybook, open [Local assets](../../stories/catalogue/files-and-evidence/local-assets.stories.tsx)
 and choose **Compare a lantern pose with its inventory icon**. Scrub **Swing** in A to check the
 handle against the transparent PNG in B. The reverse interaction keeps the inspected pixel while

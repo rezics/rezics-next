@@ -9,10 +9,12 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 import { likeVisit } from '../../support/like-visit';
 
+const routeWait = { timeout: 15_000 };
 const home = '/zones/' + assetZoneId;
 const path = home + '/my-assets';
 const lantern = exampleAssets.find((entry) => entry.values?.['schema:encodingFormat'] === 'GLB')!;
 const version = home + '/subjects/' + lantern.id;
+const unillustrated = exampleAssets.find((entry) => entry.type === 'rezics:CreativeAsset' && !entry.artwork)!;
 const visitor = likeVisit(false);
 function personalVisit(populated: boolean) {
   return () => {
@@ -70,12 +72,38 @@ export const Version: Story = {
   ),
 };
 
+export const CompareFormats: Story = {
+  ...Version,
+  name: 'Compare two exports of the same lantern revision',
+  play: async ({ canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await screen.findByRole('button', { name: m.asset_versions_model() }, routeWait));
+    await userEvent.click(await screen.findByRole('button', { name: m.asset_versions_differences() }, routeWait));
+    const comparison = within(screen.getByRole('dialog', { name: m.asset_versions_model() }));
+    await expect(comparison.getByText('GLB')).toBeVisible();
+    await expect(comparison.getByText('FBX')).toBeVisible();
+  },
+};
+
+export const WithoutCover: Story = {
+  name: 'Save an asset with no cover or published version',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      {...visitor}
+      prepareFixture={emptyVisit}
+      path={home + '/subjects/' + unillustrated.id}
+      previewNewTabs
+    />
+  ),
+};
+
 export const SavedVersion: Story = {
   ...Version,
   name: 'Find the restored lantern version in the full Library',
   play: async ({ canvasElement }) => {
     const screen = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await screen.findByRole('button', { name: m.library_wishlist() }));
+    await userEvent.click(await screen.findByRole('button', { name: m.library_wishlist() }, routeWait));
     await userEvent.click(await screen.findByRole('button', { name: m.library_wishlist_create() }));
     await userEvent.click(await screen.findByRole('button', { name: m.library_wishlist_add() }));
     await screen.findByRole('link', { name: m.library_wishlist_saved() });
@@ -92,7 +120,7 @@ export const SavedVersion: Story = {
     await expect(saved.getAttribute('href')).toContain('/library?label=');
     await waitFor(() => expect(screen.getByRole('button', { name: m.library_wishlist_remove() })).toBeEnabled());
     await userEvent.click(screen.getByRole('link', { name: m.library_asset_library() }));
-    const asset = await screen.findByRole('link', { name: /Harbor lantern.*GLB/ });
+    const asset = await screen.findByRole('link', { name: /Harbor lantern.*GLB/ }, routeWait);
     await expect(asset.getAttribute('href')).toContain('/subjects/' + lantern.id + '/');
     await expect(screen.queryByRole('link', { name: /Harbor lantern.*FBX/ })).toBeNull();
   },

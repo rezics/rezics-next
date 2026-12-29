@@ -1,3 +1,4 @@
+import { assetSupportEntries } from './asset-detail';
 import { exampleAssets } from './asset-examples';
 import { copy, series } from './configured-zones/rainfall-station';
 import {
@@ -263,6 +264,7 @@ export const catalogue: CatalogueEntry[] = [
     },
   })),
   ...exampleAssets,
+  ...assetSupportEntries(exampleAssets),
 ];
 
 export const entryById = new Map(catalogue.map((entry) => [entry.id, entry]));

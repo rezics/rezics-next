@@ -7,6 +7,7 @@ import { subjectPurchaseChannels } from './subject-purchase-channels';
 import { ReadingDomainContext } from './reading-overview';
 import { FactRow, FactRows, FactValue } from './fact-rows';
 import { detailFieldLabel, SubjectEncyclopedia } from './subject-encyclopedia';
+import { AssetDetailLayout } from './asset-detail';
 import { SubjectDetailLead } from './subject-detail-lead';
 import { DescriptionPassage } from './subject-passage';
 import { FollowTargetControl } from '../../library/follow-target-control';
@@ -127,6 +128,7 @@ type Options = {
         family: string;
         eventPlaces?: ReactNode;
         inspection?: ReactNode;
+        asset?: { media: ReactNode; inspector: ReactNode; preview: ReactNode } | undefined;
         typeLabel: string | undefined;
         summary: ReactNode;
         tags: ReactNode;
@@ -638,7 +640,11 @@ function subjectHeader(
           lang={label.lang}
           className={cn(
             'font-sans font-semibold leading-tight tracking-tight text-balance wrap-anywhere',
-            title.length > 50 ? 'text-xl sm:text-3xl lg:text-4xl' : 'text-[1.75rem] sm:text-4xl lg:text-[2.5rem]',
+            detail.asset
+              ? 'text-2xl'
+              : title.length > 50
+                ? 'text-xl sm:text-3xl lg:text-4xl'
+                : 'text-[1.75rem] sm:text-4xl lg:text-[2.5rem]',
           )}
         >
           {title}
@@ -666,6 +672,35 @@ function subjectHeader(
     const credit = creators.length > 0 && (
       <CreatorByline creators={creators} locale={options.locale} creditsHref={detail.creditsHref} />
     );
+    if (detail.asset)
+      return (
+        <AssetDetailLayout
+          label={m.subject_details({}, { locale: options.locale as never })}
+          media={detail.asset.media}
+          cover={showCover && !detail.asset.media ? cover('fill', '16:9') : null}
+          preview={detail.asset.preview}
+          identity={
+            <>
+              {facts.length > 0 && <MetaLine items={facts} />}
+              {heading}
+              {designation}
+              {credit}
+              {rating}
+            </>
+          }
+          inspector={detail.asset.inspector}
+          actions={actions}
+          menu={detail.menu}
+        >
+          {introduction}
+          {detail.summary}
+          {detail.tags}
+          {detail.workPublication}
+          {detail.destinations}
+          {additionalNames}
+          {detail.audience}
+        </AssetDetailLayout>
+      );
     if (detail.family === 'game')
       return (
         <GameLeadLayout
