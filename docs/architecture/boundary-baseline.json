@@ -1879,11 +1879,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/library/episode-checklist/server.ts",
-          "edge": "value import \"../../features/catalogue/definition-guide\" #1 => apps/web/src/features/catalogue/definition-guide.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/library/labels-read.ts",
           "edge": "value import \"../session/cookies\" #1 => apps/web/src/session/cookies.ts"
         },
