@@ -18,7 +18,8 @@ import { setStoryRequestContext, storyAccountId, storySessionCsrfToken } from '.
 import { prepareZoneFollow } from '../../kernel/fake/zone-follow';
 import { StorySavedResources } from '../support/story-saved-resources';
 import { NotFoundPage } from '../../shell/route-state';
-import { SampleFrame, sampleVisit, type SampleZone } from '../../zones/previews/sample-page';
+import { SampleFrame } from '../../zones/previews/sample-frame';
+import { sampleVisit, type SampleZone } from '../../zones/previews/sample-page';
 import { findZonePreview, zonePreviews } from '../../zones/previews/preview-zones';
 import { bindPreviewNavigation } from '../support/preview-navigation';
 import { AssetPreview } from '../../zones/previews/asset-preview';

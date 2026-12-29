@@ -10,7 +10,7 @@ import {
 } from './credit-search-selection.ts';
 import type { ConceptStatementReader } from '../search/concept-browse-statements.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
-export { indexedStatement } from './scope-leaf-selection.ts';
+export { indexedStatement, normalizeSourceStatement } from './scope-leaf-selection.ts';
 import {
   readSubjectKeyPage,
   createSubjectCanonicalNames,

@@ -190,27 +190,30 @@ const bookFilter = {
   scheme: bookId,
   concept: bookId,
 };
-const assetValue = t.String({ minLength: 1, maxLength: ASSET_VALUE_LIMIT });
-const assetTerms = t.Array(assetValue, { minItems: 1, maxItems: ASSET_SELECTION_LIMIT, uniqueItems: true });
-const assetFilter = t.Object(
-  {
-    node: nodeKey,
-    category: t.Optional(nodeKey),
-    channel: t.Optional(routedUuidSchema),
-    author: t.Optional(routedUuidSchema),
-    query: t.Optional(t.String({ minLength: 1, maxLength: ASSET_QUERY_LIMIT })),
-    formats: t.Optional(assetTerms),
-    licenses: t.Optional(assetTerms),
-    compatibleWith: t.Optional(t.Object({ id: routedUuidSchema, versionConstraint: t.Optional(assetValue) }, closed)),
-    sort: t.Optional(t.Union([t.Literal('name'), t.Literal('collections')])),
-  },
-  closed,
-);
+function assetFilter() {
+  const assetValue = t.String({ minLength: 1, maxLength: ASSET_VALUE_LIMIT });
+  const assetTerms = t.Array(assetValue, { minItems: 1, maxItems: ASSET_SELECTION_LIMIT, uniqueItems: true });
+  return t.Object(
+    {
+      node: nodeKey,
+      category: t.Optional(nodeKey),
+      channel: t.Optional(routedUuidSchema),
+      author: t.Optional(routedUuidSchema),
+      query: t.Optional(t.String({ minLength: 1, maxLength: ASSET_QUERY_LIMIT })),
+      formats: t.Optional(assetTerms),
+      licenses: t.Optional(assetTerms),
+      compatibleWith: t.Optional(t.Object({ id: routedUuidSchema, versionConstraint: t.Optional(assetValue) }, closed)),
+      sort: t.Optional(t.Union([t.Literal('name'), t.Literal('collections')])),
+    },
+    closed,
+  );
+}
+
 function listSelection() {
   return memoizedValue(listSelection, () =>
     t.Object(
       {
-        asset: t.Optional(assetFilter),
+        asset: t.Optional(assetFilter()),
         tabs: t.Optional(t.Record(nodeKey, nodeKey, { ...closed, maxProperties: MAX_LIST_GROUPS })),
         filters: t.Optional(t.Array(t.Object(bookFilter, closed), { maxItems: MAX_BOOK_FILTERS, uniqueItems: true })),
       },

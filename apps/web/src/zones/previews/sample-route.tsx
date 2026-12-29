@@ -1,7 +1,8 @@
 import { getRouteApi, notFound, useLocation } from '@tanstack/react-router';
 import { getLocale } from '../../paraglide/runtime.js';
 import { findZonePreview } from './preview-zones';
-import { SampleFrame, sampleVisit } from './sample-page';
+import { SampleFrame } from './sample-frame';
+import { sampleVisit } from './sample-page';
 import { AssetPreview, assetPreviewTitle } from './asset-preview';
 
 const Route = getRouteApi('/zones/preview/$zone/$');
