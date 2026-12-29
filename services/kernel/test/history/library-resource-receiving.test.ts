@@ -19,6 +19,7 @@ import {
   registerNativeContentAccount,
 } from '../content/support/native-system.ts';
 import { openReadingProgress } from '../library/support/hosted-reading.ts';
+import { bindNativeLibraryFixture } from '../library/support/native-library-fixture-binding.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
 import { startIdentityWorkProcess } from '../support/identity-work-process.ts';
 import { testReceiptKeysEnv } from '../support/receipt-keys.ts';
@@ -288,7 +289,9 @@ test('selected History receives a personal Library save behind an earlier pendin
 test('selected History minimizes the original Website scalar progress receipt after account erasure and restart', async () => {
   const system = await createNativeContentSystem({ databaseUrl: process.env.DATABASE_URL! });
   const { pool } = system.database;
+  let restoreLibrary: (() => void) | undefined;
   try {
+    restoreLibrary = bindNativeLibraryFixture({ pool, access: system.access, routeKey: system.routeKey });
     await bootstrapRelease(pool, bundledRelease);
     await openReadingProgress(system);
     const key = firstHomeRegistration(system.routeKey);
@@ -592,6 +595,7 @@ test('selected History minimizes the original Website scalar progress receipt af
       verified: true,
     });
   } finally {
+    restoreLibrary?.();
     await system.close();
   }
 }, 180_000);
