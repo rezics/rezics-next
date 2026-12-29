@@ -2,7 +2,7 @@ import { useDiscussionRowReturn } from './discussion-row-return';
 import { SortOption } from '@rezics/ui/sort-selector';
 import { DiscussionToolbar, DiscussionSort } from '../../threads/discussion-sort';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation } from '@tanstack/react-router';
+import { useLocation, useRouterState } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, Shapes } from 'lucide-react';
 import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
@@ -53,6 +53,11 @@ function RealmWindow({ realmId, search }: RealmList) {
   const locale = getLocale();
   const location = useLocation();
   const entry = location.state.__TSR_key;
+  // During retained navigation the new history entry can still be paired with the previous match's cursor.
+  const changingWindow = useRouterState({
+    select: ({ resolvedLocation }) =>
+      updating && (resolvedLocation?.publicHref !== location.publicHref || resolvedLocation?.state.__TSR_key !== entry),
+  });
   const visit = useReaderVisit(JSON.stringify([realmId, location.publicHref, entry]), locale, getLocale);
   const viewer = reader.state === 'signed-in' ? reader.observation : undefined;
   const identified = viewer
@@ -74,7 +79,7 @@ function RealmWindow({ realmId, search }: RealmList) {
     viewer?.subject,
     viewer?.id,
   ];
-  const current = () => identified && readers.getSnapshot() === reader && visit.isCurrent();
+  const current = () => !changingWindow && identified && readers.getSnapshot() === reader && visit.isCurrent();
   const enabled = realmPlace(realmId) && !search.expired && current();
   const query = useQuery({
     queryKey,
