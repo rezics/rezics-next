@@ -880,6 +880,8 @@
         "services/kernel/src/commerce/asset-shop-stock.ts",
         "services/kernel/src/commerce/asset-shop.ts",
         "services/kernel/src/commerce/buyer-payment-method-routes.ts",
+        "services/kernel/src/commerce/content-edition-buyer-fact.ts",
+        "services/kernel/src/commerce/content-post-buyer-fact.ts",
         "services/kernel/src/commerce/giveaways/routes.ts",
         "services/kernel/src/commerce/giveaways/service.ts",
         "services/kernel/src/commerce/giveaways/stock.ts",
@@ -1488,7 +1490,8 @@
         "services/kernel/src/search/identity-receiving-page-work.ts",
         "services/kernel/src/search/identity-search-writer-checkpoint.ts",
         "services/kernel/src/search/identity-search-writer-page-work.ts",
-        "services/kernel/src/search/http/operation-problems.ts"
+        "services/kernel/src/search/http/operation-problems.ts",
+        "services/kernel/src/search/zone-catalogue-membership.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -2096,7 +2099,8 @@
         "services/kernel/src/http/subject-kernel.ts",
         "services/kernel/src/http/listener-worker.ts",
         "services/kernel/src/work/authorization.ts",
-        "services/kernel/src/http/problem-error.ts"
+        "services/kernel/src/http/problem-error.ts",
+        "services/kernel/src/http/kernel-access.ts"
       ],
       "publicEntries": [
         "services/kernel/src/economy/spot-routes.ts",
@@ -2259,7 +2263,6 @@
         "services/kernel/src/ai/routes.ts",
         "services/kernel/src/economy/routes.ts",
         "services/kernel/src/http/app.ts",
-        "services/kernel/src/http/kernel-access.ts",
         "services/kernel/src/http/messaging-delivery.ts",
         "services/kernel/src/http/messaging.ts",
         "services/kernel/src/http/moderation-directory-composition.ts",
@@ -2294,7 +2297,8 @@
         "services/kernel/src/http/kernel-context.ts",
         "services/kernel/src/http/subject-kernel.ts",
         "services/kernel/src/http/listener-worker.ts",
-        "services/kernel/src/work/authorization.ts"
+        "services/kernel/src/work/authorization.ts",
+        "services/kernel/src/http/kernel-access.ts"
       ],
       "publicEntries": [],
       "allowedDependencies": [
@@ -3994,7 +3998,8 @@
         "apps/web/src/features/catalogue/screen-episode-reader/season-contents.ts",
         "apps/web/src/features/catalogue/own-contribution.ts",
         "apps/web/src/features/catalogue/quotation/entry.ts",
-        "apps/web/src/features/catalogue/statement-reference-groups.tsx"
+        "apps/web/src/features/catalogue/statement-reference-groups.tsx",
+        "apps/web/src/features/catalogue/literary-return.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
