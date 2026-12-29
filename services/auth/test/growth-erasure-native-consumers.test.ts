@@ -1,7 +1,9 @@
 import { openAuthGrowthDatabase } from './support/auth-growth-database.ts';
+import { publicRegistrationStage } from './support/public-registration-stage.ts';
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { nativeErasurePage } from '../src/erasure-native.ts';
+import { installNativeRoleProducer } from '../src/erasure-coverage.ts';
 import { failNativeQueries, nativeFixture, scopes } from './support/erasure-native.ts';
 import { checkGrowth, seed, type Population } from '../../kernel/test/support/growth.ts';
 
@@ -51,6 +53,7 @@ for (const axis of ['stages', 'effects', 'histories'] as const) {
     }
     restore();
     const db = await openAuthGrowthDatabase(f.fixture.url);
+    installNativeRoleProducer(db.pool);
     const population: Population = {
       name: `native-consumer-${axis}`,
       hotPartition: 0,
@@ -60,11 +63,7 @@ for (const axis of ['stages', 'effects', 'histories'] as const) {
           return {
             'public.auth_registration_stage': [
               {
-                registration_id: key,
-                request_key: key,
-                handle: key,
-                account_id: key,
-                request_digest: Buffer.alloc(32, 1),
+                ...publicRegistrationStage(key),
                 ciphertext: Buffer.alloc(256, 2),
                 credential_digest: Buffer.alloc(32, 3),
               },

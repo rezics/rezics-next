@@ -31,7 +31,7 @@ const originalExpiryOutputs: { source?: unknown; handle?: unknown; retired?: unk
 let expiredInput: Parameters<Awaited<ReturnType<typeof nativeFixture>>['host']['workflows']['createAutomated']>[0];
 let setup: ReturnType<typeof nativeFixture> | undefined;
 beforeAll(async () => {
-  setup = nativeFixture();
+  setup = nativeFixture({ restartable: true });
   f = await setup;
   governor = await f.person('native-consumer-governor');
   await f.bootstrapGovernance(governor.accountId);
@@ -559,8 +559,7 @@ test('a lost activation reply is replayed with its original key, unavailable evi
   }
   // Default maintenance has no live caller and no new approval after restart.
   void deletion.catch(() => {});
-  await f.host.workflows.close();
-  await f.host.workflows.start();
+  await f.restart();
   await eventually(
     async () =>
       !(await f.pool.query('SELECT 1 FROM auth_registration_stage WHERE registration_id=$1', [stage.registration_id]))
@@ -670,8 +669,7 @@ test('real committed credential results win while fenced uncommitted effects can
       ])
     ).rowCount,
   ).toBe(0);
-  await f.host.workflows.close();
-  await f.host.workflows.start();
+  await f.restart();
   await eventually(
     async () =>
       !(
@@ -868,14 +866,20 @@ test('real recovery establishment survives a lost committed source reply and obt
   const ports = f.bindings.workflowPorts;
   const consumerReader = ports.readOriginalLifecycleResult;
   if (!consumerReader) throw new Error('Missing installed native consumer reader');
-  // The host retains the actual completion function. Its first effect-path
-  // source read observes every invocation, including that retained function.
-  const resolve = f.host.service.internal.resolveRecoveryEstablishment;
+  // Observe both generations before maintenance can read the original effect.
   let completionEffectReads = 0;
-  f.host.service.internal.resolveRecoveryEstablishment = async (value) => {
-    completionEffectReads++;
-    return resolve(value);
+  const observeResolver = (host: typeof f.host) => {
+    const internal = host.service.internal;
+    const resolve = internal.resolveRecoveryEstablishment;
+    internal.resolveRecoveryEstablishment = async (value) => {
+      completionEffectReads++;
+      return resolve(value);
+    };
+    return () => {
+      internal.resolveRecoveryEstablishment = resolve;
+    };
   };
+  let restoreResolver = observeResolver(f.host);
   try {
     ports.readOriginalLifecycleResult = async (input) =>
       input.kind === 'recovery' && input.source.establishmentReference === reference ? null : consumerReader(input);
@@ -899,8 +903,10 @@ test('real recovery establishment survives a lost committed source reply and obt
       ports.readOriginalLifecycleResult = consumerReader;
     }
     expect(await consumerReader(request)).toEqual(original);
-    await f.host.workflows.close();
-    await f.host.workflows.start();
+    await f.restart((replacement) => {
+      restoreResolver();
+      restoreResolver = observeResolver(replacement);
+    });
     await eventually(
       async () =>
         !(await f.pool.query('SELECT 1 FROM auth_recovery_establishment WHERE reference=$1', [reference])).rowCount,
@@ -908,7 +914,7 @@ test('real recovery establishment survives a lost committed source reply and obt
     expect(completionCalls).toBe(1);
     expect(completionEffectReads).toBe(0);
   } finally {
-    f.host.service.internal.resolveRecoveryEstablishment = resolve;
+    restoreResolver();
   }
   expect(
     (await f.pool.query('SELECT 1 FROM auth_recovery_establishment WHERE reference=$1', [reference])).rowCount,
@@ -978,13 +984,16 @@ test('an interrupted real reduction finishes through the default consumer using 
         firstParty: false,
         scopes: operation.scopes,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow('Account workflow step failed: client-reduction-page');
   } finally {
     f.bindings.workflowPorts.raiseFence = raise;
   }
   const progress = (
     await f.pool.query(
-      'SELECT operation_id,page_count,completed_count FROM auth_client_reduction_progress WHERE client_id=$1',
+      `SELECT operation_id,page_count,completed_count FROM auth_client_reduction_progress
+       JOIN auth_client_reduction USING (client_id,operation_id)
+       JOIN auth_workflow_request ON workflow_id=operation_id
+       WHERE client_id=$1 AND NOT completed AND terminal_at IS NULL`,
       [clientId],
     )
   ).rows[0]!;
@@ -992,16 +1001,73 @@ test('an interrupted real reduction finishes through the default consumer using 
   expect(progress.completed_count).toBe(0);
   expect(sourceKey).toBe(`wf:${progress.operation_id}:fence:${subject.accountId}`);
   expect(barrier).toBeDefined();
-  await f.host.workflows.close();
-  await f.host.workflows.start();
+  const cleanupReceipt = () =>
+    f.pool.query(
+      `SELECT 1 FROM auth_effect_receipt WHERE receipt_id=$1 AND account_id=$2
+       AND purpose='client-reduction' AND minimum_authn_epoch=$3`,
+      [barrier!.value.receiptId, subject.accountId, barrier!.value.minimumAuthnEpoch],
+    );
+  expect((await cleanupReceipt()).rowCount).toBe(0);
+  await f.restart();
   expect((await f.delete(owner)).status).toBe(200);
+  // Deletion hands the interrupted reduction to maintenance. Wait for its next held reader.
+  await eventually(
+    async () =>
+      (
+        await f.pool.query(
+          "SELECT 1 FROM auth_erasure WHERE account_id=$1 AND client_id=$2 AND pending_code='native-request'",
+          [owner.accountId, clientId],
+        )
+      ).rowCount === 1,
+  );
+  expect((await cleanupReceipt()).rowCount).toBe(1);
   expect(
     (await f.pool.query('SELECT 1 FROM auth_client_reduction_progress WHERE operation_id=$1', [progress.operation_id]))
       .rowCount,
   ).toBe(0);
   expect(
-    (await f.pool.query('SELECT 1 FROM auth_workflow_request WHERE workflow_id=$1', [progress.operation_id])).rowCount,
-  ).toBe(0);
+    (
+      await f.pool.query(
+        `SELECT first_party,scopes,disabled,erasure_fenced,
+           EXISTS (SELECT 1 FROM auth_client_reduction WHERE client_id=$1) AS reducing
+         FROM auth_client WHERE client_id=$1 AND "userId"=$2`,
+        [clientId, owner.accountId],
+      )
+    ).rows,
+  ).toEqual([{ first_party: false, scopes: operation.scopes, disabled: true, erasure_fenced: true, reducing: false }]);
+  // Native finish marks this request terminal. Its failed SDK copy has no return to consume.
+  expect(
+    (
+      await f.pool.query(
+        `SELECT r.terminal_at IS NOT NULL AS terminal,s.status,w.ready,w.retired,
+           w.result_digest IS NULL AND w.result_finished_at IS NULL AS missing_result,
+           e.applicable,e.native_completed_at,e.user_deleted_at,e.consent_due_at
+         FROM auth_erasure e
+         JOIN auth_erased_client c ON c.client_id=e.client_id AND c.obligation_id=e.id
+         JOIN LATERAL (
+           SELECT workflow_id,erasure_client_owner_id,terminal_at FROM auth_workflow_request
+           WHERE erasure_client_id=e.client_id AND workflow_id>e.after_key ORDER BY workflow_id LIMIT 1
+         ) r ON r.erasure_client_owner_id=e.account_id
+         JOIN auth_copy_work w ON w.workflow_id=r.workflow_id AND w.source_key=r.workflow_id
+         JOIN auth_dbos.workflow_status s ON s.workflow_uuid=r.workflow_id AND s.name=w.name
+         WHERE e.account_id=$1 AND e.client_id=$2 AND e.pending_code='native-request'
+           AND r.workflow_id=$3 AND w.name='accounts.client-reduction'`,
+        [owner.accountId, clientId, progress.operation_id],
+      )
+    ).rows,
+  ).toEqual([
+    {
+      terminal: true,
+      status: 'ERROR',
+      ready: false,
+      retired: false,
+      missing_result: true,
+      applicable: true,
+      native_completed_at: null,
+      user_deleted_at: null,
+      consent_due_at: null,
+    },
+  ]);
   expect((await f.bindings.trustedAccess.readFencedAccount(subject.accountId))!.authnEpoch).toBe(
     Number(barrier!.value.minimumAuthnEpoch),
   );

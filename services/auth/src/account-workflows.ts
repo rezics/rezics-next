@@ -2,6 +2,7 @@ import { DEVICE_AUTHORIZATION_CLIENT_ID } from '@rezics/auth-contract';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Pool, PoolClient } from 'pg';
 import { checkoutNativeRoleTransaction } from './erasure-coverage.ts';
+import { requireNativePhaseVersion } from './erasure-phases.ts';
 import type { AuthService, InvalidationReceipt, TrustedAccessPorts } from './index.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { createKindConsentParticipant } from './kind-consent.ts';
@@ -384,6 +385,7 @@ export function clientAuthority(
   async function admitNative(connection: PoolClient, clientId: string) {
     const native = nativeReduction.getStore();
     if (native) await admitNativeReduction(connection, clientId, native.operationId, native.obligationId);
+    return native;
   }
   const bounded = (limit: number) => {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) deny();
@@ -576,9 +578,11 @@ export function clientAuthority(
           await admitReductionFinish(connection, input);
         },
         async apply(connection) {
-          await admitNative(connection, input.clientId);
+          const native = await admitNative(connection, input.clientId);
           const row = await admitReductionFinish(connection, input);
           if (row.completed) return;
+          // Kind applies in a new transaction. The erasure page's worker version expired at its checkpoint.
+          if (native) await requireNativePhaseVersion(connection);
           await connection.query('UPDATE auth_client SET scopes=$2,first_party=$3 WHERE client_id=$1', [
             input.clientId,
             row.scopes,

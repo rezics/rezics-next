@@ -141,7 +141,9 @@ A registration whose workflow stopped reports the durable failure, and this proc
 first actual step failure rides along as its `cause`, including when the workflow is
 still pending. Durable steps journal only the generic step message; the retained
 failure is bounded to 64 workflows and is never persisted or exposed outside the host.
-Failed start does not shut down DBOS unless that generation launched it. Isolated
+Failed start clears partial registrations through the SDK shutdown API when no
+executor is running. Only the generation that initiated launch may stop its
+executor, including when launch rejects after initialization. Isolated
 system-store hosts still persist `auth_workflow_request` on the Auth database so
 resume can read the original operation; they still have no copy custody. Expired
 registration terminals the stage and records handle release before `erase-auth-owner` so the owner can identify pending-registration cleanup. Native operations require the original creation context, actor roles and approval bindings. `authorizeOperation`

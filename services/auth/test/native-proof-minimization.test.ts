@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { createNativeWorkflowProofPorts, createProvisioningEvidenceVerifier } from '../src/index.ts';
 import { nativeFixture, password } from './support/erasure-native.ts';
+import { insertPublicRegistrationStage, publicRegistrationStage } from './support/public-registration-stage.ts';
 
 let f: Awaited<ReturnType<typeof nativeFixture>>;
 beforeAll(async () => {
@@ -31,9 +33,34 @@ test('Minimize actual terminal Auth source proof payload', async () => {
   }
   expect(observed).toBeDefined();
   expect(registered.accountId).toBe(observed!.value.accountId);
-  const stage = (
-    await f.pool.query('SELECT * FROM auth_registration_stage WHERE account_id=$1', [registered.accountId])
-  ).rows[0]!;
+  // Keep PostgreSQL's bytea and timestamp representations for the exact replay.
+  const source = (
+    await f.pool.query('SELECT to_jsonb(s)::text AS body FROM auth_registration_stage s WHERE account_id=$1', [
+      registered.accountId,
+    ])
+  ).rows[0]!.body;
+  const stage = JSON.parse(source);
+  const pair = { accountId: registered.accountId, reservationId: stage.reservation_id };
+  const receiptKey = `registration:${stage.registration_id}`;
+  const credential = (
+    await f.pool.query('SELECT id FROM account WHERE "userId"=$1 AND "providerId"=$2', [
+      registered.accountId,
+      'credential',
+    ])
+  ).rows[0]!.id;
+  const proofs = createNativeWorkflowProofPorts({ database: f.pool });
+  const verifier = createProvisioningEvidenceVerifier({ database: f.pool });
+  const reference = await proofs.provisioningEvidence(pair);
+  expect(reference).toMatchObject({ ...pair, receiptKey, credentialId: credential });
+  expect(await verifier.resolve(reference)).toMatchObject({ accountId: registered.accountId });
+  const expectRevoked = async () => {
+    expect(await verifier.resolve(reference)).toBeNull();
+    expect(await proofs.provisioningEvidence(pair)).toBeNull();
+    expect((await f.pool.query('SELECT 1 FROM account WHERE id=$1', [credential])).rowCount).toBe(0);
+    expect(
+      (await f.pool.query('SELECT 1 FROM auth_provisioning_receipt WHERE idempotency_key=$1', [receiptKey])).rows,
+    ).toEqual([]);
+  };
   const read = async () =>
     (
       await f.pool.query(
@@ -63,6 +90,7 @@ test('Minimize actual terminal Auth source proof payload', async () => {
   ).rejects.toThrow('Native consumer terminal proof is immutable');
   const subject = await f.login({ accountId: registered.accountId, email });
   expect((await f.delete(subject)).status).toBe(200);
+  await expectRevoked();
   expect(
     (await f.pool.query('SELECT 1 FROM auth_registration_stage WHERE registration_id=$1', [stage.registration_id]))
       .rowCount,
@@ -78,10 +106,19 @@ test('Minimize actual terminal Auth source proof payload', async () => {
   await expect(
     f.pool.query(
       'INSERT INTO auth_registration_stage SELECT (jsonb_populate_record(NULL::auth_registration_stage,$1::jsonb)).*',
-      [JSON.stringify(stage)],
+      [source],
+    ),
+  ).rejects.toThrow('Auth erasure fence');
+  // A different, unfenced subject reaches the retired registration key guard.
+  const fresh = randomUUID();
+  await expect(
+    insertPublicRegistrationStage(
+      f.pool,
+      publicRegistrationStage(stage.registration_id, { requestKey: fresh, accountId: fresh, handle: fresh }),
     ),
   ).rejects.toThrow('Native registration consumer is terminal');
   await expect(activate(original!)).rejects.toThrow();
   await f.host.workflows.redriveNativeErasure();
+  await expectRevoked();
   expect(await read()).toEqual(minimal);
 }, 240_000);

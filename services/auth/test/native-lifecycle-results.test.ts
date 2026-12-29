@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { testDatabase } from '../scripts/database.ts';
+import { installNativeRoleProducer } from '../src/erasure-coverage.ts';
 import { createNativeWorkflowProofPorts } from '../src/native-workflow-proofs.ts';
 import { createNativeLifecycleResults } from '../src/native-lifecycle-results.ts';
 
@@ -9,6 +10,7 @@ let database: Pool;
 beforeAll(() => {
   fixture = testDatabase();
   database = new Pool({ connectionString: fixture.url, max: 1 });
+  installNativeRoleProducer(database);
 });
 afterAll(async () => {
   await database?.end();
