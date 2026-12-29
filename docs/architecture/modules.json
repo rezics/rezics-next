@@ -3987,7 +3987,8 @@
         "apps/web/src/zones/page-choice.ts",
         "apps/web/src/features/catalogue/catalogue-file-sources.tsx",
         "apps/web/src/features/catalogue/screen-episode-reader/season-contents.ts",
-        "apps/web/src/features/catalogue/own-contribution.ts"
+        "apps/web/src/features/catalogue/own-contribution.ts",
+        "apps/web/src/features/catalogue/quotation/entry.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
