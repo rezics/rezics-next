@@ -11,7 +11,7 @@ import { subjectReplyCount, type CommunityReactionFreshness, type CommunityThrea
 import { useSubjectCommunityLifetime } from './subject-community-lifetime';
 import { FeedActionBar } from '../feed/action-bar';
 import { ThreadCardMenu, ThreadCardSave } from '../feed/thread-card-menu';
-import type { VerificationConfig } from '../../report/turnstile';
+import type { VerificationConfig } from '../../report/contract/contribution-actions';
 
 // Standalone lists have no QueryClient. React requires the same snapshot until the store changes.
 const UNKNOWN_OBSERVATION: BrowserObservationSnapshot = { state: 'unknown' };

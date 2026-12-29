@@ -17,7 +17,6 @@ import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import { conversationActivity, threadActivity } from '../../threads/activity';
 import type { SubjectPublicationPlace } from '../../threads/publication-scope';
-import type { ReactionKind } from '../../threads/reaction-request';
 import { GLOBAL } from './subject-ratings';
 import { activeRealmQuestion } from '../../ratings/work-sources-config';
 import { readQuestionPoint, type HomeQuestion } from './home-feed-questions';
@@ -49,6 +48,7 @@ export type NativeCommunityPage = NonNullable<
 >;
 export type NativeCommunityThread = NativeCommunityPage['threads'][number];
 export type CommunityVoteCitation = { questionId: string; units: number; revision: number };
+type ReactionKind = NonNullable<NativeCommunityThread['viewerReaction']>;
 export type CommunityReactionCounts = Partial<Record<ReactionKind, number>>;
 export type CommunityDisplayContext = {
   subjectId: string;
