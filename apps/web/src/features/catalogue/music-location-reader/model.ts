@@ -2,7 +2,7 @@ import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { releaseUuid } from '../release-fidelity/model';
-import { musicContextKind, musicContextRequested, type MusicContextKind } from '../music-context-profile';
+import { musicContextKind, type MusicContextKind } from '../music-context-profile';
 import { partLabels, type PartRow, type PartStream } from '../work-parts';
 
 type Definitions = Pick<Release, 'types' | 'properties'>;
@@ -56,10 +56,6 @@ export type MusicLocationRead =
     };
 
 export type MusicLocationTransport = (address: MusicLocationAddress) => Promise<MusicLocationRead>;
-
-export function musicLocationEntry(type: string, types?: readonly string[] | undefined): boolean {
-  return Object.values(musicContextRequested).some((ids) => ids.some((id) => type === id || types?.includes(id)));
-}
 
 export function musicLocationSnapshot(
   subject: SubjectRead['subject'],
