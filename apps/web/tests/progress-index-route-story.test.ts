@@ -1,5 +1,10 @@
 import { expect, test } from 'bun:test';
 import { shelfArtwork } from '../src/kernel/fixtures/library-artwork';
+import {
+  progressInterfaceSubjectId,
+  routes as progressInterfaceRoutes,
+  setProgressInterfaceScenario,
+} from '../src/kernel/fake/library-progress-interface';
 import sessionRecording from '../src/kernel/recorded/library-progress-session.json';
 import sessionsRecording from '../src/kernel/recorded/library-progress-sessions.json';
 import {
@@ -34,15 +39,27 @@ test('the illustrated owner index keeps the exact session with a captured detail
   )!;
   const address = new URL('https://kernel.test/v1/progressSessions');
   address.searchParams.set('view', 'FULL');
-  const read = () => list.story!({ request: new Request(address), recordings: {}, match: null });
+  const read = () =>
+    list.story!({
+      request: new Request(address, { headers: { 'accept-language': 'fr' } }),
+      recordings: {},
+      match: null,
+    });
   setLibraryProgressStoryMode('owner-index');
   try {
     address.searchParams.set('subjectId', subjectId);
-    expect(await read()).toEqual({
-      status: 200,
-      progressSessions: sessionsRecording.progressSessions.filter((session) => session.id === id).map(onShelf),
-      next: null,
-    });
+    const session = onShelf(sessionsRecording.progressSessions.find((row) => row.id === id)!);
+    expect(await read()).toEqual({ status: 200, progressSessions: [session], next: null });
+    address.searchParams.set('presentation', 'FULL');
+    const presentation = {
+      meaning: 'known',
+      unitLabel: 'chapitre',
+      unitLabelLanguage: 'fr',
+      unitCountForms: { one: 'chapitre', other: 'chapitres' },
+      structure: 'unverified',
+      recording: { state: 'unavailable' },
+    };
+    expect(await read()).toEqual({ status: 200, progressSessions: [{ ...session, presentation }], next: null });
     address.searchParams.set('cursor', 'old-window');
     expect(await read()).toEqual({ status: 409, code: 'stale_cursor' });
     address.searchParams.delete('cursor');
@@ -60,6 +77,33 @@ test('the illustrated owner index keeps the exact session with a captured detail
     expect(routes.some((route) => route.path === `/v1/progressSessions/${other.id}/journal`)).toBe(false);
   } finally {
     setLibraryProgressStoryMode('recorded');
+  }
+});
+
+test('the subject list keeps historical measures without detail recording rules', async () => {
+  const list = progressInterfaceRoutes.find(
+    (route) => route.method === 'GET' && route.path === '/v1/progressSessions',
+  )!;
+  const address = new URL('https://kernel.test/v1/progressSessions?view=FULL&presentation=FULL');
+  address.searchParams.set('subjectId', progressInterfaceSubjectId);
+  setProgressInterfaceScenario('unknown');
+  try {
+    const response = await list.story!({ request: new Request(address), recordings: {}, match: null });
+    const historical = { structure: 'unverified', recording: { state: 'unavailable' } };
+    const known = (unitLabel: string) => expect.objectContaining({ ...historical, meaning: 'known', unitLabel });
+    if (!response) throw new Error('Progress list story declined the measured session');
+    expect(response.progressSessions).toEqual([
+      expect.objectContaining({
+        presentation: known('chapter'),
+        measures: [
+          expect.objectContaining({ presentation: known('chapter') }),
+          expect.objectContaining({ presentation: known('volume') }),
+          expect.objectContaining({ presentation: { ...historical, meaning: 'unknown' } }),
+        ],
+      }),
+    ]);
+  } finally {
+    setProgressInterfaceScenario();
   }
 });
 
@@ -116,6 +160,8 @@ test('the routed Progress story uses constructed response examples without chang
   const list = routes.find((route) => route.method === 'GET' && route.path === '/v1/progressSessions')!;
   const address = new URL('https://kernel.test/v1/progressSessions');
   address.searchParams.set('subjectId', sessionsRecording.progressSessions[0]!.subjectId);
+  address.searchParams.set('view', 'FULL');
+  address.searchParams.set('presentation', 'FULL');
   address.searchParams.set('cursor', libraryProgressStoryRequestCursor);
   setLibraryProgressStoryMode('constructed-unknown-identity');
   try {
@@ -133,7 +179,7 @@ test('the routed Progress story uses constructed response examples without chang
     expect(rows.map((row) => row.subject?.id ?? null)).toEqual(
       sessionsRecording.progressSessions.map((row) => row.subject?.id ?? null),
     );
-    expect(rows.every((row) => !('unitLabel' in row))).toBe(true);
+    expect(rows.every((row) => !('unitLabel' in row) && !('presentation' in row))).toBe(true);
     expect(rows[0]!.subject?.label).toBe(libraryProgressStoryLongSubjectLabel);
   } finally {
     setLibraryProgressStoryMode('recorded');

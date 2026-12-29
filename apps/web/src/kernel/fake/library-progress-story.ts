@@ -2,6 +2,7 @@ import { emptyProgressJournal } from './empty-progress-journal';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
 import { shelfArtwork } from '../fixtures/library-artwork';
+import { recordedProgressPresentation } from './library-progress-labels';
 import sessionsRecording from '../recorded/library-progress-sessions.json';
 import changesRecording from '../recorded/library-progress-changes.json';
 import sessionRecording from '../recorded/library-progress-session.json';
@@ -115,8 +116,7 @@ function failed(code: 'unavailable' | 'internal_error'): KernelRecording {
 }
 
 function constructedUnknownIdentityList(): KernelRecording {
-  const progressSessions = sessionsRecording.progressSessions.map((session, index) => {
-    const { unitLabel: _unitLabel, ...stored } = session as typeof session & { unitLabel?: string };
+  const progressSessions = sessionsRecording.progressSessions.map((stored, index) => {
     if (!stored.subject || index !== 0 || !libraryProgressStoryLongSubjectLabel) return stored;
     return {
       ...stored,
@@ -135,15 +135,22 @@ const ownerSessions = sessionsRecording.progressSessions.map((session) => {
 });
 
 function list(request: Request): KernelRecording | undefined {
+  const search = new URL(request.url).searchParams;
+  const present = search.get('presentation') === 'FULL';
   if (mode === 'owner-index') {
-    const search = new URL(request.url).searchParams;
     const subjectId = search.get('subjectId');
     if (!subjectId || search.get('view') !== 'FULL') return;
     if (subjectId !== sessionRecording.progressSession.subjectId) return failed('unavailable');
     if (search.has('cursor')) return staleCursor();
     return {
       status: 200,
-      progressSessions: ownerSessions.filter((session) => session.id === originalHistorySessionId),
+      progressSessions: ownerSessions
+        .filter((session) => session.id === originalHistorySessionId)
+        .map((session) =>
+          present
+            ? { ...session, presentation: recordedProgressPresentation(session.mode, session.unit, request) }
+            : session,
+        ),
       next: null,
     };
   }
@@ -154,8 +161,10 @@ function list(request: Request): KernelRecording | undefined {
   if (mode !== 'long') return undefined;
   const template = sessionsRecording.progressSessions[0];
   if (!template) return { status: 200, progressSessions: [], next: null };
+  const presentation = present ? recordedProgressPresentation(template.mode, template.unit, request) : undefined;
   const progressSessions = Array.from({ length: 12 }, (_, index) => ({
     ...template,
+    ...(presentation && { presentation }),
     id: `0192f3a0-6c1e-7b2a-9d4e-${String(index + 1).padStart(12, '0')}`,
     subjectId: `0192f3a0-6c1e-7b2a-9d4e-${String(index + 101).padStart(12, '0')}`,
     subject: {

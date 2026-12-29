@@ -1,8 +1,23 @@
 import { chooseLabel, languageRanges, type LibraryProfile, type LibraryProgressUnit } from '@rezics/definitions';
-import type { NativeProgressPresentation } from '../../library/activity/progress/progress-reads';
+import type { NativeProgressPresentation, NativeProgressSession } from '../../library/activity/progress/progress-reads';
 import definitions from '../recorded/definitions-release.json';
 
 const profiles = definitions.release.libraryProfiles;
+
+function historicalValue<T extends Pick<NativeProgressSession, 'presentation'>>({ presentation, ...value }: T) {
+  return {
+    ...value,
+    ...(presentation && { presentation: { ...presentation, recording: { state: 'unavailable' } as const } }),
+  };
+}
+
+/** The subject list shares the detail's retained meaning without its current recording advice. */
+export function progressListSession<T extends Pick<NativeProgressSession, 'presentation' | 'measures'>>(session: T) {
+  return {
+    ...historicalValue(session),
+    ...(session.measures && { measures: session.measures.map(historicalValue) }),
+  };
+}
 
 // The simulated reading sessions include modes absent from today's Book profile.
 // Their accepted chapter and volume vocabulary stays with these recordings.

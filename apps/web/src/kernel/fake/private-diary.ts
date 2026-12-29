@@ -1,6 +1,6 @@
 import { readingInsightsExample } from '../../library/activity/statistics/reading-insights/story-values';
 import { watchlist, newViewing } from './film-watchlist';
-import { recordedProgressPresentation } from './library-progress-labels';
+import { progressListSession, recordedProgressPresentation } from './library-progress-labels';
 import type { DiaryOccurrence, DiaryPage } from '@rezics/client';
 import type { ProgressSessionJournal, ProgressSessionJournalPatch } from '@rezics/progress';
 import type { NativeProgressSession } from '../../library/activity/progress/progress-reads';
@@ -556,16 +556,19 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/(progressSessions|progressSessionDiscovery)$/,
     story: ({ request }) => {
-      const query = new URL(request.url).searchParams;
+      const { pathname, searchParams: query } = new URL(request.url);
       const work = query.get('subjectId');
       if (state?.scenario !== 'film' || !watchlist.some((film) => film.id === work)) return;
+      const presentList = pathname === '/v1/progressSessions' && query.get('presentation') === 'FULL';
       const progressSessions = occurrences(state)
         .filter((row) => row.subjectId === work && (!query.has('state') || row.state === query.get('state')))
         .map((row) => {
+          const session = sessionFor(row.id, 'film', request);
+          if (presentList) return progressListSession(session);
           const finish =
             row.state === 'active' ? { allowed: true, reason: null } : { allowed: false, reason: 'session_not_active' };
           return {
-            ...sessionFor(row.id, 'film', request),
+            ...session,
             allowedActions: {
               open: { allowed: true, reason: null },
               edit: { allowed: true, reason: null },
@@ -578,7 +581,7 @@ export const routes: FakeRoute[] = [
       const next = state.compareDates && progressSessions.length > offset + 20 ? diaryOlderCursor : null;
       return {
         status: 200,
-        viewerState: 'signed_in',
+        ...(!presentList && { viewerState: 'signed_in' }),
         progressSessions: state.compareDates ? progressSessions.slice(offset, offset + 20) : progressSessions,
         next,
         headers,

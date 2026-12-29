@@ -1,7 +1,7 @@
 # Owner-wide progress discovery
 
-This document owns the private owner-wide index of native Library progress sessions. The existing subject-scoped
-`GET /v1/progressSessions?subjectId=...` contract and the native session editor remain in place.
+This document owns the private owner-wide index of native Library progress sessions and the historical
+meaning shown on the exact Subject index.
 
 Decision: Owner-wide progress discovery follows `(started_at DESC, session_id ASC)` and excludes retired sessions; it allows one typed state, profile, or mode filter at a time, optionally combined with an exact subject, so each bounded page has a native seek index.
 
@@ -100,9 +100,12 @@ and query identity include the full predicate, cursor, viewer, locale, and origi
 a new predicate. Controls are labeled, wrap long names, announce loading, preserve keyboard focus, and retain the
 existing minimum phone target size in all locales.
 
-Web derives the query and successful response from the published `KernelClient['progressSessionDiscovery']['get']`.
-Owner-wide and typed-filter reads use its 20-session page. An exact Subject with no progress filter continues through
-`progressSessions.get`. Both paths use the current request's credential and UI language. A failed discovery dependency
+Web uses the 20-session page from `KernelClient['progressSessionDiscovery']['get']` for owner-wide and typed-filter
+reads. For one exact Subject without a progress filter, request `presentation=FULL` on `progressSessions.get`
+for the same retained meaning on each session and measure. Recording advice stays unavailable. The independent
+`view=FULL` selects Subject summaries. The [Subject page](../../../services/kernel/src/library/cost-progress.md#session-page)
+keeps its cursor and adds at most two release batches plus a final owner check.
+Both paths use the current request's credential and UI language. A failed discovery dependency
 shows retry, a refused list shows the denial, and a rejected credential shows sign-in. These responses carry no rows.
 
 A stale continuation retries once at the first page with exactly the same predicate and announces the restart.
