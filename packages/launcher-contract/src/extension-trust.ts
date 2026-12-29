@@ -7,12 +7,14 @@ import type {
   ExtensionSurface,
   ExtensionView,
 } from './workbench.ts';
+import { normalizeServerAddress } from './game-servers.ts';
 
 export const extensionPermissionVersion = 1;
 
 /** Host-derived effects. No manifest field or script can request a general host permission. */
 export type ExtensionPermission = { id: string; title: string } & (
   | { kind: 'libraries' | 'settings' }
+  | { kind: 'servers'; address: string }
   | ({ kind: 'games' | 'collection' } & Pick<ExtensionGame, 'executable' | 'evidence' | 'saveDirectories'>)
   | { kind: 'resources'; modId: string; folder: string; format: 'zip' }
   | ({ kind: 'surfaces'; control?: string } & Pick<ExtensionSurface, 'slot' | 'game' | 'mode'>)
@@ -54,6 +56,10 @@ function permissions({ contributes }: ExtensionManifest) {
       case 'libraries':
       case 'settings':
         for (const { id, title } of contributes[kind] ?? []) add({ kind, id, title });
+        break;
+      case 'servers':
+        for (const { id, title, address } of contributes.servers ?? [])
+          add({ kind, id, title, address: normalizeServerAddress(address) });
         break;
       case 'games':
         for (const { id, title, executable, collection, evidence, saveDirectories } of contributes.games ?? []) {

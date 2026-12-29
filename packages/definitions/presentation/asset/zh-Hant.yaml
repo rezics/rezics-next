@@ -40,6 +40,7 @@ properties:
   rezics:triangleCount: "三角面數"
   rezics:vertexCount: "頂點數"
   rezics:meshCount: "網格數"
+  rezics:meshPrimitive: "網格圖元"
   rezics:materialCount: "材質數"
   rezics:boneCount: "骨骼數"
   rezics:morphTargetCount: "變形目標數"

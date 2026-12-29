@@ -40,6 +40,7 @@ properties:
   rezics:triangleCount: "Triangles"
   rezics:vertexCount: "Vertices"
   rezics:meshCount: "Meshes"
+  rezics:meshPrimitive: "Mesh primitive"
   rezics:materialCount: "Materials"
   rezics:boneCount: "Bones"
   rezics:morphTargetCount: "Morph targets"

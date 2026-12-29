@@ -32,6 +32,7 @@ import {
   PanelLeft,
   Play,
   Puzzle,
+  Server,
   Wrench,
 } from 'lucide-react';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -40,6 +41,7 @@ import { RezicsMark } from '@rezics/ui/rezics-mark';
 import {
   type LaunchSetup,
   collectionCreators,
+  ServerBrowser,
   bundledGamePanels,
   bundledInstancePresentation,
   bundledLibraryPanels,
@@ -120,6 +122,7 @@ type View =
   | { type: 'archive' }
   | { type: 'settings' }
   | { type: 'collections' }
+  | { type: 'servers'; preferred?: string }
   | { type: 'create'; kind: string; destination?: string };
 
 function Launcher({ account }: { account: ReactNode }) {
@@ -404,6 +407,7 @@ function Launcher({ account }: { account: ReactNode }) {
   const inCollection = hasGames && !!library.current && (installed || view.type === 'game' || view.type === 'create');
   const extensions = view.type === 'extensions' || view.type === 'support';
   const support = (instanceId?: string) => setView({ type: 'support', ...(instanceId && { instanceId }) });
+  const openServers = () => setView({ type: 'servers', ...(game?.minecraft?.prepared && { preferred: game.id }) });
   const openCollections = () => {
     protect(() => {
       if (!hasGames) shelf.browse(undefined, 'all');
@@ -482,6 +486,12 @@ function Launcher({ account }: { account: ReactNode }) {
             >
               <Layers3 aria-hidden="true" />
               Collections
+            </Button>
+          )}
+          {(hasGames || view.type === 'servers') && (
+            <Button variant="ghost" aria-current={view.type === 'servers' ? 'page' : undefined} onClick={openServers}>
+              <Server aria-hidden="true" />
+              Servers
             </Button>
           )}
           {(active.showExtensions || extensions) && (
@@ -654,6 +664,14 @@ function Launcher({ account }: { account: ReactNode }) {
               <p role="status">This shortcut is no longer in your library.</p>
             )}
           </>
+        ) : view.type === 'servers' ? (
+          <ServerBrowser
+            api={api}
+            instances={instances}
+            preferred={view.preferred}
+            sessionActive={!!session}
+            extensions={() => support()}
+          />
         ) : view.type === 'collections' ? (
           <CollectionPage library={library} />
         ) : view.type === 'downloads' ? (
@@ -961,6 +979,12 @@ function Launcher({ account }: { account: ReactNode }) {
               }),
           },
           { id: 'collections', title: 'Collections', open: openCollections },
+          {
+            id: 'servers',
+            title: 'Servers',
+            keywords: 'Minecraft multiplayer saved recent browser',
+            open: openServers,
+          },
           { id: 'create', title: 'Add a game', keywords: 'import local', open: () => openCreate('local') },
           {
             id: 'support',

@@ -32,6 +32,7 @@ Select an optional `template` to start with the closest behavior.
 | ------------------- | -------------------------------------------------------------------------------------------- |
 | `command` (default) | A library command greets Nova with a configurable greeting.                                  |
 | `library`           | A grouped grid appears in the library layout list.                                           |
+| `servers`           | Each [server listing](extension-sdk.md#contribute-a-server-list) has the expected address.  |
 | `game`              | The imported executable matches and an extra guide appears in the Saves panel.               |
 | `resource`          | A Minecraft mod's ZIP provider owns the expected folder and extends the Mod resources panel. |
 | `loader`            | A list loader reads two synthetic mods in enabled order.                                     |
@@ -66,14 +67,16 @@ the library, one synthetic local game or an offline Minecraft Java instance. It 
 - `game` is optional. Use `{"name":"Star Harbor","executable":"Harbor.exe"}` to create an empty
   file in a private folder and test executable matching. Use `{"kind":"minecraft","name":"Studio"}`
   for the default Fabric selection. Omit `game` for library checks, including the global
-  `downloads` and `online` surface slots.
+  `downloads` and `online` surface slots and server lists.
 - `settings` overrides this extension's declared booleans for this run.
 - `checks` takes 1 to 32 entries. Each uses a contribution's **local** `id`. Set `kind` to `games`,
   `views`, `surfaces` or `libraries` for an activation check. A `commands` check accepts an optional
   `argument` and requires the exact `expect` string. A `loaders` check takes up to 100 synthetic
   `files`, optional text `state` and the ordered `expect` list of `{name, enabled}`. Each loader
   check gets its own copy of the game. Use bare filenames throughout. A `resources` check
-  compares the active provider's `modId`, `folder` and `format` against `expect`.
+  compares the active provider's `modId`, `folder` and `format` against `expect`. A
+  [`servers` check](../../examples/launcher/extensions/sunday/fixture.json) compares the normalized
+  address against `expect` without contacting the server.
 - `extension-test` reports the source digest and each outcome. `extension-debug` adds the resolved
   context, expectations and actual results. Treat output as untrusted. Keep debug output private.
   Use the [reviewed mod commands](commands.md#inspect-or-change-a-game) for write and recovery tests.

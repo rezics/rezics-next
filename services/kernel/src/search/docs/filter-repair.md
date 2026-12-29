@@ -33,6 +33,16 @@ continuations retain the execution/consumed locator confidentially. Sparse work-
 transitions to actual finite native preparation, never an advancing empty success or a locally
 fabricated job. Exact-execution final `readStatus` remains mandatory after response work.
 
+### Attached Subject results
+
+A native prepared Subject page may use an active [catalogue publication](../../semantic/docs/baseline-serving.md).
+Its preparation and serving windows batch original and terminal identities, including rejected candidates
+and lookahead. They keep the same partition, release and security-revision checks. The page can carry
+its first Source adoption through registration transfer to START when the exact retained observation
+matches. A continuation restores the cut through its native owners. Disclosure still evaluates the full
+current predicate. FINAL verifies the retained execution, current coverage and every examined identity.
+The page and preparation ceilings include both windows and all proof work.
+
 ### Books preview in title order
 
 On the first PIT window of an anonymous [Books preview](requests.md#public-all-books-preview), including a

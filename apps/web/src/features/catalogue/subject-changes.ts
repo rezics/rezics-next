@@ -1,4 +1,9 @@
-import type { KernelClient, SubjectRead } from '@rezics/client';
+import {
+  subjectRevisionSummary,
+  type KernelClient,
+  type SubjectRead,
+  type SubjectRevisionDetail,
+} from '@rezics/client';
 import { pageText, type Stmt } from '../pages/shared';
 import { editionCorrectionFacts } from '../../subject/reader';
 import { originalLanguage } from '../../subject/language';
@@ -14,7 +19,6 @@ import { readRevisionWindow } from './subject-revision-window';
 import {
   changesFailure,
   problemCode,
-  readRevisionTerms,
   readSubjectRevisionDetail,
   type RevisionDetailPort,
 } from './subject-changes-detail';
@@ -48,9 +52,7 @@ export type ChangesPage = {
   currentOperations?: CurrentOperationsRead;
 };
 export type ChangesRead = ChangesFailure | { kind: 'ready'; page: ChangesPage; session?: string };
-export type NativeRevisionDetail = NonNullable<
-  Awaited<ReturnType<ReturnType<ReturnType<KernelClient['subjects']>['revisions']>['get']>>['data']
->;
+export type NativeRevisionDetail = SubjectRevisionDetail;
 type NativeCandidate = Extract<NativeRevisionDetail['change'], { kind: 'candidate' }>;
 type NativeDecision = Extract<NativeRevisionDetail['change'], { kind: 'decision' }>;
 type NativeAdoption = Extract<NativeRevisionDetail['change'], { kind: 'adoption' }>;
@@ -261,10 +263,7 @@ export async function readSubjectChanges(
         typeLabel: pageText(definitions?.types[current.subject.type]?.labels, locale),
         href: subjectHref({ id, label: title.text }, locale).href,
         // No provenance or release identifiers are serialized into the private page model.
-        revisions: revisions.data.revisions.map((row) => {
-          const terms = readRevisionTerms(row);
-          return { revision: row.revision, kind: row.kind, ...(terms ? { terms } : {}) };
-        }),
+        revisions: revisions.data.revisions.map(subjectRevisionSummary),
         next: revisions.data.next,
         currentOperations,
       },

@@ -35,7 +35,7 @@
     {
       "topic": "subjects",
       "name": "rezics-subjects",
-      "description": "Search by tag and relation, read About articles, review files and packages or propose sourced facts.",
+      "description": "Discover tags, explain revisions, read About articles, review files and packages or propose sourced facts.",
       "href": "/agents/skills/rezics-subjects/SKILL.md"
     },
     {

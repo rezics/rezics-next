@@ -14,6 +14,9 @@ export type IntakeOptions = {
 };
 type Part = { property: { id: string }; value: { type: 'value'; content: string | { amount: string; unit: string } } };
 type Claim = Part & { qualifiers?: Part[] };
+// Reserve 8 KiB of the 64 KiB creation receipt for label, measurements and metadata.
+// With four-digit indices the projected row and location cost at most 344 and 111 bytes.
+const materialBudget = { bytes: 56 * 1024, link: 352, location: 112, qualifiers: 16 } as const;
 export type IntakeRecord = {
   id: string;
   source: { path: string; pointer?: string } | null;
@@ -34,7 +37,7 @@ export type AssetIntake = {
   records: IntakeRecord[];
 };
 
-const reserved = /[\\\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u;
+const reserved = /[\\\x00-\x1f\x7f-\x9f\u2028-\u202e\u2066-\u2069]/u;
 function label(value: string, max: number) {
   if (typeof value !== 'string' || !value || value.length > max || reserved.test(value) || value.trim() !== value)
     throw new Error('Choose a short, single-line name or version.');
@@ -223,7 +226,7 @@ export async function draftAssetIntake(inputs: readonly IntakeFile[], options: I
         format,
       );
     }
-    const materials: IntakeRecord[] = [],
+    const materials = new Map<number, IntakeRecord>(),
       texturesByIndex = new Map<number, IntakeRecord>();
     for (const image of model.images.values()) {
       if (!image.format) continue;
@@ -240,7 +243,26 @@ export async function draftAssetIntake(inputs: readonly IntakeFile[], options: I
       const material = component('material', 'materials', item.index, item.facts);
       const targets = new Set([...item.images].map((i) => texturesByIndex.get(i.index)?.id));
       for (const id of targets) if (id) claim(material, 'rezics:usesTexture', id);
-      materials.push(material);
+      materials.set(item.index, material);
+    }
+    function bindMaterials(holder: IntakeRecord, assignments: Map<number, string[]>, otherLinks: number) {
+      const { bytes, link, location, qualifiers } = materialBudget;
+      let cost = otherLinks * link;
+      for (const locations of assignments.values())
+        cost += Math.ceil(locations.length / qualifiers) * link + locations.length * location;
+      if (cost > bytes) throw new Error('Too many material assignments on one model or variant.');
+      for (const [index, locations] of assignments) {
+        // Keep each mesh and primitive together even when a material covers several locations.
+        for (let start = 0; start < locations.length; start += qualifiers) {
+          const group = locations.slice(start, start + qualifiers);
+          claim(
+            holder,
+            'rezics:usesMaterial',
+            materials.get(index)!.id,
+            group.map((address) => part('rezics:meshPrimitive', address)),
+          );
+        }
+      }
     }
     const rigs = [...model.rigs].map(([i, boneCount]) => component('rig', 'skins', i, { boneCount }));
     const clips = Array.from({ length: model.animations }, (_, i) => component('animation', 'animations', i, {}));
@@ -249,7 +271,21 @@ export async function draftAssetIntake(inputs: readonly IntakeFile[], options: I
     pin.versionId = revision.id;
     claim(revision, 'rezics:hasFile', pin.fileId);
     for (const file of model.buffers) claim(revision, 'rezics:hasFile', pins.get(file)!.fileId);
-    for (const material of materials) claim(revision, 'rezics:usesMaterial', material.id);
+    if (model.variants.length) {
+      bindMaterials(revision, model.defaults, 1 + model.buffers.size + rigs.length + clips.length);
+      for (const [index, variant] of model.variants.entries()) {
+        const position = String(index + 1);
+        const choice = record('rezics:CreativeAsset', variant.name + ' · ' + name + ' · variant ' + position, {
+          path,
+          pointer: variant.pointer,
+        });
+        claim(choice, 'rezics:assetKind', 'model');
+        claim(choice, 'rezics:variantOf', revision.id, [part('schema:position', position)]);
+        bindMaterials(choice, variant.materials, 0);
+      }
+    } else {
+      for (const material of materials.values()) claim(revision, 'rezics:usesMaterial', material.id);
+    }
     for (const rig of rigs) claim(revision, 'rezics:usesRig', rig.id);
     for (const animation of clips) claim(revision, 'rezics:animatedBy', animation.id);
     assets.set(path, revision);

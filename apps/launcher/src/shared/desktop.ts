@@ -6,6 +6,7 @@ import type { CloudBridge } from './cloud';
 import type {
   AutomaticBackupStatus,
   CreativeToolsApi,
+  GameServerApi,
   DestinationId,
   CatalogInstallPreview,
   Instance,
@@ -110,7 +111,8 @@ import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktop
 
 import type { ThunderstoreApi } from './thunderstore';
 
-export type DesktopApi = CreativeToolsApi &
+export type DesktopApi = GameServerApi &
+  CreativeToolsApi &
   ThunderstoreApi &
   WorkbenchDesktopApi &
   ProtectedGameDesktopApi &

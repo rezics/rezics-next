@@ -10,6 +10,7 @@ export const categories = [
   'All',
   'Library',
   'Games',
+  'Servers',
   'Mod loaders',
   'Commands',
   'Views',
@@ -44,11 +45,12 @@ export function extensionProviders({ id, contributes }: ExtensionManifest) {
 }
 
 export function describeExtension(manifest: ExtensionManifest) {
-  const { games, libraries, loaders, commands, views, surfaces, resources } = manifest.contributes;
+  const { games, libraries, loaders, commands, views, surfaces, resources, servers } = manifest.contributes;
   const kinds: string[] = [];
   if (libraries || games?.some((game) => game.collection) || views?.some((view) => view.location === 'library'))
     kinds.push('Library');
   if (games) kinds.push('Games');
+  if (servers) kinds.push('Servers');
   if (loaders) kinds.push('Mod loaders');
   if (commands) kinds.push('Commands');
   if (views) kinds.push('Views');
@@ -77,6 +79,13 @@ export function describeExtension(manifest: ExtensionManifest) {
     ),
     ...(manifest.dependencies?.flatMap(({ id, version, github }) => [id, version, github]) ?? []),
     ...Object.values(manifest.contributes).flatMap((entries) => entries.flatMap((entry) => [entry.title, entry.id])),
+    ...(servers?.flatMap(({ address, gameTitle, gameId, region, version }) => [
+      address,
+      gameTitle,
+      gameId,
+      region,
+      version,
+    ]) ?? []),
     ...(games?.flatMap((game) => [
       game.executable,
       game.collection ? 'collection' : '',

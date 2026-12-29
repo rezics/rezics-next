@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { createFilterConstruction } from '@rezics/filter';
 import { bundledRelease } from '../src/bundled.ts';
 import { checkStatementInput, checkSubjectInput } from '../src/validate.ts';
 
@@ -219,6 +220,43 @@ test('asset measurements share native quantity and code filters while keeping di
   ]);
   expect(bundledRelease.types['rezics:PackageRelease']?.facets).toContain('rezics:replacesAsset');
   expect(bundledRelease.types['rezics:GameElement']?.facets).toContain('rezics:partOfElement');
+});
+
+test('a material assignment can filter a variant by its exact mesh and primitive', () => {
+  const version = '0193cb00-0001-7000-8000-000000000001';
+  const material = '0193cb00-0001-7000-8000-000000000002';
+  const address = 'rezics:meshPrimitive';
+  const assignments = [value(address, '0/1'), value(address, '1/0')];
+  const check = (property: string, qualifiers: unknown[]) =>
+    checkStatementInput({ ...value(property, material), qualifiers, references }, bundledRelease).violations;
+  expect(check('rezics:usesMaterial', assignments)).toEqual([]);
+  expect(check('rezics:usesTexture', assignments)).not.toHaveLength(0);
+  const filters = createFilterConstruction(bundledRelease);
+  const find = (pair: string) =>
+    filters.validateFilter({
+      and: [
+        { type: { in: ['rezics:CreativeAsset'] } },
+        {
+          statement: {
+            property: 'rezics:variantOf',
+            in: [version],
+            qualifiers: [{ property: 'schema:position', in: ['2'] }],
+          },
+        },
+        {
+          statement: {
+            property: 'rezics:usesMaterial',
+            in: [material],
+            qualifiers: [{ property: address, in: [pair] }],
+          },
+        },
+      ],
+    });
+  expect(find('0/1')).toEqual([]);
+  for (const pair of ['01/2', '1', '0/-1', '0/1/2']) {
+    expect(find(pair)).not.toHaveLength(0);
+    expect(check('rezics:usesMaterial', [value(address, pair)])).not.toHaveLength(0);
+  }
 });
 
 test('package requirements can constrain one exact dependency, independently of contents', () => {

@@ -40,6 +40,7 @@ properties:
   rezics:triangleCount: "삼각형 수"
   rezics:vertexCount: "정점 수"
   rezics:meshCount: "메시 수"
+  rezics:meshPrimitive: "메시 프리미티브"
   rezics:materialCount: "머티리얼 수"
   rezics:boneCount: "본 수"
   rezics:morphTargetCount: "모프 타깃 수"

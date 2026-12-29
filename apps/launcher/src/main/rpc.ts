@@ -30,6 +30,7 @@ import { thunderstoreDesktop } from './plugins/thunderstore';
 import { hostDesktopCommands } from '../shared/desktop-commands';
 import type { LauncherHost } from './host';
 import { createPackageInstallations } from './package-installations';
+import { serverDesktop } from './plugins/game-servers';
 import { gameFootprintsDesktop } from './plugins/game-footprints';
 import { launchDiagnosticsDesktop } from './plugins/launch-diagnostics';
 import { minecraftDesktop } from './plugins/minecraft';
@@ -443,6 +444,7 @@ export function createDesktopRpc(
     'launch-diagnostics': { handlers: launchDiagnosticsDesktop(core, (value) => clipboard.writeText(value)) },
     'visual-novel': visualNovelDesktop(core, chosen, () => selected.clear(), pick, importVisualNovels, savePath),
     'game-footprints': { handlers: gameFootprintsDesktop(core, savePath) },
+    'game-servers': serverDesktop(core, (value) => clipboard.writeText(value)),
   };
 
   const pluginIds = Object.keys(bundledPluginManifests) as BundledPluginId[];

@@ -15,6 +15,7 @@ export class ContentSubjectSearchError extends Error {
   constructor(
     readonly reason: 'unavailable' | 'forbidden' | 'closed',
     readonly retryAt?: number,
+    readonly resultsPending = false,
   ) {
     super('Suggestions unavailable');
   }
@@ -48,6 +49,7 @@ async function readContentSubjects(
           ? 'forbidden'
           : 'unavailable',
       error.retryAt,
+      error.resultsPending,
     );
   });
   check();

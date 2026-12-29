@@ -18,6 +18,75 @@ const filter = {
   ],
 };
 
+test('an unknown tag is selectable after continuing a scoped facet query with its full predicate', async () => {
+  const property = 'schema:keywords';
+  const type = { type: { in: ['rezics:CreativeAsset'] } };
+  const collection = { collection: { id: part } };
+  const asset = Bun.randomUUIDv7();
+  const value = { value: tag, labels: { en: 'Motion' } };
+  const cursor = 'next/+?=';
+  const as_of = '2026-01-01T00:00:00Z';
+  const requests: Request[] = [];
+  const agent = rezicsAgent({
+    origin,
+    topics: ['subjects'],
+    fetch: (async (input, init) => {
+      requests.push(new Request(input, init));
+      if (requests.length === 3)
+        return Response.json({ subjects: [{ id: asset, type: 'rezics:CreativeAsset' }], next: null });
+      if (requests.length === 4)
+        return Response.json(
+          {
+            type: 'https://rezics.com/problems/search_restart_required',
+            code: 'search_restart_required',
+            status: 409,
+            title: 'Search Restart Required',
+            retryable: false,
+            request_id: 'expired',
+            effect_status: 'not_applicable',
+          },
+          { status: 409, headers: { 'content-type': 'application/problem+json' } },
+        );
+      const first = requests.length === 1;
+      return Response.json({
+        as_of,
+        facets: [
+          {
+            property,
+            values: first ? [{ value: Bun.randomUUIDv7(), labels: { en: 'Other' } }] : [value],
+            next: first ? cursor : null,
+          },
+        ],
+      });
+    }) as typeof fetch,
+  });
+  const query = { filter: { and: [collection, type] }, text: 'wheel', language: 'en', propertyId: property, limit: 1 };
+  const first = (await agent.call('subject_facets', query)) as { nextCursor: string };
+  expect(first.nextCursor).toBe(cursor);
+  const second = (await agent.call('subject_facets', { ...query, cursor: first.nextCursor })) as {
+    values: { value: string }[];
+  };
+  expect(second).toEqual({ propertyId: property, values: [value], asOf: as_of, nextCursor: null });
+  const selection = { and: [collection, type, { statement: { property, in: [second.values[0]!.value] } }] };
+  expect(await agent.call('subject_search', { text: 'wheel', filter: selection })).toMatchObject({
+    items: [{ id: asset }],
+  });
+  expect(await requests[1]!.json()).toEqual({
+    text: 'wheel',
+    languages: ['en'],
+    filter: type,
+    conditions: type,
+    scope: { kind: 'collection', id: part },
+    facets: [{ property, size: 1, cursor }],
+  });
+  expect(await requests[2]!.json()).toMatchObject({ filter: selection });
+  await expect(agent.call('subject_facets', { ...query, cursor })).rejects.toThrow('Restart the same query');
+  await expect(
+    agent.call('subject_facets', { ...query, filter: { or: [type, { realm: { id: part } }] } }),
+  ).rejects.toThrow();
+  expect(requests).toHaveLength(4);
+});
+
 test('a filter-only search keeps qualifiers, requested facts and empty page continuation without widening a refusal', async () => {
   const requests: Request[] = [];
   const facts = { 'schema:keywords': [{ kind: 'item', id: tag, labels: { en: 'Motion' } }] };
@@ -104,6 +173,24 @@ test('each Subject workflow names installed operations and discovery links only 
     nextOffset: null,
   });
   await expect(read.call('subject_create', {})).rejects.toThrow('disabled');
+
+  const attribution = rezicsAgent({
+    origin,
+    topics: ['api', 'conversations'],
+    fetch: (async () =>
+      Response.json({
+        paths: {
+          '/v1/subjects:search': { post: { operationId: 'subject.search' } },
+          '/v1/subjects/{id}/relations': { get: { operationId: 'subject.relations' } },
+        },
+      })) as typeof fetch,
+  });
+  expect(await attribution.call('rezics_operations', { query: 'subject.', linked: true })).toMatchObject({
+    items: [
+      { operationId: 'subject.relations', tools: ['conversation_inspect'] },
+      { operationId: 'subject.search', tools: ['conversation_resolve'] },
+    ],
+  });
 });
 
 test('a URL can be inspected but cannot be requested as a search card fact', async () => {
@@ -116,10 +203,14 @@ test('a URL can be inspected but cannot be requested as a search card fact', asy
       return request.method === 'GET'
         ? Response.json({
             typeId,
-            definition: { properties: ['schema:contentUrl', 'wdt:P4092'], facets: ['wdt:P4092'] },
+            definition: {
+              properties: ['schema:contentUrl', 'wdt:P4092', 'schema:datePublished'],
+              facets: ['wdt:P4092', 'schema:datePublished'],
+            },
             properties: {
               'schema:contentUrl': { datatype: 'url', labels: { en: 'Location' } },
               'wdt:P4092': { datatype: 'string', labels: { en: 'Checksum' }, value: { pattern: '^[0-9a-f]{64}$' } },
+              'schema:datePublished': { datatype: 'time', labels: { en: 'Publication date' } },
             },
           })
         : Response.json(
@@ -140,7 +231,8 @@ test('a URL can be inspected but cannot be requested as a search card fact', asy
   expect(await agent.call('subject_describe', { typeId })).toMatchObject({
     properties: [
       { id: 'schema:contentUrl', filterable: false, cardFact: false },
-      { id: 'wdt:P4092', filterable: true, cardFact: true },
+      { id: 'wdt:P4092', filterable: true, filterOperator: 'in', cardFact: true },
+      { id: 'schema:datePublished', filterable: true, filterOperator: 'range', cardFact: true },
     ],
   });
   await expect(agent.call('subject_search', { typeId, properties: ['schema:contentUrl'] })).rejects.toThrow(

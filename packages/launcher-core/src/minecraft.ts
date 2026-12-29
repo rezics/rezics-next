@@ -74,6 +74,36 @@ function usesNamedAssets(version: ResolvedVersion) {
   return /^(?:legacy|pre-[a-z\d.-]+)$/iu.test(version.assets);
 }
 
+function quickPlayUnavailable() {
+  return new LaunchFailure({
+    ...launchIssues.unknown,
+    summary: 'This Minecraft profile does not support multiplayer Quick Play. Choose another version or join in-game.',
+  });
+}
+
+function multiplayerFeatures(version: ResolvedVersion, address: string) {
+  // A loader can replace the base game's arguments. Check the pinned profile before refreshing credentials.
+  const supported = version.arguments.game.some(
+    (arg) =>
+      typeof arg !== 'string' &&
+      arg.rules?.some((rule) => rule.action === 'allow' && rule.features?.is_quick_play_multiplayer) &&
+      Array.isArray(arg.value) &&
+      arg.value[0] === '--quickPlayMultiplayer' &&
+      arg.value[1] === '${quickPlayMultiplayer}',
+  );
+  if (!supported) throw quickPlayUnavailable();
+  return { is_quick_play_multiplayer: { quickPlayMultiplayer: address } };
+}
+
+function checkMultiplayerArguments(args: readonly string[], address: string) {
+  // A platform rule can drop a declared option and a loader can supply a competing destination.
+  const index = args.indexOf('--quickPlayMultiplayer');
+  const option = /^--(?:quickPlay(?:Multiplayer|Singleplayer|Realms)|server|disableMultiplayer)(?:=|$)/u;
+  if (index < 0 || args[index + 1] !== address || args.some((arg, i) => i !== index && option.test(arg))) {
+    throw quickPlayUnavailable();
+  }
+}
+
 async function checkLaunchResource(summary: string, check: () => Promise<boolean | void>) {
   try {
     if ((await check()) !== false) return;
@@ -405,6 +435,7 @@ export class Minecraft {
     installation: MinecraftInstallation,
     minecraft: { loader: MinecraftSelection['loader']; settings?: MinecraftSettings },
     onSpawn?: (child: ChildProcess, accessToken: string, cleanup: Promise<void>) => void,
+    serverAddress?: string,
   ) {
     const { loader, settings } = minecraft;
     const policy = settings?.java ?? { kind: 'managed' };
@@ -417,6 +448,7 @@ export class Minecraft {
           'The Minecraft version or loader profile is missing or damaged. Open Installation to check for a local copy.',
       });
     });
+    const features = serverAddress === undefined ? undefined : multiplayerFeatures(version, serverAddress);
     const requiredMajor = installation.javaMajor;
     if (!Number.isSafeInteger(requiredMajor) || requiredMajor < 1 || requiredMajor !== version.javaVersion.majorVersion) {
       throw new LaunchFailure(launchIssues.installation);
@@ -455,6 +487,12 @@ export class Minecraft {
           : launchIssues.account,
       );
     });
+    if (features && credentials.offline) {
+      throw new LaunchFailure({
+        ...launchIssues.account,
+        summary: 'Choose a Microsoft player for this instance to join a Minecraft server.',
+      });
+    }
     await mkdir(gamePath, { recursive: true }).catch(() => {
       throw new LaunchFailure({
         ...launchIssues.installation,
@@ -478,10 +516,12 @@ export class Minecraft {
         ...options,
         nativeRoot,
         ...minecraftLaunchOptions(credentials),
+        ...(features && { features }),
         extraExecOption: { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, env: javaEnvironment() },
         prechecks: [],
-        spawn(command, args, options) {
-          const child = spawn(command, args ?? [], options ?? {});
+        spawn(command, args = [], options) {
+          if (serverAddress !== undefined) checkMultiplayerArguments(args, serverAddress);
+          const child = spawn(command, args, options ?? {});
           const cleanup = new Promise<void>((resolve) => child.once('close', () => resolve())).then(discardNatives);
           onSpawn?.(child, credentials.token, cleanup);
           return child;

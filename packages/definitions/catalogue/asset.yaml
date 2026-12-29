@@ -304,6 +304,7 @@ slots:
     range: AssetRecord
     annotations:
       datatype: wikibase-item
+      qualifiers: position
       relation_group: derivation
       relation_facet: true
       inverse: rezics:assetVariant
@@ -567,6 +568,13 @@ slots:
     annotations:
       datatype: quantity
       units: '1'
+  meshPrimitive:
+    slot_uri: rezics:meshPrimitive
+    description: A zero-based mesh index and primitive index within that mesh, separated by a slash, on a material assignment.
+    multivalued: true
+    pattern: '^(0|[1-9][0-9]{0,9})/(0|[1-9][0-9]{0,9})$'
+    annotations:
+      datatype: string
   materialCount:
     slot_uri: rezics:materialCount
     description: Materials for this exact asset or revision, as reported by the source.
@@ -854,6 +862,7 @@ slots:
     range: AssetRecord
     annotations:
       datatype: wikibase-item
+      qualifiers: meshPrimitive
       relation_group: membership
       relation_facet: true
       inverse: rezics:materialUsedBy

@@ -220,7 +220,9 @@ async function chooseBooks(page: Page, stack: NativeWebStack, prefix: string) {
       );
       expect(code === 'index_not_ready').toBe(true);
       await browserExpect(retry).toBeDisabled(remaining());
-      await browserExpect(picker.getByText('The search failed.', { exact: true })).toBeVisible(remaining());
+      await browserExpect(
+        picker.getByText('Results are not ready yet. Your search is unchanged.', { exact: true }),
+      ).toBeVisible(remaining());
       await browserExpect(retry).toBeVisible(remaining());
       await browserExpect(retry).toBeEnabled(remaining());
       expect(page.url() === destination.href).toBe(true);

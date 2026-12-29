@@ -22,6 +22,34 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ReturningPlayer: Story = { beforeEach: withDesktop('returning') };
+export const Servers: Story = {
+  beforeEach: withDesktop('returning'),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Servers' }));
+    await expect(await canvas.findByRole('button', { name: 'View Willow Valley' })).toBeVisible();
+  },
+};
+export const ServerDiscovery: Story = {
+  tags: ['!dev', 'interaction'],
+  beforeEach: withDesktop('returning'),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const desktop = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Servers' }));
+    await userEvent.type(await canvas.findByRole('searchbox', { name: 'Filter servers' }), 'private.example');
+    await userEvent.click(canvas.getByRole('tab', { name: 'REZICS' }));
+    await expect(await canvas.findByRole('searchbox', { name: 'Server name on REZICS' })).toHaveValue('');
+    await userEvent.click(canvas.getByRole('button', { name: 'Search REZICS' }));
+    await expect(await canvas.findByRole('button', { name: 'Open Juniper Club on REZICS' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'View Juniper Club' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Next page' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'View Willow Valley 18' }));
+    await expect(await desktop.findByRole('checkbox', { name: /Remember this launch/ })).not.toBeChecked();
+    await userEvent.click(desktop.getByRole('button', { name: 'Join with Minecraft' }));
+    await canvas.findByText(/Started .+ for Willow Valley 18/);
+    await userEvent.click(canvas.getByRole('tab', { name: 'Recent' }));
+    await expect(await canvas.findByText(/Choose “Remember this launch”/)).toBeVisible();
+  },
+};
 export const SteamShortcutChanged: Story = {
   beforeEach: withDesktop('steam-changed'),
   play: async ({ canvas, canvasElement, userEvent }) => {

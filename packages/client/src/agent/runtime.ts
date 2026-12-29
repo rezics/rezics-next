@@ -41,6 +41,8 @@ function advice(problem: KernelProblem) {
   if (problem.effect_status === 'unknown') return { next: 'reconcile', message: uncertain };
   if (problem.code === 'platform_closed')
     return { next: 'stop', message: 'This operation is not open on this platform.' };
+  if (problem.code === 'search_restart_required')
+    return { next: 'restart_selection', message: 'Restart the same query from the first page.' };
   if (problem.code === 'stale_cursor' || problem.code === 'invalid_cursor')
     return { next: 'restart_selection', message: 'Request the first page or recover the initial cursor from status.' };
   if (problem.retryable) return { next: 'retry_same_request', message: 'Retry with the same input and key.' };

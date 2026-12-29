@@ -40,6 +40,7 @@ properties:
   rezics:triangleCount: "Triángulos"
   rezics:vertexCount: "Vértices"
   rezics:meshCount: "Mallas"
+  rezics:meshPrimitive: "Primitiva de malla"
   rezics:materialCount: "Materiales"
   rezics:boneCount: "Huesos"
   rezics:morphTargetCount: "Objetivos de deformación"

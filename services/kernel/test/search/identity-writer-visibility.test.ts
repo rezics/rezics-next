@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { newId } from '../../src/route/route.ts';
 import { encode } from '../../src/search/public-filter-codec.ts';
 import {
-  retainedFacetRepairWriterWinner,
+  retainedSubjectRepairWriterWinner,
   retainedRepairWriterWinner,
   validateSearchRepairWriterEvidence,
   type RetainedSearchRepairWriter,
@@ -74,7 +74,7 @@ test('identity writer visibility requires an exact bulk item and refuses readbac
   expect(() => validateSearchRepairWriterEvidence(index, retainedBulk({ ...item, _version: 21 }), identity)).toThrow();
 });
 
-test('independent statement repairs can verify only an identical later settled Subject winner', () => {
+test('independent statement hits and facets can verify only an identical later settled Subject winner', () => {
   const { index, subject, document, receipt, item, shards } = fixture();
   const stringify = (value: unknown) =>
     JSON.stringify(value, (_key, v) => (typeof v === 'bigint' ? { nativeBigint: String(v) } : v));
@@ -123,7 +123,7 @@ test('independent statement repairs can verify only an identical later settled S
   });
   const next = repaired(22);
   const verify = (row: RetainedSearchRepairWriter, prior: SearchRepairWriterReceipt = original) =>
-    retainedFacetRepairWriterWinner(index, prior, gate, row, owner);
+    retainedSubjectRepairWriterWinner(index, prior, gate, row, owner);
   expect(verify(writer(next))).toEqual(next);
   const newer = repaired(24);
   expect(verify(writer(newer))).toEqual(newer);

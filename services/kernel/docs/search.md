@@ -21,8 +21,10 @@ is set. Keep the prefix identical across API, worker and rebuild. `KERNEL_SEARCH
 accepts a positive integer. The optional `KERNEL_SEARCH_CATALOGUE_PROPERTIES` takes one to eight
 comma-separated [property IDs](../src/search/catalogue-properties.ts) for common filter combinations.
 For example, a catalogue can cover model lookups by `rezics:assetKind,schema:encodingFormat,rezics:hasFile,wdt:P4092`.
-This applies at publication. Uncovered fields can require independent preparation. Review the
-[serving trade-offs](../src/semantic/docs/baseline-serving.md) before widening the set.
+This applies at publication. By default, a complete Subject publication can also serve up to eight
+additional property dependencies per query when exact projection and unchanged inputs are provable.
+Missing evidence requires independent preparation. Review the [serving trade-offs](../src/semantic/docs/baseline-serving.md)
+before widening the enrolled set.
 
 Use the workspace command's pinned image, built from
 [`db/search/opensearch/Dockerfile`](../db/search/opensearch/Dockerfile), for the released Search analyzer.

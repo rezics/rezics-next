@@ -38,7 +38,7 @@ const localCommands = {
   'extension-init': {
     input: 'json-with-base',
     description:
-      'Create a new command, library, game, resource or loader project. Supply directory, id and optional name and template.',
+      'Create a project with directory, id and optional name. Choose a template from command, library, servers, game, resource or loader.',
   },
   'extension-test': {
     input: 'json-with-base',

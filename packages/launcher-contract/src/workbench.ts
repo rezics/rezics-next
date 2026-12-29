@@ -12,6 +12,7 @@ export {
   type ResolvedDependency,
 } from './extension-dependencies.ts';
 import type { ExtensionPermissionReview, ExtensionRollback } from './extension-trust.ts';
+import { normalizeServerEntry, type GameServerEntry, type GameServerSource } from './game-servers.ts';
 import { isMinecraftModelScope } from './minecraft-models.ts';
 
 /** A .rezext is one UTF-8 manifest. No package files, paths or imports are resolved implicitly. */
@@ -39,6 +40,12 @@ export type ExtensionOrigin =
   | (GitHubExtensionSource & { catalogue?: CatalogueReceipt })
   | { kind: 'file'; sha256: string };
 type Contribution = { id: string; title: string };
+// "game" identifies a provider in extension manifests. A display name cannot target one.
+export type ExtensionServer = Contribution & Omit<GameServerEntry, 'name' | 'game'> & { gameTitle?: string };
+export function extensionServerEntry({ id: _id, title, gameTitle, ...details }: ExtensionServer) {
+  return normalizeServerEntry({ ...details, name: title, ...(gameTitle !== undefined && { game: gameTitle }) });
+}
+
 export type ExtensionGame = Contribution & {
   executable: string;
   collection?: boolean;
@@ -129,6 +136,7 @@ export type ExtensionManifest = {
   dependencies?: ExtensionDependency[];
   contributes: {
     games?: ExtensionGame[];
+    servers?: ExtensionServer[];
     resources?: ExtensionResource[];
     surfaces?: ExtensionSurface[];
     libraries?: ExtensionLibrary[];
@@ -180,6 +188,14 @@ export function extensionActivation(
   return extension.revocation || extension.dependencyPlan?.blocked ? 'blocked' : 'enabled';
 }
 
+export function extensionServerSources({ extensions, safeMode }: WorkbenchState): GameServerSource[] {
+  return extensions.flatMap((entry) => {
+    const { id, name, contributes } = entry.manifest;
+    if (!contributes.servers || extensionActivation(entry, safeMode) !== 'enabled') return [];
+    return [{ id, title: name, servers: contributes.servers.map(extensionServerEntry) }];
+  });
+}
+
 export function surfaceSource(owner: WorkbenchExtension, surface: ExtensionSurface, safeMode: boolean) {
   const { id: extension, name, version } = owner.manifest;
   return {
@@ -201,6 +217,7 @@ export type WorkbenchContext = {
   surfaceWidgets?: SurfaceWidget[];
   surfaces?: WorkbenchSurface[];
   libraries: (ExtensionLibrary & { extension: string })[];
+  servers?: (WorkbenchContribution & { address: string })[];
   games: (WorkbenchContribution &
     Pick<ExtensionGame, 'evidence' | 'saveDirectories'> & { executable?: string; selectedSave?: string })[];
   resources?: (ExtensionResource & { extension: string })[];
@@ -530,6 +547,7 @@ export function validateExtensionManifest(input: unknown): ExtensionManifest {
   }
   const keys = {
     libraries: ['layout', 'sort', 'groupBy', 'descending'],
+    servers: ['address', 'gameTitle', 'gameId', 'region', 'version'],
     games: ['executable', 'collection', 'evidence', 'saveDirectories'],
     resources: ['game', 'modId', 'folder', 'format'],
     surfaces: ['slot', 'game', 'mode', 'blocks'],
@@ -549,6 +567,12 @@ export function validateExtensionManifest(input: unknown): ExtensionManifest {
       names.add(id);
       label(item.title, kind + '.title');
       switch (kind) {
+        case 'servers':
+          for (const field of ['gameTitle', 'version', 'region']) {
+            if (field in item) label(item[field], kind + '.' + field);
+          }
+          extensionServerEntry(value as ExtensionServer);
+          break;
         case 'libraries':
           if (item.layout !== 'list' && item.layout !== 'grid' && item.layout !== 'compact') invalid('layout');
           if (item.sort !== 'name' && item.sort !== 'kind') invalid('sort');

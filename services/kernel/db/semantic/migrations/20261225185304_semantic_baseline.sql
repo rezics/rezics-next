@@ -2800,6 +2800,17 @@ CREATE FUNCTION semantic.catalogue_origin_current(original uuid) RETURNS boolean
   )
 $$;
 
+CREATE FUNCTION semantic.catalogue_property_lineage() RETURNS text
+    LANGUAGE sql STABLE
+    AS $$
+  SELECT core.subject_retention_store_v1() || '/' || r.restore_generation::text
+    || '/' || c.generation::text || '/' || a.generation::text
+  FROM core.partition_coverage c
+  JOIN core.publication_authority_epoch a ON a.home_no=0
+  JOIN dbos.workflow_writer_fence_domain r ON r.singleton
+  WHERE c.singleton AND c.ready
+$$;
+
 CREATE FUNCTION semantic.catalogue_targets(body jsonb) RETURNS SETOF bytea
     LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
     AS $_$
@@ -6341,7 +6352,30 @@ WHERE (SELECT count(*) FROM candidates)=1
   )
   AND (NOT EXISTS (SELECT FROM semantic.catalogue_withdrawal a WHERE a.bootstrap=b.bootstrap)
     OR EXISTS (SELECT FROM semantic.catalogue_origin o WHERE o.bootstrap=b.bootstrap))
-  AND child.coverage_keys <@ (d.coverage_keys || $5)
+  AND CASE WHEN child.coverage_keys <@ (d.coverage_keys || $5) THEN true
+    -- Only a full publication can certify a previously unenrolled property.
+    -- The original scan covers all released facets. Any lossy projection or
+    -- reduction not strictly before its first snapshot defeats this proof.
+    WHEN b.catalogue_xmin IS NOT NULL AND child.dependency_keys @> '[{"kind":"property"}]'::jsonb
+      AND b.catalogue_lineage=semantic.catalogue_property_lineage()
+    THEN (
+      WITH missing AS MATERIALIZED (
+        SELECT k FROM unnest(child.coverage_keys) k
+        WHERE NOT (k=ANY(d.coverage_keys || $5)) LIMIT 9
+      ), admitted AS MATERIALIZED (
+        SELECT k FROM missing
+        WHERE (SELECT count(*) FROM missing) BETWEEN 1 AND 8
+      )
+      SELECT coalesce(bool_and(starts_with(k,'["property",')
+        AND (
+          SELECT 1 FROM semantic.public_filter_catalogue_gap g
+          WHERE (g.partition_no,g.bootstrap,g.input_key)=(0,b.bootstrap,k) LIMIT 1
+        ) IS NULL AND (
+          SELECT 1 FROM semantic.public_filter_privacy_pending p
+          WHERE p.input_key=k AND p.property_transaction>=b.catalogue_xmin LIMIT 1
+        ) IS NULL),false)
+      FROM admitted
+    ) ELSE false END
 $_$;
 
 CREATE FUNCTION semantic.read_current_subject_terms(subject_route integer, subject_key uuid) RETURNS TABLE(route integer, subject_id uuid, slot_id uuid, log_seq integer, operation text, kind text, language text, property text, statement_id uuid, body jsonb, recorded_transaction_id uuid, release text, relation boolean, erasure_key bigint)
@@ -6961,6 +6995,19 @@ BEGIN
  RETURN NEW;
 END; $$;
 
+CREATE FUNCTION semantic.retain_catalogue_gap() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  -- Only the original bootstrap's foreign-key cascade may remove exclusions.
+  IF TG_OP='DELETE' AND NOT EXISTS (
+    SELECT FROM semantic.public_filter_bootstrap b
+    WHERE (b.partition_no,b.bootstrap)=(OLD.partition_no,OLD.bootstrap)
+  ) THEN RETURN OLD; END IF;
+  RAISE EXCEPTION 'Immutable catalogue projection gap' USING ERRCODE='23514';
+END;
+$$;
+
 CREATE FUNCTION semantic.retain_catalogue_target() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -7062,6 +7109,27 @@ CREATE FUNCTION semantic.retain_public_filter_enrollment_window() RETURNS trigge
     LANGUAGE plpgsql
     AS $$
 BEGIN
+  -- Clearing live only completes delivery to enrolled readers. An unenrolled
+  -- property also needs the last reduction, even after that delivery settles.
+  IF TG_OP='DELETE' THEN
+    IF OLD.property_transaction IS NOT NULL THEN
+      RAISE EXCEPTION 'Retained catalogue property reduction' USING ERRCODE='23514';
+    END IF;
+    RETURN OLD;
+  END IF;
+  IF TG_OP='UPDATE' AND (NEW.partition_no,NEW.input_key) IS DISTINCT FROM (OLD.partition_no,OLD.input_key) THEN
+    RAISE EXCEPTION 'Privacy input identity is immutable' USING ERRCODE='23514';
+  END IF;
+  IF starts_with(NEW.input_key,'["property",') THEN
+    NEW.property_transaction := CASE
+      WHEN TG_OP='INSERT' OR (NEW.owner_epoch,NEW.through_position,NEW.enqueue_revision)
+          IS DISTINCT FROM (OLD.owner_epoch,OLD.through_position,OLD.enqueue_revision)
+        THEN pg_current_xact_id()
+      ELSE OLD.property_transaction END;
+  ELSE
+    NEW.property_transaction := NULL;
+  END IF;
+  IF TG_OP='INSERT' THEN RETURN NEW; END IF;
   IF OLD.captured_enrollment_generation IS NOT NULL
     AND coalesce(NEW.native_captured_enqueue,NEW.captured_revision) IS NOT NULL
     AND NEW.captured_enrollment_generation IS DISTINCT FROM OLD.captured_enrollment_generation THEN
@@ -7155,6 +7223,10 @@ CREATE FUNCTION semantic.retain_public_filter_publication_coverage() RETURNS tri
     AS $$
 BEGIN
   IF TG_OP='INSERT' THEN
+    -- Keep the scalar horizon at capture. A serving check never decodes or
+    -- enumerates the original snapshot's active transactions.
+    NEW.catalogue_xmin := CASE WHEN NEW.catalogue_lineage IS NOT NULL
+      THEN pg_snapshot_xmin(NEW.native_snapshot) END;
     IF NEW.book_rank_predicate IS NOT NULL THEN
       RAISE EXCEPTION 'Book rank predicates must be derived on attachment' USING ERRCODE='23514';
     END IF;
@@ -7164,6 +7236,8 @@ BEGIN
       WHERE pg_column_size(shape.rank_predicate)<=4096;
     END IF;
   ELSIF NEW.coverage_publication IS DISTINCT FROM OLD.coverage_publication
+    OR NEW.catalogue_lineage IS DISTINCT FROM OLD.catalogue_lineage
+    OR NEW.catalogue_xmin IS DISTINCT FROM OLD.catalogue_xmin
     OR NEW.book_rank_predicate IS DISTINCT FROM OLD.book_rank_predicate
     OR NEW.book_withdrawals IS DISTINCT FROM OLD.book_withdrawals
     OR NEW.book_request_capture IS DISTINCT FROM OLD.book_request_capture THEN
@@ -8805,6 +8879,8 @@ CREATE TABLE semantic.public_filter_bootstrap (
     subscription_protocol smallint DEFAULT 0 NOT NULL,
     book_request_capture text,
     book_rank_predicate jsonb,
+    catalogue_lineage text,
+    catalogue_xmin xid8,
     CONSTRAINT public_filter_book_request_capture_check CHECK (((book_request_capture IS NULL) OR ((partition_no = 0) AND (snapshot_kind = 'pit'::text) AND (coverage_publication IS NOT NULL) AND (publication_job IS NULL) AND (book_withdrawals IS NULL) AND (octet_length(book_request_capture) <= 1048576)))),
     CONSTRAINT public_filter_book_withdrawals_check CHECK (((book_withdrawals IS NULL) OR ((coverage_publication IS NOT NULL) AND (snapshot_kind = 'pit'::text) AND (jsonb_typeof(book_withdrawals) = 'array'::text) AND (jsonb_array_length(book_withdrawals) BETWEEN 1 AND 8)))),
     CONSTRAINT public_filter_bootstrap_account_after_check CHECK ((account_after BETWEEN 0 AND 4096)),
@@ -8820,6 +8896,14 @@ CREATE TABLE semantic.public_filter_bootstrap (
     CONSTRAINT public_filter_bootstrap_snapshot_kind_check CHECK ((snapshot_kind = ANY (ARRAY['pit'::text, 'prepared'::text]))),
     CONSTRAINT public_filter_bootstrap_state_check CHECK ((state = ANY (ARRAY['capturing'::text, 'begun'::text, 'adopted'::text, 'aborting'::text, 'aborted'::text]))),
     CONSTRAINT public_filter_bootstrap_pkey PRIMARY KEY (partition_no, bootstrap)
+);
+
+CREATE TABLE semantic.public_filter_catalogue_gap (
+    partition_no integer NOT NULL,
+    bootstrap uuid NOT NULL,
+    input_key text COLLATE "C" NOT NULL,
+    PRIMARY KEY (partition_no, bootstrap, input_key),
+    FOREIGN KEY (partition_no, bootstrap) REFERENCES semantic.public_filter_bootstrap(partition_no, bootstrap) ON DELETE CASCADE
 );
 
 CREATE TABLE semantic.public_filter_read_definition (
@@ -12070,6 +12154,7 @@ CREATE TABLE semantic.public_filter_privacy_pending (
     captured_native_claim_revision bigint,
     captured_enrollment_generation bigint,
     captured_shared_v1 boolean DEFAULT false NOT NULL,
+    property_transaction xid8,
     CONSTRAINT public_filter_pending_enrollment_window CHECK (((COALESCE(native_captured_enqueue, captured_revision) IS NULL) = (captured_enrollment_generation IS NULL))),
     CONSTRAINT public_filter_pending_native_domain CHECK ((((input_key = '["domain","accounts"]'::text) AND (first_position IS NULL) AND (through_position IS NULL) AND (native_revision IS NOT NULL) AND (native_revision > 0) AND (native_claim_revision IS NOT NULL) AND (native_claim_revision > 0) AND (native_transaction IS NOT NULL)) OR ((input_key <> '["domain","accounts"]'::text) AND (first_position IS NOT NULL) AND (through_position IS NOT NULL) AND (native_revision IS NULL) AND (native_claim_revision IS NULL) AND (native_transaction IS NULL)))),
     CONSTRAINT public_filter_privacy_pendin_captured_enrollment_generati_check CHECK ((captured_enrollment_generation >= 0)),
@@ -13481,6 +13566,9 @@ CREATE INDEX public_filter_population_fenced ON semantic.public_filter_privacy_h
 
 CREATE INDEX public_filter_population_start_observation ON semantic.public_filter_population_start (partition_no, observation, id);
 
+CREATE INDEX public_filter_property_change ON semantic.public_filter_privacy_pending (input_key, property_transaction)
+    WHERE property_transaction IS NOT NULL;
+
 CREATE INDEX public_filter_privacy_pending_home ON semantic.public_filter_privacy_pending (partition_no, input_key) WHERE live;
 
 CREATE INDEX public_filter_privacy_pending_key ON semantic.public_filter_privacy_pending (input_key, partition_no) WHERE live;
@@ -14617,7 +14705,16 @@ CREATE TRIGGER public_filter_bootstrap_publication_immutable BEFORE DELETE OR UP
 CREATE TRIGGER public_filter_definition_immutable BEFORE UPDATE ON semantic.public_filter_read_definition
     FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_definition();
 
-CREATE TRIGGER public_filter_enrollment_window_immutable BEFORE UPDATE ON semantic.public_filter_privacy_pending
+CREATE TRIGGER public_filter_catalogue_gap_history BEFORE DELETE OR UPDATE ON semantic.public_filter_catalogue_gap
+    FOR EACH ROW EXECUTE FUNCTION semantic.retain_catalogue_gap();
+
+CREATE TRIGGER public_filter_catalogue_gap_reset BEFORE TRUNCATE ON semantic.public_filter_catalogue_gap
+    FOR EACH STATEMENT EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+CREATE TRIGGER public_filter_privacy_pending_reset BEFORE TRUNCATE ON semantic.public_filter_privacy_pending
+    FOR EACH STATEMENT EXECUTE FUNCTION semantic.prevent_revision_mutation();
+
+CREATE TRIGGER public_filter_enrollment_window_immutable BEFORE INSERT OR DELETE OR UPDATE ON semantic.public_filter_privacy_pending
     FOR EACH ROW EXECUTE FUNCTION semantic.retain_public_filter_enrollment_window();
 
 CREATE TRIGGER public_filter_home_creation_pin BEFORE INSERT OR UPDATE ON semantic.public_filter_home_enrollment

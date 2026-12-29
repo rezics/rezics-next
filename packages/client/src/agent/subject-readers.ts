@@ -1,6 +1,7 @@
 import { PAGE_GLOBAL_CONTEXT, publicRelatedWorkStatement } from '@rezics/composition';
 import { Type as t, type Static } from 'typebox';
 import type { KernelClient, SubjectLinksResponse } from '../index.ts';
+import { exactSubjectRevision, revisionNumber, subjectRevisionSummary } from '../subject-revisions.ts';
 import { AgentError, closed, id, result, tool, type AgentContext } from './runtime.ts';
 import { aboutInput, readSubjectAbout } from './subject-about.ts';
 import {
@@ -130,6 +131,62 @@ async function readSubjectLinks(client: KernelClient, input: Links) {
 
 export function subjectReaderTools(context: AgentContext) {
   return [
+    tool(
+      'subject_history',
+      'Browse a Subject’s recorded changes newest first. Field and language hints are optional. ' +
+        'Pass nextCursor as cursor even on an empty page. Use subject_revision for the exact explanation.',
+      t.Object(
+        {
+          subjectId: id,
+          limit: t.Optional(t.Integer({ minimum: 1, maximum: 20 })),
+          cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
+        },
+        closed,
+      ),
+      async ({ subjectId, limit = 10, cursor }) => {
+        const response = await context
+          .kernel()
+          .subjects({ id: subjectId })
+          .revisions.get({
+            query: { limit, ...(cursor && { cursor }) },
+          });
+        const { revisions, next } = result(response);
+        if (
+          response.status !== 200 ||
+          !Array.isArray(revisions) ||
+          revisions.length > limit ||
+          revisions.some(
+            ({ revision, kind }, index) =>
+              !Number.isSafeInteger(revision) ||
+              revision < 1 ||
+              revision > 2147483647 ||
+              (index > 0 && revision >= revisions[index - 1]!.revision) ||
+              typeof kind !== 'string' ||
+              !kind,
+          ) ||
+          (next !== null && (typeof next !== 'string' || !next || next.length > 4096 || next === cursor))
+        )
+          throw new AgentError('Invalid Subject history. Restart from the first page.', {
+            code: 'invalid_history_response',
+            next: 'restart_selection',
+          });
+        return { subjectId, items: revisions.map(subjectRevisionSummary), nextCursor: next };
+      },
+      { access: 'read', operations: ['subject.list_revisions'] },
+    ),
+    tool(
+      'subject_revision',
+      'Read the disclosed explanation of one recorded change. A record has limited detail. ' +
+        'Candidate and decision readings are current in that Context. An adoption selection describes only that revision.',
+      t.Object({ subjectId: id, revision: revisionNumber }, closed),
+      async ({ subjectId, revision }) => {
+        const response = await context.kernel().subjects({ id: subjectId }).revisions({ revision }).get();
+        const detail = exactSubjectRevision(result(response), subjectId, revision);
+        if (response.status !== 200 || !detail) throw new AgentError('Exact Subject revision unavailable.');
+        return { subjectId, ...detail.revision, change: detail.change };
+      },
+      { access: 'read', operations: ['subject.read_revision'] },
+    ),
     tool(
       'subject_links',
       'Read incoming links to a Subject, optionally by propertyId and source typeId. For a qualified cast credit ' +

@@ -14,7 +14,7 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 | [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) or [edit private feeds and sidebar groups](#edit-private-feeds-and-sidebar-groups). |
 | [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Compare editions, manage plans and Read next, [sync Kobo through calibre](../../docs/library/reader-position.md#kobo-through-calibre) or [Audiobookshelf progress](../../docs/library/reader-position.md#ongoing-sync), resume reading or recover a private export. |
 | [Reading](../../apps/web/public/agents/skills/rezics-reading/SKILL.md) | Choose books with a personal model, including confirmed copies and unfamiliar editions. |
-| [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | Filter by native tags and relationships, read About, inspect files and plans or propose a sourced fact. |
+| [Subjects and Wiki](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md) | [Discover tags and trace a change](#discover-tags-and-trace-a-change), read About, inspect files and plans or propose a sourced fact. |
 | [Benchmarks](../../apps/web/public/agents/skills/rezics-benchmarks/SKILL.md) | Find evidence and publish reviewed tasks or results. |
 | [Openings](../../apps/web/public/agents/skills/rezics-openings/SKILL.md) | [Review an opening](#review-an-opening) and a private reply to a date poll. |
 | [Conversations](../../apps/web/public/agents/skills/rezics-conversations/SKILL.md) | Import one exchange, inspect model evidence or share an excerpt. |
@@ -82,6 +82,30 @@ The host fixes the origin, refuses redirects and checks the same allowlist on di
 These local grants control what the agent can attempt. Native access controls still decide each call.
 Use separate sessions for different accounts. The agent can see prompts and returned tool data.
 Run the local CLI first when the unredacted source must stay out of a remote model's context.
+
+## Discover tags and trace a change
+
+With the Kernel origin and `subjects` topic enabled, ask for the tags available on creative
+assets. Pass `nextCursor` as `cursor` with the same arguments until the desired option appears
+or the cursor is null. Set `TAG` to the chosen `value` from that list.
+
+```sh
+echo '{"typeId":"rezics:CreativeAsset","propertyId":"schema:keywords","limit":10}' |
+  bun examples/agents/cli.ts subject_facets
+jq -n --arg tag "$TAG" '{filter:{and:[
+  {type:{in:["rezics:CreativeAsset"]}},
+  {statement:{property:"schema:keywords",in:[$tag]}}
+]}}' | bun examples/agents/cli.ts subject_search
+```
+
+Choose one result's ID as `SUBJECT`. Set `REVISION` to a revision number returned by the
+history call. The exact explanation distinguishes a recorded decision from the current reading.
+
+```sh
+jq -n --arg subjectId "$SUBJECT" '{subjectId}' | bun examples/agents/cli.ts subject_history
+jq -n --arg subjectId "$SUBJECT" --argjson revision "$REVISION" '{subjectId,revision}' |
+  bun examples/agents/cli.ts subject_revision
+```
 
 ## Pick a book with a personal agent
 

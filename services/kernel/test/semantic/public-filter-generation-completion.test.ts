@@ -8,6 +8,10 @@ import {
 } from '../../src/semantic/public-filter-source-binding.ts';
 import type { PublicFilterQueriedObservation } from '../../src/semantic/source-binding-port.ts';
 import type { RetainedRepairPage } from '../../src/search/public-filter-custody-contract.ts';
+import {
+  PUBLIC_FILTER_CATALOGUE_TEXT_KEYS,
+  publicFilterCoverageKey,
+} from '../../src/semantic/public-filter-coverage-keys.ts';
 import { createSubjectSourceKeyPages } from '../../src/semantic/subject-source-key-pages.ts';
 import { createSearchGenerationPublication } from '../../src/search/generation-publication.ts';
 import { createPublicFilterCustody, decodePublicFilterNativeState } from '../../src/search/public-filter-custody.ts';
@@ -83,7 +87,7 @@ test('generation restart keeps the original Source proof through lost observatio
     drainLost = false;
   let book: string;
   let lateBody: readonly unknown[] | undefined;
-  let lateChanged = false;
+  let lateAuthor: string | undefined;
   let original:
     | Extract<
         Awaited<ReturnType<typeof readNativePublicFilterPublicationCompletion>>,
@@ -292,6 +296,9 @@ test('generation restart keeps the original Source proof through lost observatio
           expect((await subjectGenerations(search, prefix)).active).toBe(1);
           // The real source changed while the prior fence held. Its waiting ordinary projections can now settle.
           await project(changedUnderFence.id);
+          // This fixture drives the ordinary writer. The late author's
+          // home can precede the Book in the already completed scan.
+          if (lateAuthor) await project(lateAuthor);
           await project(book);
           releasedForSourceChange = true;
         }
@@ -304,9 +311,10 @@ test('generation restart keeps the original Source proof through lost observatio
         // A current native change is repaired without substituting a new cut or execution.
         await f.propose(book, await f.create());
       }
-      if (lateBody && !lateChanged) {
-        await f.propose(book, await f.create());
-        lateChanged = true;
+      if (lateBody && !lateAuthor) {
+        lateAuthor = await f.create();
+        await f.propose(book, lateAuthor);
+        if (releasedForSourceChange) await project(lateAuthor);
       }
       // Reopen native factories after every bounded call, including all three lost replies.
       await publication.close();
@@ -357,7 +365,75 @@ test('generation restart keeps the original Source proof through lost observatio
     expect(proof[0].expires_at).toBe(String(Number.MAX_SAFE_INTEGER));
     expect((await subjectGenerations(search, prefix)).active).toBe(2);
     expect((await custody.acquire(completed.publication.queried, readContext())).status).not.toBe('acquired');
-    expect(lateChanged).toBe(true);
+    // Reuse the real publication after the lost replies. An independently
+    // compiled predicate must still qualify after unrelated privacy work.
+    const filtered = await binding.resolve(
+      {
+        source,
+        meaning: f.meaning,
+        capture: {
+          sort: 'id',
+          size: 3,
+          pageSize: 1,
+          text: undefined,
+          filterDocument: {
+            and: [{ type: { in: ['schema:Book'] } }, { statement: { property: 'ex:credit', in: [book] } }],
+          },
+        },
+      },
+      readContext(),
+    );
+    if (filtered.status !== 'resolved') throw new Error(filtered.reason);
+    const key = publicFilterCoverageKey({ kind: 'property', property: 'ex:credit' });
+    const otherKey = publicFilterCoverageKey({ kind: 'property', property: 'schema:wordCount' });
+    const client = await f.db.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const attached = async () =>
+        (
+          await client.query<{ bootstrap: string }>(
+            'SELECT bootstrap FROM semantic.public_filter_published_coverage($1,$2,$3,$4,$5::text[])',
+            [
+              target,
+              registered.consumer.incarnation,
+              filtered.definition.readDefinition,
+              job.job,
+              [...PUBLIC_FILTER_CATALOGUE_TEXT_KEYS],
+            ],
+          )
+        ).rows;
+      const parent = await attached();
+      expect(parent).toHaveLength(1);
+      await client.query('SAVEPOINT exact');
+      await client.query('INSERT INTO semantic.public_filter_catalogue_gap VALUES (0,$1,$2)', [
+        parent[0]!.bootstrap,
+        key,
+      ]);
+      expect(await attached()).toEqual([]);
+      await client.query('ROLLBACK TO exact');
+      // Exercise the same durable receiver row before and after its live
+      // delivery interval. Only this test transaction sees the disturbances.
+      const enqueue = (input: string) =>
+        client.query(
+          `INSERT INTO semantic.public_filter_privacy_pending
+             (partition_no,input_key,owner_epoch,first_position,through_position,enqueue_revision)
+           VALUES (75,$1,1,1,1,1)`,
+          [input],
+        );
+      await enqueue(otherKey);
+      expect(await attached()).toEqual(parent);
+      await enqueue(key);
+      expect(await attached()).toEqual([]);
+      await client.query(
+        'UPDATE semantic.public_filter_privacy_pending SET live=false WHERE partition_no=75 AND input_key=$1',
+        [key],
+      );
+      expect(await attached()).toEqual([]);
+    } finally {
+      await client.query('ROLLBACK');
+      client.release();
+    }
+    expect(lateAuthor).toBeDefined();
     const current = await search.request('GET', `/${target}/_doc/${book}`);
     const late = await search.bulk<{ items: { index: { status: number } }[] }>(lateBody!);
     expect(late.items[0]!.index.status).toBe(409);

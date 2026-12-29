@@ -1,8 +1,13 @@
 types:
+  schema:GameServer: "game server"
   schema:VideoGame: video game
   wd:Q20631656: 'release'
   wd:Q209163: 'add-on'
 properties:
+  schema:game: "game"
+  rezics:serverAddress: "server address"
+  rezics:serverRegion: "server region"
+  rezics:serverVersion: "game version"
   rezics:gamePlayUrl: 'Browser play URL'
   schema:downloadUrl: 'Download URL'
   rezics:gameStoreUrl: 'Store URL'
@@ -26,6 +31,7 @@ properties:
   schema:minValue: minimum value
   wdt:P8646: expansion of
 inverseProperties:
+  schema:game: "Servers for this game"
   schema:gamePlatform: 'Games on this platform'
   wdt:P31: 'Releases of this type'
   wdt:P437: 'Releases in this format'
@@ -34,6 +40,7 @@ inverseProperties:
   wdt:P408: 'Games using this engine'
   wdt:P8646: 'Expansions'
 typeDescriptions:
+  schema:GameServer: "A multiplayer server that players can return to even when its address or game version changes."
   schema:VideoGame: 'A video game work with its aggregate platform information; distinct from a specific software release or personal copy.'
   wd:Q20631656: 'An independently identified software release representing one or more works; platform and language lists alone do not create separate releases.'
   wd:Q209163: 'An independently referable game add-on work, including expansions and DLC; a patch, download file or bundled asset without work identity is not enough.'
@@ -108,6 +115,10 @@ libraryProfiles:
       digital:
         owned: 'Owned'
 propertyDescriptions:
+  schema:game: "The game played on this server."
+  rezics:serverAddress: "Public host or bracketed IPv6 address with an optional port. Omit private addresses, invitations and credentials."
+  rezics:serverRegion: "Region advertised by the server operator."
+  rezics:serverVersion: "Game version or range advertised by the server operator."
   rezics:gamePlayUrl: 'HTTPS page where people can play this game in a browser.'
   schema:downloadUrl: 'HTTPS link to get this game or this exact release.'
   rezics:gameStoreUrl: 'HTTPS store listing for this game or this exact release.'

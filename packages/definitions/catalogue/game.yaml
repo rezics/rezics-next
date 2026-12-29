@@ -1,7 +1,7 @@
 id: https://rezics.com/catalogue/game
 name: game
 version: 1.0.0
-description: Video game works, platform and language releases, and independently referable add-ons.
+description: Video game works, releases, add-ons and multiplayer servers.
 prefixes:
   rezics: https://rezics.com/vocab/
   linkml: https://w3id.org/linkml/
@@ -184,6 +184,25 @@ classes:
     annotations:
       facets: gamePlatform genre keywords datePublished softwareEngine numberOfPlayers author director musicBy producer productionCompany developer voiceActor publisher character partOfSeries
       schema_org_type: https://schema.org/VideoGame
+  GameServer:
+    is_a: Thing
+    class_uri: schema:GameServer
+    description: >-
+      A multiplayer server with a continuing public identity across address or version changes.
+      Cite the game and the operator's published details. Live sessions and private invitations
+      stay outside this record. Source https://schema.org/GameServer.
+    slots:
+      - alternateName
+      - serverGame
+      - serverRegion
+      - serverVersion
+      - serverAddress
+    annotations:
+      facets: serverGame serverRegion serverVersion serverAddress
+      list_presentation:
+        imageAspect: portrait
+        keyFacts: [schema:game, rezics:serverRegion, rezics:serverVersion, rezics:serverAddress]
+      schema_org_type: https://schema.org/GameServer
   GameAddOn:
     is_a: LaunchWork
     class_uri: wd:Q209163
@@ -250,6 +269,34 @@ classes:
       cover_ratio: 5:7
       schema_org_type: https://schema.org/CreativeWork
 slots:
+  serverGame:
+    slot_uri: schema:game
+    description: The video game played on this server. Source https://schema.org/game.
+    range: VideoGame
+    annotations:
+      datatype: wikibase-item
+      relation_group: association
+      relation_facet: true
+      inverse: schema:gameServer
+      relation_order: name
+  serverAddress:
+    slot_uri: rezics:serverAddress
+    description: A published host or bracketed IPv6 address with an optional port. Exclude credentials and invitation links.
+    pattern: '^(?:[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?|\[[A-Fa-f0-9]*:[A-Fa-f0-9:.]+\])(?::[1-9][0-9]{0,4})?$'
+    annotations:
+      datatype: string
+  serverRegion:
+    slot_uri: rezics:serverRegion
+    description: The operator's published regional designation for this server.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
+  serverVersion:
+    slot_uri: rezics:serverVersion
+    description: The game version or range advertised for this server.
+    pattern: '^[^\s\x00-\x1F\x7F-\x9F](?:[^\x00-\x1F\x7F-\x9F]*[^\s\x00-\x1F\x7F-\x9F])?$'
+    annotations:
+      datatype: string
   gamePlayUrl:
     slot_uri: rezics:gamePlayUrl
     description: HTTPS page where this game or exact release can be played in a browser.
