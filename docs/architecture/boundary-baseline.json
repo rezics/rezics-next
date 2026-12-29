@@ -1752,11 +1752,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/subjects/$id_.$slug_.edit.tsx",
-          "edge": "value import \"../../features/catalogue/contribution-lifecycle-actions\" #1 => apps/web/src/features/catalogue/contribution-lifecycle-actions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug_.edit.tsx",
           "edge": "value import \"../../features/catalogue/editor-request\" #1 => apps/web/src/features/catalogue/editor-request.ts"
         },
         {

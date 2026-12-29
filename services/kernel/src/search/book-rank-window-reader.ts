@@ -236,8 +236,7 @@ async function closeStockBookRank(
   if (!row?.rank_current) return 'book_rank_window_unproved';
   if (!coveredBookRank(row, originals)) return 'book_rank_parent_unproved';
   const scope = row.keyword ? identity.decode(row.keyword) : undefined;
-  if (scope?.state !== 'ready' || scope.terminal !== keyword || scope.basis !== basis || scope.count !== 1)
-    return 'book_rank_keyword_changed';
+  if (scope?.state !== 'singleton' || scope.basis !== basis) return 'book_rank_keyword_changed';
 }
 
 type BookRankHitBody = Readonly<{
@@ -443,10 +442,9 @@ export function createBookRankWindowReader(
       client: Pick<PoolClient, 'query'>,
       direct?: ReturnType<ReturnType<typeof prepareDirectIdentitySubjectScope>['decode']>,
     ) => {
-      const scope =
-        direct?.state === 'ready'
-          ? direct
-          : await readIdentitySubjectScope(client, requestedKeyword, { coLocatedHomes: true });
+      if (direct?.state === 'singleton') return direct.basis;
+      if (direct?.state === 'multiple') return null;
+      const scope = await readIdentitySubjectScope(client, requestedKeyword, { coLocatedHomes: true });
       return scope.state === 'ready' && scope.terminal === requestedKeyword && scope.count === 1 ? scope.basis : null;
     };
     if (
@@ -506,7 +504,8 @@ export function createBookRankWindowReader(
             })
           : undefined;
       const stock = packet?.stock;
-      if (singleStatement && packet && packet.scope?.state !== 'ready') return null;
+      if (singleStatement && packet && packet.scope?.state !== 'singleton' && packet.scope?.state !== 'multiple')
+        return null;
       const saved =
         resume?.queried.snapshot.kind === 'prepared'
           ? await readCurrentBookRankWindow(client, resume, deadline)

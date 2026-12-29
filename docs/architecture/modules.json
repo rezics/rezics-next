@@ -1235,7 +1235,8 @@
         "kernel-problem"
       ],
       "capabilities": ["rating"],
-      "postgresPaths": ["services/kernel/src/rating/**"]
+      "postgresPaths": ["services/kernel/src/rating/**"],
+      "compositionEntries": ["services/kernel/src/rating/realm-rank-convergence.ts"]
     },
     {
       "id": "kernel-library-contract",
@@ -1655,7 +1656,8 @@
         "services/kernel/src/semantic/account-erasure-source-contract.ts",
         "services/kernel/src/semantic/identity-pending-library-work.ts",
         "services/kernel/src/semantic/identity-subject-directory.ts",
-        "services/kernel/src/semantic/public-page-reader.ts"
+        "services/kernel/src/semantic/public-page-reader.ts",
+        "services/kernel/src/semantic/identity-subject-scope.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -1696,6 +1698,7 @@
         "services/kernel/src/semantic/events.ts"
       ],
       "compositionEntries": [
+        "services/kernel/src/semantic/canonical-birth-coverage.ts",
         "services/kernel/src/semantic/definition-catalogue.ts",
         "services/kernel/src/semantic/geo-activity-places.ts",
         "services/kernel/src/semantic/http/bulk.ts",
@@ -3982,7 +3985,8 @@
         "apps/web/src/features/catalogue/character-work-visit/chapter-link.ts",
         "apps/web/src/zones/page-choice.ts",
         "apps/web/src/features/catalogue/catalogue-file-sources.tsx",
-        "apps/web/src/features/catalogue/screen-episode-reader/season-contents.ts"
+        "apps/web/src/features/catalogue/screen-episode-reader/season-contents.ts",
+        "apps/web/src/features/catalogue/own-contribution.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",

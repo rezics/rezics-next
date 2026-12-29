@@ -4,8 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { csrfHeaders } from '../../session/browser-state';
 import { confirmSubjectCandidate, readSubjectCandidates } from './curate-actions';
-import { changeOwnContribution, rereadOwnContribution } from '../catalogue/contribution-lifecycle-actions';
-import { editorRequest } from '../catalogue/editor-request';
+import { ownContribution } from '../catalogue/own-contribution';
 import { CandidateReview, CandidateReviewEntry, CandidateReviewPanel } from '../../subject/candidate-review';
 import { sessionQuery, useSession } from '../../session/query';
 import { useSubjectReviewArrival } from './subject-review-arrival';
@@ -71,12 +70,7 @@ function SubjectCandidateCurationLive({ id, locale, arrival }: SubjectAddress & 
                 ? Promise.resolve({ ok: false, reason: 'denied' })
                 : confirmSubjectCandidate({ data, headers: csrfHeaders() }),
           }}
-          lifecycle={{
-            change: (command, work) =>
-              changeOwnContribution({ data: editorRequest(command, work), headers: csrfHeaders() }),
-            read: (address, work) =>
-              rereadOwnContribution({ data: editorRequest(address, work), headers: csrfHeaders() }),
-          }}
+          lifecycle={ownContribution}
         />
       ) : (
         <CandidateReviewPanel locale={locale} {...source}>

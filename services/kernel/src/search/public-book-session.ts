@@ -439,8 +439,7 @@ export class PublicBookSessions {
         const row = result.companion as Observation;
         const live = row.keyword && identity.decode(row.keyword);
         const scope = row.scope?.length === 1 ? row.scope[0] : undefined;
-        const identityCurrent =
-          live?.state === 'ready' && live.count === 1 && live.basis === rank.basis && live.terminal === keyword;
+        const identityCurrent = live?.state === 'singleton' && live.basis === rank.basis;
         const scopeCurrent = scope && isDeepStrictEqual(scope, target);
         const current =
           row.stock === true &&

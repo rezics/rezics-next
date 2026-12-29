@@ -89,8 +89,8 @@ incarnation and consumer generation must match.
 
 If an unpublished Subject observation has adopted its original Source cut while receiver
 acknowledgments are pending, Search moves its repair work to that observation and retains the
-registration's bootstrap pointer. A capture with either snapshot kind returns the same active
-repair while it waits. Only the matching snapshot kind can take the observation after joined
+registration's bootstrap pointer. Either snapshot kind wakes the original bootstrap job while
+waiting. Only the matching snapshot kind can take the observation after joined
 Source and current disclosure checks. A subsequent capture can release the exact registration
 pointer once the observation closes or expires. Custody remains responsible for its prior executions.
 After the registration transfer commits, closing the opening request's factory must leave the unpublished

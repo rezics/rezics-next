@@ -8,7 +8,7 @@ import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-dis
 import { WikiCitation } from '../features/catalogue/wiki-citation';
 import { StatementReferenceGroups } from '../features/catalogue/statement-reference-groups';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useCandidateWork, type CandidateWork } from './candidate-lifetime';
 import { ComparisonValue } from '../features/catalogue/comparison-value';
@@ -37,7 +37,7 @@ import {
   type CandidateSlot,
   type CandidateTransport,
 } from './candidates';
-import { ContributionLifecycle } from '../features/catalogue/contribution-lifecycle-view';
+import { ContributionLifecycle, type ContributionActivity } from '../features/catalogue/contribution-lifecycle-view';
 import type {
   ContributionAddress,
   ContributionAvailability,
@@ -214,6 +214,14 @@ function CandidateReviewLive({
   const exactPage = useRef<string | undefined>(undefined);
   const [comparisonId, setComparisonId] = useState<string | null>(null);
   const [lifecycleCandidate, setLifecycleCandidate] = useState(exactCandidate);
+  // Queued controls check the holder immediately, even before the disabled state renders.
+  const contribution = useRef<ContributionActivity>(null);
+  const [activity, setActivity] = useState<'sending' | 'retry' | null>(null);
+  const reportContribution = useCallback((next: ContributionActivity) => {
+    if (next === contribution.current) return;
+    contribution.current = next;
+    setActivity(typeof next === 'function' ? 'retry' : next);
+  }, []);
   const [confirmation, setConfirmation] = useState<CandidateCommand['operation'] | null>(null);
   const [drafts, setDrafts] = useState<Record<string, CandidateDraft>>({});
   const [modes, setModes] = useState<Record<string, 'inherit' | 'replace' | 'suppress'>>({});
@@ -246,6 +254,10 @@ function CandidateReviewLive({
   const restoreConfirmationFocus = useRef(false);
   const request = useRef<CandidateCommand | null>(null);
   const running = useRef(false);
+  const reviewBlocked = busy || confirmation !== null || !!request.current;
+  const currentReview = useRef({ blocked: reviewBlocked, lifecycleCandidate });
+  currentReview.current = { blocked: reviewBlocked, lifecycleCandidate };
+  const sending = activity === 'sending';
   const session = useRef<string | undefined>(undefined);
   const openedTarget = useRef<string | null>(null);
   const target =
@@ -304,7 +316,7 @@ function CandidateReviewLive({
       : current?.public;
   const draft = drafts[property];
   const maximum = current?.fields.find((field) => field.id === property)?.multivalued ? MAX_SLOT_SELECTION : 1;
-  const locked = busy || confirmation !== null || !!request.current || !!result;
+  const locked = reviewBlocked || !!result;
   const safeReturnHref =
     returnHref && returnHref.startsWith('/') && !returnHref.startsWith('//') && !returnHref.includes('\\')
       ? returnHref
@@ -359,8 +371,51 @@ function CandidateReviewLive({
     );
   }
 
-  async function load(field = property, cursor = exactPage.current) {
+  function replaceReview(proceed: () => void) {
     if (!work.live() || running.current || request.current) return;
+    if (lifecycle && lifecycleCandidate !== currentReview.current.lifecycleCandidate) return;
+    const pending = contribution.current;
+    if (!pending) {
+      // Fence an already queued contribution control before the replacement render.
+      currentReview.current.blocked = true;
+      return proceed();
+    }
+    if (pending === 'sending') return;
+    pending(() => {
+      if (!work.live() || running.current || request.current || contribution.current !== pending) return;
+      reportContribution(null);
+      setLifecycleCandidate(undefined);
+      proceed();
+    });
+  }
+
+  function closeReview() {
+    followEntry.current = true;
+    onClose?.();
+    setOpened(false);
+    setNextExact(undefined);
+    exactPage.current = undefined;
+    setRead(undefined);
+    setComparisonId(null);
+    setCandidate(undefined);
+    setLifecycleCandidate(undefined);
+    setResult(undefined);
+    setFailure(undefined);
+    setProperty(initialProperty ?? '');
+  }
+
+  // Even a continuation for the same field may replace the session or remove the page.
+  function load(field = property, cursor = exactPage.current) {
+    replaceReview(() => {
+      if (field !== property) {
+        setProperty(field);
+        setLifecycleCandidate(exactCandidate && field === initialProperty ? exactCandidate : undefined);
+      }
+      void readPage(field, cursor);
+    });
+  }
+
+  async function readPage(field: string, cursor: string | undefined) {
     running.current = true;
     setOpened(true);
     setNextExact(undefined);
@@ -470,7 +525,6 @@ function CandidateReviewLive({
     // rerenders/StrictMode, and defer retargeting until an active read or frozen command finishes.
     openedTarget.current = target;
     exactPage.current = undefined;
-    setProperty(initialProperty!);
     void load(initialProperty);
   });
 
@@ -484,7 +538,8 @@ function CandidateReviewLive({
   }, [confirmation]);
 
   function openConfirmation(operation: CandidateCommand['operation'], trigger: HTMLButtonElement) {
-    if (!work.live() || locked || requiresReload || running.current || request.current) return;
+    if (!work.live() || locked || requiresReload || running.current || request.current || contribution.current) return;
+    currentReview.current.blocked = true;
     confirmationTrigger.current = trigger;
     setComparisonId(null);
     setConfirmation(operation);
@@ -507,6 +562,7 @@ function CandidateReviewLive({
       !work.live() ||
       !current?.page ||
       !confirmation ||
+      contribution.current ||
       running.current ||
       requiresReload ||
       (confirmation === 'adopt' ? !valid : !candidate) ||
@@ -758,10 +814,14 @@ function CandidateReviewLive({
 
   function compare(item: Candidate) {
     if (!work.live() || locked || running.current || item.retracted !== null) return;
-    reviewFocus.current = 'comparison';
-    setComparisonId(null);
-    setCandidate(item);
-    setLifecycleCandidate(item.id);
+    const select = () => {
+      reviewFocus.current = 'comparison';
+      setComparisonId(null);
+      setCandidate(item);
+      setLifecycleCandidate(item.id);
+    };
+    if (item.id === currentReview.current.lifecycleCandidate) select();
+    else replaceReview(select);
   }
 
   useEffect(() => {
@@ -776,7 +836,13 @@ function CandidateReviewLive({
   }, [candidate, work]);
 
   const jump = suggestions.length > 1 && undecided && !requiresReload && (
-    <Button className="ui-control" type="button" variant="outline" disabled={locked} onClick={() => compare(undecided)}>
+    <Button
+      className="ui-control"
+      type="button"
+      variant="outline"
+      disabled={locked || (sending && undecided.id !== lifecycleCandidate)}
+      onClick={() => compare(undecided)}
+    >
       {candidate ? m.wikicandidate_next({}, options) : m.wikicandidate_first({}, options)}
     </Button>
   );
@@ -932,7 +998,7 @@ function CandidateReviewLive({
                 className="ui-control"
                 variant="outline"
 
-                disabled={busy || !!request.current}
+                disabled={busy || sending || !!request.current}
                 onClick={() => void load()}
               >
                 {m.candidate_reload({}, options)}
@@ -998,7 +1064,7 @@ function CandidateReviewLive({
                 className="ui-control"
                 variant="outline"
 
-                disabled={busy}
+                disabled={busy || sending}
                 onClick={() => void (request.current ? confirm() : load())}
               >
                 {request.current ? m.candidate_retry({}, options) : m.candidate_reload({}, options)}
@@ -1012,7 +1078,7 @@ function CandidateReviewLive({
                   ? m.candidate_action_denied({}, options)
                   : m.candidate_actions_unavailable({}, options)}
               </p>
-              <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void load()}>
+              <Button className="ui-control" variant="outline" disabled={busy || sending} onClick={() => void load()}>
                 {m.candidate_reload({}, options)}
               </Button>
             </div>
@@ -1054,7 +1120,7 @@ function CandidateReviewLive({
                     {m.candidate_view_public({}, options)}
                   </a>
                 )}
-                <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void load()}>
+                <Button className="ui-control" variant="outline" disabled={busy || sending} onClick={() => void load()}>
                   {m.candidate_reload({}, options)}
                 </Button>
               </div>
@@ -1067,18 +1133,12 @@ function CandidateReviewLive({
                   <FieldLabel htmlFor="candidate-field">{m.candidate_field({}, options)}</FieldLabel>
                   <SharedSelect.Select
                     value={property || null}
-                    disabled={locked || !!exactCandidate || !!slot}
+                    disabled={locked || sending || !!exactCandidate || !!slot}
                     items={[
                       { value: null, label: m.candidate_choose_field({}, options) },
                       ...current.fields.map((field) => ({ value: field.id, label: field.label })),
                     ]}
-                    onValueChange={(value) => {
-                      if (!work.live()) return;
-                      const field = value ?? '';
-                      setProperty(field);
-                      setLifecycleCandidate(exactCandidate && field === initialProperty ? exactCandidate : undefined);
-                      void load(field);
-                    }}
+                    onValueChange={(value) => load(value ?? '')}
                   >
                     <SharedSelect.SelectTrigger id="candidate-field" className="w-full">
                       <SharedSelect.SelectValue />
@@ -1150,7 +1210,9 @@ function CandidateReviewLive({
                                   aria-describedby={`${overviewId}-row-${index}`}
                                   variant="outline"
                                   className="ui-control scroll-mt-28 justify-self-start"
-                                  disabled={locked || item.retracted !== null}
+                                  disabled={
+                                    locked || item.retracted !== null || (sending && item.id !== lifecycleCandidate)
+                                  }
                                   onClick={() => compare(item)}
                                 >
                                   {m.candidate_review({}, options)}
@@ -1174,7 +1236,7 @@ function CandidateReviewLive({
                         className="ui-control"
                         variant="outline"
 
-                        disabled={locked || requiresReload}
+                        disabled={locked || sending || requiresReload}
                         onClick={() => void load(property, current.page!.next!)}
                       >
                         {m.candidate_more({}, options)}
@@ -1336,7 +1398,7 @@ function CandidateReviewLive({
                             <Button
                               className="ui-control"
                               variant="outline"
-                              disabled={decisionDisabled(acceptanceAvailability)}
+                              disabled={!!activity || decisionDisabled(acceptanceAvailability)}
                               onClick={(event) => openConfirmation('accept', event.currentTarget)}
                             >
                               {m.candidate_accept({}, options)}
@@ -1346,7 +1408,7 @@ function CandidateReviewLive({
                             <Button
                               className="ui-control"
                               variant="outline"
-                              disabled={decisionDisabled(rejectionAvailability)}
+                              disabled={!!activity || decisionDisabled(rejectionAvailability)}
                               onClick={(event) => openConfirmation('reject', event.currentTarget)}
                             >
                               {m.candidate_reject({}, options)}
@@ -1545,6 +1607,7 @@ function CandidateReviewLive({
                             className="ui-control self-start"
                             disabled={
                               locked ||
+                              !!activity ||
                               requiresReload ||
                               !valid ||
                               (!!context && (subjectActionUnavailable || selectionAvailability !== 'allowed')) ||
@@ -1570,6 +1633,17 @@ function CandidateReviewLive({
                     ...(session.current ? { session: session.current } : {}),
                   }}
                   locale={locale}
+                  localReview={{
+                    report: reportContribution,
+                    blocked: reviewBlocked,
+                    canChange: () =>
+                      work.live() &&
+                      !running.current &&
+                      !request.current &&
+                      !currentReview.current.blocked &&
+                      currentReview.current.lifecycleCandidate === lifecycleCandidate,
+                    fallbackFocus: () => reviewRegion.current?.querySelector<HTMLElement>('#candidate-field') ?? null,
+                  }}
                   transport={{
                     change: (command) =>
                       work.live() ? lifecycle.change(command, work) : Promise.resolve({ ok: false, reason: 'denied' }),
@@ -1602,21 +1676,8 @@ function CandidateReviewLive({
             className="ui-control"
             variant="outline"
 
-            disabled={busy || confirmation !== null || !!request.current}
-            onClick={() => {
-              if (!work.live()) return;
-              followEntry.current = true;
-              onClose?.();
-              setOpened(false);
-              setNextExact(undefined);
-              exactPage.current = undefined;
-              setRead(undefined);
-              setComparisonId(null);
-              setCandidate(undefined);
-              setResult(undefined);
-              setFailure(undefined);
-              setProperty(initialProperty ?? '');
-            }}
+            disabled={reviewBlocked || sending}
+            onClick={() => replaceReview(closeReview)}
           >
             {m.candidate_close({}, options)}
           </Button>

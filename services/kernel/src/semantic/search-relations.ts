@@ -510,8 +510,7 @@ async function readBookKeywordOpeningPacket(
   if (!phase.subjects.has(keyword)) cacheRelationHeaders(phase, tag, packet.tag);
   if (packet.identity) {
     const scope = identity.decode(packet.identity);
-    if (scope.state === 'ready' && scope.terminal === keyword && scope.count === 1)
-      phase.keywordBases.set(keyword, scope.basis);
+    if (scope.state === 'singleton') phase.keywordBases.set(keyword, scope.basis);
   }
   return { cursors: rowsByHome(packet.cursors), selections: rowsByHome(packet.selections) };
 }
@@ -1595,7 +1594,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
       selections: new Map(group.map(({ partition, cursors }) => [cursors, selectedByHome.get(partition) ?? []])),
     };
     const scope = packet.identity ? identity.decode(packet.identity) : undefined;
-    const basis = scope?.state === 'ready' && scope.terminal === keyword && scope.count === 1 ? scope.basis : undefined;
+    const basis = scope?.state === 'singleton' ? scope.basis : undefined;
     if (basis !== undefined) phase.keywordBases.set(keyword, basis);
     confirmIdentity?.confirm(basis, packet.identity);
     return { currentOwners: true };

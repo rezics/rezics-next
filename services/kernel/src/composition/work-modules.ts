@@ -89,7 +89,10 @@ function accountsWorkModule(
   };
 }
 
-function contentWorkAmbient(supplied?: Partial<ContentWorkAmbient>): ContentWorkAmbient {
+function contentWorkAmbient(
+  supplied: Partial<ContentWorkAmbient> | undefined,
+  receiver: ContentWorkAmbient['receiveCanonicalGeneration'],
+): ContentWorkAmbient {
   return {
     fetch: (request) => {
       const fetch = supplied?.fetch ?? composeContentApplication().ambient.fetch;
@@ -105,8 +108,7 @@ function contentWorkAmbient(supplied?: Partial<ContentWorkAmbient>): ContentWork
     },
     readIdentityMappings: supplied?.readIdentityMappings ?? readRealmSubjectIdentityMappings,
     receiveCanonicalGeneration:
-      supplied?.receiveCanonicalGeneration ??
-      ((tx, { partition }) => rebuildRealmRankCanonicalOrder(tx, { partition, limit: 200 })),
+      receiver ?? ((tx, { partition }) => rebuildRealmRankCanonicalOrder(tx, { partition, limit: 200 })),
   };
 }
 
@@ -145,13 +147,15 @@ export function createKernelWorkModules(
     composeNativeAccess,
     subjectExecutor,
   );
+  // Only the native Content receiver can share its empty-rank proof with Semantic.
+  const receiver = ambient?.receiveCanonicalGeneration;
   const semanticWorkModule = createSemanticWorkModule(
     composeSemantic,
     composeNativePorts,
-    ambient?.receiveCanonicalGeneration ? undefined : coverEmptyRealmRankCanonicalOrder,
+    receiver ? undefined : coverEmptyRealmRankCanonicalOrder,
     separateRelations,
   );
-  const contentWorkModule = contentDeclaration().work(contentWorkAmbient(ambient));
+  const contentWorkModule = contentDeclaration().work(contentWorkAmbient(ambient, receiver));
   const community = createCommunityDeclaration(communityAmbient);
   return [
     accountsWorkModule(community, sessionRevocation, realmConsent),
