@@ -41,22 +41,17 @@ the test imports `playwright` and `playwright/test` directly from Auth instead o
 
 ## Connect REZICS Library locally
 
-Use `REZICS_DEV_LIBRARY=1 task dev` to register the public client `rezics-library` as **REZICS Library** with the local issuer.
-In a second terminal, start the desktop against that same stack.
+Run `REZICS_DEV_LIBRARY=1 task dev` to register `rezics-library`. In another terminal run
 
 ```sh
 REZICS_AUTH_URL=http://127.0.0.1:4200 REZICS_CATALOG_URL=http://127.0.0.1:4100 bun run --cwd apps/library dev
 ```
 
-Choose **Device access** from the development mock. A human account needs its own direct Global
-`gate:device_authorization` grant. Connected resources also require `gate:personal_library`.
-Request `library_resource:read` to browse them and `library_resource:write` to edit them.
-Browsing team memberships separately uses `account:read`. A team member can link a local
-copy. Only a team owner can change the shared definition.
-Add `gate:application_data` for profiles and settings and
-`gate:private_files` for private saves, plus the ordinary permissions for the selected actions.
-Registration creates no grantor and grants no account access. The native verification fixture keeps
-its separate setup. See [device authorization](../capabilities/accounts/clients.md#library-device-authorization).
+Choose **Device access** in the mock. Registration grants nothing. The actor needs a direct
+Global `gate:device_authorization` grant. Resources need `gate:personal_library` and
+`library_resource:read` or `library_resource:write`. Team lookup needs `account:read`.
+Settings and saves need their actions plus `gate:application_data` and `gate:private_files`
+respectively. See [device access](../capabilities/accounts/clients.md#library-device-authorization).
 
 ## Development modes
 
