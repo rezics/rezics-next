@@ -2,6 +2,7 @@
 
 import { memoizedValue } from '../memoized.ts';
 import { declareBound, type Bound } from '@rezics/bounds';
+import type { IdentitySqlWork } from './contract/index.ts';
 import type { WorkDimensions } from './contract/work-dimensions.ts';
 import type { NativeCollectionWork } from './collection-native-work.ts';
 import { createIdentityNativeBounds, identityBasisBindValues } from './core/index.ts';
@@ -116,7 +117,7 @@ export function LIBRARY_IDENTITY_NATIVE_OPERATION_DECLARATIONS() {
             }),
           ]),
         ),
-      ) as Readonly<Record<string, Readonly<{ sql: string; work: Bound; resultBytes: number }>>>,
+      ) as Readonly<Record<string, Readonly<{ sql: IdentitySqlWork['sql']; work: Bound; resultBytes: number }>>>,
       selected: Object.freeze(
         Object.fromEntries(
           Object.entries(installed.selected).map(([name, statement]) => [

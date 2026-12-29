@@ -12,7 +12,7 @@ import {
 import type { WorkDimensions } from './contract/work-dimensions.ts';
 import { librarySemanticObservations } from './semantic-observation.ts';
 import type { LibrarySemanticObservationCapability } from './contract/semantic-observation.ts';
-import publishedIdentityJob from '../semantic/identity-library-serving-published-job.sql';
+import { libraryServingPublishedJob } from '../semantic/identity-library-serving.ts';
 import { libraryIdentityLabelReferenceEncoding } from './identity-native-planner-types.ts';
 import nativeIdentitySeal from './identity-scope-effects-seal.sql';
 import ownerFactsSql from './collection-source-native-facts.sql';
@@ -287,9 +287,6 @@ export const CANONICAL_SOURCE_SQL = Object.freeze({
       AND s.state='ready' AND s.active=0 AND s.revision=$6
       AND (a.revision=s.revision OR a.revision+1=s.revision)
       AND ${foreignIdentityGenerationHoldSQL}`,
-  get foreignServingPublishedJob() {
-    return publishedIdentityJob.sql;
-  },
   get foreignServingNativeSeal() {
     return nativeIdentitySeal.sql;
   },
@@ -406,7 +403,6 @@ const foreignServingCutResult = jsonBytes([
     seal_transaction_id: maxUuid,
   },
 ]);
-const foreignServingJobValues = [maxInt, maxUuid, maxBigintText, servingPlanKey, maxUuid];
 const foreignServingSealValues = [...maxPointValues, servingPlanKey];
 const foreignServingSealResult = jsonBytes([
   {
@@ -600,14 +596,7 @@ export function CANONICAL_SOURCE_STATEMENTS() {
         1,
         point(CANONICAL_SOURCE_SQL.foreignServingCut, foreignServingCutValues, foreignServingCutResult, 1, 24, 24),
       ),
-      foreignServingPublishedJob: statement(
-        'canonical-source-foreign-published-job',
-        CANONICAL_SOURCE_SQL.foreignServingPublishedJob,
-        foreignServingJobValues,
-        64,
-        1,
-        point(CANONICAL_SOURCE_SQL.foreignServingPublishedJob, foreignServingJobValues, 64, 1, 8, 8),
-      ),
+      foreignServingPublishedJob: libraryServingPublishedJob(),
       foreignServingNativeSeal: statement(
         'canonical-source-foreign-native-seal',
         CANONICAL_SOURCE_SQL.foreignServingNativeSeal,
@@ -1101,10 +1090,13 @@ export function assertCanonicalSourceStatement(
   const requestBytes = statementBytes(statement) + jsonBytes(values);
   if (requestBytes > statement.requestBytes)
     throw new TypeError('Canonical Source statement exceeds its request bound');
-  if (statement.bound.engineRequests !== 0)
-    throw new TypeError('Canonical Source statement cannot issue engine requests');
-  if (!withinCeiling(statement.bound, statement.bound)) throw new TypeError('Canonical Source statement is unbounded');
-  return statement.bound;
+  return assertCanonicalSourceBound(statement.bound);
+}
+
+export function assertCanonicalSourceBound<B extends Bound>(bound: B): B {
+  if (bound.engineRequests !== 0) throw new TypeError('Canonical Source statement cannot issue engine requests');
+  if (!withinCeiling(bound, bound)) throw new TypeError('Canonical Source statement is unbounded');
+  return bound;
 }
 
 export function canonicalSourceRawSplit(

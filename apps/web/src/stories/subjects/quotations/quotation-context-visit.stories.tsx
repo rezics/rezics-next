@@ -136,8 +136,13 @@ export const PublicEntryAndUnsupportedRealm: Story = {
     await expect(generalAddress.searchParams.has('context')).toBe(false);
     await expect(generalAddress.searchParams.has('realm')).toBe(false);
     const graph = supported.getByRole('link', { name: m.graph_explore_title() });
+    const links = supported.getAllByRole('link');
+    const destination = links.indexOf(quotation);
+    await expect(destination).toBeGreaterThan(links.indexOf(graph));
     graph.focus();
-    await userEvent.keyboard('{Tab}');
-    await expect(quotation).toHaveFocus();
+    for (const link of links.slice(links.indexOf(graph) + 1, destination + 1)) {
+      await userEvent.keyboard('{Tab}');
+      await expect(link).toHaveFocus();
+    }
   },
 };

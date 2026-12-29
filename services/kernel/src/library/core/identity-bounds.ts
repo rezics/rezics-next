@@ -2,19 +2,15 @@
 
 import { declareBound, repeatBound, sumBounds, withinCeiling, type Bound } from '@rezics/bounds';
 import type { IdentityNativeCatalog, IdentityWorkHandle, QueryText } from '../contract/index.ts';
+import {
+  IdentityStatementKey,
+  normalizeIdentityStatement as normalize,
+} from '../contract/identity-admitted-directory-bounds.ts';
 import type { WorkDimensions } from '../contract/work-dimensions.ts';
 
 type LibraryWork = Omit<Bound, 'engineRequests'>;
 
 const utf8 = (text: string) => new TextEncoder().encode(text).byteLength;
-
-const normalize = (sql: string) =>
-  sql
-    .replace(/--[^\n]*/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/;$/, '')
-    .trim();
 
 const equal = (left: string, right: string) => normalize(left) === normalize(right);
 const commandControl = (sql: string, query: IdentityNativeCatalog['time']) =>
@@ -377,10 +373,10 @@ export function createIdentityNativeBounds(catalog: IdentityNativeCatalog) {
     }
     if (equal(sql, sqlOf(catalog.labels))) return ranged(sql, values, ownerRawLimit(values[4]), 256, true);
     const labelOriginals = catalog.sqlWork.labelOriginals;
-    if (labelOriginals && equal(sql, labelOriginals.sql))
+    if (labelOriginals && IdentityStatementKey.matches(text, labelOriginals.sql))
       return ranged(sql, values, ownerRawLimit(values[4]), labelOriginals.resultBytes, true);
     for (const declaration of Object.values(catalog.sqlWork)) {
-      if (!equal(sql, declaration.sql)) continue;
+      if (!IdentityStatementKey.matches(text, declaration.sql)) continue;
       if (declaration.rangeLimitParameter !== undefined)
         return ranged(
           sql,

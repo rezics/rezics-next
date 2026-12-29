@@ -5,6 +5,7 @@ import { LIBRARY_ADMITTED_DIRECTORY_METADATA } from '../contract/identity-admitt
 import type { IdentityNativeCatalog, IdentitySqlWork } from '../contract/index.ts';
 import { libraryIdentitySQL } from '../identity-native-planner-statements.ts';
 import { libraryAdmittedDirectorySQL } from '../identity-admitted-directory-statements.ts';
+import { releasedLibraryDirectory } from '../../semantic/identity-pending-library-directory.ts';
 import { pendingLibraryIdentityWork } from '../../semantic/identity-pending-library-work.ts';
 import { BOUNDED_OWNER_ENTRY_WINNER_SQL, BOUNDED_OWNER_ORIGINAL_TRUTH_SQL } from '../owner-index.ts';
 import plan from '../identity-native-planner-read.sql';
@@ -111,12 +112,12 @@ function identitySqlWork(): Readonly<Record<string, IdentitySqlWork>> {
       resultBytes: 384,
     },
     libraryAdmittedDirectoryReleasedPage: {
-      sql: libraryAdmittedDirectorySQL.releasedPage,
+      sql: releasedLibraryDirectory().pageKey,
       ...released,
       candidateKeys: 1,
     },
     libraryAdmittedDirectoryReleasedEOF: {
-      sql: libraryAdmittedDirectorySQL.releasedEOF,
+      sql: releasedLibraryDirectory().endKey,
       ...released,
     },
     libraryAdmittedDirectoryCopy: {
