@@ -142,15 +142,24 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
   const window = new Window({ url: 'https://site.test/en/library' });
   const restoreDomGlobals = installLayoutGlobals(window);
   const reads = await import('../src/library/shelf/personal-library-server');
+  const { Route } = await import('../src/routes/library/index');
   const calls: Request[] = [];
+  const preferencesPath = '/v1/accounts/A/preferences';
   let stale = false;
   const native = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const call = new Request(input, init);
     if (new URL(call.url).pathname.startsWith('/v1/definitions/')) return Response.json({}, { status: 503 });
     calls.push(call);
+    const url = new URL(call.url);
+    if (url.pathname === preferencesPath)
+      return Response.json({
+        version: 1,
+        spoilerLevel: 0,
+        suitability: 'blur',
+        shelf: { sorts: { all: { field: 'title', direction: 'asc' } } },
+      });
     expect(call.cache).toBe('no-store');
     expect(call.redirect).toBe('manual');
-    const url = new URL(call.url);
     if (url.pathname === '/v1/libraryEntries') {
       expect(url.searchParams.get('limit')).toBe('20');
       if (stale && url.searchParams.has('cursor'))
@@ -288,6 +297,42 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
       result: { state: 'loaded', entries: [], next: null },
     });
     expect(calls.map((call) => new URL(call.url).pathname)).toEqual(['/v1/libraryContinue']);
+
+    if (!windowsOnly) {
+      const load = Route.options.loader as (input: unknown) => Promise<unknown>;
+      const visit = (search: ShelfSearch) => {
+        currentRequest = request();
+        calls.length = 0;
+        return load({
+          context: { sessionAccess: { state: 'signed-in' } },
+          deps: Route.options.loaderDeps!({ search } as never),
+          abortController: new AbortController(),
+        });
+      };
+      const type = 'schema:BookSeries';
+      const initial = preparationCalls;
+      expect(await visit({ type, cursor: 'old-activity-order' })).toMatchObject({
+        sessionSubject: 'A',
+        shelfSnapshot: { accountId: 'A', csrfToken: 'csrf' },
+        requested: { type, cursor: null, orderBy: 'title', direction: 'asc', locale: 'en' },
+      });
+      expect(preparationCalls - initial).toBe(4);
+      const urls = calls.map((call) => new URL(call.url));
+      expect(urls[0]!.pathname).toBe(preferencesPath);
+      expect(calls[0]!.headers.get('authorization')).toBe('Bearer credential-A');
+      expect(urls.filter((url) => url.pathname === preferencesPath)).toHaveLength(1);
+      expect(
+        urls.filter((url) => url.pathname === '/v1/libraryEntries').map((url) => Object.fromEntries(url.searchParams)),
+      ).toEqual([{ type, view: 'FULL', limit: '20', orderBy: 'title', direction: 'asc' }]);
+
+      expect(await visit({ type, page: '2' })).toEqual({ addressRecovery: ['page'] });
+      expect(calls.map((call) => new URL(call.url).pathname)).toEqual([preferencesPath]);
+      expect(preparationCalls - initial).toBe(5);
+
+      const changed = { status: 'active', subject: 'B', accessToken: 'credential-B' } as const;
+      preparations = [{ status: 'active' }, changed, changed, changed];
+      await expect(visit({ type })).rejects.toThrow('session_unavailable');
+    }
   } finally {
     native.mockRestore();
     serverReads = false;
@@ -305,7 +350,6 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
   const { browserObservation } = await import('../src/reader/lifetime/index');
   const { EntriesWindowNavigation } = await import('../src/library/shelf/entries-window-navigation');
   const windows = new EntriesWindowNavigation();
-  const { Route } = await import('../src/routes/library/index');
   expect(String(Route.options.component)).toContain('LibraryPresentationBoundary');
   const actions = await import('../src/library/shelf/entries-actions');
   const labelActions = await import('../src/library/subject-slot-actions');
