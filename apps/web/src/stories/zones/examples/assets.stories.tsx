@@ -1,12 +1,27 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
+import { assetSubject } from '../../../kernel/fixtures/asset-detail';
 import { assetZoneId } from '../../../kernel/fixtures/asset-examples';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 import { followZoneMenu } from '../zone-navigation';
 
 const home = '/zones/' + assetZoneId;
+const routeWait = { timeout: 15000 };
+
+async function catalogueReady({ canvasElement }: { canvasElement: HTMLElement }) {
+  await waitFor(
+    () =>
+      expect(
+        canvasElement.querySelector(
+          '[data-asset-home] [data-zone-row="feature"] [data-slot="cover"][data-state="loaded"]',
+        ),
+      ).toBeVisible(),
+    routeWait,
+  );
+}
+
 const meta = {
   title: 'Zones/Examples/Creative assets',
   id: 'zones-examples-assets',
@@ -22,17 +37,23 @@ const meta = {
   render: () => (
     <PageStory visitor="Signed Out" prepareFixture={prepareZoneDirectoryStory} path={home} previewNewTabs />
   ),
+  play: async ({ canvasElement }) => {
+    await waitFor(
+      () => expect(canvasElement.querySelector('main [data-slot="cover-grid"] a[href]')).toBeVisible(),
+      routeWait,
+    );
+  },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Browse: Story = {};
+export const Browse: Story = { play: catalogueReady };
 export const ChooseVersion: Story = {
   tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const body = within(canvasElement.ownerDocument.body);
-    await waitFor(() => expect(canvasElement.querySelector('[data-asset-home]')).toBeVisible());
+    await catalogueReady({ canvasElement });
     await followZoneMenu(canvasElement, 'Blender');
     const chip = (name: string) => canvas.findByRole('link', { name: m.zone_asset_filter_remove({ name }) });
     await chip('Blender');
@@ -43,7 +64,7 @@ export const ChooseVersion: Story = {
     await chip('GLB');
     const exact = () =>
       canvasElement.querySelector<HTMLAnchorElement>(
-        '[data-asset-card] a[href*="/subjects/0193cb00-0003-7000-8000-000000008101?"]',
+        '[data-asset-card] a[href*="/subjects/' + assetSubject(101) + '?"]',
       );
     await expect(exact()).toBeVisible();
     await userEvent.click(exact()!);
