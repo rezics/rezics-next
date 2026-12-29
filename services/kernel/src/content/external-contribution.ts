@@ -5,7 +5,13 @@ import { GrantDeniedError } from '../access/contract/index.ts';
 import type { Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { accessCheck, requireLinkedContributionSource, resolveExternalContributionSource } from './access-port.ts';
-import { ContentNotFoundError, readPost, snapshot, type ContentReadDependencies } from './reads.ts';
+import {
+  ContentNotFoundError,
+  readPost,
+  readThreadSearchMetadata,
+  snapshot,
+  type ContentReadDependencies,
+} from './reads.ts';
 import type { ContentCommandValue, ReadContext, ThreadInput } from './model.ts';
 import insert from './external-contribution-insert.sql';
 import read from './external-contribution-source.sql';
@@ -72,10 +78,8 @@ export async function listContributions(
   for (const row of rows.slice(0, take)) {
     const id = row.post_id;
     try {
-      const { value: post } = await readPost(deps, row.thread_id, id, {
-        actor: { kind: 'anonymous' },
-        deadline: ctx.deadline,
-      });
+      const guest = { actor: { kind: 'anonymous' as const }, deadline: ctx.deadline };
+      const { value: post } = await readPost(deps, row.thread_id, id, guest);
       if (post?.availability !== 'available' || !post.body || post.visibility !== 'published') continue;
       const { value: proof } = await snapshot(deps, id, ctx, (client) =>
         nativeSourceQuery(client, read, { route: routeOf(id)!, post_id: id }),
@@ -87,11 +91,15 @@ export async function listContributions(
         proof.thread_id !== post.threadId
       )
         continue;
+      // The enrollment is private evidence only. Even its author's preview
+      // uses the public opening projection for the current discussion title.
+      const { value: opening } = await readThreadSearchMetadata(deps, row.thread_id, guest);
+      if (!opening?.openingRevisionId || opening.kind !== 'discussion') continue;
       items.push({
         postId: id,
         threadId: post.threadId,
         revisionId: post.revisionId,
-        title: proof.title ?? '',
+        title: opening.title ?? '',
         createdAt: new Date(post.createdAt).toISOString(),
         text: documentTextWithoutSpoilers(post.body).slice(0, 4096),
       });

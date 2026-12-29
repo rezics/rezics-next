@@ -1,4 +1,4 @@
-SELECT c.source_id,c.source_route,c.publisher_id,c.thread_id,c.revision_id,c.claimant_id,t.title,t.publication_place_id,
+SELECT c.source_id,c.source_route,c.publisher_id,c.thread_id,c.revision_id,c.claimant_id,t.publication_place_id,
   p.post_id=t.first_post_id AS opening,
   to_char(p.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at
 FROM content.external_contribution c

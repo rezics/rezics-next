@@ -141,7 +141,7 @@ export async function changeExternalIdentity(
       const changed = sourceId
         ? await link.run(tx, { ...fields, previous, source_id: sourceId, at: authoritativeTimeValue(command.time) })
         : await unlink.run(tx, { ...fields, previous: previous! });
-      if (!changed) throw new GrantDeniedError();
+      if (!changed || (Array.isArray(changed) && changed.length !== 1)) throw new GrantDeniedError();
       const accounts = [{ accountRoute: resource.route, accountId, roles: ACCOUNT_ROLE_BITS.subject }];
       await declareCommandHistory(tx, kind, {
         response: { artifactType: 'command-receipt/v1', accounts },
