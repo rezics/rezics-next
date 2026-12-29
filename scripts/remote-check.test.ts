@@ -8782,6 +8782,7 @@ def update_host_pressure(directory, ordinary=False):
   const retained = join(fixture.directory, 'receipts', run.run.split('/').at(-1)!, 'preparation-status.json');
   expect(JSON.parse(readFileSync(retained, 'utf8'))).toMatchObject({
     phase: 'install/preparation',
+    limitMs: 4_000,
     stalledPhase: 'host-pressure-wait',
     activePackages: [],
     lastObservedPackages: [{ name: '@fixture/native-installer', version: '1.2.3' }],
@@ -8796,22 +8797,30 @@ test('the preparation bound includes runtime verification and honestly reports u
   const run = fixture.create({ mode: 'runtime-stall', bound: 8_000, timeout: 15_000 });
   const result = run.execute();
   expect(result.status, result.stderr).toBe(70);
-  expect(run.receipt()).toMatchObject({
+  const receipt = run.receipt();
+  expect(receipt).toMatchObject({
     phase: 'install/preparation',
     activePackages: [],
     packageClassification: 'unknown',
     stalledPhase: 'runtime-verification',
+    logTail: '',
   });
-  expect(run.receipt().ownedProcesses.length).toBeGreaterThan(0);
-  expect(run.receipt().phaseElapsedMs).toBeGreaterThanOrEqual(0);
+  expect(
+    receipt.ownedProcesses.some(
+      (item: { state: string; wait: string }) => (item.state === 'S' || item.state === 'D') && item.wait,
+    ),
+    JSON.stringify(receipt.ownedProcesses),
+  ).toBe(true);
+  expect(receipt.phaseElapsedMs).toBeGreaterThanOrEqual(0);
   expect(fixture.events()).toEqual([]);
   expect(existsSync(join(run.run, 'command-invoked'))).toBe(false);
 });
 
-test('a silent base-refresh lock wait reports its phase and owned wait evidence without starting compilation', async () => {
+test('a refused preparation I/O lock reports contention before the installer or command starts', async () => {
   const fixture = preparationFixture();
-  mkdirSync(join(fixture.directory, 'bases'), { recursive: true });
-  const holder = Bun.spawn(['flock', join(fixture.directory, 'bases/.lock'), 'sh', '-c', 'echo LOCKED; cat'], {
+  const cache = join(fixture.directory, 'dependency-artifacts');
+  mkdirSync(cache);
+  const holder = Bun.spawn(['flock', join(cache, '.preparation-io.lock'), 'sh', '-c', 'echo LOCKED; cat'], {
     stdin: 'pipe',
     stdout: 'pipe',
     stderr: 'pipe',
@@ -8822,13 +8831,8 @@ test('a silent base-refresh lock wait reports its phase and owned wait evidence 
     const result = run.execute();
     expect(result.status, result.stderr).toBe(70);
     const receipt = run.receipt();
-    expect(receipt).toMatchObject({ stalledPhase: 'base-refresh', activePackages: [], logTail: '' });
-    expect(
-      receipt.ownedProcesses.some(
-        (item: { state: string; wait: string }) => (item.state === 'S' || item.state === 'D') && item.wait,
-      ),
-      JSON.stringify(receipt.ownedProcesses),
-    ).toBe(true);
+    expect(receipt).toMatchObject({ stalledPhase: 'preparation-io-wait', activePackages: [] });
+    expect(fixture.events()).toEqual([]);
     expect(existsSync(join(run.run, 'command-invoked'))).toBe(false);
   } finally {
     await holder.stdin.end();
