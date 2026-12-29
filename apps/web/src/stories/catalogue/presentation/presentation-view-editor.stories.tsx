@@ -10,11 +10,8 @@ import {
 } from '@tanstack/react-router';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { profileDigest, type PresentationProfile } from '@rezics/composition';
-import {
-  PresentationViewEditor,
-  presentationViewNames,
-  type CurationEditorTransport,
-} from '../../../features/pages/curate-view-editor';
+import { PresentationViewEditor, type CurationEditorTransport } from '../../../features/pages/curate-view-editor';
+import { presentationViewNames } from '../../../features/pages/view-labels';
 import { m } from '../../../paraglide/messages.js';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../../paraglide/runtime';
 import { AppShell } from '../../../shell/shell';

@@ -22,7 +22,8 @@ import { PageLocaleProvider } from './page-context';
 import { m } from '../../paraglide/messages.js';
 import { withBookEditorialEditor } from '../../zones/book-editorial-registration';
 import { BookFeedDraft, TypeListDraft, ListTabDraft } from './book-canvas';
-import { presentationEditorDictionary, presentationMessageOptions } from './curate-view-editor-messages';
+import { presentationEditorDictionary } from './curate-view-editor-messages';
+import { presentationMessageOptions } from './view-labels';
 import type { CorrectionTarget } from './curate-view-editor-state';
 
 const CorrectionContext = createContext<{

@@ -13,7 +13,7 @@ import type { BookFeedRead, CompositionDocument, CompositionRegistry } from '@re
 import type { ComponentConfig, Config, Field } from '@puckeditor/core';
 import { m } from '../../paraglide/messages.js';
 import { bookReference } from './book-reference-field';
-import { presentationMessageOptions } from './curate-view-editor-messages';
+import { presentationMessageOptions } from './view-labels';
 import { bookOrderLabels } from './book-order-labels';
 import { typeListItems } from './type-list-field';
 

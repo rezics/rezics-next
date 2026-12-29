@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { presentationMessageOptions } from './curate-view-editor-messages';
+import { presentationMessageOptions } from './view-labels';
 
 type TypeField = CustomField<string> & {
   shortcuts: { value: string; label: string }[];

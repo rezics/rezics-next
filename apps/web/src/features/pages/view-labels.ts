@@ -1,8 +1,13 @@
 import type { View } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
-import type { Locale } from '../../paraglide/runtime.js';
+import { isLocale, type Locale } from '../../paraglide/runtime.js';
 
 type LabelOptions = { locale: Locale };
+
+/** Generated-message options for an explicit locale; unsupported values keep the ambient fallback. */
+export function presentationMessageOptions(locale?: string) {
+  return locale !== undefined && isLocale(locale) ? { locale } : undefined;
+}
 
 // Keep Composition view order. Translate on demand in the current request or editor locale.
 const labels: Record<View, (options?: LabelOptions) => string> = {
@@ -34,4 +39,8 @@ export function viewNames(options?: LabelOptions): Record<View, string> {
   const names = {} as Record<View, string>;
   for (const view of views) names[view] = viewLabel(view, options);
   return names;
+}
+
+export function presentationViewNames(locale?: string): Record<View, string> {
+  return viewNames(presentationMessageOptions(locale));
 }

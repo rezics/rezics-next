@@ -2,7 +2,7 @@ import { createUsePuck } from '@puckeditor/core';
 import type { CompositionRegistry } from '@rezics/composition';
 import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { presentationMessageOptions } from './curate-view-editor-messages';
+import { presentationMessageOptions } from './view-labels';
 import { listTabChoices, listOrderLabels } from './editor-config';
 import { useDraftBookSources } from './draft-book-sources';
 import { bookOrderLabels } from './book-order-labels';
