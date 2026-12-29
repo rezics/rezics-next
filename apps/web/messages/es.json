@@ -2933,6 +2933,7 @@
   "cite_start": "Reúne hasta {limit} citas. Copia citas para el texto, exporta la bibliografía o guarda el proyecto antes de salir.",
   "cite_text": "Descargar .txt",
   "cite_unavailable": "Registro público no disponible. Vuelve a intentarlo o elige otra fuente.",
+  "cite_video_search_help": "Pega un enlace público de vídeo de REZICS para conservar la fuente, el montaje y el tiempo. Selecciona el resultado para revisarlo.",
   "classification_absence": "No hay una clasificación seleccionada publicada para este campo.",
   "classification_baseline_withdrawn": "La afirmación seleccionada anteriormente ya no está entre los hechos actuales.",
   "classification_browse_selected": "Explorar los valores seleccionados",

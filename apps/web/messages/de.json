@@ -2933,6 +2933,7 @@
   "cite_start": "Sammle bis zu {limit} Zitate. Kopiere Zitate für den Text, exportiere das Literaturverzeichnis oder speichere vor dem Verlassen dein Projekt.",
   "cite_text": ".txt herunterladen",
   "cite_unavailable": "Dieser öffentliche Eintrag ist nicht verfügbar. Versuche es erneut oder wähle eine andere Quelle.",
+  "cite_video_search_help": "Ein öffentlicher REZICS-Videolink übernimmt Quelle, Schnitt und Zeitangabe. Wähle den Treffer zum Prüfen aus.",
   "classification_absence": "Für dieses Feld ist keine ausgewählte Klassifikation veröffentlicht.",
   "classification_baseline_withdrawn": "Die zuvor ausgewählte Aussage ist nicht mehr in den aktuellen Fakten enthalten.",
   "classification_browse_selected": "Ausgewählte Werte ansehen",

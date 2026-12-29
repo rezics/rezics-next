@@ -2933,6 +2933,7 @@
   "cite_start": "最多可整理 {limit} 筆引文。可複製文內引用、匯出參考文獻或在離開前儲存專案。",
   "cite_text": "下載 .txt",
   "cite_unavailable": "無法讀取此公開條目。請重試或選擇其他來源。",
+  "cite_video_search_help": "貼上公開的 REZICS 影片連結即可保留指定來源、剪輯版本和時間。選取結果後可核對。",
   "classification_absence": "此欄位沒有已發布的選定分類。",
   "classification_baseline_withdrawn": "先前選用的陳述已不在目前的事實中。",
   "classification_browse_selected": "瀏覽已選值",

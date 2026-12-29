@@ -2933,6 +2933,7 @@
   "cite_start": "引用を最大 {limit} 件まで集められます。本文中の引用をコピーしたり、参考文献一覧を書き出したり、ページを離れる前にプロジェクトを保存したりできます。",
   "cite_text": ".txt をダウンロード",
   "cite_unavailable": "公開情報を取得できません。再試行するか別の出典を選択してください。",
+  "cite_video_search_help": "REZICS の公開動画リンクを貼り付けると、配信元、編集版、時刻が引き継がれます。検索結果を選んで確認してください。",
   "classification_absence": "この欄には公開されている選択中の分類がありません。",
   "classification_baseline_withdrawn": "以前選ばれていた主張は、現在の事実にありません。",
   "classification_browse_selected": "選択した値を確認",

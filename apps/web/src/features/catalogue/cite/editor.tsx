@@ -76,7 +76,7 @@ export function FinderField({
           inputId={id}
           validationMessage={feedback?.validation}
           label={m.cite_find({}, o)}
-          placeholder={m.cite_hint({}, o)}
+          placeholder={filter === 'video' ? m.document_video_find({}, o) : m.cite_hint({}, o)}
           value={[]}
           src={coverSrc}
           className="[&_[role=option]_.line-clamp-2]:line-clamp-none"
@@ -116,7 +116,11 @@ export function FinderField({
           {feedback.notice}
         </p>
       )}
-      {!feedback && <p className="text-sm text-muted-foreground">{m.cite_search_help({}, o)}</p>}
+      {!feedback && (
+        <p className="text-sm text-muted-foreground">
+          {filter === 'video' ? m.cite_video_search_help({}, o) : m.cite_search_help({}, o)}
+        </p>
+      )}
     </div>
   );
 }

@@ -2933,6 +2933,7 @@
   "cite_start": "Collect up to {limit} citations. Copy in-text citations, export a bibliography or save a project before leaving.",
   "cite_text": "Download .txt",
   "cite_unavailable": "This public record is unavailable. Retry or choose another source.",
+  "cite_video_search_help": "Paste a public REZICS video link to keep its source, cut and time. Select the result to review it.",
   "classification_absence": "No selected classification is published for this field.",
   "classification_baseline_withdrawn": "The previously selected statement is no longer in the current facts.",
   "classification_browse_selected": "Browse selected values",

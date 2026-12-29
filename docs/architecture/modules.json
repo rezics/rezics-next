@@ -4719,7 +4719,8 @@
         "apps/web/src/video/summary.tsx",
         "apps/web/src/video/post-appearances.tsx",
         "apps/web/src/video/document-editor.tsx",
-        "apps/web/src/account-sync/labels.ts"
+        "apps/web/src/account-sync/labels.ts",
+        "apps/web/src/video/pasted-link.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
