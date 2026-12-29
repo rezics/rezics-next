@@ -922,7 +922,11 @@ async function publishCatalogueOpening(page: Page, opening: JourneyPost) {
     })
     .check();
   await review.getByRole('button', { name: 'Publish reviewed article', exact: true }).click();
-  const acknowledged = publication.getByText(/^The reviewed versions were published/u);
+  const acknowledged = page
+    .getByRole('region', { name: 'Publication acknowledged', exact: true })
+    .getByRole('article', { name: opening.title, exact: true })
+    .getByRole('status')
+    .filter({ hasText: /^The reviewed revision was published\.$/u });
   const retry = publication.getByRole('button', { name: 'Retry this publication', exact: true });
   await acknowledged.or(retry).first().waitFor({ state: 'visible' });
   if (await retry.isVisible()) await retry.click();
