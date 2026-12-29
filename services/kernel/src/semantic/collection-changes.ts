@@ -182,13 +182,12 @@ export async function readCollectionChanges(
         entries.push({ stamp, id });
       }
       const direct = scope && row.keyword_scope && scope.decode(row.keyword_scope);
-      const singleton = direct && direct.state === 'ready' && direct.terminal === keyword && direct.count === 1;
       return {
         lineage,
         reset: row.reset,
         changes: entries,
         ...(scores && { scores }),
-        ...(singleton && { keywordBasis: direct.basis }),
+        ...(direct?.state === 'singleton' && { keywordBasis: direct.basis }),
       };
     },
     { sql, suffix, scope },

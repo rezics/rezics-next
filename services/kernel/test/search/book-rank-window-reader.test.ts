@@ -545,6 +545,10 @@ test('a new keyword alias sends a fresh request to the wide reader and restarts 
   expect(await f.visit({ resume })).toBeDefined();
   f.addKeywordAlias();
   await expect(f.visit({ resume })).rejects.toMatchObject({ code: 'search_restart_required' });
+  // A known second original settles the direct point. Only incomplete evidence warrants reopening.
+  const before = f.stockOpenings.length;
+  await expect(f.visit({ resume: f.stockContinuation() })).rejects.toMatchObject({ code: 'search_restart_required' });
+  expect(f.stockOpenings.slice(before)).toEqual(['stock_book_rank_opening_v2']);
   expect(await f.visit()).toBeUndefined();
   expect(f.calls.rank).toBe(0);
 });

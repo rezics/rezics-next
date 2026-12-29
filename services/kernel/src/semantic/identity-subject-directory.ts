@@ -10,7 +10,8 @@ import {
   fingerprint,
   IDENTITY_SUBJECT_SCOPE_MAX_ORIGINALS,
   type IdentitySubjectScope,
-  observedScope,
+  observedOriginalCount,
+  scopeBasis,
   type ScopeResult,
 } from './identity-subject-observation.ts';
 import {
@@ -88,7 +89,18 @@ export async function readIdentitySubjectScope(
           endpoints,
         ])
       ).rows[0];
-  return observedScope(requested, selected, states, group, terminal === requested ? undefined : canonical);
+  if (!group) return { state: 'unavailable' };
+  const count = observedOriginalCount(selected, group);
+  if (count === undefined) return { state: 'unavailable' };
+  const basis = scopeBasis(
+    requested,
+    terminal,
+    selected,
+    states,
+    group,
+    terminal === requested ? undefined : canonical,
+  );
+  return { state: 'ready', terminal, basis, home, generation: group.generation, epoch: original.epoch, count };
 }
 
 /** Seek one window of the published directory in the scope's own snapshot. */

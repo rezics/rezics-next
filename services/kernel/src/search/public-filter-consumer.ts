@@ -1807,7 +1807,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     ).rows[0];
     if (!row) return;
     const scope = identity.decode(row);
-    if (scope.state === 'ready' && scope.count === 1 && scope.terminal === target) return scope.basis;
+    if (scope.state === 'singleton') return scope.basis;
   }
   function groupControl(
     page: Page,
@@ -2461,8 +2461,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     if (!matchesDiscoveryKinds(permitted.kinds)) throw new ConsumerFailure('dependency_unavailable');
     if (keyword && identity && permitted.keyword) {
       const observed = identity.decode(permitted.keyword);
-      if (observed.state === 'ready' && observed.count === 1 && observed.terminal === keyword)
-        page.keywordPruning = { keyword, basis: observed.basis };
+      if (observed.state === 'singleton') page.keywordPruning = { keyword, basis: observed.basis };
     }
   }
   function requirePhysicalBinding(q: PublicFilterQueriedObservation) {

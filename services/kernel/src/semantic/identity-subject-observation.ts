@@ -21,21 +21,21 @@ export function fingerprint(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
-export function observedScope(
+export function observedOriginalCount(selected: MappingObservation, group: IdentityScopeGroup) {
+  if (selected.mappings[0]?.state !== 'mapped' || selected.evidence.sourceRows[0]?.control_partition == null) return;
+  const count = Number(group.observed_count);
+  if (Number.isSafeInteger(count) && count >= 1 && count <= IDENTITY_SUBJECT_SCOPE_MAX_ORIGINALS) return count;
+}
+
+export function scopeBasis(
   requested: string,
+  terminal: string,
   selected: MappingObservation,
   states: IdentityScopeSubject[],
-  group: IdentityScopeGroup | null | undefined,
+  group: IdentityScopeGroup,
   canonical?: MappingObservation,
-): ScopeResult {
-  const original = selected.mappings[0];
-  const home = selected.evidence.sourceRows[0]?.control_partition;
-  if (original?.state !== 'mapped' || home == null) return { state: 'unavailable' };
-  const { terminal, epoch } = original;
-  const count = Number(group?.observed_count);
-  if (!group || !Number.isSafeInteger(count) || count < 1 || count > IDENTITY_SUBJECT_SCOPE_MAX_ORIGINALS)
-    return { state: 'unavailable' };
-  const basis = fingerprint([
+): string {
+  return fingerprint([
     requested,
     terminal,
     group,
@@ -43,5 +43,4 @@ export function observedScope(
     comparableIdentityEvidence(selected.evidence),
     canonical ? comparableIdentityEvidence(canonical.evidence) : null,
   ]);
-  return { state: 'ready', terminal, basis, home, generation: group.generation, epoch, count };
 }
