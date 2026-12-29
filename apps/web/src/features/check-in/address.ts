@@ -1,4 +1,4 @@
-import { subjectReturnPathAllowed } from '../pages/graph-browser/public-address';
+import { subjectReturnPathAllowed } from '../pages/subject-return-path';
 import { isLocale } from '../../paraglide/runtime.js';
 import { checkInSubjectId } from './scope-address';
 

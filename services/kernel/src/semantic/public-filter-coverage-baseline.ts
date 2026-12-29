@@ -10,7 +10,7 @@ import type { PublicFilterDependencyKey } from './public-filter-source-contract.
 import { maxPublicFilterEnrollmentHomes } from './public-filter-preparation-budget.ts';
 import { AccessUnavailableError, CommandUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import { discardConnection, withBoundedCommandConnection, withConnection } from '../database/pool.ts';
-import { bookPreparationTiming } from '../search/book-preparation-timing.ts';
+import { beginBookEnrollmentSample } from '../search/book-source-observation.ts';
 
 export type PublicFilterBaselineBinding = Readonly<{
   bootstrap: string;
@@ -735,15 +735,14 @@ export async function prepareColdEnrollment(
   const frontier = await coldEnrollmentFrontier(pool, binding);
   const results = await Promise.allSettled(
     ranges.map(async (range) => {
-      const timing = range.start < 40 ? bookPreparationTiming : undefined;
-      timing?.mark('enrollmentRangePrepareStart', range.start);
+      const endSample = beginBookEnrollmentSample(range.start);
       try {
         // An already adopted range can be read back after a lost response.
         if (range.end > frontier) await enroll(range);
         const receipts = await readPublicFilterSubjectEnrollments(pool, binding, range, 'prepared');
         return { start: range.start, end: range.end, digest: coldEnrollmentDigest(binding, range, receipts) };
       } finally {
-        timing?.mark('enrollmentRangePrepareEnd', range.start);
+        endSample?.(range.start);
       }
     }),
   );

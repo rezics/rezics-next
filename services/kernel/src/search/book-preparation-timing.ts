@@ -124,7 +124,18 @@ export type BookPreparationTiming = {
 
 export let bookPreparationTiming: BookPreparationTiming | undefined;
 
+// Bind once per installation. A range or repair already in flight keeps its original receiver.
+export let bookEnrollmentTiming: Readonly<{ start(home: number): void; end(home: number): void }> | undefined;
+export let bookAckAdvanced: ((after: number) => void) | undefined;
+export let bookRepairStepRefusal: BookPreparationTiming['repairStepRefusal'] | undefined;
+
 export function installBookPreparationTiming(observer: BookPreparationTiming): void {
+  bookEnrollmentTiming = Object.freeze({
+    start: observer.mark.bind(observer, 'enrollmentRangePrepareStart'),
+    end: observer.mark.bind(observer, 'enrollmentRangePrepareEnd'),
+  });
+  bookAckAdvanced = observer.mark.bind(observer, 'ackAdvanced');
+  bookRepairStepRefusal = observer.repairStepRefusal.bind(observer);
   bookPreparationTiming = observer;
 }
 

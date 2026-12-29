@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { relationFacetProperty, type DiscoveryFilterDocument, type FilterRelease } from '@rezics/filter';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { openingBookTermKeywordPage, openingBookTermObservation } from '../semantic/search-candidate-page.ts';
+import { openBookTermWindow } from '../semantic/book-term-opening.ts';
 import type { BookPageSummaries } from '../semantic/summaries.ts';
 import { validateAccountSnapshot } from './account-discovery.ts';
 import {
@@ -41,7 +41,6 @@ import type {
   BookSourcePosition,
   BookSourcePositions,
   IndexedSubject,
-  RetainedBookKeywordPage,
   RelationFacetMatch,
   SubjectAnchorSnapshot,
   SubjectSnapshot,
@@ -556,12 +555,9 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         ? await readSubjectTerms(source, keys, filter, release, context, input.admitHomeRead)
         : null;
     const terms = context.initialBookTerms ?? fallback?.terms;
-    const termOpening =
-      context.initialBookTerms && observeRelationRelease
-        ? openingBookTermObservation(context.initialBookTerms, observeRelationRelease, context.deadline)
-        : undefined;
-    const openingRelationRelease = termOpening?.release;
-    const closeContent = termOpening?.content;
+    const termWindow = openBookTermWindow(context, observeRelationRelease);
+    const openingRelationRelease = termWindow.observation?.release;
+    const closeContent = termWindow.observation?.content;
     function requireCurrentContent(current: boolean) {
       if (current) return;
       context.observeSubjectRefusal?.('subject_values_changed');
@@ -589,7 +585,6 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       input.admitHomeRead,
     );
     const prepareBookKeywords = source.prepareBookKeywords;
-    let nativeBookKeywords: RetainedBookKeywordPage | undefined;
     const initialSource = (): SubjectSource => ({
       count: source.count.bind(source),
       ...(terms && source.readAnchors
@@ -601,21 +596,8 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
       ...(source.prepareRelationFacets ? { prepareRelationFacets: source.prepareRelationFacets.bind(source) } : {}),
       ...(prepareBookKeywords && {
         async prepareBookKeywords(ids, values, deadline, options) {
-          const opening =
-            options?.provisional && context.initialBookTerms && observeRelationRelease
-              ? openingBookTermKeywordPage(
-                  context.initialBookTerms,
-                  observeRelationRelease,
-                  prepareBookKeywords,
-                  ids,
-                  values,
-                  deadline,
-                )
-              : undefined;
-          if (opening) {
-            nativeBookKeywords = opening;
-            return opening;
-          }
+          const opening = termWindow.provisionalKeywords(prepareBookKeywords, ids, values, deadline, options);
+          if (opening) return opening;
           return prepareBookKeywords.call(source, ids, values, deadline, options);
         },
       }),
@@ -714,7 +696,7 @@ async function readCurrentSubjects<Candidate extends DiscoveryCandidate | Discov
         ...(openingRelationRelease && { openingRelationRelease }),
         ...(retainBookClose && { retainBookKeywordClose: true }),
         ...(canRetainAllAnchors && {
-          retainBookCandidateAnchors: (keywords) => keywords === nativeBookKeywords,
+          retainBookCandidateAnchors: termWindow.retainBookCandidateAnchors,
         }),
         ...(context.conceptFilter ? { conceptFilter: context.conceptFilter } : {}),
       });

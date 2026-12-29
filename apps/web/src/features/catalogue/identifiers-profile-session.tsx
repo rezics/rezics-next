@@ -6,7 +6,7 @@ import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../session/browser-state';
 import { readCorrection } from './statement-editor-actions';
 import { submitFactCorrection } from './subject-facts-actions';
-import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/curate-actions';
+import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/subject-candidate-actions';
 import { IdentifiersProfile, type IdentifiersProfileProps } from './identifiers-profile-view';
 import { IdentifierCurrentVisit, IdentifierOriginChoice } from './identifier-current-visit-view';
 

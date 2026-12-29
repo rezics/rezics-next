@@ -2,7 +2,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { subjectPublicationReturn } from '../../features/pages/subject-community-navigation';
-import { subjectCommunityVisitReturn } from '../../features/pages/subject-visit-return';
+import { subjectCommunityVisitReturn } from '../../features/pages/subject-visit-navigation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { requireSignedIn } from '../../session/guard';

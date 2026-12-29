@@ -1,5 +1,6 @@
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { prepareRecords, profileId } from '../../../kernel/fake/library-records';
@@ -13,7 +14,7 @@ export default {
 function records(path: string, fail = false, archive = false) {
   const prepareFixture = () => {
     const release = prepareStoryServerRequests();
-    const reset = prepareRecords(fail, archive);
+    const reset = prepareRecords(fail, archive, new URLSearchParams(path).get('accountId') === profileId);
     return () => {
       reset();
       release();
@@ -36,6 +37,7 @@ export const PublicProfile: StoryObj = {
   play: async ({ canvasElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
     await main.findByRole('link', { name: 'The Little Prince' });
+    await expect(await main.findByRole('link', { name: '@mira' })).toHaveAttribute('href', `/${getLocale()}/@mira`);
     await expect(main.queryByRole('button', { name: new RegExp(m.saved_manage_audience()) })).toBeNull();
     await expect(main.queryByText(m.library_collection_visibility())).toBeNull();
     await expect(main.getByRole('link', { name: m.library_nav_following() })).toHaveAttribute(

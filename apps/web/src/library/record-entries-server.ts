@@ -114,17 +114,46 @@ export const loadRecordEntries = createServerFn({ method: 'GET' })
     };
   });
 
-async function recordOwnerHandle(accountId: string, signal: AbortSignal) {
-  const { accountOf } = await import('../features/pages/account-profile-reading');
+async function recordOwnerProfile(accountId: string, signal: AbortSignal) {
   const { isCanonicalPublicHandle } = await import('../accounts/public-profile/handle');
-  const result = await kernelClient().accounts.get({
-    query: { ids: accountId },
-    fetch: { signal, cache: 'no-store', redirect: 'manual' },
-  });
-  if (result.error || result.status !== 200) return null;
-  const account = accountOf(result.data);
-  if (account?.id !== accountId || account.movedTo || !isCanonicalPublicHandle(account.handle)) return null;
-  return account.publicViews.collections ? account.handle : null;
+
+  // Each public lookup starts without credentials, including any session returned by the first one.
+  async function readAccount(handle?: string) {
+    if (signal.aborted) return null;
+    const result = await kernelClient().accounts.get({
+      query: handle === undefined ? { ids: accountId } : { handle },
+      fetch: { signal, cache: 'no-store', redirect: 'manual' },
+    });
+    if (
+      signal.aborted ||
+      result.error ||
+      result.status !== 200 ||
+      result.data?.next !== null ||
+      !Array.isArray(result.data.accounts) ||
+      result.data.accounts.length !== 1
+    )
+      return null;
+    const account = result.data.accounts[0];
+    if (
+      !account ||
+      account.id !== accountId ||
+      account.state !== 'active' ||
+      ('movedTo' in account && account.movedTo !== undefined)
+    )
+      return null;
+    return account;
+  }
+
+  // The ID lookup only establishes the current handle. Publication comes from the profile itself.
+  const identity = await readAccount();
+  const handle = identity?.handle;
+  if (!isCanonicalPublicHandle(handle)) return null;
+  const profile = await readAccount(handle);
+  if (signal.aborted || !profile || profile.handle !== handle || !('publicViews' in profile)) return null;
+  const views = profile.publicViews;
+  if (!views || typeof views !== 'object' || !('collections' in views)) return null;
+  const { collections } = views;
+  return typeof collections === 'boolean' ? { handle, collections } : null;
 }
 
 /** Resolve the link from the account ID. Never trust a caller-supplied handle or label. */
@@ -136,7 +165,8 @@ export const loadRecordOwner = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
-    return recordOwnerHandle(data.accountId, getRequest().signal);
+    const profile = await recordOwnerProfile(data.accountId, getRequest().signal);
+    return profile?.collections ? profile.handle : null;
   });
 
 /** Only the follower can distinguish their own disabled switch from an unavailable profile here. */
@@ -150,24 +180,6 @@ export const readMyProfileCollections = createServerFn({ method: 'GET' })
     const request = new Request(getRequest());
     if (await prepareSession(request, env, { refresh: false })) return null;
     if (!viewerCredential(request) || sessionSubject(request) !== data) return null;
-    // The ID lookup only establishes the current handle. Publication comes from the profile itself.
-    const handle = await recordOwnerHandle(data, request.signal);
-    if (!handle) return null;
-    const result = await kernelClient().accounts.get({
-      query: { handle },
-      fetch: { signal: request.signal, cache: 'no-store', redirect: 'manual' },
-    });
-    if (result.error || result.status !== 200) return null;
-    const profile = result.data.accounts[0];
-    if (
-      !profile ||
-      !('publicViews' in profile) ||
-      profile.id !== data ||
-      profile.state !== 'active' ||
-      profile.handle !== handle ||
-      profile.movedTo
-    )
-      return null;
-    const collections = profile.publicViews?.collections;
-    return typeof collections === 'boolean' ? collections : null;
+    const profile = await recordOwnerProfile(data, request.signal);
+    return profile?.collections ?? null;
   });

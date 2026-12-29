@@ -10,7 +10,7 @@ import { loadAddonProfile, createCatalogueAddon } from './addon-profile-actions'
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
 import { useCatalogueTargetSearch } from './relation-editor-search';
 import { submitFactCorrection } from './subject-facts-actions';
-import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/curate-actions';
+import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/subject-candidate-actions';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';
 
 function AddonProfileSessionLive({

@@ -14,6 +14,14 @@ profile view. The owner can change one record or visit the same kind under All, 
 action shares. The reader observation scopes private data and drafts. `RecordDefaultsProvider` loads starting
 choices on demand for a matching account. Failed or absent defaults fall back to private.
 
+On a public Records page other than Ratings, resolve the profile link once per query, independently of
+the number of records. Make one anonymous account lookup by ID and at most one more by the returned
+canonical handle. Only a single active, unmoved match for the same ID and exact handle can confirm that
+Collections is public. Omit the link while fetching or when that confirmation is missing. Neither lookup
+uses cached data or follows redirects. For a saved public follow, the
+[visibility panel](following-reading/README.md#choosing-who-can-see-a-follow) uses the same reads after
+verifying the owner and distinguishes a disabled switch from an unavailable profile.
+
 **Save** always starts private. The owner can change an individual record’s audience in Favorites
 or Record visibility. Removing a bookmark leaves curated entries intact.
 Removing a bookmark without a note from its source takes one tap. If a private note exists,

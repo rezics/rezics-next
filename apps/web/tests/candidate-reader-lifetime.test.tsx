@@ -129,7 +129,8 @@ const { SubjectCandidateCuration } = await import('../src/features/pages/subject
 const { subjectReviewArrival } = await import('../src/features/pages/subject-review-arrival');
 const { ContextCurationSession } = await import('../src/features/catalogue/context-curation-session');
 const { IdentifiersProfileSession } = await import('../src/features/catalogue/identifiers-profile-session');
-const { readSubjectCandidates, confirmSubjectCandidate } = await import('../src/features/pages/curate-actions');
+const { readSubjectCandidates, confirmSubjectCandidate } =
+  await import('../src/features/pages/subject-candidate-actions');
 const { readSubjectContext, confirmSubjectContext } =
   await import('../src/features/catalogue/context-curation-actions');
 const { readCorrectionReview, confirmCorrection } = await import('../src/features/catalogue/statement-editor-actions');

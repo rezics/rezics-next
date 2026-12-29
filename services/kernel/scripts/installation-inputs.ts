@@ -1,3 +1,6 @@
+// Account dispatches Platform and Auth migrations and loads the production workflow host.
+export const accountInstallationEntry = 'services/auth/scripts/production.ts';
+
 // The Auth host selects the workflow schema, launches DBOS, then installs its own triggers.
 export const authWorkflowStartupInputs = [
   'services/auth/src/host.ts',
