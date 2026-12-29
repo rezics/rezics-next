@@ -69,6 +69,7 @@ mock.module('../src/kernel/client', () => ({
   kernelClient: () => nativeClient,
   requestLocale: () => 'en',
 }));
+const { presentContinuePage } = await import('../src/library/continue/continue-adapter');
 afterAll(() => mock.restore());
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -116,11 +117,25 @@ function response(viewer: string, search: ShelfSearch = {}): PersonalLibraryCurr
       next: `next-${viewer}`,
       sort: { orderBy: search.orderBy ?? 'lastActivity', direction: search.direction ?? 'desc' },
     },
-    continueEntries: {
-      state: 'loaded',
-      entries: [{ subjectId: id(3), label: `Progress ${viewer}`, summary: null, progress: null }],
+    continueEntries: presentContinuePage({
+      subjects: [
+        {
+          subjectId: id(3),
+          state: 'in_progress',
+          lastActivityAt: '2026-01-01T00:00:00Z',
+          activeProgressSession: null,
+          subject: {
+            id: id(3),
+            type: 'schema:Recipe',
+            types: ['schema:Recipe', 'schema:CreativeWork'],
+            label: { value: `Progress ${viewer}`, language: 'en' },
+            creativeWork: true,
+            cover: null,
+          },
+        },
+      ],
       next: null,
-    },
+    }),
     navigation: {
       pins: {
         state: 'loaded',
@@ -354,6 +369,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
   const actions = await import('../src/library/shelf/entries-actions');
   const labelActions = await import('../src/library/subject-slot-actions');
   const labelReads = await import('../src/library/labels-actions');
+  const summaryReads = await import('../src/library/shelf/shelf-summary-read');
   const rows = await import('../src/library/shelf/shelf-rows');
   const toasts = await import('@rezics/ui/undo-toast');
   const { m } = await import('../src/paraglide/messages.js');
@@ -364,6 +380,8 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     return controls;
   });
   const pendingReads: ReturnType<typeof deferred<PersonalLibraryCurrentRead>>[] = [];
+  // The shelf's independent counts start after hydration, outside the native request fixture above.
+  const summary = spyOn(summaryReads, 'readShelfSummaryCurrent').mockRejectedValue(new Error('Counts unavailable'));
   const transport = spyOn(reads, 'readPersonalLibraryCurrent').mockImplementation(() => {
     const work = deferred<PersonalLibraryCurrentRead>();
     pendingReads.push(work);
@@ -398,8 +416,14 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
   });
   const picker = spyOn(labelReads, 'readSubjectLabelPage').mockResolvedValue({
     state: 'loaded',
+    provenance: { viewer: 'A', csrfToken: 'csrf-A', query: '' },
     labels: [{ id: id(9), name: 'Label A private', revision: 1 }],
     next: null,
+  });
+  const review = spyOn(reads, 'readShelfLabelReviewPage').mockResolvedValue({
+    sessionSubject: 'C',
+    requested: reads.personalLibraryAddress({ cursor: 'other-page' }, 'en'),
+    entries: [1, 2].map((n) => ({ subjectId: id(n), revision: 7, incarnationId: id(90) })),
   });
   const undos: (() => void)[] = [];
   const toast = spyOn(toasts, 'undoToast').mockImplementation((_message, callback) => {
@@ -464,7 +488,9 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
                 'personal_library',
                 'reading_progress',
                 'collections',
+                'library_continue.list',
                 'library_entry.delete',
+                'library_entry.restore',
                 'library_label.list',
                 'library_label.assign',
               ]
@@ -583,6 +609,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     await show(session('A'));
     expect(host.textContent).toContain('Pinned A');
     expect(host.textContent).not.toContain('Pinned STALE');
+    expect(pendingReads).toHaveLength(0);
     await act(async () => controls.selectPage());
     expect(controls.selected).toEqual([id(1), id(2)]);
     const openPicker = [...host.querySelectorAll('button')].find(
@@ -609,6 +636,9 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
       incarnationId: id(90),
       idempotencyKey: id(101),
     });
+    // The matching prepared page needs no mount read. Hold an explicit refresh across the account change.
+    await refetch();
+    expect(pendingReads).toHaveLength(1);
     await show(session('B'));
     retired('A');
     expect(document.body.textContent).not.toContain(m.library_remove_confirm());
@@ -636,15 +666,17 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     expect(controls.pending).toBe(true); // A finally cannot release B.
     await act(async () => {
       await obsoleteControls.changeState(id(2), 'completed');
+      expect(await obsoleteControls.reviewSelectedLabel()).toBeUndefined();
       await obsoleteControls.assignSelectedLabel({ id: id(9), name: 'Old label', revision: 1 });
       await obsoleteControls.remove();
     });
     expect(writes).toHaveLength(2);
+    expect(review).not.toHaveBeenCalled();
     expect(assign).not.toHaveBeenCalled();
     expect(remove).not.toHaveBeenCalled();
     await show(session('B', 'rotated-csrf'));
     initial = response('B');
-    await show(session('B', 'rotated-csrf'));
+    await show(session('B', 'rotated-csrf'), true, true);
     await settle(2, response('B'));
     await act(async () => writes[1]!.work.reject(new Error('Uncertain native result')));
     expect(controls.rows[0]!.unknownIntent).toEqual(writes[1]!.input.data);
@@ -659,7 +691,8 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
       void controls.retryState(id(1));
     });
     expect(writes[2]!.input.data).toEqual(writes[1]!.input.data);
-    expect(new Headers(writes[2]!.input.headers).get('X-CSRF-Token')).toBe('rotated-csrf');
+    expect(new Headers(writes[1]!.input.headers).get('X-CSRF-Token')).toBe('csrf-B');
+    expect(new Headers(writes[2]!.input.headers).get('X-CSRF-Token')).toBe('csrf-B');
     await act(async () =>
       writes[2]!.work.resolve({
         ok: true,
@@ -669,6 +702,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     expect(controls.rows[0]!.entry.state).toBe('completed');
     await act(async () => controls.askRemove(id(1)));
     await act(async () => controls.remove());
+    expect(new Headers(remove.mock.calls[0]![0].headers).get('X-CSRF-Token')).toBe('rotated-csrf');
     expect(remove.mock.calls[0]![0].data).toMatchObject({
       subjectId: id(1),
       revision: 8,
@@ -701,13 +735,17 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     );
     // Refresh uses the actual Continue retry path after a provenance-bearing failure is installed.
     initial = { ...response('C'), continueEntries: { state: 'unavailable' } };
-    await show(session('C'));
+    await show(session('C'), true, true);
     await settle(5, initial);
-    const retry = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.library_follow_retry(),
-    );
-    expect(retry).toBeDefined();
-    await act(async () => retry!.click());
+    const retryContinue = async () => {
+      const retry = [...host.querySelectorAll<HTMLButtonElement>('[data-continue-state="unavailable"] button')].find(
+        (button) => button.textContent === m.library_follow_retry(),
+      );
+      expect(retry).toBeDefined();
+      await act(async () => retry!.click());
+    };
+    await retryContinue();
+    expect(continueReads).toHaveLength(1);
     await act(async () =>
       continueReads[0]!.resolve({
         sessionSubject: 'A',
@@ -717,13 +755,11 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     );
     expect(host.textContent).not.toContain('Progress A');
     expect(host.querySelector('[data-continue-state="unavailable"]')).not.toBeNull();
-    const secondRetry = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.library_follow_retry(),
-    );
-    await act(async () => secondRetry!.click());
+    await retryContinue();
+    expect(continueReads).toHaveLength(2);
     await refetch();
     search = { cursor: 'other-page' };
-    await show(session('C'));
+    await show(session('C'), true, true);
     retired('C');
     await settle(7, response('C'));
     retired('C'); // Right viewer, wrong source is withheld.
@@ -743,7 +779,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     const beforeDisplay = controls;
     display = { ...display };
     search = { ...search, columns: 'title', layout: 'table', size: 'l' };
-    await show(session('C'));
+    await show(session('C'), true, true);
     expect(controls.isCurrent()).toBe(true);
     expect(beforeDisplay.isCurrent()).toBe(true);
     await show({ state: 'signed-out', csrfToken: null });
@@ -759,7 +795,12 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     await settle(10, response('C', search));
     expect(host.textContent).toContain('Private C 1');
     await act(async () => controls.selectPage());
-    await act(async () => controls.assignSelectedLabel({ id: id(9), name: 'Current chosen label', revision: 1 }));
+    await act(async () => {
+      const reviewed = await controls.reviewSelectedLabel();
+      expect(reviewed).toEqual([id(1), id(2)]);
+      await controls.assignSelectedLabel({ id: id(9), name: 'Current chosen label', revision: 1 }, 'assign', reviewed);
+    });
+    expect(review).toHaveBeenCalledTimes(2);
     const exactLabel = assign.mock.calls[0]![0].data;
     expect(exactLabel).toMatchObject({ intent: 'assign', subjectId: id(1), labelId: id(9) });
     expect(controls.rows[0]!.unknownLabelIntent?.labelName).toBe('Current chosen label');
@@ -769,7 +810,9 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     assign.mockResolvedValue({ ok: true, assignment: { id: id(10), revision: 1 } });
     await act(async () => controls.retryLabel(id(1)));
     expect(assign.mock.calls[1]![0].data).toEqual(exactLabel);
-    expect(new Headers(assign.mock.calls[1]![0].headers).get('X-CSRF-Token')).toBe('csrf-rotated-again');
+    expect(new Headers(assign.mock.calls[0]![0].headers).get('X-CSRF-Token')).toBe('csrf-C');
+    expect(new Headers(assign.mock.calls[1]![0].headers).get('X-CSRF-Token')).toBe('csrf-C');
+    expect(review).toHaveBeenCalledTimes(2);
     expect(controls.rows[0]!.unknownLabelIntent).toBeUndefined();
     await show({ state: 'unavailable', csrfToken: null });
     retired('C');
@@ -779,7 +822,19 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
     stopObservation();
     client.clear();
     host.remove();
-    for (const spy of [observeRows, transport, continueTransport, write, remove, restore, assign, picker, toast])
+    for (const spy of [
+      observeRows,
+      summary,
+      transport,
+      continueTransport,
+      write,
+      remove,
+      restore,
+      assign,
+      picker,
+      review,
+      toast,
+    ])
       spy.mockRestore();
     await window.happyDOM.close();
     restoreDomGlobals();
