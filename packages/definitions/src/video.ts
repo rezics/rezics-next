@@ -1,6 +1,7 @@
 import type { VideoReference } from '@rezics/document/snapshot';
 export type { VideoReference } from '@rezics/document/snapshot';
 import { canonicalLanguageKey } from './language.ts';
+export { videoDestinations, videoProvider, videoProviderKey, type VideoProvider } from './video-provider.ts';
 export { VideoCaptionError, videoCaptionEnd, VIDEO_MAX_CAPTION_BYTES } from './video-captions.ts';
 
 /** Accept ISO 639-2 container tags without dropping script or region distinctions in a clearance. */

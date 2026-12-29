@@ -55,10 +55,11 @@ function schedule(reader: Reader, queue: Map<string, Entry>) {
           return;
         rows.forEach(([, entry], index) => {
           const value = items[index]?.summary;
-          const { subjectId, timelineId, packageRevisionId } = entry.target.reference;
+          const { subjectId, sourceId, timelineId, packageRevisionId } = entry.target.reference;
           if (
             !value ||
             value.subjectId !== subjectId ||
+            (sourceId && value.publicationId !== sourceId) ||
             (timelineId && value.timelineId !== timelineId) ||
             (packageRevisionId && packageRevisionId !== value.packageRevisionId) ||
             !Number.isSafeInteger(value.durationMs) ||

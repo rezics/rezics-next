@@ -21,9 +21,10 @@ import {
   trackName,
 } from './media-schema.ts';
 
-const pin = { subjectId: id, timelineId: id, packageRevisionId: t.Optional(id) };
+const identity = { subjectId: id, sourceId: t.Optional(id) };
+const pin = { ...identity, timelineId: id, packageRevisionId: t.Optional(id) };
 const reference = t.Union([
-  t.Object({ subjectId: id }, closed),
+  t.Object(identity, closed),
   t.Object(pin, closed),
   t.Object({ ...pin, startMs, endMs: t.Optional(durationMs) }, closed),
 ]);
@@ -52,7 +53,7 @@ const exact = t.Object({ id, digest }, closed);
 const batch = { minItems: 1, maxItems: VIDEO_SUMMARY_BATCH };
 // Independent citations may reference external work longer than our hosted profile.
 const citation = t.Union([
-  t.Object({ subjectId: id }, closed),
+  t.Object(identity, closed),
   t.Object(pin, closed),
   t.Object(
     {

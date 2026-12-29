@@ -130,6 +130,7 @@ export async function canReadVideoPost(
     !!item &&
     item.post.nodeId === post.nodeId &&
     item.reference.subjectId === reference.subjectId &&
+    item.reference.sourceId === reference.sourceId &&
     item.reference.timelineId === reference.timelineId &&
     item.reference.packageRevisionId === reference.packageRevisionId &&
     item.reference.startMs === reference.startMs &&

@@ -11,6 +11,12 @@ const privateAddress =
 /** Syntactic checks only. A public destination still needs evidence and a separate disclosure decision. */
 export function catalogueWatchUrl(value: unknown): URL | undefined {
   if (typeof value !== 'string' || value.length > 1500) return;
+  return disclosedWatchUrl(value);
+}
+
+/** A serialized URL can use nine ASCII bytes for one non-ASCII code unit. */
+export function disclosedWatchUrl(value: unknown) {
+  if (typeof value !== 'string' || value.length > 13500) return;
   const url = catalogueWebUrl(value);
   if (url?.protocol !== 'https:' || url.port) return;
   const host = url.hostname.replace(/\.$/, '');

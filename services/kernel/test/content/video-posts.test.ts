@@ -101,6 +101,7 @@ test('publishing creates a placement without changing topics and a readable olde
   expect(await point({ ...input, reference: { ...reference, startMs: 1 } })).toBe(false);
   expect(await point({ ...input, reference: { ...reference, endMs: 1201 } })).toBe(false);
   expect(await point({ ...input, reference: { ...reference, packageRevisionId: newId(44) } })).toBe(false);
+  expect(await point({ ...input, reference: { ...reference, sourceId: newId(33) } })).toBe(false);
   expect(await point({ ...input, reference: { ...reference, timelineId: newId(33) } })).toBe(false);
   expect(await point({ ...input, post: { ...input.post!, nodeId: 'another' } })).toBe(false);
   const replacement = await f.revise(post, { body: body(video(nodeId, reference, true)) });

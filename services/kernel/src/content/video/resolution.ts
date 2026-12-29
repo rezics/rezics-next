@@ -1,6 +1,7 @@
 import { limit, orderBy, where } from 'reylo';
 import {
   videoPartName,
+  videoDestinations,
   type VideoRequest,
   type VideoResponse,
   type VideoResolution,
@@ -36,6 +37,7 @@ function targetScope(target: VideoRequest['resolve']) {
     'video.resolve',
     target.spoilerLevel ?? 0,
     r.subjectId,
+    r.sourceId,
     r.timelineId,
     r.packageRevisionId,
     r.startMs,
@@ -53,7 +55,8 @@ function targetScope(target: VideoRequest['resolve']) {
 }
 function choicesFor(target: VideoTarget) {
   const order = orderBy`${choices.$featured} DESC,${choices.$id} DESC`;
-  const { timelineId, packageRevisionId } = target.reference;
+  const { sourceId, timelineId, packageRevisionId } = target.reference;
+  if (sourceId) return choices.extend(where`${choices.$id}=${sourceId}::uuid`, order, limit(1));
   if (packageRevisionId)
     return choices.extend(where`${choices.$package_id}=${packageRevisionId}::uuid`, order, limit(13));
   if (timelineId) return choices.extend(where`${choices.$timeline_id}=${timelineId}::uuid`, order, limit(13));
@@ -113,7 +116,16 @@ async function resolvePage(
     ? await readVideoTarget(deps, actor, { ...point, spoilerLevel: input.spoilerLevel ?? 0 }, deadline)
     : await canReadVideoTarget(deps, actor, point, deadline);
   if (!admitted) return empty(true);
-  const watch = admitted === true ? [] : admitted.watch;
+  const { sourceId, timelineId, startMs } = input.reference;
+  const watch =
+    admitted === true
+      ? []
+      : videoDestinations(admitted.watch).flatMap(({ source, statement }) => {
+          if (sourceId && statement.statementId !== sourceId) return [];
+          if (timelineId && statement.timelineId !== timelineId) return [];
+          if (startMs !== undefined && source.provider !== 'youtube') return [];
+          return [statement];
+        });
   const subject = point.subjectId;
   const before = await read(deps.pool, deadline, (db) => policy(db, subject));
   if (before.work_suspended) return empty(true);

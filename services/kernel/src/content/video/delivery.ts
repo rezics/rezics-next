@@ -37,6 +37,7 @@ async function currentRelease(db: CommandTransaction, input: VideoRequest['begin
     .rows[0];
   if (
     !p ||
+    (input.reference.sourceId && input.reference.sourceId !== p.id) ||
     p.revision !== input.revision ||
     p.context_id !== input.context ||
     p.realm_id !== (input.realmId ?? null) ||

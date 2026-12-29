@@ -220,6 +220,19 @@ test('work restoration requires a new handle and uploader erasure leaves only th
       watch,
       sources: [{ packageRevisionId: id, publicationId: publication.id }],
     });
+    const external = { subjectId, sourceId: work.statementId };
+    const hosted = { subjectId, sourceId: publication.id };
+    expect(await video('resolve', { ...target, reference: external })).toEqual({
+      blocked: false,
+      watch,
+      sources: [],
+      nextCursor: null,
+    });
+    expect(await video('resolve', { ...target, reference: hosted })).toMatchObject({
+      watch: [],
+      sources: [{ publicationId: publication.id }],
+    });
+    await video('begin', { ...selection, reference: external }, 404);
     const guest = await native.call('POST', '/v1/videos/resolve', target, { anonymous: true });
     expect(guest.status).toBe(200);
     expect(guest.value).toEqual({ sources: [], watch, blocked: false, nextCursor: null });
@@ -248,6 +261,12 @@ test('work restoration requires a new handle and uploader erasure leaves only th
     expect((await video('list', { queue: 'managed', subjectId })).items).toEqual([]);
     await video('playback-admission', restored, 404);
     expect(await video('resolve', target)).toEqual({ blocked: false, sources: [], watch, nextCursor: null });
+    expect(await video('resolve', { ...target, reference: hosted })).toEqual({
+      blocked: false,
+      watch: [],
+      sources: [],
+      nextCursor: null,
+    });
     // Observe the real storage boundary. Both jobs are due, but a deleted
     // owner's source must not be read or used to create a playlist.
     const reads: string[] = [];

@@ -61,6 +61,7 @@ function Appearances({ subjectId, locale }: Props) {
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' });
   const peers = rows.map(({ post }) => post.postId);
   const encodes = rows.flatMap(({ reference }) => (reference.packageRevisionId ? [reference.packageRevisionId] : []));
+  const sources = rows.flatMap(({ reference }) => (reference.sourceId ? [reference.sourceId] : []));
   const cuts = rows.flatMap(({ reference }) => (reference.timelineId ? [reference.timelineId] : []));
   return (
     <section aria-labelledby={heading} className="min-w-0 space-y-2">
@@ -115,6 +116,12 @@ function Appearances({ subjectId, locale }: Props) {
                       </span>
                     </span>
                     <span className="flex flex-wrap items-center gap-x-2">
+                      {reference.sourceId && (
+                        <span className="text-muted-foreground">
+                          {m.video_player_fixed({}, o)} ·{' '}
+                          <bdi className="font-mono text-xs">{shortenIdentifier(reference.sourceId, sources)}</bdi>
+                        </span>
+                      )}
                       {reference.timelineId && (
                         <span className="text-muted-foreground">
                           {m.document_video_cut({}, o)} ·{' '}
