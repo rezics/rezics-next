@@ -5,10 +5,11 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { videoClient } from './client';
-import { passageReference, selectedPassage, type Passage } from './passage';
+import { externalPassages, passageReference, selectedPassage, type Passage } from './passage';
+import { watchDestinations } from './resolve';
 
 type Fields = {
   subjectId: string;
@@ -46,6 +47,8 @@ function Cuts({ subjectId, use, change }: Pick<Fields, 'subjectId' | 'use' | 'ch
       </div>
     );
   const sources = result.blocked ? [] : result.sources.filter((source) => source.subjectId === subjectId);
+  const external = result.blocked ? [] : externalPassages(watchDestinations(result.watch));
+  const timelines = external.map((cut) => cut.timelineId);
   const next = !result.blocked && result.nextCursor;
   return (
     <div className="grid min-w-0 gap-1">
@@ -67,7 +70,24 @@ function Cuts({ subjectId, use, change }: Pick<Fields, 'subjectId' | 'use' | 'ch
           </bdi>
         </Button>
       ))}
-      {!sources.length && !next && <p role="status">{m.document_video_no_cuts()}</p>}
+      {external.map((cut) => (
+        <Button
+          type="button"
+          key={'watch:' + cut.timelineId}
+          variant="outline"
+          className="ui-control h-auto w-full justify-start whitespace-normal text-start"
+          onClick={() => change(cut)}
+        >
+          <span className="min-w-0 flex-1 wrap-anywhere">
+            <bdi>{cut.label}</bdi>
+            {cut.externalTiming === 'whole' && (
+              <span className="block text-xs text-muted-foreground">{m.document_video_whole_cut_only()}</span>
+            )}
+          </span>
+          <bdi className="font-mono text-xs">{shortenIdentifier(cut.timelineId, timelines)}</bdi>
+        </Button>
+      ))}
+      {!sources.length && !external.length && !next && <p role="status">{m.document_video_no_cuts()}</p>}
       <div className="flex flex-wrap items-center gap-1">
         {page.cursor && (
           <Button type="button" variant="ghost" className="ui-control" onClick={() => setPage({})}>
@@ -86,8 +106,15 @@ function Cuts({ subjectId, use, change }: Pick<Fields, 'subjectId' | 'use' | 'ch
 
 export function PassageFields({ subjectId, use, value, change }: Fields) {
   const [choosing, choose] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
   const error = useId();
   const valid = !!passageReference(subjectId, value);
+  const wholeOnly = value?.externalTiming === 'whole';
+  function select(next?: Passage) {
+    change(next);
+    choose(false);
+    toggle.current?.focus();
+  }
   return (
     <div className="grid min-w-0 gap-2 text-sm">
       <div className="flex flex-wrap items-baseline gap-2">
@@ -105,46 +132,30 @@ export function PassageFields({ subjectId, use, value, change }: Fields) {
           variant="link"
           size="sm"
           className="ui-control-sm"
+          ref={toggle}
           aria-expanded={choosing}
           onClick={() => choose(!choosing)}
         >
           {choosing ? m.action_cancel() : m.document_video_choose()}
         </Button>
         {value && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="ui-control-sm"
-            onClick={() => {
-              choose(false);
-              change();
-            }}
-          >
+          <Button type="button" variant="ghost" size="sm" className="ui-control-sm" onClick={() => select()}>
             {m.document_video_follow()}
           </Button>
         )}
       </div>
-      {choosing && (
-        <Cuts
-          subjectId={subjectId}
-          use={use}
-          change={(next) => {
-            change(next);
-            choose(false);
-          }}
-        />
-      )}
-      {value && (
+      {choosing && <Cuts subjectId={subjectId} use={use} change={select} />}
+      {wholeOnly && <p className="text-muted-foreground">{m.document_video_whole_cut_only()}</p>}
+      {value && !wholeOnly && (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <div className={value.start.length > 13 || value.end.length > 13 ? 'grid gap-2' : 'grid grid-cols-2 gap-2'}>
             {(['start', 'end'] as const).map((key) => (
               <label key={key} className="grid min-w-0 gap-1 font-medium">
                 {key === 'start' ? m.document_video_start() : m.document_video_end()}
                 <Input
                   dir="ltr"
                   autoComplete="off"
-                  maxLength={12}
+                  maxLength={20}
                   placeholder={key === 'start' ? '00:42' : '00:49.000'}
                   aria-invalid={!valid}
                   aria-describedby={valid ? undefined : error}
@@ -158,6 +169,9 @@ export function PassageFields({ subjectId, use, value, change }: Fields) {
             <p id={error} role="alert" className="text-destructive">
               {m.document_video_time_error()}
             </p>
+          )}
+          {value.externalTiming === 'approximate' && (value.start || value.end) && (
+            <p className="text-muted-foreground">{m.document_video_provider_time()}</p>
           )}
           {value.packageRevisionId && (
             <label className="ui-touch-target flex items-center gap-2">
