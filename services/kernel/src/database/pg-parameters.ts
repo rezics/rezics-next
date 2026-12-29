@@ -15,14 +15,32 @@ export function sqlParameter<Q extends Statement>(query: Q, name: ParameterName<
   return '$' + (index + 1);
 }
 
+// A dollar or E can belong to an unquoted identifier. Only digits and dollars
+// can extend a name without also starting one. Never cross a consumed token.
+function inIdentifier(text: string, index: number, floor: number) {
+  while (index > floor) {
+    const char = text[--index]!;
+    if (char === '$' || (char >= '0' && char <= '9')) continue;
+    return /[a-zA-Z_\u0080-\uffff]/.test(char);
+  }
+  return false;
+}
+
 // PostgreSQL with standard_conforming_strings on. Skip entire identifiers (a$b is legal),
 // quoted regions and nested comments. Visit original slots only, never their replacements.
 export function visitPgParameters(text: string, visit: (slot: number, start: number, end: number) => void) {
-  const token =
-    /--[^\r\n]*|\/\*|[Ee]?'|"|[a-zA-Z_\u0080-\uffff][\w$\u0080-\uffff]*|\$(\d+)|\$(?:[a-zA-Z_\u0080-\uffff][\w\u0080-\uffff]*)?\$/g;
-  for (let match; (match = token.exec(text));) {
+  // Match possible delimiters and slots without allocating a match for every SQL word.
+  const token = /--[^\r\n]*|\/\*|[Ee]?'|"|\$(\d+)|\$(?:[a-zA-Z_\u0080-\uffff][\w\u0080-\uffff]*)?\$/g;
+  for (let match, floor = 0; (match = token.exec(text)); floor = token.lastIndex) {
     const part = match[0];
     if (part.startsWith('--')) continue;
+    if (part[0] === '$' && inIdentifier(text, match.index, floor)) {
+      const tail = /[\w$\u0080-\uffff]*/y;
+      tail.lastIndex = token.lastIndex;
+      tail.test(text);
+      token.lastIndex = tail.lastIndex;
+      continue;
+    }
     if (match[1]) {
       const slot = Number(match[1]);
       if (slot < 1 || slot > 65535 || /[a-zA-Z_\u0080-\uffff]/.test(text[token.lastIndex] ?? ''))
@@ -43,11 +61,12 @@ export function visitPgParameters(text: string, visit: (slot: number, start: num
       token.lastIndex = end + part.length;
     } else if (part.endsWith("'") || part === '"') {
       const quote = part.at(-1)!;
+      const escapes = part.length === 2 && !inIdentifier(text, match.index, floor);
       let i = token.lastIndex;
       for (;;) {
         if (i >= text.length) throw new TypeError('Unterminated SQL quote');
         const char = text[i++];
-        if (char === '\\' && part.length === 2) i++;
+        if (char === '\\' && escapes) i++;
         if (char !== quote) continue;
         if (text[i] !== quote) break;
         i++;

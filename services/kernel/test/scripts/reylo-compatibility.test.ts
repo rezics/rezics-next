@@ -29,7 +29,7 @@ test('nested PostgreSQL predicates keep an owner guard and share only reused fra
 });
 
 test('only live PostgreSQL slots move when a compiled statement is embedded', () => {
-  const quoted = String.raw`'can''t $2', E'it\'s $1', "a""$3", demo$4, $tag$ $5 $tag$, $$ $6 $$
+  const quoted = String.raw`'can''t $2', E'it\'s $1', "a""$3", demo$4, 列9$2$3, NAME'\', $tag$ $5 $tag$, $$ $6 $$
     -- don't move $7
     /* $8 /* $9 */ $10 */`;
   const values: unknown[] = ['outer'];
