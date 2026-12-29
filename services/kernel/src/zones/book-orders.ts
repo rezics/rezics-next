@@ -7,7 +7,6 @@ import { taggedDataBytes } from '../database/statement-bytes.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { BOOK_ORDER_CAPACITY, readBookOrder, readBookOrderRatings, type BookOrderSource } from '../search/index.ts';
 import { zeroScopeWork } from '../search/contract/index.ts';
-import { searchOperationProblem } from '../search/http/operation-problems.ts';
 import { resolveBookPublicationScheme, type BookPublicationScheme } from '../semantic/book-lifecycle.ts';
 import { readBookLifecycle, readFirstBookListing } from '../semantic/book-lifecycle-reader.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -150,53 +149,45 @@ export async function readZoneBookOrder(deps: Dependencies, input: Input, conten
       return value;
     },
   };
-  try {
-    const membership = await open();
-    const population = await prepareZoneBookPopulation(
-      membership,
-      position,
-      key,
-      limit,
-      chapters || order === 'newSerials' ? HOSTED_PAGE_LIMIT : BOOK_ORDER_CAPACITY,
-      () => work.allowance().remaining.candidateKeys,
-    );
-    if (!population) return { status: 202 as const };
-    const candidates = population.rows.map(({ id, key }) => {
-      if (traversal === 'id') return { id };
-      if (key.length !== 2 || key[1] !== id) return zoneUnavailable();
-      return { id, name: key[0] };
-    });
-    // Source reads are structural preparation shared with every other Zone read.
-    const observe = <T>(read: () => Promise<T>) => {
-      work.select(key + ':facts', 'id', limit);
-      return ownerRead(work, candidates.length, read);
-    };
-    const ranked = await observe(() =>
-      readBookOrder(
-        { order, release: sources.releaseDigest, limit, candidates, exhausted: population.exhausted },
-        facts,
-      ),
-    );
-    // New Serials uses the canonical Work stream. A date alone cannot supply its reader destination.
-    if (
-      order === 'newSerials' &&
-      ranked.entries.some((entry) => !('startChapter' in entry) || entry.startChapter?.editionId !== null)
-    )
-      return zoneUnavailable();
-    return {
-      status: 200 as const,
-      entries: ranked.entries,
-      async revalidate() {
-        try {
-          if (!(await revalidateZoneUnion(await open(), structuredClone(population))))
-            throw new ProblemError('search_restart_required');
-          await observe(ranked.revalidate);
-        } catch (error) {
-          throw searchOperationProblem(error);
-        }
-      },
-    };
-  } catch (error) {
-    throw searchOperationProblem(error);
-  }
+  const membership = await open();
+  const population = await prepareZoneBookPopulation(
+    membership,
+    position,
+    key,
+    limit,
+    chapters || order === 'newSerials' ? HOSTED_PAGE_LIMIT : BOOK_ORDER_CAPACITY,
+    () => work.allowance().remaining.candidateKeys,
+  );
+  if (!population) return { status: 202 as const };
+  const candidates = population.rows.map(({ id, key }) => {
+    if (traversal === 'id') return { id };
+    if (key.length !== 2 || key[1] !== id) return zoneUnavailable();
+    return { id, name: key[0] };
+  });
+  // Source reads are structural preparation shared with every other Zone read.
+  const observe = <T>(read: () => Promise<T>) => {
+    work.select(key + ':facts', 'id', limit);
+    return ownerRead(work, candidates.length, read);
+  };
+  const ranked = await observe(() =>
+    readBookOrder(
+      { order, release: sources.releaseDigest, limit, candidates, exhausted: population.exhausted },
+      facts,
+    ),
+  );
+  // New Serials uses the canonical Work stream. A date alone cannot supply its reader destination.
+  if (
+    order === 'newSerials' &&
+    ranked.entries.some((entry) => !('startChapter' in entry) || entry.startChapter?.editionId !== null)
+  )
+    return zoneUnavailable();
+  return {
+    status: 200 as const,
+    entries: ranked.entries,
+    async revalidate() {
+      if (!(await revalidateZoneUnion(await open(), structuredClone(population))))
+        throw new ProblemError('search_restart_required');
+      await observe(ranked.revalidate);
+    },
+  };
 }
