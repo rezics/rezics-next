@@ -103,9 +103,10 @@ directory between admission and the existing supervisor.
 | Memory-full below 0.2% and I/O-full below 2% for 30 continuous seconds | Resume admission. |
 | Memory-full at 5% or I/O-full at 25% for 15 seconds | An ordinary run, including a multi-slot run, may stop only its own identity-verified process tree. |
 
-Admission requires a clear reading at placement and again at slot take. A busy
-pressure state lock and an unavailable reading each block admission and have
-separate diagnostics. Neither can trigger a pressure stop. After upload, a lock
+Placement and slot admission both require a boot ID and clear memory and I/O
+full PSI readings. An unavailable sample breaks both continuous intervals
+without clearing a pause or the cooldown. A busy state lock blocks admission
+with a separate diagnostic. Neither condition can stop a run. After upload, a lock
 collision can defer moving the workspace to an eligible alternative by one
 ordinary admission poll while no lease is held. Each poll checks all hosts again.
 
