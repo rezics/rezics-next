@@ -91,13 +91,15 @@ function ownerContext(path: string, all: boolean) {
   try {
     const references = directory ? [] : acceptanceReferences(root, [file]);
     if (references.length)
-      referencedBy = references.map(({ inventory, line, rows, stories, via }) => ({
+      referencedBy = references.map(({ inventory, line, rows, stories, outcomes, via }) => ({
         via,
         inventory,
         line,
         rows,
         stories: all ? stories : stories?.slice(0, 12),
+        outcomes: all ? outcomes : outcomes?.slice(0, 12),
         ...(!all && stories && stories.length > 12 && { more: 'Use --all for every cited story export.' }),
+        ...(!all && outcomes && outcomes.length > 12 && { more: 'Use --all for every mapped route outcome.' }),
       }));
   } catch {
     referencedBy = 'Unavailable outside a readable Git checkout.';
