@@ -1,4 +1,5 @@
 import { limit, orderBy, sql, where } from 'reylo';
+import { videoTerritoryMatches } from '@rezics/definitions/video';
 import type {
   VideoAction,
   VideoCapabilities,
@@ -71,7 +72,14 @@ function transferActions(actions: VideoAction[], deps: VideoDependencies) {
   return deps.storage ? actions : actions.filter((a) => a !== 'start' && a !== 'upload');
 }
 type Entry = Submission & Policy;
-function available(s: Entry, actor: AccountActor, grants: Grants, open: boolean, now: number): VideoAction[] {
+function available(
+  s: Entry,
+  actor: AccountActor,
+  grants: Grants,
+  open: boolean,
+  now: number,
+  country?: string | null,
+): VideoAction[] {
   const actions: VideoAction[] = [];
   const own = actor.accountId === s.owner_id;
   const independent = !own && actor.requestedBy !== s.owner_id;
@@ -92,10 +100,11 @@ function available(s: Entry, actor: AccountActor, grants: Grants, open: boolean,
   if (s.state === 'ready') {
     if (!s.suspended && !s.work_suspended) {
       const unexpired = rightsUnexpired(s, now);
-      if (unexpired && own && grants.has('video:master') && s.plan?.tracks.some((t) => t.kind === 'master'))
+      const playable = unexpired && videoTerritoryMatches(s.draft.rights.territories, country);
+      if (playable && own && grants.has('video:master') && s.plan?.tracks.some((t) => t.kind === 'master'))
         actions.push('master');
       if (grants.has('video:review')) {
-        if (unexpired) actions.push('preview');
+        if (playable) actions.push('preview');
         if (independent && (s.review === 'pending' || s.review === 'appealed')) actions.push('review');
       }
       if (independent && grants.has('video:publish') && s.review === 'approved' && unexpired) actions.push('publish');
@@ -148,6 +157,7 @@ function present(
         grants,
         relevant.some((p) => isOpen(p, now)),
         now,
+        deps.territoryHint,
       ),
       deps,
     ),

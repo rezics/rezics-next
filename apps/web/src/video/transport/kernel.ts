@@ -2,6 +2,7 @@ import {
   VIDEO_MAX_PART_BYTES,
   VIDEO_MAX_PARTS,
   VIDEO_MAX_TRACKS,
+  VIDEO_TERRITORY_HINT,
   videoPartMediaType,
   type VideoOperationRequest,
   type VideoOperationResponse,
@@ -76,11 +77,37 @@ export function checkAdmission(value: Slot, name: string, packageRevisionId?: st
     throw dependencyUnavailable();
 }
 
+// Selection, Studio readback of a ready package, and resource delivery.
+const offersMedia = new Set<keyof VideoOperationRequest>([
+  'resolve',
+  'summaries',
+  'begin',
+  'preview',
+  'master',
+  'playback-admission',
+  'list',
+  'read',
+  'review',
+  'appeal',
+  'publish',
+  'withdraw',
+  'moderate',
+]);
+
+// Use only the country attached by the host. Never forward a viewer-supplied
+// country header, even when requesting a list without any playable resources.
+export function videoCountry(request: Request) {
+  const country = (request as Request & { cf?: { country?: string } }).cf?.country;
+  return country && country !== 'XX' && /^[A-Z]{2}$/.test(country) ? country : undefined;
+}
+
 async function post(request: Request, origin: string, route: keyof VideoOperationRequest, body: unknown, key?: string) {
   request.signal.throwIfAborted();
   const credential = viewerCredential(request);
   const headers = new Headers({ 'content-type': 'application/json' });
   if (credential !== null) headers.set('authorization', credential);
+  const country = videoCountry(request);
+  if (country && offersMedia.has(route)) headers.set(VIDEO_TERRITORY_HINT, country);
   if (key !== undefined) headers.set('idempotency-key', key);
   const response = await directKernelFetch(fetch)(new URL('/v1/videos/' + route, origin), {
     method: 'POST',

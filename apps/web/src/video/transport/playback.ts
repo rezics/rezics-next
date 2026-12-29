@@ -1,6 +1,7 @@
+import { videoTerritoryMatches } from '@rezics/definitions/video';
 import { byteRange, matchesIfMatch, matchesIfNoneMatch, matchesIfRange } from '../../media/conditions.ts';
 import { notFound } from '../../media/kernel.ts';
-import { checkAdmission, validEtag, videoDecision, type Playback } from './kernel.ts';
+import { checkAdmission, validEtag, videoCountry, videoDecision, type Playback } from './kernel.ts';
 import { byteSpan, type ByteRange, type VideoStore } from './storage.ts';
 
 export type VideoCache = {
@@ -15,10 +16,7 @@ function allowedTerritory(request: Request, { territories }: Playback) {
     !territories.every((value) => typeof value === 'string' && /^[A-Z]{2}$/.test(value))
   )
     return false;
-  if (!territories.length) return true;
-  // Headers from the viewer never establish a country.
-  const country = (request as Request & { cf?: { country?: string } }).cf?.country;
-  return Boolean(country && country !== 'XX' && territories.includes(country));
+  return videoTerritoryMatches(territories, videoCountry(request));
 }
 
 async function bytes(

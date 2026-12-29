@@ -1,5 +1,6 @@
 import { expect, spyOn, test } from 'bun:test';
 import { createHash } from 'node:crypto';
+import { VIDEO_TERRITORY_HINT } from '@rezics/definitions/video';
 import { videoRequest } from '../src/video/transport/index.ts';
 import type { VideoCache } from '../src/video/transport/playback.ts';
 
@@ -160,15 +161,20 @@ test('only public video operations reach the Kernel proxy and mutations carry th
     calls.push(new Request(input, init));
     return Response.json({}, { headers: { 'set-cookie': 'upstream=private' } });
   });
-  const post = (route: string, key?: string) =>
-    videoRequest(
-      new Request('https://site.test/media/video/api/' + route, {
-        method: 'POST',
-        body: '{}',
-        headers: { 'content-type': 'application/json', ...(key ? { 'idempotency-key': key } : {}) },
-      }),
-      env,
-    );
+  const post = (route: string, key?: string, country?: string) => {
+    const request = new Request('https://site.test/media/video/api/' + route, {
+      method: 'POST',
+      body: '{}',
+      headers: {
+        'content-type': 'application/json',
+        'cf-ipcountry': 'US',
+        [VIDEO_TERRITORY_HINT]: 'US',
+        ...(key ? { 'idempotency-key': key } : {}),
+      },
+    });
+    if (country) Object.defineProperty(request, 'cf', { value: { country } });
+    return videoRequest(request, env);
+  };
   try {
     for (const route of ['confirm', 'upload-admission', 'playback-admission'])
       expect((await post(route, '"intent"')).status).toBe(404);
@@ -176,7 +182,11 @@ test('only public video operations reach the Kernel proxy and mutations carry th
     expect((await post('reserve', 'unquoted')).status).toBe(400);
     expect((await post('reserve', '"intent"')).headers.has('set-cookie')).toBe(false);
     expect((await post('resolve')).status).toBe(200);
-    expect(calls).toHaveLength(2);
+    expect((await post('resolve', undefined, 'JP')).status).toBe(200);
+    expect(calls).toHaveLength(3);
+    expect(calls[1]!.headers.has(VIDEO_TERRITORY_HINT)).toBe(false);
+    expect(calls[2]!.headers.get(VIDEO_TERRITORY_HINT)).toBe('JP');
+    expect(calls[2]!.headers.has('cf-ipcountry')).toBe(false);
     expect(calls[0]!.headers.get('idempotency-key')).toBe('"intent"');
     expect(calls[1]!.headers.has('authorization')).toBe(false);
   } finally {

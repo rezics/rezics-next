@@ -1,6 +1,7 @@
 import { limit, orderBy, where } from 'reylo';
 import {
   videoPartName,
+  videoTerritoryMatches,
   videoDestinations,
   type VideoRequest,
   type VideoResponse,
@@ -31,10 +32,11 @@ type Page = { featured: boolean; id: string; epoch: number };
 type Candidate = Pick<Submission, 'id' | 'route' | 'owner_id' | 'subject_id' | 'timeline_id' | 'draft' | 'plan'> & {
   epoch: number;
 };
-function targetScope(target: VideoRequest['resolve']) {
+function targetScope(target: VideoRequest['resolve'], country?: string | null) {
   const { reference: r, context, realmId, use, occurrence } = target;
   return JSON.stringify([
     'video.resolve',
+    country,
     target.spoilerLevel ?? 0,
     r.subjectId,
     r.sourceId,
@@ -134,7 +136,7 @@ async function resolvePage(
   // A closed hosted gate must leave independently admitted catalogue sources available.
   if (actor.kind !== 'account' || (mode === 'full' && !(await canVideo(deps, actor, 'video:view', deadline))))
     return { ...empty(false), watch };
-  const scope = targetScope(input);
+  const scope = targetScope(input, deps.territoryHint);
   const boundary = input.cursor ? destination<Page>(deps, actor, scope, input.cursor) : undefined;
   const { generation, records } = await read(deps.pool, deadline, async (db) => {
     const generation = await epoch(db, subject);
@@ -195,6 +197,7 @@ async function resolvePage(
         controls?.get(s.id)?.suspended !== false ||
         !fitsTarget(s, input) ||
         s.timeline_id !== p.timeline_id ||
+        !videoTerritoryMatches(s.draft.rights.territories, deps.territoryHint) ||
         !rightsCurrent(s, deps.clock().getTime())
       )
         continue;

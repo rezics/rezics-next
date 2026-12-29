@@ -1,5 +1,9 @@
 import { withHeaders } from '@elysia/openapi';
-import type { VideoOperationRequest, VideoOperationResponse } from '@rezics/definitions/video';
+import {
+  VIDEO_TERRITORY_HINT,
+  type VideoOperationRequest,
+  type VideoOperationResponse,
+} from '@rezics/definitions/video';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { Type as t, type TSchema } from 'typebox';
 import { AuthenticationError, GrantDeniedError, type AccessActor } from '../../access/contract/index.ts';
@@ -127,7 +131,9 @@ export function videoRoutes(app: ReturnType<typeof createApp>, deps: VideoDepend
         ...(write ? { idempotencyKey: idempotencyKeyOf(request.headers.get(IDEMPOTENCY_HEADER)) } : {}),
       };
       try {
-        return await admission.run('normal', job, () => runVideoOperation(deps, actor, verb, body, options));
+        const country = request.headers.get(VIDEO_TERRITORY_HINT);
+        const scoped = { ...deps, territoryHint: country && /^[A-Z]{2}$/.test(country) ? country : null };
+        return await admission.run('normal', job, () => runVideoOperation(scoped, actor, verb, body, options));
       } catch (error) {
         return failure(error);
       }

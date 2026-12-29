@@ -163,6 +163,10 @@ Stop on denied authority. Restart a stale cursor from the first page.
 | Inspection | Read up to 24 parts per step, three in flight. [Verification](verification/README.md) inspects bounded conditional ranges, records timing and checkpoints the inventory digest. One playlist step reads at most one track of up to 32,768 durations or builds the master. |
 | Retirement | Purge up to 16 objects at a time. A later sweep checks for late writes before releasing quota. Retire up to 256 part records and 128 decision records per step. |
 
+Queue and release readers close the original twelve keys after disclosure, retaining the original
+continuation even if the page changes. An unserved custody home returns a retryable failure. A closed
+hosted viewing grant still permits independently disclosed external choices.
+
 The work home owns publication, restrictions and cut duration. The uploader's home owns submission,
 inventory, private decisions and quota. A command writes one home. Where the two must interact,
 establish current co-location under the topology lock. Stop on uncertainty. A release change
@@ -183,5 +187,9 @@ Only the media host needs `video.upload_admission`, `video.confirm` and `video.p
 at `upload-admission`, `confirm` and `playback-admission`. The first two use upload authority.
 Confirmation requires its own quoted key and checks storage. Playback admission requires a signed-in
 `account:read` caller and rechecks the exact viewing, review or master authority for every resource.
-The host enforces any territory restrictions before delivery. Never expose private storage keys to
-a player or substitute these endpoints for a user action.
+The Website uses its request's host-provided country for restricted offers and passes it to Kernel
+as the internal `x-rezics-video-country` selection hint. It ignores any viewer-supplied value. Missing
+or unknown countries omit restricted offers, including poster summaries. A new country needs a new
+source traversal. The hint grants no access to storage. The Worker checks the actual country against
+the current territory list again before every object or cache read. Never expose private storage
+keys to a player or substitute these endpoints for a user action.

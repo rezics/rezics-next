@@ -1,6 +1,11 @@
 import { expect, test } from 'bun:test';
 import { createHash } from 'node:crypto';
-import type { VideoDraft, VideoOperationRequest, VideoPlan } from '@rezics/definitions/video';
+import {
+  VIDEO_TERRITORY_HINT,
+  type VideoDraft,
+  type VideoOperationRequest,
+  type VideoPlan,
+} from '@rezics/definitions/video';
 import { LOCAL_MEDIA_MAX_OBJECT_BYTES, LOCAL_MEDIA_ROOT } from '../../src/content/local-media.ts';
 import { canReadVideoScope, canReadVideoTarget, readVideoTarget } from '../../src/content/video/authority.ts';
 import { createVideoStorage, videoKey, videoPrefix } from '../../src/content/video/storage/index.ts';
@@ -360,13 +365,10 @@ test('package restoration keeps expired history and requires fresh preview and m
     client = await studio(native);
     const { owner, video, upload, queue, finish, review } = client;
     const { system } = native;
-    await grantAccountActions(
-      system.kernel,
-      nativeOperator(system),
-      { id: context, route: 0 },
-      owner.accountId,
-      ['gate:video_master', 'video:master'],
-    );
+    await grantAccountActions(system.kernel, nativeOperator(system), { id: context, route: 0 }, owner.accountId, [
+      'gate:video_master',
+      'video:master',
+    ]);
     const { id: subjectId } = await trailer(native);
     const draft = draftFor(subjectId);
     const { id } = await upload('create', { ...draft, rights: { ...draft.rights, retainMaster: true } });
@@ -455,6 +457,8 @@ test('an external cut keeps its duration across replacement without moving a sou
 
     // Both reviews finish before the first publication binds a duration.
     const longer = await upload('create', adopted);
+    const regional = await upload('create', { ...adopted, rights: { ...adopted.rights, territories: ['JP'] } });
+    await queue(regional.id, 4);
     await queue(original.id, 4);
     await queue(longer.id, 5);
     await finish();
@@ -463,6 +467,36 @@ test('an external cut keeps its duration across replacement without moving a sou
     const scope = { subjectId, context, audience: 'public', featured: true } as const;
     const release = await video('publish', { ...scope, id: first.id, revision: first.revision, digest: first.digest });
     const [live] = release.publications;
+    // A region-specific alternate must not occupy an action or a poster slot
+    // when the media host cannot establish an eligible country.
+    const regionalReview = await review(regional.id);
+    const regionalRelease = await video('publish', {
+      ...scope,
+      featured: false,
+      id: regional.id,
+      revision: regionalReview.revision,
+      digest: regionalReview.digest,
+    });
+    const [limited] = regionalRelease.publications;
+    const regionalTarget = pinned(limited.id);
+    expect(await video('resolve', regionalTarget)).toEqual(empty);
+    expect(await video('summaries', { targets: [regionalTarget] })).toEqual({
+      items: [{ summary: null, nextCursor: null }],
+    });
+    await video('begin', { ...regionalTarget, publicationId: limited.id, revision: limited.revision }, 404);
+    const offered = await native.system.kernel.handle(
+      new Request('https://content.test/v1/videos/resolve', {
+        method: 'POST',
+        body: JSON.stringify(regionalTarget),
+        headers: {
+          'content-type': 'application/json',
+          authorization: 'Bearer ' + native.author.bearer,
+          [VIDEO_TERRITORY_HINT]: 'JP',
+        },
+      }),
+    );
+    expect(offered.status).toBe(200);
+    expect(await offered.json()).toMatchObject({ sources: [{ publicationId: limited.id }] });
     const replace = { id: live.id, revision: live.revision };
     await video(
       'publish',

@@ -1,5 +1,6 @@
 import {
   videoPartMediaType,
+  videoTerritoryMatches,
   videoPartName,
   type VideoOperationRequest,
   type VideoOperationResponse,
@@ -102,6 +103,7 @@ async function admitted<T>(
       !s.owner_id ||
       !s.digest ||
       s.subject_id !== point.subjectId ||
+      !videoTerritoryMatches(s.draft.rights.territories, deps.territoryHint) ||
       !(await isActiveKnowledgeAccount(db, s.route, s.owner_id))
     )
       missing();

@@ -4,6 +4,17 @@ import { canonicalLanguageKey } from './language.ts';
 export { videoDestinations, videoProvider, videoProviderKey, type VideoProvider } from './video-provider.ts';
 export { VideoCaptionError, videoCaptionEnd, VIDEO_MAX_CAPTION_BYTES } from './video-captions.ts';
 
+// A host can narrow its offers with this hint. It never establishes authority
+// to stream bytes, which the media host rechecks from its own request context.
+export const VIDEO_TERRITORY_HINT = 'x-rezics-video-country';
+
+export function videoTerritoryMatches(territories: readonly string[], country: unknown) {
+  return (
+    territories.length === 0 ||
+    (typeof country === 'string' && country !== 'XX' && /^[A-Z]{2}$/.test(country) && territories.includes(country))
+  );
+}
+
 /** Accept ISO 639-2 container tags without dropping script or region distinctions in a clearance. */
 export function videoLanguageKey(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 35 || !/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(value))

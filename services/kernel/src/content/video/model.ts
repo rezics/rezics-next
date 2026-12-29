@@ -18,6 +18,8 @@ import { routeOf } from '../../route/route.ts';
 
 export type VideoDependencies = VideoAuthorityDependencies & {
   tokens: KeyRing;
+  /** A request-local filter for offers. Object requests still need the host's own territory check. */
+  territoryHint?: string | null;
   storage: Pick<VideoStorage, 'head'> | undefined;
 };
 export type RequestContext = { deadline: number; idempotencyKey?: string };
