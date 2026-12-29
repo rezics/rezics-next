@@ -1,6 +1,7 @@
 import { validateExtensionManifest, type CatalogueSelection, type ExtensionReview } from '@rezics/launcher-contract';
 import type { Launcher, searchMarketplace } from '@rezics/launcher-core';
 import shelves from '../../../../examples/launcher/extensions/shelves/manifest.json';
+import sunday from '../../../../examples/launcher/extensions/sunday/manifest.json';
 import starlight from '../../../../examples/launcher/extensions/starlight/manifest.json';
 import folders from '../../../../examples/launcher/extensions/starlight-folders/manifest.json';
 import loader from '../../../../examples/launcher/extensions/starlight-loader/manifest.json';
@@ -24,6 +25,7 @@ export const marketplaceExamples = [
   fabric,
   orchard,
   orchardLoader,
+  sunday,
 ].map((manifest) => validateExtensionManifest(manifest));
 
 export type MarketplacePage = Awaited<ReturnType<typeof searchMarketplace>>;

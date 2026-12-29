@@ -70,16 +70,18 @@ class Recording {
     if (issue && (!this.issue || (issue.kind === 'memory' && this.issue.kind === 'java'))) this.issue = issue;
   }
 
-  async captureCrash(observe: CrashObservation, accessToken?: string) {
+  async captureCrash(observe: CrashObservation, accessToken: string | undefined, serverPlay: boolean) {
     if (this.userStopped || !observe) return;
     const report = await observe(accessToken);
     if (!report) return;
-    this.crashReport = report;
+    if (!serverPlay) this.crashReport = report;
     for (const line of report.text.split('\n')) this.observeIssue(line);
     this.failIssue(this.issue ?? launchIssues.crash);
   }
 
-  attach(child: ChildProcess, accessToken: string | undefined, done: () => void) {
+  attach(child: ChildProcess, accessToken: string | undefined, serverPlay: boolean, done: () => void) {
+    // The game can print a resolved address different from the one the player entered. Keep only the diagnosis.
+    if (serverPlay) this.tail = 'Multiplayer Quick Play. Server output and crash text are private to Minecraft.';
     const streams = [child.stdout, child.stderr].filter((stream) => stream !== null);
     for (const stream of streams) {
       const redact = credentialRedactor(accessToken);
@@ -95,7 +97,7 @@ class Recording {
           if (!discardLine && pending.length + segment.length <= outputLimit) {
             const line = redact(pending + segment);
             if (this.minecraft) this.observeIssue(line);
-            complete.push(line + '\n');
+            if (!serverPlay) complete.push(line + '\n');
           } else {
             this.truncated = true;
           }
@@ -436,12 +438,12 @@ class GameLogs {
       async prepareMinecraftCrashReports(game: string) {
         observeCrashes = await observeMinecraftCrashes(game);
       },
-      watch(child: ChildProcess, secret?: string) {
+      watch(child: ChildProcess, secret?: string, serverPlay = false) {
         return (completion ??= new Promise<void>((resolve) => {
-          recording.attach(child, secret, () => {
+          recording.attach(child, secret, serverPlay, () => {
             // Storage failure leaves the current report readable in this Launcher session.
             void recording
-              .captureCrash(observeCrashes, secret)
+              .captureCrash(observeCrashes, secret, serverPlay)
               .catch(() => undefined)
               .then(persist)
               .then(resolve, resolve);

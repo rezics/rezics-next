@@ -16,7 +16,7 @@ Only share the reviewed .rezext. Keep profiles and private fixtures local.
 
 Ask an agent to read docs/launcher/agent-sdk.md and the generated README.md.
 Use extension-debug for differences between expected and actual results.
-Try a game, loader or resource template next. Describe the behavior the
+Try the servers, game, loader or resource template next. Describe the behavior the
 player needs and supply a small anonymized input and expected output.
 
 docs/launcher/extension-dependencies.md explains required and optional packages.

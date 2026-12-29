@@ -260,6 +260,43 @@ export const gameFootprintsPlugin = {
   observesGameSessions: true,
 } as const;
 
+export const gameServersPlugin = {
+  id: 'game-servers',
+  hostCommands: {
+    'read-game-servers': { input: 'none', description: 'Read saved servers, recent launches and the local revision.' },
+    'game-server-sources': { input: 'none', description: 'Read enabled server lists from installed extensions.' },
+    'search-game-servers': {
+      input: 'json',
+      description: 'Search one public REZICS page by text, gameId, region or version.',
+    },
+    'change-game-servers': {
+      input: 'json',
+      description: 'Save, edit or remove a server or clear recent launches at the reviewed revision.',
+    },
+    'join-game-server': {
+      input: 'json',
+      runningHost: true,
+      description: 'Start a prepared Minecraft Java instance at the selected server once.',
+    },
+  } as const satisfies Record<string, HostCommandDeclaration>,
+  desktopCommands: [
+    'readGameServers',
+    'gameServerSources',
+    'searchGameServers',
+    'changeGameServers',
+    'joinGameServer',
+    'openServerSubject',
+    'copyServerAddress',
+    'checkMinecraftServer',
+  ],
+  instanceKind: 'all',
+  createsInstance: false,
+  contributesLocalImport: false,
+  gamePanels: {},
+  libraryPanels: [],
+  observesGameSessions: false,
+} as const;
+
 import { localGamePlugin } from './local-game.ts';
 export const bundledPluginManifests = {
   [localGamePlugin.id]: localGamePlugin,
@@ -267,6 +304,7 @@ export const bundledPluginManifests = {
   [launchDiagnosticsPlugin.id]: launchDiagnosticsPlugin,
   [visualNovelPlugin.id]: visualNovelPlugin,
   [gameFootprintsPlugin.id]: gameFootprintsPlugin,
+  [gameServersPlugin.id]: gameServersPlugin,
 };
 
 type BundledPluginManifests = typeof bundledPluginManifests;

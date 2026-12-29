@@ -40,6 +40,7 @@ When the same replacement is available again in that slot, the panel uses it aut
 | Change one panel                    | `surfaces` with a target, slot, mode and ordered blocks | The player chooses replacements. Built-in controls retain their own validation and confirmations.                                               |
 | Add an operation                    | `commands` plus a `command` block                       | The host checks the active command in the current context on every invocation. Only plain text comes back.                                      |
 | Change how all installations appear | `libraries`                                             | The renderer applies the chosen layout to the local library and search results.                                                                 |
+| Share a public server list          | [`servers`](extension-sdk.md#contribute-a-server-list)   | The host lists reviewed addresses in Servers. The player controls any connection to a server.                                                  |
 | Add information                     | `views` or a `text` block                               | The renderer displays plain text. Overlay entries have their own count and size limits.                                                         |
 
 Use the [SDK and examples](extension-sdk.md#compose-a-panel) to author a package and

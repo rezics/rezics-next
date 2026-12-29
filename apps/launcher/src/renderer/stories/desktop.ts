@@ -1,4 +1,5 @@
 import type { MinecraftAccounts, VisualNovelCatalogEntry } from '@rezics/launcher-contract';
+import { serverFixture } from './servers';
 import { steamShortcuts } from './steam';
 import { modProfiles } from './thunderstore';
 import { firstGame } from './first-game';
@@ -163,6 +164,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     cancelVisualNovelCatalogSearch: async () => {},
     ...journalsFor(() => library, false),
     ...presetFixture(),
+    ...serverFixture((id) => api.launch!(id), profile === 'returning'),
     ...steamShortcuts(instance, profile === 'steam-changed'),
     ...imports?.api,
     onInstalledChanged: installed.subscribe,

@@ -99,6 +99,52 @@ test('local reviews bind the bytes and installation, including racing updates an
   ]);
 });
 
+test('server sources follow activation and retain reviewed destinations until an update is approved', async () => {
+  const { root, workbench, open } = await fixture();
+  const list = await manifest('sunday');
+  list.dependencies = [{ id: 'example.starlight', version: '^1.0.0' }];
+  const source = local(join(root, 'servers.rezext'));
+  await writeFile(source.file, JSON.stringify(list));
+  await install(workbench, source);
+  expect(await workbench.serverSources()).toEqual([]);
+  await install(workbench, sample('starlight'));
+  const sources = await open().workbench.serverSources();
+  expect(sources).toMatchObject([
+    {
+      id: list.id,
+      title: list.name,
+      servers: [
+        {
+          name: 'Lantern Valley',
+          address: 'lantern.example:25565',
+          game: 'Minecraft Java',
+          region: 'Europe',
+          version: '1.21.1',
+        },
+        { name: 'Cedar Island', address: 'cedar.example:25566' },
+      ],
+    },
+  ]);
+  list.version = '1.1.0';
+  list.contributes.servers![0].address = 'NEW.example:25565';
+  await writeFile(source.file, JSON.stringify(list));
+  const review = await workbench.preview(source);
+  expect(review.permissions).toMatchObject({
+    added: [{ kind: 'servers', address: 'new.example:25565' }],
+    retained: [{ kind: 'servers', address: 'cedar.example:25566' }],
+    removed: [{ kind: 'servers', address: 'lantern.example:25565' }],
+  });
+  expect(await workbench.serverSources()).toEqual(sources);
+  await workbench.install(source, review.revision);
+  expect((await workbench.serverSources())[0].servers[0].address).toBe('new.example:25565');
+  await workbench.edit({ action: 'safe-mode', enabled: true });
+  expect(await workbench.serverSources()).toEqual([]);
+  const { extensions } = await workbench.edit({ action: 'safe-mode', enabled: false });
+  const { revision } = extensions.find(({ manifest }) => manifest.id === list.id)!;
+  await workbench.edit({ action: 'disable', id: list.id, revision });
+  expect(await workbench.serverSources()).toEqual([]);
+});
+
 test('game contributions resolve across extensions and disappear with the game provider', async () => {
   const { profile, workbench, instanceId, root } = await fixture(['shelves', 'minecraft-info']);
   // Put the dependent provider first in both installation and registry sort order.

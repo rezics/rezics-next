@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "id": "example.sunday",
+  "name": "Sunday servers",
+  "version": "1.0.0",
+  "description": "Try two Minecraft Java listings in Servers. These example addresses do not host games.",
+  "contributes": {
+    "servers": [
+      {
+        "id": "lantern",
+        "title": "Lantern Valley",
+        "address": "lantern.example:25565",
+        "gameTitle": "Minecraft Java",
+        "region": "Europe",
+        "version": "1.21.1"
+      },
+      {
+        "id": "cedar",
+        "title": "Cedar Island",
+        "address": "cedar.example:25566",
+        "gameTitle": "Minecraft Java",
+        "region": "East Asia",
+        "version": "1.21.4"
+      }
+    ]
+  }
+}

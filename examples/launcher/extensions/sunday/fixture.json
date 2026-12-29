@@ -1,0 +1,7 @@
+{
+  "manifest": "manifest.json",
+  "checks": [
+    { "kind": "servers", "id": "lantern", "expect": "lantern.example:25565" },
+    { "kind": "servers", "id": "cedar", "expect": "cedar.example:25566" }
+  ]
+}

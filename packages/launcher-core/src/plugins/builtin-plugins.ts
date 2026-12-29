@@ -1,4 +1,5 @@
 import type { BundledPluginEntries, BundledPluginId, GameSessionObserver } from '@rezics/launcher-contract';
+import { createGameServers, type ServerPorts } from './game-servers.ts';
 import { createGameFootprints } from './game-footprints.ts';
 import { createLocalGamePlugin, type LocalGamePluginOptions } from './local-game-plugin.ts';
 import { createLaunchDiagnostics } from './launch-diagnostics.ts';
@@ -14,6 +15,7 @@ type BuiltinBackendEntries = {
 
 export function createBuiltinPlugins(
   options: MinecraftPluginOptions & {
+    servers: ServerPorts;
     instanceDirectory: (id: string) => string;
     visualNovels: VisualNovelPluginOptions;
     localGames: LocalGamePluginOptions;
@@ -25,6 +27,7 @@ export function createBuiltinPlugins(
     'launch-diagnostics': createLaunchDiagnostics(options.instanceDirectory),
     'visual-novel': createVisualNovelPlugin(options.visualNovels),
     'game-footprints': createGameFootprints(options.dataDir),
+    'game-servers': createGameServers(options.dataDir, options.servers),
   } satisfies BuiltinBackendEntries;
 }
 

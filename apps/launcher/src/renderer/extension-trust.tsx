@@ -69,6 +69,16 @@ function effect(permission: ExtensionPermission) {
   switch (permission.kind) {
     case 'libraries':
       return 'Add a Library layout.';
+    case 'servers':
+      return (
+        <>
+          List{' '}
+          <code className="select-all" dir="ltr">
+            {permission.address}
+          </code>
+          .
+        </>
+      );
     case 'games':
       return (
         <>

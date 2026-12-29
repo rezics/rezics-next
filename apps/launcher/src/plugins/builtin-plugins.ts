@@ -13,6 +13,7 @@ import type { DesktopApi, Picker } from '../shared/desktop';
 import type { LibraryState } from '../renderer/library/model/library-state';
 import type { ImportCollection } from '../renderer/library/collections/import-collection';
 import type { PluginDesktopApi } from '../shared/desktop-commands';
+import { gameServersFrontend } from './game-servers';
 import { gameFootprintsFrontend } from './game-footprints';
 import { launchDiagnosticsFrontend } from './launch-diagnostics';
 import { minecraftFrontend } from './minecraft';
@@ -172,7 +173,10 @@ export const bundledFrontendPlugins = {
   'launch-diagnostics': launchDiagnosticsFrontend,
   'visual-novel': visualNovelFrontend,
   'game-footprints': gameFootprintsFrontend,
+  'game-servers': gameServersFrontend,
 } satisfies BundledFrontendEntries;
+
+export const ServerBrowser = bundledFrontendPlugins['game-servers'].Browser;
 
 export const collectionSummaries = new Map<string, CollectionSummary>();
 for (const entry of Object.values(bundledFrontendPlugins)) {

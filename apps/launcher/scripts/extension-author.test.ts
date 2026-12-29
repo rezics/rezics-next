@@ -97,13 +97,17 @@ test('a fresh author debugs a command and shares only the tested package with a 
   });
 }, 60000);
 
-test('game, library and loader templates exercise real activation, scripts and isolated fixture files', async () => {
+test('game, library, server and loader templates exercise real activation, scripts and isolated fixture files', async () => {
   await workspace(async (root) => {
-    for (const template of ['game', 'library', 'loader']) {
+    for (const template of ['game', 'library', 'servers', 'loader']) {
       const project = await initExtension(root, { directory: template, id: 'nova.' + template, template });
       const fixture = JSON.parse(await readFile(project.fixture, 'utf8'));
       const run = () => testExtension(root, project.directory, fixture, true);
       expect((await run()).passed).toBe(true);
+      if (template === 'servers') {
+        fixture.checks[0].expect = 'different.example:25565';
+        expect((await run()).passed).toBe(false);
+      }
       if (template === 'game') {
         fixture.game.executable = 'Other.exe';
         expect((await run()).passed).toBe(false);

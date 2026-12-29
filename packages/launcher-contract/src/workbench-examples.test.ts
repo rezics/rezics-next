@@ -44,6 +44,7 @@ test('the exported schema and host share extension IDs, built-in targets and con
     'minecraft-info',
     'fabric-check',
     'shelves',
+    'sunday',
     ...workspaces,
   ]) {
     const manifest = example(name);
@@ -56,6 +57,7 @@ test('the exported schema and host share extension IDs, built-in targets and con
       expect(items.length).toBeLessThanOrEqual(list.maxItems);
       const type = list.items.$ref.replace('#/$defs/', '') as
         | 'game'
+        | 'server'
         | 'loader'
         | 'view'
         | 'command'
@@ -73,6 +75,11 @@ test('the exported schema and host share extension IDs, built-in targets and con
 });
 
 test('the host rejects unsafe SDK edits and conflicts that need cross-field checks', () => {
+  const list = example('sunday');
+  const server = list.contributes.servers![0];
+  for (const edit of [{ address: 'https://lantern.example' }, { script: 'connect()' }, { token: 'invite' }]) {
+    expect(() => validateExtensionManifest({ ...list, contributes: { servers: [{ ...server, ...edit }] } })).toThrow();
+  }
   const manifest = example('starlight-loader');
   const loader = manifest.contributes.loaders![0];
   for (const change of [
