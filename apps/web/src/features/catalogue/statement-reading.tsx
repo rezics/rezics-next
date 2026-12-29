@@ -87,7 +87,11 @@ export function PartValue({
   const port = useStatementReading(reading);
   const definition = read.release.properties[part.property.id];
   if (!definition) return <span>{m.candidate_value_unavailable({}, { locale: locale as never })}</span>;
-  if (part.property.id === LANGUAGE_PROPERTY && part.value.type === 'value' && typeof part.value.content === 'string') {
+  if (
+    (part.property.id === LANGUAGE_PROPERTY || part.property.id === 'schema:subtitleLanguage') &&
+    part.value.type === 'value' &&
+    typeof part.value.content === 'string'
+  ) {
     const code = part.value.content;
     const name = languageName(code, locale);
     if (name && name !== code)

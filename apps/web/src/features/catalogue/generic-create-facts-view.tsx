@@ -1,5 +1,6 @@
 import { ResourceDetails } from '../../resource-details';
 import { assetCodeLabel, assetCodeOptions, assetFormatLabel } from './asset-codes';
+import { workRoles } from './work-roles';
 import { AssetIntake } from './asset-intake-view';
 import { assetMeasurementUnit } from './asset-measurement';
 import { assetPriority } from './asset-specifications';
@@ -16,12 +17,19 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { quantityPresentation, quantityUnitLabel } from '../../subject/quantity-presentation';
 import { m } from '../../paraglide/messages.js';
+import { DefinitionGuideLink } from './definition-guide-view';
 import { DraftTargetLabel } from './draft-target-reading';
 import { targetChoices } from './credit-fields';
 import { useCatalogueTargetSearch } from './relation-editor-search';
 import { pageText } from '../pages/reading-values';
 import { presentStatementViolations } from './statement-validation-presentation';
-import { PartValue, StatementFields, type StatementFieldsRead } from './statement-editor-view';
+import {
+  PartValue,
+  StatementFields,
+  StatementViolationLinks,
+  statementHolderKey,
+  type StatementFieldsRead,
+} from './statement-editor-view';
 import {
   applyReuse,
   captureReuse,
@@ -229,6 +237,8 @@ function statementValue(part: SnakInput, read: StatementFieldsRead, locale: stri
   const definition = read.release.properties[part.property.id];
   if (definition?.datatype === 'string' && part.value.type === 'value' && typeof part.value.content === 'string') {
     const code = part.value.content;
+    const role = workRoles(part.property.id, locale)?.find((option) => option.value === code);
+    if (role) return role.label;
     if (part.property.id === 'schema:encodingFormat') return assetFormatLabel(code);
     if ('pattern' in definition.value && assetCodeOptions(part.property.id, definition.value.pattern).includes(code))
       return assetCodeLabel(code, locale);
@@ -573,34 +583,73 @@ export function GenericCreateFactsWorkspace({
   const usable = descriptor ? new Set(descriptor.definition.properties) : new Set<string>();
   const assetFields = usable.has('rezics:assetKind') || usable.has('rezics:packageKind');
   const kind = facts.find((fact) => fact.property === 'rezics:assetKind')?.statement.value;
-  const properties =
-    descriptor && (assetFields || usable.has('rezics:elementKind'))
+  const video = type === 'rezics:VideoWork';
+  const watch =
+    video && usable.has('rezics:watchUrl') && descriptor?.propertyDefinitions['rezics:watchUrl']?.datatype === 'url';
+  const focusWatch = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const id = focusWatch.current;
+    focusWatch.current = null;
+    if (id) document.getElementById(id)?.querySelector<HTMLInputElement>('input[type="url"]:enabled')?.focus();
+  }, [facts]);
+  function addFact(property: string) {
+    if (
+      !descriptor ||
+      disabled ||
+      descriptorIssue ||
+      !canEdit() ||
+      !canAddGenericFact(facts, descriptor.propertyDefinitions[property])
+    )
+      return;
+    const fact = genericCreateFact(descriptor, property);
+    if (!fact) return;
+    if (property === 'rezics:watchUrl') focusWatch.current = 'generic-fact-' + fact.holder;
+    onChange((current) => [...current, fact]);
+    onInvalidate();
+  }
+  const priority = video
+    ? [
+        'schema:author',
+        'schema:director',
+        'schema:productionCompany',
+        'schema:datePublished',
+        'schema:duration',
+        'schema:inLanguage',
+        'rezics:scene',
+        'rezics:usesMusic',
+      ]
+    : assetFields || usable.has('rezics:elementKind')
       ? [
-          ...new Set([
-            'rezics:assetKind',
-            'rezics:packageKind',
-            'rezics:elementKind',
-            'rezics:versionOfAsset',
-            'rezics:releaseOfPackage',
-            'rezics:versionLabel',
-            'rezics:elementOf',
-            'rezics:elementCharacter',
-            'rezics:partOfElement',
-            'schema:author',
-            'schema:keywords',
-            'rezics:licenseName',
-            'schema:license',
-            'schema:encodingFormat',
-            'schema:contentUrl',
-            'rezics:hasFile',
-            'schema:acquireLicensePage',
-            ...assetPriority(kind?.type === 'value' ? kind.content : undefined),
-            'rezics:galleryVideo',
-            'rezics:galleryArtwork',
-            ...descriptor.definition.facets,
-            ...usable,
-          ]),
-        ].filter((id) => usable.has(id) && genericCreatePropertySupported(descriptor.propertyDefinitions[id]))
+          'rezics:assetKind',
+          'rezics:packageKind',
+          'rezics:elementKind',
+          'rezics:versionOfAsset',
+          'rezics:releaseOfPackage',
+          'rezics:versionLabel',
+          'rezics:elementOf',
+          'rezics:elementCharacter',
+          'rezics:partOfElement',
+          'schema:author',
+          'schema:keywords',
+          'rezics:licenseName',
+          'schema:license',
+          'schema:encodingFormat',
+          'schema:contentUrl',
+          'rezics:hasFile',
+          'schema:acquireLicensePage',
+          ...assetPriority(kind?.type === 'value' ? kind.content : undefined),
+          'rezics:galleryVideo',
+          'rezics:galleryArtwork',
+        ]
+      : undefined;
+  const properties =
+    descriptor && priority
+      ? [...new Set([...priority, ...descriptor.definition.facets, ...usable])].filter(
+          (id) =>
+            !(watch && id === 'rezics:watchUrl') &&
+            usable.has(id) &&
+            genericCreatePropertySupported(descriptor.propertyDefinitions[id]),
+        )
       : [...usable];
   const selectedProperty = properties.includes(choice) ? descriptor?.propertyDefinitions[choice] : undefined;
 
@@ -614,7 +663,9 @@ export function GenericCreateFactsWorkspace({
           <ContentItemHeading id="generic-create-facts-title" level={2} className="text-lg font-semibold">
             {m.people_profile_initial({}, options)}
           </ContentItemHeading>
-          <p className="text-sm text-muted-foreground">{m.people_profile_initial_help({}, options)}</p>
+          <p className="text-sm text-muted-foreground">
+            {video ? m.rw_catalogue_video_help({}, options) : m.people_profile_initial_help({}, options)}
+          </p>
         </div>
       )}
       {descriptorIssue && (
@@ -660,7 +711,23 @@ export function GenericCreateFactsWorkspace({
             assetFields && <p className="text-sm text-muted-foreground">{m.rw_catalogue_asset_help({}, options)}</p>
           )}
           <div className="flex min-w-0 flex-wrap items-end gap-3">
-            <Field className="min-w-0 flex-1 basis-full sm:basis-64">
+            {watch && (
+              <Button
+                type="button"
+                variant="outline"
+                className={wrap}
+                disabled={
+                  disabled ||
+                  !!descriptorIssue ||
+                  !canEdit() ||
+                  !canAddGenericFact(facts, descriptor.propertyDefinitions['rezics:watchUrl'])
+                }
+                onClick={() => addFact('rezics:watchUrl')}
+              >
+                {m.rw_catalogue_watch_add({}, options)}
+              </Button>
+            )}
+            <Field className={video ? 'min-w-0 flex-1 basis-48' : 'min-w-0 flex-1 basis-full sm:basis-64'}>
               <FieldLabel htmlFor="generic-create-property">{m.correction_add({}, options)}</FieldLabel>
               <Select
                 value={choice === '' ? null : choice}
@@ -693,16 +760,14 @@ export function GenericCreateFactsWorkspace({
               type="button"
               variant="outline"
               className={wrap}
+              hidden={video && !choice}
               disabled={
                 disabled || !!descriptorIssue || !canEdit() || !choice || !canAddGenericFact(facts, selectedProperty)
               }
               onClick={() => {
-                if (!canEdit() || !descriptor || !selectedProperty) return;
-                const fact = genericCreateFact(descriptor, choice);
-                if (!fact) return;
-                onChange((current) => [...current, fact]);
+                if (!selectedProperty) return;
+                addFact(choice);
                 setChoice('');
-                onInvalidate();
               }}
             >
               {m.people_profile_add_fact(
@@ -711,6 +776,12 @@ export function GenericCreateFactsWorkspace({
               )}
             </Button>
           </div>
+          {watch && facts.some((fact) => fact.property === 'rezics:watchUrl') && (
+            <div className="space-y-1 text-sm">
+              <p className="text-muted-foreground">{m.rw_catalogue_watch_help({}, options)}</p>
+              <DefinitionGuideLink locale={locale} field address={{ type, property: 'rezics:watchUrl' }} />
+            </div>
+          )}
           {facts.map((fact) => {
             const admitted = usable.has(fact.property) && !!descriptor.propertyDefinitions[fact.property];
             const definition = admitted ? descriptor.propertyDefinitions[fact.property] : fact.definition;
@@ -721,7 +792,14 @@ export function GenericCreateFactsWorkspace({
               supported && localErrors.length
                 ? {
                     id: targetId,
-                    errors: presentStatementViolations(localErrors, fact.statement, read.release, locale, targetId),
+                    errors: presentStatementViolations(
+                      localErrors,
+                      fact.statement,
+                      read.release,
+                      locale,
+                      targetId,
+                      statementHolderKey,
+                    ),
                   }
                 : undefined;
             const displayRead: StatementFieldsRead = {
@@ -825,6 +903,9 @@ export function GenericCreateFactsWorkspace({
                       }
                     />
                   </fieldset>
+                )}
+                {feedback && fact.property === 'rezics:watchUrl' && (
+                  <StatementViolationLinks feedback={feedback} locale={locale} active={canEdit} />
                 )}
                 {prefix && localErrors.length > 0 && (
                   <ResourceDetails label={m.catalogue_creation_technical_details({}, options)} locale={locale}>

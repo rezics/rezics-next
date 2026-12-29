@@ -63,13 +63,20 @@ export function unitData(
 }
 /** Source contains no labels; precision absence preserves the existing decimal parser. */
 export function libraryProfile(id = 'fixture.reading', unit = 'page'): ProfileData {
+  const units = [unitData(unit)];
+  if (id === 'book.reading' || id === 'book.edition') {
+    units.push(
+      { ...unitData('second'), dimension: 'elapsed_seconds', precision: 0 },
+      { ...unitData('percent'), precision: 2, totalPolicy: 'forbidden' },
+    );
+  }
   return {
     id,
     entryStateSet: {
       id: 'legacy-five',
       states: stateIds.map((id, i) => ({ id, role: ['planned', 'active', 'completed', 'paused', 'dropped'][i] })),
     },
-    progress: { allowed: [{ mode: 'scalar_amount', units: [unitData(unit)] }] },
+    progress: { allowed: [{ mode: 'scalar_amount', units }] },
     copies: {
       kinds: [
         { id: 'physical', statuses: [{ id: 'owned' }, { id: 'disposed' }] },
@@ -132,11 +139,30 @@ export function libraryLabels(profile: ProfileData, locale: (typeof LIBRARY_LOCA
       : {}),
   };
 }
+// The native release fixture and the compiler cases share these expectations. Read the
+// authored state labels independently of the generated bundle, including each watching profile.
+let presentation: Record<string, string> | undefined;
+function authoredStates(id: string) {
+  const group = launchProfiles.find((entry) => entry[3] === id)?.[0];
+  if (!group) return;
+  const sources = (presentation ??= bundledSources().presentation);
+  return new Map(
+    LIBRARY_LOCALES.map((locale) => {
+      const data = Bun.YAML.parse(sources[group + '/' + locale]!) as ProfileData;
+      return [locale, data.libraryProfiles[id].states] as const;
+    }),
+  );
+}
+
 export function compiledProfile(profile: ProfileData): ProfileData {
   const result = structuredClone(profile);
   const labels = (select: (p: ProfileData) => string) =>
     Object.fromEntries(LIBRARY_LOCALES.map((l) => [l, select(libraryLabels(profile, l))]));
-  for (const s of result.entryStateSet?.states ?? []) s.labels = labels((p) => p.states[s.id]);
+  const states = authoredStates(profile.id);
+  for (const s of result.entryStateSet?.states ?? [])
+    s.labels = states
+      ? Object.fromEntries(LIBRARY_LOCALES.map((l) => [l, states.get(l)[s.id]]))
+      : labels((p) => p.states[s.id]);
   for (const m of result.progress?.allowed ?? [])
     for (const u of m.units) {
       u.labels = labels((p) => {
@@ -252,6 +278,7 @@ export const launchProfiles = [
   ['anime', 'TVSeason', 'schema:TVSeason', 'anime.season', 'episode'],
   ['anime', 'Episode', 'schema:Episode', 'anime.episode', 'minute'],
   ['anime', 'Movie', 'schema:Movie', 'anime.film', 'minute'],
+  ['parts', 'VideoWork', 'rezics:VideoWork', 'video.work', 'minute'],
   ['game', 'VideoGame', 'schema:VideoGame', 'game.playing', 'minute'],
   ['game', 'VideoGameRelease', 'wd:Q20631656', 'game.release', 'minute'],
   ['game', 'GameAddOn', 'wd:Q209163', 'game.addon', 'minute'],

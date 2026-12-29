@@ -1,7 +1,7 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { openResourceDetails } from '../../support/resource-details';
-import { chooseSelectOptionByName } from '../../support/select-option';
+import { chooseSelectOptionByName, chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { pickText } from '@rezics/composition';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
@@ -19,6 +19,7 @@ import { PageStory, PatternStory } from '../../page';
 
 function CreateStory({
   scenario = 'ready',
+  initialType,
   refreshUnavailable = false,
   onFixture,
   guard,
@@ -28,6 +29,7 @@ function CreateStory({
   refreshUnavailable?: boolean;
   guard?: 'gate' | 'outage' | 'long' | 'matches' | 'series';
   editor?: string;
+  initialType?: string;
   example?: 'model' | 'sprite' | 'art';
 }) {
   const locale = getLocale();
@@ -40,7 +42,8 @@ function CreateStory({
     <PatternStory path="/catalogue/new" visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
       <AppShell>
         <RelatedWorkCreate
-          key={`${scenario}:${locale}:${guard}`}
+          key={`${scenario}:${locale}:${guard}:${initialType}`}
+          initialType={initialType}
           locale={locale}
           session={scenario === 'signed-out' ? 'signed-out' : 'signed-in'}
           transport={fixture.transport}
@@ -255,6 +258,65 @@ function assetJourney(kind: 'model' | 'sprite' | 'art'): Story {
 export const LocalModel = assetJourney('model');
 export const LocalSprite = assetJourney('sprite');
 export const LocalIllustration = assetJourney('art');
+
+export const VideoWork: Story = {
+  name: 'Create a video work',
+  args: { initialType: 'rezics:VideoWork' },
+};
+
+export const CitedWatchLinks: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { onFixture: observeCreation() },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const observed = args.onFixture as ReturnType<typeof observeCreation>;
+    const posts = () => observed.mock.calls.at(-1)![0].calls.filter((call) => call.method === 'POST');
+    await userEvent.click(await canvas.findByRole('button', { name: m.rw_catalogue_video() }));
+    await userEvent.type(await canvas.findByRole('textbox', { name: m.catalogue_create_language() }), 'en');
+    await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'Harbour Lights');
+    await checkIdentity(canvas);
+    const add = canvas.getByRole('button', { name: m.rw_catalogue_watch_add() });
+    const destination = (host: string) => 'https://' + host + '.example/watch';
+    const citation = (host: string) => 'https://' + host + '.example/news';
+    for (const [index, host] of ['studio', 'festival'].entries()) {
+      await userEvent.click(add);
+      const url = canvas.getAllByRole('textbox', { name: m.correction_url() })[index]!;
+      await expect(url).toHaveFocus();
+      await userEvent.type(url, destination(host));
+      if (!index) {
+        await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
+        await expect(await canvas.findByText((text) => text.includes(m.rw_catalogue_watch_cite()))).toBeVisible();
+      }
+      await userEvent.type(canvas.getAllByRole('textbox', { name: m.relation_citation() })[index]!, citation(host));
+      if (!index) {
+        await chooseSelectValue(
+          canvas.getByRole('combobox', { name: m.correction_add_qualifier() }),
+          'rezics:watchStatus',
+        );
+        await userEvent.click(canvas.getByRole('button', { name: m.correction_add() }));
+        await chooseSelectOptionByName(
+          canvas.getByRole('combobox', { name: m.correction_value() }),
+          m.work_role_official(),
+        );
+      }
+    }
+    await reviewDraft(canvas);
+    await expect(posts()).toHaveLength(0);
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    const part = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
+    await expect(posts()[0]!.body).toMatchObject({
+      type: 'rezics:VideoWork',
+      statements: {
+        'rezics:watchUrl': ['studio', 'festival'].map((host, index) => ({
+          ...part('rezics:watchUrl', destination(host)),
+          qualifiers: index ? [] : [part('rezics:watchStatus', 'official')],
+          references: [{ parts: [part('schema:url', citation(host))] }],
+        })),
+      },
+    });
+  },
+};
 
 export const Ready: Story = {
   render: () => (

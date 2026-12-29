@@ -12,6 +12,9 @@ import spdxLicenseIds from 'spdx-license-ids';
 import { catalogueDestinationUrl, catalogueWebUrl, isGameDestinationProperty } from './game-destinations.ts';
 import { isPostPlacement, aboutPostPath, aboutPostStatement } from './about-post.ts';
 import { checkGameRequirement } from './game-requirements-admission.ts';
+import { catalogueWatchUrl } from './watch-url.ts';
+
+export { catalogueWatchUrl };
 
 export type Violation = {
   pointer: string;
@@ -374,6 +377,7 @@ export function checkSubjectRelease(
     const url = URL.parse(content);
     return url !== null && !url.username && !url.password;
   };
+  let watchUrls: Set<string> | undefined;
   const checkValue = (
     raw: Record<string, unknown>,
     property: PropertyDefinition,
@@ -413,11 +417,14 @@ export function checkSubjectRelease(
       return;
     }
     if (id === 'rezics:watchUrl') {
-      const watch = catalogueWebUrl(content);
-      if (watch?.protocol !== 'https:' || watch.port || String(content).length > 1500) {
-        add(pointer, 'invalid_format');
-        return;
+      const url = catalogueWatchUrl(content);
+      if (!url) add(pointer, 'invalid_format');
+      else if (primary) {
+        watchUrls ??= new Set();
+        if (watchUrls.has(url.href)) add(pointer, 'out_of_range');
+        watchUrls.add(url.href);
       }
+      return;
     }
     if (authored && record(content)) {
       if (!record(content.document) || !checkDocument(content.document)) add(`${pointer}/document`, 'invalid_format');
@@ -506,6 +513,7 @@ export function checkSubjectRelease(
     }
     if (!Array.isArray(list)) continue;
     const property = release.properties[id]!;
+    const watch = id === 'rezics:watchUrl';
     list.forEach((statement, index) => {
       if (!record(statement) || propertyId(statement) !== id) return;
       const pointer = at(path, index);
@@ -518,6 +526,7 @@ export function checkSubjectRelease(
         add(`${pointer}/value/content/${field}`, 'invalid_format');
       }
       checkGameRequirement(id, statement, pointer, add);
+      if (watch && record(statement.value) && statement.value.type !== 'value') add(`${pointer}/value`, 'required');
       if (
         ['rezics:softwareLicense', 'rezics:licenseName', 'schema:license'].includes(id) &&
         record(statement.value) &&
@@ -552,6 +561,21 @@ export function checkSubjectRelease(
             constrained = true;
           }
           const key = propertyId(qualifier);
+          if (watch && key && record(qualifier) && record(qualifier.value)) {
+            const { type, content } = qualifier.value;
+            if (type !== 'value') add(`${path}/value`, 'required');
+            const language = key === 'schema:inLanguage' || key === 'schema:subtitleLanguage';
+            const identity = language && typeof content === 'string' ? `${key}:${content}` : key;
+            if (singular.has(identity)) add(`${path}/property/id`, 'out_of_range');
+            singular.add(identity);
+            if (
+              key === 'schema:version' &&
+              typeof content === 'string' &&
+              (content.trim() !== content || !content || content.length > 250 || content.includes('://'))
+            )
+              add(`${path}/value/content`, 'invalid_format');
+            return;
+          }
           if (
             !key ||
             (id !== 'rezics:distributedOn' &&
@@ -595,13 +619,21 @@ export function checkSubjectRelease(
           }
         });
       }
+      let watchCited = false;
       if (Array.isArray(statement.references))
         statement.references.forEach((reference, k) => {
           if (record(reference) && Array.isArray(reference.parts))
-            reference.parts.forEach((part, m) =>
-              checkPart(part, `${pointer}/references/${k}/parts/${m}`, undefined, allowUnknownReferences),
-            );
+            reference.parts.forEach((part, m) => {
+              const location = `${pointer}/references/${k}/parts/${m}`;
+              checkPart(part, location, undefined, allowUnknownReferences);
+              if (!watch || !record(part) || !record(part.value) || part.value.type !== 'value') return;
+              const key = propertyId(part);
+              if (!key || release.properties[key]?.datatype !== 'url') return;
+              if (!catalogueWatchUrl(part.value.content)) add(`${location}/value/content`, 'invalid_format');
+              else if (key === 'schema:url') watchCited = true;
+            });
         });
+      if (watch && !watchCited) add(`${pointer}/references`, 'required');
     });
   }
   return result;
@@ -683,7 +715,9 @@ export function checkStatementInput(
   const basicBookCount =
     !options.batch &&
     ['rezics:characterCount', 'schema:wordCount', 'rezics:chapterCount'].includes(property) &&
-    (options.holderType === undefined || options.holderType === 'schema:Book' || options.holderType === 'bf:Instance') &&
+    (options.holderType === undefined ||
+      options.holderType === 'schema:Book' ||
+      options.holderType === 'bf:Instance') &&
     (!release || release.properties[property]?.datatype === 'quantity');
   if (
     !basicBookCount &&

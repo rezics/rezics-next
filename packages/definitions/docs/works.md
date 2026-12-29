@@ -145,6 +145,39 @@ ten and one hundred manifests and the anonymous, editor, Context acceptor and su
 Use the real release, returned IDs and native create, propose, accept, adopt and read outcomes.
 No guessed provider binding or per-domain backend can establish that evidence.
 
+## Video works
+
+Create a `rezics:VideoWork` for an independently identified video, including a trailer, walkthrough,
+music video or recorded performance. Supply a title in its own language. A destination is optional.
+Keep credits, release date, cited duration in seconds, scenes and music on the work. A digital file can
+be identified separately through `schema:associatedMedia`. Neither a new encode nor another language
+track creates a new work. The `video.work` Library profile records watching states and optional progress
+in minutes. Resume positions belong to the viewer and the exact cut.
+
+Use one `rezics:watchUrl` statement per public HTTPS destination. Cite at least one public HTTPS
+`schema:url` in its reference groups. Add further evidence to the same destination. Keep private
+addresses, upload and player routes, access tokens, signed URLs and expiring grants out of both fields.
+`catalogueWatchUrl` checks syntax only. Use `checkSubjectInput` for a new work and
+`checkStatementInput` with its holder Type for a proposal. Leave unverified details absent.
+
+| Optional qualifier | Evidence on this destination |
+| --- | --- |
+| `schema:inLanguage` | One tag per audio language, such as `ja` or `zh-Hans` |
+| `schema:subtitleLanguage` | One tag per subtitle language |
+| `rezics:watchStatus` | One of `official` and `unofficial` |
+| `schema:version` | One cited edition or cut label, up to 250 characters |
+| `rezics:watchTimeline` | One lowercase public timeline UUID with evidence of exact correspondence |
+
+A citation grants no playback rights. Only the delivery authority can verify a current timeline
+match. URL, title, status and duration alone cannot establish one.
+
+When the host Type admits `rezics:galleryVideo`, link the work by Subject ID. Use
+`rezics:galleryVideoPurpose` for the role of that appearance. Released roles are `trailer`, `mv`,
+`opening`, `ending`, `promo`, `clip`, `teaser`, `gameplay`, `demo`, `tutorial`, `showcase`, `interview`,
+`behind_the_scenes` and `performance`. Keep a distinct `wdt:P642` listing key and `schema:position`
+for each repeat. Use preferred rank on the particular appearance to feature it. A role alone
+does not select a featured item. Screenshots can use `rezics:galleryImage` directly.
+
 ## Catalogue files and release groups
 
 An anime file is a `schema:MediaObject`. A release group from AniDB uses
@@ -159,8 +192,6 @@ unknown codes for review. Preserve the language in `schema:inLanguage`. The dire
 link a file, episode, release and group as separately cited records. No such link proves
 possession, download permission, playback, entitlement or watched progress.
 
-VideoWork can point to an external destination with `rezics:watchUrl` and to a catalogue
-file with `schema:associatedMedia`. A screenshot can remain an uploaded image.
 An asset, version, package or release can identify a file with `rezics:hasFile` independently
 of its hosts. The inverse supports discovery.
 

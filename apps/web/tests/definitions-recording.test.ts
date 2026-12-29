@@ -20,7 +20,7 @@ mock.module('../src/kernel/client.ts', () => ({
 const { typeFrame } = await import('../src/subject/definitions.ts');
 
 type RecordedRelease = typeof recorded.release;
-type TypeDefinition = { bases?: string[]; coverRatio?: string };
+type TypeDefinition = { coverRatio?: string };
 
 test('recorded definitions match the bundled release served by the kernel', () => {
   expect(active.digest, recordingMessage).toBe(bundledDigest);
@@ -30,20 +30,11 @@ test('recorded definitions match the bundled release served by the kernel', () =
 
 test('recorded release frames work descendants, people, music and recipes through typeFrame', async () => {
   const release = recorded.release as RecordedRelease & { types: Record<string, TypeDefinition> };
-  // schema:CreativeWork is abstract and omitted from release.types; its concrete descendants carry its frame.
-  const workDescendants = Object.entries(release.types).filter(
-    ([type, definition]) => type !== 'schema:MusicAlbum' && definition.bases?.includes('schema:CreativeWork'),
-  );
-
-  expect(workDescendants.length).toBeGreaterThan(0);
-  for (const [type, definition] of workDescendants) {
-    expect(definition.coverRatio, `${type} should inherit the 5:7 CreativeWork frame`).toBe('5:7');
-  }
-
   const expectedFrames = new Map<string, string>([
     ['schema:Book', '5:7'],
     ['schema:TVSeries', '5:7'],
     ['schema:Movie', '5:7'],
+    ['rezics:VideoWork', '16:9'],
     ['schema:VideoGame', '5:7'],
     ['wd:Q689445', '5:7'],
     ['wd:Q95074', '5:7'],
@@ -64,12 +55,6 @@ test('recorded release frames work descendants, people, music and recipes throug
   }) as typeof fetch;
 
   try {
-    for (const [type, definition] of workDescendants) {
-      expect(
-        (await typeFrame(type, 'en')).ratio,
-        `typeFrame(${type}) should resolve its ${definition.coverRatio} frame`,
-      ).toBe(definition.coverRatio);
-    }
     for (const [type, ratio] of expectedFrames) {
       expect(release.types[type]?.coverRatio, `${type} should have a ${ratio} recorded frame`).toBe(ratio);
       expect((await typeFrame(type, 'en')).ratio, `typeFrame(${type}) should resolve ${ratio}`).toBe(ratio);

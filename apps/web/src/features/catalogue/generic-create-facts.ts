@@ -8,12 +8,12 @@ import {
   creationStatement,
   editableScalar,
   emptyCreationStatement,
+  statementCalendars,
   type SnakInput,
   type StatementInput,
-} from './statement-editor';
+} from './statement-edit-application';
 import { factLimit } from './subject-facts';
 
-const gregorian = 'http://www.wikidata.org/entity/Q1985727';
 export type GenericCreateDescriptor = CreateType & {
   releaseDigest: string;
   definition: NonNullable<CreateType['definition']>;
@@ -103,9 +103,7 @@ export function genericCreatePropertySupported(definition: PropertyDefinition | 
   if (!definition || definition.iri === 'https://rezics.com/vocab/aboutPost') return false;
   if (definition.datatype === 'wikibase-item') return !!definition.targets?.length;
   if (!editableScalar(definition)) return false;
-  if (definition.datatype !== 'time') return true;
-  const value = definition.value as { properties?: { calendarmodel?: { const?: unknown } } };
-  return value.properties?.calendarmodel?.const === gregorian;
+  return definition.datatype !== 'time' || statementCalendars(definition).length > 0;
 }
 
 export function genericCreateFact(
@@ -119,7 +117,7 @@ export function genericCreateFact(
   const statement = emptyCreationStatement(property, { properties: descriptor.propertyDefinitions });
   if (definition.datatype === 'quantity' && definition.units?.length === 1 && definition.units[0] !== '*')
     statement.value = { type: 'value', content: { unit: definition.units[0] } };
-  else if (['monolingualtext', 'time', 'quantity'].includes(definition.datatype))
+  else if (['monolingualtext', 'quantity'].includes(definition.datatype))
     statement.value = { type: 'value', content: {} };
   return {
     holder,

@@ -194,7 +194,7 @@ accepted fact attached to its original digest.
 
 ## Launch data and release cost
 
-These eleven profiles support tracking. Keep work and edition or release distinct. Unrelated agent and concept
+These twelve profiles support tracking. Keep work and edition or release distinct. Unrelated agent and concept
 types remain absent. Each normal profile uses `libraryProfile` in the fixture helper: the five states and roles declared by the catalogue,
 a primary scalar unit with minimum `0`, optional total, absent precision and no identity or structure.
 The primary percent unit has a maximum of `100`. Both book profiles also support
@@ -209,6 +209,7 @@ Copies are physical `{owned,disposed}` and digital `{owned}` personal assertions
 | anime.yaml        | TVSeason         | schema:TVSeason  | anime.season         | episode |
 | anime.yaml        | Episode          | schema:Episode   | anime.episode        | minute  |
 | anime.yaml        | Movie            | schema:Movie     | anime.film           | minute  |
+| parts.yaml        | VideoWork        | rezics:VideoWork | video.work           | minute  |
 | game.yaml         | VideoGame        | schema:VideoGame | game.playing         | minute  |
 | game.yaml         | VideoGameRelease | wd:Q20631656     | game.release         | minute  |
 | game.yaml         | GameAddOn        | wd:Q209163       | game.addon           | minute  |

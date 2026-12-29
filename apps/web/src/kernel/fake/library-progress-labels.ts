@@ -102,6 +102,7 @@ export function recordedProgressPresentation(
     | 'book.reading'
     | 'anime.series'
     | 'anime.film'
+    | 'video.work'
     | 'game.playing'
     | 'game.release' = 'fixture.reading',
 ): NativeProgressPresentation {

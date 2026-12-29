@@ -64,9 +64,9 @@ All other annotations and LinkML validation remain intact. Older releases may om
 
 Set `annotations.cover_ratio` to `W:H` with positive integer sides from 1 to 64.
 A Type uses its own ratio or the nearest annotated base’s ratio. An absent ratio
-allows a consumer default. The bundled Types use portrait 5:7 for both covers and
-lists. Landscape and square list frames remain valid. This leaves media dimensions,
-source authority, `LibraryProfileSource` and accepted profile pins unchanged.
+allows a consumer default. Bundled Types use portrait 5:7 for covers and lists except
+`rezics:VideoWork`, which uses landscape 16:9. Its catalogue cover is an independently
+disclosed image. Never infer access to a playback poster from a Type or list hint.
 
 A multivalued `schema:image` accepts optional role, aspect ratio, focal point and zoom qualifiers.
 Each statement can describe one crop of a shared file, including several choices for a single role. See
@@ -79,6 +79,7 @@ The bundled list hints keep the following order.
 | --- | --- |
 | Book | Author, publication date, word count |
 | Movie | Director, publication date, duration |
+| VideoWork | Author, duration, publication date |
 | Recipe | Cooking time, suitable diet |
 | MusicAlbum | Publication date, genre |
 | MusicRelease | Publication date, distribution format |

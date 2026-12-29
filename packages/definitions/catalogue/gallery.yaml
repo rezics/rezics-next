@@ -40,7 +40,7 @@ slots:
   galleryVideoPurpose:
     slot_uri: rezics:galleryVideoPurpose
     description: The purpose of a video in a gallery.
-    pattern: '^(trailer|mv|opening|ending|promo|clip)$'
+    pattern: '^(trailer|mv|opening|ending|promo|clip|teaser|gameplay|demo|tutorial|showcase|interview|behind_the_scenes|performance)$'
     annotations:
       datatype: string
   galleryCaption:

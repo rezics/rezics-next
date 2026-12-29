@@ -1,7 +1,8 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { isPostPlacement, aboutPostTarget } from '@rezics/definitions/about-post';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
-import { isGameDestinationProperty } from '@rezics/definitions/contract';
+import { workRoles } from '../catalogue/work-roles';
+import { catalogueWatchUrl, isGameDestinationProperty } from '@rezics/definitions/contract';
 import { useContext, type ReactNode } from 'react';
 import { ReadingOverviewContext } from './reading-overview';
 import { ReadingDate } from './reading-date';
@@ -96,10 +97,19 @@ export function inlineValue(
   if (typeof content !== 'string' || content === '') return null;
   // A media id or a document is shown by the statement's own view; as a qualifier it has no reading form.
   if (property.data_type === 'media') return null;
-  if (property.id === LANGUAGE_PROPERTY) {
+  if (property.id === LANGUAGE_PROPERTY || property.id === 'schema:subtitleLanguage') {
     const name = languageName(content, options.locale);
     return name === undefined ? null : <span>{name}</span>;
   }
+  const role = workRoles(property.id, options.locale)?.find((option) => option.value === content);
+  if (role) return <span>{role.label}</span>;
+  // Watch statements are evidence. Only the current resolver can offer playback or a provider action.
+  if (property.id === 'rezics:watchUrl')
+    return catalogueWatchUrl(content) ? (
+      <bdi className="break-all" dir="ltr">
+        {content}
+      </bdi>
+    ) : null;
   // Store and game URLs remain evidence in drafts. Only a current listing can offer navigation.
   if (isGameDestinationProperty(property.id) || property.id === 'rezics:purchaseUrl')
     return (

@@ -19,6 +19,7 @@ export function TypeDirectoryPicker({
   locale,
   transport,
   selected,
+  initialType,
   disabled,
   invalid,
   describedBy,
@@ -34,6 +35,7 @@ export function TypeDirectoryPicker({
   locale: string;
   transport: TypeDirectoryTransport;
   selected: CreateType | null;
+  initialType?: string | undefined;
   disabled: boolean;
   invalid: boolean;
   describedBy: string;
@@ -50,7 +52,7 @@ export function TypeDirectoryPicker({
 }) {
   const options = { locale: locale as never };
   const panelId = useId();
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(!!initialType);
   const toggle = useRef<HTMLButtonElement>(null);
   const queryInput = useRef<HTMLInputElement>(null);
   const focusChoice = useRef(false);
@@ -197,6 +199,11 @@ export function TypeDirectoryPicker({
       }
     }
   }
+
+  // A direct shortcut suggests the initial Type only. Never override a selection or a private handoff.
+  useEffect(() => {
+    if (initialType && !selectedRef.current) void readDescriptor(initialType);
+  }, [initialType]);
 
   useEffect(() => {
     if (!refreshToken || !selectedRef.current) return;

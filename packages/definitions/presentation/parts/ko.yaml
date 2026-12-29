@@ -12,6 +12,9 @@ types:
   rezics:SoftwareComponent: "소프트웨어 구성 요소"
   rezics:RecipeStep: "조리 단계"
 properties:
+  schema:subtitleLanguage: "자막 언어"
+  rezics:watchStatus: "공식 게시 여부"
+  rezics:watchTimeline: "일치하는 타임라인"
   rezics:watchUrl: "시청 주소"
   rezics:musicUse: "음악 용도"
   rezics:workUse: "작품 용도"
@@ -66,3 +69,30 @@ typeDescriptions:
   rezics:DocumentWork: "별도로 인용할 수 있는 가이드, 매뉴얼 또는 릴리스 노트입니다."
   rezics:SoftwareComponent: "독립적인 이름이 있는 모듈이나 플러그인입니다."
   rezics:RecipeStep: "따로 토론하거나 인용할 수 있는 조리 단계입니다."
+propertyDescriptions:
+  schema:subtitleLanguage: "이 시청 링크에서 확인한 자막 언어입니다."
+  rezics:watchStatus: "공식 출처에서 게시한 영상인지 나타냅니다. 알 수 없으면 비워 두세요."
+  rezics:watchTimeline: "이 편집본과 일치한다고 확인된 공개 타임라인의 UUID입니다. 재생 권한을 부여하지 않습니다."
+libraryProfiles:
+  video.work:
+    states:
+      planned: '보고 싶음'
+      in_progress: '보는 중'
+      completed: '봤음'
+      paused: '일시 중지'
+      dropped: '중단'
+    units:
+      scalar_amount:
+        minute:
+          label: '분'
+          countForms:
+            other: '분'
+    copyKinds:
+      physical: '실물'
+      digital: '디지털'
+    copyStatuses:
+      physical:
+        owned: '소장'
+        disposed: '처분함'
+      digital:
+        owned: '소장'

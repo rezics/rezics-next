@@ -125,6 +125,18 @@ export function editableScalar(definition: PropertyDefinition | undefined): defi
   return !!definition && !definition.relation && scalarTypes.has(definition.datatype);
 }
 
+export const gregorianCalendar = 'http://www.wikidata.org/entity/Q1985727';
+const julianCalendar = 'http://www.wikidata.org/entity/Q1985786';
+
+/** Creation, correction and field guidance must admit the same released calendar choices. */
+export function statementCalendars(definition: PropertyDefinition | undefined): string[] {
+  if (definition?.datatype !== 'time') return [];
+  const value = definition.value as { properties?: { calendarmodel?: { const?: unknown; enum?: unknown } } };
+  const calendar = value.properties?.calendarmodel;
+  const choices: unknown[] = Array.isArray(calendar?.enum) ? calendar.enum : [calendar?.const];
+  return choices.filter((value): value is string => value === gregorianCalendar || value === julianCalendar);
+}
+
 export function bookCountDefinition(property: string, definition: PropertyDefinition | undefined) {
   return (
     isBookCount(property) &&
