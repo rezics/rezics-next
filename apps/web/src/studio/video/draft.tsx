@@ -107,7 +107,7 @@ export function Rights({ draft }: { draft: VideoDraft }) {
   );
 }
 
-function WorkPicker({ choose }: { choose: (item: EntityPickerSubject) => void }) {
+export function WorkPicker({ choose, create }: { choose: (item: EntityPickerSubject) => void; create?: boolean }) {
   const { copy, current, searchWorks, locale } = useStudio();
   const inputId = useId();
   const [type, setType] = useState<string>(workTypes[0]);
@@ -143,17 +143,29 @@ function WorkPicker({ choose }: { choose: (item: EntityPickerSubject) => void })
           />
         </div>
       </div>
-      <a
-        className="video-link"
-        href={'/' + locale + '/catalogue/new?type=rezics%3AVideoWork'}
-        target="_blank"
-        rel="noreferrer"
-      >
-        {copy.catalogue} <ExternalLink aria-hidden className="size-3.5" />
-        <span className="sr-only">{copy.newTab}</span>
-      </a>
+      {create && (
+        <a
+          className="video-link"
+          href={'/' + locale + '/catalogue/new?type=rezics%3AVideoWork'}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {copy.catalogue} <ExternalLink aria-hidden className="size-3.5" />
+          <span className="sr-only">{copy.newTab}</span>
+        </a>
+      )}
     </>
   );
+}
+
+export function useWorkPreview(id: string | undefined) {
+  const { current, searchWorks } = useStudio();
+  return useRead(id, async (signal) => {
+    const [choice] = await searchWorks(id!, signal, undefined, current);
+    if (!choice || choice.id !== id || !workTypes.some((type) => choice.types.includes(type)))
+      throw new Error('Unavailable work');
+    return choice;
+  });
 }
 
 export function DraftForm({
@@ -169,19 +181,14 @@ export function DraftForm({
   command: Command;
   close: () => void;
 }) {
-  const { client, copy, current, dirty, searchWorks } = useStudio();
+  const { client, copy, dirty } = useStudio();
   const [work, setWork] = useState<{ id: string; title?: string } | undefined>(() =>
     subjectId ? { id: subjectId } : undefined,
   );
   const [title, setTitle] = useState(record?.title);
   const [invalid, setInvalid] = useState<string>();
   const rights = record?.rights;
-  const lookup = useRead(work && !work.title ? work.id : undefined, async (signal) => {
-    const [choice] = await searchWorks(work!.id, signal, undefined, current);
-    if (!choice || choice.id !== work?.id || !workTypes.some((type) => choice.types.includes(type)))
-      throw new Error('Unavailable work');
-    return choice;
-  });
+  const lookup = useWorkPreview(work && !work.title ? work.id : undefined);
   const named = work?.title ?? lookup.value?.title;
 
   function save(event: FormEvent<HTMLFormElement>) {
@@ -260,6 +267,7 @@ export function DraftForm({
             </>
           ) : (
             <WorkPicker
+              create
               choose={(choice) => {
                 dirty.current = true;
                 setWork({ id: choice.id, title: choice.title });

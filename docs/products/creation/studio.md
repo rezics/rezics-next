@@ -15,6 +15,11 @@ will be included before you start transfer. Keep the original until verification
 [Video submissions](../../../apps/web/src/studio/video/README.md) explains how to resume a
 transfer, request review, appeal a decision or manage a release.
 
+Moderators can use **Videos** → **Work restrictions** to select a work by title, link or ID.
+Check the work ID and revision, give a reason and confirm. A
+[work restriction](../../../apps/web/src/studio/video/README.md#restrict-a-work-or-a-package)
+also covers external viewing links. You can restore the work here after the last upload is erased.
+
 ## Start a manuscript
 
 1. Choose **Create** → **New book**, or select **New book** on the Studio overview
