@@ -267,6 +267,9 @@ export const AddItems: Story = {
 export const ReadingReplies: Story = {
   name: 'Read a reply before and after the books',
   render: () => renderEditor('reading-replies'),
+  play: async ({ canvas }) => {
+    await canvas.findByRole('heading', { name: 'A second look' });
+  },
 };
 
 export const ShiftDates: Story = {

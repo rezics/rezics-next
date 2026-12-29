@@ -23,6 +23,10 @@ a concrete publication failure. Keep the existing checks in a requested publicat
   The [sidebar](src/navigation.ts) follows the directory tree. Section links in the repository
   homepage determine its order. Each README opens its folder. Put old published addresses
   in the [redirects](public/_redirects) when moving a page.
+- **Show a task.** [Reader journeys](../../docs/journeys/README.md) feeds Storybook, the CLI and
+  the [large collection list](src/LargeCollections.astro). Follow the
+  [authoring format](../web/.storybook/README.md#sidebar-organization). Publication checks the rendered
+  [task, owner and evidence anchors](scripts/check-journeys.ts).
 - **Explain the evidence.** Put a comparison under [research](../../docs/research/README.md).
   Its first link leads to the current owner in Git and the [topic directory](https://handbook.rezics.com/research/#reports).
   Use [performance guides](../../docs/development/performance/README.md) to explain how to measure a workload.

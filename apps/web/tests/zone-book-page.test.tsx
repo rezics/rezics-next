@@ -83,10 +83,14 @@ test('only a displayed, admitted Work list can offer reading controls on a confi
 });
 
 test('sharing a filtered list keeps only its disclosed choices and the active tab, starting on page one', () => {
-  const current = {
+  const current: ZoneVisit = {
     ...visit,
     focus: 'other',
-    selection: { tabs: { shelf: 'works', another: 'other' }, filters: [tag, genre, { ...tag, node: 'other' }] },
+    selection: {
+      tabs: { shelf: 'works', another: 'other' },
+      filters: [tag, genre, { ...tag, node: 'other' }],
+      characterBands: { works: ['500k-1m'], other: ['1m-plus'] },
+    },
   };
   const shelf = {
     type: 'ListTabs',
@@ -100,7 +104,7 @@ test('sharing a filtered list keeps only its disclosed choices and the active ta
     zoneId,
     target: visit.target,
     focus: 'works',
-    selection: { tabs: { shelf: 'works' }, filters: [genre, tag] },
+    selection: { tabs: { shelf: 'works' }, filters: [genre, tag], characterBands: { works: ['500k-1m'] } },
   });
   expect(bookFilterShareHref({ ...context, page: { ...received, classifications: [] } }, 'works')).toBeUndefined();
   const inactive = { ...shelf, props: { ...shelf.props, active: 'first' } };
@@ -268,7 +272,7 @@ test('a localized Zone term refines its own native list, with a current-page and
   expect(restoreZoneFocus(sparse.body as unknown as HTMLElement, returning)).toBe(true);
   expect(sparse.activeElement?.getAttribute('data-book-section')).toBe('works');
   expect(sparse.querySelector('[data-zone-filters] a[aria-current=true]')?.textContent).toBe('家庭');
-  expect(sparse.querySelectorAll('[data-zone-filters] [role=group]')).toHaveLength(1);
+  expect(sparse.querySelectorAll('[data-zone-filters] [data-zone-terms]')).toHaveLength(1);
   expect(sparse.body.textContent).not.toContain('歸途');
   expect(sparse.querySelector('a[href*="/subjects/"]')).toBeNull();
   const onward = sparse.querySelector('[data-slot="next-page"]')!;
@@ -336,7 +340,7 @@ test('homonyms are numbered only within one property and still toggle the exact 
   expect(ids).toHaveLength(2);
   expect(ids[0]!.textContent).toContain(shortenIdentifier(tag.scheme, [tag.scheme, other.scheme]));
   expect(ids[1]!.textContent).toContain(shortenIdentifier(other.scheme, [tag.scheme, other.scheme]));
-  const choices = [...filters.querySelectorAll(':scope > [role="group"] a')];
+  const choices = [...filters.querySelectorAll(':scope > [data-zone-terms] a')];
   expect(choices.map((choice) => choice.textContent)).toEqual([
     m.bd_names_choice({ label: '家庭', position: 1 }, { locale }),
     m.bd_names_choice({ label: '家庭', position: 2 }, { locale }),
@@ -394,7 +398,7 @@ test('a reader can undo one filter outside the shortcut window without losing th
     current,
   );
   const filters = document.querySelector('[data-zone-filters]')!;
-  const links = [...filters.querySelectorAll(':scope > [role="group"] a')];
+  const links = [...filters.querySelectorAll(':scope > [data-zone-terms] a')];
   expect(links.map((link) => link.textContent)).toEqual(['移除標籤篩選條件 1', '家庭', '移除類型篩選條件 1']);
   for (const value of [tag.scheme, tag.concept, second.scheme]) expect(filters.textContent).not.toContain(value);
   const remaining = links.map((link) => parseZoneVisit(link.getAttribute('href')!)!);
@@ -415,7 +419,7 @@ test('a reader can undo one filter outside the shortcut window without losing th
 test('an empty shortcut window keeps separate removal links for two saved tags', () => {
   const second = { ...tag, scheme: genre.scheme };
   const document = render({ ...page, classifications: [] }, { ...visit, selection: { filters: [tag, second] } });
-  const links = [...document.querySelectorAll('[data-zone-filters] [role="group"] a')];
+  const links = [...document.querySelectorAll('[data-zone-filters] [data-zone-terms] a')];
   expect(links.map((link) => link.textContent)).toEqual(['移除標籤篩選條件 1', '移除標籤篩選條件 2']);
   expect(links.map((link) => parseZoneVisit(link.getAttribute('href')!)?.selection?.filters)).toEqual([
     [second],

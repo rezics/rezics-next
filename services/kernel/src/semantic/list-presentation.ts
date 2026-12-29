@@ -547,11 +547,16 @@ async function observeSubjects(
           const allLocators = locatorsByProperty.get(`${request.id}/${request.property}`) ?? [];
           const generic = release.types[observation.header.type]!.listPresentation?.keyFacts.includes(request.property);
           // Topic previews stop on the first raw locator, including a hidden or stale one.
-          const chosenLocators = workPlan?.bookTopics
-            ? allLocators.slice(0, 1)
-            : allLocators.filter(
-                (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
-              );
+          const genre =
+            workPlan?.bookChoices &&
+            request.property === 'schema:genre' &&
+            workPlan(observation.header.type).bookFacts?.includes(request.property);
+          const chosenLocators =
+            workPlan?.bookTopics || genre
+              ? allLocators.slice(0, 1)
+              : allLocators.filter(
+                  (row, index) => (generic && index < 3) || workCandidates.has(`${request.id}/${row.candidate}`),
+                );
           const slots = relation ? [...new Set(chosenLocators.map((row) => row.slot))] : [undefined];
           return { request, observation, relation, allLocators, chosenLocators, slots };
         });
@@ -1264,7 +1269,7 @@ export async function captureBookListPublications(
   evidence: CopyWorkSearchEvidencePort,
   additionalProfiles: readonly (readonly string[])[],
 ) {
-  if (options.bookTopics || deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes) return;
+  if (options.bookTopics || options.bookChoices || deps.actor.kind !== 'anonymous' || !deps.coLocatedHomes) return;
   let basis: BookListPublicationBasis | undefined;
   const variants: { languages: readonly string[]; result: BookListPublicationResult }[] = [];
   const visit = await prepareListPresentation(
@@ -1363,6 +1368,7 @@ export function openPublishedBookListPage(
 ) {
   if (
     options.bookTopics ||
+    options.bookChoices ||
     deps.actor.kind !== 'anonymous' ||
     !deps.coLocatedHomes ||
     !deps.access?.prepareReadDecisions ||
@@ -1632,6 +1638,9 @@ async function prepareListPresentation(
     const projected = new Map(
       [...subjects].flatMap(([id, subject]) => {
         if (!subject) return [];
+        const bookFacts = workPlan?.(subject.header.type).bookFacts;
+        const topic = (property: string) =>
+          options.bookTopics || (options.bookChoices && property === 'schema:genre' && bookFacts?.includes(property));
         const allowed: FactRow[] = [];
         const withheld = new Set(subject.withheld);
         const statements = subject.selected.flatMap(({ fact, origin }) => {
@@ -1650,7 +1659,7 @@ async function prepareListPresentation(
           allowed.push(fact);
           if (options.recommendation) return [];
           const value = representable(fact, active.release);
-          if (options.bookTopics && (value?.facet?.kind !== 'item' || !disclosedBookLink(fact.body, value.value)))
+          if (topic(fact.property!) && (value?.facet?.kind !== 'item' || !disclosedBookLink(fact.body, value.value)))
             return [];
           return value ? [value] : [];
         });
@@ -1675,7 +1684,6 @@ async function prepareListPresentation(
             ),
           );
         }
-        const bookFacts = workPlan?.(subject.header.type).bookFacts;
         const pending = evidence.pendingFacts(
           { statements },
           bookFacts ?? active.release.types[subject.header.type]!.listPresentation?.keyFacts ?? [],
@@ -1684,7 +1692,11 @@ async function prepareListPresentation(
         // current assertion before either step, including when another candidate is withheld.
         if (bookFacts)
           for (const property of bookFacts) {
-            if (options.bookTopics && withheld.has(property)) pending.delete(property);
+            if (
+              (topic(property) || (options.bookChoices && property === 'schema:inLanguage')) &&
+              withheld.has(property)
+            )
+              pending.delete(property);
             if (!bookCountFact(property)) continue;
             const count = pending.get(property)?.[0];
             if (
@@ -1769,20 +1781,26 @@ async function prepareListPresentation(
         const facts: Record<string, CopyWorkListFact[]> = {};
         const bookFacts = workPlan?.(subject.header.type).bookFacts;
         for (const [property, values] of projected.get(identity.terminal)!) {
-          if (bookFacts && original !== identity.terminal && (options.bookTopics || bookCountFact(property))) continue;
+          const topic = options.bookTopics || (options.bookChoices && property === 'schema:genre');
+          if (
+            bookFacts &&
+            original !== identity.terminal &&
+            (topic || (options.bookChoices && property === 'schema:inLanguage') || bookCountFact(property))
+          )
+            continue;
           if (bookFacts && Object.keys(facts).length === 4) break;
           const disclosed = values.flatMap((value): CopyWorkListFact[] => {
             if (value.kind !== 'item') return [value];
             const target = relatedTargets.get(value.id);
             if (!target) return [];
             if ('state' in target) return unready();
-            if (options.bookTopics && (target.type !== 'skos:Concept' || target.id !== value.id)) return [];
+            if (topic && (target.type !== 'skos:Concept' || target.id !== value.id)) return [];
             const labels = evidence.chooseTexts(
               Object.entries(target.labels).map(([language, value]) => ({ language, value })),
               profile,
               undefined,
             );
-            if (options.bookTopics && !Object.values(labels).some((value) => value.trim())) return [];
+            if (topic && !Object.values(labels).some((value) => value.trim())) return [];
             return [{ kind: 'item', id: target.id, labels }];
           });
           if (disclosed.length) facts[property] = disclosed;

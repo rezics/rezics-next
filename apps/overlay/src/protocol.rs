@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::io::{self, BufRead, Write};
-use std::num::NonZeroU32;
+use std::num::{NonZeroU32, NonZeroU64};
 
 pub const FRAME_LIMIT: usize = 16_384;
 pub const SESSION_FRAME_LIMIT: usize = 32_768;
@@ -55,6 +55,8 @@ pub enum DestinationId {
 pub struct Destination {
     id: DestinationId,
     label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    selection: Option<NonZeroU64>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -83,8 +85,18 @@ pub struct Session {
 }
 
 impl Session {
-    pub fn allows_destination(&self, session_id: &str, destination: DestinationId) -> bool {
-        self.session_id == session_id && self.destinations.iter().any(|link| link.id == destination)
+    pub fn allows_destination(
+        &self,
+        session_id: &str,
+        destination: DestinationId,
+        selection: Option<NonZeroU64>,
+    ) -> bool {
+        self.session_id == session_id
+            && (destination == DestinationId::Atlas) == selection.is_some()
+            && self
+                .destinations
+                .iter()
+                .any(|link| link.id == destination && link.selection == selection)
     }
 }
 
@@ -134,6 +146,8 @@ pub enum Output<'a> {
         v: u8,
         session_id: &'a str,
         destination: DestinationId,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        selection: Option<NonZeroU64>,
     },
 }
 
@@ -170,6 +184,7 @@ pub enum WebCommand {
         #[serde(flatten)]
         panel: PanelAction,
         destination: DestinationId,
+        selection: Option<NonZeroU64>,
     },
 }
 
@@ -329,21 +344,28 @@ mod tests {
     }
 
     #[test]
-    fn atlas_needs_an_explicit_session_destination() {
+    fn atlas_needs_the_current_session_selection() {
         let first = FIXTURE.lines().next().unwrap();
         let mut session = parse_input(first.as_bytes()).unwrap().unwrap();
-        let frame = r#"{"type":"open-destination","sessionId":"launch-1","interactionId":9,"destination":"atlas"}"#;
-        let Some(WebCommand::OpenDestination { panel, destination }) = parse_web_command(frame)
+        let frame = r#"{"type":"open-destination","sessionId":"launch-1","interactionId":9,"destination":"atlas","selection":2}"#;
+        let Some(WebCommand::OpenDestination {
+            panel,
+            destination,
+            selection,
+        }) = parse_web_command(frame)
         else {
             panic!("expected an atlas destination command");
         };
-        assert!(!session.allows_destination(&panel.session_id, destination));
+        assert!(!session.allows_destination(&panel.session_id, destination, selection));
         session.destinations.push(Destination {
             id: DestinationId::Atlas,
             label: "Open atlas".into(),
+            selection: NonZeroU64::new(2),
         });
-        assert!(session.allows_destination(&panel.session_id, destination));
-        assert!(!session.allows_destination("expired-session", destination));
+        assert!(session.allows_destination(&panel.session_id, destination, selection));
+        assert!(!session.allows_destination(&panel.session_id, destination, NonZeroU64::new(1)));
+        assert!(!session.allows_destination(&panel.session_id, destination, None));
+        assert!(!session.allows_destination("expired-session", destination, selection));
     }
 
     #[test]
@@ -352,14 +374,18 @@ mod tests {
         let session = parse_input(first_frame.as_bytes()).unwrap().unwrap();
         let opening = NonZeroU32::new(9);
         let frame = r#"{"type":"open-destination","sessionId":"launch-1","interactionId":9,"destination":"guide"}"#;
-        let Some(WebCommand::OpenDestination { panel, destination }) = parse_web_command(frame)
+        let Some(WebCommand::OpenDestination {
+            panel,
+            destination,
+            selection,
+        }) = parse_web_command(frame)
         else {
             panic!("expected a destination command");
         };
         assert!(panel.belongs_to(&session.session_id, opening));
-        assert!(session.allows_destination(&panel.session_id, destination));
-        assert!(!session.allows_destination("expired-session", destination));
-        assert!(!session.allows_destination(&panel.session_id, DestinationId::Community));
+        assert!(session.allows_destination(&panel.session_id, destination, selection));
+        assert!(!session.allows_destination("expired-session", destination, selection));
+        assert!(!session.allows_destination(&panel.session_id, DestinationId::Community, None));
         assert!(!panel.belongs_to(&session.session_id, NonZeroU32::new(10)));
         assert!(matches!(
             parse_web_command(r#"{"type":"hud","sessionId":"launch-1","interactionId":9}"#),
@@ -445,6 +471,7 @@ mod tests {
                 v: 1,
                 session_id: "launch-1",
                 destination: DestinationId::Guide,
+                selection: None,
             },
         )
         .unwrap();

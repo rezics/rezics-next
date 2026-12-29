@@ -75,7 +75,7 @@ test('length follows each exact holder and omits conflicting, missing and non-co
           },
         ],
         locale: 'en',
-        hitTypes: { [book]: { en: 'Book' }, 'bf:Instance': { en: 'Edition' } },
+        hitTypes: {},
         yearProperties: [],
       }),
     ),
@@ -87,6 +87,10 @@ test('length follows each exact holder and omits conflicting, missing and non-co
     );
   expect(labels(kokoro.id)).toEqual(['1,400,000 characters', '230,000 words']);
   expect(labels(otherId)).toEqual(['0 chapters']);
+  expect(document.querySelector(`[data-search-hit="${kokoro.id}"] h2 a`)?.getAttribute('aria-label')).toContain('Work');
+  expect(document.querySelector(`[data-search-hit="${otherId}"] h2 a`)?.getAttribute('aria-label')).toContain(
+    'Edition',
+  );
   expect(document.querySelector('[data-property="schema:wordCount"]')).toBeNull();
 });
 
@@ -123,7 +127,7 @@ test('namesake Book links and shelf actions use displayed credits and break rema
     expect(choice).toContain(writer.labels.en);
     expect(row.querySelector('[data-property] a')!.getAttribute('href')).toContain(writer.id);
     const shelf = row.querySelector('[data-slot="feed-library-action"]')!;
-    expect(shelf.textContent).toBe('Shelf options');
+    expect(shelf.textContent).toBe('Shelf');
     expect(shelf.getAttribute('aria-label')).toContain(choice);
     expect(shelf.getAttribute('href')).toContain(hit.id);
     const short = row.querySelector('[data-content-item-slot="metadata"] bdi')?.textContent;
@@ -143,7 +147,7 @@ test('complete result rows separate metadata from the passive description and re
         id: `00000000-0000-4000-8000-00000000020${index + 1}`,
         labels: { en: `Writer ${index + 1}` },
       })),
-      [published]: [{ kind: 'time', year: 1914 }],
+      [published]: [{ kind: 'time', year: 1914, month: 4, day: 20 }],
       [genre]: ['Fable', 'Fiction', 'Hidden fifth fact'].map((value) => ({ kind: 'code', value })),
       'schema:omitted': [{ kind: 'code', value: 'Unselected property' }],
     },
@@ -160,11 +164,12 @@ test('complete result rows separate metadata from the passive description and re
       score: 7.5,
     },
   };
-  const render = (scopeType?: string) =>
+  const render = (scopeType?: string, publicationRange = false) =>
     renderToStaticMarkup(
       createElement(ResultList, {
         hits: [hit],
         scopeType,
+        publicationRange,
         locale: 'en',
         hitTypes: { [book]: { en: 'Book' } },
         yearProperties: [published],
@@ -172,7 +177,12 @@ test('complete result rows separate metadata from the passive description and re
     );
   const scoped = renderedDocument(render(book)).querySelector('[data-content-item-slot="metadata"]')!;
   expect(scoped.textContent).not.toContain('Book');
-  expect(scoped.textContent).toContain('1914');
+  expect(scoped.textContent).not.toContain('1914');
+  expect(renderedDocument(render(book, true)).querySelector('[data-slot="date"]')?.textContent).toBe('April 20, 1914');
+  // The public Book page can arrive before the display definitions.
+  const analysis = analyzeResults({ hits: [hit, hit], locale: 'en', hitTypes: {}, yearProperties: [] });
+  expect(analysis.dates[0]?.label).toBe('1914');
+  expect(analysis.dates[0]?.entries.map(({ id, detail }) => [id, detail])).toEqual([[hit.id, 'April 20, 1914']]);
   const html = render();
   const document = renderedDocument(html);
   const row = document.querySelector('ul > li')!;
@@ -181,7 +191,7 @@ test('complete result rows separate metadata from the passive description and re
   expect(title.getAttribute('href')).toBe(`/en/subjects/${hit.id}/kokoro`);
   const metadata = row.querySelector('[data-content-item-slot="metadata"]')!;
   expect(metadata.textContent).toContain('Book');
-  expect(metadata.textContent).toContain('1914');
+  expect(metadata.textContent).not.toContain('1914');
   for (const alias of ['The heart', 'Heart', 'Spirit']) expect(metadata.textContent).toContain(alias);
   expect(metadata.querySelectorAll('[data-property]')).toHaveLength(4);
   expect(metadata.querySelectorAll('a[href]')).toHaveLength(3);
@@ -309,5 +319,9 @@ test('page analysis distinguishes matching labels, overlapping links and absent 
     ],
   });
   expect(analysis.links.map((group) => group.entries.map((entry) => entry.id))).toEqual([[first.id, thirdId]]);
-  expect(analysis.dates.map((group) => group.label)).toEqual(['Published · 0', 'Created · 0', 'No year shown']);
+  expect(analysis.dates.map((group) => group.label)).toEqual([
+    'Published · 0',
+    'Created · 0',
+    'No year in these results',
+  ]);
 });

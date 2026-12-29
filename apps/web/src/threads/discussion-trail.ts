@@ -21,16 +21,14 @@ function plainClick(event: MouseEvent) {
   return !(event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey);
 }
 
-export function useDiscussionOpening(returnHref: string) {
+export function useDiscussionOpening(returnHref: string, visitHref = returnHref) {
   const router = useRouter();
   const cancel = useRef<(() => void) | undefined>(undefined);
   useEffect(() => () => cancel.current?.(), []);
-  return (event: MouseEvent<HTMLLIElement>) => {
-    if (!plainClick(event) || !(event.target instanceof Element)) return;
-    const href = event.target.closest('a[data-content-item-link], a[data-discussion-activity]')?.getAttribute('href');
+  function remember(href: string, rowId: string) {
     const from = router.state.location;
-    if (!href || !from.state.__TSR_key || from.publicHref.split('#')[0] !== returnHref) return;
-    const target = `${returnHref}#${event.currentTarget.id}`;
+    if (!from.state.__TSR_key || from.publicHref.split('#')[0] !== visitHref) return;
+    const target = `${returnHref}#${rowId}`;
     const revision = browserSessionOwner.getSnapshot().revision;
     cancel.current?.();
     const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
@@ -47,6 +45,17 @@ export function useDiscussionOpening(returnHref: string) {
       }
     });
     cancel.current = stop;
+  }
+  return {
+    onClick(event: MouseEvent<HTMLLIElement>) {
+      if (!plainClick(event) || !(event.target instanceof Element)) return;
+      const href = event.target.closest('a[data-content-item-link], a[data-discussion-activity]')?.getAttribute('href');
+      if (href) remember(href, event.currentTarget.id);
+    },
+    onUnread(href: string, trigger: HTMLElement) {
+      const rowId = trigger.closest('li')?.id;
+      if (rowId) remember(href, rowId);
+    },
   };
 }
 

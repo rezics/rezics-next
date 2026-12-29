@@ -1,0 +1,102 @@
+import { pickText } from '@rezics/composition';
+import { metaText } from '@rezics/ui/meta-line';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { editionCues } from '../features/pages/catalogue-list-context/editions';
+import { catalogueText } from '../features/pages/catalogue-list-context/model';
+import { m } from '../paraglide/messages.js';
+import { assetIdentity } from './asset-result';
+import { releaseDateText } from './release-search-date';
+import type { ResultHit, ResultPresentation } from './results';
+import { resultPreview } from './work-context/facts';
+
+export function resultDescription(hit: ResultHit, locale: string) {
+  const selected = hit.summary?.id === hit.id && hit.summary.type === hit.type ? hit.summary.description : undefined;
+  if (selected) return { text: selected.value, lang: selected.language };
+  const description = pickText(hit.descriptions ?? {}, locale);
+  return { text: description.text, lang: description.lang ?? undefined };
+}
+
+/** Compare the same disclosed hints in ranked rows, shelf actions and expanded analysis links. */
+export function resultTitles(
+  hits: readonly ResultHit[],
+  presentation: Pick<ResultPresentation, 'locale' | 'yearProperties' | 'factDefinitions' | 'listPresentationFor'>,
+) {
+  const { locale } = presentation;
+  const options = { locale: locale as never };
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  const assets = [];
+  const editions = [];
+  const books = [];
+  for (const hit of hits) {
+    const label = pickText(hit.labels, locale);
+    const title = label.text || m.subject_value_unlabelled({}, options);
+    if (seen.has(title)) repeated.add(title);
+    seen.add(title);
+    const asset = assetIdentity(hit);
+    if (asset) assets.push({ ...asset, title });
+    if (hit.type !== 'bf:Instance' && hit.type !== 'schema:Book') continue;
+    const preview = resultPreview(hit, title, presentation);
+    const date = preview.dateFact && releaseDateText(preview.dateFact.date, locale);
+    const description = resultDescription(hit, locale);
+    const authors = preview.facts.filter((fact) => fact.property === 'schema:author' && fact.id);
+    const author = metaText(authors.map((fact) => fact.text));
+    if (hit.type === 'schema:Book') {
+      const credit = metaText([author, date]);
+      const note = description.text.trim();
+      books.push({
+        id: hit.id,
+        title,
+        author,
+        credit,
+        preview,
+        note: note && note !== title ? catalogueText(note) : '',
+      });
+    } else {
+      editions.push({
+        id: hit.id,
+        title,
+        date,
+        author,
+        preview,
+        description: (description.lang ?? locale) === (label.lang ?? locale) ? description.text : undefined,
+      });
+    }
+  }
+  const workTitles = new Set(books.map(({ title }) => title));
+  const sharedTitles = new Set(editions.filter(({ title }) => workTitles.has(title)).map(({ title }) => title));
+  const peers = identityPeers(
+    books,
+    (book) => book.id,
+    (book) => [book.title, book.credit],
+  );
+  const tied = identityPeers(
+    books,
+    (book) => book.id,
+    (book) => [book.title, book.credit, book.note, ...book.preview.lengths],
+  );
+  const works = new Map(
+    books.map(({ id, title, author, credit, preview, note }) => {
+      const target = sharedTitles.has(title) ? m.discovery_work_context_kind_work({}, options) : undefined;
+      const matches = tied.get(id);
+      const short = matches ? shortenIdentifier(id, matches) : undefined;
+      const extra = !matches && (!credit || peers.has(id));
+      const cue = metaText([credit, extra && note, extra && metaText(preview.lengths), short]);
+      return [id, { author, preview, cue, short, target }] as const;
+    }),
+  );
+  const cues = editionCues(editions);
+  const printings = new Map(
+    editions.map(({ id, title, author, date, preview }) => {
+      const target = sharedTitles.has(title) ? m.content_edition_heading({}, options) : undefined;
+      const { cue: description, short } = cues.get(id)!;
+      return [id, { preview, description, cue: metaText([date, description, author, short]), short, target }] as const;
+    }),
+  );
+  const assetPeers = identityPeers(
+    assets,
+    (asset) => asset.id,
+    (asset) => [asset.title, asset.type, asset.version ?? ''],
+  );
+  return { repeated, editions: printings, works, assetPeers };
+}

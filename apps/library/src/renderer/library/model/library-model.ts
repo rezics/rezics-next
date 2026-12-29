@@ -192,6 +192,10 @@ export function predicate(
   };
 }
 
+export function installationLabel(name: string, edition: string | undefined) {
+  return edition ? name + ' · ' + edition : name;
+}
+
 // Compare all copies before filtering. A recognisable edition should keep its label in a narrower view.
 export function editionNames(all: readonly Instance[], journals?: ReadingIndex) {
   const names = new Map<string, string>();

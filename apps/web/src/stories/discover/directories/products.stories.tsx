@@ -16,6 +16,7 @@ import { prepareFicShelf } from '../../../kernel/fake/fic';
 import { resetLoansStoryMode, setLoansStoryMode } from '../../../kernel/fake/loans';
 import { holdZoneDirectoryStoryRead, prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
 import { editions } from '../../../kernel/fake/zone-static-editions';
+import { planCopy } from '../../../library/reading-plan';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
 import { directoryCopy } from '../../../products/copy';
@@ -114,6 +115,31 @@ export const Guest: Story = {
   render: () => <PageStory visitor="Signed Out" path={productsPath} prepareFixture={sharedSheet} />,
 };
 
+export const ReadingPlan: Story = {
+  name: 'Choose chapters or open a plan',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The sample visit starts in Products as a guest. Open Reading plan to choose chapters or follow the JSON link with a file. Go back to the same result. Try Shortcuts to add the start to this browser’s menu.',
+      },
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const locale = getLocale();
+    const phrase = locale === 'zh-Hans' ? '读书计划' : locale === 'zh-Hant' ? '閱讀計劃' : planCopy[locale].plan;
+    const field = await canvas.findByRole('searchbox', { name: directoryCopy[locale].find });
+    await userEvent.type(field, phrase + '{Enter}');
+    const main = within(await canvas.findByRole('main'));
+    await main.findByText(phrase, { selector: 'bdi' });
+    const reading = within(main.getByRole('region', { name: directoryCopy[locale].reading }));
+    await reading.findByText(planCopy[locale].plan);
+    const files = within(main.getByRole('region', { name: directoryCopy[locale].openFile }));
+    await files.findByText(planCopy[locale].plan);
+  },
+};
+
 export const Websites: Story = {
   render: websiteDirectory,
 };
@@ -129,13 +155,15 @@ export const WithdrawnWebsite: Story = {
     const directory = within(await canvas.findByRole('main'));
     const origin = 'https://notes.example';
     await expect(await directory.findByRole('link', { name: 'notes.example' })).toHaveAttribute('href', origin + notes);
+    // Import sources also start with Notes. Choose the main product link in the Products navigation.
+    const products = within(directory.getByRole('navigation', { name: productName('products', locale) }));
     const start = (product: 'studio' | 'notes' | 'dialogue') =>
-      within(directory.getByRole('link', { name: (name) => name.startsWith(productName(product, locale)) }));
+      within(products.getByRole('link', { name: (name) => name.startsWith(productName(product, locale)) }));
     const { signIn } = directoryCopy[locale];
     await start('studio').findByText(signIn);
     await expect(start('notes').queryByText(signIn)).toBeNull();
     await expect(start('dialogue').queryByText(signIn)).toBeNull();
-    const mainLink = directory.getByRole('link', { name: (name) => name.startsWith(lists) });
+    const mainLink = products.getByRole('link', { name: (name) => name.startsWith(lists) });
     await expect(mainLink).toHaveAttribute('href', localizeHref('/collections', { locale }));
     mainLink.focus();
     await userEvent.keyboard('{Enter}');
@@ -149,7 +177,8 @@ export const WithdrawnWebsite: Story = {
     const retained = await current.findByRole('link', { name: 'journal.example' });
     await expect(retained).toHaveAttribute('href', 'https://journal.example' + notes);
     await expect(current.queryByRole('link', { name: 'notes.example' })).toBeNull();
-    await waitFor(() => expect(current.getByRole('link', { name: (name) => name.startsWith(lists) })).toHaveFocus());
+    const returned = within(current.getByRole('navigation', { name: productName('products', locale) }));
+    await waitFor(() => expect(returned.getByRole('link', { name: (name) => name.startsWith(lists) })).toHaveFocus());
   },
 };
 

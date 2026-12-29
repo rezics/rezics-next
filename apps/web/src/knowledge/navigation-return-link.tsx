@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { knowledgeActionLink, knowledgeControl, knowledgeLink } from './workspace';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, type MouseEvent } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
 import { readerSessionSource } from '../reader/lifetime';
 import { m } from '../paraglide/messages.js';
@@ -16,7 +16,7 @@ export function knowledgeNavigationReturn(client: QueryClient) {
     current = new KnowledgeNavigationReturn();
     returns.set(client, current);
     const reading = current;
-    // These existing observers retire the one slot without a watcher, timer or native read.
+    // These existing observers retire the return path without a watcher, timer or native read.
     readerSessionSource(client).subscribe(() => reading.clear());
     client.getQueryCache().subscribe((event) => {
       if (
@@ -47,6 +47,14 @@ export function useKnowledgeNavigationReturn() {
 export const knowledgeNavigationControl = knowledgeControl;
 export const knowledgeNavigationLink = knowledgeLink;
 
+export function routeReturnFocus(event: MouseEvent<HTMLAnchorElement>) {
+  // The shell focuses main while the admitted outline or directory is still loading.
+  const orientation = createAuthoringNavigationFocus({
+    routeFocus: event.currentTarget.ownerDocument.getElementById('main-content'),
+  });
+  return orientation.request(event.currentTarget, event.detail === 0) ? orientation : undefined;
+}
+
 export function KnowledgeNavigationReturnLink({
   address,
   binding,
@@ -71,12 +79,7 @@ export function KnowledgeNavigationReturnLink({
         className={`${knowledgeActionLink} gap-2 text-sm`}
         onClick={(event) => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          // The shell focuses main while the admitted outline is still loading.
-          const orientation = createAuthoringNavigationFocus({
-            routeFocus: event.currentTarget.ownerDocument.getElementById('main-content'),
-          });
-          const keyboard = orientation.request(event.currentTarget, event.detail === 0);
-          returning.returnTo(binding, address, keyboard ? orientation : undefined);
+          returning.returnTo(binding, address, routeReturnFocus(event));
         }}
       >
         <ArrowLeft aria-hidden className="size-4 shrink-0" />

@@ -405,7 +405,12 @@ export class StudioController {
   }
   private updateSummary(selection: StudioSelection): StudioPage<StudioDocument> {
     const prior = this.state.documents.items.find((row) => row.postId === selection.revision.exact.postId);
-    const row = summary(selection, prior?.state ?? 'draft');
+    const row = {
+      ...summary(selection, prior?.state ?? 'draft'),
+      ...(prior?.destination && selection.native?.boardId === prior.destination.boardId
+        ? { destination: prior.destination }
+        : {}),
+    };
     return {
       ...this.state.documents,
       items: this.retainedBookDocuments(

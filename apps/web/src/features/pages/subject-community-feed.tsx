@@ -385,7 +385,7 @@ export function CommunityFeed({
         </p>
       )}
       {realmDiscussion && paged && region.state === 'ready' && (
-        <div key={reading.key} className="flex min-w-0 flex-wrap items-center gap-3 empty:hidden">
+        <div key={`entry-${reading.key}`} className="flex min-w-0 flex-wrap items-center gap-3 empty:hidden">
           <CommunityEntryPanel
             entry={region.entry}
             subject={subject}

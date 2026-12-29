@@ -458,7 +458,7 @@ test('the directory retains one page during continuation and conceals it on refu
   try {
     const link = view.host.querySelector('a[href*="/notebooks/"]')!;
     expect(link.textContent).toContain(title);
-    expect(link.querySelector('time')?.dateTime).toBe('2026-10-02T00:00:00Z');
+    expect(link.querySelector('time')).toBeNull();
     const picker = view.host.querySelector('[aria-label="Filter notebooks by subject"]');
     expect(picker).not.toBeNull();
     await view.key('More');

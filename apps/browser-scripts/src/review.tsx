@@ -260,7 +260,7 @@ export function Review({
             )}
           </div>
         )}
-        {outside && <p role="status">This script is outside the current {title} filters.</p>}
+        {outside && <p role="status">The current {title} list does not show this version.</p>}
         {other && (
           <div className="other-failure" role="status">
             <a href={href('installed', other)} onClick={clearSearch}>

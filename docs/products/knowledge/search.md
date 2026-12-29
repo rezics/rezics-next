@@ -12,7 +12,7 @@ site header to search from another page. On a phone, the search icon opens the f
    the title. Select a suggestion to go straight to that entry, or submit the text for results.
 2. Open **Filters** to change the criteria offered for this search. Where available,
    **Preview** shows up to three matches. **Apply** replaces the results and starts at the
-   first page. **Revert** restores the original choices.
+   first page. **Revert edits** restores the original choices.
 3. Open a result and compare its credits and publication details. Use **Back** to return
    to your results with the search and page preserved.
 
@@ -27,12 +27,36 @@ them before changing type. You can also look up an ISBN in **Books**.
 Want to keep seeing new matches? Choose **Save as feed** to keep this search in
 [Feeds](../personal/feeds.md#return-to-a-live-list). You can put it on Home or in the sidebar.
 
+## Choose a length
+
+Choose **Book**. On a phone, open **Length & tags**. When you browse all books on a
+wide screen, the character ranges also appear above the results. You can choose more
+than one. **Apply all filters** starts a fresh list. Closing the panel leaves your draft
+intact. **Revert edits** restores the applied choices.
+
+Try the [book catalogue](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
+with **100K–200K** and **500K–1M** selected. This keeps books in either range and skips
+the gap. The second number starts the next range, so a book with exactly 200,000
+characters belongs to **200K–500K**. Remove one choice above the results or choose
+**Any** to include books with no recorded length. Even selecting all five ranges
+requires a known count.
+
+[Reopen the two choices](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands).
+The three matching titles include a book from the next page of the unfiltered example.
+Compare the author, premise and available length. A date can help distinguish namesakes.
+Open a book for its publishing history.
+
+Where advanced search is available, you can combine length with genre or tags. Options
+suggested from this page can narrow the whole search. Choose **Browse filter options**
+to look beyond the page. Within a row, any selected option can match. A second row adds
+another requirement. Public tags have separate **Require** and **Exclude** controls.
+
 ## Find a long book
 
 Suppose you remember part of a title and want a long story about stargazing without
 warfare. Start in **Books**, choose **Book** and search for the words you remember.
 
-1. Open **Length & tags** or **Filters**. In **Length**, set the **Character count**
+1. Open **Length & tags** or **Filters**, then **Enter exact counts**. Set the **Character count**
    minimum to `1000000` and the **Chapter count** minimum to `100`. You can also paste
    `100 万字` into the character field. Use **Word count** for a count in words.
 2. Under **Public tags**, select **Add tag**. Find the tag for stargazing and choose
@@ -40,6 +64,10 @@ warfare. Start in **Books**, choose **Book** and search for the words you rememb
    repeat. Select **Include narrower tags** if you want subtopics to count too.
 3. Choose **Apply**. To widen the search, remove just the exclusion above the results.
    The title, required tag and both minimums stay in place.
+
+Try the [filtered results for The Glass Almanac](https://storybook.rezics.com/?path=/story/discover-search-book-results--matching-almanac).
+Remove Warfare to see a second book. The [full walkthrough](../../journeys/discovery.md#try-find-books-by-tags)
+also starts from the title or the open filters.
 
 Both minimums include the number you enter. An entry with no recorded chapter count
 will drop out, even if one of its editions lists 105 chapters. Choose **Edition** to
@@ -50,6 +78,19 @@ The available filters depend on the type and your access to advanced search. If 
 page offers **Search books without length or tag filters**, that keeps your title
 and removes both kinds of restriction.
 
+## Find a translation
+
+Choose **Edition** to compare printings. A translator, language or binding can
+distinguish two editions from the same year. In
+[the winter catalogue](https://storybook.rezics.com/?path=/story/discover-search-book-results--winter-catalogue),
+compare the illustrated edition and the paperback on page two. Open one and go back.
+Check that the same printing is still selected before choosing **Shelf**.
+
+In [the translation example](https://storybook.rezics.com/?path=/story/discover-search-book-results--edition-filters),
+open **Filters**, choose French, then **Browse filter options**. Select Slate Press
+and apply. The large-print edition remains. Remove the publisher to see both French
+editions. Changing the language of the titles on screen is a separate preference.
+
 ## Analyze this page
 
 Open **Analyze this page** above the submitted results when there are at least two catalogue
@@ -59,7 +100,12 @@ entry, then open a work and use **Back** to return to it in the list.
 
 The numbers describe **this page**. Moving to another page changes the sample. A work can
 share an author with one result and a genre with another. The groups can overlap. **No year
-shown** says what the list displays. Open the entry to check whether a date is known.
+in these results** means the search returned no usable date for that entry. An ordinary
+Book row can leave out a year that appears here. Open the entry to check its publication details.
+
+When the year matters, [compare books published from 2014 to 2018](https://storybook.rezics.com/?path=/story/discover-search-book-results--publication-window).
+The list shows each publication year beside its book. Remove the date range to see
+*War and Peace* again. You can still compare years in the analysis.
 
 [Compare records and evidence](analytics.md) · [Check a citation](sources.md)
 
@@ -75,6 +121,7 @@ or is incomplete, retry it before creating an entry.
 
 ## Availability
 
-The first public release targets Book, Book series and Edition searches. Other result types
-require separate access. More detailed filters, searches within selected sources and sorting
-by rating are planned for later releases.
+Guests can search the Book catalogue and choose the preset character ranges on
+Books. Custom counts, additional filters, other sources and sorting by rating depend
+on [search access](../scope.md). Each example uses sample data and describes which
+choices you can try.

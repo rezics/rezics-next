@@ -1,4 +1,4 @@
-import { hasPublicBookSearchShape } from './request.ts';
+import { hasPublicBookSearchShape, isBasicSearchText } from './request.ts';
 import type { PublicFilterDependencyKey } from '../semantic/index.ts';
 import type {
   PublicCanonicalCaptureInput,
@@ -7,7 +7,7 @@ import type {
 } from './public-filter-consumer-contract.ts';
 import type { CustodyRetainedDefinition } from './public-filter-custody-contract.ts';
 import type { compileFilter } from './filter.ts';
-import { walkFilter, type FilterRelease } from '@rezics/filter';
+import { readBookCharacterSearch, walkFilter, type FilterRelease } from '@rezics/filter';
 import { admitFacets, codeFacet } from './facets.ts';
 import { publishedCatalogueProperties } from './catalogue-properties.ts';
 
@@ -123,6 +123,22 @@ export function validateCatalogueCoverage(input: PublicFilterConsumerCaptureInpu
     throw new TypeError('Property enrollment requires supported catalogue operands');
   if (input.catalogueNameSort !== undefined && (input.catalogueNameSort !== true || input.catalogueCoverage !== true))
     throw new TypeError('Name-sort enrollment requires the catalogue publication');
+  if (
+    input.bookCharacterIndex !== undefined &&
+    (input.bookCharacterIndex !== true ||
+      !input.pageSize ||
+      !input.generation ||
+      input.facetPopulation !== undefined ||
+      input.typeFacet ||
+      input.bookTypeList ||
+      input.catalogueCoverage ||
+      input.rating ||
+      input.overflowProperties?.length !== 1 ||
+      input.overflowProperties[0] !== 'rezics:characterCount' ||
+      !readBookCharacterSearch(input.filterDocument) ||
+      (input.text ? input.sort !== 'relevance' || !isBasicSearchText(input.text) : input.sort !== 'name'))
+  )
+    throw new TypeError('Book character postings require the exact Book bands and default order');
   if (
     input.bookTypeList !== undefined &&
     (input.bookTypeList !== true ||

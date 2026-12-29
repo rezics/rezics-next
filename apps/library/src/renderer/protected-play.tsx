@@ -18,6 +18,7 @@ import { Failure, Pending, useAction, useRemote } from './actions';
 type Props = {
   api: ProtectedGameDesktopApi;
   instanceId: string;
+  name: string;
   disabled: boolean;
 };
 
@@ -33,7 +34,7 @@ export function ProtectedPlay(props: Props) {
   );
 }
 
-function Review({ api, instanceId, disabled, close }: Props & { close: () => void }) {
+function Review({ api, instanceId, name, disabled, close }: Props & { close: () => void }) {
   const networkId = useId();
   const [network, setNetwork] = useState(false);
   const request = useRef<string | undefined>(undefined);
@@ -63,6 +64,7 @@ function Review({ api, instanceId, disabled, close }: Props & { close: () => voi
         <DialogHeader>
           <DialogTitle>Review protected play</DialogTitle>
           <DialogDescription>
+            <bdi className="mb-2 block font-semibold text-foreground wrap-anywhere">{name}</bdi>
             Use an unpacked game in its own folder. Remove private files first. This protects one run and cannot protect
             an installer.
           </DialogDescription>

@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { useCallback, useRef } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
@@ -158,6 +159,7 @@ function prepareBooks(changeDuringPreview = false) {
 const meta = {
   title: 'Discover/Search/Book Criteria',
   parameters: {
+    admitted: [...defaultStoryAdmissions, 'search', 'search_advanced'],
     layout: 'fullscreen',
     docs: {
       description: {
@@ -211,6 +213,7 @@ export const NinthTag: Story = {
     const page = within(canvasElement.ownerDocument.body);
     const filters = await page.findByRole('button', { name: (name) => name.includes(m.search_book_length_tags()) });
     await userEvent.click(filters);
+    await userEvent.click(await page.findByText(m.search_book_precision(), { selector: 'summary' }));
     const minimum = await page.findByRole('textbox', { name: m.search_book_words() + ' · ' + m.search_book_min() });
     await userEvent.type(minimum, '250');
     const book = within(minimum.closest<HTMLElement>('[data-book-criteria]')!);

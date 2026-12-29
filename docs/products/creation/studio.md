@@ -245,6 +245,9 @@ the saved text before choosing **Edit latest draft**. **Version history** lets y
 an earlier version with the current saved draft. **Copy into working draft** makes the
 earlier version editable. Save it to create another version.
 
+In the sample manuscript, [open chapter 521](https://storybook.rezics.com/?path=/story/pages-studio-manuscript--last-chapter).
+Return to the first page of the outline and check which chapter is still open in the editor.
+
 If you remember a sentence you cut, choose **Find in earlier versions** in that chapter's
 history. [Search the page](../../../apps/web/src/studio/manuscript-workspace.md#find-a-passage-you-cut),
 then **Inspect version** to check the wording. To keep your new ending, save your edits

@@ -99,8 +99,9 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
   const navigation = useMemo(() => new ManuscriptNavigation(), [session.visit]);
   const [outlineVisit, setOutlineVisit] = useState<number | null>(null);
   const open = outlineVisit === session.visit;
-  const state = useRef({ dialog, session });
-  state.current = { dialog, session };
+  const pausedChoices = paused?.progress.choices.size ?? 0;
+  const state = useRef({ dialog, session, pausedChoices });
+  state.current = { dialog, session, pausedChoices };
 
   function closeOutline() {
     flushSync(() => setOutlineVisit(null));
@@ -128,19 +129,19 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
   }
 
   function run(action: () => Promise<void>, lockSource = false) {
+    const refresh = () => (lockSource ? flushSync(render) : render());
     const settled = action();
-    if (lockSource) flushSync(render);
-    else render();
+    refresh();
     void settled.then(() => {
-      render();
-      // A disabled or removed file command can leave keyboard focus on the page.
-      if (!state.current.dialog && document.activeElement === document.body) focusManuscript();
+      // Restore the editable CodeMirror view before returning focus after a cancelled file picker.
+      refresh();
+      if (!session.pending && !state.current.dialog && document.activeElement === document.body) focusManuscript();
     });
   }
 
   function replaceManuscript(action: 'new' | 'open', discardConfirmed = false) {
     if (session.pending) return;
-    if (session.dirty && !discardConfirmed) {
+    if ((session.dirty || state.current.pausedChoices) && !discardConfirmed) {
       setDialog(action);
       return;
     }
@@ -153,6 +154,16 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
     void getCurrentWindow()
       .destroy()
       .catch(() => setWindowError(true));
+  }
+
+  function preserve(action: 'open' | 'new' | 'close') {
+    if (paused && pausedChoices) return setDialog({ returning: paused });
+    setDialog(null);
+    run(async () => {
+      if (!(await session.saveBeforeLeaving())) return;
+      if (action === 'close') close();
+      else replaceManuscript(action);
+    });
   }
 
   useEffect(() => {
@@ -198,7 +209,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
       else replaceManuscript(key === 'n' ? 'new' : 'open');
     }
     function protectUnload(event: BeforeUnloadEvent) {
-      if (session.dirty && !isTauri()) event.preventDefault();
+      if ((session.dirty || state.current.pausedChoices) && !isTauri()) event.preventDefault();
     }
     globalThis.addEventListener('keydown', onNavigate, true);
     globalThis.addEventListener('keydown', onKeyDown);
@@ -209,7 +220,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
     if (isTauri()) {
       void getCurrentWindow()
         .onCloseRequested((event) => {
-          if (session.pending || session.dirty || state.current.dialog === 'proof') {
+          if (session.pending || session.dirty || state.current.pausedChoices || state.current.dialog === 'proof') {
             event.preventDefault();
             if (!session.pending && !state.current.dialog) setDialog('close');
           }
@@ -234,20 +245,21 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
 
   const busy = session.pending !== null;
   const taskAction = task === null ? 'Place the caret on a task' : task ? 'Reopen task' : 'Mark task complete';
+  const empty = !session.hasFile && !session.dirty && !navigation.canGoBack && !navigation.canGoForward;
   const fileActions = [
-    {
-      label: 'New',
-      icon: <FilePlus2 />,
-      title: isMac ? 'New manuscript (⌘N)' : 'New manuscript (Ctrl+N)',
-      shortcut: isMac ? 'Meta+N' : 'Control+N',
-      onSelect: () => replaceManuscript('new'),
-    },
     {
       label: 'Open…',
       icon: <FolderOpen />,
       title: isMac ? 'Open manuscript (⌘O)' : 'Open manuscript (Ctrl+O)',
       shortcut: isMac ? 'Meta+O' : 'Control+O',
       onSelect: () => replaceManuscript('open'),
+    },
+    {
+      label: 'New',
+      icon: <FilePlus2 />,
+      title: isMac ? 'New manuscript (⌘N)' : 'New manuscript (Ctrl+N)',
+      shortcut: isMac ? 'Meta+N' : 'Control+N',
+      onSelect: () => replaceManuscript('new'),
     },
     {
       label: 'Compare with…',
@@ -272,6 +284,8 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
       onSelect: () => run(() => session.saveAs()),
     },
   ];
+  const openFile = fileActions[0]!;
+  const desktopActions = empty ? fileActions.slice(1) : fileActions;
   return (
     <main className="flex h-dvh flex-col text-sm antialiased">
       <header className="shrink-0 border-b px-3 py-2 max-[23rem]:px-1 sm:px-4">
@@ -280,7 +294,20 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
           className="gap-x-1 max-[23rem]:gap-x-0 max-lg:justify-between lg:flex-nowrap [&>div:first-child]:flex-nowrap max-lg:[&>div:first-child]:basis-full"
           context={
             <>
-              <div role="group" aria-label="Manuscript navigation" className="flex shrink-0">
+              {empty && (
+                <Button
+                  variant="outline"
+                  className="ui-control"
+                  disabled={busy}
+                  title={openFile.title}
+                  aria-keyshortcuts={openFile.shortcut}
+                  onClick={openFile.onSelect}
+                >
+                  {openFile.icon}
+                  {openFile.label}
+                </Button>
+              )}
+              <div role="group" aria-label="Manuscript navigation" className={empty ? 'hidden' : 'flex shrink-0'}>
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -425,7 +452,7 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
               />
             </div>
             <div className="hidden gap-0.5 lg:flex">
-              {fileActions.map(({ label, icon, title, shortcut, compactClass, onSelect }) => (
+              {desktopActions.map(({ label, icon, title, shortcut, compactClass, onSelect }) => (
                 <ToolbarButton
                   key={label}
                   className={compactClass ?? 'max-[86rem]:px-1.5 max-[86rem]:[&>span:last-child]:hidden'}
@@ -453,11 +480,12 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
               <div>
                 <p>
                   <strong>
+                    <bdi>{session.name}</bdi>
                     {session.conflict.recoveryName
-                      ? 'The save needs review.'
+                      ? ' needs review after saving.'
                       : session.conflict.externalSource === null
-                        ? 'The file is missing or unreadable.'
-                        : 'The file changed on disk.'}
+                        ? ' is missing or unreadable.'
+                        : ' changed on disk.'}
                   </strong>{' '}
                   {paused ? (
                     <span className="tabular-nums">
@@ -559,6 +587,10 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
         <DiscardDialog
           action={dialog}
           name={session.name}
+          dirty={session.dirty}
+          pausedChoices={pausedChoices}
+          copy={!!session.conflict}
+          onPreserve={() => preserve(dialog)}
           onCancel={() => setDialog(null)}
           onConfirm={() => (dialog === 'close' ? close() : replaceManuscript(dialog, true))}
         />

@@ -52,7 +52,7 @@ function part(id: string, content: unknown): Snak {
   return { property: { id, data_type: properties[id]!.datatype }, value: { type: 'value', content } };
 }
 
-export function exampleSubjectRead(entry: CatalogueEntry, locale: string, characters?: number): SubjectRead {
+export function exampleSubjectRead(entry: CatalogueEntry, locale: string, characters = entry.characters): SubjectRead {
   const statements: SubjectRead['subject']['statements'] = {};
   const related: SubjectRead['related'] = {};
   let sequence = catalogue.indexOf(entry) * 100;
@@ -215,6 +215,7 @@ export function exampleSubjectPage(subjectId: string, locale: string) {
 // Only conditions authored in these examples. Unknown terms never broaden a list.
 export function matches(entry: CatalogueEntry, filter: PageFilter): boolean {
   if ('and' in filter) return filter.and.every((child) => matches(entry, child));
+  if ('or' in filter) return filter.or.some((child) => matches(entry, child));
   if ('type' in filter) return filter.type.in.includes(entry.type);
   if (!('statement' in filter)) return false;
   const term = filter.statement;
@@ -229,14 +230,40 @@ export function matches(entry: CatalogueEntry, filter: PageFilter): boolean {
         (!term.concept || entryById.get(id)?.items?.['skos:inScheme']?.includes(term.concept.scheme)),
     );
   }
+  if (term.property === 'rezics:characterCount' && term.range.type === 'quantity' && term.range.unit === '1') {
+    const { gte, lte } = term.range;
+    return (
+      entry.characters !== undefined &&
+      entry.characters >= Number(gte ?? -Infinity) &&
+      entry.characters <= Number(lte ?? Infinity)
+    );
+  }
   if (term.property !== 'schema:datePublished' || term.range.type || term.range.unit || !entry.year) return false;
   return entry.year >= (term.range.gte ?? -Infinity) && entry.year <= (term.range.lte ?? Infinity);
 }
 
-export function searchHit(entry: CatalogueEntry, locale: string) {
+export function searchHit(entry: CatalogueEntry, locale: string, showYear = false) {
   const hit = { id: entry.id, type: entry.type, labels: entry.labels, summary: summary(entry, locale) };
   if (entry.collections === undefined) return hit;
   const observation = '2026-12-01T00:00:00.000Z';
+  const source = { label: copy('Catalogue', '書誌', '書目'), observation };
+  const form = entry.items?.['wdt:P7937']?.[0];
+  const medium = form === undefined ? undefined : entryById.get(form)?.labels;
+  const facts = [];
+  if (showYear && entry.year !== undefined)
+    facts.push({
+      property: 'schema:datePublished',
+      label: copy('Published', '刊行年', '出版年'),
+      value: { kind: 'time', year: entry.year },
+      source,
+    });
+  if (entry.characters !== undefined)
+    facts.push({
+      property: 'rezics:characterCount',
+      label: copy('Characters', '文字数', '字數'),
+      value: { kind: 'quantity', amount: String(entry.characters), unit: '1' },
+      source,
+    });
   return {
     ...hit,
     catalogueContext: {
@@ -245,9 +272,9 @@ export function searchHit(entry: CatalogueEntry, locale: string) {
       target: { id: entry.id },
       state: 'ready',
       observation,
-      medium: entry.year ? { en: String(entry.year) } : (release.release as Release).types[entry.type]!.labels,
+      medium: medium ?? (release.release as Release).types[entry.type]!.labels,
       creators: [],
-      facts: [],
+      facts,
       statistic: {
         measure: copy('Collections', 'コレクション', '收藏數'),
         value: entry.collections,

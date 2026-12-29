@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { Link } from '@tanstack/react-router';
+import { datedChoices } from '../dated-choices';
+import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Link, useRouter } from '@tanstack/react-router';
 import {
   ArrowRight,
   BookOpen,
@@ -25,6 +26,9 @@ import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { productName } from '../shell/product-navigation';
 import type { OwnDraftPageData } from '../threads';
+import { draftDestination, DraftSaveTime, draftTitle } from '../threads/own-drafts/choices';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
+import { browserSessionOwner } from '../session/browser-state';
 import { resumableDrafts } from './creator-drafts';
 import { creatorEntryCopy } from './creator-entry-copy';
 import { videos } from './video/title';
@@ -156,13 +160,30 @@ export function CreatorDrafts({
 }) {
   const locale = getLocale();
   const drafts = resumableDrafts(page);
-  const shown = overview ? drafts.slice(0, 1) : drafts;
+  const shown = datedChoices(overview ? drafts.slice(0, 1) : drafts, locale, (entry) => ({
+    id: entry.id,
+    title: draftTitle(entry, locale),
+    context: draftDestination(entry, locale),
+    at: entry.savedAt,
+  }));
+  const router = useRouter();
+  const section = useRef<HTMLElement>(null);
+  const owner = JSON.stringify([
+    browserSessionOwner.getSnapshot().revision,
+    page.viewer.accountId,
+    page.viewer.authnEpoch,
+    locale,
+  ]);
+  useLayoutEffect(() => {
+    if (section.current && page.state === 'ready')
+      restoreHistoryReturnFocus(router, 'own-drafts', section.current, owner);
+  }, [router, owner, page]);
   return (
-    <section aria-labelledby="studio-drafts-heading" className="grid min-w-0 gap-2">
+    <section ref={section} aria-labelledby="studio-drafts-heading" className="grid min-w-0 gap-2">
       <ActionBar
         label={m.rw_studio_discussion_drafts()}
         context={
-          <h2 className="text-lg font-semibold" id="studio-drafts-heading">
+          <h2 className="text-lg font-semibold" id="studio-drafts-heading" tabIndex={-1} data-history-return-heading>
             {m.rw_studio_discussion_drafts()}
           </h2>
         }
@@ -182,29 +203,32 @@ export function CreatorDrafts({
       {page.state === 'preparing' ? <p role="status">{m.own_drafts_preparing()}</p> : null}
       {shown.length ? (
         <ol className="min-w-0 divide-y border-t">
-          {shown.map((entry) => (
-            <li key={entry.id}>
-              <Link
-                preload={false}
-                to="/studio"
-                search={{ postId: entry.id }}
-                className="group flex min-w-0 items-center gap-3 py-3.5 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                <FilePenLine aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-                <span className="grid min-w-0 flex-1 gap-1">
-                  <bdi className="line-clamp-2 font-semibold wrap-anywhere group-hover:underline">
-                    {entry.title?.trim() || m.own_drafts_no_title()}
-                  </bdi>
-                  <span className="text-sm text-muted-foreground">
-                    {m.own_drafts_saved_at()}{' '}
-                    <time dateTime={entry.savedAt}>
-                      {new Date(entry.savedAt).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}
-                    </time>
+          {shown.map((choice) => (
+            <li key={choice.row.id} className="group relative flex min-w-0 items-start gap-3 py-3 hover:bg-muted/40">
+              <FilePenLine aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1">
+                <Link
+                  preload={false}
+                  to="/studio"
+                  search={{ postId: choice.row.id }}
+                  aria-label={`${choice.title} · ${choice.detail} · ${m.rw_studio_resume()}`}
+                  data-history-return-key={choice.row.id}
+                  onClick={(event) => {
+                    rememberHistoryReturnFocus(router, 'own-drafts', event, owner);
+                  }}
+                  className="flex min-w-0 items-center gap-3 after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
+                >
+                  <bdi className="min-w-0 flex-1 font-semibold wrap-anywhere group-hover:underline">{choice.title}</bdi>
+                  <span className="sr-only sm:not-sr-only sm:text-sm sm:font-medium">{m.rw_studio_resume()}</span>
+                  <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
+                </Link>
+                <div className="mt-1 flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
+                  <bdi>{choice.context}</bdi>
+                  <span className="[&_button]:relative">
+                    <DraftSaveTime choice={choice} locale={locale} />
                   </span>
-                </span>
-                <span className="sr-only sm:not-sr-only sm:text-sm sm:font-medium">{m.rw_studio_resume()}</span>
-                <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
-              </Link>
+                </div>
+              </div>
             </li>
           ))}
         </ol>

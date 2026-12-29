@@ -1,3 +1,4 @@
+import { clipTime } from './clip-time';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
@@ -456,7 +457,12 @@ export function Reader({
                     ·{' '}
                   </>
                 )}
-                Saved {item.quote ? 'passage' : 'text'} · {new Date(item.captured).toLocaleString()}
+                Saved {item.quote ? 'passage' : 'text'} · {clipTime(item.captured)}
+                {reading && (
+                  <span className="block">
+                    {inbox.added} · {clipTime(reading.added)}
+                  </span>
+                )}
               </small>
               <div className="row">
                 <Button className="ui-control-sm" size="sm" variant="ghost" disabled={busy} onClick={edit}>

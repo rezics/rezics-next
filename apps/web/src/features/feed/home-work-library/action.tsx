@@ -27,17 +27,26 @@ export function WorkLibraryAction({
   subjectType?: string;
   signedIn: boolean;
   entry?: 'present' | 'absent' | 'unavailable' | undefined;
-  shelf?: { options: string; target?: string | undefined } | undefined;
+  shelf?: { options: string; target?: string | undefined; choose?: string | undefined } | undefined;
 }) {
   const options = { locale: locale as Locale };
   const asset = isAssetShelf(subjectType);
-  const label = asset ? m.library_subject_sign_in({}, options) : m.feed_action_library({}, options);
+  const label = asset ? m.library_subject_sign_in({}, options) : (shelf?.choose ?? m.feed_action_library({}, options));
   const destination = href + (href.includes('?') ? '&' : '?') + 'slot=collections';
+  const actionClass = cn(
+    pillClass,
+    'h-auto max-w-full whitespace-normal',
+    shelf &&
+      'scroll-mt-[calc(var(--shell-header-height,0px)+1rem)] scroll-mb-[calc(var(--bottom-nav-height,0px)+1rem)]',
+  );
   if (!signedIn)
     return (
       <AccountActionDialog
         returnTo={destination}
-        action={{ label: m.library_subject_sign_in({}, options), target: title }}
+        action={{
+          label: shelf?.choose ? m.library_sign_in({}, options) : m.library_subject_sign_in({}, options),
+          target: title,
+        }}
         trigger={
           <Button
             type="button"
@@ -45,7 +54,7 @@ export function WorkLibraryAction({
             size="sm"
             aria-label={`${label}: ${title}`}
             data-slot="feed-library-action"
-            className={cn(pillClass, 'h-auto max-w-full whitespace-normal')}
+            className={actionClass}
           >
             <LibraryIcon aria-hidden />
             <span>{label}</span>
@@ -65,13 +74,7 @@ export function WorkLibraryAction({
   return (
     <a
       href={destination}
-      className={cn(
-        buttonVariants({ variant: 'ghost', size: 'sm' }),
-        pillClass,
-        'h-auto max-w-full whitespace-normal',
-        shelf &&
-          'scroll-mt-[calc(var(--shell-header-height,0px)+1rem)] scroll-mb-[calc(var(--bottom-nav-height,0px)+1rem)]',
-      )}
+      className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), actionClass)}
       aria-label={`${action}: ${title}`}
       data-slot="feed-library-action"
     >

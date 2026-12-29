@@ -31,10 +31,12 @@ export function ReadingFilters({ filters, change }: { filters: ClipFilters; chan
 
 export function ReadingAction({
   item,
+  context,
   disabled,
   change,
 }: {
   item: Entry;
+  context: string;
   disabled: boolean;
   change: (next: ReadingPlace) => void;
 }) {
@@ -46,7 +48,7 @@ export function ReadingAction({
       className="ui-control-sm clip-inbox-action"
       size="sm"
       variant="ghost"
-      aria-label={label + ' · ' + item.title}
+      aria-label={label + ' · ' + item.title + ' · ' + context}
       title={label}
       disabled={disabled}
       onClick={() => change(reading ? { ...reading, finished: reading.finished ? undefined : true } : queuePlace())}
@@ -57,14 +59,14 @@ export function ReadingAction({
   );
 }
 
-export type ReadingChange = Pick<SavedClip, 'id' | 'title' | 'revision'> & {
+export type ReadingChange = Pick<SavedClip, 'id' | 'title' | 'site' | 'revision'> & {
   before?: ReadingPlace;
   finished: boolean;
 };
 
 // Keep just enough for a revision-checked undo. Never retain an article or its notes in the notice.
-export function readingChange({ id, title, revision, reading }: SavedClip, before?: ReadingPlace): ReadingChange {
-  return { id, title, revision, before, finished: !!reading?.finished };
+export function readingChange({ id, title, site, revision, reading }: SavedClip, before?: ReadingPlace): ReadingChange {
+  return { id, title, site, revision, before, finished: !!reading?.finished };
 }
 
 export function ReadingNotice({
@@ -80,8 +82,7 @@ export function ReadingNotice({
     <div className="row clip-inbox-notice">
       <p role="status">
         {!change.before ? inbox.added : change.finished ? inbox.finished : inbox.reopened}
-        {' · '}
-        <bdi>{change.title}</bdi>
+        <bdi>{[change.title, change.site].filter(Boolean).join(' · ')}</bdi>
       </p>
       <Button className="ui-control-sm" variant="ghost" size="sm" disabled={disabled} onClick={undo}>
         <Undo2 aria-hidden />

@@ -6,6 +6,7 @@ import { ReadStatus, useEntries } from './entries';
 import { Details } from './details';
 import { PasswordChange, type PasswordAction } from './login-password';
 import { ItemAudience } from './item-audience';
+import { ChoiceHint, type ChoiceHintProps } from './references';
 import type { Draft } from './editor';
 import { itemAudience, writable, type Groups } from './model';
 
@@ -15,6 +16,7 @@ export function ItemDetails({
   groups,
   versions,
   choice,
+  hint,
   follow,
   edit,
 }: {
@@ -23,6 +25,7 @@ export function ItemDetails({
   groups: Groups;
   versions: Entry[];
   choice?: ItemChoice;
+  hint?: ChoiceHintProps;
   follow: (item: string) => void;
   edit: (draft: Draft) => void;
 }) {
@@ -54,6 +57,7 @@ export function ItemDetails({
         <>
           <div className="mb-4">
             <ItemAudience view={view} audience={itemAudience(view, profile, item)} />
+            {hint && <ChoiceHint {...hint} />}
           </div>
           <Details
             add={edit}
@@ -70,6 +74,7 @@ export function ItemDetails({
             edit={(row) =>
               edit({
                 item,
+                hint: hint ?? (choice?.hint ? { item: choice.hint } : undefined),
                 value: row.value,
                 startVersion: versions.findIndex((version) => version.id === row.id) + 1,
                 parents: versions.map((version) => version.id),

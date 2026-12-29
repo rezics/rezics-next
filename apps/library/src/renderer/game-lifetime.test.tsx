@@ -8,14 +8,30 @@ test('a player can decline interrupted-session recovery and confirm the exact se
     const { LifetimeStatus } = await import('./game-lifetime');
     const api = { confirmGameClosed: mock(async (_id: string) => {}) };
     const session: Session = {
-      sessionId: 'current', instanceId: 'game', pid: 123, startedAt: 123, title: 'Fixture', destinations: [],
+      sessionId: 'current',
+      instanceId: 'game',
+      pid: 123,
+      startedAt: 123,
+      title: 'Fixture',
+      destinations: [],
     };
-    await act(async () => root.render(<LifetimeStatus api={api} session={{ ...session, lifetime: 'job' }} />));
+    await act(async () =>
+      root.render(
+        <LifetimeStatus api={api} name="Fixture · Steam · 54321" session={{ ...session, lifetime: 'job' }} />,
+      ),
+    );
     expect(button('Game is closed')).toBeUndefined();
-    await act(async () => root.render(
-      <LifetimeStatus api={api} session={{ ...session, pid: 0, lifetime: 'interrupted' }} />,
-    ));
+    await act(async () =>
+      root.render(
+        <LifetimeStatus
+          api={api}
+          name="Fixture · Steam · 54321"
+          session={{ ...session, pid: 0, lifetime: 'interrupted' }}
+        />,
+      ),
+    );
     await click('Game is closed');
+    expect(text()).toContain('Fixture · Steam · 54321');
     expect(text()).toContain('Back up saves manually');
     await click('Cancel');
     expect(api.confirmGameClosed).not.toHaveBeenCalled();

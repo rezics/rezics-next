@@ -1,6 +1,6 @@
 import { parseText } from '../../../../packages/search-text/src/index.ts';
 import { usesQueryTextOperators } from './query-text-operators';
-import { parseFilter } from '@rezics/filter';
+import { bookCharacterFilter, parseFilter, readBookCharacterBands, readBookCharacterSearch } from '@rezics/filter';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { LIBRARY_PAGE_LIMIT } from '../library/read-query';
 import { problemCode } from './refinement/request';
@@ -66,8 +66,45 @@ export function bookCatalogueSelection(params: SearchLoaderDeps): readonly strin
     return values;
 }
 
+/** A plain Book and one complete length group can use the catalogue reader. Never strip a
+ * sibling constraint to qualify. A shared link can carry the entire search in one document. */
+export function catalogueCharacterBands(params: SearchLoaderDeps) {
+  if (
+    params.invalidInput ||
+    params.resourceScope ||
+    params.ratingPopulation ||
+    params.geo ||
+    params.sort ||
+    params.kinds?.length ||
+    (params.syntax && usesQueryTextOperators(params.query))
+  )
+    return;
+  const keys = Object.keys(params.ranges ?? {});
+  const { condition, filter, ranges, ...base } = params;
+  if (keys.length) {
+    if (keys.length !== 1 || !ranges?.['rezics:characterCount']) return;
+    const types = bookCatalogueSelection({ ...base, condition, filter });
+    if (types?.length !== 1 || types[0] !== 'schema:Book') return;
+    return readBookCharacterBands({
+      statement: { property: 'rezics:characterCount', range: ranges['rezics:characterCount'] },
+    });
+  }
+  if (Boolean(condition) === Boolean(filter)) return;
+  let expression: unknown = condition;
+  if (filter) {
+    try {
+      expression = JSON.parse(filter);
+    } catch {
+      return;
+    }
+  }
+  if (!params.type && !Object.keys(params.facets).length) return readBookCharacterSearch(expression);
+  const types = bookCatalogueSelection(base);
+  if (types?.length === 1 && types[0] === 'schema:Book') return readBookCharacterBands(expression);
+}
+
 export function isBookCatalogueSearch(params: SearchLoaderDeps): boolean {
-  return bookCatalogueSelection(params) !== undefined;
+  return bookCatalogueSelection(params) !== undefined || catalogueCharacterBands(params) !== undefined;
 }
 
 /** Native mixed Book cards already supply their released facts for these ordinary refinements. */
@@ -99,9 +136,12 @@ function searchText({ query, syntax }: SearchLoaderDeps) {
 
 export function bookCatalogueSearchRequest(params: SearchLoaderDeps, languages: string[]) {
   const types = bookCatalogueSelection(params);
-  if (!types) return null;
+  const bands = types ? undefined : catalogueCharacterBands(params);
+  const group = bands && bookCharacterFilter(bands);
+  const filter = types ? { type: { in: [...types] } } : group && { and: [{ type: { in: ['schema:Book'] } }, group] };
+  if (!filter) return null;
   return {
-    filter: { type: { in: [...types] } },
+    filter,
     languages: params.languages ?? languages,
     descriptions: true,
     limit: 20,

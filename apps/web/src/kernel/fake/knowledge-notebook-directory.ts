@@ -24,25 +24,60 @@ export const notebookDirectoryExample = {
 const directoryPath = `/v1/accounts/${knowledgeCreateAccount}/knowledge/notebooks`;
 const { notebook, placement } = notebookDirectoryExample;
 const privateHeaders = { 'cache-control': 'private, no-store' };
-let active: { failOutline: boolean; shared: boolean } | undefined;
+const firstPage = [
+  'The fox and the rose',
+  'Illustrations and early sketches',
+  'Questions for Friday’s reading group',
+  'Comparing translations',
+  'Maps of the journey',
+].map((title, index) => ({
+  ...notebook,
+  title,
+  notebookId: `0192f3a0-6c1e-7b2a-9d4e-00000000004${index}`,
+}));
+const laterPage = [
+  notebook,
+  { ...notebook, notebookId: '0192f3a0-6c1e-7b2a-9d4e-000000000011', title: 'Reading journal' },
+  { ...notebook, notebookId: '0192f3a0-6c1e-7b2a-9d4e-000000000012', title: 'Reading journal' },
+  {
+    ...notebook,
+    notebookId: '0192f3a0-6c1e-7b2a-9d4e-000000000013',
+    title: 'Reading journal',
+    createdAt: '2026-10-18T13:21:00Z',
+  },
+];
+let active: { failOutline: boolean; shared: boolean; paged: boolean } | undefined;
 
-export function prepareNotebookDirectory({ shared = false } = {}) {
-  const fixture = { failOutline: !shared, shared };
+export function prepareNotebookDirectory({ shared = false, paged = false } = {}) {
+  const fixture = { failOutline: !shared && !paged, shared, paged };
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
   };
 }
 
-function readRefusal(request: Request, page = true) {
+function readRefusal(request: Request, page = true, directory = false) {
   if (
     storyAccountId() !== knowledgeCreateAccount ||
     request.headers.get('authorization') !== 'Bearer recorded-story-token'
   )
     return { status: 403, code: 'forbidden', headers: privateHeaders };
   const query = new URL(request.url).searchParams;
-  if (page && (query.size !== 1 || query.get('limit') !== '20'))
+  const allowed = directory && active?.paged ? ['limit', 'cursor', 'subjectId'] : ['limit'];
+  if (
+    page &&
+    (query.get('limit') !== '20' ||
+      Array.from(query.keys()).some((name) => !allowed.includes(name) || query.getAll(name).length !== 1))
+  )
     return { status: 400, code: 'invalid_request', headers: privateHeaders };
+}
+
+function findNotebook(id?: string) {
+  return active?.paged
+    ? [...firstPage, ...laterPage].find((row) => row.notebookId === id)
+    : notebook.notebookId === id
+      ? notebook
+      : undefined;
 }
 
 export const routes: FakeRoute[] = [
@@ -55,15 +90,17 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: `${directoryPath}/${notebook.notebookId}`,
-    story: ({ request }) => {
-      if (!active?.shared) return;
+    path: new RegExp(`^${directoryPath}/([^/]+)$`),
+    story: ({ request, match }) => {
+      if (!active?.shared && !active?.paged) return;
+      const selected = findNotebook(match?.[1]);
+      if (!selected) return;
       return (
         readRefusal(request, false) ?? {
           status: 200,
           headers: privateHeaders,
-          ...notebook,
-          unshared: false,
+          ...selected,
+          unshared: !active.shared,
           metadataRevisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000031',
         }
       );
@@ -92,14 +129,31 @@ export const routes: FakeRoute[] = [
     path: directoryPath,
     story: ({ request }) => {
       if (!active) return;
-      return readRefusal(request) ?? { status: 200, notebooks: [notebook], next: null, headers: privateHeaders };
+      const refusal = readRefusal(request, true, true);
+      if (refusal) return refusal;
+      if (!active.paged) return { status: 200, notebooks: [notebook], next: null, headers: privateHeaders };
+      const query = new URL(request.url).searchParams;
+      const subject = query.get('subjectId');
+      const cursor = query.get('cursor');
+      if (subject && subject !== notebook.subjectId)
+        return { status: 200, notebooks: [], next: null, headers: privateHeaders };
+      const next = subject ? 'later-subject' : 'later';
+      if (cursor && cursor !== next) return { status: 409, code: 'conflict', headers: privateHeaders };
+      return {
+        status: 200,
+        notebooks: cursor ? laterPage : firstPage,
+        next: cursor ? null : next,
+        headers: privateHeaders,
+      };
     },
   },
   {
     method: 'GET',
-    path: `${directoryPath}/${notebook.notebookId}/outline`,
-    story: ({ request }) => {
+    path: new RegExp(`^${directoryPath}/([^/]+)/outline$`),
+    story: ({ request, match }) => {
       if (!active) return;
+      const selected = findNotebook(match?.[1]);
+      if (!selected) return;
       const refusal = readRefusal(request);
       if (refusal) return refusal;
       if (active.failOutline) {
@@ -108,10 +162,10 @@ export const routes: FakeRoute[] = [
       }
       return {
         status: 200,
-        notebookId: notebook.notebookId,
+        notebookId: selected.notebookId,
         parentPlacementId: null,
-        structureRevisionId: notebook.structureRevisionId,
-        placements: [placement],
+        structureRevisionId: selected.structureRevisionId,
+        placements: selected === notebook ? [placement] : [],
         next: null,
         headers: privateHeaders,
       };

@@ -1,11 +1,12 @@
 import { NotebookPen, PanelsTopLeft } from 'lucide-react';
 import type { Command } from './CommandBar';
 import { folderPath } from './folders';
-import { describeLink, openItem, siteLabel, type Run, type Workspace } from './library';
+import { describeLink, openItem, type Run, type Workspace } from './library';
 import { noteDisplay, noteMatch, openNote, type ResearchNote } from './note-library';
 import { openAccountNote } from './account-library';
 import { resourceIcon } from './Resources';
-import { tabSite, type useTabs } from './Tabs';
+import { tabLabels, type useTabs } from './Tabs';
+import { returnToTab } from './tabMembership';
 
 // Both the side panel and the new tab search the same workspace. A live tab
 // activates in place. A saved resource always opens its own destination.
@@ -15,15 +16,15 @@ export function destinations(
   run: Run,
   personal?: ResearchNote[],
 ) {
-  const live: Command[] = tabs.map((tab) => {
-    const url = tabSite(tab);
+  const live: Command[] = tabLabels(tabs).map(({ tab, title, url, detail }) => {
     return {
-      title: tab.title || 'Tab ' + (tab.index + 1),
+      title,
+      tab,
       effect: 'Switch to tab',
       icon: PanelsTopLeft,
-      detail: url ? siteLabel(url) : 'Browser',
+      detail: detail || 'Browser',
       address: url,
-      action: () => run(() => chrome.tabs.update(tab.id, { active: true })),
+      action: () => run(() => returnToTab(space.id, tab)),
     };
   });
   const notes: Command[] = (personal ?? space.notes ?? [])

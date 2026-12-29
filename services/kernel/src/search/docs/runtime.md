@@ -7,10 +7,12 @@ Follow a request from [HTTP admission](../http/routes.ts) through [execution](..
 ## Default public runtime composition
 
 The mounted Subject Search operation admits an anonymous or ordinary account query over an exact positive
-Book, Book Series or Edition Type selection with the basic text and sort grammar. The shared bibliographic
-Types are declared in Definitions. All other requests on the same operation require the Search platform gate;
-advanced requests also require the existing advanced gate. The canonical Web Book search sends the native
-Subject request and renders its current Subjects and continuation.
+Book, Book Series or Edition Type selection with the basic text and sort grammar. An unscoped Book
+query in default order can also specify [fixed character bands](../../../../../docs/capabilities/search/conditions.md#book-character-bands).
+Both paths check Global access and the current reader’s access to each selected Book. The band query keeps
+its statement dependencies through [candidate selection and continuation](cost-filters.md#book-character-bands).
+Type-only lists, literal ranking and previews keep their own admission checks. Other requests require
+the Search platform gate. Advanced requests also require the existing advanced gate.
 
 Request and continuation handles forward the same native page opener; irrelevant excluded-key
 reductions retain useful permitted pages during Search-only lag, while returned-subject and filter/order

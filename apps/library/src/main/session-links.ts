@@ -1,4 +1,4 @@
-import type { DestinationId, Session } from '@rezics/launcher-contract';
+import type { DestinationId, LauncherApi, Session } from '@rezics/launcher-contract';
 import type { DesktopOverlayStatus, OverlayStatus } from '../shared/desktop';
 
 type Attempt = NonNullable<DesktopOverlayStatus['failedLink']>;
@@ -11,7 +11,7 @@ export class SessionLinks {
   #failed: Attempt | undefined;
 
   constructor(
-    private readonly openDestination: (sessionId: string, destination: DestinationId) => Promise<void>,
+    private readonly openDestination: LauncherApi['openDestination'],
     private readonly notify: () => void,
   ) {}
 
@@ -34,14 +34,14 @@ export class SessionLinks {
     return this.#failed ? { ...status, failedLink: this.#failed } : status;
   }
 
-  async open(sessionId: string, destination: DestinationId) {
+  async open(sessionId: string, destination: DestinationId, selection?: number) {
     const attempt = { sessionId, destination };
     if (this.#sessionId === sessionId) {
       this.#latest = attempt;
       this.#clearFailure();
     }
     try {
-      await this.openDestination(sessionId, destination);
+      await this.openDestination(sessionId, destination, selection);
     } catch {
       if (this.#latest === attempt) {
         this.#failed = attempt;

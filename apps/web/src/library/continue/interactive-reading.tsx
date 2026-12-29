@@ -13,10 +13,12 @@ const SavedStories = lazy(async () => {
       scope,
       locale,
       preview,
+      linked,
     }: {
       scope: ReturnType<typeof useRecoveryLifetime>;
       locale: Locale;
       preview: boolean;
+      linked: boolean;
     }) {
       const source = useMemo(
         () =>
@@ -37,13 +39,22 @@ const SavedStories = lazy(async () => {
           source={source}
           locale={locale}
           preview={preview}
+          linked={linked}
         />
       );
     },
   };
 });
 
-export function InteractiveReading({ locale, preview = false }: { locale: Locale; preview?: boolean }) {
+export function InteractiveReading({
+  locale,
+  preview = false,
+  linked = false,
+}: {
+  locale: Locale;
+  preview?: boolean;
+  linked?: boolean;
+}) {
   const admitted = useOperation('gamebook_progress.list');
   const scope = useRecoveryLifetime(preview ? 'library' : 'continue', locale);
   const [owner, setOwner] = useState({ scope, episode: 0 });
@@ -54,7 +65,7 @@ export function InteractiveReading({ locale, preview = false }: { locale: Locale
   if (!admitted || !scope.subject || !scope.csrfToken) return null;
   return (
     <Suspense fallback={null}>
-      <SavedStories key={owner.episode} scope={scope} locale={locale} preview={preview} />
+      <SavedStories key={owner.episode} scope={scope} locale={locale} preview={preview} linked={linked} />
     </Suspense>
   );
 }

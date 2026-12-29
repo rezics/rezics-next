@@ -6,10 +6,11 @@ import { m } from '../paraglide/messages.js';
 import { subjectHref } from './subject-href';
 
 export type Labels = ReadonlyMap<string, string>;
-export function useSubjectLabels(ids: string[]): Labels {
+export function useSubjectLabels(ids: string[], owner?: string): Labels {
   const locale = getLocale();
   const signature = ids.join(',');
-  const [labels, setLabels] = useState<{ signature: string; values: Labels }>();
+  const identity = JSON.stringify([locale, owner, signature]);
+  const [labels, setLabels] = useState<{ identity: string; values: Labels }>();
   useEffect(() => {
     if (!signature) return;
     const controller = new AbortController();
@@ -23,12 +24,12 @@ export function useSubjectLabels(ids: string[]): Labels {
         }).catch(() => []);
         if (controller.signal.aborted) return;
         for (const { id, label } of rows) values.set(id, label);
-        setLabels({ signature, values: new Map(values) });
+        setLabels({ identity, values: new Map(values) });
       }
     })();
     return () => controller.abort();
-  }, [signature, locale]);
-  return labels?.signature === signature ? labels.values : new Map();
+  }, [identity, signature, locale]);
+  return labels?.identity === identity ? labels.values : new Map();
 }
 
 export function SubjectLink({ id, labels, fallback }: { id: string; labels: Labels; fallback?: string }) {

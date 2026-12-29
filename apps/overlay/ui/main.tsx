@@ -1,7 +1,10 @@
 import {
+  atlasChangeNotice,
   defaultOverlayShortcut,
+  gameDestinationKey,
   overlayShortcutLabels,
   type DestinationId,
+  type GameDestination,
   type OverlayShortcut,
   type Session,
 } from '@rezics/launcher-contract';
@@ -22,7 +25,7 @@ type Command =
   | { type: 'ready' }
   | ({ sessionId: string; interactionId: number } & (
       | { type: 'hide' | 'hud' }
-      | { type: 'open-destination'; destination: DestinationId }
+      | { type: 'open-destination'; destination: DestinationId; selection?: number }
     ));
 
 declare global {
@@ -40,8 +43,7 @@ function Overlay() {
   const { mode, session, interactionId, shortcut = defaultOverlayShortcut } = view;
   const heading = useRef<HTMLHeadingElement>(null);
   const focusBeforeUpdate = useRef<Element | null>(null);
-  const [selectionLost, setSelectionLost] = useState<'atlas' | 'panel'>();
-  if (selectionLost === 'atlas' && !session?.destinations.some(({ id }) => id === 'atlas')) setSelectionLost('panel');
+  const [selectionLost, setSelectionLost] = useState<{ atlas: string } | 'panel'>();
   const interactive = mode === 'interactive';
   const sessionId = session?.sessionId;
 
@@ -71,7 +73,9 @@ function Overlay() {
       document.hasFocus() &&
       document.activeElement === document.body
     ) {
-      setSelectionLost(previous.getAttribute('data-destination') === 'atlas' ? 'atlas' : 'panel');
+      setSelectionLost(
+        previous.getAttribute('data-destination') === 'atlas' ? { atlas: previous.textContent?.trim() ?? '' } : 'panel',
+      );
       heading.current.focus();
     }
   }, [view]);
@@ -100,7 +104,8 @@ function Overlay() {
 
   if (interactionId == null) return null;
   const panel = { sessionId: session.sessionId, interactionId };
-  const open = (destination: DestinationId) => post({ type: 'open-destination', ...panel, destination });
+  const open = (link: GameDestination) =>
+    post({ type: 'open-destination', ...panel, destination: link.id, selection: link.selection });
 
   function wrapTab(event: ReactKeyboardEvent<HTMLElement>) {
     if (
@@ -110,7 +115,8 @@ function Overlay() {
       event.altKey ||
       event.ctrlKey ||
       event.metaKey
-    ) return;
+    )
+      return;
 
     // WebView2 can leave focus on the document when tabbing past either edge.
     const stops = event.currentTarget.querySelectorAll<HTMLElement>('button:enabled, [tabindex="0"]');
@@ -154,9 +160,9 @@ function Overlay() {
             Reopen with <Kbd>{overlayShortcutLabels[shortcut]}</Kbd>
           </span>
           <span role="status">
-            {selectionLost === 'atlas'
-              ? 'Atlas revision changed. Tab to choose again.'
-              : selectionLost && 'Panel updated. Press Tab to choose again.'}
+            {selectionLost === 'panel'
+              ? 'Panel updated. Press Tab to choose again.'
+              : selectionLost && atlasChangeNotice(selectionLost.atlas, session.destinations)}
           </span>
         </p>
       </header>
@@ -168,12 +174,12 @@ function Overlay() {
               <h2>Open in browser</h2>
               {session.destinations.map((link) => (
                 <Button
-                  key={link.id === 'atlas' ? `atlas:${link.label}` : link.id}
+                  key={gameDestinationKey(link)}
                   data-destination={link.id}
                   variant="secondary"
                   size="lg"
                   className="ui-control-lg"
-                  onClick={() => open(link.id)}
+                  onClick={() => open(link)}
                 >
                   {link.label}
                 </Button>
@@ -194,7 +200,7 @@ function Overlay() {
                     size="lg"
                     className="ui-control-lg"
                     aria-description="Opens in browser"
-                    onClick={() => open(link.id)}
+                    onClick={() => open(link)}
                   >
                     {link.label} <span aria-hidden="true">↗</span>
                   </Button>

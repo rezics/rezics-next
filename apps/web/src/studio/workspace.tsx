@@ -25,7 +25,7 @@ import { PostReadingBody } from '../threads/post-reading-body';
 import { uploadDraftImage } from '../threads/studio-image-upload';
 import { UploadRefusal } from '../threads/upload-vocabulary';
 import { studioBlocksEditor } from './blocks-editor';
-import type { BookOrganizerPort, StudioInput, StudioPort, StudioPresentation } from './contract';
+import { sameExact, type BookOrganizerPort, type StudioInput, type StudioPort, type StudioPresentation } from './contract';
 import { StudioController, type WorkingDocument } from './controller';
 import { NativeDraftComposer, type DraftPresentation, type DraftChoices } from './native-draft-composer';
 import { useDraftEditPosition } from './draft-edit-position';
@@ -36,7 +36,7 @@ import type { HostedOwnedBook } from './hosted-contract';
 import { BookOutlineImport } from './book-outline-import-view';
 import { BookCatalogueSubjects } from './book-catalogue-subjects';
 import { outlineHeadingBlocks, type OutlineReviewRow } from './book-outline-import';
-import { StudioDraftNavigation } from './studio-draft-navigation';
+import { studioDraftChoices, StudioDraftNavigation } from './studio-draft-navigation';
 import {
   BookOrganizationCanvas,
   sameOrganizationRequest,
@@ -294,18 +294,25 @@ function StudioWorkbenchVisit({
       : m.studio_workspace_switch_heading({}, options);
   }
   const previousPost = useRef(postId);
-  const placedPosts = new Set(
-    state.structure?.placements.flatMap((placement) =>
-      placement.target.kind === 'chapter' && 'postId' in placement.target.document
-        ? [placement.target.document.postId]
-        : [],
-    ),
-  );
-  const draftDocuments = state.documents.items.filter((document) => !placedPosts.has(document.postId));
+  const draftDocuments = useMemo(() => {
+    const placedPosts = new Set(
+      state.structure?.placements.flatMap((placement) =>
+        placement.target.kind === 'chapter' && 'postId' in placement.target.document
+          ? [placement.target.document.postId]
+          : [],
+      ),
+    );
+    return studioDraftChoices(state.documents.items.filter((document) => !placedPosts.has(document.postId)), locale);
+  }, [state.structure, state.documents.items, locale]);
+  const selectedDraft = discussion && selected?.source.native
+    ? draftDocuments.find(({ row }) => row.postId === postId && row.revisionId === exact?.revisionId &&
+      row.destination?.boardId === selected.source.native?.boardId)
+    : undefined;
+  const distinction = [selectedDraft?.date, selectedDraft?.reference].filter(Boolean).join(' · ');
   const draftQuery = input.nativeDrafts ? draftFilter.trim().normalize('NFC').toLocaleLowerCase(locale) : '';
   const visibleDrafts = draftQuery
     ? draftDocuments.filter(
-        (document) =>
+        ({ row: document }) =>
           document.state === 'draft' &&
           document.openable !== false &&
           document.title.normalize('NFC').toLocaleLowerCase(locale).includes(draftQuery),
@@ -545,6 +552,7 @@ function StudioWorkbenchVisit({
       selected.invalid ||
       selected.uploading ||
       !selected.source.permissions.edit ||
+      pendingOpen ||
       blocked ||
       state.deviceNativeBlocked ||
       state.deviceAutosaveSuspended ||
@@ -553,7 +561,7 @@ function StudioWorkbenchVisit({
       return;
     const timer = window.setTimeout(() => void controller.save(), 1200);
     return () => window.clearTimeout(timer);
-  }, [controller, selected, blocked, state.deviceNativeBlocked, state.deviceAutosaveSuspended, state.issue, canvas]);
+  }, [controller, selected, pendingOpen, blocked, state.deviceNativeBlocked, state.deviceAutosaveSuspended, state.issue, canvas]);
   useEffect(() => {
     if (postId && previousPost.current !== postId) {
       setView('write');
@@ -822,7 +830,12 @@ function StudioWorkbenchVisit({
             <p className="studio-help">{input.profile.seriesTitle}</p>
           ) : null}
         </div>
-        {discussion ? <span className="font-semibold">{m.own_drafts_discussion({}, options)}</span> : null}
+        {discussion && (canvas === 'document' && selectedDraft?.row.destination ? (
+          <div className="grid min-w-0 gap-0.5 wrap-anywhere">
+            <bdi className="font-semibold">{selectedDraft.row.destination.label}</bdi>
+            {distinction && <bdi className="text-xs text-muted-foreground tabular-nums">{distinction}</bdi>}
+          </div>
+        ) : <span className="font-semibold">{m.own_drafts_discussion({}, options)}</span>)}
         <div className="studio-header-actions">
           {state.structure && !postBook ? (
             <WorkspaceSectionButton label={m.studio_book_outline_heading({}, options)} current={workTitle} compact />
@@ -1056,7 +1069,7 @@ function StudioWorkbenchVisit({
                 />
               ) : null}
               <StudioDraftNavigation
-                documents={visibleDrafts}
+                choices={visibleDrafts}
                 activePostId={canvas === 'document' ? postId : null}
                 disabled={blocked}
                 onOpen={open}
@@ -1606,6 +1619,10 @@ function StudioWorkbenchVisit({
                       articlePresentation={(review) => ({
                         ...creationLabels.current?.(review),
                         ...articlePresentation?.(review),
+                        ...(distinction && exact && review.target.kind === 'article' &&
+                          review.articleSnapshot?.boardId === selectedDraft?.row.destination?.boardId &&
+                          sameExact(exact, review.target.document)
+                          ? { distinction } : {}),
                       })}
                       bookOwner={chapterLanguageOwner}
                       manuscriptHref={manuscriptHref}

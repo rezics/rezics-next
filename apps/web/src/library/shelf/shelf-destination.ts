@@ -20,12 +20,12 @@ export function shelfDestination(
 ): ShelfDestination {
   if (!subject) return { href: `/${locale}/library`, alternatives: [] };
   const details = subjectHref({ id: subject.id, label: displayLibraryTitle(subject.label, locale).text }, locale).href;
-  const read = bookReadLink(details, subject);
   const options = { locale: locale as Locale };
+  const read = bookReadLink(details, subject, options.locale);
   const overview = { href: details, label: m.library_menu_open({}, options) };
   if (!read) return { href: details, alternatives: [overview] };
   const destinations = {
-    read: { href: read, label: m.book_subject_read({}, options) },
+    read,
     contents: { href: `${details}/contents${bookContentsFragment}`, label: m.book_reader_contents({}, options) },
     details: overview,
   };

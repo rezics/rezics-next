@@ -1,7 +1,10 @@
-import { findJourneys } from '../../../../scripts/storybook/journeys';
+import directory from 'virtual:rezics-journeys';
+import { indexJourneys } from '../../../../scripts/storybook/journeys';
 import { restoreCatalogueLink } from '../../../../scripts/storybook/overview-links';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { decisions, findDecisions, matches } from '../../../../scripts/storybook/component-choices';
+
+export const { findJourneys, journeyTopics, journeys } = indexJourneys(directory);
 
 // The UI guide and the composed directory lead to the same comparisons.
 export function ComponentChoices() {

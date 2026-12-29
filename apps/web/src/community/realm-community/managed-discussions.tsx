@@ -9,6 +9,7 @@ import { useContext, useId } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { DiscussionActivity, replyLabel } from '../../threads/discussion-activity';
+import { useDiscussionOpening } from '../../threads/discussion-trail';
 import { DiscussionUnread } from '../../threads/discussion-unread';
 import { DiscussionToolbar } from '../../threads/discussion-sort';
 import { m } from '../../paraglide/messages.js';
@@ -302,7 +303,9 @@ function Results({
   query: ManagedFilters;
   previous: string | undefined;
   submit: (href: string, document: Document) => void;
-  replySearch: { key: string; publicRead: boolean; viewerId: string | null; isCurrent(): boolean } | undefined;
+  replySearch:
+    | { key: string; realmOwner: string; publicRead: boolean; viewerId: string | null; isCurrent(): boolean }
+    | undefined;
   replies: ReturnType<typeof useDiscussionReplyRecovery>;
   locale: string;
   reload: () => void;
@@ -343,6 +346,8 @@ function Results({
       : undefined;
   const place = `/${locale}/realms/${realmId}`;
   const origin = managedHref(place, query);
+  // A Realm can be visited by address. Its portable thread return still uses the admitted Realm ID.
+  const opening = useDiscussionOpening(origin, managedHref(path, query));
   const linked = page.subjects.find((item) => item.id === query.subjectId);
   const directory = classificationHref(path, linked ? { subjectType: linked.type, subjectId: linked.id } : {});
   return (
@@ -448,6 +453,7 @@ function Results({
             return (
               <ContentItem
                 key={row.id}
+                onClick={opening.onClick}
                 id={`discussion-${row.id}`}
                 className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [overflow-wrap:anywhere]"
                 density="compact"
@@ -461,6 +467,7 @@ function Results({
                       author={authors?.[row.authorId]}
                       peers={authors}
                       createdAt={row.publishedAt}
+                      showTime={sort !== 'active' || !row.activity?.latestReply}
                       publishedByDelegate={row.publishedByDelegate}
                       locale={locale}
                       now={now}
@@ -471,6 +478,8 @@ function Results({
                     <DiscussionActivity
                       thread={row}
                       activity={row.activity}
+                      activityNow={sort === 'active' ? now : undefined}
+                      question={!!row.question}
                       answersEnabled={page.supportsAnswerStatus}
                       acceptedAnswer={row.acceptedAnswer}
                       placeReturn={origin}
@@ -480,6 +489,8 @@ function Results({
                         thread={row}
                         reader={replySearch.viewerId}
                         origin={replySearch}
+                        realmOwner={replySearch.realmOwner}
+                        onUnread={opening.onUnread}
                         placeReturn={origin}
                       />
                     )}
@@ -629,6 +640,7 @@ function ManagedDiscussions({
     resultCurrent()
       ? {
           key: JSON.stringify([owner, state.__TSR_key, sessionOwner.revision, loaded.dataUpdatedAt]),
+          realmOwner: owner,
           publicRead,
           viewerId: viewer?.subject ?? null,
           isCurrent: () => browserSessionOwner.getSnapshot() === sessionOwner && resultCurrent(),

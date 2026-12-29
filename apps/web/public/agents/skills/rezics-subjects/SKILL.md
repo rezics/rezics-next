@@ -91,6 +91,35 @@ up to three values per requested property. Check `freshness` before concluding a
 If the index is preparing, follow the retry advice with the same input. On
 `search_restart_required`, restart the affected query from its first page.
 
+### Choose exact Book character bands
+
+Use `subject_describe` with `typeId` set to `schema:Book` and `propertyId` set to
+`rezics:characterCount`. Read the released property's `characterBands`. Use one
+`condition` directly or combine two to five distinct conditions with a single `or`.
+For 100,000 to under 200,000 or 500,000 to under 1 million characters, call `subject_search`
+with the following input.
+
+```json
+{
+  "language": "zh-Hans",
+  "filter": {
+    "and": [
+      { "type": { "in": ["schema:Book"] } },
+      { "or": [
+        { "statement": { "property": "rezics:characterCount", "range": { "type": "quantity", "unit": "1", "gte": "100000", "lte": "199999" } } },
+        { "statement": { "property": "rezics:characterCount", "range": { "type": "quantity", "unit": "1", "gte": "500000", "lte": "999999" } } }
+      ] }
+    ]
+  }
+}
+```
+
+The language selects display text. Add basic `text` for a title search. Leave `typeId`,
+`sort`, `properties` and `spoilerThreshold` out of this call. Repeat with the same input and
+`nextCursor` as `cursor`. Every selected band requires a recorded count on the Book itself.
+For any length, including unknown, use only the Book type. For a custom interval, check
+Advanced Search access first. Keep the reader's bounds intact if access is unavailable.
+
 ### Search inside one Collection
 
 Use `subject_search` in one MCP session or persistent SDK host for the same reader. Replace

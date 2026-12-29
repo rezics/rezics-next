@@ -165,8 +165,36 @@ test('a saved Game feed reopens only its selected native list while a character 
   expect(characters).not.toContain(seriesCharacters[0]!.id);
 });
 
+function novelWindows(selection: NonNullable<ZonePageRequest['selection']>) {
+  const windows: string[][] = [];
+  let cursor = '';
+  do {
+    const result = readExample(
+      novelZoneId,
+      { target: { route: '' }, selection },
+      new Request('https://example.org/?cursor=' + cursor),
+    );
+    const page = receiveZonePage(result)!;
+    const { subjects, next } = Object.values(page.reads)[0]!.body as {
+      subjects: { id: string }[];
+      next: string | null;
+    };
+    windows.push(subjects.map(({ id }) => id));
+    cursor = next ?? '';
+  } while (cursor && windows.length <= 3);
+  expect(cursor).toBe('');
+  return windows;
+}
+
+test('two separate lengths reach a later match without admitting the gap, a missing count or another literary form', () => {
+  expect(novelWindows({ tabs: { shelves: 'all' }, characterBands: { all: ['500k-1m', '100k-200k'] } })).toEqual([
+    [seriesBooks[1]!.id, seriesBooks[2]!.id],
+    [dreamLine.id],
+  ]);
+});
+
 test('book form, release windows and refinements remain independent of shop, volume membership and title words', () => {
-  const all = rows(novelZoneId, '', { tabs: { shelves: 'all' } });
+  const all = novelWindows({ tabs: { shelves: 'all' } }).flat();
   expect(all.sort()).toEqual([...seriesBooks.map(({ id }) => id), dreamLine.id, summer.id].sort());
   expect(all).not.toContain(fieldGuide.id);
   expect(rows(novelZoneId).sort()).toEqual([dreamLine.id, seriesBooks[2]!.id, summer.id].sort());

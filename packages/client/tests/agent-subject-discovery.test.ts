@@ -435,3 +435,38 @@ test('a URL can be inspected but cannot be requested as a search card fact', asy
     'properties[0]',
   );
 });
+
+test('Book discovery supplies ready-to-use band conditions without adding an advanced Search projection', async () => {
+  const typeId = 'schema:Book';
+  const propertyId = 'rezics:characterCount';
+  const queries: unknown[] = [];
+  const agent = rezicsAgent({
+    origin,
+    topics: ['subjects'],
+    fetch: (async (input, init) => {
+      const request = new Request(input, init);
+      if (request.method === 'GET')
+        return Response.json({
+          typeId,
+          definition: { properties: [propertyId], facets: [propertyId] },
+          properties: { [propertyId]: { datatype: 'quantity', units: ['1'], labels: { en: 'Characters' } } },
+        });
+      queries.push(await request.json());
+      return Response.json({ subjects: [], next: queries.length === 1 ? 'later' : null });
+    }) as typeof fetch,
+  });
+  const described = (await agent.call('subject_describe', { typeId, propertyId })) as {
+    properties: [{ characterBands: { band: string; condition: unknown }[] }];
+  };
+  const choices = described.properties[0].characterBands;
+  const or = ['100k-200k', '1m-plus'].map((key) => choices.find(({ band }) => band === key)!.condition);
+  expect(or).toEqual([
+    { statement: { property: propertyId, range: { type: 'quantity', unit: '1', gte: '100000', lte: '199999' } } },
+    { statement: { property: propertyId, range: { type: 'quantity', unit: '1', gte: '1000000' } } },
+  ]);
+  const selection = { filter: { and: [{ type: { in: [typeId] } }, { or }] } };
+  const first = (await agent.call('subject_search', selection)) as { nextCursor: string };
+  await agent.call('subject_search', { ...selection, cursor: first.nextCursor });
+  const body = { ...selection, languages: ['en'], descriptions: true, emptyRecovery: false, limit: 10 };
+  expect(queries).toEqual([body, { ...body, cursor: 'later' }]);
+});

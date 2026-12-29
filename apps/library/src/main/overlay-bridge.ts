@@ -1,7 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { defaultOverlayShortcut } from '@rezics/launcher-contract';
-import type { DestinationId, OverlayPreferences, OverlayShortcut, Session } from '@rezics/launcher-contract';
+import { defaultOverlayShortcut, hasGameDestination } from '@rezics/launcher-contract';
+import type { LauncherApi, OverlayPreferences, OverlayShortcut, Session } from '@rezics/launcher-contract';
 import type { OverlayFailure, OverlayStatus } from '../shared/desktop';
 import { encodeOverlaySession, readOverlayFrames } from './overlay-frames';
 
@@ -29,7 +29,7 @@ export class OverlayBridge {
 
   constructor(
     readonly executable: string | undefined,
-    readonly open: (sessionId: string, destination: DestinationId) => Promise<void>,
+    readonly open: LauncherApi['openDestination'],
     readonly notify: (status: OverlayStatus) => void = () => {},
     readonly settings: PreferenceStore = {
       value: { enabled: true, shortcut: defaultOverlayShortcut },
@@ -195,9 +195,9 @@ export class OverlayBridge {
           sidecar.phase === 'ready' &&
           !sidecar.exited &&
           frame.sessionId === this.#session?.sessionId &&
-          this.#session.destinations.some((target) => target.id === frame.destination)
+          hasGameDestination(this.#session, frame.destination, frame.selection)
         ) {
-          void this.open(frame.sessionId, frame.destination).catch(() => {
+          void this.open(frame.sessionId, frame.destination, frame.selection).catch(() => {
             console.error('Could not open the destination requested by Overlay.');
           });
         }

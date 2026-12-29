@@ -34,7 +34,7 @@ import { storyTaskNames } from '../features/catalogue/subject-comparison/story-n
 import { planCopy } from '../library/reading-plan';
 import { discoveryNames } from '../library/fic/discovery/entry';
 import { ficEntryCopy } from '../library/fic/entry-copy';
-import { actionTerms, storyTerms } from './story-terms';
+import { actionTerms, readingPlanNames, storyTerms } from './story-terms';
 import { tableFileActions } from '../knowledge/table/file-actions';
 import { memoViewCopy } from '../knowledge/memo-views-copy';
 import { m } from '../paraglide/messages.js';
@@ -45,6 +45,7 @@ import { rememberHistoryReturnFocus } from '../shell/history-return-focus';
 import { ShellPathLink } from '../shell/path-link';
 import { productName, productPaths } from '../shell/product-navigation';
 import { directoryCopy } from './copy';
+import { directoryMatcher, matchingProducts, Pinned, startAddress } from './find';
 
 export const taskGroups = ['writing', 'reading', 'community'] as const;
 type Group = (typeof taskGroups)[number];
@@ -61,9 +62,7 @@ function task(
     privateAction?: boolean;
   } = {},
 ) {
-  const { search } = options;
-  const address = search ? path + '?' + new URLSearchParams(search) : path;
-  return { address, path, label, Icon, ...options };
+  return { address: startAddress(path, options.search), path, label, Icon, ...options };
 }
 
 // A second line names the action inside the destination. Only stable starts belong in a URL.
@@ -122,6 +121,12 @@ function tasks(locale: Locale) {
         terms: actionTerms(locale, 'study'),
       }),
       task('/library', m.library_heading({}, o), Library),
+      task(productPaths.lists, planCopy[locale].plan, ListChecks, {
+        search: { view: 'plan' },
+        via: productName('lists', locale),
+        next: planCopy[locale].pick,
+        terms: readingPlanNames(locale) + ' ' + storyTerms[locale].plan,
+      }),
       task('/library/insights', m.library_insights_title({}, o), ChartColumn, {
         next: m.library_insights_year({}, o),
         terms: storyTerms[locale].year,
@@ -144,11 +149,6 @@ function tasks(locale: Locale) {
         search: { story: 'routes' },
         via: productName('compare', locale),
         terms: storyTerms[locale].routes,
-      }),
-      task(productPaths.lists, planCopy[locale].plan, ListChecks, {
-        search: { view: 'plan' },
-        via: productName('lists', locale),
-        terms: storyTerms[locale].plan,
       }),
       task(productPaths.lists, 'Fic · ' + ficEntryCopy[locale].task, BookOpenText, {
         search: { view: 'fic' },
@@ -183,7 +183,7 @@ export function taskAddresses(locale: Locale) {
   return taskGroups.flatMap((group) => all[group].map(({ address, label }) => ({ value: address, label })));
 }
 
-export function taskSections(locale: Locale, matches: (...fields: (string | undefined)[]) => boolean) {
+function taskSections(locale: Locale, matches: ReturnType<typeof directoryMatcher>) {
   const all = tasks(locale);
   const english = locale === 'en' ? all : tasks('en');
   return taskGroups
@@ -208,16 +208,40 @@ export function taskSections(locale: Locale, matches: (...fields: (string | unde
     .filter(({ rows }) => rows.length > 0);
 }
 
+export function directoryChoices(locale: Locale, query: string) {
+  const matches = directoryMatcher(query);
+  const products = matchingProducts(locale, matches, !!query);
+  const sections = taskSections(locale, matches);
+  // A direct action beats a passing mention in a product description. Keep named products first.
+  const tasksFirst =
+    !!query &&
+    !products.some(({ product, heading }) =>
+      matches(productName(product, locale), productName(product, 'en'), heading),
+    );
+  const firstTask = sections[0]?.rows[0]?.address;
+  const firstProduct = products[0] && productPaths[products[0].product];
+  const firstAddress = tasksFirst && firstTask ? firstTask : (firstProduct ?? firstTask);
+  return { matches, products, sections, tasksFirst, firstAddress };
+}
+
+export type DirectoryTask = ReturnType<typeof task>;
+
+export function taskHint({ via, next }: Pick<DirectoryTask, 'via' | 'next'>) {
+  return via && next ? via + ' · ' + next : via || next;
+}
+
 export function TaskLinks({
   locale,
   guest,
   sections,
   filtered,
+  pinned,
 }: {
   locale: Locale;
   guest: boolean;
   filtered: boolean;
-  sections: { group: Group; rows: ReturnType<typeof task>[] }[];
+  pinned: string[];
+  sections: { group: Group; rows: DirectoryTask[] }[];
 }) {
   const router = useRouter();
   const copy = directoryCopy[locale];
@@ -245,7 +269,9 @@ export function TaskLinks({
               sections.length > 1 && '@min-[46rem]:grid-cols-1',
             )}
           >
-            {rows.map(({ address, path, search, label, via, next, privateAction, Icon }) => {
+            {rows.map((entry) => {
+              const { address, path, search, label, privateAction, Icon } = entry;
+              const hint = taskHint(entry);
               const signIn = guest && (privateAction || isSignedInPath(path));
               const destination = localizeHref(address, { locale });
               return (
@@ -261,6 +287,7 @@ export function TaskLinks({
                     <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                     <span className="min-w-0">
                       <span className="underline-offset-4 group-hover:underline">{label}</span>
+                      {pinned.includes(address) && <Pinned locale={locale} />}
                       {signIn && (
                         <span
                           className="ms-1.5 inline-flex items-center gap-1 align-middle text-xs font-normal text-muted-foreground"
@@ -270,14 +297,14 @@ export function TaskLinks({
                           <span className={filtered ? undefined : 'sr-only'}>{copy.signIn}</span>
                         </span>
                       )}
-                      {(via || next) && (
+                      {hint && (
                         <span
                           className={cn(
                             'block font-normal text-muted-foreground',
                             filtered ? 'mt-1 text-sm/5' : 'text-xs/5',
                           )}
                         >
-                          {filtered && via && next ? via + ' · ' + next : via || next}
+                          {hint}
                         </span>
                       )}
                     </span>

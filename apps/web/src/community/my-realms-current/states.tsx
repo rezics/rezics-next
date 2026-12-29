@@ -78,6 +78,8 @@ export function MyRealmsCurrentRowView({
   const localAuthorSearch = useLocalProductPath('/search/realm-author');
   const actions = row.current.actions;
   const banner = row.current.banner;
+  const showAdvice =
+    actions.manage.state === 'unavailable' || actions.leave.state !== 'available' || !controller?.ready;
   const selected = controller?.review?.row.realmId === row.realmId;
   return (
     <article
@@ -115,11 +117,10 @@ export function MyRealmsCurrentRowView({
               {row.current.description}
             </p>
           ) : null}
-          {date}
         </header>
       </div>
       <AdviceStatus action="enter" advice={actions.enter} />
-      <footer className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 text-sm empty:hidden">
+      <footer className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-2 text-sm empty:hidden">
         {actions.enter.state === 'available' &&
           (localAuthorSearch ? (
             <Link
@@ -146,10 +147,14 @@ export function MyRealmsCurrentRowView({
             {m.my_realms_manage()}
           </Link>
         ) : null}
-        {actions.manage.state === 'unavailable' || actions.leave.state !== 'available' || !controller?.ready ? (
-          <NativeDisclosure label={m.realm_membership_label()} className="basis-full text-muted-foreground">
+        {date || showAdvice ? (
+          <NativeDisclosure
+            label={m.realm_membership_label()}
+            className="grow basis-48 text-muted-foreground [&>summary]:min-h-11"
+          >
             <div className="max-w-prose space-y-2">
-              <AdviceStatus action="manage" advice={actions.manage} />
+              {date}
+              {showAdvice && <AdviceStatus action="manage" advice={actions.manage} />}
               <AdviceStatus action="leave" advice={actions.leave} />
               {actions.leave.state === 'available' && !controller?.ready ? <p>{m.my_realms_read_only()}</p> : null}
             </div>
@@ -161,7 +166,7 @@ export function MyRealmsCurrentRowView({
             variant="ghost"
             aria-expanded={Boolean(selected)}
             aria-controls={selected ? reviewId : undefined}
-            className="ui-control basis-full justify-start text-muted-foreground"
+            className="ui-control text-muted-foreground"
             onClick={(event) => {
               onLeaveSelect?.(event.currentTarget);
               controller.select(row);

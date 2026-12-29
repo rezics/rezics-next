@@ -47,6 +47,12 @@ tombstones and conflict review. A record carries only the issue fingerprint and
 a reviewed revision fingerprint or `true` when a reader marks an opening
 without a comparable version. A removal makes the issue unread.
 
+In the [queue](queue-rows.tsx), open a title to read the post or use **Mark read** to record the
+observed version. Check the compact age for its publication time. For matching titles from the
+same author, show the dates and distinguish same-day posts by short reference. A changed post
+shows its current excerpt when available. **Mark this version read** acknowledges the correction.
+**Select page** starts with starred posts and **Up next** picks unchecked.
+
 For each [admitted opening](social.ts), recompute the key from the signed-in
 reader, writer and thread. Read up to five keys in one read-only transaction
 within the reader’s range. Opening a page never changes a mark or infers a
@@ -134,6 +140,11 @@ filters. Check the admitted plan and page before displaying works. A suggestion 
 host revision. A saved feed follows the current revision. If the saved route is now an alias,
 the Zone must still admit it. Use the returned primary route for new links. A missing list,
 failed refinement or loss of access never triggers a Global lookup.
+
+A saved [Zone topic](topic-selection.ts) can combine exact terms with the list's character
+ranges or contain ranges alone. The title can change independently. The source link and
+pinned shelf keep the full predicate. Reopening starts from the saved list and checks that
+the current plan applied both kinds of conditions before using its rows.
 
 The source receives the requested conditions. Keep the title, private feed ID and remaining
 interests in owner settings. A full list uses the ordinary Search or Zone URL containing

@@ -135,6 +135,7 @@ export function SubjectReviewRow({
   headingLevel: 2 | 3;
 }) {
   const identity = useRef<HTMLDivElement>(null);
+  const follow = useRef<HTMLDivElement>(null);
   const suppliedProfile = useContext(SubjectReviewProfileContext)?.[thread.id];
   const profile =
     author && author.state !== 'deleted' && author.handle && author.id === suppliedProfile?.authorId
@@ -174,8 +175,17 @@ export function SubjectReviewRow({
           previewAction={button}
           className="flex-1 @min-[38rem]/review:w-full @min-[38rem]/review:flex-auto [&_[data-slot=avatar]]:size-11 @min-[38rem]/review:[&_[data-slot=avatar]]:size-13"
         />
+        <ActivityTime
+          className="shrink-0 text-sm text-muted-foreground"
+          value={thread.publishedAt ?? thread.createdAt}
+          now={now}
+          locale={locale}
+          inspect
+        />
         {button && (
-          <div className="shrink-0 @max-[18rem]/review:hidden @min-[38rem]/review:[&>*]:min-w-28">{button}</div>
+          <div ref={follow} className="shrink-0 @max-[18rem]/review:hidden @min-[38rem]/review:[&>*]:min-w-28">
+            {button}
+          </div>
         )}
       </div>
     );
@@ -183,7 +193,7 @@ export function SubjectReviewRow({
   return (
     <ContentItemFrame
       data-slot="subject-review"
-      className="@container/review relative flex min-w-0 flex-wrap gap-x-7 gap-y-4 py-3 sm:py-4"
+      className="@container/review relative flex min-w-0 flex-wrap gap-x-7 gap-y-2 py-3 sm:py-4"
     >
       {author &&
       thread.nativeCard?.author !== null &&
@@ -197,7 +207,7 @@ export function SubjectReviewRow({
             handle={author.handle}
             render={byline}
             returnFocus={() => {
-              const button = identity.current?.querySelector('button');
+              const button = follow.current?.querySelector('button');
               return button?.getClientRects().length ? button : (identity.current?.querySelector('a') ?? null);
             }}
           />
@@ -210,17 +220,10 @@ export function SubjectReviewRow({
       <div data-slot="subject-review-content" className="w-full min-w-0 space-y-3 @min-[38rem]/review:flex-1">
         <div
           data-slot="subject-review-metadata"
-          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 empty:hidden"
         >
           {source && <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">{source}</div>}
           <SubjectReviewScore thread={thread} locale={locale} />
-          <ActivityTime
-            className="ms-auto text-sm text-muted-foreground"
-            value={thread.publishedAt ?? thread.createdAt}
-            now={now}
-            locale={locale}
-            inspect
-          />
         </div>
         {thread.title && (
           <ContentItemHeading

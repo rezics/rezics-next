@@ -524,8 +524,12 @@ impl Host {
         match command {
             WebCommand::Hide { .. } => self.hide(true),
             WebCommand::Hud { .. } => self.enter_hud(),
-            WebCommand::OpenDestination { panel, destination }
-                if session.allows_destination(&panel.session_id, destination) && !self.fixture =>
+            WebCommand::OpenDestination {
+                panel,
+                destination,
+                selection,
+            } if session.allows_destination(&panel.session_id, destination, selection)
+                && !self.fixture =>
             {
                 protocol::write_message(
                     io::stdout().lock(),
@@ -533,6 +537,7 @@ impl Host {
                         v: 1,
                         session_id: &panel.session_id,
                         destination,
+                        selection,
                     },
                 )?;
                 self.hide(true);

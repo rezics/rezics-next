@@ -87,9 +87,12 @@ export function windowFixture(
     for (let id = 5; id <= 101; id++)
       tabs.push({
         id,
-        title: labels[id % labels.length] + ' · Station ' + (id - 4),
+        title: id === 94 || id === 95 ? 'Bridge count' : labels[id % labels.length] + ' · Station ' + (id - 4),
         groupId: -1,
-        url: 'https://archive.example.invalid/stations/' + (id - 4),
+        url:
+          id === 94 || id === 95
+            ? 'https://archive.example.invalid/surveys/estuary?station=' + (id - 4)
+            : 'https://archive.example.invalid/stations/' + (id - 4),
         lastAccessed: id,
       });
   }

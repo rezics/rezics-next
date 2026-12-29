@@ -15,13 +15,14 @@ import { ShellPathLink } from '../shell/path-link';
 import { productIcons } from '../shell/product-icons';
 import { productIds, productName, productPaths, type ProductId } from '../shell/product-navigation';
 import { directoryCopy } from './copy';
-import { DirectoryFind, directoryMatcher, matchingProducts, useDirectoryFilters } from './find';
+import { DirectoryFind, Pinned, startAddress, useDirectoryFilters } from './find';
 import { m } from '../paraglide/messages.js';
-import { TaskLinks, taskAddresses, taskSections } from './tasks';
+import { directoryChoices, TaskLinks, taskAddresses } from './tasks';
 import { importChoices } from './import-choices';
 import { ImportLinks } from './imports';
 import { TopicGuides } from './guides';
 import { ProductShortcuts } from './shortcuts';
+import { useProductShortcuts } from './shortcut-store';
 import type { ProductSites } from './sites';
 
 // Group related tasks in reading order, with one link and one example per product.
@@ -37,21 +38,21 @@ const accents = {
   worlds: 'bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200',
 } satisfies Record<ProductId, string>;
 
-function DirectLink({ locale }: { locale: Locale }) {
-  const [address, select] = useState<string>(productPaths.notes);
+type StartChoice = { locale: Locale; initial: string | undefined };
+
+function DirectLink({ locale, initial }: StartChoice) {
+  const items = [
+    ...productIds.map((id) => ({ value: productPaths[id], label: productName(id, locale) })),
+    ...taskAddresses(locale),
+  ];
+  // A matching importer can suggest an existing start. Only a directory choice may supply a link.
+  const [address, select] = useState<string>(
+    () => items.find((item) => item.value === initial)?.value ?? productPaths.notes,
+  );
   const href = localizeHref(address, { locale });
   return (
     <div className="grid min-w-0 gap-2">
-      <ChoiceField
-        label={directoryCopy[locale].directLink}
-        items={[
-          ...productIds.map((id) => ({ value: productPaths[id], label: productName(id, locale) })),
-          ...taskAddresses(locale),
-        ]}
-        value={address}
-        onValueChange={select}
-        wrap
-      />
+      <ChoiceField label={directoryCopy[locale].directLink} items={items} value={address} onValueChange={select} wrap />
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
         <bdi dir="ltr" className="min-w-0 flex-auto font-mono text-sm wrap-anywhere">
           {href}
@@ -62,7 +63,7 @@ function DirectLink({ locale }: { locale: Locale }) {
   );
 }
 
-function DirectoryHeader({ locale, title }: { locale: Locale; title: string }) {
+function DirectoryHeader({ locale, title, initial }: StartChoice & { title: string }) {
   const copy = directoryCopy[locale];
   return (
     <Dialog>
@@ -88,7 +89,7 @@ function DirectoryHeader({ locale, title }: { locale: Locale; title: string }) {
             <p>{copy.returning}</p>
             <p className="text-muted-foreground">{copy.access}</p>
           </div>
-          <DirectLink locale={locale} />
+          <DirectLink key={initial} locale={locale} initial={initial} />
         </div>
       </DialogContent>
       <noscript>
@@ -131,12 +132,14 @@ function ProductLink({
   locale,
   guest,
   origins,
+  pinned,
 }: {
   product: ProductId;
   heading: string | undefined;
   locale: Locale;
   guest: boolean;
   origins: string[] | undefined;
+  pinned: boolean;
 }) {
   const router = useRouter();
   const path = productPaths[product];
@@ -166,6 +169,7 @@ function ProductLink({
             {productName(product, locale)}
           </span>
           {heading && <span className="text-sm font-medium">{heading}</span>}
+          {pinned && <Pinned locale={locale} />}
           {signIn && (
             <span className="flex items-center gap-1 text-xs/5 text-muted-foreground">
               <LockKeyhole aria-hidden className="size-3.5 shrink-0" />
@@ -193,12 +197,30 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
   const title = productName('products', locale);
   const copy = directoryCopy[locale];
   const { query, source, find, filterImports } = useDirectoryFilters(locale);
-  const matches = directoryMatcher(query);
-  const products = matchingProducts(locale, matches, !!query);
-  const sections = taskSections(locale, matches);
+  const { matches, products, sections, tasksFirst, firstAddress } = directoryChoices(locale, query);
+  const store = useProductShortcuts();
+  const pinned = query ? store.selection : [];
+  const shortcuts =
+    store.key && (!query || products.length || sections.length) ? (
+      <ProductShortcuts key={store.key} locale={locale} store={store} initialQuery={query} />
+    ) : null;
   const guest = session.state === 'signed-out';
+  const tasks = <TaskLinks locale={locale} guest={guest} sections={sections} filtered={!!query} pinned={pinned} />;
   const imports = importChoices(locale, query || source, guest);
-  const guides = matches(copy.guides, copy.shortGuides, copy.example, m.zones_owner_create(), 'Zone');
+  const initial =
+    (source || !firstAddress) && imports.length === 1
+      ? startAddress(imports[0]!.path, imports[0]!.search)
+      : firstAddress;
+  // Match Zone actions by name. Help examples can mention unrelated tasks like scheduling a book club.
+  const guides = matches(
+    copy.guides,
+    copy.shortGuides,
+    m.discover_zones({}, { locale }),
+    m.zones_owner_create({}, { locale }),
+    directoryCopy.en.guides,
+    m.discover_zones({}, { locale: 'en' }),
+    m.zones_owner_create({}, { locale: 'en' }),
+  );
   const groups = [
     ...sections.map((section) => section.group),
     ...(!query || imports.length ? ['imports' as const] : []),
@@ -218,15 +240,20 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
   }, [router]);
   return (
     <div
-      className="@container mx-auto w-full min-w-0 max-w-6xl space-y-5 py-3 pb-10 wrap-anywhere [&_a]:scroll-mb-[calc(var(--bottom-nav-height)+1rem)] [&_a]:scroll-mt-[calc(var(--shell-header-height)+1rem)]"
+      className="@container mx-auto w-full min-w-0 max-w-6xl scroll-mt-[var(--shell-header-height)] space-y-5 py-3 pb-10 wrap-anywhere [&_a]:scroll-mb-[calc(var(--bottom-nav-height)+1rem)] [&_a]:scroll-mt-[calc(var(--shell-header-height)+1rem)]"
       ref={root}
     >
-      <DirectoryHeader locale={locale} title={title} />
+      <DirectoryHeader locale={locale} title={title} initial={initial} />
       <DirectoryFind
         locale={locale}
         query={query}
-        find={find}
+        find={(text) => {
+          find(text);
+          // Search can start from Imports far down the page. Leave Back free to restore the original row.
+          root.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+        }}
         found={found}
+        shortcuts={shortcuts}
         showAll={() => {
           find('');
           root.current?.querySelector('h1')?.focus();
@@ -234,7 +261,7 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
       />
       {showJumps && (
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium @min-[30rem]:gap-x-5">
-          {!query && <ProductShortcuts locale={locale} />}
+          {!query && shortcuts}
           {groups.map((group) => (
             <a
               key={group}
@@ -264,7 +291,8 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
           ))}
         </div>
       )}
-      {products.some((id) => sites[id]?.length) && (
+      {tasksFirst && tasks}
+      {products.some(({ product }) => sites[product]?.length) && (
         <p className="max-w-3xl text-sm/6 text-muted-foreground">{directoryCopy[locale].sites}</p>
       )}
       {!!products.length && (
@@ -276,6 +304,7 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
                 product={product}
                 heading={heading}
                 origins={sites[product]}
+                pinned={pinned.includes(productPaths[product])}
                 locale={locale}
                 guest={guest}
               />
@@ -283,7 +312,7 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
           </ul>
         </nav>
       )}
-      <TaskLinks locale={locale} guest={guest} sections={sections} filtered={!!query} />
+      {!tasksFirst && tasks}
       <ImportLinks
         locale={locale}
         guest={guest}
@@ -293,7 +322,7 @@ export function ProductDirectory({ sites }: { sites: ProductSites }) {
         results={imports}
       />
       <div hidden={!guides}>
-        <TopicGuides locale={locale} />
+        <TopicGuides locale={locale} guest={guest} />
       </div>
     </div>
   );

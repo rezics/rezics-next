@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync as fsLstatSync } from 'node:fs';
 import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { slugHeading } from './handbook';
 import { researchContract } from './docs-research';
 
 type Budget = { path: string; kind: 'file' | 'directory'; bytes: number };
@@ -151,17 +152,7 @@ function extractOwnerViolations(text: string): { rule: string; detail: string }[
   return errors;
 }
 
-function slugHeading(heading: string): string {
-  return heading
-    .replace(/<[^>]*>/g, '')
-    .replace(/\{#[^}]+\}\s*$/, '')
-    .trim()
-    .toLocaleLowerCase('en')
-    .replace(/[^\p{L}\p{N}\p{M}_ -]/gu, '')
-    .replace(/\s/g, '-');
-}
-
-function parseMarkdown(text: string): ParsedMarkdown {
+export function parseMarkdown(text: string): ParsedMarkdown {
   const links: Link[] = [];
   const anchors: string[] = [];
   const lines = text.split(/\r?\n/);

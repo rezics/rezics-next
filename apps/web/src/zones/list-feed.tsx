@@ -4,7 +4,7 @@ import { SidebarContext } from '../shell/sidebar-controls';
 import { TopicAction } from '../feeds/topic-action';
 import { zoneListName, zoneLists } from './feed-lists';
 import type { ReceivedZonePage } from './receive';
-import type { ZoneVisit } from './visit';
+import { listBookSelection, type ZoneVisit } from './visit';
 
 export function ZoneListFeeds({
   page,
@@ -21,7 +21,7 @@ export function ZoneListFeeds({
   function action(node: string) {
     const source = lists?.get(node);
     // A selected filter has its own exact save action.
-    if (!source || visit.selection?.filters?.some((term) => term.node === node)) return null;
+    if (!source || listBookSelection(visit.selection, node)) return null;
     const { zone, list } = source;
     return <TopicAction topic={{ zone }} source={zoneListName(page, list, visit.locale)} />;
   }

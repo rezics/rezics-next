@@ -244,8 +244,34 @@ export function InboxRows({
   );
   const locale = getLocale();
   const exactDate = inboxNoticeDateFormat(locale);
-  const times = repeatedNoticeTimes(page.items, locale);
   const sources = noticeSources(page.items, content.realmReference);
+  const labels = new Map(
+    page.items.map((item) => {
+      const hasComposedDisclosure = !!item.actor && !!item.target && !!item.actions;
+      const hiddenLegacyItem = item.unavailable && !hasComposedDisclosure;
+      const actor = inboxNoticeActorPresentation(
+        {
+          ...(item.actor ? { actor: item.actor } : {}),
+          actorId: item.actorId,
+          ...(item.actorName !== undefined ? { actorName: item.actorName } : {}),
+          kind: item.kind,
+          reportId: item.reportId,
+          hideLegacy: hiddenLegacyItem,
+        },
+        content.initials,
+      );
+      const summary = hiddenLegacyItem
+        ? m.inbox_unavailable_item()
+        : (inboxNoticeSummary(item) ?? item.text ?? m.inbox_unavailable_item());
+      const discussion = hiddenLegacyItem ? undefined : noticeDiscussionTitle(item);
+      return [item.id, { actor, summary, hasComposedDisclosure, hiddenLegacyItem, discussion }] as const;
+    }),
+  );
+  const times = repeatedNoticeTimes(page.items, locale, (item) => {
+    const { actor, summary, discussion, hiddenLegacyItem } = labels.get(item.id)!;
+    const source = !hiddenLegacyItem && item.threadId ? sources.get(item.threadId) : undefined;
+    return [item.kind, actor.label, actor.handle, summary, discussion, source];
+  });
   const entries = inboxCatchUpEntries(page.items, groupConversations);
   const ordered = triage ? entries.flatMap((entry) => ('notices' in entry ? entry.notices : [entry])) : [];
   const position = ordered.findIndex((item) => item.id === triage?.noticeId);
@@ -297,24 +323,9 @@ export function InboxRows({
         {renderInboxCatchUp(entries, content.initials, sources, (item, groupTitle) => {
           const current = triage?.noticeId === item.id;
           const conversationMute = renderConversationMute?.(item);
-          const hasComposedDisclosure = !!item.actor && !!item.target && !!item.actions;
-          const hiddenLegacyItem = item.unavailable && !hasComposedDisclosure;
+          const { actor, summary, hasComposedDisclosure, hiddenLegacyItem, discussion } = labels.get(item.id)!;
           const href = hiddenLegacyItem ? undefined : item.href || undefined;
-          const actor = inboxNoticeActorPresentation(
-            {
-              ...(item.actor ? { actor: item.actor } : {}),
-              actorId: item.actorId,
-              ...(item.actorName !== undefined ? { actorName: item.actorName } : {}),
-              kind: item.kind,
-              reportId: item.reportId,
-              hideLegacy: hiddenLegacyItem,
-            },
-            content.initials,
-          );
-          const summary = hiddenLegacyItem
-            ? m.inbox_unavailable_item()
-            : (inboxNoticeSummary(item) ?? item.text ?? m.inbox_unavailable_item());
-          const title = !hiddenLegacyItem && !groupTitle ? noticeDiscussionTitle(item) : undefined;
+          const title = groupTitle ? undefined : discussion;
           const actorHeading =
             !!groupTitle &&
             ((item.kind === 'reply' && summary === m.inbox_notice_reply_summary()) ||
@@ -451,8 +462,14 @@ export function InboxRows({
                       {delegate && <span>{delegate}</span>}
                     </span>
                     <span aria-hidden="true" className="text-xs">
-                      <ActivityTime value={item.createdAt} locale={locale} />
-                      {eventTime ? <span className="ms-1 whitespace-nowrap">{eventTime.time}</span> : null}
+                      {eventTime?.day ? (
+                        <time dateTime={item.createdAt} title={date}>
+                          {eventTime.day}
+                        </time>
+                      ) : (
+                        <ActivityTime value={item.createdAt} locale={locale} />
+                      )}
+                      {eventTime?.time ? <span className="ms-1 whitespace-nowrap">{eventTime.time}</span> : null}
                       {eventTime?.reference ? (
                         <bdi className="ms-1 whitespace-nowrap">{eventTime.reference}</bdi>
                       ) : null}

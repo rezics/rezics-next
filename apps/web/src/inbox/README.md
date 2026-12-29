@@ -61,9 +61,10 @@ rows on the current page. Only another summary read can supply the total. A vali
 absolute wait on the current viewer; expiry enables that retry and does not fetch. Count, page and acknowledgement
 waits stay independent. A failed or zero summary does not hide the loaded page or invent mark-seen authority.
 
-Inbox list rows and notice details share the actor visual and use UTC for the exact event time. The list keeps its
-compact relative time and full accessible event time. Add a visible UTC time to distinguish same-day updates
-with the same title, event and actor label. For replies show the current Global or Realm source.
+Inbox list rows and notice details share the actor visual and use UTC for the exact event time. Keep a
+compact age and the full accessible event time. When the same visible actor, handle, event and source
+repeat across days, replace the age with the calendar date. Add a UTC clock only for same-day repeats.
+For replies show the current Global or Realm source.
 Use the same Realm address as the discussion. Without an address, shorten the Realm ID among visible
 places and show the full reference in Details. Use a short discussion reference for ambiguous sources
 and a short post reference for same-second ties within one discussion. Keep references out of routing.
