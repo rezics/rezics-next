@@ -23,6 +23,7 @@ import { CatalogueField } from '../library-identity-fields';
 import { field, kindNames, link, muted, resourceHref } from './common';
 import type { Access } from './operations';
 import { TargetFields, type DraftTarget } from './target';
+import { UsedBy } from './used-by';
 
 function copiedTarget(target: LibraryTarget): DraftTarget {
   const { repositoryId, ...rest } = target;
@@ -134,7 +135,11 @@ export function Editor({
       return;
     }
     uncertain(undefined);
-    fail(result.status === 409 || result.status === 422 ? m.library_resource_conflict() : m.library_resource_invalid());
+    if (!write.draft && kind === 'repository' && result.status === 409) fail(m.library_resource_delete_conflict());
+    else
+      fail(
+        result.status === 409 || result.status === 422 ? m.library_resource_conflict() : m.library_resource_invalid(),
+      );
   }
   function send(remove: boolean) {
     if (!form.current || locked) return;
@@ -262,6 +267,12 @@ export function Editor({
         <div className="space-y-3 border-t pt-4">
           <p>{m.library_resource_delete({ name: resource.name })}</p>
           <ResourceIdentifier full value={resource.id} />
+          {resource.kind === 'repository' && (
+            <div>
+              <p className={muted}>{m.library_resource_delete_repository()}</p>
+              <UsedBy access={access} repository={{ scope, resourceId: resource.id }} />
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button className="ui-control" type="button" variant="destructive" onClick={() => send(true)}>
               {m.library_copy_delete()}

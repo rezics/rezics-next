@@ -94,12 +94,35 @@ const rows: LibraryResource[] = [
   })),
 ];
 
+// One project has two components, and a later project has a separate destination outside this repository.
+const teamProjects = (
+  [
+    ['Reading room', 'Reader', 'apps/reader'],
+    ['Catalogue', 'Search', 'services/search'],
+    ['Artwork', 'Covers', 'packages/covers'],
+    ['Library', 'Desktop', 'apps/library'],
+    ['Language support', 'Messages', 'packages/messages'],
+    ['Design system', 'Controls', 'packages/ui'],
+    ['Contributor guide', 'Handbook', 'docs'],
+    ['Release tools', 'Release notes', 'tools/release/README.md'],
+  ] as const
+).map(([name, component, relativePath], index): LibraryResource => ({
+  id: id(40 + index),
+  kind: 'project',
+  revision: 1,
+  name,
+  targets: [
+    { id: id(200 + index), name: component, kind: index === 7 ? 'file' : 'folder', repositoryId: id(5), relativePath },
+    { id: id(210 + index), name: 'Local edits', kind: 'folder' },
+  ],
+}));
+
 type SaveMode = 'success' | 'uncertain' | 'withdrawn';
 
 function fixture(mode: SaveMode): Access {
   const records = new Map<LibraryScope, LibraryResource[]>([
     ['personal', rows.slice()],
-    [`organization:${team.id}`, [project, rows[4]!]],
+    [`organization:${team.id}`, [project, rows[4]!, ...teamProjects]],
   ]);
   let interrupted: string | undefined;
   return {
@@ -115,7 +138,12 @@ function fixture(mode: SaveMode): Access {
           return { op: 'get', value: records.get(request.scope)?.find((row) => row.id === request.id) ?? null };
         case 'find': {
           const query = request.query;
-          const all = (records.get(query.scope) ?? []).filter((row) => !query.kind || query.kind === row.kind);
+          if (mode === 'withdrawn' && query.repositoryId) return { op: 'failed', status: 403 };
+          const all = (records.get(query.scope) ?? []).filter(
+            (row) =>
+              (!query.kind || query.kind === row.kind) &&
+              (!query.repositoryId || row.targets.some((target) => target.repositoryId === query.repositoryId)),
+          );
           const start = Number(query.cursor ?? 0);
           const end = start + (query.limit ?? 24);
           const items = all.slice(start, end).filter((row) => matchesLibraryQuery(row, query));
@@ -128,6 +156,8 @@ function fixture(mode: SaveMode): Access {
           const revision = expectedRevision + 1;
           if (interrupted === JSON.stringify(request.change)) return { op: 'save', value: { id, revision } };
           if ((current.find((row) => row.id === id)?.revision ?? 0) !== expectedRevision)
+            return { op: 'failed', status: 409 };
+          if (!draft && current.some((row) => row.targets.some((target) => target.repositoryId === id)))
             return { op: 'failed', status: 409 };
           const keep = current.filter((row) => row.id !== id);
           if (draft) keep.push({ id, revision, ...draft });
@@ -167,6 +197,9 @@ function Example({ initial, mode = 'success' }: { initial: Address; mode?: SaveM
 const scope = `organization:${team.id}` as const;
 const component = { scope, resourceId: project.id, targetId: id(101) };
 export const Personal: Story = { render: () => <Example initial={{ scope: 'personal' }} /> };
+export const TeamRepository: Story = {
+  render: () => <Example initial={{ scope, ref: { scope, resourceId: id(5) } }} />,
+};
 export const TeamComponent: Story = { render: () => <Example initial={{ scope, ref: component }} /> };
 export const MissingPin: Story = { render: () => <Example initial={{ scope, ref: { ...component, revision: 2 } }} /> };
 export const InterruptedSave: Story = {
