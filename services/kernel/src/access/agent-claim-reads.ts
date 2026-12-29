@@ -38,7 +38,7 @@ export type ClaimReadConfig = { pool: Pool; routeKey: Uint8Array; access: Access
 type Options = { limit?: number | undefined; cursor?: string | undefined };
 type Source = 'management' | 'byline' | 'review' | 'account' | 'subject';
 const accountActions = new Set(['account:read', 'account:update', 'account:manage']);
-const first = '00000000-0000-0000-0000-000000000000';
+const first = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
 
 export function ownerClaimActions(action: string | null): AgentVerificationViewerAction[] {
   return action ? [{ action, operations: ['account.release_agent_claim', 'account.set_agent_claim_visibility'] }] : [];
@@ -119,7 +119,7 @@ async function page(
   const binding: ListCursorBinding = {
     route: 'agent-claims',
     viewer: context.actor.kind === 'account' ? context.actor.accountId : null,
-    query: { source, id, limit, order: 'claim_id:asc' },
+    query: { source, id, limit, order: 'claim_id:desc' },
   };
   const now = config.clock();
   let after = first;
@@ -146,7 +146,7 @@ async function page(
         : await statement.run(client, { ...bounds, account_id: id });
     merged.push(...(rows as StoredClaim[]));
   }
-  merged.sort((left, right) => (left.id === right.id ? 0 : left.id < right.id ? -1 : 1));
+  merged.sort((left, right) => (left.id === right.id ? 0 : left.id > right.id ? -1 : 1));
   const rows = merged.slice(0, limit);
   const next =
     merged.length > limit

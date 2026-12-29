@@ -101,7 +101,8 @@ retains a revocation reason only on the erasable receipt. Reading that reason re
 the verification reviewer capability in addition to audit access.
 
 Each query reads at most two indexed prefixes, each limited to 51 rows including
-lookahead. Page size defaults to 20 and cannot exceed 50. The sealed cursor binds the viewer,
+lookahead. Both streams seek by descending UUIDv7 so a new pen appears on the first page.
+Page size defaults to 20 and cannot exceed 50. The sealed cursor binds the viewer,
 direction, target, use and limit. It advances over raw rows even when the whole page is unavailable.
 One account may manage several bylines. Each pen name can have one active holder. The serializable
 decision checks the indexed owner and pending self merge before accepting competing claims.

@@ -532,6 +532,7 @@ test('a new pen is independent of its namesake, disclosures are exact and the pu
   expect((await post(`/v1/verification-requests/${next}:approve`, await bearer(staff), {})).response.status).toBe(200);
   const list = account + '/agent-claims?limit=1';
   const first = (await get(list, token)).body;
+  expect(first.claims[0].id).toBe(next);
   const following = (await get(list + '&cursor=' + first.next, token)).body;
   expect(following.next).toBeNull();
   expect(new Set([first.claims[0].subjectId, following.claims[0].subjectId])).toEqual(

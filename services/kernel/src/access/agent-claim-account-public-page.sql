@@ -3,6 +3,6 @@ SELECT claim_id::text AS id, account_id::text AS "accountId", subject_id::text A
 FROM access.agent_claim
 WHERE route = :route::integer AND account_id = :account_id::uuid
   AND ended_at IS NULL AND visibility = 'public'
-  AND claim_id > :after_id::uuid
-ORDER BY claim_id
+  AND claim_id < :after_id::uuid
+ORDER BY claim_id DESC
 LIMIT :limit::integer;
