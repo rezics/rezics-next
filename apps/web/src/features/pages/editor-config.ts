@@ -420,27 +420,25 @@ function listChoices(nodes: CompositionDocument['content'], locale: string) {
   }));
 }
 
-function independentLists(registry: CompositionRegistry, document: CompositionDocument) {
+function* independentLists(registry: CompositionRegistry, document: CompositionDocument) {
   const independent = {
     ...registry,
     components: registry.components.filter(({ type }) => type !== 'ListTabs'),
   };
-  return [...walkStructuralContent(independent, document.content)].filter(
-    (node) => node.type === 'TypeList' && isListTab(node),
-  );
+  for (const node of walkStructuralContent(independent, document.content)) {
+    if (node.type === 'TypeList' && isListTab(node)) yield node;
+  }
 }
 
 /** The source must be an independent, non-geographic Work list on this page. */
-function bookSourceLists(registry: CompositionRegistry, document: CompositionDocument) {
-  return independentLists(registry, document).filter((node) => isBookList(node) && node.props.id);
-}
-
-export function bookSourceIds(registry: CompositionRegistry, document: CompositionDocument) {
-  return bookSourceLists(registry, document).map(({ props }) => props.id);
+export function* bookSourceLists(registry: CompositionRegistry, document: CompositionDocument) {
+  for (const node of independentLists(registry, document)) {
+    if (isBookList(node) && node.props.id) yield node;
+  }
 }
 
 export function bookSources(registry: CompositionRegistry, document: CompositionDocument, locale: string) {
-  return listChoices(bookSourceLists(registry, document), locale);
+  return listChoices([...bookSourceLists(registry, document)], locale);
 }
 
 export function listTabChoices(children: unknown, locale: string) {
@@ -482,7 +480,8 @@ function listTabs(
     },
     // Puck preserves supplied child IDs on insertion. Issue a fresh pair for every group.
     get defaultProps() {
-      const source = currentDocument && independentLists(registry, currentDocument())[0]?.props;
+      const [first] = currentDocument ? independentLists(registry, currentDocument()) : [];
+      const source = first?.props;
       const types = source?.types ?? [typeListItems(locale).defaultItemProps.value];
       const children = (['name', 'collections'] as const).map((sort) => ({
         type: 'TypeList',
@@ -582,7 +581,8 @@ export function editorConfig(
         config.defaultProps = {
           ...defaultProps,
           get source() {
-            return bookSourceIds(registry, currentDocument())[0] ?? '';
+            const [first] = bookSourceLists(registry, currentDocument());
+            return first?.props.id ?? '';
           },
         };
       }

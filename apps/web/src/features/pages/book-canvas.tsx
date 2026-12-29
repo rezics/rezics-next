@@ -1,9 +1,10 @@
 import { createUsePuck } from '@puckeditor/core';
 import type { CompositionRegistry } from '@rezics/composition';
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { presentationMessageOptions } from './curate-view-editor-messages';
-import { bookSources, listTabChoices, listOrderLabels, toComposition, type PageEditorData } from './editor-config';
+import { listTabChoices, listOrderLabels } from './editor-config';
+import { useDraftBookSources } from './draft-book-sources';
 import { bookOrderLabels } from './book-order-labels';
 import { isRecord, pageText } from './shared';
 import { typeListItems } from './type-list-field';
@@ -39,16 +40,15 @@ function Setting({ label, value, missing }: { label: string; value?: ReactNode; 
 }
 
 export function BookFeedDraft({ input, locale, registry }: DraftBlock & { registry: CompositionRegistry }) {
-  // Subscribe to the page because moving or deleting a sibling can invalidate this feed without touching it.
-  const data = useCanvas((state) => state.appState.data);
-  const sources = useMemo(
-    () => bookSources(registry, toComposition(data as PageEditorData, registry), locale),
-    [registry, data, locale],
-  );
+  const { sources } = useDraftBookSources(registry, locale);
   return <BookFeedSummary input={input} locale={locale} sources={sources} />;
 }
 
-export function BookFeedSummary({ input, locale, sources }: DraftBlock & { sources: ReturnType<typeof bookSources> }) {
+export function BookFeedSummary({
+  input,
+  locale,
+  sources,
+}: DraftBlock & { sources: ReturnType<typeof useDraftBookSources>['sources'] }) {
   const options = presentationMessageOptions(locale);
   const source = sources.find(({ value }) => value === input.source);
   const orders = bookOrderLabels(locale);
