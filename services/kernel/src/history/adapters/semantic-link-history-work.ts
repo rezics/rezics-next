@@ -7,8 +7,7 @@ import { LINKS_CHANGED } from '../../semantic/events.ts';
 import { decodeLocator, type HistoryRegistry } from '../contract/index.ts';
 import { minimizeHistoryOutbox } from './outbox.ts';
 import { lockHistoryBarrier, recordHistoryReceivingProof } from './receiving.ts';
-
-export const LINK_HISTORY_WORK_PENDING = 'semantic-link-history-work-pending';
+import { wakeAfterLocalHistory } from './local-history-work.ts';
 
 type AccountJob = {
   job_id: string;
@@ -27,8 +26,8 @@ export async function stageSemanticLinkHistory(
   epoch: number,
 ): Promise<void> {
   await tx.query(
-    `INSERT INTO core.semantic_link_history_work(job_id,locator)
-     SELECT $1,$2 WHERE NOT EXISTS (
+    `INSERT INTO core.local_history_work(job_id,locator,receiver)
+     SELECT $1,$2,'semantic-link' WHERE NOT EXISTS (
        SELECT 1 FROM core.history_receiving_proof
        WHERE partition_no=$3 AND account_route=$4 AND account_id=$5
          AND artifact_type='outbox-event/v1' AND locator=$2 AND partition_epoch=$6
@@ -66,8 +65,8 @@ export async function advanceDueSemanticLinkHistory(pool: Pool, registry: Histor
         const job = (
           await tx.query<AccountJob & { locator: Buffer }>(
             `WITH due AS MATERIALIZED (
-               SELECT job_id,locator,next_attempt FROM core.semantic_link_history_work
-               WHERE next_attempt<=now() ORDER BY next_attempt,job_id,locator LIMIT 8
+               SELECT job_id,locator,next_attempt FROM core.local_history_work
+               WHERE receiver='semantic-link' AND next_attempt<=now() ORDER BY next_attempt,job_id,locator LIMIT 8
              )
              SELECT job.job_id,job.partition_no,job.account_route,job.account_id,
                job.barrier_version,job.barrier_at,due.locator
@@ -125,21 +124,15 @@ async function finishSemanticLinkHistory(
   }
   if (gap) {
     await tx.query(
-      `UPDATE core.semantic_link_history_work SET next_attempt=now()+interval '10 seconds'
-       WHERE job_id=$1 AND locator=$2`,
+      `UPDATE core.local_history_work SET next_attempt=now()+interval '10 seconds'
+       WHERE job_id=$1 AND locator=$2 AND receiver='semantic-link'`,
       [job.job_id, job.locator],
     );
     return;
   }
-  await tx.query('DELETE FROM core.semantic_link_history_work WHERE job_id=$1 AND locator=$2', [
+  await tx.query("DELETE FROM core.local_history_work WHERE job_id=$1 AND locator=$2 AND receiver='semantic-link'", [
     job.job_id,
     job.locator,
   ]);
-  await tx.query(
-    `UPDATE core.preference_history_job SET phase='scan',scan_partition=partition_no,scan_type=NULL,
-       scan_locator=NULL,gap=NULL,next_run=now()
-     WHERE job_id=$1 AND phase='pending' AND gap=$2
-       AND NOT EXISTS(SELECT 1 FROM core.semantic_link_history_work WHERE job_id=$1)`,
-    [job.job_id, LINK_HISTORY_WORK_PENDING],
-  );
+  await wakeAfterLocalHistory(tx, job.job_id);
 }

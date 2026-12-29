@@ -231,7 +231,10 @@ advanced in one commit. Settlement compares that recorded successor to the curre
 scheduling lease. A failed dispatch with no recorded successor still consumes its original allocation.
 When that spent position becomes due again, the locked admission moves only its next check ten seconds
 forward before reporting the replay refusal. Other due accounts can run while the original keeps its
-identity, deadline, allocation and cursor. Workflow completion does not establish physical custody.
+identity, deadline, allocation and cursor. The same deferral applies when a registry change has moved
+the job past an unfinished admission. Workflow completion does not establish physical custody.
+[Selected local copies](../history/docs/family-coverage.md#retire-a-selected-local-copy) retain their
+own due obligations and separate attempt budgets after the original advances.
 
 The local History selection prepays up to three serializable attempts, including the progress
 write and rollback. Only a server-confirmed serialization failure or deadlock, followed by a
