@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { _electron, type Page } from 'playwright';
 import type { LocalInstance } from '../../../packages/launcher-core/src/instances.ts';
-import { captureWindow, desktopBinary, desktopEnvironment, resize } from './desktop-fixture.ts';
+import { captureWindow, desktopBinary, desktopEnvironment, openGamesWorkspace, resize } from './desktop-fixture.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const count = 937; // Leave a partial last page in both views.
@@ -179,6 +179,7 @@ async function verify(output: string, sandbox: string) {
     await resize(app, page, 'dark', 1320, 850);
     const initial = await measure('offlineToGrid', async () => {
       await button('Offline mode').click();
+      await openGamesWorkspace(page);
       return firstPage(page, 'grid');
     });
     observations.initial = initial;

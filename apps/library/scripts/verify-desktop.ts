@@ -3,7 +3,7 @@ import { execFile } from 'node:child_process';
 import { access, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { captureWindow, desktopBinary, desktopEnvironment, resize } from './desktop-fixture.ts';
+import { captureWindow, desktopBinary, desktopEnvironment, openGamesWorkspace, resize } from './desktop-fixture.ts';
 import { promisify } from 'node:util';
 import { _electron, type ElectronApplication, type Page } from 'playwright';
 
@@ -150,6 +150,7 @@ async function verify(output: string, sandbox: string, executablePath: string, o
     await context.setOffline(true);
     await view.waitForFunction(() => !navigator.onLine);
     await button('Offline mode').click();
+    await openGamesWorkspace(view);
     await text('Your local library is empty').waitFor();
     await view.reload();
     await text('Your local library is empty').waitFor();
@@ -197,7 +198,7 @@ async function verify(output: string, sandbox: string, executablePath: string, o
     const darkSwitch = await inspectSwitch(view, false);
     await capture('extensions-dark');
 
-    await button('Library').click();
+    await button('Launcher').click();
     const layout = view.getByRole('combobox', { name: 'Library layout' });
     const games = view.getByRole('list', { name: 'Installed games' });
     await layout.click();
@@ -262,7 +263,7 @@ async function verify(output: string, sandbox: string, executablePath: string, o
     await inspectSwitch(view, false);
     await button('Start safe mode').click();
     await button('Exit safe mode').waitFor();
-    await button('Library').click();
+    await button('Launcher').click();
     await games.waitFor();
     assert.equal(await layout.count(), 0);
     await hidden();

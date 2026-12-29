@@ -1,4 +1,5 @@
 import type { WorkspaceKey } from '@rezics/launcher-contract';
+import { isLibraryId, isLibraryScope, type LibraryRef } from '@rezics/library-contract';
 
 export const workspaceIcons = ['library', 'gamepad', 'briefcase', 'palette', 'book', 'music', 'code', 'star'] as const;
 export const workspaceAccents = ['blue', 'teal', 'indigo', 'plum', 'amber', 'rose'] as const;
@@ -26,6 +27,7 @@ export type WorkspaceProfile = {
   all: Workspace[];
   current: string;
   startup: string | null;
+  home: 'resources' | 'shelf' | 'installed';
 };
 
 export function newWorkspace(id: string): Workspace {
@@ -54,11 +56,46 @@ const defaults: WorkspaceProfile = {
     { ...newWorkspace('games'), name: 'Games', rule: 'games', icon: 'gamepad', accent: 'blue', layout: 'grid' },
     { ...newWorkspace('work'), name: 'Work', rule: 'tools', icon: 'briefcase', accent: 'teal', showExtensions: false },
   ],
-  current: 'games',
+  current: 'all',
   startup: null,
+  home: 'resources',
 };
 
+// Only the device's local scope is shared across accounts. Keep labels and device bindings out of preferences.
+export function resourceKey({ scope, resourceId }: LibraryRef, accountId: string | null): WorkspaceKey {
+  if (scope !== 'local' && !accountId) throw new Error('Choose an account before saving this shortcut.');
+  return `resource:${JSON.stringify([scope === 'local' ? null : accountId, scope, resourceId])}`;
+}
+
+function readResourceKey(key: string) {
+  if (!key.startsWith('resource:')) return;
+  try {
+    const parts: unknown = JSON.parse(key.slice('resource:'.length));
+    if (!Array.isArray(parts) || parts.length !== 3) return;
+    const [owner, scope, resourceId] = parts;
+    if (!isLibraryScope(scope) || !isLibraryId(resourceId)) return;
+    if (scope === 'local' ? owner !== null : typeof owner !== 'string' || !owner) return;
+    const ref: LibraryRef = { scope, resourceId };
+    if (key === resourceKey(ref, owner)) return { owner, ref };
+  } catch {
+    // Ignore a damaged entry without discarding the other workspaces.
+  }
+}
+
+export function workspaceResource(key: WorkspaceKey, accountId: string | null) {
+  const item = readResourceKey(key);
+  if (item && (item.owner === null || item.owner === accountId)) return item.ref;
+}
+
+export function workspaceResources(space: Workspace, accountId: string | null) {
+  return [...new Set([...space.pins, ...space.included])].flatMap((key) => {
+    const ref = workspaceResource(key, accountId);
+    return ref ? [{ key, ref }] : [];
+  });
+}
+
 export function matchesRule(space: Workspace, key: WorkspaceKey) {
+  if (key.startsWith('resource:')) return space.id === 'all';
   return (
     space.rule === 'all' ||
     (space.rule === 'games' && key.startsWith('game:')) ||
@@ -102,7 +139,11 @@ export function withPin(space: Workspace, key: WorkspaceKey, pinned: boolean): W
 function itemKeys(value: unknown): WorkspaceKey[] {
   if (!Array.isArray(value)) return [];
   return [
-    ...new Set(value.filter((key): key is WorkspaceKey => typeof key === 'string' && /^(game|tool):.+/.test(key))),
+    ...new Set(
+      value.filter(
+        (key): key is WorkspaceKey => typeof key === 'string' && (/^(game|tool):.+/.test(key) || !!readResourceKey(key)),
+      ),
+    ),
   ];
 }
 
@@ -114,7 +155,7 @@ export function workspaceName(name: string) {
 export function visibleProfile(profile: WorkspaceProfile): WorkspaceProfile {
   const visible = (id: string) => profile.all.some((space) => space.id === id && !space.hidden);
   return {
-    all: profile.all,
+    ...profile,
     current: visible(profile.current) ? profile.current : 'all',
     startup: profile.startup && !visible(profile.startup) ? 'all' : profile.startup,
   };
@@ -162,5 +203,6 @@ export function readProfile(value: unknown): WorkspaceProfile {
   if (!ids.has('all')) all.unshift(everything);
   const startup = 'startup' in value && typeof value.startup === 'string' && value.startup ? value.startup : null;
   const last = 'current' in value && typeof value.current === 'string' ? value.current : defaults.current;
-  return visibleProfile({ all, current: startup ?? last, startup });
+  const home = 'home' in value && (value.home === 'resources' || value.home === 'shelf') ? value.home : 'installed';
+  return visibleProfile({ all, current: startup ?? last, startup, home });
 }

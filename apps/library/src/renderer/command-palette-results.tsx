@@ -23,7 +23,7 @@ type Entry = {
   detail?: string;
   keywords?: string;
 } & (
-  | { kind: 'Launcher' | 'Tool' | 'Workspace'; open: () => void }
+  | { kind: 'Page' | 'Tool' | 'Workspace'; open: () => void }
   | { kind: 'Collection'; id: string }
   | { kind: 'Game'; game: Instance }
   | { kind: 'Command'; target: CommandTarget }
@@ -32,7 +32,7 @@ type Entry = {
 const icons = {
   Workspace: PanelsTopLeft,
   Tool: AppWindow,
-  Launcher: Compass,
+  Page: Compass,
   Collection: Layers3,
   Game: Gamepad2,
   Command: Puzzle,
@@ -158,7 +158,7 @@ export function PaletteResults({
     () =>
       destinations.map((item) =>
         index({
-          kind: 'Launcher',
+          kind: 'Page',
           key: 'launcher/' + item.id,
           ...item,
         }),

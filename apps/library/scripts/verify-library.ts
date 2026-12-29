@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { _electron, type Page } from 'playwright';
-import { captureWindow, desktopBinary, desktopEnvironment, resize } from './desktop-fixture.ts';
+import { captureWindow, desktopBinary, desktopEnvironment, openGamesWorkspace, resize } from './desktop-fixture.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const base = join(root, '.temp/desktop-checks');
@@ -120,7 +120,7 @@ async function verify(output: string, sandbox: string) {
     page.on('pageerror', (error) => errors.push(error.message));
     page.setDefaultTimeout(10_000);
     const byButton = (name: string) =>
-      (['Library', 'Collections', 'Extensions'].includes(name)
+      (['Launcher', 'Collections', 'Extensions'].includes(name)
         ? page.getByRole('navigation', { name: 'Launcher', exact: true })
         : page
       ).getByRole('button', { name, exact: true });
@@ -161,6 +161,7 @@ async function verify(output: string, sandbox: string) {
     await context.setOffline(true);
     await page.waitForFunction(() => !navigator.onLine);
     await click('Offline mode');
+    await openGamesWorkspace(page);
     await heading('Your local library is empty');
     assert.equal(await byButton('New instance').count(), 0);
     await click('Minecraft collection, 0 games');
@@ -212,7 +213,7 @@ async function verify(output: string, sandbox: string) {
     assert.deepEqual(await readdir(join(copy, 'config')), ['display.toml']);
     assert.equal(await readFile(join(prism, '.minecraft/mods/water.jar'), 'utf8'), 'opaque mod');
     assert.ok(!(await readdir(copy)).includes('launcher_accounts.json'));
-    await click('Library');
+    await click('Launcher');
     await click('Import game');
     await click('Scan a folder');
     await click('Choose steamapps');
@@ -245,7 +246,7 @@ async function verify(output: string, sandbox: string) {
       await click('Next');
     }
     assert.equal(duplicates, titles.length);
-    await click('Library');
+    await click('Launcher');
     await game('Aurora').click();
     await click('Edit settings');
     await page.locator('input[name="name"]').fill('Aurora II');
@@ -301,7 +302,7 @@ async function verify(output: string, sandbox: string) {
     await page.locator('[name="collectionName"]').fill('Cozy weekend');
     await click('Save changes');
     await byButton('Add to Cozy weekend').waitFor();
-    await click('Library');
+    await click('Launcher');
     await capture('library');
     await click('Game types and grouping');
     await page.getByRole('radio', { name: 'Game type', exact: true }).click();
@@ -318,7 +319,7 @@ async function verify(output: string, sandbox: string) {
     assert.equal(await games.locator('.game-tile').count(), 2);
     await click('Collections');
     await capture('collections');
-    await click('Library');
+    await click('Launcher');
     await page.keyboard.press('Control+f');
     await page.keyboard.type('Aurora');
     assert.equal(await page.locator('#library-search').inputValue(), 'Aurora');
@@ -455,7 +456,7 @@ async function verify(output: string, sandbox: string) {
     await page.getByRole('radio', { name: 'System', exact: true }).click();
     await page.getByRole('radio', { name: 'Standard', exact: true }).click();
     await page.getByRole('switch', { name: 'Reduce cover motion' }).click();
-    await click('Library');
+    await click('Launcher');
     await game('Starlight').waitFor();
     assert.equal(await games.locator('.game-tile').count(), titles.length + 2);
     await resize(application, page, 'light', 680, 580);

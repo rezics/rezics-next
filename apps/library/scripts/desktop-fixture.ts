@@ -3,6 +3,11 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+export async function openGamesWorkspace(page: Page) {
+  await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Games', exact: true }).click();
+}
+
 export async function captureWindow(app: ElectronApplication, page: Page, file: string) {
   const window = await app.browserWindow(page);
   const image = await window.evaluate(async (win) => {

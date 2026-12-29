@@ -54,6 +54,7 @@ import {
   workspaceAccents,
   workspaceIcons,
   workspaceName,
+  workspaceResource,
   workspaceRules,
   workspaceThemes,
   type Workspace,
@@ -116,11 +117,17 @@ type WorkspaceDialog =
   | { type: 'create'; fromManager: boolean }
   | { type: 'membership'; key: WorkspaceKey; title: string; detail: string | undefined };
 
-export function useWorkspaces(onSwitch: (nextId: string) => void, protect: (leave: () => void) => void) {
+export function useWorkspaces(
+  onSwitch: (nextId: string) => void,
+  protect: (leave: () => void) => void,
+  accountId: string | null,
+) {
   const preferences = useContext(WorkspacePreferences);
   if (!preferences) throw new Error('useWorkspaces requires AppearanceProvider.');
   const { profile, active, temporary, save } = preferences;
   const [dialog, setDialog] = useState<WorkspaceDialog>();
+  if (dialog?.type === 'membership' && dialog.key.startsWith('resource:') && !workspaceResource(dialog.key, accountId))
+    setDialog(undefined);
   const opener = useRef<HTMLElement>(null);
   const includes = useMemo(() => membershipOf(active), [active]);
 
@@ -156,6 +163,7 @@ export function useWorkspaces(onSwitch: (nextId: string) => void, protect: (leav
 
   return {
     active,
+    home: profile.home,
     all: profile.all,
     startup: profile.startup,
     includes,
@@ -337,7 +345,7 @@ function Manage({ state }: { state: WorkspaceState }) {
         label="Open at startup"
         value={startup ?? ''}
         options={[
-          { value: '', label: 'Last used workspace' },
+          { value: '', label: 'Last used view and workspace' },
           ...visible.map((space) => ({ value: space.id, label: space.name })),
         ]}
         change={(id) => change({ startup: id || null })}

@@ -3,11 +3,35 @@ import {
   membershipOf,
   newWorkspace,
   readProfile,
+  resourceKey,
   rememberLaunch,
   visibleProfile,
   withMembership,
   withPin,
+  workspaceResource,
+  workspaceResources,
 } from './workspace-model';
+
+test('resource shortcuts stay with one account and scope while local folders stay on the device', () => {
+  const id = '018943aa-abcd-4abc-9abc-0123456789ab';
+  const project = { scope: 'personal', resourceId: id } as const;
+  const personal = resourceKey(project, 'one');
+  const team = resourceKey({ ...project, scope: `organization:${id}` }, 'one');
+  const local = resourceKey({ ...project, scope: 'local' }, null);
+  const other = resourceKey(project, 'two');
+  const studio = withMembership(withPin(newWorkspace('studio'), personal, true), [team, local, other], true);
+  const profile = readProfile({ all: [{ ...studio, name: 'Studio' }], current: 'studio', home: 'resources' });
+  const restored = profile.all.find((space) => space.id === 'studio')!;
+  expect(restored.pins).toEqual([personal]);
+  const visible = (owner: string | null) => workspaceResources(restored, owner).map((item) => item.key);
+  expect(visible(null)).toEqual([local]);
+  expect(visible('two')).toEqual([local, other]);
+  expect(visible('one')).toEqual([personal, team, local]);
+  expect(workspaceResource(team, 'one')).toEqual({ scope: `organization:${id}`, resourceId: id });
+  expect(workspaceResource(personal, 'one')).toEqual(project);
+  expect(withMembership(restored, [personal], false).pins).toEqual([]);
+  expect(profile.home).toBe('resources');
+});
 
 test('a game and tool with the same local ID keep independent exclusions and pins across restart', () => {
   const workspace = { ...newWorkspace('studio'), name: 'Studio', rule: 'games' as const };

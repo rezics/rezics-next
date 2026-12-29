@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { cp, mkdir, mkdtemp, readFile, writeFile, realpath, rename, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { _electron } from 'playwright';
-import { captureWindow, desktopBinary, desktopEnvironment, resize } from './desktop-fixture.ts';
+import { captureWindow, desktopBinary, desktopEnvironment, openGamesWorkspace, resize } from './desktop-fixture.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const archive = process.env.REZICS_TEST_RENPY;
@@ -98,7 +98,10 @@ async function play(original?: Buffer) {
     const saves = () => page.getByRole('tab', { name: 'Saves', exact: true }).click();
     const tile = main.getByRole('list', { name: 'Installed games' }).getByText(title, { exact: true });
     await button('Offline mode').or(tile).first().waitFor();
-    if (await button('Offline mode').isVisible()) await click('Offline mode');
+    if (await button('Offline mode').isVisible()) {
+      await click('Offline mode');
+      await openGamesWorkspace(page);
+    }
     if (!original) {
       await click('Visual novels collection, 0 games');
       await click('Add to Visual novels');

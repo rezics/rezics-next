@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { access, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, join, relative, resolve } from 'node:path';
 import { _electron } from 'playwright';
-import { desktopEnvironment } from './desktop-fixture.ts';
+import { desktopEnvironment, openGamesWorkspace } from './desktop-fixture.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const directory = join(root, '.temp/installers/win-unpacked');
@@ -85,6 +85,7 @@ async function boot(first: boolean) {
       await context.setOffline(true);
       await page.getByText('No connection. You can still use your local library.', { exact: true }).waitFor();
       await button('Offline mode').click();
+      await openGamesWorkspace(page);
     }
     await page.getByRole('heading', { name: 'Your local library is empty', exact: true }).waitFor();
     await button('Minecraft collection, 0 games').waitFor();
@@ -106,7 +107,7 @@ async function boot(first: boolean) {
       await button('Clear history').click();
       await page.getByRole('alertdialog').getByRole('button', { name: 'Clear history' }).click();
       await page.getByText('No extension activity yet.', { exact: true }).waitFor();
-      await button('Library').click();
+      await button('Launcher').click();
     }
     // A synthetic value checks OS-backed encryption across two real processes. Never touch a player profile.
     if (first) {

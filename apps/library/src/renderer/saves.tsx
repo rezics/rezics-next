@@ -158,11 +158,13 @@ async function readRestorePreview(
 export function Saves({
   instance,
   edition,
+  initialWorld,
   running,
   automatic,
 }: {
   instance: Instance;
   edition?: string | undefined;
+  initialWorld?: string | undefined;
   running: boolean;
   automatic: ReturnType<typeof useAutomaticBackup>;
 }) {
@@ -173,7 +175,7 @@ export function Saves({
   const scopeId = useId();
   const recoveryButtonId = useId();
   const [label, setLabel] = useState('');
-  const [world, setWorld] = useState(allWorlds);
+  const [world, setWorld] = useState(initialWorld ?? allWorlds);
   const [preview, setPreview] = useState<LocalPreview>();
   const [deleting, setDeleting] = useState<Snapshot>();
   const [status, setStatus] = useState<string | RestoreReceipt>('');

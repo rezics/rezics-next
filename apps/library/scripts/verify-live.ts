@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { _electron as electron, type ElectronApplication } from 'playwright';
-import { desktopBinary, desktopEnvironment } from './desktop-fixture.ts';
+import { desktopBinary, desktopEnvironment, openGamesWorkspace } from './desktop-fixture.ts';
 import { serveLauncher } from './live.ts';
 
 const root = resolve(import.meta.dirname, '..');
@@ -44,6 +44,7 @@ try {
     if (message.type() === 'error') console.error(message.text().slice(0, 300));
   });
   await page.getByRole('button', { name: 'Offline mode' }).click({ timeout: 25_000 });
+  await openGamesWorkspace(page);
   await page.getByText('Your local library is empty').waitFor({ timeout: 10_000 });
   assert.equal(page.url(), 'rezics-launcher://app/');
   assert.equal(await page.evaluate(() => typeof window.launcher?.listInstances), 'function');

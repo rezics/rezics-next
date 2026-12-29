@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { _electron, type Page } from 'playwright';
-import { captureWindow, desktopBinary, desktopEnvironment, resize } from './desktop-fixture.ts';
+import { captureWindow, desktopBinary, desktopEnvironment, openGamesWorkspace, resize } from './desktop-fixture.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const base = join(root, '.temp/desktop-checks');
@@ -182,6 +182,7 @@ async function verify(output: string, sandbox: string) {
     await context.setOffline(true);
     await page.waitForFunction(() => !navigator.onLine);
     await click('Offline mode');
+    await openGamesWorkspace(page);
     await heading('Your local library is empty');
     await click('Visual novels collection, 0 games');
     await click('Add to Visual novels');

@@ -190,7 +190,7 @@ export const FirstImport: Story = {
     await click('Choose game executable');
     await userEvent.click(await within(canvas.getByRole('main')).findByRole('button', { name: 'Import game' }));
     await canvas.findByRole('heading', { name: 'Lantern Crossing' });
-    await click('Library');
+    await click('Launcher');
     await click('Import a game');
     await click('Scan a folder');
     await click('Choose games folder');

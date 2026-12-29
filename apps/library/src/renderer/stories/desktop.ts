@@ -7,6 +7,8 @@ import { presetFixture } from '../../plugins/visual-novel/presets.fixture';
 import type { MinecraftDownloadSource, OverlayPreferences, Session } from '@rezics/launcher-contract';
 import type { DesktopApi, DesktopOverlayStatus } from '../../shared/desktop';
 import { editLibrary, journalsFor, libraryFor, type Profile } from './library';
+import { readProfile } from '../workspace-model';
+import { resourceFixture } from './resources';
 
 function signal<T>() {
   const listeners = new Set<(value: T) => void>();
@@ -127,6 +129,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
 
   const catalog = new Map<string, VisualNovelCatalogEntry>();
   const api: Partial<DesktopApi> = {
+    ...resourceFixture(),
     readVisualNovelCatalog: async (id) => catalog.get(id) ?? { revision: 'initial', details: null },
     saveVisualNovelCatalog: async (id, details, revision) => {
       if ((catalog.get(id)?.revision ?? 'initial') !== revision)
@@ -332,9 +335,11 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
   });
 }
 
-export function withDesktop(profile: Profile, setup?: () => Partial<DesktopApi>) {
+export function withDesktop(profile: Profile, setup?: () => Partial<DesktopApi>, home: 'resources' | 'installed' = profile === 'welcome' ? 'resources' : 'installed') {
   return () => {
     const values = new Map<string, string>();
+    if (home === 'installed')
+      values.set('rezics.launcher.workspaces', JSON.stringify({ ...readProfile(null), current: 'games', home: 'installed' }));
     if (profile !== 'welcome') values.set('rezics.launcher.mode', profile === 'game-links' ? 'web' : 'offline');
     const storage: Storage = {
       get length() {
