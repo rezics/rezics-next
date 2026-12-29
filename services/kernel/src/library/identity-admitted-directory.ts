@@ -24,6 +24,10 @@ import {
   isPrepaidIdentitySourceConsumerMaintenance,
   type IdentitySourceConsumerMaintenanceContext,
 } from '../semantic/identity-source-consumer-maintenance.ts';
+import {
+  releasedLibraryDirectory,
+  type ReleasedDirectoryPage as ReleasedPage,
+} from '../semantic/identity-pending-library-directory.ts';
 import type { IdentityScopeKey } from '../semantic/index.ts';
 import { currentReadSnapshot, withReadTransaction } from '../semantic/read.ts';
 import { LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS } from './contract/identity-admitted-directory-bounds.ts';
@@ -179,14 +183,7 @@ export async function readLibraryAdmittedDirectorySealedFirstApply(tx: Pick<Pool
 type TicketSelection = LibraryDirectoryTicketTurn['selection'];
 type ReleasedSelection = TicketSelection & { inputDigest: string; previousDigest: string | null };
 type TicketTurn = { consume: ReleasedSelection; firstApply?: IdentityNativeReceipt };
-type DirectoryPage = {
-  empty: boolean;
-  disposition_transaction_id: string;
-  disposition_epoch: number;
-  disposition_position: string;
-  digest: string;
-};
-type ReleasedPage = DirectoryPage & { page_id: string; source_receipt: Record<string, unknown> | null };
+type DirectoryPage = Omit<ReleasedPage, 'page_id' | 'source_receipt'>;
 type CopiedPage = DirectoryPage & { copy_transaction_id: string };
 type ReleasedEvidence = { selection: ReleasedSelection; page: ReleasedPage };
 type ReleasedTicketOperands = Readonly<{
@@ -545,7 +542,7 @@ export async function advanceLibraryAdmittedDirectory(
       for (const selection of selected) {
         const page = await withReadTransaction(
           pool,
-          (tx) => readReleasedDirectoryPage(tx, job, home, selection),
+          (tx) => releasedLibraryDirectory().read(tx, job, home, selection),
           deadlineOf(work),
         );
         if (!page || !digest(page.digest)) return null;
@@ -575,37 +572,6 @@ export async function advanceFundedLibraryDirectoryTicket(
     : undefined;
   const progress = await consumeNextTicket(pool, job, ticket.selection, work, context, firstApply);
   return progress === 'ticket-progress';
-}
-
-async function readReleasedDirectoryPage(
-  tx: PoolClient,
-  job: IdentityJobRef,
-  home: number,
-  selection: TicketSelection,
-): Promise<ReleasedPage | undefined> {
-  const { input } = selection;
-  const { releasedEOF, releasedPage } = libraryAdmittedDirectorySQL;
-  const sql = selection.sequence === input.prearm_sequence ? releasedEOF : releasedPage;
-  return (
-    await tx.query<ReleasedPage>(sql, [
-      input.control_partition,
-      job.jobId,
-      job.epoch.toString(),
-      selection.scopeDigest,
-      home,
-      selection.jobTransactionId,
-      json(selection.seal),
-      input.generation,
-      input.terminal,
-      input.basis_version,
-      input.owner_epoch,
-      input.prearm_sequence,
-      input.prearm_transaction_id,
-      input.prearm_epoch,
-      input.prearm_position,
-      selection.sequence,
-    ])
-  ).rows[0];
 }
 
 function ticketCosts() {
@@ -657,7 +623,7 @@ async function consumeNextTicket(
       withReadTransaction(
         pool,
         async (tx) => {
-          const page = await readReleasedDirectoryPage(tx, job, home, selection);
+          const page = await releasedLibraryDirectory().read(tx, job, home, selection);
           if (!page || page.empty || !digest(page.digest) || !page.source_receipt) return null;
           const operands = (
             await tx.query<ReleasedTicketOperands>(ticketOperands.sql, [
