@@ -16,7 +16,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../../paraglide/messages.js';
 import { overviewOf, type CompanionViewSource } from './curate';
 import type { ViewSelection } from './curate-view-editor-state';
-import { presentationMessageOptions } from './curate-view-editor-messages';
+import { presentationMessageOptions } from './view-labels';
 import {
   admitCompanionAdd,
   admitCompanionReset,

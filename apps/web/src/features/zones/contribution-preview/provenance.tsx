@@ -2,8 +2,7 @@ import type { NativeRealmHomeObservation } from '../../../community/realm-home-n
 import { subjectHref } from '../../../subject/subject-href';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { catalogueEntries } from '../../catalogue/catalogue-entry';
-import { subjectPublicationHref } from '../../pages/subject-community-navigation';
-import type { CommunityRegion } from '../../pages/subject-community';
+import { protectedRealmDiscussion, type CommunityPublicationWindow } from '../../pages/subject-community-navigation';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 
 export type PublicCorrection = Readonly<{ subjectId: string; title: string; source: string }>;
@@ -14,7 +13,7 @@ export type RealmExplanationOwnerView = Readonly<{
   subjectId: string;
   manage: NativeRealmHomeObservation['actions']['manage'];
   visibility: 'public' | 'protected';
-  discussion: Pick<Extract<CommunityRegion, { state: 'ready' }>, 'state' | 'context' | 'request' | 'entry'>;
+  discussion: CommunityPublicationWindow;
   note?: Readonly<{
     realmId: string;
     subjectId: string;
@@ -40,16 +39,9 @@ export function ContributionProvenance({
   const subject = { id: correction.subjectId, label: correction.title };
   const changes = catalogueEntries.changes({ id: subject.id, title: subject.label, locale });
   const origin = subjectVisitReturn(returnTo, locale);
-  const local = currentExplanation(owner, subject.id);
+  const local = currentExplanation(owner, subject.id, locale);
   const currentNote = local?.note;
-  const destination = local?.canCompose
-    ? subjectPublicationHref({
-        locale,
-        placeId: local.realmId,
-        subjectId: subject.id,
-        kind: 'discussion',
-      })
-    : undefined;
+  const destination = local?.composerHref;
   const catalogueHref = subjectHref(subject, locale).href;
 
   return (
@@ -93,26 +85,13 @@ export function ContributionProvenance({
   );
 }
 
-function currentExplanation(owner: RealmExplanationOwnerView | undefined, subjectId: string) {
-  if (owner?.manage !== 'admitted' || owner.subjectId !== subjectId) return;
-  const { visibility, discussion, realmId } = owner;
-  const { context, entry, request } = discussion;
-  if (
-    discussion.state !== 'ready' ||
-    visibility !== 'protected' ||
-    context.subjectId !== subjectId ||
-    context.place.kind !== 'realm' ||
-    context.place.id !== realmId ||
-    request?.id !== subjectId ||
-    request.place !== realmId ||
-    request.threadKind !== 'discussion' ||
-    entry?.state !== 'current'
-  )
-    return;
-  const { note } = owner;
+function currentExplanation(owner: RealmExplanationOwnerView | undefined, subjectId: string, locale: string) {
+  if (owner?.manage !== 'admitted' || owner.subjectId !== subjectId || owner.visibility !== 'protected') return;
+  const { discussion, realmId, note } = owner;
+  const visit = protectedRealmDiscussion(discussion, { subjectId, realmId, locale });
+  if (!visit) return;
   return {
-    realmId,
     note: note?.subjectId === subjectId && note.realmId === realmId ? note : undefined,
-    canCompose: entry.action === 'allowed',
+    composerHref: visit.composerHref,
   };
 }

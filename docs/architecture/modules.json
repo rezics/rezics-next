@@ -2192,7 +2192,8 @@
         "services/kernel/src/application-data/access.ts",
         "services/kernel/src/work/author-erasure-execution.ts",
         "services/kernel/src/events/relay-inputs.ts",
-        "services/kernel/src/imports/catalogue-walk.ts"
+        "services/kernel/src/imports/catalogue-walk.ts",
+        "services/kernel/src/command/time-statement.ts"
       ],
       "allowedDependencies": [
         "kernel-inference-provider",
@@ -3089,7 +3090,8 @@
         "apps/web/src/features/pages/route.tsx",
         "apps/web/src/features/pages/subject-relation-window.ts",
         "apps/web/src/search/realm-picker-choices.ts",
-        "apps/web/src/features/pages/catalogue-directory.tsx"
+        "apps/web/src/features/pages/catalogue-directory.tsx",
+        "apps/web/src/features/pages/draft-book-sources.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/pages/curate-view.tsx",

@@ -1,6 +1,6 @@
 import type { BookFeedRead } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
-import { presentationMessageOptions } from './curate-view-editor-messages';
+import { presentationMessageOptions } from './view-labels';
 
 export function bookOrderLabels(locale: string): Record<BookFeedRead['order'], string> {
   const options = presentationMessageOptions(locale);

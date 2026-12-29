@@ -9,7 +9,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../../paraglide/messages.js';
-import { presentationMessageOptions, presentationViewNames } from './curate-view-editor-messages';
+import { presentationMessageOptions, presentationViewNames } from './view-labels';
 import type { CurationAdmissionLease } from './curation-reader-admission';
 import {
   captureDraftPreview,

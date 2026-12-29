@@ -9,7 +9,7 @@ import { m } from '../../paraglide/messages.js';
 import { searchSubjectChoices } from '../../subject/choice-search';
 import { contentSubjectPreset } from '../../threads/content-subject-search';
 import { pastedReference, referenceId } from '../../subject/pasted-reference';
-import { presentationMessageOptions } from './curate-view-editor-messages';
+import { presentationMessageOptions } from './view-labels';
 import type { SubjectPageData } from './page-model';
 import { subjectPageTitle } from './subject-page-summary';
 

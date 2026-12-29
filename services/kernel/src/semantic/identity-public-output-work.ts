@@ -69,8 +69,7 @@ import gateStartSQL from './identity-public-output-gate-start.sql';
 import gateCloseSQL from './identity-public-output-gate-close.sql';
 import gateSQL from './identity-public-output-gate.sql';
 import stageSQL from './identity-public-output-stage.sql';
-import timeSQL from '../command/time.sql';
-import initializeTimeSQL from '../command/initialize-time.sql';
+import { isCommandTimeStatement } from '../command/time-statement.ts';
 import fenceSQL from '../command/fence.sql';
 import noEffectFenceSQL from '../command/no-effect-fence.sql';
 import nativeSQL from './identity-epoch-store-insert-native-commit.sql';
@@ -182,8 +181,6 @@ function plans() {
         [s36.sql, [9, 104, 13, 131072, 0, 0, 8, 8]],
         [s37.sql, [1, 8, 1, 66560, 0, 0, 1]],
         [s38.sql, [1, 24, 3, 131072, 0, 0, 2, 2]],
-        [timeSQL.sql, [1, 8, 1, 128, 0, 0, 1]],
-        [initializeTimeSQL.sql, [1, 8, 1, 128, 0, 0, 1]],
         [fenceSQL.sql, [0, 40, 5, 128, 0, 0, 1]],
         [noEffectFenceSQL.sql, [0, 8, 1, 128, 0, 0, 1]],
         [nativeSQL.sql, [1, 32, 4, 128, 0, 0, 1]],
@@ -204,6 +201,7 @@ function plans() {
       ]),
   );
 }
+const commandTimePlan: Plan = [1, 8, 1, 128, 0, 0, 1];
 const controls = new Set([
   'BEGIN ISOLATION LEVEL SERIALIZABLE',
   'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY',
@@ -227,8 +225,11 @@ export function outputCaptureFootprint(
   const statement = sql.replace(/[ \n]\/\*file='(?:[\w.%!()*~-]|\\')*'\*\/(?=;?$)/, '');
   const control = controls.has(statement) || /^SET LOCAL statement_timeout = '[1-9][0-9]*ms'$/.test(statement);
   let plan = plans().get(statement);
-  if (!plan && !control) return nativePublicOutputFootprint(statement, values, work);
-  if (!plan) plan = [0, 0, 0, 0, 0, 0, 0];
+  if (!plan) {
+    if (control) plan = [0, 0, 0, 0, 0, 0, 0];
+    else if (isCommandTimeStatement(statement)) plan = commandTimePlan;
+    else return nativePublicOutputFootprint(statement, values, work);
+  }
   let [identityMetadataRows, nativeRows, nativePoints, bytes, candidateKeys, witnessKeys, emptySeeks, statements = 1] =
     plan;
   if (statement === s0.sql && typeof values[0] === 'number' && typeof values[1] === 'string') {

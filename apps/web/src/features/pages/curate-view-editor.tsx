@@ -87,7 +87,7 @@ import {
 } from './curation-read-retry';
 import { CurationFailureNotice, CurationPublicationRecovery } from './curation-publish-view';
 import { CurationNavigationGuard } from './curation-navigation-guard';
-import { presentationMessageOptions, presentationViewNames } from './curate-view-editor-messages';
+import { presentationMessageOptions, presentationViewNames } from './view-labels';
 import {
   confirmKeyedTemplateRemoval,
   keyedTemplateRemovalApplies,
@@ -136,8 +136,6 @@ const editorTheme = {
   '--puck-button-primary-color-bg-active': 'var(--primary)',
   '--puck-font-family': 'var(--font-interface)',
 } as CSSProperties;
-
-export { presentationViewNames };
 
 type PresentationViewEditorProps = {
   initial: CurationRead;
