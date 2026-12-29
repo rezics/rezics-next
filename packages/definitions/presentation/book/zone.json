@@ -234,5 +234,6 @@
       }
     }
   ],
-  "scope": ["book/all", "book/editions", "book/before-2000"]
+  "scope": ["book/all", "book/editions", "book/before-2000"],
+  "sidebar": true
 }

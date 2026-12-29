@@ -24,44 +24,27 @@
         },
         "content": [
           {
-            "type": "ListTabs",
+            "type": "TypeList",
             "props": {
-              "id": "kinds",
+              "id": "assets",
               "title": {
-                "en": "Asset type",
-                "zh-Hans": "素材类型",
-                "zh-Hant": "素材類型",
-                "ja": "素材の種類",
-                "ko": "소재 유형",
-                "de": "Materialart",
-                "fr": "Type de ressource",
-                "es": "Tipo de recurso"
+                "en": "All assets",
+                "zh-Hans": "全部素材",
+                "zh-Hant": "所有素材",
+                "ja": "すべての素材",
+                "ko": "전체 소재",
+                "de": "Alle Materialien",
+                "fr": "Toutes les ressources",
+                "es": "Todos los recursos"
               },
-              "active": "all",
-              "children": [
-                {
-                  "type": "TypeList",
-                  "props": {
-                    "id": "all",
-                    "title": {
-                      "en": "All assets",
-                      "zh-Hans": "全部素材",
-                      "zh-Hant": "所有素材",
-                      "ja": "すべての素材",
-                      "ko": "전체 소재",
-                      "de": "Alle Materialien",
-                      "fr": "Toutes les ressources",
-                      "es": "Todos los recursos"
-                    },
-                    "types": ["rezics:CreativeAsset"],
-                    "sort": "name",
-                    "paged": true,
-                    "limit": 12
-                  }
-                },
-                {
-                  "type": "TypeList",
-                  "props": {
+              "types": ["rezics:CreativeAsset"],
+              "sort": "collections",
+              "paged": true,
+              "limit": 12,
+              "discovery": {
+                "kind": "asset",
+                "categories": [
+                  {
                     "id": "models",
                     "title": {
                       "en": "3D models",
@@ -73,21 +56,73 @@
                       "fr": "Modèles 3D",
                       "es": "Modelos 3D"
                     },
-                    "types": ["rezics:CreativeAsset"],
-                    "filter": {
-                      "statement": {
-                        "property": "rezics:assetKind",
-                        "in": ["model"]
-                      }
+                    "kinds": ["model"]
+                  },
+                  {
+                    "id": "props",
+                    "parent": "models",
+                    "title": {
+                      "en": "Props",
+                      "zh-Hans": "道具",
+                      "zh-Hant": "道具",
+                      "ja": "小道具",
+                      "ko": "소품",
+                      "de": "Requisiten",
+                      "fr": "Accessoires",
+                      "es": "Accesorios"
                     },
-                    "sort": "name",
-                    "paged": true,
-                    "limit": 12
-                  }
-                },
-                {
-                  "type": "TypeList",
-                  "props": {
+                    "kinds": ["model"],
+                    "subtypes": ["prop"]
+                  },
+                  {
+                    "id": "architecture",
+                    "parent": "models",
+                    "title": {
+                      "en": "Architecture",
+                      "zh-Hans": "建筑",
+                      "zh-Hant": "建築",
+                      "ja": "建築",
+                      "ko": "건축",
+                      "de": "Architektur",
+                      "fr": "Architecture",
+                      "es": "Arquitectura"
+                    },
+                    "kinds": ["model"],
+                    "subtypes": ["architecture", "building"]
+                  },
+                  {
+                    "id": "vehicles",
+                    "parent": "models",
+                    "title": {
+                      "en": "Vehicles",
+                      "zh-Hans": "交通工具",
+                      "zh-Hant": "交通工具",
+                      "ja": "乗り物",
+                      "ko": "탈것",
+                      "de": "Fahrzeuge",
+                      "fr": "Véhicules",
+                      "es": "Vehículos"
+                    },
+                    "kinds": ["model"],
+                    "subtypes": ["vehicle"]
+                  },
+                  {
+                    "id": "characters",
+                    "parent": "models",
+                    "title": {
+                      "en": "Characters",
+                      "zh-Hans": "角色",
+                      "zh-Hant": "角色",
+                      "ja": "キャラクター",
+                      "ko": "캐릭터",
+                      "de": "Figuren",
+                      "fr": "Personnages",
+                      "es": "Personajes"
+                    },
+                    "kinds": ["model"],
+                    "subtypes": ["character"]
+                  },
+                  {
                     "id": "surfaces",
                     "title": {
                       "en": "Materials & textures",
@@ -99,125 +134,54 @@
                       "fr": "Matériaux et textures",
                       "es": "Materiales y texturas"
                     },
-                    "types": ["rezics:CreativeAsset"],
-                    "filter": {
-                      "statement": {
-                        "property": "rezics:assetKind",
-                        "in": ["material", "texture", "shader"]
-                      }
-                    },
-                    "sort": "name",
-                    "paged": true,
-                    "limit": 12
-                  }
-                },
-                {
-                  "type": "TypeList",
-                  "props": {
-                    "id": "motion",
+                    "kinds": ["material", "texture", "shader"]
+                  },
+                  {
+                    "id": "materials",
+                    "parent": "surfaces",
                     "title": {
-                      "en": "Animation & VFX",
-                      "zh-Hans": "动画与特效",
-                      "zh-Hant": "動畫與特效",
-                      "ja": "アニメーション・VFX",
-                      "ko": "애니메이션 및 특수 효과",
-                      "de": "Animation und VFX",
-                      "fr": "Animation et effets visuels",
-                      "es": "Animación y efectos"
+                      "en": "Materials",
+                      "zh-Hans": "材质",
+                      "zh-Hant": "材質",
+                      "ja": "マテリアル",
+                      "ko": "재질",
+                      "de": "Materialien",
+                      "fr": "Matériaux",
+                      "es": "Materiales"
                     },
-                    "types": ["rezics:CreativeAsset"],
-                    "filter": {
-                      "statement": {
-                        "property": "rezics:assetKind",
-                        "in": ["animation", "rig", "vfx"]
-                      }
-                    },
-                    "sort": "name",
-                    "paged": true,
-                    "limit": 12
-                  }
-                },
-                {
-                  "type": "TypeList",
-                  "props": {
-                    "id": "sound",
+                    "kinds": ["material"]
+                  },
+                  {
+                    "id": "textures",
+                    "parent": "surfaces",
                     "title": {
-                      "en": "Audio",
-                      "zh-Hans": "音频",
-                      "zh-Hant": "音訊",
-                      "ja": "オーディオ",
-                      "ko": "오디오",
-                      "de": "Audio",
-                      "fr": "Audio",
-                      "es": "Audio"
+                      "en": "Textures",
+                      "zh-Hans": "贴图",
+                      "zh-Hant": "貼圖",
+                      "ja": "テクスチャ",
+                      "ko": "텍스처",
+                      "de": "Texturen",
+                      "fr": "Textures",
+                      "es": "Texturas"
                     },
-                    "types": ["rezics:CreativeAsset"],
-                    "filter": {
-                      "statement": {
-                        "property": "rezics:assetKind",
-                        "in": ["audio", "voice"]
-                      }
-                    },
-                    "sort": "name",
-                    "paged": true,
-                    "limit": 12
-                  }
-                },
-                {
-                  "type": "TypeList",
-                  "props": {
-                    "id": "graphics",
+                    "kinds": ["texture"]
+                  },
+                  {
+                    "id": "shaders",
+                    "parent": "surfaces",
                     "title": {
-                      "en": "2D art",
-                      "zh-Hans": "平面美术",
-                      "zh-Hant": "平面美術",
-                      "ja": "2Dアート",
-                      "ko": "2D 아트",
-                      "de": "2D-Grafik",
-                      "fr": "Illustrations 2D",
-                      "es": "Arte 2D"
+                      "en": "Shaders",
+                      "zh-Hans": "着色器",
+                      "zh-Hant": "著色器",
+                      "ja": "シェーダー",
+                      "ko": "셰이더",
+                      "de": "Shader",
+                      "fr": "Shaders",
+                      "es": "Sombreadores"
                     },
-                    "types": ["rezics:CreativeAsset"],
-                    "filter": {
-                      "statement": {
-                        "property": "rezics:assetKind",
-                        "in": ["sprite", "art", "icon"]
-                      }
-                    },
-                    "sort": "name",
-                    "paged": true,
-                    "limit": 12
-                  }
-                },
-                {
-                  "type": "TypeList",
-                  "props": {
-                    "id": "interface",
-                    "title": {
-                      "en": "UI & fonts",
-                      "zh-Hans": "界面与字体",
-                      "zh-Hant": "介面與字型",
-                      "ja": "UI・フォント",
-                      "ko": "UI 및 글꼴",
-                      "de": "UI und Schriften",
-                      "fr": "Interfaces et polices",
-                      "es": "Interfaz y fuentes"
-                    },
-                    "types": ["rezics:CreativeAsset"],
-                    "filter": {
-                      "statement": {
-                        "property": "rezics:assetKind",
-                        "in": ["ui", "font"]
-                      }
-                    },
-                    "sort": "name",
-                    "paged": true,
-                    "limit": 12
-                  }
-                },
-                {
-                  "type": "TypeList",
-                  "props": {
+                    "kinds": ["shader"]
+                  },
+                  {
                     "id": "scenes",
                     "title": {
                       "en": "Scenes",
@@ -229,19 +193,336 @@
                       "fr": "Scènes",
                       "es": "Escenas"
                     },
-                    "types": ["rezics:CreativeAsset"],
-                    "filter": {
-                      "statement": {
-                        "property": "rezics:assetKind",
-                        "in": ["scene", "map", "prefab"]
-                      }
+                    "kinds": ["scene", "map", "prefab"]
+                  },
+                  {
+                    "id": "environments",
+                    "parent": "scenes",
+                    "title": {
+                      "en": "Environments",
+                      "zh-Hans": "环境",
+                      "zh-Hant": "環境",
+                      "ja": "環境",
+                      "ko": "환경",
+                      "de": "Umgebungen",
+                      "fr": "Environnements",
+                      "es": "Entornos"
                     },
-                    "sort": "name",
-                    "paged": true,
-                    "limit": 12
+                    "kinds": ["scene"]
+                  },
+                  {
+                    "id": "maps",
+                    "parent": "scenes",
+                    "title": {
+                      "en": "Maps",
+                      "zh-Hans": "地图",
+                      "zh-Hant": "地圖",
+                      "ja": "マップ",
+                      "ko": "지도",
+                      "de": "Karten",
+                      "fr": "Cartes",
+                      "es": "Mapas"
+                    },
+                    "kinds": ["map"]
+                  },
+                  {
+                    "id": "prefabs",
+                    "parent": "scenes",
+                    "title": {
+                      "en": "Prefabs",
+                      "zh-Hans": "预制件",
+                      "zh-Hant": "預製物件",
+                      "ja": "プレハブ",
+                      "ko": "프리팹",
+                      "de": "Prefabs",
+                      "fr": "Préfabriqués",
+                      "es": "Prefabricados"
+                    },
+                    "kinds": ["prefab"]
+                  },
+                  {
+                    "id": "sound",
+                    "title": {
+                      "en": "Audio",
+                      "zh-Hans": "音频",
+                      "zh-Hant": "音訊",
+                      "ja": "オーディオ",
+                      "ko": "오디오",
+                      "de": "Audio",
+                      "fr": "Audio",
+                      "es": "Audio"
+                    },
+                    "kinds": ["audio", "voice"]
+                  },
+                  {
+                    "id": "music",
+                    "parent": "sound",
+                    "title": {
+                      "en": "Music",
+                      "zh-Hans": "音乐",
+                      "zh-Hant": "音樂",
+                      "ja": "音楽",
+                      "ko": "음악",
+                      "de": "Musik",
+                      "fr": "Musique",
+                      "es": "Música"
+                    },
+                    "kinds": ["audio"],
+                    "subtypes": ["music"]
+                  },
+                  {
+                    "id": "ambience",
+                    "parent": "sound",
+                    "title": {
+                      "en": "Ambience",
+                      "zh-Hans": "环境音",
+                      "zh-Hant": "環境音",
+                      "ja": "環境音",
+                      "ko": "환경음",
+                      "de": "Umgebungsgeräusche",
+                      "fr": "Ambiance",
+                      "es": "Ambiente"
+                    },
+                    "kinds": ["audio"],
+                    "subtypes": ["ambience", "ambient"]
+                  },
+                  {
+                    "id": "foley",
+                    "parent": "sound",
+                    "title": {
+                      "en": "Sound effects",
+                      "zh-Hans": "音效",
+                      "zh-Hant": "音效",
+                      "ja": "効果音",
+                      "ko": "효과음",
+                      "de": "Soundeffekte",
+                      "fr": "Effets sonores",
+                      "es": "Efectos de sonido"
+                    },
+                    "kinds": ["audio"],
+                    "subtypes": ["foley", "effect", "sfx"]
+                  },
+                  {
+                    "id": "voice",
+                    "parent": "sound",
+                    "title": {
+                      "en": "Voice",
+                      "zh-Hans": "人声",
+                      "zh-Hant": "人聲",
+                      "ja": "ボイス",
+                      "ko": "음성",
+                      "de": "Stimmen",
+                      "fr": "Voix",
+                      "es": "Voz"
+                    },
+                    "kinds": ["voice"]
+                  },
+                  {
+                    "id": "motion",
+                    "title": {
+                      "en": "Animation & VFX",
+                      "zh-Hans": "动画与特效",
+                      "zh-Hant": "動畫與特效",
+                      "ja": "アニメーション・VFX",
+                      "ko": "애니메이션 및 특수 효과",
+                      "de": "Animation und VFX",
+                      "fr": "Animation et effets visuels",
+                      "es": "Animación y efectos"
+                    },
+                    "kinds": ["animation", "rig", "vfx"]
+                  },
+                  {
+                    "id": "animation",
+                    "parent": "motion",
+                    "title": {
+                      "en": "Animation",
+                      "zh-Hans": "动画",
+                      "zh-Hant": "動畫",
+                      "ja": "アニメーション",
+                      "ko": "애니메이션",
+                      "de": "Animation",
+                      "fr": "Animation",
+                      "es": "Animación"
+                    },
+                    "kinds": ["animation"]
+                  },
+                  {
+                    "id": "rigs",
+                    "parent": "motion",
+                    "title": {
+                      "en": "Rigs",
+                      "zh-Hans": "骨架与绑定",
+                      "zh-Hant": "骨架與綁定",
+                      "ja": "リグ",
+                      "ko": "리그",
+                      "de": "Rigs",
+                      "fr": "Squelettes",
+                      "es": "Esqueletos"
+                    },
+                    "kinds": ["rig"]
+                  },
+                  {
+                    "id": "effects",
+                    "parent": "motion",
+                    "title": {
+                      "en": "Visual effects",
+                      "zh-Hans": "视觉特效",
+                      "zh-Hant": "視覺特效",
+                      "ja": "視覚効果",
+                      "ko": "시각 효과",
+                      "de": "Visuelle Effekte",
+                      "fr": "Effets visuels",
+                      "es": "Efectos visuales"
+                    },
+                    "kinds": ["vfx"]
+                  },
+                  {
+                    "id": "graphics",
+                    "title": {
+                      "en": "2D art",
+                      "zh-Hans": "平面美术",
+                      "zh-Hant": "平面美術",
+                      "ja": "2Dアート",
+                      "ko": "2D 아트",
+                      "de": "2D-Grafik",
+                      "fr": "Illustrations 2D",
+                      "es": "Arte 2D"
+                    },
+                    "kinds": ["sprite", "art", "icon"]
+                  },
+                  {
+                    "id": "sprites",
+                    "parent": "graphics",
+                    "title": {
+                      "en": "Sprites",
+                      "zh-Hans": "精灵图",
+                      "zh-Hant": "精靈圖",
+                      "ja": "スプライト",
+                      "ko": "스프라이트",
+                      "de": "Sprites",
+                      "fr": "Sprites",
+                      "es": "Sprites"
+                    },
+                    "kinds": ["sprite"]
+                  },
+                  {
+                    "id": "illustrations",
+                    "parent": "graphics",
+                    "title": {
+                      "en": "Illustration",
+                      "zh-Hans": "原画与插画",
+                      "zh-Hant": "原畫與插畫",
+                      "ja": "イラスト",
+                      "ko": "일러스트",
+                      "de": "Illustration",
+                      "fr": "Illustration",
+                      "es": "Ilustración"
+                    },
+                    "kinds": ["art"]
+                  },
+                  {
+                    "id": "icons",
+                    "parent": "graphics",
+                    "title": {
+                      "en": "Icons",
+                      "zh-Hans": "图标",
+                      "zh-Hant": "圖示",
+                      "ja": "アイコン",
+                      "ko": "아이콘",
+                      "de": "Symbole",
+                      "fr": "Icônes",
+                      "es": "Iconos"
+                    },
+                    "kinds": ["icon"]
+                  },
+                  {
+                    "id": "interface",
+                    "title": {
+                      "en": "UI & fonts",
+                      "zh-Hans": "界面与字体",
+                      "zh-Hant": "介面與字型",
+                      "ja": "UI・フォント",
+                      "ko": "UI 및 글꼴",
+                      "de": "UI und Schriften",
+                      "fr": "Interfaces et polices",
+                      "es": "Interfaz y fuentes"
+                    },
+                    "kinds": ["ui", "font"]
+                  },
+                  {
+                    "id": "ui",
+                    "parent": "interface",
+                    "title": {
+                      "en": "Interface",
+                      "zh-Hans": "界面",
+                      "zh-Hant": "介面",
+                      "ja": "ユーザーインターフェース",
+                      "ko": "인터페이스",
+                      "de": "Oberfläche",
+                      "fr": "Interface",
+                      "es": "Interfaz"
+                    },
+                    "kinds": ["ui"]
+                  },
+                  {
+                    "id": "fonts",
+                    "parent": "interface",
+                    "title": {
+                      "en": "Fonts",
+                      "zh-Hans": "字体",
+                      "zh-Hant": "字型",
+                      "ja": "フォント",
+                      "ko": "글꼴",
+                      "de": "Schriften",
+                      "fr": "Polices",
+                      "es": "Fuentes"
+                    },
+                    "kinds": ["font"]
+                  },
+                  {
+                    "id": "video",
+                    "title": {
+                      "en": "Video",
+                      "zh-Hans": "视频",
+                      "zh-Hant": "影片",
+                      "ja": "動画",
+                      "ko": "동영상",
+                      "de": "Video",
+                      "fr": "Vidéo",
+                      "es": "Vídeo"
+                    },
+                    "kinds": ["video"]
+                  },
+                  {
+                    "id": "scripts",
+                    "title": {
+                      "en": "Scripts",
+                      "zh-Hans": "脚本",
+                      "zh-Hant": "指令碼",
+                      "ja": "スクリプト",
+                      "ko": "스크립트",
+                      "de": "Skripte",
+                      "fr": "Scripts",
+                      "es": "Scripts"
+                    },
+                    "kinds": ["script"]
+                  },
+                  {
+                    "id": "other",
+                    "title": {
+                      "en": "Other",
+                      "zh-Hans": "其他",
+                      "zh-Hant": "其他",
+                      "ja": "その他",
+                      "ko": "기타",
+                      "de": "Sonstige",
+                      "fr": "Autres",
+                      "es": "Otros"
+                    },
+                    "kinds": ["other"]
                   }
-                }
-              ]
+                ]
+              }
             }
           }
         ]

@@ -317,5 +317,6 @@
       }
     }
   ],
-  "scope": ["anime/all", "anime/films", "anime/series", "anime/before-2000", "anime/releases"]
+  "scope": ["anime/all", "anime/films", "anime/series", "anime/before-2000", "anime/releases"],
+  "sidebar": true
 }

@@ -231,5 +231,6 @@
       }
     }
   ],
-  "scope": ["series/all", "series/creative-works", "series/book-series", "series/before-2000"]
+  "scope": ["series/all", "series/creative-works", "series/book-series", "series/before-2000"],
+  "sidebar": true
 }

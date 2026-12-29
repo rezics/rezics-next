@@ -4,6 +4,7 @@ import type { TSchema } from 'typebox/type';
 import * as Type from './schema-builders.ts';
 import type { FilterDocument } from '@rezics/filter';
 import { bookEditorialComponent, type BookEditorialRead } from './book-editorial.ts';
+import { assetDiscoveryProp } from './asset-discovery.ts';
 import { bookFeedComponent, type BookFeedRead } from './book-feed-component.ts';
 import { publicFilterProp, typeListFilter } from './filter.ts';
 import {
@@ -413,8 +414,19 @@ const readSubjectThreads =
                 : 6,
         };
 
+/** Page preferences only place navigation and decisions already disclosed by the read. */
+export const ZONE_LEFT_PANELS = ['header', 'pages', 'browse'] as const;
+export const ZONE_RIGHT_PANELS = ['compact', 'pinned'] as const;
+const panels = Type.Object(
+  {
+    left: Type.Optional(enumeration(ZONE_LEFT_PANELS)),
+    right: Type.Optional(enumeration(ZONE_RIGHT_PANELS)),
+  },
+  closed,
+);
+
 export const platformRegistry = defineRegistry({
-  root: Type.Object({ appearance: Type.Optional(appearance) }, closed),
+  root: Type.Object({ appearance: Type.Optional(appearance), panels: Type.Optional(panels) }, closed),
   components: [
     {
       type: 'Stack',
@@ -687,6 +699,7 @@ export const platformRegistry = defineRegistry({
           title: localizedText({ maxLength: 120 }),
           statisticLabel: Type.Optional(localizedText({ maxLength: 40 })),
           types: Type.Array(curie(), { minItems: 1, maxItems: 8, uniqueItems: true }),
+          discovery: Type.Optional(assetDiscoveryProp),
           filter: publicFilterProp,
           geo: geoTypeListProp,
           paged: Type.Optional(Type.Boolean()),

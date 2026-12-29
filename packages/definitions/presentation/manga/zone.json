@@ -164,5 +164,6 @@
       }
     }
   ],
-  "scope": ["manga/all", "manga/volumes", "manga/before-2000"]
+  "scope": ["manga/all", "manga/volumes", "manga/before-2000"],
+  "sidebar": true
 }

@@ -164,5 +164,6 @@
       }
     }
   ],
-  "scope": ["visual-novel/all", "visual-novel/releases", "visual-novel/before-2000"]
+  "scope": ["visual-novel/all", "visual-novel/releases", "visual-novel/before-2000"],
+  "sidebar": true
 }

@@ -178,3 +178,5 @@ export {
   type SubjectReviewQuery,
 } from './subject-review-query.ts';
 export type { SubjectThreadSort } from './registry.ts';
+export { ZONE_LEFT_PANELS, ZONE_RIGHT_PANELS } from './registry.ts';
+export * from './asset-discovery.ts';
