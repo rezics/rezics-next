@@ -1,5 +1,5 @@
 import { selectOptions } from './support/select';
-import { installLayoutGlobals } from './support/dom-globals.ts';
+import { installDomGlobals, installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
 import { createKernelClient } from '@rezics/client';
@@ -435,6 +435,15 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
       </QueryClientProvider>
     </StrictMode>
   );
+  const renderShelfDocument = () => {
+    // Base UI needs the DOM at import time. The Web worker has no portal host during SSR.
+    const restoreBrowser = installDomGlobals({ window: undefined, document: undefined });
+    try {
+      return renderToString(tree());
+    } finally {
+      restoreBrowser();
+    }
+  };
   const session = (subject: string, csrfToken = `csrf-${subject}`) => ({ state: 'signed-in', subject, csrfToken });
   const show = async (
     viewer: { state: string; subject?: string; csrfToken: string | null },
@@ -464,7 +473,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
         });
       client.setQueryData(['exposure', 'anonymous'], []);
       if (!root) {
-        const html = renderToString(tree());
+        const html = renderShelfDocument();
         expect(html).toContain('Private A 1');
         expect(html).toContain('Progress A');
         host.innerHTML = html;
@@ -568,6 +577,7 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
       } finally {
         navigation.mockRestore();
       }
+      expect(hydrationErrors).toEqual([]);
       return;
     }
     await show(session('A'));
