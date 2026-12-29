@@ -280,6 +280,46 @@ test('protected containers, taken-down posts, rootless ancestors and Realm bans 
       expect((await actions(viewer))[0]).toEqual({ ...post, error: 'not_found' });
     }
     expect(operations((await actions(author))[0]!)).toContain('post.get');
+
+    // The reader holds no Thread or Post read grant. Only the Realm is protected.
+    const grant = {
+      resource: { route: routeOf(realm.realmId)!, id: realm.realmId },
+      subject: { kind: 'account', id: native.actors.other.actor.accountId },
+      actions: ['realm:read'],
+      valid: '(,)',
+    };
+    const discussion = [reference('thread', thread.id), post];
+    const concealed = discussion.map((ref) => ({ ...ref, error: 'not_found' }));
+    await value(wire(author, '/v1/grants', 'POST', grant), 201);
+    try {
+      const [topic, opening] = await actions(other, discussion);
+      expect(operations(topic!)).toContain('post.create');
+      expect(operations(opening!)).toContain('post.get');
+      expect(operations(opening!)).not.toContain('post.revise');
+      expect(await actions(undefined, discussion)).toEqual(concealed);
+
+      const { post: reply } = await value<{ post: typeof thread.firstPost }>(
+        wire(author, `/v1/threads/${thread.id}/posts`, 'POST', {
+          body: fromPlainText('A reply with an independently restricted head'),
+          licence: 'CC0-1.0',
+        }),
+        201,
+      );
+      const target = reference('post', reply.id);
+      expect(operations((await actions(other, [target]))[0]!)).toContain('post.get');
+      await value(
+        wire(author, `/v1/posts/${reply.id}:restrictRevision`, 'POST', {
+          revisionId: reply.revisionId,
+          mode: 'hard',
+          reason: 'Withdraw this exact reply revision',
+        }),
+        200,
+      );
+      expect(await actions(other, [target, post])).toEqual([{ ...target, error: 'not_found' }, opening]);
+    } finally {
+      await value(wire(author, '/v1/grants:revoke', 'POST', grant), 200);
+    }
+    expect(await actions(other, discussion)).toEqual(concealed);
   } finally {
     realm = (await update('public')).realm;
   }

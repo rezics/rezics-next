@@ -66,7 +66,7 @@ export async function createNativeAgentIdentityFixture(): Promise<NativeAgentIde
   const stack = await starting;
   let auth: NativeAuthStack | undefined;
   try {
-    auth = await startAuthStack(stack, { nativeFixtureKey });
+    auth = await startAuthStack(stack, { nativeFixtureKey, privacyContactUrl: 'mailto:privacy@example.test' });
     await auth.signIn('alice');
     await auth.signIn('bob');
     await auth.signIn('governor');

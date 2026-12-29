@@ -4,6 +4,7 @@ import {
   type Browser,
   type BrowserContext,
   type BrowserContextOptions,
+  type Locator,
   type Page,
   type Response as PlaywrightResponse,
 } from 'playwright';
@@ -78,7 +79,10 @@ type NativeSignInOptions = {
   /** Receive fixed operation names without request details or credentials. */
   onStage?: (stage: NativeSignInStage) => void;
 };
-type NativeSignup = { accountId: string; handle: string };
+type NativeSignup = {
+  registration: { accountId: string; handle: string };
+  reviewDeletion(page: Page): Promise<Locator>;
+};
 type NativeBrowserInput = Pick<BrowserContextOptions, 'viewport' | 'isMobile' | 'hasTouch'>;
 type AuthPageModuleDelivery = { category: string; mime: string; delivery: string };
 
@@ -103,7 +107,7 @@ export type NativeAuthStack = {
   signUp(
     persona: 'newcomer',
     options?: Pick<NativeSignInOptions, 'returnTo' | 'context'>,
-  ): Promise<AuthJourney & { registration: NativeSignup }>;
+  ): Promise<AuthJourney & NativeSignup>;
   stop(): Promise<void>;
 };
 
@@ -113,6 +117,20 @@ const password = 'semantic outcome registration password with enough entropy';
 async function fillNativeSignIn(page: Page, email: string) {
   await page.getByLabel(/email/i).fill(email);
   await page.locator('input[name="password"]').fill(password);
+}
+
+export async function fillNativePasswordSignup(
+  page: Page,
+  { handle, email, password }: { handle: string; email: string; password: string },
+) {
+  const form = page.locator('#signup-form');
+  await form.getByRole('button', { name: 'Use a password instead', exact: true }).click();
+  const fields = form.locator('input');
+  await fields.and(page.getByLabel('Handle', { exact: true })).fill(handle);
+  await fields.and(page.getByLabel('Email', { exact: true })).fill(email);
+  await fields.and(page.getByLabel('Password', { exact: true })).fill(password);
+  await fields.and(page.getByLabel('Confirm password', { exact: true })).fill(password);
+  await page.getByText('Loading the security check…', { exact: true }).waitFor({ state: 'hidden' });
 }
 
 /** Private supervisor messages to the existing Auth host, never browser credentials. */
@@ -191,6 +209,40 @@ async function hydrate(page: Page): Promise<void> {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
 }
 
+// Website sign-up does not grant the separate Auth account deletion review.
+async function reviewNativeDeletion(review: Page, nativeIssuer: URL, email: string, formPassword: string) {
+  const target = new URL('/account/delete', nativeIssuer);
+  await review.goto(target.href, { waitUntil: 'domcontentloaded' });
+  await hydrate(review);
+  await review.getByRole('heading', { name: 'Delete your account', exact: true }).waitFor();
+  await review.getByRole('button', { name: 'Sign in and return to review', exact: true }).click();
+  await review.waitForURL(
+    (url) =>
+      url.origin === target.origin &&
+      url.pathname === '/step-up' &&
+      url.searchParams.get('account_operation') === 'delete' &&
+      url.searchParams.get('return_to') === target.pathname,
+  );
+  await hydrate(review);
+  const verify = review.getByRole('button', { name: 'Verify your identity', exact: true });
+  await verify.and(review.locator(':enabled')).waitFor();
+  await review.getByLabel('Email', { exact: true }).fill(email);
+  await review.getByLabel('Password', { exact: true }).fill(formPassword);
+  const [signedIn] = await Promise.all([
+    review.waitForResponse(
+      (response) => response.url() === target.origin + '/signin' && response.request().method() === 'POST',
+    ),
+    verify.click(),
+  ]);
+  if (signedIn.status() !== 200) throw new Error(`Deletion review sign-in returned HTTP ${signedIn.status()}`);
+  await review.waitForURL(target.href);
+  await hydrate(review);
+  await review.getByRole('heading', { name: 'Delete your account', exact: true }).waitFor();
+  const confirmation = review.getByRole('textbox', { name: 'Type “delete my account” to confirm.', exact: true });
+  await confirmation.waitFor();
+  return confirmation;
+}
+
 // An authorization refusal, a missing page bridge and a broken module used to produce
 // the same hydration timeout. Keep only response classes, never redirect queries or credentials.
 function observeLoginDocuments(page: Page) {
@@ -237,6 +289,7 @@ export async function startAuthStack(
   stack: NativeWebStack,
   options: {
     nativeFixtureKey?: string;
+    privacyContactUrl?: string;
     preparedMessages?: boolean;
     useHeadlessShell?: boolean;
     enableBackForwardCache?: boolean;
@@ -297,6 +350,10 @@ export async function startAuthStack(
     REZICS_AUTH_PREPARED_MESSAGES: options.preparedMessages ? '1' : undefined,
     REZICS_TEST_PERSISTENCE_DIAGNOSTICS: '1',
     AUTH_ORIGIN: stack.authIssuer,
+    // The shared outcome Auth host has no siteActions catalogue. Its page must
+    // use the same session response bound when resuming account operations.
+    AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue',
+    PRIVACY_CONTACT_URL: options.privacyContactUrl ?? process.env.PRIVACY_CONTACT_URL,
     REZICS_AUTH_TEST_PAGE_ORIGIN: nativeIssuer.origin === stack.authIssuer ? undefined : nativeIssuer.origin,
     TURNSTILE_SITE_KEY: '1x00000000000000000000AA',
     TURNSTILE_SCRIPT_URL: turnstileScriptUrl ?? `${turnstile.url.origin}/api.js`,
@@ -511,7 +568,7 @@ export async function startAuthStack(
       persona: AuthPersona,
       signup: boolean,
       options: NativeSignInOptions = {},
-    ): Promise<AuthJourney & { registration?: NativeSignup }> {
+    ): Promise<AuthJourney & Partial<NativeSignup>> {
       options.onStage?.('start-page-app');
       assertActive(signup ? 'start native sign-up journey' : 'start native sign-in journey');
       const journeyStarted = performance.now();
@@ -594,7 +651,7 @@ export async function startAuthStack(
         login.close();
       }
       let callbackResponse: Promise<PlaywrightResponse> | undefined;
-      let registration: NativeSignup | undefined;
+      let newcomer: NativeSignup | undefined;
       if (signup) {
         assertActive('open native Auth sign-up page');
         const signupLink = page.getByRole('link', { name: /create an account|sign up/i }).first();
@@ -603,12 +660,7 @@ export async function startAuthStack(
         await hydrate(page);
         assertActive('submit native Auth sign-up form');
         const handle = `newcomer-${crypto.randomUUID().slice(0, 8)}`;
-        const fields = page.locator('#signup-form input');
-        await fields.and(page.getByLabel('Handle', { exact: true })).fill(handle);
-        await fields.and(page.getByLabel('Email', { exact: true })).fill(email);
-        await fields.and(page.getByLabel('Password', { exact: true })).fill(formPassword);
-        await fields.and(page.getByLabel('Confirm password', { exact: true })).fill(formPassword);
-        await page.getByText('Loading the security check…', { exact: true }).waitFor({ state: 'hidden' });
+        await fillNativePasswordSignup(page, { handle, email, password: formPassword });
         // Capture the native registration receipt separately from the automatic sign-in response.
         const signupResponse = page.waitForResponse(
           (response) => {
@@ -630,7 +682,13 @@ export async function startAuthStack(
         const receipt = (await response.json()) as { accountId?: unknown } | null;
         if (typeof receipt?.accountId !== 'string' || !receipt.accountId)
           throw new Error('Native Auth sign-up returned no account ID');
-        registration = { accountId: receipt.accountId, handle };
+        newcomer = {
+          registration: { accountId: receipt.accountId, handle },
+          reviewDeletion(review) {
+            if (review.context() !== browserContext) throw new Error('Expected the new account browser context');
+            return reviewNativeDeletion(review, nativeIssuer, email, formPassword);
+          },
+        };
       } else {
         options.onStage?.('fill-sign-in');
         await fillNativeSignIn(page, email);
@@ -709,7 +767,7 @@ export async function startAuthStack(
         url: current,
         context: browserContext,
         visitedUrls,
-        ...(registration ? { registration } : {}),
+        ...newcomer,
         continueOnPage() {
           page.off('request', recordRequest);
           page.off('response', recordResponse);
@@ -884,8 +942,8 @@ export async function startAuthStack(
       },
       async signUp(persona, options) {
         const result = await runJourney(persona, true, options);
-        if (!result.registration) throw new Error('Missing native Auth sign-up receipt');
-        return { ...result, registration: result.registration };
+        if (!result.registration || !result.reviewDeletion) throw new Error('Missing native Auth sign-up receipt');
+        return { ...result, registration: result.registration, reviewDeletion: result.reviewDeletion };
       },
       stop,
     };

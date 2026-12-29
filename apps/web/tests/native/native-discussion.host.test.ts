@@ -15,6 +15,7 @@ import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
 import { startNativeWebStack, type NativeKernelRequest, type NativeWebStack } from './stack.ts';
 
 const timeout = 900_000;
+const signedReplyEntry = '[data-slot="thread-reply-entry"][aria-controls="reply"]';
 let stack: NativeWebStack | undefined;
 let auth: Awaited<ReturnType<typeof startAuthStack>> | undefined;
 
@@ -62,6 +63,7 @@ function expectReadingPage(requests: readonly NativeKernelRequest[], id: string,
   expect(reads.length).toBeLessThanOrEqual(signedIn ? 2 : 1);
   expect(reads.every((request) => request.responseStatus === 200)).toBe(true);
   expect(accountReadCount(requests)).toBe(0);
+  return reads.length;
 }
 
 async function requestsNow(): Promise<readonly NativeKernelRequest[]> {
@@ -84,16 +86,7 @@ async function hydrate(page: Page): Promise<void> {
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
 }
 
-async function fillEditor(scope: Page | Locator, value: string): Promise<void> {
-  const editor = scope.locator('[contenteditable="true"]').last();
-  await editor.waitFor({ state: 'visible' });
-  await editor.fill(value);
-}
-
-async function submitWithKeyboard(
-  page: Page,
-  button = page.getByRole('button', { name: 'Send', exact: true }).last(),
-): Promise<void> {
+async function submitWithKeyboard(page: Page, button: Locator): Promise<void> {
   await button.waitFor({ state: 'visible' });
   await browserExpect(button).toBeEnabled();
   await button.focus();
@@ -160,7 +153,7 @@ async function selectPassage(frame: Locator, text: string) {
   return frame.getByRole('button', { name: 'Quote in reply', exact: true });
 }
 
-async function sendPublicReply(composer: Locator, threadId: string, offset: number) {
+async function sendReply(composer: Locator, threadId: string, offset: number) {
   const page = composer.page();
   const writes = async () =>
     (await requestsNow())
@@ -288,7 +281,7 @@ nativeTest('a second signed-in browser resumes and clears the exact private disc
     await firstVisit.waitForURL((url) => url.pathname === returnTo);
     const reply = firstVisit.locator(`#post-${post.id}`);
     await reply.getByText(replyText, { exact: true }).waitFor();
-    await firstVisit.locator('[data-slot="thread-reply-entry"][aria-controls="reply"]').waitFor({ state: 'visible' });
+    await firstVisit.locator(signedReplyEntry).waitFor({ state: 'visible' });
     const details = await openPostPanel(reply, 'Post details');
     await changePosition(
       details.getByRole('button', { name: 'Save reading position', exact: true }),
@@ -377,6 +370,7 @@ async function verifyReviewPublication(stack: NativeWebStack, alicePage: Page, f
         [url.pathname + url.search, request.responseStatus, request.access?.actorId ?? null, !!request.authorization],
       ];
     });
+  const publicWork = [`/v1/subjects/${fixture.reviewSubjectId}`, 200, null, false];
   const expectReviewAdmission = (requests: readonly NativeKernelRequest[]) => {
     const reads = reviewReads(requests);
     expect(reads).toHaveLength(3);
@@ -392,7 +386,7 @@ async function verifyReviewPublication(stack: NativeWebStack, alicePage: Page, f
       fixture.aliceId,
       true,
     ]);
-    expect(reads).toContainEqual([`/v1/subjects/${fixture.reviewSubjectId}`, 200, null, false]);
+    expect(reads).toContainEqual(publicWork);
     expect(threadCreates(requests)).toHaveLength(0);
   };
   const competing = await alicePage.context().newPage();
@@ -452,6 +446,9 @@ async function verifyReviewPublication(stack: NativeWebStack, alicePage: Page, f
       .getByText('Alice review body', { exact: true })
       .waitFor();
 
+    // The anonymous opening can appear before the signed reader finishes loading the same work.
+    await alicePage.locator(signedReplyEntry).waitFor({ state: 'visible' });
+
     let unrelated = 0;
     let reviewOperationRequestCount: number | undefined;
     const growthKeys = new Set<string>();
@@ -464,6 +461,11 @@ async function verifyReviewPublication(stack: NativeWebStack, alicePage: Page, f
       const growthStart = (await requestsNow()).length;
       await fixture.createUnrelatedSubjects(target - unrelated);
       const afterGrowth = await requestsNow();
+      if (target === 1) {
+        const publication = afterGrowth.slice(beforePublish.length);
+        const pages = expectReadingPage(publication, reviewId, true);
+        expect(reviewReads(publication)).toEqual(Array.from({ length: pages }, () => publicWork));
+      }
       const growth = afterGrowth
         .slice(growthStart)
         .filter(({ fixtureRequest, method, url }) => fixtureRequest && method === 'POST' && url === '/v1/subjects');
@@ -563,15 +565,8 @@ nativeTest(
   'native public and protected discussion journeys use real sessions, bounded native pages, and current access',
   timeout,
   async () => {
-    const priorPrivacyContact = process.env.PRIVACY_CONTACT_URL;
-    process.env.PRIVACY_CONTACT_URL = 'mailto:privacy@example.test';
-    try {
-      stack = await startNativeWebStack({ observePersonalAccess: true, observeThreadCreation: true });
-      auth = await startAuthStack(stack);
-    } finally {
-      if (priorPrivacyContact === undefined) delete process.env.PRIVACY_CONTACT_URL;
-      else process.env.PRIVACY_CONTACT_URL = priorPrivacyContact;
-    }
+    stack = await startNativeWebStack({ observePersonalAccess: true, observeThreadCreation: true });
+    auth = await startAuthStack(stack, { privacyContactUrl: 'mailto:privacy@example.test' });
     const fixture = await createNativeDiscussionFixture(stack);
     const bob = await auth.signIn('bob');
     expect((await bob.response()).status()).toBe(200);
@@ -721,7 +716,7 @@ nativeTest(
     await browserExpect(editor.locator('blockquote')).toHaveText(passage);
     await browserExpect(editor.getByText(draft, { exact: true })).toBeVisible();
     await browserExpect(parent).toBeVisible();
-    const sentId = await sendPublicReply(composer, publicThread.id, signInStart);
+    const sentId = await sendReply(composer, publicThread.id, signInStart);
     const sentBody = alicePage.locator(`#post-${sentId} [data-slot="document-body"]`);
     await browserExpect(sentBody.getByText(draft, { exact: true })).toBeVisible();
     await browserExpect(sentBody.locator('blockquote')).toHaveText(passage);
@@ -815,7 +810,7 @@ nativeTest(
     const standaloneStart = (await requestsNow()).length;
     await alicePage.getByRole('button', { name: 'Write a reply', exact: true }).click();
     await editor.fill('Alice native reply');
-    const standaloneId = await sendPublicReply(composer, createdThreadId!, standaloneStart);
+    const standaloneId = await sendReply(composer, createdThreadId!, standaloneStart);
     const postPage = await responseJson<{
       posts: { id: string; authorId: string; parentId: string | null; revisionId: string; body: unknown }[];
     }>(await stack.kernel(`/v1/threads/${createdThreadId}/posts?limit=100`));
@@ -845,7 +840,7 @@ nativeTest(
     await hydrate(alicePage);
     await aliceReplyBody.getByText('Alice revised native reply', { exact: true }).waitFor();
     // The anonymous rendering can show the revision before Alice's personal reading has arrived.
-    await alicePage.locator('[data-slot="thread-reply-entry"][aria-controls="reply"]').waitFor({ state: 'visible' });
+    await alicePage.locator(signedReplyEntry).waitFor({ state: 'visible' });
     await browserExpect(aliceReplySlot.getByRole('button', { name: 'More actions' })).toBeVisible();
     const aliceAccount = bylineIdentities.get(fixture.aliceId)!;
     await browserExpect(aliceReplySlot.locator('[data-slot="post-reading-identity"]')).toContainText(
@@ -865,7 +860,7 @@ nativeTest(
 
     await bobPage.goto(`${stack.web}/en/threads/${createdThreadId}`, { waitUntil: 'domcontentloaded' });
     await hydrate(bobPage);
-    await bobPage.locator('[data-slot="thread-reply-entry"][aria-controls="reply"]').waitFor({ state: 'visible' });
+    await bobPage.locator(signedReplyEntry).waitFor({ state: 'visible' });
     const bobReplySlot = bobPage.locator(`#post-${aliceReply!.id}`);
     await bobReplySlot.getByRole('button', { name: 'More actions' }).click();
     await browserExpect(bobPage.getByRole('menuitem', { name: 'Copy link', exact: true })).toBeVisible();
@@ -887,20 +882,37 @@ nativeTest(
 
     await verifyReviewPublication(stack, alicePage, fixture);
 
-    // Protected ban trumps independent Realm and thread grants for the same Bob cookies.
+    // Both Threads grant post:create to active accounts independently of Realm membership.
+    const bobComposer = bobPage.getByRole('region', { name: 'Reply', exact: true });
+    const bobEditor = bobComposer.getByRole('textbox', { name: 'Reply', exact: true });
+    const bobSend = bobComposer.getByRole('button', { name: 'Send', exact: true });
+    const replyBeforeRevocation = async (threadId: string, text: string) => {
+      const start = (await requestsNow()).length;
+      await bobPage
+        .locator(signedReplyEntry)
+        .and(bobPage.getByRole('button', { name: 'Write a reply', exact: true }))
+        .click();
+      await bobEditor.fill(text);
+      const postId = await sendReply(bobComposer, threadId, start);
+      // The reply can appear locally before the replacement reader has settled.
+      await browserExpect(bobComposer).toHaveAttribute('aria-busy', 'false');
+      await bobPage
+        .locator(`#post-${postId} [data-slot="post-reading-body"]`)
+        .getByText(text, { exact: true })
+        .waitFor();
+      const { posts } = await responseJson<{ posts: { id: string; authorId: string }[] }>(
+        await stack!.kernel(`/v1/threads/${threadId}/posts?limit=100`, undefined, 'alice'),
+      );
+      expect(posts.find(({ id }) => id === postId)?.authorId).toBe(fixture.bobId);
+      return posts.map(({ id }) => id);
+    };
+
+    // The protected ban must override Bob's independent Realm read grant on the same session.
     await fixture.grant(fixture.banRealmId, fixture.bobId, ['realm:read']);
-    await fixture.grant(fixture.banThread.id, fixture.bobId, ['post:create'], 'governor');
     await bobPage.goto(`${stack.web}/en/threads/${fixture.banThread.id}`, { waitUntil: 'domcontentloaded' });
     await hydrate(bobPage);
     await bobPage.getByText('Protected opening post', { exact: true }).waitFor();
-    await bobPage.getByRole('button', { name: 'Write a reply', exact: true }).click();
-    await fillEditor(bobPage, 'Bob reply before ban');
-    await submitWithKeyboard(bobPage);
-    await bobPage.getByText('Bob reply before ban', { exact: true }).waitFor();
-    const banPostsBefore = await responseJson<{ posts: { id: string; authorId: string }[] }>(
-      await stack.kernel(`/v1/threads/${fixture.banThread.id}/posts?limit=100`, undefined, 'alice'),
-    );
-    expect(banPostsBefore.posts.some((post) => post.authorId === fixture.bobId)).toBe(true);
+    const banPostIdsBefore = await replyBeforeRevocation(fixture.banThread.id, 'Bob reply before ban');
     const bobCookiesBeforeBan = await bob.context.cookies(stack.web);
     const banResponse = await stack.kernel(
       `/v1/realms/${fixture.banRealmId}/bans/${fixture.bobId}`,
@@ -919,8 +931,8 @@ nativeTest(
     );
     await waitForRealmMembership(stack, fixture.banRealmId, 'bob', 'none');
     const afterBanRequestStart = (await requestsNow()).length;
-    await fillEditor(bobPage, 'Rejected Bob reply after ban');
-    await submitWithKeyboard(bobPage);
+    await bobEditor.fill('Rejected Bob reply after ban');
+    await submitWithKeyboard(bobPage, bobSend);
     await bobPage.getByRole('alert').waitFor({ state: 'visible' });
     const rejectedBanWrite = (await requestsNow())
       .slice(afterBanRequestStart)
@@ -933,25 +945,18 @@ nativeTest(
     const banPostsAfter = await responseJson<{ posts: { id: string }[] }>(
       await stack.kernel(`/v1/threads/${fixture.banThread.id}/posts?limit=100`, undefined, 'alice'),
     );
-    expect(banPostsAfter.posts.map(({ id }) => id)).toEqual(banPostsBefore.posts.map(({ id }) => id));
+    expect(banPostsAfter.posts.map(({ id }) => id)).toEqual(banPostIdsBefore);
     expect(await bob.context.cookies(stack.web)).toEqual(bobCookiesBeforeBan);
     expect((await stack.kernel(`/v1/threads/${fixture.banThread.id}`, undefined, 'bob')).status).toBe(404);
     expect((await bobPage.reload({ waitUntil: 'domcontentloaded' }))?.status()).toBe(404);
 
-    // Membership departure has the same immediate effect while a direct post grant remains.
+    // Here only membership supplies Realm read access. Leaving preserves the standing Thread role.
     await fixture.addMember(fixture.removalRealmId, fixture.bobId);
     await waitForRealmMembership(stack, fixture.removalRealmId, 'bob', 'member');
-    await fixture.grant(fixture.removalThread.id, fixture.bobId, ['post:create'], 'governor');
     await bobPage.goto(`${stack.web}/en/threads/${fixture.removalThread.id}`, { waitUntil: 'domcontentloaded' });
     await hydrate(bobPage);
     await bobPage.getByText('Membership opening post', { exact: true }).waitFor();
-    await bobPage.getByRole('button', { name: 'Write a reply', exact: true }).click();
-    await fillEditor(bobPage, 'Bob reply before leaving');
-    await submitWithKeyboard(bobPage);
-    await bobPage.getByText('Bob reply before leaving', { exact: true }).waitFor();
-    const removalPostsBefore = await responseJson<{ posts: { id: string }[] }>(
-      await stack.kernel(`/v1/threads/${fixture.removalThread.id}/posts?limit=100`, undefined, 'alice'),
-    );
+    const removalPostIdsBefore = await replyBeforeRevocation(fixture.removalThread.id, 'Bob reply before leaving');
     const leave = await stack.kernel(
       `/v1/realms/${fixture.removalRealmId}/membership`,
       { method: 'DELETE', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
@@ -965,8 +970,8 @@ nativeTest(
       'departed Bob to lose protected thread read access',
     );
     const afterRemovalRequestStart = (await requestsNow()).length;
-    await fillEditor(bobPage, 'Rejected Bob reply after leaving');
-    await submitWithKeyboard(bobPage);
+    await bobEditor.fill('Rejected Bob reply after leaving');
+    await submitWithKeyboard(bobPage, bobSend);
     await bobPage.getByRole('alert').waitFor({ state: 'visible' });
     const rejectedRemovalWrite = (await requestsNow())
       .slice(afterRemovalRequestStart)
@@ -979,7 +984,7 @@ nativeTest(
     const removalPostsAfter = await responseJson<{ posts: { id: string }[] }>(
       await stack.kernel(`/v1/threads/${fixture.removalThread.id}/posts?limit=100`, undefined, 'alice'),
     );
-    expect(removalPostsAfter.posts.map(({ id }) => id)).toEqual(removalPostsBefore.posts.map(({ id }) => id));
+    expect(removalPostsAfter.posts.map(({ id }) => id)).toEqual(removalPostIdsBefore);
     expect((await stack.kernel(`/v1/threads/${fixture.removalThread.id}`, undefined, 'bob')).status).toBe(404);
     expect((await bobPage.reload({ waitUntil: 'domcontentloaded' }))?.status()).toBe(404);
 
@@ -1012,12 +1017,8 @@ nativeTest(
       retainedTitle,
     );
     const deletionPage = await newcomer.context.newPage();
-    await deletionPage.goto(`${auth.origin}/account/delete`, { waitUntil: 'domcontentloaded' });
-    await hydrate(deletionPage);
-    await deletionPage.getByRole('heading', { name: 'Delete your account', exact: true }).waitFor();
-    await deletionPage
-      .getByRole('textbox', { name: 'Type “delete my account” to confirm.', exact: true })
-      .fill('delete my account');
+    const confirmation = await newcomer.reviewDeletion(deletionPage);
+    await confirmation.fill('delete my account');
     const accountDeleteResponse = deletionPage.waitForResponse(
       (response) => new URL(response.url()).pathname === '/account-operations/execute' && response.status() === 200,
     );

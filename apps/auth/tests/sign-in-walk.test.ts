@@ -278,18 +278,20 @@ async function newAccountWalk(browser: Browser) {
     await page.getByRole('link', { name: 'Create an account', exact: true }).click();
     await page.waitForURL((url) => url.origin === ISSUER && url.pathname === '/signup', { timeout: 180_000 });
     await hydrated(page);
+    await page.getByRole('button', { name: 'Use a password instead', exact: true }).click();
     await inputByLabel(page, 'Handle').fill(creds.email.split('@')[0]!);
     await page.getByLabel('Email', { exact: true }).fill(creds.email);
     await page.getByLabel('Password', { exact: true }).fill(creds.password);
     await page.getByLabel('Confirm password', { exact: true }).fill(creds.password);
-    await page.getByRole('button', { name: 'Create an account', exact: true }).click();
-    await page.getByText('Your account was created. Sign in to continue.', { exact: true }).waitFor();
-    record({ persona, step: 'anonymous signup creates the account and asks for sign-in', ok: true, url: page.url() });
-    await page.getByRole('link', { name: 'Sign in', exact: true }).first().click();
-    await waitForIssuerLogin(page);
-    await page.locator('input[name="email"]').fill(creds.email);
-    await page.locator('input[name="password"]').fill(creds.password);
-    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.getByText('Loading the security check…', { exact: true }).waitFor({ state: 'hidden' });
+    const [registration] = await Promise.all([
+      page.waitForResponse(
+        (response) => response.url() === `${ISSUER}/signup` && response.request().method() === 'POST',
+      ),
+      page.getByRole('button', { name: 'Create an account', exact: true }).click(),
+    ]);
+    expect(registration.status(), 'password registration creates the new account').toBe(201);
+    record({ persona, step: 'anonymous visitor creates a password account', ok: true });
     await waitForPrivateLibrary(page);
     record({
       persona,

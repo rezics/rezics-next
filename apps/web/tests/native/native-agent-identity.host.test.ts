@@ -511,24 +511,20 @@ async function verifyNativeAgentIdentity() {
 
   const signup = await f.auth.signUp('newcomer');
   const newcomerPage = signup.context.pages()[0]!;
-  await newcomerPage.goto(`${f.stack.issuerOrigin}/account/delete`, { waitUntil: 'domcontentloaded' });
-  await newcomerPage.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-  const newcomerSession = await newcomerPage.evaluate(async () => {
-    const response = await fetch('/session', { credentials: 'same-origin', cache: 'no-store' });
-    return response.json() as Promise<{ account_id: string }>;
-  });
-  const newcomerId = newcomerSession.account_id;
-  const newcomerIdentity = await getIdentity(f, newcomerId);
-  const deletedHandle = newcomerIdentity.handle as string;
   const deleteResponses: number[] = [];
   newcomerPage.on('response', (response) => {
     if (['/account-operations/approve', '/account-operations/execute'].includes(new URL(response.url()).pathname))
       deleteResponses.push(response.status());
   });
-  const confirmation = newcomerPage.getByRole('textbox', {
-    name: 'Type “delete my account” to confirm.',
-    exact: true,
+  const confirmation = await signup.reviewDeletion(newcomerPage);
+  const newcomerSession = await newcomerPage.evaluate(async () => {
+    const response = await fetch('/session', { credentials: 'same-origin', cache: 'no-store' });
+    return response.json() as Promise<{ account_id: string }>;
   });
+  const newcomerId = newcomerSession.account_id;
+  expect(newcomerId).toBe(signup.registration.accountId);
+  const newcomerIdentity = await getIdentity(f, newcomerId);
+  const deletedHandle = newcomerIdentity.handle as string;
   const deleteButton = newcomerPage.getByRole('button', { name: 'Delete account', exact: true });
   expect(await deleteButton.isDisabled()).toBe(true);
   await confirmation.fill('delete another account');
@@ -536,7 +532,10 @@ async function verifyNativeAgentIdentity() {
   expect(deleteResponses).toEqual([]);
   await confirmation.fill('delete my account');
   await deleteButton.click();
-  await newcomerPage.getByRole('status').waitFor({ timeout: 120_000 });
+  await newcomerPage
+    .getByRole('status')
+    .filter({ hasText: 'Your account has been deleted' })
+    .waitFor({ timeout: 120_000 });
   expect(deleteResponses).toEqual([200, 200]);
 
   const tombstone = await getIdentity(f, newcomerId);
