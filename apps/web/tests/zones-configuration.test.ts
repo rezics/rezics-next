@@ -1,9 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { UI_LOCALES } from '@rezics/composition';
-import { toComposition } from '../src/features/pages/editor-config';
-import { zoneBlockData } from '../src/features/zones/editor/block-data';
+import { platformRegistry, UI_LOCALES, walkStructuralContent } from '@rezics/composition';
+import { fromComposition, toComposition } from '../src/features/pages/editor-config';
 import { editPageText, isSimpleSite } from '../src/features/zones/editor/simple-page';
 import { copyStarter } from '../src/features/zones/manage/starters';
 import { zoneEditorFixture } from '../src/stories/zones/owner-workspace/zone-editor-fixture';
@@ -84,16 +83,29 @@ test('two independent guide drafts retain translations and keep each local conti
   expect(second.pages[0]!.document.content).toHaveLength(1);
 });
 
-test('the block editor keeps an original paragraph untagged until its author assigns a language', () => {
+test('the block editor keeps original text untagged until its author assigns a language, even in slots', () => {
   const original = editPageText({ root: { props: {} }, content: [] }, 'Text', '順番');
-  const data = zoneBlockData(original);
+  original.content.push({
+    type: 'Stack',
+    props: {
+      id: 'stack',
+      gap: 'md',
+      children: [{ type: 'Heading', props: { id: 'heading', level: 2, text: 'Recipes' } }],
+    },
+  });
+  const heading = (content: unknown) =>
+    [...walkStructuralContent(platformRegistry, content)].find(({ type }) => type === 'Heading')!.props;
+  const data = fromComposition(original, platformRegistry, 'zone');
   const body = data.content[0]!.props;
   expect(body.text).toBe('順番');
+  expect(heading(data.content).text).toBe('Recipes');
   expect(toComposition(data)).toEqual(original);
   body.text = { ja: body.text, en: 'Order' };
+  heading(data.content).text = { en: 'Recipes' };
   const translated = toComposition(data);
   expect(translated.content[0]!.props.text).toEqual({ ja: '順番', en: 'Order' });
-  expect(toComposition(zoneBlockData(translated))).toEqual(translated);
+  expect(heading(translated.content).text).toEqual({ en: 'Recipes' });
+  expect(toComposition(fromComposition(translated, platformRegistry, 'zone'))).toEqual(translated);
   body.text = { en: 'Order' };
   expect(toComposition(data).content[0]!.props.text).toEqual({ en: 'Order' });
 });

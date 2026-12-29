@@ -349,6 +349,7 @@ function transformNode(
   node: EditorNode,
   direction: 'to' | 'from',
   components: Map<string, RegistryComponent>,
+  surface: 'page' | 'zone' = 'page',
 ): EditorNode {
   const definition = components.get(node.type);
   const schema = definition?.schema;
@@ -357,7 +358,11 @@ function transformNode(
   const localizedValues = direction === 'to' ? (node._localizedValues ?? {}) : {};
 
   if (schema !== undefined) {
+    // Zone authors assign the original language explicitly, including inside registered slots.
+    const untagged =
+      surface === 'zone' && (node.type === 'Heading' || node.type === 'Text') && typeof props.text === 'string';
     for (const [prop, propSchema] of Object.entries(schemaProperties(schema))) {
+      if (untagged && prop === 'text') continue;
       // Editorial notes are always maps. Keep translations attached to the entry on reorder.
       if (node.type === 'BookEditorial' && prop === 'entries') continue;
       if (Object.hasOwn(props, prop)) {
@@ -377,7 +382,7 @@ function transformNode(
     if (Array.isArray(children)) {
       props[slot] = children.map((child) =>
         child !== null && typeof child === 'object' && !Array.isArray(child)
-          ? transformNode(child as EditorNode, direction, components)
+          ? transformNode(child as EditorNode, direction, components, surface)
           : child,
       );
     }
@@ -590,6 +595,7 @@ export function editorConfig(
 export function fromComposition(
   document: CompositionDocument,
   registry: CompositionRegistry = platformRegistry,
+  surface: 'page' | 'zone' = 'page',
 ): PageEditorData {
   const source = document as unknown as {
     root?: { props?: Record<string, unknown> };
@@ -608,7 +614,7 @@ export function fromComposition(
   }
   return {
     root: { props: rootProps, _compositionRootProps: sourceProps },
-    content: (source.content ?? []).map((node) => transformNode(node, 'from', components)),
+    content: (source.content ?? []).map((node) => transformNode(node, 'from', components, surface)),
   };
 }
 
