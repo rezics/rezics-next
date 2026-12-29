@@ -5,7 +5,7 @@ import { archiveTransportLost } from '../archive-entry-recovery/native';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../../session/request';
 import { mapSourceAdmissionPort, type SourceAdmissionCustody } from '../rich-private-entry/admission';
-import { captureAnnotationCredential, originalAnnotationCredential } from '../rich-private-entry/credential';
+import { captureAnnotationCredential, originalAnnotationCredential } from '../entry-restore-credential';
 import { admitPrivateSourceObservation } from '../rich-private-entry/native';
 import { readOriginalOwnVote } from '../../ratings/own-votes/readback';
 import { readRatingQuestion } from '../../ratings/question-read';

@@ -6,7 +6,7 @@ import { kernelClient } from '../../kernel/client';
 import { prepareExpectedReader } from '../../session/expected-reader';
 import type { SessionEnv } from '../../session/client';
 import { readSubjectSlotSession } from '../subject-slot';
-import { captureAnnotationCredential, originalAnnotationCredential } from '../rich-private-entry/credential';
+import { captureAnnotationCredential, originalAnnotationCredential } from '../entry-restore-credential';
 import {
   listEntryStateHistory,
   readCurrentEntry,

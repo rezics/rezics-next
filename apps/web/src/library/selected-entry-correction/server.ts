@@ -5,7 +5,7 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
 import { readSubjectSlotSession } from '../subject-slot';
-import { captureAnnotationCredential, originalAnnotationCredential } from '../rich-private-entry/credential';
+import { captureAnnotationCredential, originalAnnotationCredential } from '../entry-restore-credential';
 import { sendCorrection, readCorrection, type CommandResult } from './native';
 
 const binding = 'selected-entry-correction';
