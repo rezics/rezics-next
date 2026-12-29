@@ -72,10 +72,14 @@ bindings, each reading up to 25 rows for 24 results. An explicit task and a defa
 use point lookups even beyond the first page. A constrained search with unexamined
 choices cannot claim uniqueness.
 
-Reverse identification first pages exact bindings. If a repository is bound at
-an ancestor, it walks the authorized resource index once, including projects never
-opened here. Each step examines up to 16 resources with at most 64 targets each,
-then verifies up to 24 relevant components. A dense page can be revisited at its
+Reverse identification first pages exact bindings. An empty final direct page
+also reads the first inherited page without another user action. Up to 32 indexed ancestor
+lookups find the next repository, including different repositories at one path.
+Only the repository ID goes to the authorized reader. It seeks resources referring
+to that repository, including projects never opened here. Each step examines up to
+16 resources with at most 64 targets each, then verifies up to 24 relevant components.
+It resumes at the next repository at this ancestor before moving to its parent.
+A dense page can be revisited at its
 saved offset. The reader versions its own cursor. Scope edits invalidate local
 binding continuations. Retired bindings release child evidence in batches of
 128 on subsequent writes.

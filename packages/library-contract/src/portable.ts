@@ -80,11 +80,13 @@ function contains(list: readonly string[], value: unknown): value is string {
   return typeof value === 'string' && list.includes(value);
 }
 
+export const maxComponentDepth = 32;
+
 export function isLibraryRelativePath(value: unknown): value is string {
   if (!bounded(value, 512) || /[\\:*?"<>|]/u.test(value)) return false;
   const segments = value.split('/');
   return (
-    segments.length <= 32 &&
+    segments.length <= maxComponentDepth &&
     segments.every(
       (part) =>
         bounded(part, 160) && !part.endsWith('.') && !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part),

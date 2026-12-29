@@ -107,7 +107,8 @@ test('reserve target identities and repository dependencies in the same edit', (
       relativePath: 'apps/web',
     };
     const files = project('Components');
-    const draft = { ...files, targets: [...files.targets, web] };
+    const other = { ...web, id: newLibraryId(), name: 'Editor', relativePath: 'apps/editor' };
+    const draft = { ...files, targets: [...files.targets, web, other] };
     const create = change(id, draft);
 
     // A failed second target must not consume the first ID or the command.
@@ -118,6 +119,8 @@ test('reserve target identities and repository dependencies in the same edit', (
     await expect(library.save(change(id, wrong))).rejects.toThrow();
     await library.save(change(repositoryId, root));
     await library.save(create);
+    const usedBy = { scope: 'local', repositoryId, limit: 1 } as const;
+    expect(await library.find(usedBy)).toEqual({ items: [{ ...draft, id, revision: 1 }], next: null });
     const removeRoot = change(repositoryId, null, 1);
     await expect(library.save(removeRoot)).rejects.toThrow();
 
@@ -131,6 +134,7 @@ test('reserve target identities and repository dependencies in the same edit', (
 
     await library.save(change(id, files, 2));
     const restarted = reopen();
+    expect(await restarted.find(usedBy)).toEqual({ items: [], next: null });
     await expect(restarted.save(change(id, draft, 3))).rejects.toThrow();
     expect((await restarted.get('local', id))?.targets).toEqual(files.targets);
     await restarted.save(removeRoot);

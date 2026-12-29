@@ -35,6 +35,11 @@ add an optional public HTTPS address. In the project, add a folder or file targe
 The checkout and a directly linked component can be managed separately. A checkout shared by
 several projects is managed on the repository itself.
 
+In a repository, choose **See where used** to find projects and other resources with
+components in this checkout. Select a component to inspect its current revision. **Back**
+returns to the repository. A project with three components appears once with three choices.
+Review all pages and detach or move those components before deleting the repository.
+
 Use **Resource actions** to edit, copy or delete the definition. A copy requires a different
 destination. Review each component in that destination or detach it. The copy preserves the
 resource ID and uses a create-only write. An existing or retired ID cannot be overwritten.

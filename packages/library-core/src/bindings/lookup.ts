@@ -9,7 +9,7 @@ import {
   type LibraryResolution,
   type LibraryScope,
 } from '@rezics/library-contract';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { belongs, Context, NeedsTarget } from './context.ts';
 import { Handles } from './handles.ts';
 import {
@@ -21,11 +21,12 @@ import {
   validCommit,
   type FileLocation,
 } from './locations.ts';
-import { pageSize, signature, type Binding, type Destination } from './store.ts';
+import { pageSize, signature, type Binding, type Destination, type RepositoryPosition } from './store.ts';
 
 type ReverseCursor = {
   key: string;
   after?: string;
+  repository?: RepositoryPosition;
   source?: string;
   page?: string;
   offset: number;
@@ -156,8 +157,8 @@ export class Lookup {
     return items.filter((ref) => ref !== undefined);
   }
 
-  // A project may never have been opened on this device. Walk authorized resource pages
-  // only if there is a bound ancestor. No full local catalogue or lookup per repository.
+  // A project may never have been opened here. Seek by repository ID and compare the
+  // component suffix locally. The device never sends a folder name to the resource service.
   private async components(
     owner: string,
     scope: LibraryScope,
@@ -166,8 +167,12 @@ export class Lookup {
     state: ReverseCursor,
   ) {
     const { store } = this.context;
+    const position = state.repository;
+    if (!position) throw new Unusable('changed');
+    const { path, resourceId: repositoryId } = position;
     const page = await this.context.options.reader.find({
       scope,
+      repositoryId,
       limit: 16,
       ...(state.source && { cursor: state.source }),
     });
@@ -175,30 +180,23 @@ export class Lookup {
     if (!isLibraryPage(page) || page.items.length > 16) throw new Unusable('unavailable');
     const version = JSON.stringify(page.items.map(({ id, revision }) => [id, revision]));
     if (state.page && version !== state.page) throw new Unusable('changed');
-    const pending: { destination: Destination; path: string }[] = [];
+    const pending: Destination[] = [];
     for (const resource of page.items) {
       for (const target of resource.targets) {
-        if (target.kind !== location.kind || !target.repositoryId || !target.relativePath) continue;
-        let path = location.path;
-        for (const _ of target.relativePath.split('/')) path = dirname(path);
-        if (
-          pathKey(join(path, target.relativePath)) !== pathKey(location.path) ||
-          !store.repositoryAt(owner, path, target.repositoryId)
-        )
-          continue;
+        if (target.kind !== location.kind || target.repositoryId !== repositoryId || !target.relativePath) continue;
+        if (pathKey(join(path, target.relativePath)) !== pathKey(location.path)) continue;
         const ref = { scope, resourceId: resource.id, targetId: target.id, revision: resource.revision };
-        pending.push({ destination: { owner, resource, target, ref }, path });
+        pending.push({ owner, resource, target, ref });
       }
     }
     const items: LibraryRef[] = [];
-    const roots = new Map<string, Destination>();
-    for (const { destination, path } of pending.slice(state.offset, state.offset + pageSize)) {
+    let root: Destination | undefined;
+    for (const destination of pending.slice(state.offset, state.offset + pageSize)) {
       const { ref, target } = destination;
       const direct = store.at(owner, ref.resourceId, ref.targetId, location);
       if (direct?.identity === identity && direct.signature === signature(target)) continue;
-      const root = roots.get(target.repositoryId!) ?? (await this.context.root(destination));
+      root ??= await this.context.root(destination);
       if (!root) throw new Unusable('changed');
-      roots.set(target.repositoryId!, root);
       const row = store.at(owner, root.ref.resourceId, root.ref.targetId, { kind: 'folder', path });
       if (!row) continue;
       const item = await this.context.view(destination, row, root);
@@ -211,7 +209,12 @@ export class Lookup {
       state.offset = 0;
       delete state.page;
       if (page.next) state.source = page.next;
-      else delete state.source;
+      else {
+        delete state.source;
+        const next = store.nextRepository(owner, location.path, position);
+        if (next) state.repository = next;
+        else delete state.repository;
+      }
     }
     return items;
   }
@@ -226,16 +229,21 @@ export class Lookup {
     const state: ReverseCursor =
       cursor === undefined ? { key, after: '', offset: 0, incomplete: false } : { ...this.reverse.get(cursor) };
     if (key !== state.key) throw new Unusable('changed');
-    let items: LibraryRef[];
-    let more: boolean;
+    let items: LibraryRef[] = [];
     if (state.after !== undefined) {
       items = await this.direct(owner, scope, location, identity, state);
-      more = state.after !== undefined || ('path' in location && store.hasAncestor(owner, location.path));
-    } else {
+      if (state.after === undefined && 'path' in location) {
+        const first = store.nextRepository(owner, location.path);
+        if (first) state.repository = first;
+      }
+    }
+    // A user who linked only the root should see matching components immediately.
+    // Never consume more than one direct page and one component page per call.
+    if (!items.length && state.repository) {
       if (!('path' in location)) throw new Unusable('changed');
       items = await this.components(owner, scope, location, identity, state);
-      more = !!state.source || !!state.page;
     }
+    const more = state.after !== undefined || !!state.repository;
     this.context.check(owner, version);
     if ((await this.context.observe(owner, scope, location)).identity !== identity) throw new Unusable('changed');
     if (scope !== 'local') await this.context.options.reader.find({ scope, limit: 1 });

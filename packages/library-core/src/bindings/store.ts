@@ -6,6 +6,7 @@ import type {
   LibraryResource,
   LibraryTarget,
 } from '@rezics/library-contract';
+import { maxComponentDepth } from '@rezics/library-contract';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -44,6 +45,8 @@ export function signature(target: LibraryTarget) {
 }
 
 export const pageSize = 24;
+
+export type RepositoryPosition = { path: string; resourceId: string; depth: number };
 
 function decode(row: Record<string, SQLOutputValue>): Binding {
   return {
@@ -128,21 +131,26 @@ export class BindingStore {
       .map(decode);
   }
 
-  repositoryAt(owner: string, path: string, resource?: string) {
+  repositoryAt(owner: string, path: string, resource: string) {
     const address = locationKey({ kind: 'folder', path });
-    const clause = "SELECT * FROM bindings WHERE owner=? AND address=? AND role='repository'";
-    const row =
-      resource === undefined
-        ? this.db.prepare(clause + ' LIMIT 1').get(owner, address)
-        : this.db.prepare(clause + ' AND resource=? LIMIT 1').get(owner, address, resource);
-    return row && decode(row);
+    return !!this.db
+      .prepare("SELECT 1 FROM bindings WHERE owner=? AND address=? AND role='repository' AND resource=? LIMIT 1")
+      .get(owner, address, resource);
   }
 
-  hasAncestor(owner: string, path: string) {
-    for (let parent = dirname(path); parent !== dirname(parent); parent = dirname(parent)) {
-      if (this.repositoryAt(owner, parent)) return true;
+  nextRepository(owner: string, path: string, previous?: RepositoryPosition): RepositoryPosition | undefined {
+    const first = this.db.prepare(`
+      SELECT resource FROM bindings WHERE owner=? AND address=? AND role='repository' AND resource>?
+      ORDER BY resource LIMIT 1
+    `);
+    let parent = previous?.path ?? dirname(path);
+    let after = previous?.resourceId ?? '';
+    for (let depth = previous?.depth ?? 1; depth <= maxComponentDepth && parent !== dirname(parent); depth++) {
+      const row = first.get(owner, locationKey({ kind: 'folder', path: parent }), after);
+      if (row) return { path: parent, resourceId: String(row.resource), depth };
+      parent = dirname(parent);
+      after = '';
     }
-    return false;
   }
 
   recognized({ owner, ref }: Destination, identity: string) {

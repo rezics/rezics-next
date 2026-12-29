@@ -61,7 +61,7 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
   const [refresh, setRefresh] = useState(0);
   const [blocked, setBlocked] = useState<LibraryScope>();
   const [message, setMessage] = useState('');
-  const [origin, setOrigin] = useState<LibraryRef>();
+  const [trail, setTrail] = useState<LibraryRef[]>([]);
   const picker = useAction();
   const visit = useCurrentVisit();
   const view = useRef<HTMLDivElement>(null);
@@ -120,7 +120,7 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
   function select(ref: LibraryRef | null, source?: HTMLButtonElement) {
     setMessage('');
     setBlocked(undefined);
-    setOrigin(undefined);
+    setTrail([]);
     if (source) opener.current = source;
     onSelect(ref);
   }
@@ -325,11 +325,17 @@ function LibraryVisit({ api, accountId, selected, onSelect, onInspect, renderAct
                   setOffer(undefined);
                   setIdentify(false);
                 }}
-                openRepository={(ref) => {
-                  setOrigin(selected);
+                openRelated={(ref) => {
+                  setTrail((prior) => [...prior, selected].slice(-24));
                   onSelect(ref);
                 }}
-                back={() => select(origin ?? null)}
+                back={() => {
+                  const origin = trail.at(-1);
+                  if (!origin || origin.scope !== selected.scope) return select(null);
+                  setBlocked(undefined);
+                  setTrail((prior) => prior.slice(0, -1));
+                  onSelect(origin);
+                }}
               />
             ) : (
               <div className="resource-detail stack" tabIndex={-1}>

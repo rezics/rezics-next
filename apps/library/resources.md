@@ -75,7 +75,9 @@ consent. The assistant receives only the user-reviewed page of names and organiz
 Pass `next` as `cursor` to continue. Request a new offer for the selected organization before
 reading its resources. A known organization scope needs no team lookup.
 
-Use `library_list` with `scope`, optional `kind`, `limit` (1–50) and `cursor`. For
+Use `library_list` with `scope`, optional `kind`, `repositoryId`, `limit` (1–50) and `cursor`.
+Supply `repositoryId` to find the projects using a checkout before a move or retirement.
+Each result appears once even when it uses several components. For
 `library_find` also supply a trimmed `query` of up to 120 characters. A match can come from a
 name, description, tag or target. Use `next` as `cursor` with unchanged input, including after
 an empty page. Continue each source independently until `next` is null. An unavailable source

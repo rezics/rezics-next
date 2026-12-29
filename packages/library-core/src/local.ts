@@ -29,7 +29,7 @@ export function createLocalLibrary(dataDir: string): LocalLibrary {
         resource_id TEXT NOT NULL, target_id TEXT NOT NULL, repository_id TEXT,
         PRIMARY KEY (resource_id, target_id)
       ) STRICT;
-      CREATE INDEX IF NOT EXISTS components ON targets(repository_id) WHERE repository_id IS NOT NULL;
+      CREATE INDEX IF NOT EXISTS component_sources ON targets(repository_id, resource_id) WHERE repository_id IS NOT NULL;
 
       CREATE TABLE IF NOT EXISTS receipts (
         command_id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, revision INTEGER NOT NULL
@@ -94,6 +94,13 @@ function reader(db: DatabaseSync): LocalLibrary {
     SELECT id, kind, data FROM resources INDEXED BY live_kinds
     WHERE data IS NOT NULL AND kind = ? AND id > ? ORDER BY id LIMIT ?
   `);
+  const byRepository = db.prepare(`
+    SELECT r.id, r.kind, r.data FROM (
+      SELECT DISTINCT resource_id FROM targets INDEXED BY component_sources
+      WHERE repository_id = ? AND resource_id > ? ORDER BY resource_id LIMIT ?
+    ) AS refs CROSS JOIN resources AS r ON r.id = refs.resource_id
+    ORDER BY refs.resource_id
+  `);
   const generation = db.prepare('SELECT nonce FROM generation WHERE singleton = 1');
   const receipt = db.prepare('SELECT fingerprint, revision FROM receipts WHERE command_id = ?');
   const repository = db.prepare("SELECT 1 FROM resources WHERE id = ? AND kind = 'repository' AND data IS NOT NULL");
@@ -116,20 +123,24 @@ function reader(db: DatabaseSync): LocalLibrary {
     async find(query) {
       if (!isLibraryQuery(query) || query.scope !== 'local') throw new Error('Invalid local Library search.');
       return transaction(db, 'BEGIN', () => {
-        const { cursor, kind, limit = 24 } = query;
+        const { cursor, kind, repositoryId, limit = 24 } = query;
         const nonce = generation.get()?.nonce;
         if (typeof nonce !== 'string') throw new Error('The local Library index is unavailable.');
         const continuation = (id: string) =>
           id +
           createHmac('sha256', nonce)
-            .update(JSON.stringify([kind, query.query, limit, id]))
+            .update(JSON.stringify([kind, repositoryId, query.query, limit, id]))
             .digest('base64url');
         const after = cursor?.slice(0, 36) ?? '';
         if (cursor !== undefined && (!isLibraryId(after) || cursor !== continuation(after)))
           throw new Error('Stale or invalid Library cursor. Restart the search.');
 
         // Resume after the last examined ID even if every candidate was filtered out.
-        const rows = kind ? byKind.all(kind, after, limit + 1) : live.all(after, limit + 1);
+        const rows = repositoryId
+          ? byRepository.all(repositoryId, after, limit + 1)
+          : kind
+            ? byKind.all(kind, after, limit + 1)
+            : live.all(after, limit + 1);
         const examined = rows.slice(0, limit).map(decode);
         const next = rows.length > limit ? continuation(examined[limit - 1]!.id) : null;
         return { items: examined.filter((item) => matchesLibraryQuery(item, query)), next };

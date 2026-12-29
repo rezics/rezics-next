@@ -14,7 +14,10 @@ Remove all dependent components before retiring a repository.
 
 ## Cost
 
-`find` seeks by live ID or by kind and ID. It examines up to the requested limit (default 24, maximum 50)
+`find` seeks by live ID or by kind and ID. With `repositoryId`, it seeks distinct referring
+IDs in the component index before reading drafts. At most 64 active component rows can
+belong to one definition. Type and text filters then apply to that page.
+It examines up to the requested limit (default 24, maximum 50)
 and reads one extra row to detect continuation. Repeat the query with `cursor` set to `next` until
 `next` is null. A whole candidate page can miss a substring. Every continuation advances past the
 last examined ID, so a complete search visits the selected range once plus a one-row overlap per page.

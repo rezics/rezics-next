@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { newLibraryId } from '@rezics/library-contract';
+import { matchesLibraryQuery, newLibraryId } from '@rezics/library-contract';
 import type {
   BindingEdit,
   BindingLocation,
@@ -48,6 +48,7 @@ async function directory(path: string) {
 async function fixture(root: string) {
   const files = await directory(join(root, 'files'));
   const resources = new Map<string, LibraryResource>();
+  const searched: string[] = [];
   const worlds = new Map<string, string>();
   const access = { granted: true };
   const authorize = (scope: LibraryScope) => {
@@ -58,11 +59,15 @@ async function fixture(root: string) {
       authorize(scope);
       return resources.get(id) ?? null;
     },
-    async find({ scope, cursor, limit = 24 }) {
+    async find({ scope, cursor, limit = 24, repositoryId }) {
       authorize(scope);
       const start = Number(cursor ?? 0);
-      const items = [...resources.values()].slice(start, start + limit);
-      return { items, next: start + items.length < resources.size ? String(start + items.length) : null };
+      if (repositoryId) searched.push(repositoryId);
+      const results = [...resources.values()].filter(
+        (item) => !repositoryId || matchesLibraryQuery(item, { scope, repositoryId }),
+      );
+      const items = results.slice(start, start + limit);
+      return { items, next: start + items.length < results.length ? String(start + items.length) : null };
     },
     async save() {
       throw new Error('Bindings cannot edit a portable resource.');
@@ -93,6 +98,7 @@ async function fixture(root: string) {
   }
   return {
     files,
+    searched,
     resources,
     worlds,
     access,
@@ -120,8 +126,41 @@ async function withLibrary(run: (library: Awaited<ReturnType<typeof fixture>>) =
   }
 }
 
+test('a folder finds the nearest checkout immediately and resumes other repositories at the same root and above it', () =>
+  withLibrary(async ({ service, files, add, searched }) => {
+    const root = folder(await directory(join(files, 'studio')));
+    const nested = folder(await directory(join(root.path, 'apps')));
+    const web = folder(await directory(join(nested.path, 'web')));
+    const repos = [add('repository', 'Web'), add('repository', 'Shared'), add('repository', 'Studio')];
+    const parts = repos.map((repo, index) =>
+      add('folder', 'Part ' + index, {
+        repositoryId: repo.resourceId,
+        relativePath: index === 2 ? 'apps/web' : 'web',
+      }),
+    );
+    await change(
+      service,
+      ...repos.map((ref, index): BindingEdit => ({
+        action: 'bind',
+        ref,
+        location: index === 2 ? root : nested,
+      })),
+    );
+    const first = await service.identify('local', web);
+    expect(first.items).toHaveLength(1);
+    const second = await service.identify('local', web, first.next!);
+    const third = await service.identify('local', web, second.next!);
+    expect(third.next).toBeNull();
+    expect(third.items[0]?.resourceId).toBe(parts[2]!.resourceId);
+    expect([first, second, third].flatMap((page) => page.items.map((item) => item.resourceId)).sort()).toEqual(
+      parts.map((item) => item.resourceId).sort(),
+    );
+    expect(searched).toHaveLength(3);
+    expect((await service.identify('local', web, first.next!)).items).toEqual(second.items);
+  }));
+
 test('a component-only grant stays narrow and reverse lookup reaches a second project beyond a rejected page', () =>
-  withLibrary(async ({ service, files, add, reopen }) => {
+  withLibrary(async ({ service, files, add, reopen, searched }) => {
     const root = folder(await directory(join(files, 'checkout')));
     const web = folder(await directory(join(root.path, 'apps', 'web')));
     const readme = file(join(web.path, 'README.md'));
@@ -134,12 +173,13 @@ test('a component-only grant stays narrow and reverse lookup reaches a second pr
     await change(service, { action: 'bind', ref: first, location: web });
     expect(await service.resolve({ ref: repo })).toEqual({ status: 'unbound' });
     expect(await service.resolve({ ref: notes })).toEqual({ status: 'unbound' });
-    for (let i = 0; i < 18; i++) add('folder', 'Other ' + i);
+    for (let i = 0; i < 18; i++) add('folder', 'Other ' + i, { ...part, relativePath: 'other/' + i });
     const second = add('folder', 'Shared Web', part);
     const [saved] = await change(service, { action: 'bind', ref: repo, location: root });
     const bindingId = saved!.id!;
     const refs = await collect((cursor) => service.identify('local', web, cursor));
     expect(refs.map((ref) => ref.resourceId)).toEqual([first.resourceId, second.resourceId]);
+    expect(searched).toEqual([repo.resourceId, repo.resourceId]);
     const continuation = (await service.identify('local', web)).next!;
     const following = await service.identify('local', web, continuation);
     expect((await service.identify('local', web, continuation)).items).toEqual(following.items);

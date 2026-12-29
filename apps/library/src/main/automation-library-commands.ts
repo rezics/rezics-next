@@ -43,7 +43,13 @@ const draft = object(
   },
   ['kind', 'name', 'targets'],
 );
-const listing = { scope, kind, cursor, limit: { type: 'integer', minimum: 1, maximum: 50 } };
+const listing = {
+  scope,
+  kind,
+  repositoryId: { ...id, description: 'Show resources that use this repository in the same scope.' },
+  cursor,
+  limit: { type: 'integer', minimum: 1, maximum: 50 },
+};
 const selection = {
   ref,
   bindingId: id,
@@ -186,8 +192,8 @@ const keys = Object.keys(operations) as LibraryOperation[];
 const directDescriptions = {
   teams: 'List one page of team names and scopes with separate account consent. Continue with cursor.',
   ids: 'Allocate count new IDs for resources, targets and commands. No write.',
-  list: 'List a page by scope with optional kind, limit and cursor.',
-  find: 'Search a scope by query with optional kind, limit and cursor. Follow next through empty pages.',
+  list: 'List a page by scope with optional kind, repositoryId, limit and cursor.',
+  find: 'Search a scope by query with optional kind, repositoryId, limit and cursor. Follow next through empty pages.',
   read: 'Read a resource by ref object or shared link. Returns the definition and pinned link.',
   write:
     'Save a LibraryWrite. Use expectedRevision 0 to create, draft null to retire, and the same commandId for replay.',

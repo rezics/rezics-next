@@ -37,6 +37,7 @@ import { DeviceTarget } from './device';
 import type { EditRequest } from './editor';
 import {
   ChosenTeam,
+  PageList,
   ResourceDialog,
   ResourceIcon,
   Source,
@@ -119,7 +120,7 @@ type DetailProps = Omit<ResourceLibraryProps, 'selected' | 'accountId'> & {
   selected: LibraryRef;
   edit: (request: EditRequest) => void;
   back: () => void;
-  openRepository: (ref: LibraryRef) => void;
+  openRelated: (ref: LibraryRef) => void;
   offer: BindingLocation | undefined;
   accessChanged: (unavailable: boolean) => void;
   linked: () => void;
@@ -185,6 +186,7 @@ export function ResourceDetail(props: DetailProps) {
         <ResourceContent
           {...props}
           resource={data}
+          recheck={reload}
           copies={copies}
           chooseCopy={(id, binding) => setCopies((value) => ({ ...value, [id]: binding }))}
         />
@@ -201,13 +203,15 @@ function ResourceContent({
   onSelect,
   onInspect,
   renderActions,
-  openRepository,
+  openRelated,
+  recheck,
   offer,
   copies,
   chooseCopy,
   linked,
 }: DetailProps & {
   resource: LibraryResource;
+  recheck: () => void;
   copies: Record<string, string | undefined>;
   chooseCopy: (id: string, binding: string | undefined) => void;
 }) {
@@ -230,7 +234,7 @@ function ResourceContent({
     edit({ mode, scope, resource, ...(targetId && { targetId }) });
   }
   function repository() {
-    if (target?.repositoryId) openRepository({ scope, resourceId: target.repositoryId });
+    if (target?.repositoryId) openRelated({ scope, resourceId: target.repositoryId });
   }
   return (
     <>
@@ -352,6 +356,9 @@ function ResourceContent({
           </Button>
         </div>
       )}
+      {resource.kind === 'repository' && (
+        <RepositoryUsage api={api} resource={resource} scope={scope} openRelated={openRelated} recheck={recheck} />
+      )}
       {resource.description && (
         <p className="resource-description" dir="auto">
           {resource.description}
@@ -374,6 +381,76 @@ function ResourceContent({
           revision={resource.revision}
           close={() => setLink(undefined)}
         />
+      )}
+    </>
+  );
+}
+
+function RepositoryUsage({
+  api,
+  resource,
+  scope,
+  openRelated,
+  recheck,
+}: Pick<DetailProps, 'api' | 'openRelated'> & {
+  resource: LibraryResource;
+  scope: LibraryRef['scope'];
+  recheck: () => void;
+}) {
+  const [show, setShow] = useState(false);
+  const read = useCallback(
+    (cursor?: string) =>
+      api.find({
+        scope,
+        repositoryId: resource.id,
+        limit: 8,
+        ...(cursor && { cursor }),
+      }),
+    [api, scope, resource.id],
+  );
+  return (
+    <>
+      <Button variant="outline" size="sm" className="self-start" onClick={() => setShow(true)}>
+        <List /> See where used
+      </Button>
+      {show && (
+        <ResourceDialog title="Used by" description={<bdi>{resource.name}</bdi>} close={() => setShow(false)}>
+          <div className="resource-body">
+            <PageList
+              read={read}
+              name="related resources"
+              onFailure={recheck}
+              empty={<p>No other resources in this library use this repository.</p>}
+            >
+              {(items) =>
+                items.map((item) => (
+                  <section key={item.id} className="resource-targets">
+                    <h3 className="actions">
+                      <bdi>{item.name}</bdi>
+                      <Identifier value={item.id} peers={items.map((entry) => entry.id)} />
+                    </h3>
+                    {item.targets
+                      .filter((part) => part.repositoryId === resource.id)
+                      .map((part) => (
+                        <Button
+                          key={part.id}
+                          className="resource-row"
+                          variant="ghost"
+                          onClick={() => {
+                            setShow(false);
+                            openRelated({ scope, resourceId: item.id, targetId: part.id, revision: item.revision });
+                          }}
+                        >
+                          <TargetName item={part} />
+                          <ChevronRight aria-hidden="true" />
+                        </Button>
+                      ))}
+                  </section>
+                ))
+              }
+            </PageList>
+          </div>
+        </ResourceDialog>
       )}
     </>
   );

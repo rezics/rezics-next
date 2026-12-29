@@ -7,11 +7,20 @@ const accountId = '019a1b2c-3d4e-7f00-8a00-000000000001';
 const scope = 'organization:019a1b2c-3d4e-7f00-8a00-000000000002';
 const id = '019a1b2c-3d4e-7f00-8a00-000000000003';
 const commandId = '019a1b2c-3d4e-7f00-8a00-000000000004';
+const repositoryId = '019a1b2c-3d4e-7f00-8a00-000000000006';
 const base = `https://kernel.test/v1/accounts/${accountId}/library-resources`;
 const draft: LibraryDraft = {
   kind: 'project',
   name: 'REZICS Next',
-  targets: [{ id: '019a1b2c-3d4e-7f00-8a00-000000000005', kind: 'folder', name: 'Web & API' }],
+  targets: [
+    {
+      id: '019a1b2c-3d4e-7f00-8a00-000000000005',
+      kind: 'folder',
+      name: 'Web & API',
+      repositoryId,
+      relativePath: 'apps/web',
+    },
+  ],
 };
 const resource = { ...draft, id, revision: 3 };
 const change: LibraryWrite = { scope, id, commandId, expectedRevision: 3, draft };
@@ -28,7 +37,7 @@ test('continue an empty team search as the current human, then distinguish a mis
     { headers: { authorization: 'Bearer fixture' } },
   );
   const reader = createLibraryReader(client, accountId);
-  const query = { scope, query: 'web & API', kind: 'project', limit: 1 } as const;
+  const query = { scope, query: 'web & API', kind: 'project', repositoryId, limit: 1 } as const;
   const page = await reader.find(query);
   expect(page).toEqual({ items: [], next });
   expect(await reader.find({ ...query, cursor: page.next! })).toEqual({ items: [resource], next: null });

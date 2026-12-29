@@ -34,6 +34,11 @@ its current revision. Retire with a null draft. New instructions need new comman
 The reader can return an earlier receipt on replay. Read the current definition before
 attempting another change.
 
+Use `reader.find({ scope: command.scope, repositoryId })` to list resources that reference
+this repository. Keep following `next` even when a text filter returns an empty page.
+The result includes every matching component within each definition. A folder lookup
+belongs to the [device binding service](../library-core/src/bindings/README.md).
+
 ## Read a complete selection
 
 Use `find` with a single authorized scope. Continue with the same query while
