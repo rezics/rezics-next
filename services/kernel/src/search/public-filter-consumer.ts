@@ -3546,7 +3546,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       admitRankedOpen?: () => Promise<CustodyRankedPitGrant | undefined>;
       sealStockRank?: () => Promise<readonly StockBookRankMember[]>;
     },
-  ): Promise<PublicFilterConsumerCapture & { bookFacet?: BookFacetProperty; retiredLiteral?: true }> {
+  ): Promise<PublicFilterConsumerCapture & { bookFacet?: BookFacetProperty; settledPreparation?: true }> {
     if (!bootstrapBinding(binding)) return m.unavailable('source_pending');
     const consumer = work.bootstrap.consumer;
     const job = bootstrapRepair(work.registration.partition, consumer, work.bootstrap.id);
@@ -3643,7 +3643,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           status: 'preparing',
           repair: job,
           cost: m.cost,
-          ...(work.scoredLiteral && { retiredLiteral: true as const }),
+          ...(work.scoredLiteral && { settledPreparation: true as const }),
         };
       }
       if (work.scoredLiteral && retired.status === 'pending') {
@@ -4311,6 +4311,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       !publication &&
       !config.discoveryTarget &&
       work.bootstrap.coveragePublication !== undefined;
+    // A repair delivery has no response owner. Keep its completed Subject build
+    // on the registration until a reader claims it, even after worker restart.
+    const awaitingReader =
+      servingSubject &&
+      !page &&
+      m.maintenance &&
+      !work.scoredLiteral &&
+      q.snapshot.kind === 'prepared' &&
+      !('representation' in plan || 'purpose' in plan);
     const servingDiscovery =
       page &&
       config.discoveryTarget &&
@@ -4329,7 +4338,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     // the canonical Book publication immediately before its first ranked query.
     const freshCleanRankedPage =
       page?.ownsCapture && openedRankedBookPit && freshTransfer !== undefined && withdrawn === undefined;
-    if (preparedBook && work.materializing) {
+    if ((preparedBook || awaitingReader) && work.materializing) {
       // Segment retention and its registration CAS have committed the prepared tuple.
       // Its input PIT can drain independently of checking the serving incarnation.
       const pit = work.materializing;
@@ -4469,7 +4478,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       m.cost.frontierWrites += 2;
       return { status: 'preparing', repair: job, cost: m.cost };
     }
-    // Transfer work to THIS immutable observation before clearing the registration's bootstrap intent.
+    if (awaitingReader) {
+      // Clearing the registration here would strand this observation. A visitor
+      // respecting Retry-After would then rebuild the first segment forever.
+      await save(work, encoded, true, m);
+      owned.delete(q.snapshot.observation);
+      // Population disclosure needs the reader's transfer. Only the preparation job is done.
+      return { status: 'preparing', repair: job, cost: m.cost, settledPreparation: true };
+    }
+    // Transfer work to this immutable observation before clearing the registration's bootstrap intent.
     if (!transferred && (servingSubject || transferDiscoveryPit)) {
       if (work.independentPit) {
         // Keep the reclaimable intent until the final immutable Source join succeeds.
@@ -6697,7 +6714,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       if (loaded.registration) {
         const result = await advanceCapture(work, encoded, m, context);
-        if (result.retiredLiteral) return { status: 'settled' as const, job, cost: m.cost };
+        if (result.settledPreparation) return { status: 'settled' as const, job, cost: m.cost };
         if (
           config.discoveryPreparation === 'repair' &&
           (result.status === 'preparing' || result.status === 'captured')

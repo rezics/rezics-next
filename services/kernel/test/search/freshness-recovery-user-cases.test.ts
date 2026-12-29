@@ -384,6 +384,38 @@ test('Alice label-only support and its removal affect the next OWN read without 
   status(await population.request('bob', 'GET', `/v1/collections/${id}/members`), 404);
 }, 120_000);
 
+test('a delayed Subject reader can claim the prepared first page after the worker finishes', async () => {
+  const text = marker('Delayed') + '.glb';
+  const assets = [];
+  // Six hits fill the 2s + 2 foreground segment exactly. Preparing EOF needs another turn.
+  for (let i = 0; i < 6; i++) assets.push(await fixture.createSubject('rezics:CreativeAsset', text));
+  await fixture.catchUp(assets);
+  const ids: string[] = [];
+  let cursor: string | null = null;
+  const deadline = performance.now() + 60_000;
+  for (;;) {
+    assert(performance.now() < deadline, 'A prepared segment restarted on every delayed request');
+    const response = await population.request('anonymous', 'POST', '/v1/subjects:search', {
+      text: JSON.stringify(text),
+      limit: 2,
+      ...(cursor && { cursor }),
+    });
+    if (response.status !== 200) {
+      readiness(response);
+      // An immediate retry can beat the worker and hide the lost handoff.
+      await Bun.sleep(Number(response.headers.get('retry-after')) * 1000);
+      continue;
+    }
+    const page = searchPage(response, 2);
+    ids.push(...page.ids);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids.length).toBeLessThanOrEqual(assets.length);
+    if (!page.next) break;
+    cursor = page.next;
+  }
+  expect(ids.sort()).toEqual(assets.map(({ id }) => id).sort());
+}, 120_000);
+
 test('finite sparse native catalogue input yields full deep pages and genuine exhaustion without duplicate IDs or cursor loops', async () => {
   const text = marker('Sparsefreshness');
   const subjects = [];

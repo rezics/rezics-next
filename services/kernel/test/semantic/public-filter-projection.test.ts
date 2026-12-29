@@ -145,7 +145,7 @@ test('catalogue custody sees qualifiers, reference parts and unpublished proposa
 });
 
 test('a failed qualifier cannot hide a matching witness from the next relation probe', async () => {
-  const f = await fixture();
+  const f = await fixture({ isolated: true });
   try {
     const value = await f.create();
     const role = await f.create('skos:Concept');
