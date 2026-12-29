@@ -93,7 +93,11 @@ export async function changeOwnedZone(
     env,
     async (authorization): Promise<CommandOutcome> => {
       const zone = client.zones({ id: command.id });
-      const headers = { authorization, 'if-match': `"${command.revision}"`, 'idempotency-key': command.key };
+      const headers = {
+        authorization,
+        'if-match': `"${command.revision}"`,
+        'idempotency-key': JSON.stringify(command.key),
+      };
       const result =
         command.operation === 'delete'
           ? await zone.delete(undefined, { headers })
@@ -125,7 +129,7 @@ export async function createOwnedZone(
     request,
     env,
     async (authorization): Promise<CommandOutcome> => {
-      const headers = { authorization, 'idempotency-key': command.key };
+      const headers = { authorization, 'idempotency-key': JSON.stringify(command.key) };
       const result = await client.zones.post(
         { configuration, mounts: [], visibility: 'private' },
         {

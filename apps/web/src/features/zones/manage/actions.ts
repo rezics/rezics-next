@@ -3,7 +3,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../../kernel/client';
 import type { SessionEnv } from '../../../session/client';
-import { listInput, type CreateCommand, type DuplicateCommand, type LifecycleCommand } from './model';
+import type { CreateCommand, DuplicateCommand, LifecycleCommand, ListInput } from './model';
 import { changeOwnedZone, createOwnedZone, duplicateOwnedZone, readOwnedZones } from './request';
 import type { OwnerReadObservation } from '../editor/owner-lifetime';
 
@@ -24,6 +24,13 @@ function ownerObservation(value: OwnerRequest | null | undefined): OwnerReadObse
 function ownerFields(value: OwnerRequest | null | undefined) {
   const observation = ownerObservation(value);
   return observation ? { expectedReader: observation.reader, admission: observation.admission } : {};
+}
+
+export function listInput(value: Record<string, unknown>): ListInput {
+  return {
+    deleted: value.deleted === true || value.deleted === 'true',
+    ...(typeof value.cursor === 'string' && value.cursor.length > 0 ? { cursor: value.cursor } : {}),
+  };
 }
 
 export const readMyZones = createServerFn({ method: 'GET' })
