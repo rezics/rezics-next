@@ -2,9 +2,21 @@ import { initials } from '@rezics/ui/avatar-initials';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { ArrowLeft, BookOpen, Boxes, Gamepad2, ImageOff, LayoutGrid, UsersRound, type LucideIcon } from 'lucide-react';
-import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { m } from '../../paraglide/messages.js';
 import { SecondaryNavigation } from '../../shell/secondary-navigation';
+import { useSeparateSectionNavigation } from '../../shell/contextual-navigation';
+import { ZoneSidebar } from '../zone-sidebar';
+import { sampleNavigation } from './sample-navigation';
 import { ZoneHeaderActions } from '../zone-header-actions';
 import { ZoneStatistic } from '../zone-statistic';
 import { sampleMenu, type SampleDestination, type SampleVisit } from './address';
@@ -65,8 +77,20 @@ export function SampleFrame({
   }, [visit.path, search, visit.anchor]);
 
   const destinations = sampleMenu(zone.menu, visit);
+  const { separate } = useSeparateSectionNavigation();
+  const [origin, setOrigin] = useState<SampleLink>();
+  const groups = sampleNavigation(zone, visit, destinations, origin?.href);
+  const directory =
+    zone.slug === 'zones' ? undefined : { href: visit.zoneHref('zones'), label: 'All Zones', parent: true };
   return (
     <section className="zone-sample" data-sample-zone={zone.slug} lang="en" aria-label={`${zone.name} Zone sample`}>
+      <ZoneSidebar
+        label={zone.name}
+        scope={'preview/' + zone.slug}
+        groups={groups}
+        back={visit.path ? origin : directory}
+        toggleLabel={m.zone_panel_categories()}
+      />
       <SecondaryNavigation
         branding={{ mark: sampleZoneMarks[zone.slug] }}
         actions={
@@ -84,26 +108,37 @@ export function SampleFrame({
         menu={{
           label: m.zone_navigation({}, { locale: 'en' }),
           home: { label: zone.name, href: visit.href('', visit.homeQuery), current: visit.path === '' },
-          destinations,
+          destinations: separate ? [] : destinations,
         }}
         trail={[]}
       >
         <div ref={content} className="zone-sample-content">
-          {page.render(visit, zone)}
+          <SampleReturnContext value={setOrigin}>{page.render(visit, zone)}</SampleReturnContext>
         </div>
       </SecondaryNavigation>
     </section>
   );
 }
 
+const SampleReturnContext = createContext<((value: SampleLink | undefined) => void) | null>(null);
+export function SampleReturn({ back: { href, label } }: { back: SampleLink }) {
+  const setOrigin = useContext(SampleReturnContext);
+  const { separate } = useSeparateSectionNavigation();
+  useLayoutEffect(() => {
+    setOrigin?.({ label, href });
+    return () => setOrigin?.(undefined);
+  }, [setOrigin, label, href]);
+  return setOrigin && separate ? null : (
+    <a className="zone-sample-back" href={href}>
+      <ArrowLeft size={16} aria-hidden="true" /> {label}
+    </a>
+  );
+}
+
 export function SampleHeading({ title, subtitle, back }: { title: string; subtitle?: string; back?: SampleLink }) {
   return (
     <header className="zone-sample-heading">
-      {back && (
-        <a className="zone-sample-back" href={back.href}>
-          <ArrowLeft size={16} aria-hidden="true" /> {back.label}
-        </a>
-      )}
+      {back && <SampleReturn back={back} />}
       <h1>{title}</h1>
       {subtitle && <p>{subtitle}</p>}
     </header>
@@ -117,11 +152,15 @@ export function sampleSectionAnchor(route: string): string {
 }
 
 export function rememberSectionHeading(event: MouseEvent<HTMLAnchorElement>) {
+  rememberSampleAnchor(event, event.currentTarget.id);
+}
+
+export function rememberSampleAnchor(event: MouseEvent, anchor: string) {
   if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
     return;
   const location = new URL(window.location.href);
   if (!location.pathname.includes('/zones/preview/')) return;
-  location.hash = event.currentTarget.id;
+  location.hash = anchor;
   window.history.replaceState(window.history.state, '', location);
 }
 

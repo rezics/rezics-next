@@ -21,12 +21,14 @@ type Owner = {
   scope: object;
   depth: number;
   workspace: boolean;
+  separate: boolean;
 };
 type ContextNavigation = {
   product: ProductId | undefined;
   scope: object;
   active: object | null;
   workspace: boolean;
+  separate: boolean;
   phone: RefObject<NavigationMenuOpener | null>;
   target: HTMLDivElement | null;
   register(owner: Owner): () => void;
@@ -71,6 +73,7 @@ export function ShellContextNavigationProvider({ children }: { children: ReactNo
       product,
       active: active?.identity ?? null,
       workspace: active?.workspace ?? false,
+      separate: active?.separate ?? false,
       phone,
       target,
       register,
@@ -91,6 +94,12 @@ export function useShellPhoneNavigation() {
 
 export function useShellWorkspaceNavigation() {
   return useContext(ContextNavigation)?.workspace ?? false;
+}
+
+/** A dedicated section drawer leaves the site menu and its focus lifetime with the shell. */
+export function useSeparateSectionNavigation() {
+  const context = useContext(ContextNavigation);
+  return { separate: !!context?.separate, hosted: !!context, rail: !!context?.target && context.separate };
 }
 
 /** Menu focus work follows route/reader identities even after its physical panel closes. */
@@ -126,6 +135,8 @@ export function ShellContextNavigationOutlet({ primary, following }: { primary?:
 }
 
 export type ShellContextNavigationProps = {
+  /** The route has its own drawer and a labelled heading inside the workspace. */
+  separate?: boolean | undefined;
   /** Give an admitted workspace the whole rail or phone navigation menu. */
   workspace?: boolean | undefined;
   /** When the destination itself is the contents page, show its single navigation in the document. */
@@ -205,16 +216,28 @@ export function useShellContextNavigationSelection(lifetime?: object) {
  * Declare navigation next to the reading/editing canvas, inside its existing reader and data providers.
  * The portal retains that React ancestry and disappears with the consumer's admission or lifetime.
  */
-export function ShellContextNavigation({ label, children, documentOutlet, workspace }: ShellContextNavigationProps) {
+export function ShellContextNavigation({
+  label,
+  children,
+  documentOutlet,
+  workspace,
+  separate,
+}: ShellContextNavigationProps) {
   const context = useContext(ContextNavigation);
   if (!context)
     return (
-      <ContextNavigationRegion label={label} workspace={workspace} standalone>
+      <ContextNavigationRegion label={label} workspace={workspace} separate={separate} standalone>
         {children}
       </ContextNavigationRegion>
     );
   return (
-    <HostedContextNavigation context={context} label={label} documentOutlet={documentOutlet} workspace={workspace}>
+    <HostedContextNavigation
+      context={context}
+      label={label}
+      documentOutlet={documentOutlet}
+      workspace={workspace}
+      separate={separate}
+    >
       {children}
     </HostedContextNavigation>
   );
@@ -224,6 +247,7 @@ function HostedContextNavigation({
   context,
   documentOutlet,
   workspace = false,
+  separate = false,
   label,
   children,
 }: ShellContextNavigationProps & { context: ContextNavigation }) {
@@ -233,8 +257,8 @@ function HostedContextNavigation({
   const { register, scope } = context;
   const ownsRail = (workspace || !!context.product) && !documentOutlet;
   useLayoutEffect(() => {
-    return register({ identity, scope, depth, workspace: ownsRail });
-  }, [register, identity, scope, depth, ownsRail]);
+    return register({ identity, scope, depth, workspace: ownsRail, separate });
+  }, [register, identity, scope, depth, ownsRail, separate]);
 
   const target = documentOutlet ?? context.target;
   if (!target || context.active !== identity) return null;
@@ -242,7 +266,7 @@ function HostedContextNavigation({
     documentOutlet ? (
       children
     ) : (
-      <ContextNavigationRegion label={label} workspace={ownsRail}>
+      <ContextNavigationRegion label={label} workspace={ownsRail} separate={separate}>
         {children}
       </ContextNavigationRegion>
     ),
@@ -255,6 +279,7 @@ function ContextNavigationRegion({
   children,
   workspace,
   standalone = false,
+  separate = false,
 }: ShellContextNavigationProps & { standalone?: boolean }) {
   const headingId = useId();
   const Region = standalone ? 'nav' : 'section';
@@ -268,7 +293,7 @@ function ContextNavigationRegion({
     >
       <h2
         id={headingId}
-        className={`mb-2 px-2 text-xs font-semibold wrap-anywhere text-muted-foreground ${inHeader ? 'md:sr-only' : ''}`}
+        className={`mb-2 px-2 text-xs font-semibold wrap-anywhere text-muted-foreground ${separate ? 'sr-only' : inHeader ? 'md:sr-only' : ''}`}
       >
         {label}
       </h2>

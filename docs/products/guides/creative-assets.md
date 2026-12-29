@@ -21,11 +21,13 @@ Open **Browse by type → Creative assets** or visit `/{locale}/assets`. The
 Without a setting, the link opens Search across the four catalogue types. If a configured
 site becomes unavailable, retry that address. A failed site never widens the search.
 
-1. In the [Assets starter](../../../packages/definitions/presentation/asset/zone.json), browse by
-   asset type. Open **Asset versions** to narrow by recorded format. A pack can include multiple
-   works. Open its release to inspect that exact selection.
-2. Open the lantern's GLB version and add it to your wish list. The artist's Zone and the
-   props Zone can both lead to that Subject. The FBX version keeps its own facts.
+1. In the [Assets starter](../../../packages/definitions/presentation/asset/zone.json), choose
+   a tool channel and a category such as **3D models → Props**. Use **Filters** to select GLB,
+   compatible versions and licence terms. One version must satisfy all these requirements.
+   Use **Asset versions** to browse exports directly. A package release can group several works.
+2. Open the lantern's matching GLB version and add it to your wish list. Return from the top
+   of the page to keep your search and place in the results. The artist's Zone and the props
+   Zone can both lead to that Subject. The FBX version keeps its own facts.
 3. Choose **My assets** in the Zone to see personal entries that belong to its current readable
    catalogue. The personal [asset library](../../capabilities/library/copies.md#personal-asset-library)
    spans Zones. Removing the lantern from a Zone leaves the personal record in place.

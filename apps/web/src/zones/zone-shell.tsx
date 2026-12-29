@@ -3,13 +3,14 @@ import { literaryReaderType, type CompositionDocument, type View } from '@rezics
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ArrowLeft, Map as MapIcon } from 'lucide-react';
+import { Map as MapIcon } from 'lucide-react';
 import { atlasListHref } from '../atlas/address';
 import { useLocation, useRouter, notFound } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { SubjectFrame, SubjectViewPage } from '../features/pages/subject-frame';
+import { corroborateZoneSubject } from '../features/pages/asset-detail';
 import { subjectFrame } from '../features/pages/subject-frame-model';
 import { subjectDetailIdentity } from '../features/pages/subject-read';
 import { ZoneGeoClusterContext } from '../features/pages/type-list-context';
@@ -54,6 +55,7 @@ import { ZonePageSurface } from './zone-page-surface';
 import { advanceZoneCallback, type ZoneCallbackIdentity } from './callback';
 import {
   disclosedZoneListReturn,
+  parseZoneVisit,
   zoneVisitFromRequest,
   zoneVisitHref,
   zoneVisitReturn,
@@ -87,8 +89,10 @@ import { guidePage } from './guide-page';
 import { ZonePageNavigation } from './zone-page-navigation';
 import { zoneNavigationDestinations } from './navigation';
 import { useShellWorkspaceNavigation } from '../shell/contextual-navigation';
-import { WorkspaceSectionButton } from '../shell/workspace-section';
-import { ZoneSidebar } from './zone-sidebar';
+import { ZoneSidebar, ZoneMenuTrigger, zonePageGroups, type ZoneRailGroup, type ZoneBack } from './zone-sidebar';
+import { discoveryPage, ZoneAssetPage, type NativeAssetPage } from './assets/native';
+import { assetNavigation } from './assets/navigation';
+import { pagePanels, listGroups, type ZonePanels } from './panels';
 import { PageSectionLinkContext } from '../features/pages/layout';
 import type { ZoneSubjectRouteData } from './zone-subject-route-data';
 
@@ -107,6 +111,9 @@ export function ZoneShell({
   branding,
   searchPreset,
   sitePage,
+  groups,
+  panels,
+  discovery,
   children,
 }: {
   zone: ZonePublic;
@@ -114,7 +121,10 @@ export function ZoneShell({
   route?: string;
   statistic?: ZoneStatisticData | undefined;
   subjectTitle?: string;
-  returnTo?: { href: string; label: string };
+  returnTo?: ZoneBack;
+  groups?: readonly ZoneRailGroup[] | undefined;
+  panels?: ZonePanels;
+  discovery?: NativeAssetPage | undefined;
   menu?: SecondaryMenu;
   trail?: readonly SecondaryCrumb[];
   trailLabel?: string;
@@ -163,7 +173,37 @@ export function ZoneShell({
     [menu, root, routes, locale, currentRoute, headline?.text, headline?.lang],
   );
   const workspace = useShellWorkspaceNavigation();
-  const sidebar = !!zone.sidebar && !!(currentMenu.home.href || currentMenu.destinations.length);
+  const placement = panels?.left ?? (zone.sidebar ? 'browse' : 'header');
+  const pageGroups = zonePageGroups(currentMenu, locale, zone.id);
+  if (placement === 'browse' && groups?.length) {
+    for (const group of pageGroups) for (const item of group.items) item.current = false;
+  }
+  const discoveryGroups = discovery
+    ? assetNavigation(
+        discovery.scope,
+        placement === 'browse'
+          ? pageGroups.flatMap((group) => group.items.filter((item) => item.id !== 'home' && !item.current))
+          : [],
+        [...(groups ?? [])],
+      )
+    : undefined;
+  const groupsForPage = placement === 'browse' ? (discoveryGroups ?? [...pageGroups, ...(groups ?? [])]) : pageGroups;
+  const sidebar = placement !== 'header' && groupsForPage.some((group) => group.items.length);
+  const ancestor = route
+    ? routes
+        .filter((entry) => entry.route && route.startsWith(entry.route + '/'))
+        .sort((a, b) => b.route.length - a.route.length)[0]
+    : undefined;
+  const parent = ancestor?.href ?? (route ? home : undefined);
+  const back =
+    returnTo ??
+    (discovery && !discovery.scope.initial
+      ? { href: discovery.scope.home, label: m.zone_asset_discover(), parent: true }
+      : parent
+        ? { href: parent, label: ancestor ? zoneRouteHeading(ancestor.route, locale) : name, parent: true }
+        : sidebar
+          ? { href: '/' + locale + '/zones', label: m.discover_zone_directory(), parent: true }
+          : undefined);
   const avatar = identity.avatar;
   const searchAction = searchPreset?.action;
   const searchParams = searchPreset?.params;
@@ -184,7 +224,7 @@ export function ZoneShell({
       pages,
     };
   }, [currentMenu, zone.id, name, avatar, searchAction, searchParams]);
-  useRegisterHeaderSearchPreset(search);
+  useRegisterHeaderSearchPreset(discovery ? null : search);
   const trail: SecondaryCrumb[] = [
     root,
     ...routes
@@ -203,10 +243,21 @@ export function ZoneShell({
       data-zone-shell
       className={cn(
         'min-w-0 [&_[data-slot=type-list]_h2]:scroll-mt-[calc(var(--shell-header-height)+1rem)]',
-        sitePage?.prose && 'mx-auto w-full max-w-prose md:pt-3',
+        sitePage?.prose && 'mx-auto w-full md:pt-3',
+        sitePage?.prose && (panels?.right === 'pinned' ? 'max-w-6xl' : 'max-w-prose'),
       )}
     >
-      {sidebar && <ZoneSidebar zoneId={zone.id} menu={currentMenu} locale={locale} />}
+      {(sidebar || back) && (
+        <ZoneSidebar
+          label={name}
+          scope={zone.id}
+          groups={sidebar ? groupsForPage : []}
+          back={back}
+          toggleLabel={
+            (groups?.length || discovery) && placement === 'browse' ? m.zone_panel_categories() : currentMenu.label
+          }
+        />
+      )}
       <SecondaryNavigation
         trail={authoredTrail ?? trail}
         showBreadcrumbs={!authoredTrail && !subjectTitle && trail.length > 2}
@@ -221,6 +272,14 @@ export function ZoneShell({
         actions={
           !subjectTitle && home ? (
             <>
+              {discoveryGroups && placement !== 'browse' && (
+                <ZoneMenuTrigger
+                  label={m.zone_asset_categories()}
+                  scope={zone.id + '/categories'}
+                  groups={discoveryGroups}
+                  toggleLabel={m.zone_panel_categories()}
+                />
+              )}
               <ZoneStatistic statistic={statistic} />
               {!sitePage && (
                 <a
@@ -249,24 +308,6 @@ export function ZoneShell({
           ) : null
         }
       >
-        {sidebar && (
-          <WorkspaceSectionButton
-            label={currentMenu.label}
-            current={secondarySearchLinks(currentMenu).find((item) => item.current)?.label ?? name}
-            compact
-          />
-        )}
-        {returnTo ? (
-          <p className="mb-4">
-            <a
-              href={returnTo.href}
-              className="ui-touch-target inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-              <span>{returnTo.label}</span>
-            </a>
-          </p>
-        ) : null}
         <ZonePageLinks route={route} zone={zone} locale={locale}>
           {children}
         </ZonePageLinks>
@@ -726,6 +767,11 @@ export function ZoneComposedPage({
   const clusterScope = routed ? { zone: page.zone.id, revision: page.zone.revision, target: { route } } : undefined;
   const document = page.document as CompositionDocument;
   const reading = routed ? document : undefined;
+  const panels = pagePanels(document);
+  const discovery = reading ? discoveryPage(page, visit, slots, layout.nodes) : undefined;
+  const left = panels.left ?? (page.zone.sidebar ? 'browse' : 'header');
+  const groups = reading && !embedded && left === 'browse' ? listGroups(layout.nodes, slots.readableLists, visit) : [];
+  const pageRail = !embedded && left !== 'header';
   // A missing or ambiguous hero heading is also a completed read for this render.
   const heading = routed && route ? zonePageHeading(page, visit) : undefined;
   const headline = heading?.headline;
@@ -757,7 +803,7 @@ export function ZoneComposedPage({
   const grouped = !!reading && layout.activeLists.size > 0;
   const components = books
     ? { ...readingComponents, ...bookPageComponents }
-    : grouped || sections.length || slots.multipleLists
+    : grouped || sections.length || slots.multipleLists || discovery
       ? readingComponents
       : undefined;
   return (
@@ -767,6 +813,9 @@ export function ZoneComposedPage({
         locale={visit.locale}
         route={route}
         statistic={slots.statistic}
+        panels={panels}
+        discovery={discovery}
+        groups={groups}
         sitePage={
           routed && !embedded
             ? {
@@ -821,7 +870,12 @@ export function ZoneComposedPage({
                     locale={visit.locale}
                     route={route}
                     compact={navigationAfterContent}
-                    pageTurns={!(page.zone.sidebar && !guide && (grouped || slots.readableLists.size > 0))}
+                    {...(discovery && visit.selection?.asset
+                      ? { selectedHref: discovery.scope.href(discovery.scope.selection) }
+                      : {})}
+                    pageTurns={
+                      !(pageRail && (navigationAfterContent || (!guide && (grouped || slots.readableLists.size > 0))))
+                    }
                   />
                 )}
               </>
@@ -837,6 +891,18 @@ export function ZoneComposedPage({
                   renderTab={books ? renderBookTab : undefined}
                   multipleLists={slots.multipleLists}
                   sections={sections}
+                  railTabs={groups.length > 0}
+                  discovery={
+                    discovery
+                      ? {
+                          node: discovery.node,
+                          content: (
+                            <ZoneAssetPage page={discovery} embedded={!!embedded} pinned={panels.right === 'pinned'} />
+                          ),
+                        }
+                      : undefined
+                  }
+                  pinned={!discovery && !embedded && panels.right === 'pinned'}
                   readableLists={slots.readableLists}
                 >
                   {body}
@@ -1043,10 +1109,11 @@ function ZoneSubjectPage({
 
   if (!zone || !subjectId || !common) return <ErrorPage />;
 
-  const page = {
+  const localPage = {
     ...outcome.page,
     document: zonePageDocument(zone.appearance, outcome.page.document as CompositionDocument),
   } as unknown as SubjectPageData;
+  const page = common.overview ? corroborateZoneSubject(localPage, common.overview) : localPage;
   const type = common.type ?? {};
   const tabs = common.tabs ?? [];
   const relations = common.relations ?? {};
@@ -1110,12 +1177,25 @@ function ZoneSubjectPage({
     listReturn?.href ??
     (zone.navigation.some((entry) => entry.route === '') ? zoneReturnHref(locale, zone.id) : undefined);
   const backName = listReturn?.route ? zoneRouteHeading(listReturn.route, locale) : siteName;
+  const fromAssets = listReturn && parseZoneVisit(listReturn.href, locale)?.selection?.asset;
   return (
     <ZoneShell
       zone={zone}
       locale={locale}
       subjectTitle={subjectPageTitle(page, locale)}
-      {...(backHref ? { returnTo: { href: backHref, label: m.zone_subject_return({ name: backName }) } } : {})}
+      {...(backHref
+        ? {
+            returnTo: {
+              href: backHref,
+              label: fromAssets
+                ? m.zone_asset_return()
+                : listReturn
+                  ? m.zone_subject_return({ name: backName })
+                  : siteName,
+              parent: !listReturn,
+            },
+          }
+        : {})}
     >
       <ZonePageSurface zone={zone} document={outcome.page.document as CompositionDocument}>
         {(document) => {
@@ -1127,6 +1207,7 @@ function ZoneSubjectPage({
                 locale={locale}
                 messages={subjectPageMessages()}
                 reader={personal?.reader ?? defaultReader}
+                readerPreferencesPending={!personal}
                 {...(type.label ? { typeLabel: type.label } : {})}
                 {...(type.ratio ? { ratio: type.ratio } : {})}
                 relations={relations}

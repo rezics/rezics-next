@@ -467,12 +467,14 @@ const fixedDensityClasses: Record<CoverDensity, string> = {
 export function CoverGrid({
   ratio,
   density,
+  layout = 'density',
   fixedDensity = false,
   className,
   children,
 }: {
   ratio: CoverRatio;
   density?: CoverDensity;
+  layout?: 'density' | 'discovery';
   fixedDensity?: boolean;
   className?: string;
   children: ReactNode;
@@ -485,11 +487,17 @@ export function CoverGrid({
             data-slot="cover-grid"
             className={cn(
               'grid min-w-0 gap-2',
-              (fixedDensity ? fixedDensityClasses : densityClasses)[density ?? 'medium'],
+              layout === 'discovery'
+                ? 'grid-cols-2 gap-x-3 gap-y-5 @xl:grid-cols-3 @xl:gap-x-4 @6xl:grid-cols-4'
+                : (fixedDensity ? fixedDensityClasses : densityClasses)[density ?? 'medium'],
               className,
             )}
           >
-            {children}
+            {layout === 'discovery' ? (
+              <DiscoveryContext.Provider value="row">{children}</DiscoveryContext.Provider>
+            ) : (
+              children
+            )}
           </div>
         </div>
       </DensityContext.Provider>

@@ -10,7 +10,10 @@ import {
 } from '../../../kernel/fixtures/static-zones';
 import { prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
 import { subject } from '../../../kernel/recorded/subject.json';
-import { PageStory, pageReady } from '../../page';
+import { PageStory, pageReady, PatternStory } from '../../page';
+import { AppShell } from '../../../shell/shell';
+import { ZoneComposedPage } from '../../../zones/zone-shell';
+import { receiveZonePage } from '../../../zones/receive';
 import { followZoneHome, followZoneMenu } from '../zone-navigation';
 import { zoneReadVisit } from './zone-read-visit';
 
@@ -148,6 +151,43 @@ export const GuideSectionReturn: Story = {
     expect(view.queryByRole('navigation', { name: label })).toBeNull();
     canvasElement.ownerDocument.defaultView!.history.back();
     await waitFor(() => expect(heading()).toHaveFocus());
+  },
+};
+
+export const GuideWithPanels: Story = {
+  name: 'Guide with navigation and contents',
+  render: () => {
+    const page = receiveZonePage({
+      ...siteGuide,
+      document: { ...siteGuide.document, root: { props: { panels: { left: 'pages', right: 'pinned' } } } },
+    });
+    if (!page) throw new Error('Expected an admitted guide with page navigation');
+    return (
+      <PatternStory path={'/zones/' + page.zone.id + '/guide'}>
+        <AppShell>
+          <ZoneComposedPage
+            page={page}
+            visit={{ locale: getLocale(), zoneId: page.zone.id, target: { kind: 'route', route: 'guide' } }}
+          />
+        </AppShell>
+      </PatternStory>
+    );
+  },
+};
+
+export const GuidePanelJump: Story = {
+  ...GuideWithPanels,
+  name: 'Jump from page contents on a wide or narrow screen',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const label = m.rwzonespot_on_this_page();
+    const name = localizedText(siteGuide, 'crossings');
+    const open = body.queryByRole('button', { name: label });
+    if (open) await userEvent.click(open);
+    const contents = within(await body.findByRole('navigation', { name: label }));
+    await userEvent.click(contents.getByRole('link', { name }));
+    await waitFor(() => expect(body.getByRole('heading', { level: 2, name })).toHaveFocus());
   },
 };
 

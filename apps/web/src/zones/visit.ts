@@ -3,6 +3,7 @@ import {
   isZoneRoute,
   UI_LOCALES,
   parseListSelection,
+  type AssetSelection,
   type PageFilter,
   type BookFilter,
   type ListSelection,
@@ -197,6 +198,19 @@ export function zoneListHref(visit: ZoneVisit, cursor?: string): string {
   return zoneRouteHref(visit.locale, visit.zoneId, route, cursor, visit.selection);
 }
 
+/** Keep the native tab context. Changing the query or ordering always starts a new window. */
+export function assetListHref(visit: ZoneVisit, asset?: AssetSelection) {
+  const selection: ListSelection = { ...visit.selection };
+  if (asset) selection.asset = asset;
+  else delete selection.asset;
+  return zoneVisitHref({
+    locale: visit.locale,
+    zoneId: visit.zoneId,
+    target: visit.target,
+    ...(Object.keys(selection).length ? { selection } : {}),
+  });
+}
+
 /** Drop continuation without assigning `cursor: undefined` under exact optional properties. */
 export function zoneVisitWithoutCursor(visit: ZoneVisit): ZoneVisit {
   const { cursor: _cursor, ...rest } = visit;
@@ -374,16 +388,23 @@ export function retainZoneCursor(visit: ZoneVisit, identity: string, revision?: 
   return zoneVisitIdentity(visit, revision) === identity ? visit.cursor : undefined;
 }
 
-function refinedVisit(visit: ZoneVisit, focus: string, tabs: ListSelection['tabs'], filters: readonly BookFilter[]) {
+function refinedVisit(
+  visit: ZoneVisit,
+  focus: string,
+  tabs: ListSelection['tabs'],
+  filters: readonly BookFilter[],
+  departing?: string,
+) {
   const selection: ListSelection = {
     ...(tabs ? { tabs } : {}),
     ...(filters.length ? { filters: [...filters] } : {}),
+    ...(visit.selection?.asset && visit.selection.asset.node !== departing ? { asset: visit.selection.asset } : {}),
   };
   return zoneVisitHref({
     locale: visit.locale,
     zoneId: visit.zoneId,
     target: visit.target,
-    ...(tabs || filters.length ? { selection } : {}),
+    ...(Object.keys(selection).length ? { selection } : {}),
     focus,
   });
 }
@@ -393,7 +414,7 @@ export function listTabHref(visit: ZoneVisit, group: string, active: string, nex
   if (active === next) return zoneVisitHref(visit);
   const tabs = { ...visit.selection?.tabs, [group]: next };
   const filters = (visit.selection?.filters ?? []).filter(({ node }) => node !== active);
-  return refinedVisit(visit, group, tabs, filters);
+  return refinedVisit(visit, group, tabs, filters, active);
 }
 
 export function matchesBookFilter(left: BookFilter, right: BookFilter) {

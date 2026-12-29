@@ -48,6 +48,7 @@ import { guideTarget, isSimpleSite, simplePageFields } from './simple-page';
 import { SimplePageFields } from './simple-page-fields';
 import { ZoneNameFields } from './name-fields';
 import { PagePathFields } from './page-path-fields';
+import { PagePanels } from './page-panels';
 import { byRoute } from './page-paths';
 import { ZoneImageField } from './image-field';
 import { ZoneIntroductionFields } from './introduction-fields';
@@ -1177,6 +1178,9 @@ export function ZoneConfigurationEditor({
                   descriptions={descriptions}
                   onChange={changePaths}
                 />
+              )}
+              {page && !composing && (
+                <PagePanels key={page.id} document={page.document} disabled={editDisabled} onChange={changeDocument} />
               )}
               {page && review && review.links.length > 0 && (
                 <GuideReferences

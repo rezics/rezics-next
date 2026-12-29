@@ -4,7 +4,8 @@ import { slug } from '@rezics/definitions/slug';
 import type { ReceivedRead, ReceivedZonePage } from './receive.ts';
 import { receiveSlotContinuation, withheldSlotRow } from './receive.ts';
 import { catalogueStatistic } from './catalogue-statistic.ts';
-import { zoneListHref, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './visit.ts';
+import { zoneListHref, zoneListMemberHref, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './visit.ts';
+import { assetShelfFilter } from '../library/asset-shelf.ts';
 
 export type ZoneSlotProjection = {
   plan: PageReadPlan;
@@ -97,6 +98,9 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
   const routeVisit =
     visit.target.kind === 'route' ? visit : { ...visit, target: { kind: 'route' as const, route: '' } };
   const currentHref = zoneVisitHref(visit);
+  const single = listNodes.length === 1 ? listNodes[0] : undefined;
+  const source = single && plan.reads[single[1]];
+  const shelf = source?.kind === 'members' && assetShelfFilter(source.filter) ? single?.[0] : undefined;
   return {
     plan,
     currentHref,
@@ -112,6 +116,7 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
       return zoneListHref(routeVisit, cursor);
     },
     memberHref: (subject) => {
+      if (singleListSource && shelf) return zoneListMemberHref({ page, visit }, shelf, subject.id);
       const href = zoneMemberHref(visit, subject);
       return singleListSource ? href + '?' + new URLSearchParams({ via: singleListSource }) : href;
     },

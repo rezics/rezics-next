@@ -16,12 +16,14 @@ export function ZonePageNavigation({
   route,
   locale,
   compact,
+  selectedHref,
   pageTurns = true,
 }: {
   zone: ZonePublic;
   route: string;
   locale: string;
   compact: boolean;
+  selectedHref?: string;
   pageTurns?: boolean;
 }) {
   const pages = zone.navigation;
@@ -30,7 +32,7 @@ export function ZonePageNavigation({
   const previous = pages[index - 1];
   const next = pages[index + 1];
   const href = (target: string) => zoneRouteHref(locale, zone.id, target);
-  const address = href(route);
+  const address = selectedHref ?? href(route);
   const copy = zone.visibility === 'public' && <CopyLink key={address} href={address} />;
   if (!pageTurns || pages.length === 1) return copy ? <div className="mt-6 border-t pt-4">{copy}</div> : null;
   const name = zoneLabel(zone, locale);

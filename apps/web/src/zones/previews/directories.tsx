@@ -261,6 +261,7 @@ function directory({
       links: [
         browse,
         selection.destination,
+        ...(slug === 'zones' ? [{ label: 'Creative assets', path: '', zone: 'assets' }] : []),
         slug === 'zones' ? { label: 'Realms', path: '', zone: 'realms' } : { label: 'Zones', path: '', zone: 'zones' },
       ],
     },

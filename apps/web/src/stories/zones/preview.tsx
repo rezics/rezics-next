@@ -21,6 +21,8 @@ import { NotFoundPage } from '../../shell/route-state';
 import { SampleFrame, sampleVisit, type SampleZone } from '../../zones/previews/sample-page';
 import { findZonePreview, zonePreviews } from '../../zones/previews/preview-zones';
 import { bindPreviewNavigation } from '../support/preview-navigation';
+import { AssetPreview } from '../../zones/previews/asset-preview';
+import { previewAddress } from '../../zones/previews/address';
 
 const ZonePreviewContext = createContext<{
   zone: SampleZone;
@@ -32,6 +34,12 @@ function PreviewPage() {
   const { zone: slug, _splat: path = '' } = previewRoute.useParams();
   const { publicHref, searchStr, hash } = useLocation();
   const preview = useContext(ZonePreviewContext);
+  if (slug === 'assets')
+    return (
+      <div data-sample-location={publicHref}>
+        <AssetPreview locale={getLocale()} path={path} search={searchStr} hash={hash} />
+      </div>
+    );
   const zone = preview?.zone.slug === slug ? preview.zone : findZonePreview(slug);
   const page = zone?.pages.get(path);
   if (!zone || !page) throw notFound();
@@ -70,11 +78,11 @@ export function ZonePreview({
   kind,
   path = '',
   search = '',
-  preview = zonePreviews[kind],
+  preview = kind === 'assets' ? undefined : zonePreviews[kind],
   visitor = 'Signed In',
   toolbar,
 }: {
-  kind: keyof typeof zonePreviews;
+  kind: keyof typeof zonePreviews | 'assets';
   visitor?: Visitor;
   path?: string;
   search?: string;
@@ -82,7 +90,7 @@ export function ZonePreview({
   toolbar?: ReactNode;
 }) {
   const locale = getLocale();
-  const entry = sampleVisit(locale, preview, '', '').href(path, new URLSearchParams(search));
+  const entry = previewAddress(locale)(preview?.slug ?? kind, path, new URLSearchParams(search));
   return <PreviewRouter key={visitor + entry} visitor={visitor} entry={entry} preview={preview} toolbar={toolbar} />;
 }
 
@@ -93,7 +101,7 @@ function PreviewRouter({
   visitor,
 }: {
   entry: string;
-  preview: SampleZone;
+  preview: SampleZone | undefined;
   toolbar?: ReactNode;
   visitor: Visitor;
 }) {
@@ -138,7 +146,7 @@ function PreviewRouter({
   return (
     <QueryClientProvider client={client}>
       <StorySavedResources signedIn={visitor === 'Signed In'}>
-        <ZonePreviewContext value={{ zone: preview, toolbar, targets }}>
+        <ZonePreviewContext value={preview ? { zone: preview, toolbar, targets } : null}>
           <RouterProvider router={router} />
         </ZonePreviewContext>
       </StorySavedResources>

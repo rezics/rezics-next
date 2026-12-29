@@ -142,11 +142,19 @@ export const ConfigureHeaderMode: Story = {
     await userEvent.click(sidebar());
     await expectSelectValue(mode, 'replace');
     await chooseSelectValue(mode, 'auto-hide');
+    const panels = () => view.getByText(m.zone_panels(), { selector: 'summary' });
+    await userEvent.click(panels());
+    const side = (name: string) => view.getByRole('combobox', { name });
+    await chooseSelectValue(side(m.zone_panel_left()), 'pages');
+    await chooseSelectValue(side(m.zone_panel_right()), 'pinned');
     await userEvent.click(view.getByRole('button', { name: m.zone_editor_save() }));
     await view.findByText(m.zone_editor_saved());
     await userEvent.click(view.getByRole('button', { name: m.zone_editor_refresh() }));
     await expectSelectValue(mode, 'auto-hide');
     await expect(sidebar()).toBeChecked();
+    if (!panels().closest('details')?.open) await userEvent.click(panels());
+    await expectSelectValue(side(m.zone_panel_left()), 'pages');
+    await expectSelectValue(side(m.zone_panel_right()), 'pinned');
   },
 };
 

@@ -98,7 +98,9 @@ export function TopBar({
         compact={!!compactZone}
         leading={
           <>
-            {navigation && <div className="size-11 shrink-0 md:hidden">{navigation}</div>}
+            {navigation && (
+              <div className="size-11 shrink-0 md:hidden md:has-[[data-section-global]]:block">{navigation}</div>
+            )}
             {logo}
             {compactZone && (
               <div

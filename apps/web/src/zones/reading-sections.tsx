@@ -10,6 +10,8 @@ import { pageText } from '../features/pages/shared';
 import { m } from '../paraglide/messages.js';
 import { isLocale } from '../paraglide/runtime.js';
 import { saveReadingEntry } from '../shell/reading-history';
+import { ZoneColumns, ZoneDrawer } from '../shell/zone-panels';
+import { useSeparateSectionNavigation } from '../shell/contextual-navigation';
 import { OverviewContext } from '../features/pages/overview-context';
 import { TypeList } from '../features/pages/type-list';
 import { TypeListContext } from '../features/pages/type-list-context';
@@ -48,6 +50,8 @@ export function ZoneReadingPage({
 }
 
 type ListReader = {
+  railTabs?: boolean;
+  discovery?: { node: string; content: ReactNode } | undefined;
   visit: ZoneVisit;
   page: ReceivedZonePage;
   nodes?: ReadonlyMap<string, CompositionNode> | undefined;
@@ -74,6 +78,12 @@ export function ZoneListWindow({
   const node = String(list.id);
   const slot = overview?.sections.get(node);
   if (slot && !slot.ok && slot.status === 204) return null;
+  if (source.discovery?.node === node)
+    return (
+      <div data-zone-list={node} tabIndex={-1} className="min-w-0 scroll-mt-24">
+        {source.discovery.content}
+      </div>
+    );
   const content = (
     <TypeListContext.Provider
       value={{
@@ -100,11 +110,14 @@ export function ZoneListWindow({
 
 function ListTabs(props: Record<string, unknown>) {
   const context = useContext(MixedLists);
+  const { separate } = useSeparateSectionNavigation();
   const overview = useContext(OverviewContext);
   const group = String(props.id);
   const children = context?.nodes?.get(group)?.props.children;
   const content = context?.page.document.content;
-  const standalone = !!context?.page.zone.sidebar && content?.length === 1 && content[0]?.props.id === group;
+  const inRail = separate && !!context?.railTabs;
+  const standalone =
+    (!!context?.page.zone.sidebar || inRail) && content?.length === 1 && content[0]?.props.id === group;
   const activeLink = useRef<HTMLAnchorElement>(null);
   useLayoutEffect(() => {
     const link = activeLink.current;
@@ -136,36 +149,38 @@ function ListTabs(props: Record<string, unknown>) {
       className="min-w-0 scroll-mt-24 space-y-4"
     >
       {standalone ? <div className="sr-only">{heading}</div> : heading}
-      <nav
-        aria-label={title.text}
-        className={cn('flex min-w-0 items-baseline gap-x-5', standalone ? 'overflow-x-auto border-b' : 'flex-wrap')}
-      >
-        {lists.map(({ props: { id, title } }) => {
-          const label = pageText(title, visit.locale);
-          if (!label.text.trim()) return null;
-          return (
-            <a
-              key={id}
-              ref={id === active.props.id ? activeLink : undefined}
-              lang={label.lang}
-              href={listTabHref(visit, group, active.props.id, id)}
-              aria-current={id === active.props.id ? 'page' : undefined}
-              className={cn(
-                'inline-flex ui-control min-w-0 max-w-full items-center text-sm font-medium wrap-anywhere text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground',
-                standalone
-                  ? 'shrink-0 border-b-2 border-transparent focus-visible:-outline-offset-2 aria-[current=page]:border-primary'
-                  : 'rounded-sm underline underline-offset-4 aria-[current=page]:no-underline',
-              )}
-            >
-              {label.text}
-            </a>
-          );
-        })}
-      </nav>
+      {!inRail && (
+        <nav
+          aria-label={title.text}
+          className={cn('flex min-w-0 items-baseline gap-x-5', standalone ? 'overflow-x-auto border-b' : 'flex-wrap')}
+        >
+          {lists.map(({ props: { id, title } }) => {
+            const label = pageText(title, visit.locale);
+            if (!label.text.trim()) return null;
+            return (
+              <a
+                key={id}
+                ref={id === active.props.id ? activeLink : undefined}
+                lang={label.lang}
+                href={listTabHref(visit, group, active.props.id, id)}
+                aria-current={id === active.props.id ? 'page' : undefined}
+                className={cn(
+                  'inline-flex ui-control min-w-0 max-w-full items-center text-sm font-medium wrap-anywhere text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground',
+                  standalone
+                    ? 'shrink-0 border-b-2 border-transparent focus-visible:-outline-offset-2 aria-[current=page]:border-primary'
+                    : 'rounded-sm underline underline-offset-4 aria-[current=page]:no-underline',
+                )}
+              >
+                {label.text}
+              </a>
+            );
+          })}
+        </nav>
+      )}
       {context.renderTab ? (
         context.renderTab(active)
       ) : active.type === 'TypeList' ? (
-        <ZoneListWindow list={active.props} labelledByTab={standalone} />
+        <ZoneListWindow list={active.props} labelledByTab={!!standalone && !inRail} />
       ) : null}
     </section>
   );
@@ -271,6 +286,9 @@ export function ZoneReadingSections({
   sections,
   readableLists,
   multipleLists,
+  railTabs = false,
+  discovery,
+  pinned = false,
   guide,
   nodes,
   renderTab,
@@ -280,6 +298,7 @@ export function ZoneReadingSections({
   sections: Sections;
   readableLists: ReadonlySet<string>;
   multipleLists: boolean;
+  pinned?: boolean;
   guide?: boolean;
   children: ReactNode;
 } & ListReader) {
@@ -364,11 +383,11 @@ export function ZoneReadingSections({
   const options = { locale: isLocale(visit.locale) ? visit.locale : 'en' } as const;
   const label = m.rwzonespot_on_this_page({}, options);
   const compact = !guide && !mixed && entries.length <= 3;
-  const links = (
+  const indexLinks = (close?: (afterClose: () => void) => void) => (
     <ol
       className={cn(
         'min-w-0 gap-x-5',
-        compact ? 'flex flex-wrap' : guide ? 'grid' : 'grid sm:grid-cols-2 xl:grid-cols-3',
+        pinned ? 'grid' : compact ? 'flex flex-wrap' : guide ? 'grid' : 'grid sm:grid-cols-2 xl:grid-cols-3',
       )}
     >
       {entries.map(({ id, text, lang, anchor }) => (
@@ -388,7 +407,11 @@ export function ZoneReadingSections({
               if (!heading) return;
               event.preventDefault();
               if (menu.current) menu.current.open = false;
-              reveal(heading);
+              if (close)
+                close(() => {
+                  if (heading.isConnected) reveal(heading);
+                });
+              else reveal(heading);
               const browser = heading.ownerDocument.defaultView;
               if (browser) remember(browser, address, position);
             }}
@@ -399,6 +422,7 @@ export function ZoneReadingSections({
       ))}
     </ol>
   );
+  const links = indexLinks();
   const index = entries.length > 1 && (
     <nav
       data-zone-index=""
@@ -448,11 +472,56 @@ export function ZoneReadingSections({
           </div>
         )}
       </div>
-      <MixedLists.Provider value={mixed ? { visit, page, nodes, renderTab } : undefined}>
+      <MixedLists.Provider
+        value={mixed || discovery ? { visit, page, nodes, renderTab, railTabs, discovery } : undefined}
+      >
         {children}
       </MixedLists.Provider>
     </div>
   );
+  if (pinned && entries.length > 1)
+    return (
+      <ZoneColumns
+        navigation
+        drawerOnSmall
+        label={label}
+        inspector={
+          <nav aria-label={label} data-zone-index="">
+            <h2 className="mb-2 text-sm font-semibold">{label}</h2>
+            {links}
+          </nav>
+        }
+      >
+        <div className="mb-3 flex justify-end @3xl/columns:hidden">
+          <ZoneDrawer
+            side="right"
+            label={label}
+            trigger={
+              <Button variant="outline" size="sm" className="ui-touch-target">
+                {label}
+              </Button>
+            }
+          >
+            {(close) => (
+              <nav aria-label={label} data-zone-index="">
+                {indexLinks(close)}
+              </nav>
+            )}
+          </ZoneDrawer>
+        </div>
+        {guide ? (
+          <GuideReading
+            tools={
+              <GuideFinder key={JSON.stringify([address, page.zone.revision])} zone={page.zone} locale={visit.locale} />
+            }
+          >
+            {body}
+          </GuideReading>
+        ) : (
+          body
+        )}
+      </ZoneColumns>
+    );
   if (!guide)
     return (
       <>

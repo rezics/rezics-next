@@ -564,6 +564,7 @@ export function MemberList({
   return (
     <section
       data-slot="member-list"
+      data-zone-list={assetShelf ? node : undefined}
       data-node={node}
       data-retry-after={!failed?.ok ? failed?.retryAfter : undefined}
       aria-labelledby={`${instance}-title`}

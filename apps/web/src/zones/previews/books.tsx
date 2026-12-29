@@ -1,9 +1,8 @@
 import type { SubjectRead } from '@rezics/client';
 import type { ContentItemHeadingLevel } from '@rezics/ui/content-item';
-import { Button } from '@rezics/ui/shadcn/button';
 import { Cover } from '@rezics/ui/cover';
 import type { CoverDensity } from '@rezics/ui/cover-card';
-import { ArrowLeft, ArrowRight, LibraryBig } from 'lucide-react';
+import { ArrowRight, LibraryBig } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import classics from '../../../../../fixtures/literature/classics.json';
@@ -20,6 +19,7 @@ import {
   sampleEntries,
   sampleSectionAnchor,
   SampleHeading,
+  SampleReturn,
   sampleWorkAnchor,
   type SampleEntry,
   type SampleList,
@@ -669,10 +669,7 @@ function BookDetail({
   const back = bookReturn(visit, work, zone);
   return (
     <div className="zone-sample-reading">
-      <Button className="ui-control" nativeButton={false} render={<a href={back.href} role="link" />} variant="link">
-        <ArrowLeft data-icon="inline-start" aria-hidden="true" />
-        {back.label}
-      </Button>
+      <SampleReturn back={back} />
       {(work.creator || work.category) && (
         <p className="text-muted-foreground mb-4 text-sm">
           {[work.creator, work.category].filter(Boolean).join(' · ')}

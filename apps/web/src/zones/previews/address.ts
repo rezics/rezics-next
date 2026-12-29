@@ -22,6 +22,15 @@ export type SampleDestination = {
 type HomeTabs = { tabs: readonly { id: string }[] };
 type PreviewAddress = Pick<SampleZone, 'slug' | 'detailPath'> & { home: HomeTabs & { collection?: HomeTabs } };
 
+export function previewAddress(locale: string): SampleVisit['zoneHref'] {
+  return (slug, target = '', query, destinationAnchor) => {
+    const root = `/${encodeURIComponent(locale)}/zones/preview/${encodeURIComponent(slug)}`;
+    const suffix = target ? `/${target.split('/').map(encodeURIComponent).join('/')}` : '';
+    const params = query?.toString();
+    return `${root}${suffix}${params ? `?${params}` : ''}${destinationAnchor ? `#${encodeURIComponent(destinationAnchor)}` : ''}`;
+  };
+}
+
 export function sampleVisit(
   locale: string,
   zone: PreviewAddress,
@@ -29,12 +38,7 @@ export function sampleVisit(
   search: string,
   anchor = '',
 ): SampleVisit {
-  const zoneHref: SampleVisit['zoneHref'] = (slug, target = '', query, destinationAnchor) => {
-    const root = `/${encodeURIComponent(locale)}/zones/preview/${encodeURIComponent(slug)}`;
-    const suffix = target ? `/${target.split('/').map(encodeURIComponent).join('/')}` : '';
-    const params = query?.toString();
-    return `${root}${suffix}${params ? `?${params}` : ''}${destinationAnchor ? `#${encodeURIComponent(destinationAnchor)}` : ''}`;
-  };
+  const zoneHref = previewAddress(locale);
   const query = new URLSearchParams(search);
   const homeQuery = new URLSearchParams();
   const carry = (key: string, choices: readonly { id: string }[]) => {

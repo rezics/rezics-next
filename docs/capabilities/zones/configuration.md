@@ -94,12 +94,25 @@ creation, open the new editor unless the owner has deliberately left the form. C
 ### Give a catalogue its own sidebar
 
 Choose **Assets** to start a [creative asset catalogue](../../products/guides/creative-assets.md).
-The starter supplies ordinary pages, tabs and sources. An owner can change which pages are present
+The starter supplies ordinary pages, lists and sources. An owner can change which pages are present
 or add the same blocks to an existing Zone. Choosing a starter never binds the site's public address.
 
 In the full editor, open **Images and navigation** and choose **Use the Zone sidebar**.
-Save to put the Zone's pages in the desktop sidebar and phone menu. This works on an existing guide,
-book catalogue or game site too. Clear the option to keep the site's pages in the header.
+Save to put the Zone's pages in the desktop sidebar and a separate navigation drawer on phones.
+This works on an existing guide, book catalogue or game site too. Clear the option to keep the
+site's pages in the header. This is the default for pages without an override.
+
+Open **Page navigation** on an individual page to override either side independently.
+
+| Setting | Choices |
+| --- | --- |
+| Navigation | Use the Zone setting, keep pages in the header, show pages in the sidebar, or include categories with those pages. |
+| Contents or filters | Open as needed, or keep the page's contents or catalogue filters on the right when space permits. |
+
+These choices travel with the document in `root.props.panels`. Omit either side to restore its
+default. The [reader](../../../apps/web/src/zones/panels.ts) uses existing links and readable list
+selections. A page without categories, filters or contents has no empty panel. On narrow screens
+the left and right controls open independently. The site menu is always available.
 
 The optional boolean `sidebar` travels with the [configuration](../../../packages/composition/src/zone.ts).
 A missing or withheld choice uses the header. Only disclosed routes supply sidebar links.

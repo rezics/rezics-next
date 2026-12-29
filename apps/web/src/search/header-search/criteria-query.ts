@@ -7,12 +7,14 @@ export function useCriteriaQuery({
   query,
   label,
   scopeLabel,
+  compactPlaceholder,
   maxLength,
   onChange,
 }: {
   query: string;
   label: string;
   scopeLabel: string;
+  compactPlaceholder?: string;
   maxLength?: number;
   onChange(query: string): void;
 }) {
@@ -29,6 +31,7 @@ export function useCriteriaQuery({
           label,
           scopeLabel,
           placeholder: label,
+          ...(compactPlaceholder && { compactPlaceholder }),
           query,
           ...(maxLength !== undefined && { maxLength }),
           onDraftChange(value: string, input: HTMLInputElement | null) {
@@ -42,7 +45,7 @@ export function useCriteriaQuery({
           },
         },
       }),
-      [query, label, scopeLabel, maxLength],
+      [query, label, scopeLabel, compactPlaceholder, maxLength],
     ),
   );
   return { form, headerInput, inHeader };

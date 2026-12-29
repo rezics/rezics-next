@@ -19,6 +19,11 @@ export function mountedSection(root: HTMLElement, id: string | undefined) {
 
 export type ListOrigin = { section: string; row: string | null; target: string };
 
+function rowId(link: HTMLElement) {
+  const row = link.closest<HTMLElement>('[data-zone-row],[data-book-row]');
+  return row?.dataset.zoneRow ?? row?.dataset.bookRow ?? null;
+}
+
 /** The preview lives in a portal. Its return belongs to the same link as the title in the list. */
 export function rememberListOrigin(
   event: MouseEvent<HTMLElement>,
@@ -44,7 +49,7 @@ export function rememberListOrigin(
   const container = link.closest<HTMLElement>(sectionSelector);
   const section = container && sectionId(container);
   if (!host || !section || link.origin !== host.location.origin) return;
-  const row = link.closest<HTMLElement>('[data-book-row]')?.dataset.bookRow ?? null;
+  const row = rowId(link);
   const target = link.dataset.bookTarget ?? link.pathname;
   if (!link.dataset.bookTarget) {
     const id = link.pathname.slice(link.pathname.lastIndexOf('/') + 1);
@@ -110,7 +115,7 @@ export function restoreZoneFocus(
         (scope ? element.closest(sectionSelector) !== scope : element.closest('[data-slot="type-list"]') !== ordinary)
       )
         return false;
-      const candidate = element.closest<HTMLElement>('[data-book-row]')?.dataset.bookRow ?? null;
+      const candidate = rowId(element);
       if (origin) return candidate === origin.row && (element.dataset.bookTarget ?? element.pathname) === origin.target;
       return !!subject && candidate === (row ?? null) && element.pathname === zoneMemberHref(visit, { id: subject });
     });

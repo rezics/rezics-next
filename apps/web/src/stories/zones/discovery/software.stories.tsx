@@ -135,7 +135,10 @@ export const PreviewHomeReturn: Story = {
     expect(clear).toHaveAttribute('href', `${base}/tools?${homeSelection}&shelf=entry-section-catalogue`);
     expect(main.getByRole('heading', { name: 'Framecast' })).toBeVisible();
     expect(main.queryByRole('heading', { name: 'Paperfold' })).toBeNull();
-    expect(main.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', `${home}#entry-section-catalogue`);
+    expect(canvas.getByRole('link', { name: 'Back to home' })).toHaveAttribute(
+      'href',
+      `${home}#entry-section-catalogue`,
+    );
     await enter(clear);
     await waitFor(() => expect(catalogueField(canvasElement)).toHaveValue(''));
     await followZoneHome(canvasElement, async (link) => {

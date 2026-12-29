@@ -52,6 +52,7 @@ const menu = [
       { label: 'Recording essentials', path: 'collections/recording-starter' },
       { label: 'Desktop picks', path: 'tools/recent' },
       { label: 'Organize local documents', path: 'guides/local-documents' },
+      { label: 'Creative assets', path: '', zone: 'assets' },
     ],
   },
   { label: 'Categories', links: [{ label: 'All categories', path: topics.path }, ...toolIntents] },

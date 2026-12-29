@@ -7,6 +7,28 @@ export async function followZoneMenu(
   activate: (link: HTMLElement) => Promise<void> = userEvent.click,
 ) {
   const label = m.zone_navigation();
+  const document = canvasElement.ownerDocument;
+  const open = document.querySelector<HTMLButtonElement>('[data-zone-panel-bar] [data-zone-menu-trigger]');
+  if (open) await userEvent.click(open);
+  const tree = open ? within(await within(document.body).findByRole('dialog')) : null;
+  const rail = document.querySelector<HTMLElement>('[data-zone-sidebar]');
+  if (rail) {
+    const menu = tree ?? within(rail);
+    const destination = menu.queryByText(name, { selector: 'a span' });
+    if (destination?.closest('a')) {
+      await activate(destination.closest('a')!);
+      return;
+    }
+    for (const disclosure of rail.querySelectorAll<HTMLButtonElement>('button[aria-expanded=false]')) {
+      await userEvent.click(disclosure);
+      const link = menu.queryByText(name, { selector: 'a span' })?.closest('a');
+      if (link) {
+        await activate(link);
+        return;
+      }
+    }
+    throw new Error('Zone navigation did not contain ' + name);
+  }
   const nav = within(await within(canvasElement).findByRole('navigation', { name: label }));
   const direct = nav.queryByRole('link', { name });
   if (direct) {

@@ -103,6 +103,7 @@ import {
   useShellPhoneNavigation,
   useShellProduct,
   useShellWorkspaceNavigation,
+  useSeparateSectionNavigation,
 } from './contextual-navigation';
 type ShellSession = NavigationSession;
 
@@ -271,13 +272,21 @@ export function NavigationToggle({
   const hydrated = useHydrated();
   const navigationScope = useShellContextNavigationMenuScope();
   const navigationOpener = useShellPhoneNavigation();
+  const { separate } = useSeparateSectionNavigation();
   const communities = useSideNavCommunities();
   const navigation = (
     <nav aria-label={m.shell_navigation()} className="grid gap-3">
-      <ShellContextNavigationOutlet
-        primary={<GlobalNavigationLinks visit={visit} session={session} surface="phone" />}
-        following={communities}
-      />
+      {separate ? (
+        <>
+          <GlobalNavigationLinks visit={visit} session={session} surface="phone" />
+          {communities}
+        </>
+      ) : (
+        <ShellContextNavigationOutlet
+          primary={<GlobalNavigationLinks visit={visit} session={session} surface="phone" />}
+          following={communities}
+        />
+      )}
     </nav>
   );
   return (
@@ -287,14 +296,15 @@ export function NavigationToggle({
       navigationAddress={navigationAddress}
       navigationScope={navigationScope}
       sheetSide="left"
-      navigationOpener={navigationOpener}
+      navigationOpener={separate ? undefined : navigationOpener}
       content={navigation}
       trigger={
         <Button
-          className="ui-touch-target relative md:hidden"
+          className={cn('ui-touch-target relative', !separate && 'md:hidden')}
           variant="ghost"
           size="icon"
           data-open-navigation
+          data-section-global={separate || undefined}
           disabled={!hydrated}
           aria-label={m.shell_open_navigation()}
         >

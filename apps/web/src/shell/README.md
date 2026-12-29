@@ -422,8 +422,10 @@ Breadcrumb rendering is off by default.
 
 When an owner enables the [Zone sidebar](../../../../docs/capabilities/zones/configuration.md#give-a-catalogue-its-own-sidebar),
 [ZoneSidebar](../zones/zone-sidebar.tsx) supplies the same disclosed tree to the workspace rail
-and phone menu, including branch landing links and a way back to the Zone directory.
-The header keeps the links until the workspace mounts. A catalogue's list owns its Next page
+and a separate phone drawer. The top return link uses the originating list when known. A branch's
+landing link and disclosure are separate targets. The global menu remains available at the top.
+[ZoneColumns and ZoneDrawer](zone-panels.tsx) host page contents and filters independently.
+The header keeps its links until the workspace mounts. A catalogue's list owns its Next page
 control. Reading guides keep their page turns. Leaving the site restores platform navigation.
 
 The platform header appears on entry. The Zone hero groups the artwork or avatar, linked title and local

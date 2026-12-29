@@ -88,11 +88,16 @@ Keep geography, game compatibility and software release relationships as typed f
 turn them into keywords to fill a shared control. No expansion of public scope follows from this inventory.
 
 The [Assets starter](../../../packages/definitions/presentation/asset/zone.json) combines the released
-`catalogue/assets` and `catalogue/packages` scopes. Its sidebar leads to name-ordered lists of assets,
-versions, packages and releases. Only the chosen tab runs. Kind and format predicates test the listed
-Subject's own statements. For example, GLB groups two explicit encodings while glTF has its own tab.
-The all-items tab includes entries without a recorded kind or format. A card can show a short current
-description and disambiguate matching titles in its window. Never infer a format from artwork or a parent.
+`catalogue/assets` and `catalogue/packages` scopes. Its home uses one paged list of works, initially
+ordered by collections. The cover feature, category links, tool channels, creators and shelves share
+the same admitted window. Name order, search, categories and version criteria travel in the list URL.
+Counts appear only when the [native read](../../../packages/composition/reads.md#asset-discovery)
+can establish them. A sparse window may still have a continuation.
+
+Matching file, tool and licence criteria requires a single readable version of a readable work.
+The card opens that version when these criteria apply. A work with no known version can still
+appear in the unfiltered list. Separate pages cover versions, packages and releases. Version tabs
+test the version's own statements. Never infer a format from artwork or a parent.
 **My assets** intersects the reader's Everything collection with the four types and the readable Zone.
 [Mounted examples](../../../apps/web/src/stories/zones/examples/assets.stories.tsx) exercise those
 choices under the same [source boundary](README.md#public-exposure-boundary).

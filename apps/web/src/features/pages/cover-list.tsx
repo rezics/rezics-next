@@ -20,6 +20,7 @@ import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rez
 import { MetaLine } from '@rezics/ui/meta-line';
 import { CoverCard, CoverGrid, CoverPreview } from '@rezics/ui/cover-card';
 import { coverSrc } from '../../media/cover-src';
+import { isAssetShelf } from '../../library/asset-shelf';
 import { coverOf, coverSubject } from '../../media/summary';
 import { listKeyFacts } from '../../media/type-presentation';
 import type { Fact } from '../../search/results';
@@ -376,8 +377,16 @@ export function CoverList({
     value.reader.suitability,
     value.unlabelled,
   ];
-  const ratio =
-    value.ratio ?? sharedRatio(items.map((item) => coverSubject(item.id, item.label.text, item.summary, item.type)));
+  const assetGrid =
+    !!itemVisit &&
+    !fixedDensity &&
+    value.ratio === '4:3' &&
+    items.length > 0 &&
+    items.every((item) => isAssetShelf(item.type));
+  const ratio = assetGrid
+    ? '16:9'
+    : (value.ratio ??
+      sharedRatio(items.map((item) => coverSubject(item.id, item.label.text, item.summary, item.type))));
   const visitIdentity = contentIdentity([creditVisit, disclosure]);
   const visitOwner = useRef({ identity: visitIdentity });
   if (visitOwner.current.identity !== visitIdentity) visitOwner.current = { identity: visitIdentity };
@@ -593,7 +602,8 @@ export function CoverList({
       <CoverGrid
         ratio={ratio}
         fixedDensity={fixedDensity}
-        {...(memberCatalogue && itemVisit && value.ratio === '4:3' && !fixedDensity
+        layout={assetGrid ? 'discovery' : 'density'}
+        {...((memberCatalogue || assetGrid) && itemVisit && value.ratio === '4:3' && !fixedDensity
           ? { density: 'large' as const }
           : {})}
       >

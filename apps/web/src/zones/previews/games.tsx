@@ -62,6 +62,7 @@ const menu = [
       { label: 'More to explore', path: 'games/new' },
       { label: 'Paper Map Club picks', path: 'collections/paper-maps' },
       { label: 'Software', path: '', zone: 'software' },
+      { label: 'Creative assets', path: '', zone: 'assets' },
     ],
   },
   { label: 'Categories', links: [{ label: 'All categories', path: topics.path }, ...gameIntents] },

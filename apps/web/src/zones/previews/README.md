@@ -69,11 +69,24 @@ Public Home and All Zones or All Realms exercise the [native discovery and catal
 using isolated responses. These routes have no dependency on the illustrative rankings and topic collections.
 Each site keeps its direct-route, continuation and recovery examples alongside its public home.
 
+## Creative assets
+
+Open [Assets](../../stories/zones/discovery/assets.stories.tsx) or
+`/{locale}/zones/preview/assets` on a development server. The [seeded population](asset-fixtures/README.md)
+adds themed sets, tasks, recent work, creator pages and version-specific local bookmarks.
+The [configured example](../../stories/zones/examples/assets.stories.tsx) exercises the saved
+Zone starter separately. Both use the same category navigation, matching, results and filters.
+The [Fab catalogue](https://www.fab.com/?lang=en), [tool channel](https://www.fab.com/channels/unreal-engine)
+and [creator page](https://www.fab.com/sellers/ithappy) informed the separation of navigation,
+current selection and version decisions. All example data stays local.
+
 ## Navigation
 
-Editorial previews and configured Zones use the shell's `SecondaryNavigation` for grouped destinations. Previews
-supply their own catalogue links and use the compact replacement header. Configured Zones supply admitted route
-links and choose compact replacement or scroll auto-hide through their configuration.
+The [Zone sidebar](../zone-sidebar.tsx) projects grouped destinations into the workspace rail
+or a dedicated drawer. Return links stay at the top. A platform choice inside a task or genre
+keeps the current catalogue, term and sort. Previews supply their own catalogue links and use
+the compact replacement header. Configured Zones supply admitted route links and choose
+compact replacement or scroll auto-hide through their configuration.
 
 The first toolbar link shows a localized count for the registered catalogue. Books counts distinct work
 Subjects in All Books (`works`), excluding editions and chapter releases. Software counts applications in
