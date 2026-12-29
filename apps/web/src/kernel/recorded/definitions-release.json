@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:7e10536b22bae125b9595e749081ff6ce5f463a46d8f0ab849dde3c5ae314a47",
+  "digest": "sha256:18aec2f10574aabf1339ce06e79ab856d49f431e32e2e443e6c6380028d859bd",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -6929,7 +6929,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.43" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.44" },
     "generator": { "name": "@neverblink/linkml", "version": "0.19.3" },
     "properties": {
       "wdt:P31": {
@@ -15064,7 +15064,7 @@
         "mappings": [],
         "datatype": "wikibase-item",
         "multivalued": true,
-        "qualifiers": [],
+        "qualifiers": ["schema:position"],
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": {
           "group": "derivation",
@@ -16402,7 +16402,7 @@
         "mappings": [],
         "datatype": "wikibase-item",
         "multivalued": true,
-        "qualifiers": [],
+        "qualifiers": ["rezics:meshPrimitive"],
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": {
           "group": "membership",
@@ -18773,6 +18773,29 @@
         "value": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
         "relation": { "group": "association", "order": "name", "inverse": "none" },
         "targets": ["schema:Country"]
+      },
+      "rezics:meshPrimitive": {
+        "iri": "https://rezics.com/vocab/meshPrimitive",
+        "labels": {
+          "de": "Mesh-Primitiv",
+          "en": "Mesh primitive",
+          "es": "Primitiva de malla",
+          "fr": "Primitive du maillage",
+          "ja": "メッシュのプリミティブ",
+          "ko": "메시 프리미티브",
+          "zh-Hans": "网格图元",
+          "zh-Hant": "網格圖元"
+        },
+        "mappings": [],
+        "datatype": "string",
+        "multivalued": true,
+        "qualifiers": [],
+        "value": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "pattern": "^(0|[1-9][0-9]{0,9})/(0|[1-9][0-9]{0,9})$"
+        }
       }
     },
     "libraryProfiles": {

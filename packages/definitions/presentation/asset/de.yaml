@@ -40,6 +40,7 @@ properties:
   rezics:triangleCount: "Dreiecke"
   rezics:vertexCount: "Eckpunkte"
   rezics:meshCount: "Meshes"
+  rezics:meshPrimitive: "Mesh-Primitiv"
   rezics:materialCount: "Materialien"
   rezics:boneCount: "Knochen"
   rezics:morphTargetCount: "Morph-Ziele"

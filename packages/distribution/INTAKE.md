@@ -39,8 +39,8 @@ treat labels as untrusted input.
    groups identical bytes across paths. Each retains a separate draft and can have different provenance.
 2. Inspect `issues` at each document pointer. A missing relative reference needs an explicit file. An
    outside reference was not followed. Resolve unsupported formats and check extensions separately.
-   The report identifies each used or required glTF extension by array position and includes simple
-   extension names. Its presence is a review warning even for a familiar extension.
+   The reader handles [material variants](#review-material-variants) directly. Other used or required
+   glTF extensions produce a review warning by array position, including the name when it is simple.
    The reader never reads a path supplied by a model from disk or fetches a URL.
 3. Inspect `records[].item`. Each item is a native Subject creation draft. The CLI checks these against
    the bundled definition `release` and resolves each binding to a compatible draft Type. The private
@@ -67,12 +67,48 @@ treat labels as untrusted input.
 
 For glTF, one model version represents the whole file. Vertices count each distinct position accessor
 once. Triangles count triangle, strip and fan primitives once per mesh definition, before instancing.
-UV sets count distinct coordinate attribute names. Material links follow core primitive assignments.
+UV sets count distinct coordinate attribute names. The material count includes each distinct material
+index referenced by core assignments or variant mappings once, including shared materials.
 The reader identifies the five core texture roles, reuses selected images and proposes components for
 embedded textures, skins and animation clips. It does not decode compressed geometry, sample animations,
 inspect every extension or verify rendering. Header recognition does not establish that a file can be
 opened safely. Use the [local preview tools](../../apps/web/src/features/asset-tools/README.md) for
 separate visual review.
+
+## Review material variants
+
+For a [KHR_materials_variants](https://github.com/KhronosGroup/glTF/blob/main/extensions/2.0/Khronos/KHR_materials_variants/README.md)
+file, inspect the model version and one named choice together. The model version owns the files and
+default assignments. Each choice is a CreativeAsset linked to that exact version by
+`rezics:variantOf`. Its `schema:position` starts at 1 in the root variant list. The private source
+pointer uses the original zero-based index. Duplicate names can identify different choices.
+
+Read `rezics:usesMaterial` on the model version and the choice. Each `rezics:meshPrimitive`
+qualifier names a complete zero-based mesh and primitive pair. For example, `2/0` identifies
+the first primitive of the third mesh. A choice overrides just the listed pairs, even if a mapping
+repeats a default. For any other pair keep the model assignment or the implicit glTF default
+when there is no assigned material. Check the original file if the visible statements are incomplete.
+Follow the target material version’s `rezics:usesTexture` links for its images.
+
+In the [Khronos shoe](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe),
+the default and midnight map `0/0` to material 0. Beach maps it to material 1, street to material 2.
+All three materials have the same source name. Check their distinct source indexes before merging
+any records. See [search by assignment](../../examples/assets/README.md#find-a-material-variant).
+
+The reader requires a root extension declared in `extensionsUsed`, 1–96 choices with single-line
+names of up to 64 UTF-16 code units and nonempty mappings wherever a primitive declares the
+extension. Invalid indices and repeated choices on the same primitive reject the batch.
+It visits up to 4,096 primitives and 4,096 explicit variant assignments per file, keeping only
+declared pairs. Processing and storage grow with the sum of those counts. Each material and
+texture source is inspected once, even when many choices reference it.
+
+The [native creation receipt](../../services/kernel/src/semantic/http/subjects.ts) is limited to
+64 KiB. Even 512 assignments to one material can exceed it. Intake groups up to 16 locations per
+material statement. For each model with variants or individual choice it reserves 8 KiB for
+metadata and fixed facts, then budgets 352 bytes per material, file, rig or clip link and 112 per
+location. This fits the [projected statement](../../services/kernel/src/semantic/core/item-projection.ts)
+and keeps each target below the [selection limit](../definitions/src/portable.ts).
+An oversized draft fails before review. No assignments are dropped.
 
 ## Reuse the reader
 

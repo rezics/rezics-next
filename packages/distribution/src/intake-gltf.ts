@@ -3,7 +3,9 @@ import { requireHeader as check, type TechnicalFacts } from './intake-media.ts';
 type Row = Record<string, unknown>;
 type Image = { index: number; path?: string; format?: string; channels: Set<string> };
 type Material = { index: number; facts: TechnicalFacts; images: Set<Image> };
+type Assignments = Map<number, string[]>;
 type Sidecar = { size: number; format?: string };
+const variantKey = 'KHR_materials_variants';
 export type IntakeIssue = {
   path: string;
   pointer: string;
@@ -26,6 +28,16 @@ function integer(value: unknown, min = 0, max = 0xffffffff) {
 }
 function at<T>(rows: T[], index: unknown) {
   return rows[integer(index, 0, rows.length - 1)]!;
+}
+function materialVariants(source: Row) {
+  if (source.extensions === undefined) return;
+  const extension = row(source.extensions)[variantKey];
+  if (extension !== undefined) return row(extension);
+}
+function assign(target: Assignments, material: number, primitive: string) {
+  const locations = target.get(material);
+  if (locations) locations.push(primitive);
+  else target.set(material, [primitive]);
 }
 function document(bytes: Uint8Array, binary: boolean) {
   let json = bytes,
@@ -83,18 +95,35 @@ export function inspectGltf(path: string, bytes: Uint8Array, sidecars: ReadonlyM
   const { doc, bin } = document(bytes, binary);
   const issues: IntakeIssue[] = [];
   const issue = (pointer: string, reason: IntakeIssue['reason']) => issues.push({ path, pointer, reason });
-  // Preserve review warnings even for familiar extensions. Only core fields are interpreted.
+  const variantRoot = materialVariants(doc);
   for (const key of ['extensionsUsed', 'extensionsRequired']) {
-    const names = doc[key];
-    if (names === undefined) continue;
+    const names = doc[key] === undefined ? [] : doc[key];
     check(Array.isArray(names) && names.length <= 128);
+    let declared = false;
     names.forEach((name, index) => {
+      if (name === variantKey) {
+        check(variantRoot && !declared);
+        declared = true;
+        return;
+      }
       const pointer = '/' + key + '/' + index;
       if (typeof name === 'string' && /^[A-Za-z0-9_]{1,96}$/.test(name))
         issues.push({ path, pointer, reason: 'extension', extension: name });
       else issue(pointer, 'extension');
     });
+    if (key === 'extensionsUsed' && variantRoot) check(declared);
   }
+  const variants = list(variantRoot?.variants, 96).map(({ name }, index) => {
+    check(
+      typeof name === 'string' && name.length > 0 && name.length <= 64 && name.trim() === name && name.isWellFormed(),
+    );
+    return {
+      name,
+      pointer: '/extensions/' + variantKey + '/variants/' + index,
+      materials: new Map<number, string[]>(),
+    };
+  });
+  if (variantRoot) check(variants.length);
   function local(uri: string, pointer: string) {
     const name = relative(path, uri);
     if (!name || name === path) issue(pointer, 'outside');
@@ -198,13 +227,15 @@ export function inspectGltf(path: string, bytes: Uint8Array, sidecars: ReadonlyM
   const meshes = list(doc.meshes, 4096);
   const positions = new Set<number>(),
     uvs = new Set<string>();
+  const defaults: Assignments = new Map();
   let triangleCount = 0,
     vertexCount = 0,
+    assignments = 0,
     primitives = 0;
-  for (const mesh of meshes) {
+  for (const [meshIndex, mesh] of meshes.entries()) {
     const parts = list(mesh.primitives, 4096);
     check(parts.length > 0 && (primitives += parts.length) <= 4096);
-    for (const primitive of parts) {
+    for (const [primitiveIndex, primitive] of parts.entries()) {
       const attributes = row(primitive.attributes);
       const position = integer(attributes.POSITION);
       const vertices = count(position, 'VEC3');
@@ -224,7 +255,32 @@ export function inspectGltf(path: string, bytes: Uint8Array, sidecars: ReadonlyM
         check(elements >= 3);
         triangleCount += elements - 2;
       }
-      if (primitive.material !== undefined) includeMaterial(integer(primitive.material));
+      const address = meshIndex + '/' + primitiveIndex;
+      if (primitive.material !== undefined) {
+        const material = integer(primitive.material);
+        includeMaterial(material);
+        if (variantRoot) assign(defaults, material, address);
+      }
+      const extension = materialVariants(primitive);
+      if (!extension) continue;
+      const mappings = list(extension.mappings, variants.length);
+      check(mappings.length);
+      // Keep sparse overrides. A variant can choose at most one material on this primitive.
+      const seen = new Set<number>();
+      for (const mapping of mappings) {
+        const material = integer(mapping.material);
+        const indices = mapping.variants;
+        check(mapping.name === undefined || typeof mapping.name === 'string');
+        check(Array.isArray(indices) && indices.length && indices.length <= variants.length);
+        check((assignments += indices.length) <= 4096);
+        includeMaterial(material);
+        for (const index of indices) {
+          const variant = at(variants, index);
+          check(!seen.has(index));
+          seen.add(index);
+          assign(variant.materials, material, address);
+        }
+      }
     }
   }
   const nodes = list(doc.nodes, 8192),
@@ -267,6 +323,8 @@ export function inspectGltf(path: string, bytes: Uint8Array, sidecars: ReadonlyM
     },
     images,
     materials,
+    defaults,
+    variants,
     rigs,
     animations: animations.length,
     buffers,

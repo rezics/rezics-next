@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.43"
+    "version": "1.0.44"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -9124,6 +9124,29 @@
       ],
       "minimum": 0
     },
+    "rezics:meshPrimitive": {
+      "iri": "https://rezics.com/vocab/meshPrimitive",
+      "labels": {
+        "de": "Mesh-Primitiv",
+        "en": "Mesh primitive",
+        "es": "Primitiva de malla",
+        "fr": "Primitive du maillage",
+        "ja": "メッシュのプリミティブ",
+        "ko": "메시 프리미티브",
+        "zh-Hans": "网格图元",
+        "zh-Hant": "網格圖元"
+      },
+      "mappings": [],
+      "datatype": "string",
+      "multivalued": true,
+      "qualifiers": [],
+      "value": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1500,
+        "pattern": "^(0|[1-9][0-9]{0,9})/(0|[1-9][0-9]{0,9})$"
+      }
+    },
     "rezics:morphTargetCount": {
       "iri": "https://rezics.com/vocab/morphTargetCount",
       "labels": {
@@ -10406,7 +10429,9 @@
       "mappings": [],
       "datatype": "wikibase-item",
       "multivalued": true,
-      "qualifiers": [],
+      "qualifiers": [
+        "rezics:meshPrimitive"
+      ],
       "value": {
         "type": "string",
         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
@@ -10614,7 +10639,9 @@
       "mappings": [],
       "datatype": "wikibase-item",
       "multivalued": true,
-      "qualifiers": [],
+      "qualifiers": [
+        "schema:position"
+      ],
       "value": {
         "type": "string",
         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
