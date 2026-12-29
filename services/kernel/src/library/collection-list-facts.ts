@@ -5,9 +5,8 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { routeOf } from '../route/route.ts';
-import type { Fact } from '../search/hits.ts';
 import { readIdentityMappings } from '../semantic/identity-adapters/read.ts';
-import { readListPresentationFacts } from '../semantic/index.ts';
+import { readListPresentationFacts, type CopyWorkListFact } from '../semantic/index.ts';
 import { readSubjectSummaries, type SubjectSummary } from '../semantic/summaries.ts';
 
 export type CollectionListFactsDependencies = {
@@ -29,7 +28,7 @@ export async function attachCollectionListFacts<T extends { subjectId: string }>
   deps: CollectionListFactsDependencies,
   members: readonly T[],
   options: { languages?: readonly string[]; revalidate: () => Promise<void> },
-): Promise<(T & { subject: SubjectSummary; facts: Record<string, Fact[]> })[]> {
+): Promise<(T & { subject: SubjectSummary; facts: Record<string, CopyWorkListFact[]> })[]> {
   if (members.length > 100) throw new RangeError('Collection list facts accept at most 100 raw members');
   const originals = members.map((member) => member.subjectId);
   return withRequestDeadline(deps.deadline, () =>
