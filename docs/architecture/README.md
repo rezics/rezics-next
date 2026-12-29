@@ -64,10 +64,12 @@ caller, target or import occurrence disappears, or an exact entry becomes availa
 The notice never edits the baseline. Confirm the retired entries with the full
 [`--update-baseline` scan](#commands-and-exit-codes) and review the deletions.
 
-Closeout inspects up to 1,024 changed JS/TS sources in batches of 128 with an 8 MiB limit per Git
-request. It prints the first eight issues and a command to inspect the full list. An unavailable
-lookup leaves publication intact. Use the comparison with a [captured base](#commands-and-exit-codes)
-to investigate wider changes such as cycles, changed package exports or rules affecting unchanged callers.
+Closeout inspects up to 1,024 changed JS/TS sources in groups of at most 128. When a group exceeds
+8 MiB, it uses Git object sizes to retry smaller groups, keeping both revisions of a file together.
+A single pair over 8 MiB still needs manual review. Closeout prints the first eight issues and a
+command to inspect the full list. An unavailable lookup leaves publication intact. Use the comparison
+with a [captured base](#commands-and-exit-codes) for wider changes such as cycles, changed package
+exports or rules affecting unchanged callers.
 
 For example, the Benchmark worker needs network execution. A page showing provider choices
 needs only an approved projection of the registry. Its report reader needs neither. See the
