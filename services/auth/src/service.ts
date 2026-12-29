@@ -399,7 +399,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
   const { database, withIssuance, withConsent, afterIssuance, materialize } = authority;
   const bindingCookies = browserBinding(database, options.issuer);
   const inventory = securityInventory(database, options.secret, options.issuer, trustedNowSeconds, scopeLimit);
-  issuerOrigin(options.issuer);
+  const authIssuer = issuerOrigin(options.issuer);
   const audience = new URL(options.audience);
   if (audience.protocol !== 'https:') throw new Error('The API audience must be an HTTPS URL');
   if (!options.secret || options.secret.length < 32)
@@ -827,7 +827,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         website.plugin,
         // Authorization validates against the registered client's scopes on every
         // request, so the provider list holds protocol scopes only.
-        websiteProvider(['openid', 'offline_access'], website.claims),
+        websiteProvider(authIssuer, ['openid', 'offline_access'], website.claims),
         {
           id: 'trusted-establishment',
           async onRequest() {
