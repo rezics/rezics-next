@@ -3,6 +3,7 @@ import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act, Suspense, type ComponentType } from 'react';
 import { planReads, platformRegistry } from '@rezics/composition';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
+import { createIsomorphicFn } from '../.storybook/react-start';
 import type { SubjectPageData } from '../src/features/pages/page-model';
 import { literaryGrainExample, literaryIds } from '../src/stories/support/literary-reader-examples';
 import type { SearchPageData } from '../src/search/search';
@@ -187,6 +188,9 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
 const { createBrowserHistory, createRootRouteWithContext, createRoute, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
+// Bun skips Start's client transform. The server session is unknown and cannot own a Search return.
+const start = await import('@tanstack/react-start');
+mock.module('@tanstack/react-start', () => ({ ...start, createIsomorphicFn }));
 const { discoverySearchHref, searchLoaderDeps } = await import('../src/search/search-params');
 const presenters = await import('../src/search/search');
 const { SearchPage } = presenters;
@@ -463,6 +467,7 @@ test('the checked Book search page links the exact hit and pages before Definiti
 afterAll(() => {
   window.happyDOM.abort();
   restoreDomGlobals();
+  mock.restore();
 });
 
 test('persisting a ready Search window keeps the browser entry without notifying the router', async () => {
