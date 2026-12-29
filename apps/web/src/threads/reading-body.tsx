@@ -157,7 +157,7 @@ function ReadingVisit({
   const body = useMemo(() => {
     const bodyProps = {
       ...props,
-      linkedVideos: visible && (props.linkedVideos ?? true),
+      linkedVideos: visible && (props.linkedVideos ?? false),
       locale,
       headingAttributes: attributes,
       linkAttributes,

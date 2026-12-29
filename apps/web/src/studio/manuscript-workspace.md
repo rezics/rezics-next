@@ -248,6 +248,11 @@ The chapter title wraps as you type. When it scrolls out of view, choose its nam
 to the same editor. Outline placement controls stay in Write mode. The preview uses images available for the exact saved source. New local images
 remain in the editor until saved. An upload or an incomplete snapshot blocks preview.
 
+In a Blocks opening or chapter, choose **Video** or type `/video` to [cite a work or an exact cut](../../../../docs/products/knowledge/cite.md#cite-a-video-passage).
+The draft stores your caption, time and work ID. Opening the draft
+does not look up video titles. Searching the catalogue and choosing a cut are explicit actions.
+An online reader can open an admitted video after publication. Offline reading keeps the caption and time.
+
 **Choice wording** lists each option in manuscript order, including those hidden on some paths.
 To follow a decision, return to **Write** and [play the draft](#play-an-unpublished-chapter).
 

@@ -54,6 +54,7 @@ import { threadPageViewerMatches } from './thread-page-advice';
 import { replyToThread } from './actions';
 import { csrfHeaders } from '../session/browser-state';
 import { draftFetch } from './composer';
+import { videoArrivalTarget } from './video-arrival';
 import { boardArrivalTarget } from './subject-boards/board-arrival';
 import { ComparisonScope } from './subject-boards/compare';
 import { PreviewScope } from './subject-boards/preview-scope';
@@ -108,6 +109,7 @@ export function focusThreadPostLocation(
   isPageCallbackCurrent?: () => boolean,
   arrival?: ReturnType<typeof beginPostArrival>,
   board?: string,
+  video?: string,
 ) {
   if (!pageCurrent || isPageCallbackCurrent?.() === false) return arrival?.release();
   const fragment = hash.replace(/^#/, '');
@@ -127,14 +129,15 @@ export function focusThreadPostLocation(
   const HTMLElementConstructor = list.ownerDocument.defaultView?.HTMLElement;
   const target = conversationPostElement(list, fragment);
   if (!HTMLElementConstructor || !(target instanceof HTMLElementConstructor)) return arrival?.release();
+  const destination = (board ? boardArrivalTarget(target) : videoArrivalTarget(target,post,video)) ?? target;
   if (arrival)
     return arrival.place(
       target,
       () => list.contains(target) && isPageCallbackCurrent?.() !== false,
-      board ? boardArrivalTarget(target) : undefined,
+      destination,
     );
-  target.scrollIntoView({ block: 'start' });
-  target.focus({ preventScroll: true });
+  destination.scrollIntoView({ block: 'start' });
+  destination.focus({ preventScroll: true });
 }
 
 /** Remove obsolete page disclosure while keeping each keyed post component mounted for local drafts. */
@@ -308,6 +311,7 @@ export function ThreadReading({
     sort,
     post: linkedPost,
     board,
+    video,
     placeReturn,
     pollReturn,
     subjectReturn,
@@ -383,7 +387,7 @@ export function ThreadReading({
     if (focusedLocation.current === visit || !current.pageCurrent || !current.isPageCallbackCurrent()) return;
     // The public document can be replaced when the personal read admits the chosen board action.
     // Keep the same cancellable arrival until that read settles, including a refusal.
-    if (board && exactPost && (session === 'unknown' || replyReadPending)) return;
+    if ((board || video) && exactPost && (session === 'unknown' || replyReadPending)) return;
     focusedLocation.current = visit;
     if (location.hash.replace(/^#/, '') === threadPostsHeadingId) {
       postsRegion.current?.focus({ preventScroll: true });
@@ -409,6 +413,7 @@ export function ThreadReading({
         postList.current === list,
       arrival.current,
       exactPost ? board : undefined,
+      exactPost ? video : undefined,
     );
   }, [
     location,
@@ -417,6 +422,7 @@ export function ThreadReading({
     exactPost,
     page.linkedPostUnavailable,
     board,
+    video,
     session,
     replyReadPending,
   ]);

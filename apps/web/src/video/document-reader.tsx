@@ -1,3 +1,4 @@
+import type { VideoPostOccurrence } from '@rezics/definitions/video';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { videoInterval, type VideoReference } from '@rezics/document/snapshot';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -24,8 +25,10 @@ export function citeVideoHref(locale: string, reference: VideoReference) {
   return `/${locale}/cite?${query}`;
 }
 
+type CitationProps = { reference: VideoReference; post?: VideoPostOccurrence | undefined };
+
 /** Open one independently disclosed work. A hidden, stale or redirected identity cannot supply this citation. */
-function VideoVisit({ reference, locale }: { reference: VideoReference; locale: string }) {
+function VideoVisit({ reference, locale, post }: CitationProps & { locale: string }) {
   const o = { locale: locale as never };
   const { subjectId } = reference;
   const [attempt, retry] = useState(0);
@@ -82,6 +85,7 @@ function VideoVisit({ reference, locale }: { reference: VideoReference; locale: 
       <Suspense fallback={loading}>
         <Player
           reference={reference}
+          {...(post && { post })}
           title={read.title}
           locale={locale}
           context={PAGE_GLOBAL_CONTEXT}
@@ -94,7 +98,7 @@ function VideoVisit({ reference, locale }: { reference: VideoReference; locale: 
 }
 
 /** No source, preview, or provider request is made until the reader selects this occurrence. */
-export function VideoCitation({ reference, locale = getLocale() }: { reference: VideoReference; locale?: string }) {
+export function VideoCitation({ reference, locale = getLocale(), post }: CitationProps & { locale?: string }) {
   const o = { locale: locale as never };
   const trigger = useRef<HTMLButtonElement>(null);
   const [visit, setVisit] = useState<number | 'closing'>();
@@ -114,6 +118,9 @@ export function VideoCitation({ reference, locale = getLocale() }: { reference: 
         variant="outline"
         ref={trigger}
         aria-haspopup="dialog"
+        data-video-post-id={post?.postId}
+        data-video-node-id={post?.nodeId}
+        data-video-revision={post?.revisionId}
         className="ui-control w-fit max-w-full flex-wrap tabular-nums"
         onClick={() => setVisit(owner.revision)}
       >
@@ -136,7 +143,7 @@ export function VideoCitation({ reference, locale = getLocale() }: { reference: 
           finalFocus={() => trigger.current ?? false}
           className="sm:max-w-3xl"
         >
-          {open && <VideoVisit reference={reference} locale={locale} />}
+          {open && <VideoVisit reference={reference} locale={locale} post={post} />}
         </ResponsiveDialog>
       )}
     </>

@@ -47,6 +47,7 @@ export const Route = createFileRoute('/threads/$id')({
         deps.subjectReturn,
         deps.sort,
         deps.board,
+        deps.video,
       );
       caller.assertReadCurrent();
       caller.retireFromRouteChange();
@@ -58,8 +59,10 @@ export const Route = createFileRoute('/threads/$id')({
     }),
   errorComponent: function TitleError(props) {
     const { id } = Route.useParams();
-    const { post, sort, board } = Route.useSearch();
-    return <ClosedErrorPage {...props} genericRecovery={threadSignInRecovery(props.error, id, post, sort, board)} />;
+    const { post, sort, board, video } = Route.useSearch();
+    return (
+      <ClosedErrorPage {...props} genericRecovery={threadSignInRecovery(props.error, id, post, sort, board, video)} />
+    );
   },
   notFoundComponent: CommunityRouteNotFound,
   component: () => null,

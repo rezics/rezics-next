@@ -3,7 +3,7 @@ import { isVariant, variantDefinition, variantLimits } from '@rezics/narrata';
 import { createDraftSource, type DraftSource } from './narrata-draft';
 import { TranslateChapter } from './narrata-translation-view';
 import { VariantInChapter, VariantInsert } from './narrata-variant';
-import { atlasEditor } from './atlas-editor';
+import { studioBlocksEditor } from './blocks-editor';
 import { chapterDestinations, editorChoice, type ChoiceOutline } from './narrata-choice';
 import { ChoiceInChapter, ChoiceInsert, type ChoiceHost } from './narrata-choice-view';
 
@@ -15,7 +15,7 @@ export function chapterEditor({
 }: Omit<ChoiceHost, 'source' | 'draft'> & {
   outline: ChoiceOutline;
   destinations?: ReturnType<typeof chapterDestinations> | undefined;
-}): Pick<RichTextEditorProps, 'extensionShortcuts' | 'renderExtensionTools' | 'renderExtension'> {
+}): Pick<RichTextEditorProps, 'extensionShortcuts' | 'renderExtensionTools' | 'renderExtension' | 'renderVideo'> {
   const source = destinations ?? chapterDestinations(outline);
   const { viewer, locale, current } = visit;
   let lookup: { revision: string; source: DraftSource } | undefined;
@@ -39,10 +39,11 @@ export function chapterEditor({
       : {}),
   };
   return {
-    extensionShortcuts: [...atlasEditor.extensionShortcuts, '/choice', '/variant'],
+    renderVideo: studioBlocksEditor.renderVideo,
+    extensionShortcuts: [...studioBlocksEditor.extensionShortcuts, '/choice', '/variant'],
     renderExtensionTools: (tools) => (
       <>
-        {atlasEditor.renderExtensionTools(tools)}
+        {studioBlocksEditor.renderExtensionTools(tools)}
         <ChoiceInsert key={outline.revision} host={host} tools={tools} />
         <VariantInsert key={'variant' + outline.revision} host={host} tools={tools} />
         <TranslateChapter key={'translate' + outline.revision} host={host} tools={tools} />
@@ -79,7 +80,7 @@ export function chapterEditor({
           controls={controls}
         />
       ) : (
-        atlasEditor.renderExtension(occurrence, controls)
+        studioBlocksEditor.renderExtension(occurrence, controls)
       );
     },
   };

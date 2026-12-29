@@ -78,6 +78,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
           deps.subjectReturn,
           deps.sort,
           deps.board,
+          deps.video,
         );
         caller.assertReadCurrent();
         caller.retireFromRouteChange();
@@ -106,6 +107,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
           deps.subjectReturn,
           deps.sort,
           deps.board,
+          deps.video,
         );
         caller.assertReadCurrent();
         caller.retireFromRouteChange();

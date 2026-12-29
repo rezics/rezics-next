@@ -6,7 +6,11 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { renderToStaticMarkup } from 'react-dom/server';
 import { loadThreadPage, type LoadedThreadPage } from '../src/threads/thread-page';
 import { m } from '../src/paraglide/messages.js';
-import { threadLocation, threadSearch } from '../src/threads/thread-href';
+import { threadLocation, threadSearch, videoPostHref, videoPostIntent } from '../src/threads/thread-href';
+import { websiteSignInHref } from '../src/session/return-target';
+import { parseSearch } from '../src/router-search';
+import { DocumentBody } from '../src/document-body';
+import { videoArrivalTarget } from '../src/threads/video-arrival';
 import { beginPostArrival } from '../src/threads/post-arrival';
 import { conversationDiscussion as thread, conversationDiscussionReplies } from '../src/kernel/fake/board-conversation';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
@@ -168,6 +172,64 @@ test('canonical redirects retain a linked post and fragment before any downstrea
     expect(url.searchParams.get('post')).toBe(target.id);
     expect(url.searchParams.get('cursor')).toBe(cursor);
     expect(url.hash).toBe(`#post-${target.id}`);
+  }
+});
+
+test('a video link survives sign-in and a title redirect and selects only its disclosed occurrence', async () => {
+  const { Window } = await import('happy-dom');
+  const window = new Window();
+  try {
+    const revisionId = '0193c100-0000-7000-8000-000000000102';
+    const host = { threadId: thread.id, postId: target.id, revisionId };
+    const nodeId = 'frame.2 & 3 #4 + 終';
+    const destination = videoPostHref('fr', { ...host, nodeId })!;
+    const login = new URL(websiteSignInHref(destination), request.url);
+    const resumed = new URL(login.searchParams.get('return_to')!, request.url);
+    const params = threadSearch(parseSearch(resumed.search));
+    const current = new URL(
+      threadLocation(
+        'fr',
+        { id: thread.id, title: 'New title' },
+        undefined,
+        params.post,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        params.board,
+        params.video,
+      ),
+      request.url,
+    );
+    const { video, post } = threadSearch(parseSearch(current.search));
+    expect(current.hash).toBe('#post-' + target.id);
+    expect(videoPostIntent(post, video)).toEqual({ revisionId, nodeId });
+    expect(videoPostHref('fr', { ...host, nodeId: '🌊'.repeat(256) })!.length).toBeLessThan(2048);
+    expect(threadSearch({ post, video: [video, video] }).video).toBeUndefined();
+    const block = (id: string, conceal = false) => ({
+      type: 'video',
+      attrs: { id, conceal, reference: { subjectId: '0193c100-0000-7000-8000-000000000103' } },
+    });
+    const document = {
+      ...fromPlainText('', 'blocks'),
+      doc: { type: 'doc', content: [block('first'), block(nodeId), block('hidden', true)] },
+    };
+    const container = window.document.createElement('div') as unknown as HTMLElement;
+    container.innerHTML = renderToStaticMarkup(<DocumentBody linkedVideos={host} document={document} locale="fr" />);
+    const buttons = container.querySelectorAll('button[data-video-node-id]');
+    expect(buttons.length).toBe(2);
+    const source = { id: target.id, revisionId };
+    expect(videoArrivalTarget(container, source, video)).toBe(buttons[1] as HTMLElement);
+    expect(videoArrivalTarget(container, { ...source, revisionId: thread.id }, video)).toBeUndefined();
+    const hidden = new URL(videoPostHref('fr', { ...host, nodeId: 'hidden' })!, request.url);
+    expect(videoArrivalTarget(container, source, hidden.searchParams.get('video')!)).toBeUndefined();
+    container.innerHTML = renderToStaticMarkup(<DocumentBody linkedVideos document={document} locale="fr" />);
+    expect(videoArrivalTarget(container, source, video)).toBeUndefined();
+    const draft = renderToStaticMarkup(<DocumentBody document={document} locale="fr" />);
+    expect(draft).not.toContain('aria-haspopup="dialog"');
+  } finally {
+    await window.happyDOM.abort();
   }
 });
 
