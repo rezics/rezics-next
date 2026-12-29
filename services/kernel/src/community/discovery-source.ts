@@ -68,7 +68,6 @@ import {
 } from '../command/command.ts';
 import type { DiscoveryOperationReference } from '../content/discovery-mutation.ts';
 import type { DiscoverySourceFact } from '../content/discovery.ts';
-import type { DiscoveryDelta } from '../content/discovery-events.ts';
 import epoch from './discovery-source-epoch.sql';
 import gate from './discovery-source-gate.sql';
 import fence from './discovery-source-fence.sql';
@@ -309,7 +308,11 @@ export async function projectDiscoveryOutcome(
  * stale positive state or clear an operation fence. Later aggregate maintenance
  * consumes these native facts and advances its own generation after bucket work.
  */
-export async function projectDiscoveryStart(pool: Pool, delta: DiscoveryDelta, deadline: number): Promise<void> {
+export async function projectDiscoveryStart(
+  pool: Pool,
+  delta: Parameters<typeof prepareDiscoverySourceApply>[0],
+  deadline: number,
+): Promise<void> {
   const prepared = prepareDiscoverySourceApply(delta, await readDiscoverySource(pool, delta.threadId), null);
   if (!prepared) throw new Error('Discovery source delta unavailable');
   const source = prepared.source;
