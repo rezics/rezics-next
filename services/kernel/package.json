@@ -40,6 +40,7 @@
     "@rezics/geo": "workspace:*",
     "@rezics/geo-contract": "workspace:*",
     "@rezics/launcher-contract": "workspace:*",
+    "@rezics/library-contract": "workspace:*",
     "@rezics/filter": "workspace:*",
     "@rezics/openings": "workspace:*",
     "@rezics/operations": "workspace:*",

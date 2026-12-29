@@ -158,7 +158,7 @@ Historical records enter closed projections; no raw passkey row is serialized. I
 nonempty and at most 1,024 units; invalid authoritative fields refuse the read or retain the
 section's unavailable state. Dates project to ISO timestamps (at most 27 units).
 Security retains windows 64/32 plus sentinels, independent unavailable sections and current-session
-recognition. Only named Launcher session rows include `device: { name, scopes }`. The fixed allowance includes
+recognition. Only named Library session rows include `device: { name, scopes }`. The fixed allowance includes
 the maximum label length and the complete bounded Launcher ceiling for each session. `/passkeys` projects at most 32 entries. Selected clients/consents retain page 20
 (default; native limit 1–100), exact cursors (at most 8,260 units), existing bindings and retry rules.
 Invalid owned scope arrays refuse the page; invalid consent authority remains unavailable.

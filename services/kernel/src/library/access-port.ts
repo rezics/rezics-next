@@ -6,13 +6,18 @@ import type {
   lockAccountAuthority as NativeLockAccountAuthority,
   readAccountCommandState as NativeReadAccountCommandState,
   readAccountHomeAuthority as NativeReadAccountHomeAuthority,
+  readOrganizationMembership as NativeReadOrganizationMembership,
+  lockOrganizationOwner as NativeLockOrganizationOwner,
 } from '../access/account-data.ts';
 import type {
   actingCommandAccount as NativeActingCommandAccount,
   commandAccessContext as NativeCommandAccessContext,
   requireCommandAdmission as NativeRequireCommandAdmission,
 } from '../access/command-admission.ts';
-import type { admitGroup as NativeAdmitGroup } from '../access/gates/admission.ts';
+import type {
+  admitGroup as NativeAdmitGroup,
+  exposureClientScope as NativeExposureClientScope,
+} from '../access/gates/admission.ts';
 import type {
   captureDurableInitiator as NativeCaptureDurableInitiator,
   durableInitiatorCommitment as NativeDurableInitiatorCommitment,
@@ -89,6 +94,9 @@ export type LibraryAccessPorts = Readonly<{
   lockAccountAuthority: typeof NativeLockAccountAuthority;
   readAccountCommandState: typeof NativeReadAccountCommandState;
   readAccountHomeAuthority: typeof NativeReadAccountHomeAuthority;
+  readOrganizationMembership: typeof NativeReadOrganizationMembership;
+  lockOrganizationOwner: typeof NativeLockOrganizationOwner;
+  exposureClientScope: typeof NativeExposureClientScope;
   actingCommandAccount: typeof NativeActingCommandAccount;
   commandAccessContext: typeof NativeCommandAccessContext;
   requireCommandAdmission: typeof NativeRequireCommandAdmission;
@@ -152,6 +160,15 @@ export const readAccountCommandState: LibraryAccessPorts['readAccountCommandStat
 
 export const readAccountHomeAuthority: LibraryAccessPorts['readAccountHomeAuthority'] = (...args) =>
   requireLibraryAccess().readAccountHomeAuthority(...args);
+
+export const readOrganizationMembership: LibraryAccessPorts['readOrganizationMembership'] = (...args) =>
+  requireLibraryAccess().readOrganizationMembership(...args);
+
+export const lockOrganizationOwner: LibraryAccessPorts['lockOrganizationOwner'] = (...args) =>
+  requireLibraryAccess().lockOrganizationOwner(...args);
+
+export const exposureClientScope: LibraryAccessPorts['exposureClientScope'] = (...args) =>
+  requireLibraryAccess().exposureClientScope(...args);
 
 export const actingCommandAccount: LibraryAccessPorts['actingCommandAccount'] = (...args) =>
   requireLibraryAccess().actingCommandAccount(...args);

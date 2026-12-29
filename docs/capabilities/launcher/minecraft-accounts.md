@@ -84,7 +84,7 @@ launching. A Microsoft sign-in completed during this error does not become the d
 
 ## Host commands
 
-Use a [running desktop or terminal host](../../../apps/launcher/host.md) with
+Use a [running desktop or terminal host](../../../apps/library/host.md) with
 the same data folder. Read `minecraft-accounts` for player IDs, account kinds, the default, the current
 session and authorization status. The following commands use JSON files or a single JSON value on stdin.
 
@@ -111,5 +111,5 @@ removal, restart, session changes, generated XMCL arguments, desktop and command
 mounted controls. They provide no evidence of live Microsoft authorization or gameplay.
 
 ```sh
-bun test ./packages/launcher-core/test/minecraft-auth.test.ts ./packages/launcher-core/test/minecraft-accounts.test.ts ./apps/launcher/src/main/minecraft-secret-storage.test.ts ./apps/launcher/src/main/plugins/minecraft-accounts.test.ts ./apps/launcher/src/plugins/minecraft/account.test.tsx
+bun test ./packages/launcher-core/test/minecraft-auth.test.ts ./packages/launcher-core/test/minecraft-accounts.test.ts ./apps/library/src/main/minecraft-secret-storage.test.ts ./apps/library/src/main/plugins/minecraft-accounts.test.ts ./apps/library/src/plugins/minecraft/account.test.tsx
 ```

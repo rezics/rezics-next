@@ -6,9 +6,11 @@ import {
   readAccount,
   readAccountCommandState,
   readAccountHomeAuthority,
+  readOrganizationMembership,
+  lockOrganizationOwner,
 } from '../account-data.ts';
 import { actingCommandAccount, commandAccessContext, requireCommandAdmission } from '../command-admission.ts';
-import { admitGroup } from '../gates/admission.ts';
+import { admitGroup, exposureClientScope } from '../gates/admission.ts';
 import { captureDurableInitiator, durableInitiatorCommitment } from '../durable-initiator-capture.ts';
 import { resourceAuthorization, resourceAuthorizationPage } from '../resource-authorization.ts';
 import { createResourcePublicEligibility } from '../public-eligibility.ts';
@@ -58,6 +60,9 @@ export function createLibraryAccessPorts(): LibraryAccessPorts {
     readAccountCommandState,
     lockAccountAuthority,
     readAccountHomeAuthority,
+    readOrganizationMembership,
+    lockOrganizationOwner,
+    exposureClientScope,
     actingCommandAccount,
     commandAccessContext,
     requireCommandAdmission,

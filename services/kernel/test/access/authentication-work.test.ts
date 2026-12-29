@@ -429,7 +429,7 @@ test('the original producer refuses a caller deadline that differs from its Acce
   expect(metered.reservations).toEqual([]);
 });
 
-test('Launcher authentication requires a fresh issuer verdict even with a cached JWT signature', async () => {
+test('Library device authentication requires a fresh issuer verdict even with a cached JWT signature', async () => {
   let status = 204;
   let verdict = 'active';
   let calls = 0;
@@ -456,7 +456,7 @@ test('Launcher authentication requires a fresh issuer verdict even with a cached
   const key = await createProofKey();
   const fields = {
     cnf: { jkt: await calculateJwkThumbprint(key) },
-    client_id: 'rezics-launcher',
+    client_id: 'rezics-library',
     scope: 'library_entry:list',
     sid: 'test-session',
     grant_id: 'X'.repeat(43),

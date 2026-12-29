@@ -141,7 +141,7 @@ and widgets. A command must belong to the same extension and omit `game`.
 Extensions receive no account identity, device code, token, shelf rows, browser access or network
 capability from the slot. A command runs only when requested, with the player's explicit command
 input and the extension's settings. Never ask players to enter sign-in details in command fields.
-Launcher owns sign-in, consent and the option to return offline. Leaving the page cancels a pending
+REZICS Library owns sign-in, consent and the option to return offline. Leaving the page cancels a pending
 shelf request.
 
 ## Declare package dependencies
@@ -169,7 +169,7 @@ ranges, blocker chains and the impact of changes on other extensions.
 1. Use a disposable local game instance with an executable named `Starlight.exe`. The example uses a
    fictional title. Import a trusted local fixture as **Other local game** and keep the game closed.
 2. Validate and install the [game manifest](../../../examples/launcher/extensions/starlight/manifest.json)
-   through the [host](../../../apps/launcher/host.md). Check for the game view on
+   through the [host](../../../apps/library/host.md). Check for the game view on
    that instance. Its `example.starlight/game` registration is available to other authors.
 3. Install the [loader manifest](../../../examples/launcher/extensions/starlight-loader/manifest.json).
    Add two test files named `alpha.pak` and `beta.pak` to a `Mods` directory beside the executable.
@@ -207,7 +207,7 @@ portable examples. Try them from the included examples in **Extensions** while o
 
 `evidence` and `saveDirectories` are optional lists of one to eight distinct relative paths each.
 Use up to six portable segments joined by `/` and up to 180 characters in each path. Each marker
-is a regular file outside Launcher data and the current save folder. Each save suggestion identifies
+is a regular file outside Library storage and the current save folder. Each save suggestion identifies
 a possible directory, with no grant to read or change saves. Only manually imported local games can
 offer these suggestions. Keep save locations separate from markers and loader folders.
 
@@ -257,11 +257,11 @@ and loader. Built-in Minecraft mod management and managed game releases retain t
 
 ## Work on a local extension
 
-Point the [host](../../../apps/launcher/host.md) at one trusted manifest.
+Point the [host](../../../apps/library/host.md) at one trusted manifest.
 Use a separate local profile if you want to keep a released installation intact.
 
 ```sh
-bun run --cwd apps/launcher host --data-dir /absolute/author-profile dev-extension /absolute/manifest.json
+bun run --cwd apps/library host --data-dir /absolute/author-profile dev-extension /absolute/manifest.json
 ```
 
 This command **installs the file immediately** and watches that file for changes. It can replace a local
@@ -319,7 +319,7 @@ is missing, stalls or returns a malformed response, the operation fails without 
 inside the host. A later request starts fresh. Starting a game interrupts pending loader scripts
 while the host still serializes any file publication already in progress.
 
-The Windows desktop runs the installed `rezics-launcher-host.exe` beside it in worker mode. The
+The Windows desktop runs the installed `rezics-library-host.exe` beside it in worker mode. The
 standalone author kit uses the same executable for its own workers. Worker mode opens no profile.
 Only the host validates results, manages reviews and writes files. See
 [Extension activity](extension-trust.md#extension-activity) for local diagnostics.

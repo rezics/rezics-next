@@ -13,6 +13,7 @@ export {
   type BookGiveawayCommand,
   type BookGiveawayDownload,
 } from './book-giveaways.ts';
+export { createLibraryReader, LibraryRequestError } from './library-resources.ts';
 export { libraryOffers, wishRows, wishlistPrices, priceDrops, type WishPrice } from './asset-prices.ts';
 export type {
   AssetWorkspacePage,

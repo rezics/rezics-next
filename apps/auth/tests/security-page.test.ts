@@ -242,7 +242,7 @@ test('session controls keep the selected native advice and do not dispatch an un
   expect(act).not.toHaveBeenCalled();
 });
 
-test('a named Launcher session reviews a single removal and binds it to this viewer and the displayed scopes', async () => {
+test('a named Library session reviews a single removal and binds it to this viewer and the displayed scopes', async () => {
   const page = envelope();
   if (page.sessions.kind !== 'ready') throw new Error('fixture');
   const name = 'Living room';
@@ -251,8 +251,8 @@ test('a named Launcher session reviews a single removal and binds it to this vie
     ...page.sessions.rows[0]!,
     id: 'named',
     current: false,
-    client_id: 'rezics-launcher',
-    client_display_name: 'REZICS Launcher',
+    client_id: 'rezics-library',
+    client_display_name: 'REZICS Library',
     device: { name, scopes },
   });
   expect(parseSecurityPage(page)).toEqual(page);

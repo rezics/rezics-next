@@ -1,10 +1,8 @@
-import { createProofKey, signDPoP } from '@rezics/auth-contract/dpop';
 import { afterAll, expect, test } from 'bun:test';
-import { calculateJwkThumbprint, SignJWT, generateKeyPair, exportJWK } from 'jose';
+import { firstPartyAuth as auth, firstPartyCredentials } from '../support/first-party-credentials.ts';
 import { DEVICE_AUTHORIZATION_CLIENT_ID, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
 import {
   clearApplicationData,
-  createKernelClient,
   exportApplicationData,
   listApplicationData,
   readApplicationData,
@@ -29,15 +27,6 @@ import { installIdentityGrants } from '../support/trusted-grants.ts';
 const pool = createPool(process.env.DATABASE_URL!);
 afterAll(() => pool.end());
 const receiptKeys = testReceiptKeys();
-const pair = await generateKeyPair('ES256');
-const jwk = { ...(await exportJWK(pair.publicKey)), kid: 'app-data', alg: 'ES256' };
-const auth = {
-  issuer: 'https://data.test',
-  audience: 'https://api.test',
-  jwksUrl: 'https://data.test/jwks',
-  fetch: async () => Response.json({ keys: [jwk] }),
-  deviceStatusFetch: async () => new Response(null, { status: 204, headers: { 'x-rezics-device-status': 'active' } }),
-};
 const kernel = createKernel({
   pool,
   routeKey: new Uint8Array(32).fill(63),
@@ -67,42 +56,7 @@ async function person(admitted = true) {
   return id;
 }
 
-async function credential(accountId: string, scope: string, clientId: string, requestedBy?: string) {
-  const key = clientId === DEVICE_AUTHORIZATION_CLIENT_ID ? await createProofKey() : null;
-  const bearer = await new SignJWT({
-    client_id: clientId,
-    scope,
-    authn_epoch: 1,
-    auth_time: Math.floor(Date.now() / 1000),
-    amr: ['pwd'],
-    ...(key && {
-      cnf: { jkt: await calculateJwkThumbprint(key) },
-      grant_id: 'd'.repeat(43),
-      device_check: 'p'.repeat(43),
-    }),
-    ...(requestedBy && { requested_by: requestedBy }),
-    sid: uuid(),
-  })
-    .setProtectedHeader({ alg: 'ES256', kid: jwk.kid, typ: 'at+jwt' })
-    .setIssuer(auth.issuer)
-    .setAudience(auth.audience)
-    .setSubject(accountId)
-    .setIssuedAt()
-    .setExpirationTime('5m')
-    .sign(pair.privateKey);
-  return createKernelClient(auth.audience, {
-    headers: { authorization: (key ? 'DPoP ' : 'Bearer ') + bearer },
-    fetch: (async (input, init) => {
-      const request = new Request(input, init);
-      if (key) request.headers.set('DPoP', await signDPoP(key, request.method, new URL(request.url), bearer));
-      const response = await kernel.handle(request);
-      const exposure = new URL(request.url).pathname === '/v1/platform/exposure';
-      expect(response.headers.get('cache-control')).toBe(exposure ? 'no-store' : 'private, no-store');
-      return response;
-    }) as typeof fetch,
-  });
-}
-
+const credential = firstPartyCredentials(kernel);
 const device = (id: string, scope = 'app_data:read app_data:write') =>
   credential(id, scope, DEVICE_AUTHORIZATION_CLIENT_ID);
 const gameScopes = 'game_save:read game_save:write';

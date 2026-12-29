@@ -6,7 +6,7 @@ or game vendor accepted a real account.
 
 ## Desktop jobs
 
-Run `bun run --cwd apps/launcher <selector>` from the root after installing locked dependencies.
+Run `bun run --cwd apps/library <selector>` from the root after installing locked dependencies.
 Run [desktop checks](../capabilities/launcher/native-checks.md) sequentially. They share a build directory.
 
 | Actor and fixture | Selector | Remaining evidence |
@@ -16,9 +16,9 @@ Run [desktop checks](../capabilities/launcher/native-checks.md) sequentially. Th
 | A player adds one installation to a chosen Steam account and handles an external shortcut edit. | Library / Installed games / Steam shortcut changed and `src/main/steam-shortcuts.test.ts` | Installed Windows host, real Steam restart and launch, backup restoration. |
 | A player changes the Minecraft source, inspects a rejected file and retries after cancellation. | Minecraft Java / Instance / Download sources and `packages/launcher-core/test/minecraft-preparation.test.ts` | Real mirror and origin requests for a licensed game. |
 | An author inspects provider runtime, filters local errors and copies a diagnostic. | Packages / Local extension / Provider activity and `src/main/marketplace.test.ts` | Installed native clipboard and real failing providers. |
-| A creator finds a saved version beyond the first asset page, reviews a matching file and keeps a copy for offline use. | Library / Creative assets / Connected and [account and file boundaries](../../apps/launcher/src/main/library-cloud.test.ts) | Connected device, native picker cancellation, file replacement during copy and project return after sign-out. |
+| A creator finds a saved version beyond the first asset page, reviews a matching file and keeps a copy for offline use. | Library / Creative assets / Connected and [account and file boundaries](../../apps/library/src/main/library-cloud.test.ts) | Connected device, native picker cancellation, file replacement during copy and project return after sign-out. |
 | A creator selects one of two Blender paths, pins it beside a game, and returns to a tool-only workspace. | Creative tools / Installed applications / Mixed library and `src/renderer/workspace-model.test.ts` | Restart a packaged profile, verify OS focus after the executable picker and check tool launch alongside a live game. |
-| A player chooses offline or mock sign-in, launches twice with a reviewed load order and keeps the library after mock expiry. | `verify:desktop` and `src/renderer/launcher-mode.test.tsx` | Installed Windows game, save restore, account switch and reconnect. |
+| A player chooses offline or mock sign-in, launches twice with a reviewed load order and keeps the library after mock expiry. | `verify:desktop` and `src/renderer/library-mode.test.tsx` | Installed Windows game, save restore, account switch and reconnect. |
 | A new user starts the unpacked production executable offline twice and opens the Minecraft add menu. | `verify:package` after `package:windows` | Installer, shortcuts, protocol registration and removal. |
 | A player organizes games, detaches instances, switches layout, runs a contributed command and recovers a disabled provider. | `verify:library` | Personal library and Steam artwork cache at scale. |
 | A reader imports two novels, edits routes, catalog and launch presets, backs up and restores saves. | `verify:novels` and [`verify:renpy`](../capabilities/launcher/native-checks.md#restore-a-real-renpy-checkpoint) | Patched edition, external saves and installed Windows game. |
@@ -32,12 +32,12 @@ for packaged CLI runs and opt-in public metadata checks.
 
 | Task and observation | Test files | Remaining evidence |
 | --- | --- | --- |
-| Two authors share a game and independent loader. The player edits a real list in a second profile. Watch mode rejects unreviewed grants. | `packages/launcher-contract/src/workbench-examples.test.ts`, `apps/launcher/src/main/extension-dev.test.ts`, `apps/launcher/src/main/automation-workbench.test.ts` | Repeat on two disconnected PCs with the distributed SDK. |
-| An agent generates a package and tests fixtures through scoped MCP. Required dependencies block activation and recover after installation. | `apps/launcher/scripts/extension-author.test.ts`, `apps/launcher/scripts/mcp.test.ts`, `packages/launcher-core/test/dependency-activation.test.ts` | Independent loaders beyond local games. |
-| A player shares one VN match list, reviews a CLI or MCP plan and permits a local link, Favorites, backup and a missing Library entry. A partial retry preserves completed actions. | `apps/launcher/src/main/agent-cloud.test.ts` | Qualify with an installed host and a connected account. |
-| A player orders mods, keeps unknown fields and rejects stale changes. Safe mode restores the stock library. | `packages/launcher-core/test/workbench.test.ts`, `apps/launcher/src/renderer/workbench.test.tsx` | Physical locks, interrupted writes and third-party loaders. |
+| Two authors share a game and independent loader. The player edits a real list in a second profile. Watch mode rejects unreviewed grants. | `packages/launcher-contract/src/workbench-examples.test.ts`, `apps/library/src/main/extension-dev.test.ts`, `apps/library/src/main/automation-workbench.test.ts` | Repeat on two disconnected PCs with the distributed SDK. |
+| An agent generates a package and tests fixtures through scoped MCP. Required dependencies block activation and recover after installation. | `apps/library/scripts/extension-author.test.ts`, `apps/library/scripts/mcp.test.ts`, `packages/launcher-core/test/dependency-activation.test.ts` | Independent loaders beyond local games. |
+| A player shares one VN match list, reviews a CLI or MCP plan and permits a local link, Favorites, backup and a missing Library entry. A partial retry preserves completed actions. | `apps/library/src/main/agent-cloud.test.ts` | Qualify with an installed host and a connected account. |
+| A player orders mods, keeps unknown fields and rejects stale changes. Safe mode restores the stock library. | `packages/launcher-core/test/workbench.test.ts`, `apps/library/src/renderer/workbench.test.tsx` | Physical locks, interrupted writes and third-party loaders. |
 | A publisher uses the [workflow](../../examples/launcher/github/publish-extension.yml). Recorded metadata exercises tags, repository, digest, redirects, ambiguity and changed installs. | `packages/launcher-core/test/extension-github.test.ts` | Public .rezext release, update and offline reuse. |
-| A player previews a transfer between two profiles and handles a conflicting revision on loopback. | `apps/launcher/src/main/automation-workbench.test.ts`, `packages/client/tests/application-data.test.ts` and Application Data checks below | Database, client generation, account erasure, desktop write grant and two devices. |
+| A player previews a transfer between two profiles and handles a conflicting revision on loopback. | `apps/library/src/main/automation-workbench.test.ts`, `packages/client/tests/application-data.test.ts` and Application Data checks below | Database, client generation, account erasure, desktop write grant and two devices. |
 
 ### Application Data, Access and generated contracts
 
@@ -64,16 +64,16 @@ or replay. The [sync inventory](../capabilities/launcher/cloud-sync.md) tracks e
 
 ## Stock game qualification
 
-Use `bun run --cwd apps/launcher check`, `bun run --cwd packages/launcher-core check` and
+Use `bun run --cwd apps/library check`, `bun run --cwd packages/launcher-core check` and
 `bun run --cwd packages/launcher-contract check` for the owner suites. The desktop command does not
-replace [installed Windows checks](../../apps/launcher/README.md).
+replace [installed Windows checks](../../apps/library/README.md).
 
 - For a Minecraft player, cover Java selection, exact loader versions, import, installation, repair,
   packs, mods and worlds. Reuse `minecraft-*.test.ts`, `modrinth-*.test.ts` and `world-transfer.test.ts`
   under `packages/launcher-core/test`. Licensed sign-in, real world entry and a second launch remain open.
 - For a visual novel player, use `visual-novel.test.ts`, `visual-novel-subjects.test.ts` and
   `save-management.test.ts` in the same directory. Use the separate Linux desktop job above to verify real Ren'Py save and load.
-- For an open-source publisher and player, exercise `apps/launcher/src/main/automation-open-source-release.test.ts`
+- For an open-source publisher and player, exercise `apps/library/src/main/automation-open-source-release.test.ts`
   and `release-activation.test.ts`. Real reviewed publication, Web handoff and installed repair require
   a released artifact, immutable source and the admitted publisher.
 
@@ -97,6 +97,6 @@ behavior of a real store. Qualify these separately on the target platform.
 | --- | --- | --- |
 | Interrupt a loader after the first file, after the last file or during cleanup. Rename a destination externally. | Play recovers only verified files or refuses before spawning. An unrelated game remains usable. An archived owner and a missing loader cannot hide the receipt. | [Loader cases](../../packages/launcher-core/test/mod-providers.test.ts). Repeat from a Steam shortcut and a packaged host. |
 | Two hosts open the same installation through different names. An outer save root overlaps a child. The owner disappears during handoff. | At most one conflicting operation proceeds. A second profile waits for original-profile recovery. Separate trees stay usable. | [Reservation cases](../../packages/launcher-core/test/installation-locks.test.ts). Repeat with NTFS junctions, a Wine prefix, PID reuse and a live Steam update. |
-| Revoke an enabled provider or its saved rollback version, disconnect and reopen. Repeat with ordinary withdrawal. | The known unsafe copy cannot execute. Restore eligibility requires an acceptable artifact. Withdrawal alone leaves existing local use intact. | [Catalogue checks](../../apps/launcher/src/main/extension-catalogue.test.ts). Verify the installed desktop and an offline restart. |
+| Revoke an enabled provider or its saved rollback version, disconnect and reopen. Repeat with ordinary withdrawal. | The known unsafe copy cannot execute. Restore eligibility requires an acceptable artifact. Withdrawal alone leaves existing local use intact. | [Catalogue checks](../../apps/library/src/main/extension-catalogue.test.ts). Verify the installed desktop and an offline restart. |
 | Supply a different archive with the same version, cancel midway or lose a generated input. | Report the missing or changed input. Resume verified files without replacing the original profile. Compare the actual reconstructed outputs. | [Manual acquisition](../../packages/launcher-core/test/manual-mod-acquisition.test.ts) and [Thunderstore](../../packages/launcher-core/test/thunderstore.test.ts). Repeat between two real devices. |
 | Exhaust disk space or stop the machine between journal, file replacement, directory sync and cleanup. | Preserve unknown files and saves. Retry without repeating committed effects. Never report an unverified restoration as complete. | Record filesystem, build, failure point and before/after tree digests separately for real power loss, forced exit and a failed write. |

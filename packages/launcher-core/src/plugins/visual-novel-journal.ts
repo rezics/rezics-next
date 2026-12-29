@@ -377,7 +377,7 @@ export class VisualNovelJournalStore {
       extname(file).toLowerCase() !== '.json' ||
       pathOverlaps(await storagePath(this.root), await storagePath(file))
     )
-      throw new Error('Choose a JSON file outside the Launcher data folder.');
+      throw new Error('Choose a JSON file outside the Library data folder.');
   }
 
   async preview(file: string): Promise<VisualNovelJournalImport> {

@@ -29,7 +29,7 @@ export async function checkedPath(path: string, field: Location, profile: string
   if (!actual || !info || !(file ? info.isFile() : info.isDirectory()) || (!selected && relative(actual, path))) {
     throw new Error(unavailable[field]);
   }
-  if (profile && contains(profile, actual)) throw new Error('Choose a location outside the Launcher data folder.');
+  if (profile && contains(profile, actual)) throw new Error('Choose a location outside the Library data folder.');
   if (file && process.platform === 'win32' && extname(actual).toLowerCase() !== '.exe') {
     throw new Error('Choose a Windows game executable (.exe).');
   }

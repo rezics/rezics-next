@@ -235,7 +235,7 @@ export class ExtensionRegistry {
       } catch {
         // Keep enforcing the decision in this host if storage fails.
         throw new Error(
-          'REZICS revoked this file. Check profile storage and retry the status check before closing Launcher.',
+          'REZICS revoked this file. Check profile storage and retry the status check before closing REZICS Library.',
         );
       }
     });

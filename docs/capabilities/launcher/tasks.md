@@ -53,8 +53,8 @@ out of the journal and task notifications. An unavailable journal shows a warnin
 On opening a profile, unfinished records become **Interrupted**. This records an unknown outcome. No
 callback, reviewed mutation or account grant survives in the journal for automatic replay.
 
-The [host queue](../../../apps/launcher/src/main/task-hub.ts) accepts operations from trusted main-process
+The [host queue](../../../apps/library/src/main/task-hub.ts) accepts operations from trusted main-process
 modules only. The desktop bridge exposes a snapshot, updates, cancellation, dismissal and the narrow
-repair retry. [Host fixtures](../../../apps/launcher/src/main/task-hub.test.ts) cover bounded admission,
-cancellation, history and restart. [Renderer fixtures](../../../apps/launcher/src/renderer/task-hub.test.tsx)
+repair retry. [Host fixtures](../../../apps/library/src/main/task-hub.test.ts) cover bounded admission,
+cancellation, history and restart. [Renderer fixtures](../../../apps/library/src/renderer/task-hub.test.tsx)
 cover live updates during initial loading and returning to Save history.

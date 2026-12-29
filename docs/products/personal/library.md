@@ -3,6 +3,9 @@ title: "Library"
 description: "Keep your history, wishes and copies across stores, devices and editions."
 ---
 
+For cross-device projects, game destinations and local folders, start in
+[REZICS Library](../applications/library.md). This guide covers personal shelves and copies.
+
 A book can matter to you before you find a copy and long after you give it away.
 Library keeps your own relationship with a work. The first release focuses on books,
 including status, progress, labels and copies.

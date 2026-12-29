@@ -39,20 +39,24 @@ the test imports `playwright` and `playwright/test` directly from Auth instead o
 | PostgreSQL                   | 127.0.0.1:54329        |
 | OpenSearch                   | http://127.0.0.1:59200 |
 
-## Connect a local Launcher
+## Connect REZICS Library locally
 
-Use `REZICS_DEV_LAUNCHER=1 task dev` to register the public Launcher client with the local issuer.
+Use `REZICS_DEV_LIBRARY=1 task dev` to register the public client `rezics-library` as **REZICS Library** with the local issuer.
 In a second terminal, start the desktop against that same stack.
 
 ```sh
-REZICS_AUTH_URL=http://127.0.0.1:4200 REZICS_CATALOG_URL=http://127.0.0.1:4100 bun run --cwd apps/launcher dev
+REZICS_AUTH_URL=http://127.0.0.1:4200 REZICS_CATALOG_URL=http://127.0.0.1:4100 bun run --cwd apps/library dev
 ```
 
 Choose **Device access** from the development mock. A human account needs its own direct Global
-`gate:device_authorization` grant. Add `gate:application_data` for profiles and settings and
+`gate:device_authorization` grant. Connected resources also require `gate:personal_library`.
+Request `library_resource:read` to browse them and `library_resource:write` to edit them.
+Browsing team memberships separately uses `account:read`. A team member can link a local
+copy. Only a team owner can change the shared definition.
+Add `gate:application_data` for profiles and settings and
 `gate:private_files` for private saves, plus the ordinary permissions for the selected actions.
 Registration creates no grantor and grants no account access. The native verification fixture keeps
-its separate setup. See [device authorization](../capabilities/accounts/clients.md#launcher-device-authorization).
+its separate setup. See [device authorization](../capabilities/accounts/clients.md#library-device-authorization).
 
 ## Development modes
 

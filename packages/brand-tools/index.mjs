@@ -3,12 +3,12 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname } from 'node:path';
 import sharp from 'sharp';
 
-const products = new Set(['rezics', 'browser', 'reader', 'vault', 'launcher', 'vault-mono', 'launcher-mono']);
+const products = new Set(['rezics', 'browser', 'reader', 'vault', 'library', 'vault-mono', 'library-mono']);
 
 /** Return the original bytes unless a monochrome icon was requested. */
 export function readMark(product, ink) {
   if (!products.has(product)) throw new Error('Unknown REZICS product mark: ' + product);
-  if (ink && (product === 'vault' || product === 'launcher')) product += '-mono';
+  if (ink && (product === 'vault' || product === 'library')) product += '-mono';
   const original = readFileSync(new URL('../ui/brand/' + product + '.svg', import.meta.url));
   if (ink === undefined) return original;
   if (!/^#[a-f0-9]{6}$/i.test(ink)) throw new Error('Expected a six-digit hex ink color');

@@ -1,7 +1,7 @@
 import {
   allowedWebsiteScope,
   isSignInAuthenticationMethods,
-  LAUNCHER_DEVICE_SCOPES,
+  LIBRARY_DEVICE_SCOPES,
   WEBSITE_CLIENT_ID,
 } from '@rezics/auth-contract';
 import { WEBSITE_ORIGIN_LIMIT } from '../../../packages/auth-contract/src/website-origins.ts';
@@ -691,7 +691,7 @@ export function websiteRoutes(input: {
               jwks_uri: `${options.issuer}/.well-known/jwks.json`,
               token_endpoint_auth_methods_supported: ['private_key_jwt'],
               token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-              scopes_supported: device ? [...new Set([...scopes, ...LAUNCHER_DEVICE_SCOPES])] : scopes,
+              scopes_supported: device ? [...new Set([...scopes, ...LIBRARY_DEVICE_SCOPES])] : scopes,
               ...(device && {
                 device_authorization_endpoint: device.endpoint,
                 dpop_signing_alg_values_supported: ['ES256'],

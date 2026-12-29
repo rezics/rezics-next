@@ -21,8 +21,8 @@ Run the following from the repository root to check a manifest and watch local e
 installs the example in a disposable profile. Press Ctrl+C to stop the watcher.
 
 ```sh
-bun apps/launcher/scripts/host.ts --data-dir .temp/extension-author validate-extension examples/launcher/extensions/shelves/manifest.json
-bun apps/launcher/scripts/host.ts --data-dir .temp/extension-author dev-extension examples/launcher/extensions/shelves/manifest.json
+bun apps/library/scripts/host.ts --data-dir .temp/extension-author validate-extension examples/launcher/extensions/shelves/manifest.json
+bun apps/library/scripts/host.ts --data-dir .temp/extension-author dev-extension examples/launcher/extensions/shelves/manifest.json
 ```
 
 For a player handoff, follow the [pack and review commands](../../../docs/capabilities/launcher/commands.md). For a

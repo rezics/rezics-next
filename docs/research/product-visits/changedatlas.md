@@ -37,7 +37,7 @@ Here the next item could open Community, and the original key can survive
 even though the revision changed. Keep the focus recovery, but use a
 non-actionable destination.
 
-[Launcher](../../../apps/launcher/src/renderer/session-links.tsx) and
+[Launcher](../../../apps/library/src/renderer/session-links.tsx) and
 [Overlay](../../../apps/overlay/ui/main.tsx) identify the Atlas button
 by its visible revision label as well as its ID. Both reuse their existing
 focus targets and put the explanation in a [status region](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22).

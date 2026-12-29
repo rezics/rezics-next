@@ -138,15 +138,15 @@ review and enforcement. Other loaders retain their existing inventory and provid
 The desktop keeps the selected path in the host. A single-use token binds the confirmation to the
 instance and the reviewed selection. The host checks the source identity, the SHA-256 and manifest of
 the staged copy, instance metadata, installed records and destination files before publishing. If these
-change, choose the file again. The [Host CLI](../../../apps/launcher/minecraft.md#review-and-install-mods)
+change, choose the file again. The [Host CLI](../../../apps/library/minecraft.md#review-and-install-mods)
 retains its explicit single-import command.
 
 ## Checks
 
-The [focused tests](../../../apps/launcher/src/plugins/minecraft/mods.test.tsx) use synthetic instances and
+The [focused tests](../../../apps/library/src/plugins/minecraft/mods.test.tsx) use synthetic instances and
 a test desktop API. They exercise destination changes, delayed responses, provider review identity,
 update suggestions, local file revisions, permission, dependency changes and offline access.
-[Desktop RPC tests](../../../apps/launcher/src/main/plugins/minecraft-jar-review.test.ts) cover native picker
+[Desktop RPC tests](../../../apps/library/src/main/plugins/minecraft-jar-review.test.ts) cover native picker
 results, one-use tokens and cancellation. [Core tests](../../../packages/launcher-core/test/minecraft-jar-review.test.ts)
 use synthetic archives and real local transactions. These tests do not launch Minecraft, query live providers
 or operate the native picker.

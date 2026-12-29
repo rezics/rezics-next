@@ -81,7 +81,7 @@ the current choice for Play in place.
 starts another program, choose [child tracking or manual confirmation](local-game.md#when-another-program-starts-the-game)
 beside Play. Tracking applies to the current selection, including a named preset. Windows presets require
 a local `.exe`. On Linux choose an executable native game binary. The preset picker rejects common
-wrappers and installers, scripts, links, network paths and Launcher storage. The [local folder checks](library-import.md#host-boundaries-and-limits)
+wrappers and installers, scripts, links, network paths and Library storage. The [local folder checks](library-import.md#host-boundaries-and-limits)
 also apply to named presets. These checks cannot establish that a program is trustworthy or that it
 will keep running. Presets never request elevation, inject code,
 install tools, emulate locales or change system language. Choose a language through the game’s own
@@ -132,7 +132,7 @@ offers to discard all presets for that installation. A linked file must be remov
 
 ## Offline observation
 
-A Linux [headless host](../../../apps/launcher/host.md) opened one isolated
+A Linux [headless host](../../../apps/library/host.md) opened one isolated
 profile in five separate processes. With two local fixture executables, a named translation preset,
 a selected save folder and an existing snapshot, an old setup revision was refused. The second process read the saved language and patch
 and launched the alternate program in its own folder. Removing that program blocked launch. Switching

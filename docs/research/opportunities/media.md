@@ -145,7 +145,7 @@ and see whether readers return for a second session and would sponsor another ro
 **Direct.** [A player reports trouble using a Japanese save in the English version](https://www.reddit.com/r/visualnovels/comments/f8c7s1).
 A translation team can name [launch presets](../../capabilities/launcher/visual-novel-presets.md),
 then inspect the [automatic backup’s original setup](../../capabilities/launcher/saves.md#recognize-visual-novel-backups)
-after every patch. Run [`backup-setups`](../../../apps/launcher/backups.md#review-an-installation)
+after every patch. Run [`backup-setups`](../../../apps/library/backups.md#review-an-installation)
 for this installation. Check changed labels on the same preset ID and leave
 unrecorded setups unknown. Presets share backup settings. Restoring files leaves the launch
 selection alone. Try two backups with almost identical times after renaming a preset.
@@ -160,7 +160,7 @@ listed its Elden Ring Map PRO upgrade at USD 9.99. Test whether players would su
 maps maintained for different builds. [Pin one Atlas revision per installation](../../capabilities/launcher/atlas.md),
 open it through [Overlay](../../products/applications/overlay.md#open-the-panel)
 and choose the [playthrough](../../products/knowledge/atlas.md#explore-a-world)
-in the browser. For repeated checks, [`read-game-atlas`](../../../apps/launcher/backups.md#review-an-installation)
+in the browser. For repeated checks, [`read-game-atlas`](../../../apps/library/backups.md#review-an-installation)
 returns the saved reader link and revision for that installation without opening it.
 Try the original and an expansion on alternating nights.
 Require the right map twice. This needs a supported game window, a connection
@@ -236,7 +236,7 @@ documents a drawback of matching by name when two folders contain the same filen
 
 In **Work → ComfyUI workflows**, [compare up to twelve exports](../../capabilities/launcher/creative-tools.md#compare-comfyui-workflows)
 against one folder. Choose **All files**. In a local Launcher preview, two files named
-`Harbour.json` shared one checkpoint. [The report](../../../apps/launcher/src/renderer/creative-workflow/index.tsx)
+`Harbour.json` shared one checkpoint. [The report](../../../apps/library/src/renderer/creative-workflow/index.tsx)
 showed both requesters and copied that path once. A second folder with the same filename
 stayed separate. An unreadable export and unresolved inputs made the report partial.
 
@@ -373,7 +373,7 @@ distinguishes branches from nightly stopping points. For an installed PC visual 
 use [Reading journal → Add route](../../capabilities/launcher/visual-novel-journal.md#track-a-story)
 and **Add notes** to map the guide's number to the actual slot. Check the
 [backup's setup](../../capabilities/launcher/saves.md#recognize-visual-novel-backups) in Saves.
-For a saved journal, [`draft-route-note`](../../../apps/launcher/backups.md#review-an-installation)
+For a saved journal, [`draft-route-note`](../../../apps/library/backups.md#review-an-installation)
 can combine a supplied guide reference and slot with the exact backup ID and setup.
 Review the private copy in **Import journal** before replacing any notes.
 Return to [Reading journal](../../capabilities/launcher/visual-novel-journal.md#pause-a-draft),
@@ -672,7 +672,7 @@ private copies and game Subjects, open
 Choose **Owned on Steam → Installed only → Any source**, then **Steam**.
 If the only installation linked to the same base game is from Epic,
 the game appears only in the first view. Check later pages. With the known game
-Subject ID, [`check-installations`](../../../apps/launcher/backups.md#review-an-installation)
+Subject ID, [`check-installations`](../../../apps/library/backups.md#review-an-installation)
 compares every linked installation with the requested local source in one call.
 Verify expansion rights at the store separately. Repeat after changing machines. Keep
 [DuplicateHider](https://github.com/felixkmh/DuplicateHider) if it already
@@ -913,7 +913,7 @@ With the game closed, back up the old state. After an upgrade leaves
 new progress, preview and restore the old state on that disposable copy.
 
 On the current receipt, [preview the replaced saves](../../capabilities/launcher/saves.md#review-the-saves-replaced-by-a-restore).
-For a terminal rehearsal [`preview-replaced-backup`](../../../apps/launcher/backups.md#review-an-installation)
+For a terminal rehearsal [`preview-replaced-backup`](../../../apps/library/backups.md#review-an-installation)
 uses the receipt's recovery ID directly, even when two backups have the same label.
 Verify progress in the game. Repeat with a new build. Do not use a live
 player save. Stop on any wrong target or if [Ludusavi](https://github.com/mtkennerly/ludusavi/blob/master/docs/help/redirects.md)

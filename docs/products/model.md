@@ -102,6 +102,8 @@ explains when to use a direct link, a dedicated workspace or a configured Zone.
 [Desktop](../../apps/desktop/README.md)
 and [Mobile](../../apps/mobile/README.md) add device behavior. Reader and the shared editor are embedded
 experiences. [Local Editor](applications/local-editor.md) has its own file workflow.
+[REZICS Library](applications/library.md) resolves the same project or game on each device
+through [local bindings](../architecture/library.md). Its
 [Launcher](../capabilities/launcher/README.md) can start an installation offline. An optional Subject link helps it combine
 observations across installations. [Vault](../capabilities/vault.md) can manage credentials without knowing anything
 about a Subject. Neither common sign-in nor a shared brand implies a dependency on the graph.

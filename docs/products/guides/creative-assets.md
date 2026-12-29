@@ -1,4 +1,4 @@
-# Creative assets across Zones, Library and Launcher
+# Creative assets across Zones and Library
 
 A level designer finds a lantern in a collection of props. The artist also lists it in a personal
 store. The designer wants to save it once, choose the glTF version and later use that exact file
@@ -29,10 +29,13 @@ site becomes unavailable, retry that address. A failed site never widens the sea
 3. Choose **My assets** in the Zone to see personal entries that belong to its current readable
    catalogue. The personal [asset library](../../capabilities/library/copies.md#personal-asset-library)
    spans Zones. Removing the lantern from a Zone leaves the personal record in place.
-4. In [Launcher](../../capabilities/launcher/library-sources.md#my-assets), connect the same account, allow
-   collection and Subject reads and open **Assets**. Choose the saved version or package release.
+4. In [REZICS Library](../../capabilities/launcher/library-sources.md#my-assets), connect the same account, allow
+   collection and Subject reads and open **REZICS online → Assets**. Choose the saved version or package release.
    Obtain the file from its provider under the applicable terms. Select the local file, check
    the evidence and add it to a project. Keep the source record with the project snapshot.
+
+A [Library project](../applications/library.md) can point to the snapshot folder. Keep the files and
+source evidence with the project. Binding the folder on another device requires a copy there.
 
 A wish alone supplies no download access. A catalogue match tells you which file you selected.
 Check the current licence or team seat separately. An existing local copy can outlive a seat.

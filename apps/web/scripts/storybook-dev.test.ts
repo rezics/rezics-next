@@ -11,7 +11,7 @@ import { scripts } from '../package.json';
 const roots = {
   web: '/work/apps/web',
   ui: '/work/packages/ui',
-  launcher: '/work/apps/launcher',
+  library: '/work/apps/library',
   vault: '/work/apps/vault',
   account: '/work/apps/auth',
   browser: '/work/apps/browser-extension',
@@ -106,7 +106,7 @@ test('starts Web Storybook on the requested port and a loopback host', () => {
   });
 });
 
-test.each(['ui', 'launcher', 'vault', 'account', 'browser'] as const)(
+test.each(['ui', 'library', 'vault', 'account', 'browser'] as const)(
   'runs the %s catalogue from its own workspace',
   (name) => {
     expect(storybookLaunchPlan([`--${name}`, '--host', '::1', '--port', '16498'], {}, roots)).toEqual({

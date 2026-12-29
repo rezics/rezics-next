@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "REZICS Launcher extension v1",
+  "title": "Launcher extension v1",
   "description": "A single UTF-8 JSON document. Validate with Launcher before packing to check the byte limit, unique contribution IDs, text lengths and cross-field rules.",
   "type": "object",
   "additionalProperties": false,

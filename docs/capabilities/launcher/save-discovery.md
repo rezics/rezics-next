@@ -41,7 +41,7 @@ quick and automatic Ren'Py slots with persistent data. It reads file metadata wi
 or saves. No search of the player's home folder, registry or other installations is involved.
 
 Conflicting matches, subdirectories, unknown files, links, hard-linked files, device changes and
-overlap with Launcher data disqualify a suggestion. Use manual selection for other layouts, including
+overlap with Library storage disqualify a suggestion. Use manual selection for other layouts, including
 games that keep progress in a user profile. Visual novel imports keep their own engine detection
 and multiple save roots. Managed releases keep their supplied settings.
 
@@ -58,5 +58,5 @@ reviewed revision. The normal picker remains available if a check fails.
 
 [Host fixtures](../../../packages/launcher-core/test/local-game.test.ts) cover discovery, stale evidence,
 links, oversized and mixed folders, manual overrides and restore targets.
-[Settings fixtures](../../../apps/launcher/src/plugins/local-game.test.tsx) cover ignore, retry, drafts,
+[Settings fixtures](../../../apps/library/src/plugins/local-game.test.tsx) cover ignore, retry, drafts,
 approval and failure recovery.

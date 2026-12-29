@@ -22,6 +22,8 @@ const people = ['00000000-0000-7000-8000-123400000091', '00000000-0000-7000-8000
 const operations = createOperationCatalogue([...LIBRARY_OPERATION_DECLARATIONS, ...FEED_OPERATION_DECLARATIONS]);
 const mounted = new Map([
   ...scopes.map((action) => [action, { anonymous: false }] as const),
+  ['library_resource:read', { anonymous: false }] as const,
+  ['library_resource:write', { anonymous: false }] as const,
   ['game_save:read', { anonymous: false }] as const,
   ['game_save:write', { anonymous: false }] as const,
   ['inference:quote', { anonymous: false }] as const,
@@ -62,6 +64,7 @@ test('website first authorization materializes standing consent before code issu
   expect(full.scopes).not.toContain('benchmark:reconcile');
   expect(full.scopes).toEqual(expect.arrayContaining(['rating:vote', 'library_entry:list', 'collection:update']));
   expect(full.scopes).toEqual(expect.arrayContaining(['game_save:read', 'game_save:write']));
+  expect(full.scopes).toEqual(expect.arrayContaining(['library_resource:read', 'library_resource:write']));
   expect(clientId).toBe('rezics-website');
   let requestedScopes = scopes;
   const discoveryResponse = await fetch(`${issuer}/.well-known/openid-configuration`);
@@ -157,6 +160,8 @@ test('website first authorization materializes standing consent before code issu
       requestedScopes = full.scopes;
       // Registration did not mutate the already issued access credential or its cookie-session ceiling.
       expect(originalScopes).not.toContain('library_entry:list');
+      expect(originalScopes).not.toContain('library_resource:read');
+      expect(originalScopes).not.toContain('library_resource:write');
       expect(originalScopes).not.toContain('game_save:read');
       expect(originalScopes).not.toContain('game_save:write');
       const oldSession = await fetch(`${issuer}/session`, { headers: { cookie } });

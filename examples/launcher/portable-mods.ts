@@ -1,7 +1,7 @@
-import type { LauncherHost } from '../../apps/launcher/src/main/host.ts';
-import { collectProfileMods, reviewMods } from '../../apps/launcher/src/main/profile-mods.ts';
+import type { LibraryHost } from '../../apps/library/src/main/host.ts';
+import { collectProfileMods, reviewMods } from '../../apps/library/src/main/profile-mods.ts';
 
-export default async function run({ core }: LauncherHost) {
+export default async function run({ core }: LibraryHost) {
   const request = await Bun.stdin.json();
   const game = (await core.listInstances()).find(({ id }) => id === request.instanceId);
   if (!game) throw new Error('Choose an installed game.');

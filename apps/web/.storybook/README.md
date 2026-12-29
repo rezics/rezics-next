@@ -7,7 +7,7 @@ Web can run alone. Set the matching URL on Web when using a different loopback p
 | --- | --- | --- | --- | --- |
 | Web | `task storybook` | 6006 | `/` | |
 | UI Library and Editor | `task storybook:ui` | 6007 | `/ui/` | `STORYBOOK_UI_URL` |
-| Launcher | `task storybook:launcher` | 6008 | `/launcher/` | `STORYBOOK_LAUNCHER_URL` |
+| REZICS Library | `task storybook:library` | 6008 | `/library/` | `STORYBOOK_LIBRARY_URL` |
 | Vault | `task storybook:vault` | 6009 | `/vault/` | `STORYBOOK_VAULT_URL` |
 | Account Web | `task storybook:account` | 6010 | `/account/` | `STORYBOOK_ACCOUNT_URL` |
 | REZICS Browser | `task storybook:browser` | 6011 | `/browser/` | `STORYBOOK_BROWSER_URL` |
@@ -80,7 +80,7 @@ For MCP, initialize the same dev server's `/mcp` endpoint and run `tools/list`. 
 `stories-find-by-component`, `review-create` and `test-run`. Tool discovery is separate from tool readiness.
 Start the target child first. Check its `/iframe.html`, `/index.json` and a local `docs-show` call before
 asking Web for composed docs. In a composed MCP response,
-use the source ID returned by `docs-list` in the `storybookId` field for a follow-up read. The Web manager adds `ui_`, `launcher_`, `vault_`, `account_` or `browser_` to composed browser URLs.
+use the source ID returned by `docs-list` in the `storybookId` field for a follow-up read. The Web manager adds `ui_`, `library_`, `vault_`, `account_` or `browser_` to composed browser URLs.
 Use the original story ID with the child CLI, MCP server and index.
 For Web-only MCP reads, start Web with `STORYBOOK_DISABLE_COMPONENT_REF=1`. The development server generates
 docs on demand and returns 404 for the static JSON manifests.
@@ -185,8 +185,8 @@ rendering and interaction contract apply, with the toolbar for viewport, theme a
 Give a host-owned interface a story named for its task, such as choosing a local file or recovering an
 installation. Its story can render the UI with fixtures for the host API. Use the host's own checks for the
 actual filesystem, window and system integration.
-Find the Launcher installation review under `Launcher → Packages → Install Review`.
-Launcher owns its renderer stories and in-memory host responses. Keep Electron integration checks in the host.
+Find the Launcher installation review under `REZICS Library → Packages → Install Review`.
+REZICS Library owns its renderer stories and in-memory host responses. Keep Electron integration checks in the host.
 [Vault](../../vault/development.md#explore-vault-in-storybook) owns the manager and simulated client in
 `apps/vault/src/stories/`. Use fictional input only.
 [REZICS Browser](../../browser-extension/README.md#storybook) starts at **Workspace → New tab → Research Desk**.
@@ -365,7 +365,7 @@ and the outcome. Keep the component name in its title for API lookup. Change the
 `name` and keep the export that supplies the URL.
 
 Set literal CSF `title` values and keep the sidebar order in `storySorts` in the [Web config](main.ts),
-[UI config](../../../packages/ui/.storybook/main.ts), [Launcher config](../../launcher/.storybook/main.ts),
+[UI config](../../../packages/ui/.storybook/main.ts), [Library config](../../library/.storybook/main.ts),
 [Vault config](../../vault/.storybook/main.ts), [Account Web config](../../auth/.storybook/main.ts) and
 [REZICS Browser config](../../browser-extension/.storybook/main.ts).
 All six catalogues alphabetize titles within their ordered sections. Web uses export order within a title
@@ -390,9 +390,9 @@ Find an isolated component story beside its implementation, using the same basen
 For a routed or connected example, start from its product feature in
 `apps/web/src/stories/<area>/<feature>/` or `apps/auth/src/stories/account/<feature>/`. Keep the story,
 its attached MDX and the data only this feature uses together. Web's catalogue entry and shared page shell
-stay at `src/stories/`. Put cross-feature helpers in `src/stories/support/`. The Launcher keeps stories
+stay at `src/stories/`. Put cross-feature helpers in `src/stories/support/`. REZICS Library keeps stories
 beside the renderer or plugin that owns the view and shares temporary desktop responses in
-`apps/launcher/src/renderer/stories/`. Shared package workflows live in the owning package under
+`apps/library/src/renderer/stories/`. Shared package workflows live in the owning package under
 `src/stories/<feature>/`. Keep shared API recordings at their existing [Web fixture seams](../docs/storybook.md#fixture-and-recording-workflow).
 
 Use `kebab-case` for source paths and a recognizable subject for each `.stories.tsx` basename.
@@ -407,7 +407,7 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | Personal shelf | `apps/web/src/stories/library/shelf/library-entries.stories.tsx` |
 | Studio home and My books | `apps/web/src/stories/content/studio/studio-entry.stories.tsx` |
 | Write chapters | `apps/web/src/stories/content/studio/studio-manuscript.stories.tsx` |
-| Installed games | `apps/launcher/src/renderer/library/shelf/installed-games.stories.tsx` |
+| Installed games | `apps/library/src/renderer/library/shelf/installed-games.stories.tsx` |
 | Vault device sync | `apps/vault/src/stories/sync.stories.tsx` |
 | Browser new tab | `apps/browser-extension/src/stories/workspace.stories.tsx` |
 | Connect side panel | `apps/browser-extension/src/stories/side-panel.stories.tsx` |
@@ -420,9 +420,9 @@ as named exports in the same file. See the [sidebar organization](#sidebar-organ
 | Button            | `packages/ui/src/components/shadcn-button.stories.tsx`                   |
 | Rich-text editor  | `packages/editor/src/components/rich-text-editor.stories.tsx`            |
 
-Find a story's `importPath` in `/index.json` (Web), `/ui/index.json`, `/launcher/index.json`, `/vault/index.json`, `/account/index.json` or `/browser/index.json`. For a new or relocated file, check its `stories` glob in the
+Find a story's `importPath` in `/index.json` (Web), `/ui/index.json`, `/library/index.json`, `/vault/index.json`, `/account/index.json` or `/browser/index.json`. For a new or relocated file, check its `stories` glob in the
 [Web config](main.ts), [UI config](../../../packages/ui/.storybook/main.ts),
-[Launcher config](../../launcher/.storybook/main.ts), [Vault config](../../vault/.storybook/main.ts), [Account Web config](../../auth/.storybook/main.ts) or
+[Library config](../../library/.storybook/main.ts), [Vault config](../../vault/.storybook/main.ts), [Account Web config](../../auth/.storybook/main.ts) or
 [REZICS Browser config](../../browser-extension/.storybook/main.ts) and confirm it appears in the index.
 Storybook documents co-location and glob matching in its [story loading reference](https://storybook.js.org/docs/11/api/main-config/main-config-stories).
 

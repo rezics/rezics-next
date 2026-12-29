@@ -5,7 +5,7 @@ import {
   type SessionProof,
   DEVICE_STATUS_PATH,
   isDeviceName,
-  isLauncherScopeSet,
+  isLibraryDeviceScopeSet,
 } from '@rezics/auth-contract';
 import { deviceGrants, deviceIdleSeconds, type DeviceGrantOptions, type DeviceTokens } from './device-grants.ts';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
@@ -127,7 +127,7 @@ export function deviceAuthorization(
     if (name !== null && !isDeviceName(name)) deny(400, 'invalid_request');
     const scopes = fields.get('scope')?.split(' ') ?? (name === null ? [...deviceScopes] : []);
     if (
-      !isLauncherScopeSet(scopes) ||
+      !isLibraryDeviceScopeSet(scopes) ||
       (name === null &&
         (scopes.length !== deviceScopes.length || !deviceScopes.every((scope) => scopes.includes(scope))))
     )

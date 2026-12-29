@@ -571,7 +571,7 @@ export class Instances {
     signal?.throwIfAborted();
     const root = await externalPath(path, 'games folder', true);
     const data = await storagePath(this.dataDir);
-    if (pathContains(data, root)) throw new Error('Choose a games folder outside the Launcher data folder.');
+    if (pathContains(data, root)) throw new Error('Choose a games folder outside the Library data folder.');
     return scanVisualNovelFolders(
       root,
       data,
@@ -665,7 +665,7 @@ export class Instances {
   private async selectedSaveFolder(path: string) {
     const folder = await externalPath(path, 'save folder', true);
     if (parse(folder).root === folder || pathOverlaps(folder, this.dataDir)) {
-      throw new Error('Choose the game’s save folder outside the Launcher data folder.');
+      throw new Error('Choose the game’s save folder outside the Library data folder.');
     }
     return folder;
   }

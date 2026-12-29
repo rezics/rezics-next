@@ -1,10 +1,10 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Overlay', 'Launcher', 'Evidence')]
+    [ValidateSet('Overlay', 'Library', 'Evidence')]
     [string] $Mode,
     [string] $Overlay,
-    [string] $Launcher,
+    [string] $Library,
     [string] $Fixture,
     [string] $OutputDirectory = (Join-Path $PSScriptRoot '../../../.temp/windows-qualification'),
     [string] $EvidenceDirectory,
@@ -16,8 +16,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'QualificationEvidence.ps1')
 if ($Mode -eq 'Evidence') {
-    if (-not $Launcher) { throw 'Supply -Launcher with the candidate executable to check its artifacts.' }
-    $Result = Get-WindowsQualification $Launcher $(if ($EvidenceDirectory) { $EvidenceDirectory } else { $OutputDirectory })
+    if (-not $Library) { throw 'Supply -Library with the candidate executable to check its artifacts.' }
+    $Result = Get-WindowsQualification $Library $(if ($EvidenceDirectory) { $EvidenceDirectory } else { $OutputDirectory })
     $Result | ConvertTo-Json -Depth 8
     if (-not $Result.ready) { exit 1 }
     exit 0
@@ -185,15 +185,15 @@ function Click-Control($Control, [IntPtr] $Window, [IntPtr] $OtherAllowed = [Int
     )
 }
 
-function Set-LauncherShortcut([IntPtr] $LauncherWindow, [IntPtr] $GameWindow, [string] $Label) {
+function Set-LibraryShortcut([IntPtr] $LibraryWindow, [IntPtr] $GameWindow, [string] $Label) {
     [QualificationWindows]::SetMinimized($GameWindow, $true)
     try {
         $null = Wait-Observed 'minimized controlled game' { [QualificationWindows]::IsIconic($GameWindow) }
-        Focus-Controlled $LauncherWindow
-        $Selector = Get-Control $LauncherWindow 'Overlay shortcut' -ControlType ([System.Windows.Automation.ControlType]::ComboBox)
-        Click-Control $Selector $LauncherWindow
-        $Option = Get-Control $LauncherWindow $Label
-        Click-Control $Option $LauncherWindow
+        Focus-Controlled $LibraryWindow
+        $Selector = Get-Control $LibraryWindow 'Overlay shortcut' -ControlType ([System.Windows.Automation.ControlType]::ComboBox)
+        Click-Control $Selector $LibraryWindow
+        $Option = Get-Control $LibraryWindow $Label
+        Click-Control $Option $LibraryWindow
     } finally {
         [QualificationWindows]::SetMinimized($GameWindow, $false)
     }
@@ -551,7 +551,7 @@ function Get-OwnedChild($Owner, [string] $Expected, [int] $Id = 0, [long] $Start
     }
 }
 
-function Stop-ControlledWebViewBrowser($LauncherProcess, [string] $DataDirectory) {
+function Stop-ControlledWebViewBrowser($LibraryProcess, [string] $DataDirectory) {
     $DirectoryArgument = '(?:^|\s)"?--user-data-dir=(?:"{0}"|{0}"?)(?:\s|$)' -f (
         [regex]::Escape($DataDirectory) + '(?:\\EBWebView)?'
     )
@@ -567,7 +567,7 @@ function Stop-ControlledWebViewBrowser($LauncherProcess, [string] $DataDirectory
             $null = $Process.Handle
             $RecordedStart = ([DateTimeOffset] $Entry.CreationDate).ToUnixTimeMilliseconds()
             $ActualStart = ([DateTimeOffset] $Process.StartTime).ToUnixTimeMilliseconds()
-            if (-not $Process.HasExited -and $Process.StartTime -ge $LauncherProcess.StartTime -and
+            if (-not $Process.HasExited -and $Process.StartTime -ge $LibraryProcess.StartTime -and
                 [Math]::Abs($RecordedStart - $ActualStart) -le 1 -and
                 $Process.MainModule.FileName -eq $Entry.ExecutablePath) {
                 $Owned.Add($Process)
@@ -582,51 +582,51 @@ function Stop-ControlledWebViewBrowser($LauncherProcess, [string] $DataDirectory
     Assert-Observed ($Browser.WaitForExit(6000)) 'The isolated WebView2 browser did not exit.'
 }
 
-function Test-PackagedLauncher([string] $Executable, [string] $Sidecar, [string] $FixtureExe, [string] $FixtureHome) {
+function Test-PackagedLibrary([string] $Executable, [string] $Sidecar, [string] $FixtureExe, [string] $FixtureHome) {
     $Reservation = Start-Controlled $FixtureExe '--hold-default-hotkey' $FixtureHome $true
     Assert-Observed ((Read-OwnedLine $Reservation 'default shortcut reservation') -ceq 'hotkey-held') 'The fixture did not reserve the default shortcut.'
-    $Profile = Join-Path $RunRoot 'launcher-profile'
+    $Profile = Join-Path $RunRoot 'library-profile'
     $WebViewProfile = Join-Path $RunRoot 'webview-profile'
-    $LauncherProcess = Start-Controlled $Executable ('--user-data-dir="' + $Profile + '"') (Split-Path $Executable) $false @{
+    $LibraryProcess = Start-Controlled $Executable ('--user-data-dir="' + $Profile + '"') (Split-Path $Executable) $false @{
         REZICS_OVERLAY_PATH = $null
         REZICS_CATALOG_URL = 'http://127.0.0.1:9'
         REZICS_WEB_URL = 'http://127.0.0.1:9'
         LOCALAPPDATA = $WebViewProfile
         WEBVIEW2_USER_DATA_FOLDER = $null
     }
-    $Owner = @{ process = $LauncherProcess; startedAt = $LauncherProcess.StartTime }
+    $Owner = @{ process = $LibraryProcess; startedAt = $LibraryProcess.StartTime }
     $script:PackagedRun = @{ owner = $Owner; fixture = $FixtureExe; overlay = $Sidecar }
-    $LauncherWindow = Get-Window $LauncherProcess 'REZICS Launcher' -Visible
+    $LibraryWindow = Get-Window $LibraryProcess 'REZICS Library' -Visible
     $null = Wait-Observed 'isolated Chromium profile directory' { Test-Path -LiteralPath $Profile -PathType Container }
-    Write-Observation 'packaged-window' 'packaged Launcher displayed its own desktop window'
-    Write-Host "In Launcher, choose Offline mode, then Import game in Library. Import Other local game from $FixtureExe, then Play."
-    Write-Host 'After Play, leave Launcher and the controlled game uncovered while the script verifies shortcut recovery.'
+    Write-Observation 'packaged-window' 'packaged Library displayed its own desktop window'
+    Write-Host "In REZICS Library, choose Offline mode, then Import game in Library. Import Other local game from $FixtureExe, then Play."
+    Write-Host 'After Play, leave REZICS Library and the controlled game uncovered while the script verifies shortcut recovery.'
     $Marker = Join-Path $FixtureHome 'qualification-session.json'
-    $OwnedGame = Wait-Observed 'game launched by this packaged Launcher' {
+    $OwnedGame = Wait-Observed 'game launched by this packaged Library' {
         if (Test-Path -LiteralPath $Marker) {
             $Identity = Get-Content -Raw -LiteralPath $Marker | ConvertFrom-Json
             Get-OwnedChild $Owner $FixtureExe $Identity.pid $Identity.startedAt
         }
     } $OperatorSeconds
     $GameWindow = Get-Window $OwnedGame 'REZICS qualification game'
-    $null = Get-Control $LauncherWindow 'Overlay could not register Ctrl+Shift+Space. Choose another shortcut or retry.' 30
-    Set-LauncherShortcut $LauncherWindow $GameWindow 'Ctrl+Shift+F9'
-    $null = Get-Control $LauncherWindow 'Restart Overlay' 30
+    $null = Get-Control $LibraryWindow 'Overlay could not register Ctrl+Shift+Space. Choose another shortcut or retry.' 30
+    Set-LibraryShortcut $LibraryWindow $GameWindow 'Ctrl+Shift+F9'
+    $null = Get-Control $LibraryWindow 'Restart Overlay' 30
     $Native = Wait-Observed 'packaged sidecar child using the alternate shortcut' { Get-OwnedChild $Owner $Sidecar } 30
     $OverlayWindow = Get-Window $Native 'REZICS Overlay'
     $Preference = Get-Content -Raw -LiteralPath (Join-Path $Profile 'overlay-preferences.json') | ConvertFrom-Json
-    Assert-Observed ((Get-EvidenceField $Preference 'shortcut') -ceq 'ctrl-shift-f9') 'Launcher did not save the alternate shortcut.'
+    Assert-Observed ((Get-EvidenceField $Preference 'shortcut') -ceq 'ctrl-shift-f9') 'Library did not save the alternate shortcut.'
     Assert-Observed (-not $Reservation.HasExited) 'The fixture released Ctrl+Shift+Space before the switch was verified.'
     Open-Overlay $GameWindow $OverlayWindow $AlternateHotkey
     [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x1B))
     Wait-Returned $GameWindow $OverlayWindow
-    Write-Observation 'packaged-session' 'packaged Launcher forwarded the exact live game session to Overlay'
+    Write-Observation 'packaged-session' 'packaged Library forwarded the exact live game session to Overlay'
 
     $Reservation.StandardInput.Close()
     Assert-Observed ($Reservation.WaitForExit(5000) -and $Reservation.ExitCode -eq 0) 'The fixture could not release the default shortcut.'
-    Set-LauncherShortcut $LauncherWindow $GameWindow 'Ctrl+Shift+Space'
+    Set-LibraryShortcut $LibraryWindow $GameWindow 'Ctrl+Shift+Space'
     $null = Wait-Observed 'alternate sidecar retired' { $Native.HasExited }
-    $null = Get-Control $LauncherWindow 'Restart Overlay' 30
+    $null = Get-Control $LibraryWindow 'Restart Overlay' 30
     $Native = Wait-Observed 'packaged sidecar with the restored default shortcut' { Get-OwnedChild $Owner $Sidecar } 30
     $OverlayWindow = Get-Window $Native 'REZICS Overlay'
     Open-Overlay $GameWindow $OverlayWindow
@@ -636,7 +636,7 @@ function Test-PackagedLauncher([string] $Executable, [string] $Sidecar, [string]
 
     Open-Overlay $GameWindow $OverlayWindow
     $null = Get-Control $OverlayWindow 'Pin compact view'
-    Stop-ControlledWebViewBrowser $LauncherProcess (Join-Path $WebViewProfile 'REZICS\Overlay')
+    Stop-ControlledWebViewBrowser $LibraryProcess (Join-Path $WebViewProfile 'REZICS\Overlay')
     Assert-Observed ($Native.WaitForExit(10000) -and $Native.ExitCode -ne 0) 'Overlay did not exit after its WebView2 browser failed.'
     Wait-Returned $GameWindow $OverlayWindow
     Assert-Observed (-not $OwnedGame.HasExited) 'The game ended when its Overlay failed.'
@@ -649,15 +649,15 @@ function Test-PackagedLauncher([string] $Executable, [string] $Sidecar, [string]
         if ($Child -and $Child.Id -ne $Previous.Id) { $Child }
     } 30
     $OverlayWindow = Get-Window $Native 'REZICS Overlay'
-    $null = Get-Control $LauncherWindow 'Restart Overlay' 30
+    $null = Get-Control $LibraryWindow 'Restart Overlay' 30
     Open-Overlay $GameWindow $OverlayWindow
     $null = Get-Control $OverlayWindow 'Pin compact view'
     [QualificationWindows]::Press($OverlayWindow, [uint16[]]@(0x1B))
     Wait-Returned $GameWindow $OverlayWindow
-    Write-Observation 'webview2-process-recovery' 'WebView2 failure returned game focus and Launcher attached a replacement to the same game'
+    Write-Observation 'webview2-process-recovery' 'WebView2 failure returned game focus and Library attached a replacement to the same game'
 
     $Instances = Join-Path $Profile 'instances'
-    $Instance = Wait-Observed 'record in the isolated Launcher profile' {
+    $Instance = Wait-Observed 'record in the isolated Library profile' {
         foreach ($Directory in (Get-ChildItem -LiteralPath $Instances -Directory -ErrorAction SilentlyContinue)) {
             $RecordFile = Join-Path $Directory.FullName 'instance.json'
             if (Test-Path -LiteralPath $RecordFile) {
@@ -666,8 +666,8 @@ function Test-PackagedLauncher([string] $Executable, [string] $Sidecar, [string]
             }
         }
     }
-    $HostCommand = Join-Path (Split-Path -Parent $Executable) 'rezics-launcher-host.exe'
-    Assert-Observed (Test-Path -LiteralPath $HostCommand -PathType Leaf) 'The packaged Launcher host command is missing.'
+    $HostCommand = Join-Path (Split-Path -Parent $Executable) 'rezics-library-host.exe'
+    Assert-Observed (Test-Path -LiteralPath $HostCommand -PathType Leaf) 'The packaged Library host command is missing.'
     $HostProcess = Start-Controlled $HostCommand ('--data-dir "{0}" list-installed' -f $Profile) $RunRoot $true
     $HostProcess.StandardInput.Close()
     $InstalledJson = Read-OwnedLine $HostProcess 'the packaged host installation list'
@@ -675,8 +675,8 @@ function Test-PackagedLauncher([string] $Executable, [string] $Sidecar, [string]
     $Installed = @($InstalledJson | ConvertFrom-Json)
     $InstanceId = Split-Path -Leaf $Instance
     $Reported = @($Installed | Where-Object { $_.id -ceq $InstanceId -and $_.kind -ceq 'local' })
-    Assert-Observed ($Reported.Count -eq 1) 'The packaged host did not report the running Launcher instance.'
-    Write-Observation 'packaged-host' 'the installed command queried the same local instance while desktop Launcher owned the profile'
+    Assert-Observed ($Reported.Count -eq 1) 'The packaged host did not report the running game instance.'
+    Write-Observation 'packaged-host' 'the installed command queried the same local instance while desktop Library owned the profile'
     $Save = Join-Path $FixtureHome 'saves/checkpoint.txt'
     $Original = [IO.File]::ReadAllBytes($Save)
     [QualificationWindows]::Close($GameWindow)
@@ -698,9 +698,9 @@ function Test-PackagedLauncher([string] $Executable, [string] $Sidecar, [string]
     Write-Observation 'diagnostics-and-backup' 'game exit retained real diagnostics and an automatic backup'
 
     [IO.File]::WriteAllText($Save, "Changed by the qualification after game exit.`n")
-    Write-Host 'In Launcher Saves, preview the existing backup and select Restore this backup.'
+    Write-Host 'In Library Saves, preview the existing backup and select Restore this backup.'
     $Expected = [Convert]::ToBase64String($Original)
-    $null = Wait-Observed 'original checkpoint restored from Launcher' {
+    $null = Wait-Observed 'original checkpoint restored from Library' {
         (Test-Path -LiteralPath $Save) -and [Convert]::ToBase64String([IO.File]::ReadAllBytes($Save)) -ceq $Expected
     } $OperatorSeconds
     $null = Wait-Observed 'pre-restore recovery snapshot' {
@@ -752,13 +752,13 @@ try {
         }
         Test-StandaloneOverlay $Sidecar $FixtureExe $FixtureHome
     } else {
-        Assert-Observed $Launcher 'Supply -Launcher with the unpacked or installed Windows Launcher executable.'
-        $Packaged = (Resolve-Path -LiteralPath $Launcher).Path
+        Assert-Observed $Library 'Supply -Library with the unpacked or installed Windows Library executable.'
+        $Packaged = (Resolve-Path -LiteralPath $Library).Path
         $Resources = Join-Path (Split-Path -Parent $Packaged) 'resources'
         $Sidecar = (Resolve-Path -LiteralPath (Join-Path $Resources 'rezics-overlay.exe')).Path
-        $Report.artifacts = Get-LauncherArtifacts $Packaged
+        $Report.artifacts = Get-LibraryArtifacts $Packaged
         $Report.artifacts['fixture'] = (Get-FileHash -LiteralPath $FixtureExe).Hash
-        Test-PackagedLauncher $Packaged $Sidecar $FixtureExe $FixtureHome
+        Test-PackagedLibrary $Packaged $Sidecar $FixtureExe $FixtureHome
     }
     $Report.status = 'passed'
 } catch {
@@ -771,7 +771,7 @@ try {
             $null = Get-OwnedChild $PackagedRun.owner $PackagedRun.overlay
             $null = Get-OwnedChild $PackagedRun.owner $PackagedRun.fixture
         } catch {
-            $CleanupProblems.Add("Could not recheck the controlled Launcher children: $($_.Exception.Message)")
+            $CleanupProblems.Add("Could not recheck the controlled Library children: $($_.Exception.Message)")
         }
     }
     for ($Index = $Owned.Count - 1; $Index -ge 0; $Index--) {

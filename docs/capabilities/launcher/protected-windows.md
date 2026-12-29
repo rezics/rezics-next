@@ -17,7 +17,7 @@ installation, elevated access or a launcher of its own. Ordinary play is unchang
    Games that require writing beside the executable or saving only in the guest profile cannot use
    that location for persistent progress. Launcher does not redirect writes.
 4. Quit the game, close **Windows Sandbox** and confirm discard. This discards the guest's private files.
-   Writes through `C:\Saves` survive. Confirm closure in Launcher, including after a failed VM start.
+   Writes through `C:\Saves` survive. Confirm closure in Library, including after a failed VM start.
    A guest reboot can preserve the VM. Closing the game alone leaves the VM open.
 
 The Sandbox desktop provides display and sound output. The client requests software graphics, a protected
@@ -34,8 +34,8 @@ It requires a supported edition such as Pro, Enterprise or Education, hardware v
 [the Windows feature](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/windows-sandbox-install).
 It never requests elevation, installs a component or retries through ordinary play.
 
-The Launcher host rechecks the reviewed game and save trees, including their separation from Launcher
-data, and creates missing saves before handing them to the adapter. Use a dedicated local folder, free
+The Library host rechecks the reviewed game and save trees, including their separation from the Library
+profile, and creates missing saves before handing them to the adapter. Use a dedicated local folder, free
 of links, credentials and unrelated files. Keep both folders stable during startup and play. These are
 live path mappings. Sandbox cannot pin a snapshot or protect against another host process replacing
 files, changing permissions or modifying the configuration as the same user.
@@ -58,7 +58,7 @@ paths. Never reuse it.
 
 ## Native acceptance
 
-With a packaged Launcher and a harmless portable fixture, verify a fresh desktop, read-only game
+With a packaged Library app and a harmless portable fixture, verify a fresh desktop, read-only game
 files, persistent save writes, discarded guest profile changes, sound output, software display, blocked
 redirections and offline networking. Repeat with networking approved and verify LAN reachability in
 a controlled network. Observe a client exit before VM closure, a failed startup and a second launch

@@ -53,7 +53,7 @@ copy. The publication step claims a vacant instance directory. Matching source p
 selected file hashes identify the same import across retries, including after restart or archival. Use
 Duplicate for another independent copy.
 
-The source must be separate from Launcher data. The importer rejects links, hard-linked files, reparse
+The source must be separate from Library storage. The importer rejects links, hard-linked files, reparse
 points, non-portable paths, name collisions and mounted subfolders on a different device. Windows uses a
 fixed, non-interactive system PowerShell file-attribute query for reparse tags unavailable through Node.
 It receives paths as data on standard input and fails closed when attributes are unavailable.
@@ -64,6 +64,6 @@ path, 4 MiB per metadata, settings, world JSON or level file, 512 MiB per other 
 and copied. Once publication begins the final move determines the result.
 
 [Core fixtures](../../../packages/launcher-core/test/minecraft-folder.test.ts) and
-[desktop interaction tests](../../../apps/launcher/src/plugins/minecraft/folder.test.tsx) use synthetic folders,
+[desktop interaction tests](../../../apps/library/src/plugins/minecraft/folder.test.tsx) use synthetic folders,
 metadata and file contents. They check review, isolation, cancellation, replay and failure recovery.
 Real game compatibility and world entry remain part of [Minecraft verification](minecraft-evidence.md).

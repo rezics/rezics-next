@@ -27,7 +27,7 @@ what you supply and what its tools return, even when a tool works on local data.
 Remove private details before sending an excerpt to a remote model.
 
 The [host guide](../../../examples/agents/README.md) explains how to inspect an operation,
-choose the account and restrict a session. Browser, Launcher and Vault have separate
+choose the account and restrict a session. Browser, [REZICS Library](../applications/library.md) and Vault have separate
 approval steps. A general REZICS connection cannot unlock them.
 
 ## Compare two answers

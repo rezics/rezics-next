@@ -67,7 +67,7 @@ about new revocations.
 A block binds the extension ID, version and SHA-256. It survives restart, removal and clearing
 activity. Choosing the same bytes from GitHub or disk cannot bypass it. Launcher records the
 decision under `workbench/revocations/` in this profile. If storage fails, Launcher blocks the
-file for this session. Fix profile storage and repeat the status check before closing Launcher.
+file for this session. Fix profile storage and repeat the status check before closing REZICS Library.
 
 - For a revoked installed file, Launcher stops its contributions and interrupts running scripts
   that rely on it. [Required dependents](extension-dependencies.md#resolve-a-blocker) pause.
@@ -126,7 +126,7 @@ a prompt. Use a disposable profile for development.
 
 ## Offline recovery observation
 
-On Linux, separate [headless host](../../../apps/launcher/host.md) processes
+On Linux, separate [headless host](../../../apps/library/host.md) processes
 opened the same new profile for every command. A local text-only extension added a note to a Minecraft
 1.21.1 instance's Version page. The host reported the contribution in `extension-context` until
 `disable`. Changing the file from 2.0.0 to 2.1.0 after preview invalidated approval and left 1.0.0

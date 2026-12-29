@@ -158,7 +158,7 @@ describe('Desktop Subject links', () => {
     'rezics-desktop://open.evil.test',
     'rezics-desktop://open:80',
     'rezics-desktop://evil@open',
-    'rezics-launcher://open',
+    'rezics-library://open',
     'file://open',
   ])('rejects another authority or scheme %s', (origin) => {
     expect(parseSubjectLink(`${origin}${overview}`, webOrigin)).toBeUndefined();

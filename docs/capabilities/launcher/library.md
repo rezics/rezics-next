@@ -40,7 +40,8 @@ Each filter can include up to 64 distinct sources.
 
 ## Navigation
 
-Library opens on the local device. In **Games**, use a game's options menu to pin it in the current
+Choose the **Games** [workspace](workspaces.md) to open Launcher with its game controls.
+Use a game's options menu to pin it in the current
 workspace or choose **Workspaces** to change where that installation appears. **Add existing** brings
 an installed game or tool into this workspace. Adding a tool keeps the game list and its controls.
 The workspace search finds both games and tools. Game filters apply only to games.

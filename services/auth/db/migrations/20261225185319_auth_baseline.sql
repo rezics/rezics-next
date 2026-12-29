@@ -4648,7 +4648,7 @@ CREATE TABLE public.session (
       "authMethods" IN ('pwd','pop','private_key_jwt','operator','pwd otp mfa','pop otp mfa') OR
       ("authMethods" IN ('federated','federated otp mfa') AND "clientId"='login' AND "grantedScope"=''))),
     CONSTRAINT session_device_generation_check CHECK ((device_generation >= 0)),
-    CONSTRAINT session_device_grant CHECK ((((device_grant_id IS NULL) OR ("clientId" = 'rezics-launcher'::text)) AND ((device_name IS NULL) OR (device_grant_id IS NOT NULL)) AND ((device_generation = 0) OR (device_name IS NOT NULL)))),
+    CONSTRAINT session_device_grant CHECK ((((device_grant_id IS NULL) OR ("clientId" = 'rezics-library'::text)) AND ((device_name IS NULL) OR (device_grant_id IS NOT NULL)) AND ((device_generation = 0) OR (device_name IS NOT NULL)))),
     CONSTRAINT session_device_grant_id_check CHECK ((device_grant_id ~ '^[A-Za-z0-9_-]{43}$'::text)),
     CONSTRAINT session_device_name_check CHECK ((char_length(device_name) BETWEEN 1 AND 64)),
     CONSTRAINT session_dpop_jkt_check CHECK ((dpop_jkt ~ '^[A-Za-z0-9_-]{43}$'::text)),

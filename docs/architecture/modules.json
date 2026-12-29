@@ -234,7 +234,7 @@
       ]
     },
     {
-      "path": "apps/launcher/src",
+      "path": "apps/library/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
       "exclude": [
         "**/*.test.*",
@@ -252,7 +252,7 @@
       "exclude": ["**/fixture.json", "**/fixtures/**", "**/test/**", "**/tests/**"]
     },
     {
-      "path": "apps/launcher/scripts/rezics-device-authorization.ts",
+      "path": "apps/library/scripts/rezics-device-authorization.ts",
       "extensions": [".ts"]
     },
     {
@@ -398,6 +398,16 @@
     },
     {
       "path": "packages/launcher-core/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/library-contract/src",
+      "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
+      "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
+    },
+    {
+      "path": "packages/library-core/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".json"],
       "exclude": ["**/*.test.*", "**/*.spec.*", "**/test/**", "**/tests/**", "**/fixtures/**"]
     },
@@ -1357,6 +1367,7 @@
         "services/kernel/src/library/native-public-output-cost.ts"
       ],
       "allowedDependencies": [
+        "library-contract",
         "access-policy",
         "auth-contract",
         "bounds",
@@ -1394,6 +1405,7 @@
       "capabilities": ["library"],
       "postgresPaths": ["services/kernel/src/library/**"],
       "compositionEntries": [
+        "services/kernel/src/library/resource-routes.ts",
         "services/kernel/src/library/collection-reads.ts",
         "services/kernel/src/library/collection-designation-routes.ts",
         "services/kernel/src/library/collection-routes.ts",
@@ -2593,6 +2605,7 @@
       "publicEntries": [
         "apps/web/src/library/adapters/community-follow.tsx",
         "apps/web/src/library/application.tsx",
+        "apps/web/src/library/resources/page.tsx",
         "apps/web/src/library/collections/editor/collection-add-review.tsx",
         "apps/web/src/library/collections/collection-choice.ts",
         "apps/web/src/library/continue/hosted-checkpoint-books.tsx",
@@ -2736,6 +2749,7 @@
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
+        "apps/web/src/library/resources/server.ts",
         "apps/web/src/library/archive-entry-recovery/index.ts",
         "apps/web/src/library/asset-library.tsx",
         "apps/web/src/library/bulk-operation-recovery-server.ts",
@@ -2778,6 +2792,7 @@
         "apps/web/src/library/record-selection.ts"
       ],
       "allowedDependencies": [
+        "library-contract",
         "browser-reader-lifetime",
         "document-schema",
         "operations-resource",
@@ -4820,16 +4835,18 @@
       "capabilities": ["handbook-publishing"]
     },
     {
-      "id": "launcher",
+      "id": "library-desktop",
       "kind": "adapter",
       "owner": "launcher",
       "paths": [
-        "apps/launcher/scripts/rezics-device-authorization.ts",
-        "apps/launcher/src/**",
+        "apps/library/scripts/rezics-device-authorization.ts",
+        "apps/library/src/**",
         "examples/launcher/extensions/*/manifest.json"
       ],
-      "publicEntries": ["@rezics/launcher/host"],
+      "publicEntries": ["@rezics/library/host"],
       "allowedDependencies": [
+        "library-contract",
+        "library-core",
         "auth-contract",
         "auth-request-proofs",
         "client",
@@ -4841,7 +4858,7 @@
         "launcher-core",
         "ui"
       ],
-      "capabilities": ["launcher-desktop"]
+      "capabilities": ["library-desktop", "launcher-desktop"]
     },
     {
       "id": "local-editor",
@@ -5000,6 +5017,24 @@
       "publicEntries": ["@rezics/geo-contract", "@rezics/geo-contract/limits"],
       "allowedDependencies": [],
       "capabilities": ["geo-contract"]
+    },
+    {
+      "id": "library-contract",
+      "kind": "contract",
+      "owner": "launcher",
+      "paths": ["packages/library-contract/src/**"],
+      "publicEntries": ["@rezics/library-contract"],
+      "allowedDependencies": [],
+      "capabilities": ["library-contract"]
+    },
+    {
+      "id": "library-core",
+      "kind": "adapter",
+      "owner": "launcher",
+      "paths": ["packages/library-core/src/**"],
+      "publicEntries": ["@rezics/library-core"],
+      "allowedDependencies": ["library-contract"],
+      "capabilities": ["library-bindings"]
     },
     {
       "id": "launcher-contract",
@@ -5592,6 +5627,7 @@
         "@rezics/client/reading-finish"
       ],
       "allowedDependencies": [
+        "library-contract",
         "benchmark-reports",
         "benchmark-tasks",
         "access-policy",
