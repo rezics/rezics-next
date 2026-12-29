@@ -45,7 +45,7 @@ function imported(game: StoredInstance) {
 async function installation(root: string, game: LocalInstance, signal?: AbortSignal) {
   const { dir, name, ext } = parse(game.executable);
   if (dir === dirname(dir) || relative(dir, game.workingDirectory) || pathOverlaps(dir, await storagePath(root)))
-    throw new Error('Use the game executable in its own working folder, separate from Launcher data.');
+    throw new Error('Use the game executable in its own working folder, separate from Library storage.');
   if (ext.toLowerCase() !== '.exe' || !(await fileInfo(join(dir, name + '_Data')))?.isDirectory())
     throw new Error('Choose the Windows Unity game executable beside its matching _Data folder.');
   const exe = await importInfo(game.executable);

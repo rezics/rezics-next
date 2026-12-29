@@ -329,7 +329,7 @@ export function LocalGameForm({
             <NativeDisclosure label="Repair with a local agent">
               <p>
                 For ten minutes, local agents can propose this repair without seeing your paths. Review the plan in
-                Launcher before it can change these settings.
+                REZICS Library before it can change these settings.
               </p>
               <Button
                 variant="outline"

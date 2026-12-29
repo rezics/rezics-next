@@ -70,7 +70,7 @@ export function protectedGameDesktop(core: Core, approve: Approval) {
           `Read-only game folder and all its contents\n${review.directory}`,
           `Writable saves, including existing files\n${review.saves}`,
           ...guestAccess(review.platform, basename(review.executable)),
-          'Use only a portable game with its own files. No installers, launch arguments, Launcher profile or Overlay.',
+          'Use only a portable game with its own files. No installers, launch arguments, Library profile or Overlay.',
         ].join('\n\n'),
         'Start protected',
       );

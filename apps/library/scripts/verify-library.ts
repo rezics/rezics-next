@@ -121,7 +121,7 @@ async function verify(output: string, sandbox: string) {
     page.setDefaultTimeout(10_000);
     const byButton = (name: string) =>
       (['Launcher', 'Collections', 'Extensions'].includes(name)
-        ? page.getByRole('navigation', { name: 'Launcher', exact: true })
+        ? page.getByRole('navigation', { name: 'REZICS Library', exact: true })
         : page
       ).getByRole('button', { name, exact: true });
     const click = (name: string) => byButton(name).click();
@@ -326,7 +326,7 @@ async function verify(output: string, sandbox: string) {
     await page.waitForFunction(() => document.querySelectorAll('.game-tile').length === 1);
     await game('Aurora II').click({ button: 'right' });
     await menu('Collections and cover');
-    await dialog.getByLabel('Local cover image').setInputFiles(join(root, '.temp/app/launcher.png'));
+    await dialog.getByLabel('Local cover image').setInputFiles(join(root, '.temp/app/library.png'));
     await byButton('Reset cover').waitFor();
     await click('Done');
     await page.reload();
@@ -497,7 +497,7 @@ async function verify(output: string, sandbox: string) {
     assert.equal(await games.locator('.game-tile').count(), 1);
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, []);
-    assert.equal(await application.evaluate(() => process.env.REZICS_LAUNCHER_TEST_ONLINE_ATTEMPT), undefined);
+    assert.equal(await application.evaluate(() => process.env.REZICS_LIBRARY_TEST_ONLINE_ATTEMPT), undefined);
     const result = { status: 'passed', views, requests, errors, installed: titles.length + 3 };
     await context.tracing.stop();
     await writeFile(join(output, 'result.json'), JSON.stringify(result, null, 2));

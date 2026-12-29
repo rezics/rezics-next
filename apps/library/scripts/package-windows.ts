@@ -2,6 +2,7 @@ import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
+import { libraryHostExecutable } from '../src/shared/identity';
 import { minecraftClientResource, parseMinecraftClientId } from '../src/shared/minecraft-client';
 import { readWindowsOverlayFiles } from './windows-overlay';
 
@@ -13,7 +14,6 @@ if (!overlayFile?.isFile() || !basename(overlay).toLowerCase().endsWith('.exe'))
 const overlayFiles = await readWindowsOverlayFiles(overlay);
 
 const resources = '.temp/resources';
-const hostCommand = 'rezics-launcher-host.exe';
 const configuredClient = process.env.REZICS_MINECRAFT_CLIENT_ID?.trim() ?? '';
 const minecraftClient = parseMinecraftClientId(configuredClient);
 if (configuredClient && !minecraftClient) {
@@ -27,14 +27,14 @@ const host = await Bun.build({
     ...(process.platform === 'win32' && process.arch === 'x64'
       ? { executablePath: process.execPath }
       : { target: 'bun-windows-x64' as const }),
-    outfile: resolve(resources, hostCommand),
-    windows: { icon: resolve('.temp/app/launcher.ico') },
+    outfile: resolve(resources, libraryHostExecutable),
+    windows: { icon: resolve('.temp/app/library.ico') },
     autoloadDotenv: false,
     autoloadBunfig: false,
   },
-  define: { REZICS_PACKAGED_LAUNCHER_HOST: 'true' },
+  define: { REZICS_PACKAGED_LIBRARY_HOST: 'true' },
 });
-if (!host.success) throw new AggregateError(host.logs, 'Could not build the Windows Launcher host.');
+if (!host.success) throw new AggregateError(host.logs, 'Could not build the Windows Library host.');
 await writeFile(`${resources}/rezics-overlay.exe`, overlayFiles.executable);
 await writeFile(resolve(resources, minecraftClientResource), `${minecraftClient ?? ''}\n`);
 if (overlayFiles.loader) {

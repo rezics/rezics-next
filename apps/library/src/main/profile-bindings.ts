@@ -39,7 +39,7 @@ export async function readBindings(dataDir: string, catalogUrl: string, accountI
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
   }
-  throw new Error('Local profile links could not be read. Recover the Launcher profile before changing links.');
+  throw new Error('Local profile links could not be read. Recover the Library profile before changing links.');
 }
 
 export async function lookupProfile(dataDir: string, catalogUrl: string, accountId: string, instanceId: string) {

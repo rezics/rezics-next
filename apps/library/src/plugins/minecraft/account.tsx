@@ -474,7 +474,7 @@ function AccountManager({ api, instance, accounts }: AccountProps & { accounts: 
       )}
       {hasMicrosoft && !data?.persistent && (
         <p className="muted">
-          Microsoft accounts are held in memory until Launcher closes. Offline players stay on this device.
+          Microsoft accounts are held in memory until REZICS Library closes. Offline players stay on this device.
         </p>
       )}
       {action.pending && !signingIn && <Pending>Updating account…</Pending>}

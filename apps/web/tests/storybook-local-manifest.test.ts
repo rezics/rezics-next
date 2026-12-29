@@ -59,7 +59,7 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
     {
       workspace: 'apps/library',
       title: 'Library/Installed Games',
-      overviewHeading: 'Explore Launcher',
+      overviewHeading: 'Explore REZICS Library',
       prop: 'development',
       port: await unusedPort(),
     },

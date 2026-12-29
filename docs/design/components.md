@@ -99,7 +99,7 @@ on cards, detail pages and replies.
 **Expand in place only if the closed section owns its full row in the card, column, sidebar, panel or page.**
 Ignore wrappers and incidental wrapping. An independent command such as Pin rules out inline expansion.
 
-- A navigation group’s name, count and arrow can own one row. In [Launcher](../capabilities/launcher/library.md#navigation),
+- A navigation group’s name, count and arrow can own one row. In [REZICS Library](../capabilities/launcher/library.md#navigation),
   the name opens the collection. Its arrow shows or hides games below it.
 - Give a [disclosure](../../packages/ui/docs/controls.md#form-fields) such as a score distribution its own row.
 - Use a [menu or popover](../../packages/ui/docs/overlays.md#menu) for

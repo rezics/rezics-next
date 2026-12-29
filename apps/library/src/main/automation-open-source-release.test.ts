@@ -13,7 +13,7 @@ test.skipIf(process.platform !== 'linux' || !['x64', 'arm64'].includes(process.a
     await mkdir(scratch, { recursive: true });
     const root = await mkdtemp(join(scratch, 'automation-open-source-release-'));
     const dataDir = join(root, 'profile');
-    const command = join(root, 'rezics-launcher-host');
+    const command = join(root, 'rezics-library-host');
     const catalogUrl = 'https://catalog.example.test';
     const artifactUrl = 'https://artifacts.example.test';
     const catalogue = '/v1/launcher/packages';
@@ -138,9 +138,9 @@ while [ ! -f allow-exit ]; do sleep 0.05; done
       const built = await Bun.build({
         entrypoints: [hostScript],
         compile: { outfile: command, autoloadDotenv: false, autoloadBunfig: false },
-        define: { REZICS_PACKAGED_LAUNCHER_HOST: 'true' },
+        define: { REZICS_PACKAGED_LIBRARY_HOST: 'true' },
       });
-      if (!built.success) throw new AggregateError(built.logs, 'Could not build the Launcher Host CLI fixture.');
+      if (!built.success) throw new AggregateError(built.logs, 'Could not build the Library host CLI fixture.');
       host = await openHost();
       expect(damaged.length).toBe(intact.length);
       expect(damaged).not.toEqual(intact);

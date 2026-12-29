@@ -260,7 +260,7 @@ function LastAttempt({ tool }: { tool: CreativeTool }) {
     <DropdownMenuLabel className="grid gap-1">
       {last && <span>Last attempt · {new Date(last.at).toLocaleString()}</span>}
       {tool.running
-        ? 'Closing Launcher leaves the application open. Close it before changing the shortcut.'
+        ? 'Closing REZICS Library leaves the application open. Close it before changing the shortcut.'
         : last?.outcome === 'opened'
           ? 'Start requested'
           : last?.outcome === 'closed' && 'Application process closed'}

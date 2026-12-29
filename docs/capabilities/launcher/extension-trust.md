@@ -67,7 +67,7 @@ about new revocations.
 A block binds the extension ID, version and SHA-256. It survives restart, removal and clearing
 activity. Choosing the same bytes from GitHub or disk cannot bypass it. Launcher records the
 decision under `workbench/revocations/` in this profile. If storage fails, Launcher blocks the
-file for this session. Fix profile storage and repeat the status check before closing Launcher.
+file for this session. Fix profile storage and repeat the status check before closing REZICS Library.
 
 - For a revoked installed file, Launcher stops its contributions and interrupts running scripts
   that rely on it. [Required dependents](extension-dependencies.md#resolve-a-blocker) pause.

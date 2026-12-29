@@ -186,7 +186,7 @@ export async function prepareWindows(input: ProtectedGameInput): Promise<Protect
   if (pathOverlaps(reviewed.directory, temp)) throw new Error(unsafe);
   const env = systemEnvironment(temp);
   const stage = await mkdtemp(win32.join(temp, 'rezics-sandbox-')).catch(() => {
-    throw new Error('Allow Launcher to create a private Windows Sandbox configuration in local temporary storage.');
+    throw new Error('Allow REZICS Library to create a private Windows Sandbox configuration in local temporary storage.');
   });
   const config = win32.join(stage, 'play.wsb');
   let created = false;
@@ -216,7 +216,7 @@ export async function prepareWindows(input: ProtectedGameInput): Promise<Protect
     }
   } catch {
     await cleanup();
-    throw new Error('Allow Launcher to write its private Windows Sandbox configuration.');
+    throw new Error('Allow REZICS Library to write its private Windows Sandbox configuration.');
   }
   return { command: sandbox, args: [config], cwd: system, env, cleanup };
 }

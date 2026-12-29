@@ -143,7 +143,7 @@ test.skipIf(process.platform === 'win32')(
       attempt.child.kill('SIGINT');
       const { code, stderr } = await attempt.done;
       expect(code).toBe(1);
-      expect(stderr).toContain('The Launcher command was interrupted.');
+      expect(stderr).toContain('The Library command was interrupted.');
       await Promise.race([cancelled.promise, waitForAbort()]);
       expect((await cli('minecraft-pack', instanceId)).versionId).toBe('Original');
       expect(changes).toEqual([]);

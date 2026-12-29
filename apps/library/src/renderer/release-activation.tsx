@@ -84,7 +84,7 @@ function ReleaseAccess({ dismiss, children }: { dismiss: () => void; children: R
         <DialogTitle>Game release from REZICS</DialogTitle>
         <DialogDescription>
           {online
-            ? 'Reviewing this link contacts REZICS. Launcher will stay in offline mode.'
+            ? 'Reviewing this link contacts REZICS. Library will stay in offline mode.'
             : 'Connect to review this release or close the link and continue using your local library.'}
         </DialogDescription>
         <div className="actions">

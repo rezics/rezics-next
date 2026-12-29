@@ -95,7 +95,7 @@ export async function modDirectory(
     pathOverlaps(target, save) ||
     pathOverlaps(target, await storagePath(save))
   ) {
-    throw new Error('Keep mods separate from the Launcher profile and the save folder.');
+    throw new Error('Keep mods separate from the Library profile and the save folder.');
   }
   let directory = game;
   for (const segment of root.directory.split('/')) {
@@ -220,7 +220,7 @@ export async function importInfo(path: string) {
 export async function pendingModChanges(profile: string) {
   const pending = new Map<string, Set<string>>();
   const folder = join(profile, 'workbench');
-  await checkLocalDirectory(profile, 'Launcher profile');
+  await checkLocalDirectory(profile, 'Library profile');
   await checkLocalDirectory(folder, 'workbench');
   if (!(await fileInfo(folder))) return pending;
   for await (const { name } of await opendir(folder)) {
@@ -239,7 +239,7 @@ export async function pendingModChanges(profile: string) {
 export async function receiptPaths(access: LoaderAccess) {
   const { instance, owner, loader, profile } = access;
   const folder = join(profile, 'workbench');
-  await checkLocalDirectory(profile, 'Launcher profile');
+  await checkLocalDirectory(profile, 'Library profile');
   await checkLocalDirectory(folder, 'workbench');
   const key = revisionOf(instance.id, owner.manifest.id, loader.id);
   if (!extensionIdPattern.test(owner.manifest.id)) throw new Error(stale);

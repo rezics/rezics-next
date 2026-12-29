@@ -10,7 +10,7 @@ enabled extensions contribute resource collections, select one in the provider l
    Yes Steve Model build for the selected loader and game version. Return to **Mod resources**
    and choose **Refresh**. The panel checks installed JAR metadata for `yes_steve_model` and shows
    the version and actual file name. A matching filename alone is insufficient.
-2. Choose **Choose model** and select an original `.ysm` file or model ZIP outside Launcher data.
+2. Choose **Choose model** and select an original `.ysm` file or model ZIP outside Library storage.
    Check the destination, size and checksum. In supported ZIPs the review also shows the title
    and authors from the descriptor. Only import a model you have permission to use.
 3. Choose **Import model** to copy the selected file intact. **Cancel** discards the review.

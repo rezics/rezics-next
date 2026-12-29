@@ -136,7 +136,7 @@ async function play(original?: Buffer) {
     await captureWindow(app, page, join(output, original ? 'returned.png' : 'saved.png'));
     if (original)
       assert.equal(await readFile(join(game, 'returned.txt'), 'utf8'), 'The last ferry is ready to return.');
-    assert.equal(await app.evaluate(() => process.env.REZICS_LAUNCHER_TEST_ONLINE_ATTEMPT), undefined);
+    assert.equal(await app.evaluate(() => process.env.REZICS_LIBRARY_TEST_ONLINE_ATTEMPT), undefined);
   } finally {
     await app.close();
   }

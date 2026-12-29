@@ -61,7 +61,7 @@ function inside(folder: string, file: string) {
 }
 
 function unavailable(): never {
-  throw new Error('Choose a local game folder without links, outside Launcher storage.');
+  throw new Error('Choose a local game folder without links, outside Library storage.');
 }
 
 // Check each component before descending, including ancestors of the picker selection.

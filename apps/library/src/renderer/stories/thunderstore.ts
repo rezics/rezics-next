@@ -58,7 +58,7 @@ function example(key: ThunderstoreProfile, roots: string[], settings: string[] =
   );
   return {
     ...key,
-    directory: 'D:/Launcher/thunderstore/' + key.community + '/' + key.profile,
+    directory: 'D:/REZICS Library/thunderstore/' + key.community + '/' + key.profile,
     overlaySha256: sha,
     files,
     portable: {
@@ -244,7 +244,7 @@ export function modProfiles(
         current,
         selection,
         executable: destination + 'HarborPilot.exe',
-        runtime: input ? 'D:/Launcher/instances/game-harbor/.rezics-bepinex-' + sha : undefined,
+        runtime: input ? 'D:/REZICS Library/instances/game-harbor/.rezics-bepinex-' + sha : undefined,
         existing,
         packages: profile?.portable.packages.filter((pkg) => selected.has(pkg.pin)) ?? [],
         files: profile?.files.filter((file) => file.pin && selected.has(file.pin) && !file.path.endsWith('.sh')) ?? [],

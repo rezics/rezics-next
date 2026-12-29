@@ -120,7 +120,7 @@ async function confirmReview(canvas: HTMLElement) {
     canvas.querySelector('#device-user-code')
   )
     throw new Error(
-      'Review must show the current account, registered Launcher and exact scopes only after inspection.',
+      'Review must show the current account, registered REZICS Library app and exact scopes only after inspection.',
     );
   await waitFor(() => canvas.ownerDocument.activeElement === review);
   expectCodePrivate(canvas);

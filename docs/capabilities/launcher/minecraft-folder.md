@@ -53,7 +53,7 @@ copy. The publication step claims a vacant instance directory. Matching source p
 selected file hashes identify the same import across retries, including after restart or archival. Use
 Duplicate for another independent copy.
 
-The source must be separate from Launcher data. The importer rejects links, hard-linked files, reparse
+The source must be separate from Library storage. The importer rejects links, hard-linked files, reparse
 points, non-portable paths, name collisions and mounted subfolders on a different device. Windows uses a
 fixed, non-interactive system PowerShell file-attribute query for reparse tags unavailable through Node.
 It receives paths as data on standard input and fails closed when attributes are unavailable.

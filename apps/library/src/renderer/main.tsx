@@ -462,11 +462,11 @@ function Launcher({ account }: { account: ReactNode }) {
           <PanelLeft />
         </Button>
         <div className="brand">
-          <RezicsMark product="launcher" />
-          <strong>REZICS</strong>
+          <RezicsMark product="library" />
+          <strong>REZICS Library</strong>
           <WorkspaceSwitcher state={workspaces} />
         </div>
-        <nav aria-label="Launcher">
+        <nav aria-label="REZICS Library">
           <Button
             variant="ghost"
             aria-current={
@@ -804,10 +804,10 @@ function Launcher({ account }: { account: ReactNode }) {
               </Button>
               {accountName && accountName !== accountId && (
                 <p className="wrap-anywhere">
-                  Signed in to Launcher as <bdi>{accountName}</bdi>
+                  Signed in to REZICS Library as <bdi>{accountName}</bdi>
                 </p>
               )}
-              <p className="muted">Your browser can use a different account from Launcher.</p>
+              <p className="muted">Your browser can use a different account from REZICS Library.</p>
               <Button
                 className="self-start"
                 disabled={libraryAction.pending}
@@ -1495,7 +1495,7 @@ export function LauncherApp({ development }: { development: boolean }) {
           </AppearanceProvider>
         </LoadingFeedbackProvider>
       ) : (
-        <p role="alert">Open this page in the REZICS Launcher desktop app.</p>
+        <p role="alert">Open this page in the REZICS Library desktop app.</p>
       )}
     </CSPProvider>
   );

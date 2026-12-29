@@ -1,4 +1,4 @@
-# Creative assets across Zones, Library and Launcher
+# Creative assets from Zones to a Library project
 
 A level designer finds a lantern in a collection of props. The artist also lists it in a personal
 store. The designer wants to save it once, choose the glTF version and later use that exact file
@@ -19,7 +19,7 @@ in a project. A colleague needs to reproduce the selection after an update.
 The [online Launcher shelf](../../capabilities/launcher/rezics-shelf.md#read-a-library-shelf) offers
 video games and visual novels. Neither the [typed sources](../../../apps/library/src/shared/library-cloud.ts)
 nor the [shelf picker](../../../apps/library/src/renderer/rezics-shelf.tsx) offers a creative asset shelf.
-The file tools above do not establish a continuous path from a Zone to a Launcher project.
+The file tools above do not establish a continuous path from a Zone to a [REZICS Library project](../applications/library.md).
 
 ## Proposed Assets Zone and Library template
 
@@ -33,7 +33,7 @@ Before adopting this proposal, follow the same selection through three cases.
 
 1. Save the lantern in one Zone, then visit the artist’s Zone. Check the same saved record even if
    the result falls beyond the first page in both sets. Removing a Zone should leave the personal record.
-2. Choose between two formats for one version. A Launcher handoff must preserve the version,
+2. Choose between two formats for one version. A desktop handoff must preserve the version,
    format and actual file. A matching title alone cannot select the download.
 3. Lose the team seat before downloading. Recheck current access. A local file and a past project
    snapshot each answer separate questions about what was used.

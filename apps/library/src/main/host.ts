@@ -30,7 +30,7 @@ export type LauncherHost = Awaited<ReturnType<typeof createLauncherHost>>;
 
 export class LauncherProfileBusyError extends Error {
   constructor(cause: unknown) {
-    super('This library is open in another Launcher host. Close that host and retry.', { cause });
+    super('Another Library host has this profile open. Close that host and retry.', { cause });
   }
 }
 

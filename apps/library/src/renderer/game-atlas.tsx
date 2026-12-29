@@ -191,7 +191,7 @@ function AtlasSelection({
           No connection. You can still save, edit or forget the link.
         </p>
       ) : (
-        offline && <p className="muted">Opening a browser uses the network. Launcher stays in offline mode.</p>
+        offline && <p className="muted">Opening a browser uses the network. REZICS Library stays in offline mode.</p>
       )}
     </section>
   );

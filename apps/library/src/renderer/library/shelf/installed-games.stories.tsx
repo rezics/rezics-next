@@ -77,7 +77,7 @@ export const FindAndFavorite: Story = {
   tags: ['!dev', 'interaction'],
   beforeEach: withDesktop('returning'),
   play: async ({ canvas, userEvent }) => {
-    await canvas.findByRole('navigation', { name: 'Launcher' });
+    await canvas.findByRole('navigation', { name: 'REZICS Library' });
     const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
     if (sidebar) await userEvent.click(sidebar);
     const search = await canvas.findByRole('searchbox', { name: 'Search installed games' });
@@ -140,7 +140,7 @@ export const RecoverOverlay: Story = {
   tags: ['!dev', 'interaction'],
   beforeEach: withDesktop('playing'),
   play: async ({ canvas, userEvent }) => {
-    await canvas.findByRole('navigation', { name: 'Launcher' });
+    await canvas.findByRole('navigation', { name: 'REZICS Library' });
     const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
     if (sidebar) await userEvent.click(sidebar);
     await userEvent.click(await canvas.findByRole('button', { name: 'Retry Overlay' }));

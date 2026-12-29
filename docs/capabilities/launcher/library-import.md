@@ -75,7 +75,7 @@ Only the native folder picker supplies the root. The host rejects drive roots, U
 different devices below the root and canonical path changes. Linux scans require a recognized local
 filesystem and exclude FUSE mounts. Use a local disk. Filesystem checks cannot reliably distinguish
 every virtual mount from a local drive.
-The scan excludes Launcher storage, hidden descendants and known private or support directories.
+The scan excludes Library storage, hidden descendants and known private or support directories.
 It checks file metadata without reading executable contents. Manifest reads use regular, single-link
 files and a bounded handle read.
 

@@ -37,7 +37,7 @@ export async function inspectGamePath(
   const target = join(base, path);
   const issue = new Error(
     kind === 'save'
-      ? 'Choose an existing save folder in the original installation, without links or Launcher data.'
+      ? 'Choose an existing save folder in the original installation, without links or Library storage.'
       : 'Missing game evidence.',
   );
   try {

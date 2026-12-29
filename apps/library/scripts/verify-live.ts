@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { _electron as electron, type ElectronApplication } from 'playwright';
 import { desktopBinary, desktopEnvironment, openGamesWorkspace } from './desktop-fixture.ts';
-import { serveLauncher } from './live.ts';
+import { serveLibrary } from './live.ts';
 
 const root = resolve(import.meta.dirname, '..');
 assert.equal(JSON.parse(await readFile(resolve(root, '.temp/app/debug-check.json'), 'utf8')).debug, true);
@@ -11,9 +11,9 @@ const executablePath = await desktopBinary();
 const styles = '/src/renderer/styles.css';
 const extensions = '/src/renderer/workbench-extensions.tsx';
 let changed = false;
-const live = await serveLauncher([
+const live = await serveLibrary([
   {
-    name: 'launcher-live-edit-fixture',
+    name: 'library-live-edit-fixture',
     enforce: 'pre',
     transform(code, id) {
       if (!changed) return;
@@ -25,7 +25,7 @@ const live = await serveLauncher([
 const profile = await mkdtemp(resolve(root, '.temp/check-live-'));
 let application: ElectronApplication | undefined;
 try {
-  const [port] = live.env.REZICS_LAUNCHER_VITE.split(':');
+  const [port] = live.env.REZICS_LIBRARY_VITE.split(':');
   assert.equal(
     (await fetch('http://127.0.0.1:' + port + '/')).status,
     404,

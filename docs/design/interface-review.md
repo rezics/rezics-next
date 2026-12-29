@@ -82,7 +82,7 @@ even after the lottery moves on.
 ### Trace routes and callers
 
 Run `task design-inventory` in the checkout to inspect. Optionally supply saved Storybook indexes by
-catalogue ID (`web`, `account`, `ui`, `launcher`, `vault`, `browser`). Give parallel scans distinct names.
+catalogue ID (`web`, `account`, `ui`, `library`, `vault`, `browser`). Give parallel scans distinct names.
 
 ```sh
 DESIGN_INVENTORY=triage task design-inventory -- web=/path/to/web/index.json account=/path/to/auth/index.json

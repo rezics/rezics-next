@@ -34,7 +34,7 @@ Only an assignment created by the principal and verified for the authenticated a
 | Create or open an automated account or manage publishing credentials | [Automation](automation.md) |
 | Verify a grant or invalidate a Collection Kind decision | [Current consent](consent.md) |
 
-For client-specific work, choose [Website and Vault](website.md), [Launcher and CLI device authorization](device-authorization.md)
+For client-specific work, choose [Website and Vault](website.md), [Library and CLI device authorization](device-authorization.md)
 or [Sign in with REZICS](connect.md). Use the [application review procedure](review-apps.md) for publication decisions.
 
 ## Follow the data after a write

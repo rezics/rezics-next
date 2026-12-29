@@ -14,7 +14,7 @@ Keep [curated native installation](distribution.md) and its exact review intact.
 Import an already unpacked portable game in Launcher. Normal play keeps the existing game and network
 behavior. For a compatible local game, the player can instead review and start [one protected run](protected-play.md). Show
 the executable, exposed game directory, dedicated writable saves, network choice and restrictions
-before starting. Confirm the same proposal again in the host. No password, cloud credential, Launcher
+before starting. Confirm the same proposal again in the host. No password, cloud credential, Library
 profile, unrelated save or host environment belongs in the guest. Never retry an unavailable protected
 start as ordinary play. Limit this prototype to the OS facilities and launch forms that can uphold the
 review. It does not protect an installer run separately. A process observer alone provides no isolation.

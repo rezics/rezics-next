@@ -22,9 +22,9 @@ import { optionalText, record, text } from '../src/main/rpc-values';
 import { readPackagedMinecraftClientId } from '../src/shared/minecraft-client';
 import { createRezicsDeviceClient, deviceAccess } from './rezics-device-authorization';
 
-declare const REZICS_PACKAGED_LAUNCHER_HOST: boolean;
+declare const REZICS_PACKAGED_LIBRARY_HOST: boolean;
 const resources =
-  typeof REZICS_PACKAGED_LAUNCHER_HOST !== 'undefined' && REZICS_PACKAGED_LAUNCHER_HOST
+  typeof REZICS_PACKAGED_LIBRARY_HOST !== 'undefined' && REZICS_PACKAGED_LIBRARY_HOST
     ? resolve(dirname(process.execPath), 'resources')
     : undefined;
 const catalogUrl = process.env.REZICS_CATALOG_URL ?? 'https://api.rezics.com';
@@ -74,7 +74,7 @@ const localCommands = {
     description: 'Authorize this REZICS shelf read in a browser. Pass --revoke to revoke the session after the read.',
   },
   run: { input: 'path', argument: 'module', description: 'Run a local JavaScript or TypeScript module.' },
-  serve: { input: 'none', description: 'Keep the selected Launcher profile open to commands.' },
+  serve: { input: 'none', description: 'Keep the selected Library profile open to commands.' },
   'steam-play': {
     input: 'text',
     argument: 'instance-id',
@@ -83,7 +83,7 @@ const localCommands = {
 } as const satisfies Record<string, HostCommandDeclaration>;
 
 for (const name of Object.keys(localCommands)) {
-  if (isAutomationCommand(name)) throw new Error(`Duplicate Launcher command: ${name}.`);
+  if (isAutomationCommand(name)) throw new Error(`Duplicate Library command: ${name}.`);
 }
 
 type CommandDescription = HostCommandDeclaration & { name: string; plugin?: string };
@@ -224,7 +224,7 @@ async function invoke(dataDir: string, command: string, input: string, revokeDev
   }
   if (isAutomationCommand(command)) {
     const cancel = new AbortController();
-    const interrupt = () => cancel.abort(new Error('The Launcher command was interrupted.'));
+    const interrupt = () => cancel.abort(new Error('The Library command was interrupted.'));
     process.on('SIGINT', interrupt);
     try {
       print(await localAutomation(dataDir, await createRequest(command, input, cancel.signal), cancel.signal));
@@ -241,7 +241,7 @@ async function invoke(dataDir: string, command: string, input: string, revokeDev
   try {
     const script = await import(pathToFileURL(resolve(input)).href);
     if (typeof script.default !== 'function')
-      throw new Error('Export a default function that receives the Launcher host.');
+      throw new Error('Export a default function that receives the Library host.');
     await script.default(host);
   } finally {
     await host.close();
@@ -280,7 +280,7 @@ async function localAutomation(dataDir: string, request: AutomationRequest, sign
       if (request.command === 'quit-host')
         throw new Error('Start the terminal host with serve before requesting quit.');
       const purpose = request.command === 'start-game' ? 'starting a game' : `running ${request.command}`;
-      throw new Error(`Open Launcher or start the terminal host with serve before ${purpose}.`);
+      throw new Error(`Open REZICS Library or start the terminal host with serve before ${purpose}.`);
     }
     return await host.automate(request, signal);
   } finally {
@@ -341,7 +341,7 @@ async function readLibrary(dataDir: string, input: string, device?: { revoke: bo
       catalogUrl,
       async (signal) => {
         const { value } = await localAutomation(dataDir, { command: 'list-installed' }, signal);
-        if (!Array.isArray(value)) throw new Error('The Launcher host did not return an installation list.');
+        if (!Array.isArray(value)) throw new Error('The Library host did not return an installation list.');
         return value as Instance[];
       },
       credential,
@@ -355,7 +355,7 @@ async function readLibrary(dataDir: string, input: string, device?: { revoke: bo
   if (!device) return report(readToken);
   const client = createRezicsDeviceClient(process.env.REZICS_AUTH_URL, catalogUrl);
   const cancel = new AbortController();
-  const interrupt = () => cancel.abort(new Error('The Launcher command was interrupted.'));
+  const interrupt = () => cancel.abort(new Error('The Library command was interrupted.'));
   process.on('SIGINT', interrupt);
   process.on('SIGTERM', interrupt);
   try {
@@ -387,12 +387,12 @@ async function withSettingsApproval<T>(request: Record<string, unknown>, sync: (
   const scopes = ['app_data:read'];
   if (action === 'push' || action === 'clear') scopes.push('app_data:write');
   const cancel = new AbortController();
-  const interrupt = () => cancel.abort(new Error('The Launcher command was interrupted.'));
+  const interrupt = () => cancel.abort(new Error('The Library command was interrupted.'));
   process.on('SIGINT', interrupt);
   process.on('SIGTERM', interrupt);
   try {
     const session = await client.approveDevice(
-      'Launcher settings CLI',
+      'Library settings CLI',
       scopes,
       (code, url) => console.error(`Open ${url} and enter code ${code} to approve this settings command.`),
       cancel.signal,
@@ -405,7 +405,7 @@ async function withSettingsApproval<T>(request: Record<string, unknown>, sync: (
     } finally {
       await client
         .revoke(session.grant)
-        .catch(() => console.error('Could not confirm sign-out. Revoke Launcher settings CLI in account security.'));
+        .catch(() => console.error('Could not confirm sign-out. Revoke Library settings CLI in account security.'));
     }
   } finally {
     process.off('SIGINT', interrupt);

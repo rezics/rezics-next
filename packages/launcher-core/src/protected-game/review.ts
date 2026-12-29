@@ -103,7 +103,7 @@ async function checkLocation(
         /^\/(?:home(?:\/[^/]+)?|tmp|opt|media|mnt)$/u.test(directory))) ||
     (process.platform === 'win32' && /^(?:windows|program files(?: \(x86\))?|recovery)$/iu.test(parts[0]!))
   )
-    throw protectedFailure('Move this game to its own folder separate from system, home and Launcher data.');
+    throw protectedFailure('Move this game to its own folder separate from system, home and Library storage.');
   if (process.platform === 'linux') {
     // Device numbers alone cannot distinguish a bind mount from an ordinary subdirectory.
     const mounts = await readFile('/proc/self/mountinfo', { encoding: 'utf8', signal });

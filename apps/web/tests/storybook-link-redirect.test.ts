@@ -15,7 +15,7 @@ function resolveLink(path: string) {
   };
   const document = {
     currentScript: {
-      dataset: { launcher: encodeURIComponent('./launcher/'), account: encodeURIComponent('./account/') },
+      dataset: { library: encodeURIComponent('./library/'), account: encodeURIComponent('./account/') },
     },
   };
   Object.assign(location, {
@@ -27,11 +27,11 @@ function resolveLink(path: string) {
   return location;
 }
 
-test('installation bookmarks open the composed manager or the standalone Launcher canvas', () => {
+test('installation bookmarks open the composed manager or the standalone REZICS Library canvas', () => {
   const id = 'hosts-launcher-package-install-review--changes-ready';
-  expect(resolveLink(`/?path=/story/${id}`).searchParams.get('path')).toBe(`/story/launcher_${id}`);
+  expect(resolveLink(`/?path=/story/${id}`).searchParams.get('path')).toBe(`/story/library_${id}`);
   const preview = resolveLink(`/iframe.html?id=${id}&globals=theme:dark`);
-  expect(preview.pathname).toBe('/launcher/iframe.html');
+  expect(preview.pathname).toBe('/library/iframe.html');
   expect(preview.searchParams.get('id')).toBe(id);
   expect(preview.searchParams.get('globals')).toBe('theme:dark');
 });

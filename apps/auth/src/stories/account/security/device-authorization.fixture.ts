@@ -3,7 +3,7 @@ import { deviceLoginQuery, type DeviceReview } from '../../../device-verificatio
 import type { SignInPage } from '../../../signin-page';
 
 export const deviceCode = 'BCDFG-HJKLM';
-export const launcherName = 'REZICS Launcher';
+export const launcherName = 'REZICS Library';
 export const accountLabel = 'launcher-reader@example.test';
 const accountId = '01940000-0000-7000-8000-000000000417';
 

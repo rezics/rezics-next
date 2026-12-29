@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react';
 import { createServer, type Plugin } from 'vite';
 
 /** Serve source modules only to the matching local debug host. The window keeps its ordinary app origin. */
-export async function serveLauncher(probes: Plugin[] = []) {
+export async function serveLibrary(probes: Plugin[] = []) {
   const port = randomInt(32000, 49000);
   const host = '127.0.0.1';
   const challenge = randomBytes(24).toString('hex');
@@ -32,7 +32,7 @@ export async function serveLauncher(probes: Plugin[] = []) {
       ...probes,
       react(),
       {
-        name: 'launcher-dev-session',
+        name: 'library-dev-session',
         configureServer(vite) {
           vite.middlewares.use((request, response, next) => {
             if (request.headers['x-launcher-session'] !== challenge || request.method !== 'GET') {
@@ -69,7 +69,7 @@ export async function serveLauncher(probes: Plugin[] = []) {
     throw error;
   }
   return {
-    env: { REZICS_LAUNCHER_VITE: [port, challenge, proof].join(':') },
+    env: { REZICS_LIBRARY_VITE: [port, challenge, proof].join(':') },
     async refresh(path: string) {
       const client = server.environments.client;
       const module = await client.moduleGraph.getModuleByUrl(path);
@@ -82,7 +82,7 @@ export async function serveLauncher(probes: Plugin[] = []) {
 
 if (import.meta.main) {
   const electron: string = createRequire(import.meta.url)('electron');
-  const live = await serveLauncher();
+  const live = await serveLibrary();
   try {
     const inspect = process.argv.includes('--inspect-main');
     const child = spawn(

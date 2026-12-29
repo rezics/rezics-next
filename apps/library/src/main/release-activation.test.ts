@@ -26,15 +26,15 @@ function activationLink(): string {
 
 test('cold process arguments and warm single-instance data resolve the same exact release', () => {
   const link = activationLink();
-  const cold = releaseActivationArgument(['REZICS Launcher.exe', '--', link, '--original-process-start-time=1']);
+  const cold = releaseActivationArgument(['REZICS Library.exe', '--', link, '--original-process-start-time=1']);
   expect(cold).toEqual({ link, activation });
   expect(secondInstanceReleaseActivation({ releaseActivation: cold?.link })).toEqual(activation);
 
-  expect(releaseActivationArgument(['REZICS Launcher.exe', link, link])).toBeUndefined();
+  expect(releaseActivationArgument(['REZICS Library.exe', link, link])).toBeUndefined();
   expect(
-    releaseActivationArgument(['REZICS Launcher.exe', link, `${launcherReleaseActivationScheme}:bad`]),
+    releaseActivationArgument(['REZICS Library.exe', link, `${launcherReleaseActivationScheme}:bad`]),
   ).toBeUndefined();
-  expect(releaseActivationArgument(['REZICS Launcher.exe', 'rezics-launcher://app/'])).toBeUndefined();
+  expect(releaseActivationArgument(['REZICS Library.exe', 'rezics-launcher://app/'])).toBeUndefined();
   expect(secondInstanceReleaseActivation({ releaseActivation: activation })).toBeUndefined();
   expect(secondInstanceReleaseActivation({ releaseActivation: `${link}#override` })).toBeUndefined();
 });

@@ -34,5 +34,5 @@ export type PluginAutomationHandlers<Id extends BundledPluginId, Core = Launcher
 >;
 
 export function automationError(error: unknown) {
-  return error instanceof Error ? error.message : 'The Launcher host could not complete the command.';
+  return error instanceof Error ? error.message : 'The Library host could not complete the command.';
 }

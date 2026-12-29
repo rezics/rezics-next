@@ -37,14 +37,14 @@ const changed = 'The installation or Steam shortcuts changed. Review the shortcu
 const unsafeText = /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/u;
 
 async function hostPath(path: string) {
-  if (typeof path !== 'string' || !isAbsolute(path) || basename(path).toLowerCase() !== 'rezics-launcher-host.exe')
-    throw new Error('Select the installed REZICS Launcher host executable.');
+  if (typeof path !== 'string' || !isAbsolute(path) || basename(path).toLowerCase() !== 'rezics-library-host.exe')
+    throw new Error('Select the installed REZICS Library host executable.');
   const executable = commandPath(resolve(path));
   const info = await lstat(executable, { bigint: true }).catch(() => {
-    throw new Error('The Launcher host is missing. Reinstall REZICS Launcher for Windows and try again.');
+    throw new Error('The Library host is missing. Reinstall REZICS Library for Windows and try again.');
   });
   if (!info.isFile() || !info.size || relative(executable, await realpath(executable)))
-    throw new Error('The Launcher host executable is unavailable or linked.');
+    throw new Error('The Library host executable is unavailable or linked.');
   return { executable, identity: fingerprint(info) };
 }
 
@@ -57,7 +57,7 @@ function commandPath(path: string) {
     /["$%`|&;<>^!]/u.test(path) ||
     (process.platform === 'win32' ? !/^[a-z]:[\\/]/iu.test(path) || path.endsWith('\\') : path.includes('\\'))
   )
-    throw new Error('The Launcher path cannot be represented safely in a Steam shortcut.');
+    throw new Error('The Library host path cannot be represented safely in a Steam shortcut.');
   return path;
 }
 

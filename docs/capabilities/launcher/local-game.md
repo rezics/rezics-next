@@ -29,7 +29,7 @@ to the original game before moving the executable, changing save paths or using 
 
 A custom save folder tells Launcher which files to back up. Changing it leaves the game's own save
 preferences and all existing files in place. Choose a dedicated folder away from the executable,
-Launcher data and filesystem root. Clear the override to return to the default. [Backup and restore](saves.md)
+Library storage and filesystem root. Clear the override to return to the default. [Backup and restore](saves.md)
 match a backup's location type. To restore a default-location backup after choosing a custom folder,
 clear the override first. To restore a custom-location backup, choose its intended custom folder.
 Check the destination in the restore preview before continuing.
@@ -68,7 +68,7 @@ For an imported local game, **Game extensions** lists active game providers and 
 identified each [edition](extension-sdk.md#recognize-an-edition-and-suggest-saves). Close the game,
 choose **Review folder** beside a suggestion and compare its full path with the current backup folder.
 Select **Use save folder** only for a dedicated folder you recognize. **Cancel** leaves settings untouched.
-Launcher checks the existing directory and active provider again on approval. Links, Launcher data,
+Launcher checks the existing directory and active provider again on approval. Links, Library storage,
 overlap with the provider's markers or an active mod folder, and stale reviews block the change.
 
 The accepted folder becomes the normal local custom setting. Disabling the provider leaves this
@@ -118,7 +118,7 @@ unchanged. The terminal host, Minecraft and managed releases keep direct play.
 
 The last two modes disable force stop and keep the installation, overlapping save locations and new
 launches locked until completion. Closing the window leaves tracking active in the tray. A scheduled
-quit also waits for confirmation if needed. Reopen Launcher from the tray to finish. Only a measured
+quit also waits for confirmation if needed. Reopen REZICS Library from the tray to finish. Only a measured
 process exit can produce a [Footprint](../library/footprint.md#local-game-capture). Time spent waiting for a
 manual confirmation cannot become play time. The launch log identifies the starting program's exit
 code when available. These modes omit game output and arguments from the log.
@@ -158,9 +158,9 @@ Run the focused game, desktop and interaction checks from the repository root.
 bun test ./packages/launcher-core/test/local-game.test.ts ./apps/library/src/main/plugins/local-game.test.ts ./apps/library/src/plugins/local-game.test.tsx
 ```
 
-## Shared installations across Launcher profiles
+## Shared installations across Library profiles
 
-Two Launcher hosts under the same OS account can use separate data directories. They still share
+Two Library hosts under the same OS account can use separate data directories. They still share
 the games on disk. Before starting an imported game or changing its mods, the Host reserves the
 executable, installation and working directories and the selected save roots together. A backup
 or restore claims its save roots. An existing parent, nested path, link alias or matching file
@@ -174,7 +174,7 @@ review. These checks cannot stop Steam or another external writer, detect every 
 a private prefix chosen inside a wrapper. Close other tools that write the installation.
 
 A reservation stays active through child tracking, manual closure and automatic backup. After an
-interrupted session, reopen **the same Launcher profile**, check that the game and helpers are
+interrupted session, reopen **the same Library profile**, check that the game and helpers are
 closed, then confirm closure. Retry interrupted changes from that profile. An unresolved restore
 or mod receipt keeps the affected folders reserved. A PID, process timeout or closed window alone
 cannot confirm game exit. A reused live PID can keep a reservation blocked.

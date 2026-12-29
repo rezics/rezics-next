@@ -38,7 +38,7 @@ The view shows the games in scope. Collection edits still affect the shared coll
 A game keeps its provider, version, mods, journal and saves wherever you open it. A tool keeps its
 [reviewed shortcut](creative-tools.md), even in Games. **Open** starts the selected tool without a game
 session or playtime. Changing workspaces leaves running processes, tasks and account permissions alone.
-A workspace organizes a device's library. Anyone with access to the same Launcher profile can find the
+A workspace organizes a device's library. Anyone with access to the same Library profile can find the
 other applications using All or the [command palette](command-palette.md).
 
 ## Customize a workspace
@@ -49,7 +49,7 @@ the rule. Change individual exceptions in the item's **Workspaces** dialog. Game
 presets. All always stays available, including when a rule or filter would hide every application.
 
 Choose **Manage workspaces** in the selector or Settings to change names, order, visibility, startup or
-appearance. A workspace can inherit the Launcher theme or use the operating system, light or dark mode.
+appearance. A workspace can inherit the Library theme or use the operating system, light or dark mode.
 Choose an accent, icon and grid or list layout. You can hide the Extensions tab and keep using extension
 commands. Work hides it initially. Game workspaces retain game filters and collections when you add tools.
 Mixed workspaces show tools and games side by side when space permits. On narrower windows use the section

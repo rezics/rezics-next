@@ -742,7 +742,7 @@ test('device authorization requires a completed MFA browser and preserves its au
   await host.service.internal.registerClient({
     clientId: DEVICE_AUTHORIZATION_CLIENT_ID,
     firstParty: true,
-    displayName: 'REZICS Launcher',
+    displayName: 'REZICS Library',
     scopes: [...LAUNCHER_DEVICE_SCOPES],
   });
   const { secret } = await enable(subject, sessionCookie(await signin(subject)));

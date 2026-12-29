@@ -148,5 +148,5 @@ export function usePaging() {
 }
 
 function message(error: unknown): string {
-  return error instanceof Error ? error.message : 'The launcher could not complete the action.';
+  return error instanceof Error ? error.message : 'REZICS Library could not complete the action.';
 }

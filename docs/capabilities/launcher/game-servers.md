@@ -46,7 +46,7 @@ its own logging and network behavior.
 
 ## Local storage and limits
 
-`game-servers.json` in the Launcher profile holds up to 256 saved servers and 32 remembered
+`game-servers.json` in the Library profile holds up to 256 saved servers and 32 remembered
 launches. Addresses accept a hostname, IPv4 or bracketed IPv6 with an optional port from 1 to
 65535. Saving the same game and address twice is rejected. Repeated launches with history enabled
 move the same address and installation to the top of Recent. A failed start leaves history unchanged.

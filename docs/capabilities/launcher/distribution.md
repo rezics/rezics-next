@@ -42,7 +42,7 @@ the delivered bytes against that record. Source-to-binary build attestations are
 The optional visible Subject link uses the current catalogue identity seam. Install rights and any tradable
 items have independent admission in their owning modules.
 
-Library → Open-source games and the Launcher Host list exact versions and their platform and architecture pairs.
+**REZICS online → Open-source games** and the Library host list exact versions and their platform and architecture pairs.
 Select an exact release and confirm the build matching the current Linux or Windows x64 or arm64 host. This
 lane accepts a standalone executable shipped ready to run. A game uses its instance game folder as its working
 directory and its `saves` subfolder for Launcher-managed saves. Review performs no artifact download.
@@ -68,7 +68,7 @@ the comparison below the downloads to check or copy the full release ID and each
 SHA-256 checksum.
 
 On the existing exact Web release page, a signed-in account with the explicit Global Context grant
-`gate:launcher_release_handoff` can prepare a Launcher link and then choose **Open in Launcher**. The browser
+`gate:launcher_release_handoff` can prepare a link and then choose **Open in REZICS Library**. The browser
 passes the exact Subject, package and release IDs to the installed app. A short-lived Kernel ticket binds
 that address to its version and published build identities. The release page keeps its platform-specific
 HTTPS downloads, byte sizes and SHA-256 digests available. Preparing the link requires no purchase.
@@ -137,7 +137,7 @@ The Mods panel shows missing, damaged and unavailable files managed by Launcher.
 instance, Launcher checks enabled managed JARs and links a detected problem to Mods in the launch report.
 Enabling a managed mod can enable its installed requirements. Disabling a managed mod can also disable the
 enabled mods that depend on it. When several mods need to change, the Mods panel lists their names and versions
-for confirmation. The Launcher host binds the review to the instance, requested state and installed records.
+for confirmation. The Library host binds the review to the instance, requested state and installed records.
 If these change, review the new plan. Enabling checks the required installed releases and files, and applying
 the plan puts the related state changes in one package transaction.
 

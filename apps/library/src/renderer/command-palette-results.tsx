@@ -159,7 +159,7 @@ export function PaletteResults({
       destinations.map((item) =>
         index({
           kind: 'Page',
-          key: 'launcher/' + item.id,
+          key: 'library/' + item.id,
           ...item,
         }),
       ),

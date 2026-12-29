@@ -2,7 +2,7 @@
 
 A public GitHub Release can distribute a complete Launcher extension independently of REZICS sign-in,
 catalogue curation or hosting. The same `.rezext` file also works locally. GitHub hosts the release bytes.
-The Launcher profile retains the installed extension across offline starts. A repository or branch by
+The Library profile retains the installed extension across offline starts. A repository or branch by
 itself supplies no executable code to Launcher.
 
 ## Publish from your repository
@@ -11,7 +11,7 @@ itself supplies no executable code to Launcher.
    `manifest.json` in the root of **your extension repository** and choose a unique ID. One public
    repository per extension makes the latest release unambiguous. Keep saves, local paths, credentials,
    game binaries and unrelated files out of the manifest. Follow the [extension SDK](extension-sdk.md).
-2. Validate the exact manifest with the [Launcher host](../../../apps/library/host.md)
+2. Validate the exact manifest with the [Library host](../../../apps/library/host.md)
    and try it in a separate local profile. `validate-extension` takes the path to the manifest.
    `pack-extension` takes a JSON file such as
    `{"manifest":"manifest.json","file":"example.starlight.rezext"}`. The distributable file is one UTF-8

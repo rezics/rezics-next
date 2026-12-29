@@ -1,6 +1,7 @@
 import type { Launcher, SteamShortcutRequest } from '@rezics/launcher-core';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
+import { libraryHostExecutable } from '../shared/identity';
 import type { SteamShortcutDesktopApi } from '../shared/steam-shortcuts';
 import type { DesktopRpcHandlers, PickOpenPath } from './rpc-types';
 import { text } from './rpc-values';
@@ -21,13 +22,13 @@ export function steamShortcutDesktop(
 ) {
   let current: Draft | undefined;
   let writing: Promise<unknown> | undefined;
-  const hostExecutable = launcherExecutable && join(dirname(launcherExecutable), 'rezics-launcher-host.exe');
+  const hostExecutable = launcherExecutable && join(dirname(launcherExecutable), libraryHostExecutable);
 
   const handlers: Pick<DesktopRpcHandlers, keyof SteamShortcutDesktopApi> = {
     async readSteamAccounts(requestId, browse, ...extra) {
       if (writing || extra.length || typeof browse !== 'boolean') throw new Error(stale);
       if (!hostExecutable)
-        throw new Error('Use the installed Windows version of REZICS Launcher to add Steam shortcuts.');
+        throw new Error('Use the installed Windows version of REZICS Library to add Steam shortcuts.');
       const id = text(requestId, 64);
       const draft: Draft = { id, accounts: current?.id === id ? current.accounts : [] };
       current = draft;

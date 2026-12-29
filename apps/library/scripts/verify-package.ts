@@ -6,11 +6,11 @@ import { desktopEnvironment, openGamesWorkspace } from './desktop-fixture.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const directory = join(root, '.temp/installers/win-unpacked');
-const executablePath = join(directory, 'REZICS Launcher.exe');
+const executablePath = join(directory, 'REZICS Library.exe');
 const base = join(root, '.temp/desktop-checks');
 for (const file of [
   executablePath,
-  join(directory, 'rezics-launcher-host.exe'),
+  join(directory, 'rezics-library-host.exe'),
   join(directory, 'resources/rezics-overlay.exe'),
   join(directory, 'resources/app.asar'),
 ])
@@ -22,7 +22,7 @@ const profile = join(home, 'profile');
 await mkdir(profile, { recursive: true });
 const env: Record<string, string> = desktopEnvironment(home, 'http://127.0.0.1:1');
 // Exercise the real release entrypoint. The hidden test mode belongs exclusively to debug builds.
-delete env.REZICS_LAUNCHER_TEST_HEADLESS;
+delete env.REZICS_LIBRARY_TEST_HEADLESS;
 const requests: string[] = [];
 const errors: string[] = [];
 const views: string[] = [];
@@ -53,10 +53,12 @@ async function boot(first: boolean) {
     });
     const state = await application.evaluate(({ app }) => ({
       packaged: app.isPackaged,
+      name: app.getName(),
       profile: app.getPath('userData'),
       archive: app.getAppPath(),
     }));
     assert.equal(state.packaged, true);
+    assert.equal(state.name, 'REZICS Library');
     assert.equal(basename(state.archive), 'app.asar');
     assert.equal(relative(await realpath(profile), await realpath(state.profile)), '');
     console.log('Verified app.asar and disposable profile');
@@ -113,7 +115,7 @@ async function boot(first: boolean) {
     if (first) {
       sealedProbe = await application.evaluate(async ({ safeStorage }) => {
         if (!(await safeStorage.isAsyncEncryptionAvailable())) return '';
-        const input = 'disposable-launcher-probe';
+        const input = 'disposable-library-probe';
         const sealed = await safeStorage.encryptStringAsync(input);
         if (sealed.includes(input)) throw new Error('Credential storage returned a readable probe.');
         return sealed.toString('base64');
@@ -121,7 +123,7 @@ async function boot(first: boolean) {
     } else if (sealedProbe) {
       const recovered = await application.evaluate(async ({ safeStorage }, value) => {
         const opened = await safeStorage.decryptStringAsync(Buffer.from(value, 'base64'));
-        return opened.result === 'disposable-launcher-probe';
+        return opened.result === 'disposable-library-probe';
       }, sealedProbe);
       assert.equal(recovered, true);
     }

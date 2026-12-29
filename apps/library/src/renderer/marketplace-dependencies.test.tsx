@@ -86,7 +86,7 @@ test('a blocked loader offers an exact offline example and disabling its provide
     const heading = dialog?.querySelector('h2')?.textContent;
     expect(heading).toContain('Disable Starlight?');
     expect(heading).toContain(provider.id);
-    expect(dialog?.textContent).toContain('All compatible game installations in this Launcher profile');
+    expect(dialog?.textContent).toContain('All compatible game installations in this Library profile');
     expect(dialog?.textContent).toContain('will stop working until the requirements are met');
     expect(dialog?.textContent).toContain('example.starlight-loader, gift.tools');
     expect(api.editWorkbenchExtension).not.toHaveBeenCalled();

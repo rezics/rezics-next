@@ -39,7 +39,7 @@ the account owns.
 | `/security#authenticator` | Manage a phone authenticator and backup codes |
 | `/security#passkeys` | Review, add, rename or remove passkeys |
 | `/security#sign-in-providers` | Link a provider for sign-in or remove an existing link |
-| `/security#devices` | Review signed-in devices, Launcher permissions and sessions |
+| `/security#devices` | Review signed-in devices, REZICS Library permissions and sessions |
 | `/security#connections` | Review or remove access granted to applications |
 | `/security#applications` | Inspect owned applications and open the developer console |
 
@@ -221,7 +221,7 @@ confirmation. An accepted response for another session triggers a current invent
 unavailable in that response, both the checkup and the list drop the earlier observation. An accepted
 current-session revocation clears private page data and requires sign-in.
 
-Named Launcher rows use the optional `device` projection with only `name` and `scopes`. Display the supplied
+Named REZICS Library rows use the optional `device` projection with only `name` and `scopes`. Display the supplied
 name as isolated text and keep the registered application, dates and exact target separate. The expandable list
 shows each permission and raw scope. A reviewed removal holds the shared Security operation and sends the
 current viewer session, target session, reviewed scopes and retained scopes to

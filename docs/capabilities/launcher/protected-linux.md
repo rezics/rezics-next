@@ -48,7 +48,7 @@ guest. The guard applies the same policy again and replaces itself with the game
 The game sees the reviewed directory at `/game` read-only and its dedicated save folder at
 `/game/saves` read-write. Only saves persist. The runtime includes architecture-specific libraries,
 the system Python runtime and filter, fonts and selected sound and graphics data. The guest has its
-own home, temporary files, runtime directory, devices and process view. No host home, Launcher profile,
+own home, temporary files, runtime directory, devices and process view. No host home, Library profile,
 Overlay, display cookies, D-Bus socket, shell or host environment is supplied. The syscall filter
 blocks access to kernel keys, process tracing, namespace changes and unsupported socket families.
 
@@ -71,4 +71,4 @@ On a compatible desktop, `REZICS_TEST_BWRAP=1` enables a native adapter fixture 
 a denied write to the game, an absent sibling profile and a denied Internet socket. That fixture
 calls the adapter directly with a local script. The desktop import boundary still requires a native
 game. Qualify real graphics, sound, online permission, cancellation and descendant teardown with a
-compatible game and the packaged Launcher before making desktop support claims.
+compatible game and the packaged Library app before making desktop support claims.

@@ -2,7 +2,7 @@
 export function liveRenderer(session: string) {
   const match = /^([0-9]{5}):([a-f0-9]{48}):([a-f0-9]{48})$/u.exec(session);
   if (!match || Number(match[1]) < 32000 || Number(match[1]) >= 49000)
-    throw new Error('Invalid Launcher development session.');
+    throw new Error('Invalid Library development session.');
   const base = 'http://127.0.0.1:' + match[1];
   return async (url: URL) => {
     try {
@@ -20,6 +20,6 @@ export function liveRenderer(session: string) {
     } catch {
       // The dev server may be restarting. Never navigate to an arbitrary loopback page.
     }
-    return new Response('Restart the Launcher development server.', { status: 503 });
+    return new Response('Restart the Library development server.', { status: 503 });
   };
 }

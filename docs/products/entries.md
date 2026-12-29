@@ -276,8 +276,9 @@ account and local position for that chapter. Reconnect for reading order.
 [Check the copy before removal](../research/product-visits/keepdownload.md). Android removes all local positions in that copy.
 Desktop libraries depend on site and account. Online progress survives.
 
-Windows x64 clients in development include [Launcher](applications/launcher.md) for one installation
-and [Overlay](applications/overlay.md#open-the-panel) to return to a supported game. If the focused Atlas revision
+On Windows x64, open [REZICS Library](applications/library.md) to choose a project or game on this device.
+[Launcher](applications/launcher.md) manages installations and [Overlay](applications/overlay.md#open-the-panel)
+helps you return to a supported game. Both are in development. If the focused Atlas revision
 changes, [choose the map again](../research/product-visits/changedatlas.md). If Launcher [cannot open a guide](../research/product-visits/guiderecovery.md), try **Active game**.
 Sign in through the browser.
 

@@ -34,7 +34,7 @@ The [client queue](../../../packages/client/src/offline-queue.ts) accepts a type
 durable store per application and command family. The [Launcher adapter](../../../apps/library/src/main/sync-queue.ts)
 shares the application data queue with game profiles, collections, journals, mod lists and Library
 source selections. Activity and private save files have separate policies. Each device keeps the following
-state in its Launcher data directory.
+state in its Library data directory.
 
 - The local queue holds up to 64 reviewed commands per origin and account, with one pending change per
   record. A write includes a UUID, generation, base revision, record key and complete replacement or
@@ -53,7 +53,7 @@ state in its Launcher data directory.
   settings by themselves.
 - The [local store](../../../apps/library/src/main/sync-store.ts) checks the API origin, account ID and
   command family on read. Cache and queue files are each bounded to 16 MiB and replaced atomically
-  under the exclusive Launcher host lock. They contain private plaintext records and no session token.
+  under the exclusive Library host lock. They contain private plaintext records and no session token.
   Protect the local operating system account. Use **Clear offline copy** to discard cached records
   and the cursor. Discard each outstanding change separately.
 

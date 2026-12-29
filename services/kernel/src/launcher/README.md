@@ -141,7 +141,7 @@ Context. The group always requires its own account grant. Minting requires the c
 to the package and the exact published native-game release and display version.
 
 The response is `{ ticket }`. The ticket authenticates only the Subject, package, release, version and each
-build's platform, architecture, size and SHA-256 for five minutes. The installed Launcher sends
+build's platform, architecture, size and SHA-256 for five minutes. REZICS Library sends
 `{ subjectId, packageId, releaseId, ticket }` to the anonymous
 `POST /v1/launcher/handoff/resolve` endpoint and receives the verified `{ version, artifacts }`. Both responses
 are private and uncached. An invalid, expired or mismatched proof resolves as unavailable. The Launcher uses

@@ -28,7 +28,7 @@ export function marketplaceRpc(
     handlers: {
       async previewMarketplaceExample(id: unknown) {
         const example = marketplaceExamples.find((manifest) => manifest.id === id);
-        if (!example) throw new Error('Choose an example included with Launcher.');
+        if (!example) throw new Error('Choose an example included with REZICS Library.');
         const epoch = generation();
         const bytes = JSON.stringify(example);
         let file = files.get(example.id);
@@ -41,7 +41,7 @@ export function marketplaceRpc(
         if (epoch !== generation()) throw new Error('Review the example in the current window.');
         const review = await preview({ kind: 'file', file: path }, epoch);
         if (review.source.sha256 !== createHash('sha256').update(bytes).digest('hex'))
-          throw new Error('The local example changed. Reopen Launcher to review it again.');
+          throw new Error('The local example changed. Reopen REZICS Library to review it again.');
         return review;
       },
       async searchMarketplace(query: unknown, page: unknown) {

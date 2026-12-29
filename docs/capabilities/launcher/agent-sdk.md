@@ -1,6 +1,6 @@
 # Build a Launcher extension with an agent
 
-Start with the installed `rezics-launcher-host.exe` and a writable folder. A project needs no account,
+Start with the installed `rezics-library-host.exe` and a writable folder. A project needs no account,
 dependency install or network connection. Give an agent a short description of the player action, a
 redacted example and the expected result. Keep access to the real profile and game files separate.
 
@@ -14,15 +14,15 @@ Unpack it into a writable folder and follow `README.txt`. The kit excludes accou
 desktop binaries and game data. An author shares only the resulting `.rezext`.
 
 These PowerShell examples assume the executable is on your PATH. In this repository replace
-`rezics-launcher-host.exe` with `bun apps/library/scripts/host.ts`. Run `--commands` to discover
+`rezics-library-host.exe` with `bun apps/library/scripts/host.ts`. Run `--commands` to discover
 the installed host's capabilities.
 
 ```powershell
 '{"directory":"greeter","id":"nova.greeter","name":"Harbor greetings"}' |
-  rezics-launcher-host.exe --data-dir .temp/author extension-init -
-rezics-launcher-host.exe --data-dir .temp/author validate-extension greeter/manifest.json
-rezics-launcher-host.exe --data-dir .temp/author extension-test greeter/fixture.json
-rezics-launcher-host.exe --data-dir .temp/author extension-debug greeter/fixture.json
+  rezics-library-host.exe --data-dir .temp/author extension-init -
+rezics-library-host.exe --data-dir .temp/author validate-extension greeter/manifest.json
+rezics-library-host.exe --data-dir .temp/author extension-test greeter/fixture.json
+rezics-library-host.exe --data-dir .temp/author extension-debug greeter/fixture.json
 ```
 
 Choose a **new** folder under an existing directory. `extension-init` refuses an existing project.
@@ -155,8 +155,8 @@ path with an absolute path to a trusted local executable. The import takes one J
 
 ```powershell
 '{"name":"Starlight","executable":"C:/Games/Starlight/Starlight.exe"}' |
-  rezics-launcher-host.exe --data-dir .temp/player import-local-game -
-rezics-launcher-host.exe --data-dir .temp/player game-library
+  rezics-library-host.exe --data-dir .temp/player import-local-game -
+rezics-library-host.exe --data-dir .temp/player game-library
 ```
 
 The imported instance's `id` appears in the `eligible` list of the `example.starlight/game`
@@ -174,9 +174,9 @@ start with a new folder name and run all three commands.
 
 ```powershell
 '{"directory":"outfits","id":"nova.outfits","template":"resource"}' |
-  rezics-launcher-host.exe --data-dir .temp/author extension-init -
-rezics-launcher-host.exe --data-dir .temp/author extension-debug outfits/fixture.json
-rezics-launcher-host.exe --data-dir .temp/author pack-extension outfits/pack.json
+  rezics-library-host.exe --data-dir .temp/author extension-init -
+rezics-library-host.exe --data-dir .temp/author extension-debug outfits/fixture.json
+rezics-library-host.exe --data-dir .temp/author pack-extension outfits/pack.json
 ```
 
 Look for `nova.outfits/wardrobe` and `nova.outfits/guide` in the results. The host creates a
@@ -219,7 +219,7 @@ the author script.
 
 ```powershell
 '{"fixture":"greeter/fixture.json","repository":"nova/greeter","directory":"dist"}' |
-  rezics-launcher-host.exe --data-dir .temp/author extension-prepare -
+  rezics-library-host.exe --data-dir .temp/author extension-prepare -
 ```
 
 Replace `nova/greeter` with your repository. The host packs the manifest, tests the packed bytes,
@@ -235,7 +235,7 @@ permissions before installing it.
 ```powershell
 $source = @{ kind = 'file'; file = 'dist/nova.greeter.rezext' }
 $review = @{ source = $source } | ConvertTo-Json |
-  rezics-launcher-host.exe --data-dir .temp/player preview-extension - | ConvertFrom-Json
+  rezics-library-host.exe --data-dir .temp/player preview-extension - | ConvertFrom-Json
 $review | ConvertTo-Json -Depth 12
 ```
 
@@ -243,9 +243,9 @@ After approval, install that exact revision and invoke the command from a new pr
 
 ```powershell
 @{ source = $source; revision = $review.revision } | ConvertTo-Json |
-  rezics-launcher-host.exe --data-dir .temp/player install-extension -
+  rezics-library-host.exe --data-dir .temp/player install-extension -
 '{"command":"nova.greeter/welcome","argument":"Luna"}' |
-  rezics-launcher-host.exe --data-dir .temp/player run-extension-command -
+  rezics-library-host.exe --data-dir .temp/player run-extension-command -
 ```
 
 ## Connect a local MCP client
@@ -256,7 +256,7 @@ Choose absolute paths for the installed executable and a private scratch directo
 
 ```json
 {
-  "command": "C:/Launcher/rezics-launcher-host.exe",
+  "command": "C:/REZICS Library/rezics-library-host.exe",
   "args": ["--data-dir", "C:/Author/.temp/mcp", "extension-mcp"]
 }
 ```
@@ -297,8 +297,8 @@ be open. The extension authoring server above stays separate.
    reviewing the matches. Set any unwanted options to `$false`.
 
 ```powershell
-$profile = "$env:APPDATA\REZICS Launcher"
-$offer = rezics-launcher-host.exe --data-dir $profile agent-discover | ConvertFrom-Json
+$profile = "$env:APPDATA\REZICS Library"
+$offer = rezics-library-host.exe --data-dir $profile agent-discover | ConvertFrom-Json
 $offer.subjectIds
 $offer.available
 $request = @{
@@ -308,9 +308,9 @@ $request = @{
   backup = $true
   library = $true
 }
-$plan = $request | ConvertTo-Json | rezics-launcher-host.exe --data-dir $profile agent-plan - | ConvertFrom-Json
+$plan = $request | ConvertTo-Json | rezics-library-host.exe --data-dir $profile agent-plan - | ConvertFrom-Json
 $ticket = @{ planId = $plan.planId } | ConvertTo-Json
-$ticket | rezics-launcher-host.exe --data-dir $profile agent-status -
+$ticket | rezics-library-host.exe --data-dir $profile agent-status -
 ```
 
 4. Compare the proposed title and ID with the previous association, installation, account and
@@ -320,8 +320,8 @@ $ticket | rezics-launcher-host.exe --data-dir $profile agent-status -
 5. After approval, apply the plan and check its receipt.
 
 ```powershell
-$ticket | rezics-launcher-host.exe --data-dir $profile agent-apply -
-$ticket | rezics-launcher-host.exe --data-dir $profile agent-status -
+$ticket | rezics-library-host.exe --data-dir $profile agent-apply -
+$ticket | rezics-library-host.exe --data-dir $profile agent-status -
 ```
 
 Open the installation to see the link and save history. Favorites are local. The Library action
@@ -340,8 +340,8 @@ command to perform this workflow. Those capabilities would give the caller other
 
 ```json
 {
-  "command": "C:/Launcher/rezics-launcher-host.exe",
-  "args": ["--data-dir", "C:/Users/Player/AppData/Roaming/REZICS Launcher", "agent-mcp"]
+  "command": "C:/REZICS Library/rezics-library-host.exe",
+  "args": ["--data-dir", "C:/Users/Player/AppData/Roaming/REZICS Library", "agent-mcp"]
 }
 ```
 

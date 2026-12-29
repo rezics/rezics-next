@@ -45,7 +45,7 @@ function Details({ review }: { review: SteamReview }) {
     <details className="text-sm">
       <summary className="cursor-pointer font-medium">Launch command and backup</summary>
       <dl className="mt-2 grid gap-1 text-xs">
-        <dt className="text-muted-foreground">Installed Launcher host</dt>
+        <dt className="text-muted-foreground">Installed Library host</dt>
         <dd>
           <Path value={review.executable} />
         </dd>
@@ -168,11 +168,11 @@ export function SteamShortcutDialog({
           </DialogTitle>
           <DialogDescription>
             {review && game.kind === 'minecraft'
-              ? 'Keep Launcher open and signed in to Minecraft when you play from Steam.'
+              ? 'Keep REZICS Library open and signed in to Minecraft when you play from Steam.'
               : added
                 ? 'Open your Steam Library and choose Play.'
                 : review
-                  ? 'Steam will use the installed REZICS Launcher host.'
+                  ? 'Steam will use the installed REZICS Library host.'
                   : 'Create a non-Steam shortcut on this PC.'}
           </DialogDescription>
         </DialogHeader>

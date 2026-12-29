@@ -159,7 +159,7 @@ test('does not toggle or replace a managed archive, even when its file was remov
   await expect(content.inspect(id, 'resourcepacks', source, signal)).rejects.toThrow('reserved');
 });
 
-test('stale changes, linked files, linked directories, and overlap with Launcher storage are rejected', async () => {
+test('stale changes, linked files, linked directories, and overlap with Library storage are rejected', async () => {
   const { id, content, source, folder, game, root } = await fixture();
   await mkdir(folder, { recursive: true });
   const local = await writeResourceZip(join(folder, 'Local.zip'), resources);

@@ -140,7 +140,7 @@ test('reviews, applies, and repairs managed mods through the running host CLI', 
         child.kill('SIGINT');
         const { code, stderr } = await done;
         expect(code).toBe(1);
-        expect(stderr).toContain('The Launcher command was interrupted.');
+        expect(stderr).toContain('The Library command was interrupted.');
         expect(await cli('minecraft-mods', instanceId)).toMatchObject([
           { id: 'modrinth:support' },
           { id: 'modrinth:feature' },

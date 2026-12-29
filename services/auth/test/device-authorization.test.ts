@@ -111,7 +111,7 @@ beforeAll(async () => {
   await service.internal.registerClient({
     clientId: client,
     firstParty: true,
-    displayName: 'REZICS Launcher',
+    displayName: 'REZICS Library',
     scopes: [...LAUNCHER_DEVICE_SCOPES],
   });
 }, 60000);
@@ -136,7 +136,7 @@ test('device requests bind the code, selected browser session and account throug
   const review = await (await inspect(first.user_code, alice.cookie)).json();
   expect(review).toMatchObject({
     accountLabel: alice.email,
-    clientName: 'REZICS Launcher',
+    clientName: 'REZICS Library',
     scopes: DEVICE_AUTHORIZATION_SCOPES,
   });
   expect(JSON.stringify(review)).not.toContain(first.device_code);
@@ -241,7 +241,7 @@ test('signing out the approving browser cancels its unredeemed device approval',
   expect(actors.get(actor.id)?.authnEpoch).toBe(1);
 }, 30000);
 
-test('Security lets only the owning browser revoke a Launcher session', async () => {
+test('Security lets only the owning browser revoke a Library session', async () => {
   const owner = await person();
   const other = await person();
   gate.add(owner.id);
@@ -259,7 +259,7 @@ test('Security lets only the owning browser revoke a Launcher session', async ()
   };
   const launcher = sessions.find((session) => session.client_id === client);
   expect(launcher?.current).toBe(false);
-  if (!launcher) throw new Error('Security did not list the Launcher session');
+  if (!launcher) throw new Error('Security did not list the Library session');
 
   await expectError(
     await json('/sessions/revoke', { session_id: launcher.id }, other.cookie),

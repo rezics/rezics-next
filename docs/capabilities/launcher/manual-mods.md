@@ -31,7 +31,7 @@ copy. Closing the picker or leaving Task Hub preserves previously verified files
 After every file is verified, choose **Resume profile** for the game if the draft is still open.
 Otherwise return to **Mod profiles** and select the same share again.
 
-For a manager that needs a file picker, choose **Export copy**. Select a new name outside Launcher data
+For a manager that needs a file picker, choose **Export copy**. Select a new name outside Library storage
 and away from the game, then check the ID, size, checksum and destination. **Create copy**
 rechecks the file and writes a separate copy without replacing an existing file. Open your
 game's normal mod import review to install it. A managed release may need its original source.
@@ -46,7 +46,7 @@ profile. Starting the same collection after removal requires collecting the file
 With the desktop closed, the [headless host](../../../apps/library/host.md)
 can use the same collections. It never opens a link. Start from a [Thunderstore share](thunderstore.md#receive-a-shared-profile) or
 [portable game profile](game-profiles.md#reconstruct-mods). Keep the returned `job` and use
-the same Launcher data directory for the remaining commands. The examples below use
+the same Library data directory for the remaining commands. The examples below use
 `.temp/player` from the repository root.
 
 To find a request again, send `{"action":"list"}` to the
@@ -78,7 +78,7 @@ echo '{"action":"provide","job":"JOB","id":"Example-Team-Compass-1.2.0","file":"
 
 For Thunderstore, feed the complete `job` directly to the profile review. For a manager that
 requires a file picker, export a single verified copy first. Choose a new absolute filename in
-an existing folder outside Launcher data and away from the game. In `.temp/export-mod.json`
+an existing folder outside Library storage and away from the game. In `.temp/export-mod.json`
 save a request like this, replacing the placeholders.
 
 ```json

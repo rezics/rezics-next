@@ -12,11 +12,11 @@ const prior = Buffer.from(
     '\x00Extra\x00\x02Value\x00\x01\x02\x03\x04\x08\x08\x08\x08',
 );
 
-async function fixture(profile = 'Launcher profile') {
+async function fixture(profile = 'Library profile') {
   const root = await directories.create();
   const dataDir = join(root, profile);
   const configDirectory = join(root, 'Steam', 'userdata', '123', 'config');
-  const hostExecutable = join(root, 'REZICS Launcher', 'rezics-launcher-host.exe');
+  const hostExecutable = join(root, 'REZICS Library', 'rezics-library-host.exe');
   await mkdir(configDirectory, { recursive: true });
   await mkdir(dirname(hostExecutable));
   await writeFile(hostExecutable, 'fixture');

@@ -383,7 +383,7 @@ async function verify(output: string, sandbox: string) {
     assert.equal(await readFile(save, 'utf8'), 'chapter one');
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, []);
-    assert.equal(await app.evaluate(() => process.env.REZICS_LAUNCHER_TEST_ONLINE_ATTEMPT), undefined);
+    assert.equal(await app.evaluate(() => process.env.REZICS_LIBRARY_TEST_ONLINE_ATTEMPT), undefined);
     const result = { status: 'passed', views, requests, errors, engines: ['renpy', 'tyrano'] };
     await context.tracing.stop();
     await writeFile(join(output, 'result.json'), JSON.stringify(result, null, 2));

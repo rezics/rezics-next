@@ -243,7 +243,7 @@ export function destination({ subjectId, change }: Pending) {
   return change.kind + '/' + subjectId;
 }
 
-// One bounded, private file per API and account. The Launcher host owns the profile write lock.
+// One bounded, private file per API and account. The Library host owns the profile write lock.
 export function outbox(root: string, service: string, accountId: string) {
   const owner = createHash('sha256')
     .update(JSON.stringify([service, accountId]))

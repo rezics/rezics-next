@@ -262,7 +262,7 @@ export class GameLibraryStore {
     let issue: string | undefined;
     const data = await this.read().catch(() => {
       issue =
-        'Collections could not be read. Your games are available. Check game-library.json in the Launcher profile before editing.';
+        'Collections could not be read. Your games are available. Check game-library.json in the Library profile before editing.';
       return defaults();
     });
     if (change !== undefined) {

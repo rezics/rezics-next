@@ -15,7 +15,7 @@ a caller and [area briefs](../areas/README.md) to find the case that would dispr
 | What can an author publish? | [Creation](creation/README.md), [knowledge](knowledge/README.md) | Identify the selected revision and audience. |
 | Which location or time applies? | [Places and maps](places/README.md), [Openings](openings.md) | A location, request and confirmed booking have different lifetimes. |
 | Who can use, transfer or sell a file? | [Asset workspaces](library/asset-library.md), [Commerce](economy/commerce.md), [Economy](economy/README.md) | A personal record, seat, entitlement and issued unit are independent. |
-| What stays on a device? | [Browser](browser.md), [Launcher](launcher/README.md), [Vault](vault.md) | Check local custody, recovery and any separate sync grant. |
+| What stays on a device? | [Browser](browser.md), [REZICS Library](../architecture/library.md), [Launcher](launcher/README.md), [Vault](vault.md) | Check local custody, recovery and any separate sync grant. |
 | What can an assistant do? | [Agent entry points](../architecture/agent-native.md#find-an-entry-point), [model assistance](knowledge/ai.md) | Keep the same actor and authority when the caller changes. |
 
 [Public scope](../products/scope.md) governs each use. A reusable capability may serve both an admitted journey and a closed one.

@@ -49,8 +49,8 @@ are temporary. They leave your recorded minutes and shelf status alone.
 
 - Record a store purchase in [Library](../personal/library.md), even on a device where
   the game is absent. For transferable REZICS assets, check [Inventory](../economy/inventory.md).
-- Open [Launcher](../applications/launcher.md) to choose a local installation, saves and
-  mods. Local launch can work offline. Linking the installation to the Catalogue connects
+- Open [REZICS Library](../applications/library.md). Use [Launcher](../applications/launcher.md) to
+  choose a local installation, saves and mods. Local launch can work offline. Linking the installation to the Catalogue connects
   it to the exact game or program.
 - Use [Overlay](../applications/overlay.md) during a supported session. For a history across
   devices, review [recorded time](../personal/footprints.md) before combining sources.

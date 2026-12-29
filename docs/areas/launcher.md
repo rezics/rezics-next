@@ -43,10 +43,10 @@ and Minecraft Java.
   package works through file transfer. REZICS discovery can refer to the external release.
 - An authorized player can transfer explicitly chosen preferences through REZICS. A stale writer must
   review conflicts. A new device cannot inherit credentials, paths or permission to run code.
-- A caller can operate the Launcher host without opening its window. A batch of local visual novels can be
+- A caller can operate the Library host without opening its window. A batch of local visual novels can be
   inspected, selected and imported with stable instance IDs on retry. Local games can link to online
   entries by Subject ID and remain usable when REZICS is unavailable.
-  Agents can combine Launcher host commands with authorized REZICS CLI or MCP operations where provisioned.
+  Agents can combine Library host commands with authorized REZICS CLI or MCP operations where provisioned.
 - Desktop and Overlay use the shared theme and interaction components. Native session, focus and window
   behavior have fixture coverage. Every stock feature remains reachable through the actual packaged entry.
 - Multiple bundled plugins exercise the same contribution contract. A game plugin supplies its instance and
@@ -66,7 +66,7 @@ and Minecraft Java.
 - A curator can publish an exact open-source game release with a source commit and declared licence.
   A player reviews and installs the compatible executable, starts it, then repairs a failed start and
   resumes the same save in the original instance. Reject a same-size invalid artifact before publication.
-- An explicitly admitted Web reader can hand the exact published release to the installed Launcher with the
+- An explicitly admitted Web reader can hand the exact published release to REZICS Library with the
   HTTPS download still available. Cold and warm activation open the existing Review, withdrawal and a wrong
   version block a new install, and confirmation opens the same installed release receipt on replay.
 - Players can browse, retain or delete backups, recover a specific selected Minecraft world or VN save,
@@ -111,7 +111,7 @@ The [acceptance matrix](launcher.capabilities.md) maps player and author journey
 
 Verify the shared UI at desktop widths in both themes. Use a fixture executable and recorded provider
 responses to exercise process output, per-instance recovery, plugin and search paths, and denied or damaged
-artifacts. Verify the Windows target with the packaged Launcher and a native fixture. Record real-game
+artifacts. Verify the Windows target with the packaged Library app and a native fixture. Record real-game
 qualification independently from fixtures.
 
 ## External conditions

@@ -39,9 +39,9 @@ the test imports `playwright` and `playwright/test` directly from Auth instead o
 | PostgreSQL                   | 127.0.0.1:54329        |
 | OpenSearch                   | http://127.0.0.1:59200 |
 
-## Connect a local Launcher
+## Connect REZICS Library locally
 
-Use `REZICS_DEV_LAUNCHER=1 task dev` to register the public Launcher client with the local issuer.
+Use `REZICS_DEV_LAUNCHER=1 task dev` to register the public client `rezics-launcher` as **REZICS Library** with the local issuer.
 In a second terminal, start the desktop against that same stack.
 
 ```sh

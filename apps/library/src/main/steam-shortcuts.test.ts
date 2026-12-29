@@ -12,7 +12,7 @@ test('Steam writes require a live native account selection, a one-use review and
     instanceId: 'game-a',
     instanceName: 'Train',
     title: 'Train — Standalone',
-    executable: join('installed', 'rezics-launcher-host.exe'),
+    executable: join('installed', 'rezics-library-host.exe'),
     workingDirectory: 'installed',
     launchOptions: 'steam-play game-a',
     destination: 'shortcuts.vdf',
@@ -42,7 +42,7 @@ test('Steam writes require a live native account selection, a one-use review and
       firstPick = false;
       return picked.promise;
     },
-    join('installed', 'Launcher.exe'),
+    join('installed', 'REZICS Library.exe'),
     'default',
   );
   const api = desktop.handlers;

@@ -106,7 +106,7 @@ export function createMinecraftPreparation({
         : {
             state: 'failed',
             interrupted: true,
-            error: 'Launcher closed before preparation completed. Retry to verify and reuse finished downloads.',
+            error: 'REZICS Library closed before preparation completed. Retry to verify and reuse finished downloads.',
           }),
     };
     await writeJson(recordPath(id), interrupted);

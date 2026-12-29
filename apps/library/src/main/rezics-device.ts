@@ -162,7 +162,7 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
       } catch {
         if (account !== entry) return;
         entry.remembered = false;
-        warning = 'Could not save the renewed sign-in. This session will end when Launcher quits.';
+        warning = 'Could not save the renewed sign-in. This session will end when REZICS Library quits.';
         changed();
       }
     } catch {
@@ -259,7 +259,7 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
           await persist(entry, () => !signal.aborted);
         } catch {
           entry.remembered = false;
-          warning = 'Could not save the sign-in. This session will end when Launcher quits.';
+          warning = 'Could not save the sign-in. This session will end when REZICS Library quits.';
         }
         if (signal.aborted) {
           await client()

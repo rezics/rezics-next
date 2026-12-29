@@ -1,4 +1,4 @@
-# Debugging the desktop Launcher
+# Debugging REZICS Library
 
 Use Electron's own renderer tools and a Node debugger for the host. The automated checks use the
 Playwright Electron API. They start their own instance with a temporary profile and leave the user's
@@ -17,7 +17,7 @@ scripts use the installed Node runtime with native TypeScript support.
 | `bun run --cwd apps/library verify:live` | Apply test CSS and React edits through Vite while preserving a draft URL, app origin, HTTP isolation and preload. |
 
 The live commands use `apps/library/.temp/live-profile`. Use this profile for CLI edits that should
-appear in the live window. Use the tray's **Quit Launcher** action before switching builds. Build and
+appear in the live window. Use the tray's **Quit REZICS Library** action before switching builds. Build and
 verification commands share an output directory. A renderer edit can preserve React state where Fast
 Refresh supports it. For main or preload edits, quit and rerun the command.
 
@@ -38,7 +38,7 @@ The following VS Code configuration assumes the monorepo root is open.
 ```json
 {
   "type": "node",
-  "name": "Attach to Launcher main",
+  "name": "Attach to REZICS Library main",
   "request": "attach",
   "address": "127.0.0.1",
   "port": 9229,

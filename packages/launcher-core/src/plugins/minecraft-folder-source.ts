@@ -139,7 +139,7 @@ export async function withMinecraftFolder<T>(
   const path = resolve(source);
   const root = parse(path).root;
   if (root === path || pathOverlaps(path, data) || pathOverlaps(path, await storagePath(data))) {
-    throw new Error('Choose an instance separate from the Launcher data folder.');
+    throw new Error('Choose an instance separate from the Library data folder.');
   }
   const attributes = process.platform === 'win32' ? windowsAttributes(signal, unsafe) : undefined;
   try {

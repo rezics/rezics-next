@@ -75,7 +75,7 @@ include or replace notes.
 
 The [plugin contract](../../../packages/launcher-contract/src/visual-novel-journal.ts) exposes a batch of
 summaries keyed by stable instance ID. A routine Library read opens only the compact index at
-`instances/.visual-novel-journals.json` under Launcher data. It contains status, rating, counts, update
+`instances/.visual-novel-journals.json` under Library storage. It contains status, rating, counts, update
 time and integrity information. Only summaries for installed visual novels belong on the active shelf.
 The index retains archived rows for restoration. The public summary excludes revisions, notes, route
 names and Subject IDs.
@@ -84,10 +84,10 @@ The [journal store](../../../packages/launcher-core/src/plugins/visual-novel-jou
 selected active visual novel under the same lock used for archive and settings edits. It checks the
 saved revision, marks the expected summary in the index, writes the private `journal-<revision>.json`
 in the instance profile and publishes the summary by replacing the index. The marker contains only
-summary fields and a revision. A game save backup covers different data. Back up the entire Launcher
+summary fields and a revision. A game save backup covers different data. Back up the entire Library
 profile together.
 
-If Launcher closes during a save, the next Library read checks only installations marked as unfinished.
+If REZICS Library closes during a save, the next Library read checks only installations marked as unfinished.
 Archived installations wait until restoration. A save interrupted before its record was written leaves
 the previous journal in place. A complete record matching the expected revision and summary restores
 the new journal, including private notes. Opening, editing or exporting a journal also checks for a
@@ -100,7 +100,7 @@ earlier records until the next reviewed save. Reload before editing or exporting
 - **Damaged or missing data.** The editor refuses to overwrite a malformed record, broken reference,
   linked file, ambiguous revisions or invalid index. Keep a copy of the profile. Restore the index and instance records
   together from a consistent backup while Launcher is closed.
-- **Rejected copy.** Select an exported UTF-8 JSON file of at most 256 KiB outside Launcher data.
+- **Rejected copy.** Select an exported UTF-8 JSON file of at most 256 KiB outside Library storage.
   Unknown versions and unexpected fields are rejected. The renderer cannot supply a file path.
 
 ## Design references

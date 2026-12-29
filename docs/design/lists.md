@@ -84,7 +84,7 @@ Show one progress bar at the top of the application while a foreground navigatio
 or manual retry is waiting. Connect it to the operation's pending state and remove it when the result settles or
 the operation is superseded. Use an indeterminate indicator when progress is unknown and keep a static visible
 indicator with reduced motion. A visible loading screen, skeleton or blocking loading overlay takes precedence.
-Prefetch and automatic background refresh do not show the top bar. Web and Launcher share this indicator.
+Prefetch and automatic background refresh do not show the top bar. Web and REZICS Library share this indicator.
 
 Use a skeleton for a region that has no usable data yet. If the previous rows or count stay visible during a
 filter change, keep them associated with the applied filter until the replacement arrives. A failed optional

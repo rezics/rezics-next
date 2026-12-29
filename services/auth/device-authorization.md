@@ -1,4 +1,4 @@
-# Authorize a Launcher or command-line device
+# Authorize REZICS Library or its command-line host
 
 [Auth service](README.md) · [`device-authorization`](src/device-authorization.ts) · [`device-grants`](src/device-grants.ts)
 
@@ -10,7 +10,7 @@ The issuing device and approving browser use different channels. Keep the code r
 
 ## Choice of flow
 
-Launcher supports cross-device sign-in and a headless command with outbound requests only. Its installed client
+REZICS Library supports cross-device sign-in and a headless command with outbound requests only. Its installed client
 has no registered redirect or inbound listener. Use [OAuth device authorization](https://www.rfc-editor.org/rfc/rfc8628.html#section-1)
 for these flows. Keep authentication in the external browser and credentials out of the renderer. The client is
 public and has no shared client secret. A future redirect-capable native flow should use the external browser,
@@ -23,7 +23,7 @@ The 30-day idle and 90-day absolute limits are product policy. The Library CLI u
 
 ## Registration and exchange
 
-Use trusted `registerClient` with the first-party flag and the exact
+Use trusted `registerClient` with display name **REZICS Library**, the first-party flag and the exact
 [`LAUNCHER_DEVICE_SCOPES` ceiling](../../packages/auth-contract/src/device.ts). Discovery advertises the device
 endpoint, grants, public authentication and supported scopes when the registered client is ready and Access is
 composed. The reserved client can establish sessions only by redeeming approvals. A separate direct Global
