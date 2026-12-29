@@ -8,6 +8,7 @@ import {
 } from '@rezics/definitions/video';
 import { createOperationCatalogue } from '@rezics/operations';
 import { Value } from 'typebox/value';
+import { checkPlan } from '../../src/content/video/rules.ts';
 import { videoRequests, videoResponses } from '../../src/content/video/schemas.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
@@ -110,6 +111,17 @@ test('the transport accepts a bounded part without accepting a storage key or a 
   expect(Value.Check(videoRequests.confirm, confirm)).toBe(true);
   expect(Value.Check(videoRequests.confirm, { ...confirm, etag: '"quoted"' })).toBe(false);
   expect(Value.Check(videoRequests.confirm, { ...confirm, key: 'other-object' })).toBe(false);
+});
+
+test('a transfer must contain exactly the private source copy the uploader selected', () => {
+  const video = { id: 1, kind: 'video', width: 640, height: 360 } as const;
+  const delivery = { durationMs: 4000, tracks: [video] };
+  const archive = { ...delivery, tracks: [video, { id: 2, kind: 'master' } as const] };
+  const local = { evidence: 'Trailer', languages: [], territories: [], allowEmbed: false, retainMaster: false };
+  const retained = { ...local, retainMaster: true };
+  expect(() => checkPlan(delivery, retained)).toThrow(/retention/);
+  expect(() => checkPlan(archive, local)).toThrow(/retention/);
+  expect(() => checkPlan(archive, retained)).not.toThrow();
 });
 
 test('erasure acknowledges the exact change without returning private submission fields', () => {

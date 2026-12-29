@@ -47,10 +47,11 @@ export function checkDraft(draft: VideoDraft) {
 }
 
 export function checkRights(plan: VideoPlan, rights: VideoRights) {
+  if (plan.tracks.some((track) => track.kind === 'master') !== rights.retainMaster)
+    invalid('The source retention choice must match the master track');
   const languages = new Set(rights.languages.map(videoLanguageKey));
   for (const track of plan.tracks) {
     if (track.language !== undefined && !videoLanguageKey(track.language)) invalid('Invalid video track language');
-    if (track.kind === 'master' && !rights.retainMaster) invalid('No source retention rights');
     if (
       languages.size &&
       (track.kind === 'audio' || track.kind === 'subtitle' || track.kind === 'muxed' || track.language) &&

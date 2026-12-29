@@ -112,9 +112,11 @@ Keep handles, watch positions and private evidence out of citations and logs.
    `edit`. Send the current ID to preserve the cut. A different existing ID must belong to a cut
    published on this work or a disclosed, unambiguous external edition of it. The first release
    fixes the verified duration on the work. Review and publication reject a conflicting duration.
-2. Send the track plan to `start`. Observe `expiresAt`. Reserve 1–32 parts at a time with exact track,
-   index, byte count and SHA-256. Index 0 is a media init object. Segments, captions, images and
-   retained chunks start at 1. Match each returned slot to its part and skip confirmed parts.
+2. Send the track plan to `start`. Include one private master track exactly when `rights.retainMaster`
+   is true. The retention choice is fixed for the transfer. Observe `expiresAt`. Reserve 1–32 parts
+   at a time with exact track, index, byte count and SHA-256. Index 0 is a media init object.
+   Segments, captions, images and retained chunks start at 1. Match each returned slot to its part
+   and skip confirmed parts.
 3. Call `videoClient.upload` with each exact part. It handles reservation, PUT and reconciliation.
    The [browser adapter](../../../../../apps/web/src/video/client.ts) includes the current session
    and CSRF token. A trusted host can use an access token bound to its HTTPS Website origin.
