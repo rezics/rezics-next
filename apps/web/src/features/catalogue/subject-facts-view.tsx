@@ -38,6 +38,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { SubjectChangesLink } from './subject-changes-link';
 import { SubjectTermsEntry } from './subject-terms-entry';
 import { factChoices, FactDistinction } from './fact-choices';
+import { watchDestinations } from './watch-evidence';
 import { StatementSummary } from './statement-summary';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import {
@@ -203,6 +204,7 @@ function SelectedFacts({
 }) {
   const o = { locale: locale as never };
   const selected = read.public.subject.statements[property] ?? [];
+  const watches = watchDestinations(read.public.subject.statements['rezics:watchUrl']);
   if (property === 'schema:image' && selected.length) {
     return (
       <section className="col-span-full min-w-0 space-y-2">
@@ -253,7 +255,7 @@ function SelectedFacts({
           <li key={statement.id} className="min-w-0 not-first:pt-3">
             <ContentItemFrame as="div" className="min-w-0 space-y-1">
               <div className="min-w-0 text-base leading-relaxed md:pt-1">
-                <PartValue part={statement} read={read} locale={locale} />{' '}
+                <PartValue part={statement} read={read} locale={locale} watches={watches} />{' '}
                 <FactDistinction choice={choices.get(statement.id)} locale={locale} />
                 {!comparing && maintainedCount(read, property, statement.id) && (
                   <p className="text-sm text-muted-foreground">{m.book_count_automatic({}, o)}</p>
@@ -273,7 +275,7 @@ function SelectedFacts({
                         labelLang={label.lang}
                       >
                         <FactValue>
-                          <PartValue part={part} read={read} locale={locale} />
+                          <PartValue part={part} read={read} locale={locale} watches={watches} />
                         </FactValue>
                       </FactRow>
                     );
@@ -289,7 +291,7 @@ function SelectedFacts({
                     references={statement.references}
                     locale={locale}
                     label={(id) => pageText(read.release.properties[id]?.labels, locale)}
-                    value={(part) => <PartValue part={part} read={read} locale={locale} />}
+                    value={(part) => <PartValue part={part} read={read} locale={locale} watches={watches} />}
                   />
                 </details>
               )}

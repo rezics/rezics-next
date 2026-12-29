@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { isWatchDestination } from '../catalogue/watch-evidence';
 import { sourceFact } from '../catalogue/source-fields';
 import { SubjectNotes } from '../catalogue/subject-notes';
 import { SubjectBibliography, bibliographyIndex } from '../catalogue/subject-bibliography';
@@ -18,6 +19,7 @@ import { SUMMARY_PROPERTY } from './subject-summary-reading/contract';
 function sourceRecordRow(value: unknown): {
   name: string;
   url: string;
+  watchDestination: boolean;
   licence?: { id: string; url?: string };
   attribution?: string;
 } | null {
@@ -32,6 +34,7 @@ function sourceRecordRow(value: unknown): {
   return {
     name: value.name,
     url: value.url,
+    watchDestination: value.watchDestination === true,
     ...(licence ? { licence } : {}),
     ...(typeof value.attribution === 'string' && value.attribution ? { attribution: value.attribution } : {}),
   };
@@ -63,7 +66,7 @@ export function SourcesSection({
     if (!synopsis) return selection.fields;
     const rest = selection.fields.filter(({ property }) => property !== SUMMARY_PROPERTY);
     if (!synopsis.statement) return rest;
-    const facts = sourceFact(synopsis.statement, selection.related, selection.labelFor, true);
+    const facts = sourceFact(synopsis.statement, selection.related, selection.labelFor, true, selection.watches);
     return [{ property: SUMMARY_PROPERTY, label: selection.labelFor(SUMMARY_PROPERTY), facts }, ...rest];
   }, [selection, synopsis]);
   const options = { locale: value.locale as never };
@@ -153,7 +156,9 @@ export function SourcesSection({
             {records.map((record, index) => (
               <li key={index}>
                 <h3 className="inline font-medium text-foreground">
-                  {webUrl(record.url) ? (
+                  {webUrl(record.url) &&
+                  !record.watchDestination &&
+                  !isWatchDestination(selection?.watches, record.url) ? (
                     <a
                       className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       rel="noopener noreferrer nofollow"
@@ -169,7 +174,9 @@ export function SourcesSection({
                   <span>
                     {' · '}
                     {value.licence}{' '}
-                    {record.licence.url && webUrl(record.licence.url) ? (
+                    {record.licence.url &&
+                    webUrl(record.licence.url) &&
+                    !isWatchDestination(selection?.watches, record.licence.url) ? (
                       <a
                         className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         rel="noopener noreferrer nofollow"

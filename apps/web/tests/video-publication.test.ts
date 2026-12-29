@@ -26,7 +26,12 @@ test('the game publishes both visible placements of the standalone trailer in ga
       gameStatement('schema:duration', { amount: '+999', unit }, [concealed]),
     ],
     'schema:contentUrl': [gameStatement('schema:contentUrl', grant)],
-    'schema:sameAs': [gameStatement('schema:sameAs', grant)],
+    'schema:sameAs': [
+      gameStatement('schema:sameAs', grant),
+      gameStatement('schema:sameAs', 'https://www.youtube-nocookie.com/embed/M7lc1UVf-VE?start=12'),
+      gameStatement('schema:sameAs', 'https://north-quay.example/harbour-lights/trailer'),
+      gameStatement('schema:sameAs', 'https://catalogue.example/works/930'),
+    ],
   };
   const video = metadata(work);
   const identity = {
@@ -35,7 +40,7 @@ test('the game publishes both visible placements of the standalone trailer in ga
     name: subject.labels.en,
     url: 'https://rezics.com/en/subjects/' + trailer + '/harbour-lights-%C3%A9t%C3%A9',
   };
-  expect(video).toMatchObject({ ...identity, duration: 'PT123S' });
+  expect(video).toMatchObject({ ...identity, duration: 'PT123S', sameAs: 'https://catalogue.example/works/930' });
   expect(JSON.stringify(video)).not.toMatch(/temporary|youtube|north-quay\.example/);
 
   const page = gameShowcasePage();

@@ -1,3 +1,4 @@
+import { isWatchDestination, watchDestinations, type WatchDestinations } from '../catalogue/watch-evidence';
 import { hasPublicMean, PUBLIC_RATING_SCALE } from './subject-ratings';
 import type { PublicFigure } from './subject-ratings';
 import { pageDocumentReferences, pickLanguage } from '@rezics/composition';
@@ -264,6 +265,7 @@ export function subjectJsonLd({
   typeLabel,
   subjectLabel,
   schemaOrgType,
+  watches = watchDestinations(subject.statements['rezics:watchUrl']),
   ratings,
   summary,
   documents,
@@ -277,6 +279,7 @@ export function subjectJsonLd({
   typeLabel?: string;
   subjectLabel?: string;
   schemaOrgType?: string;
+  watches?: WatchDestinations;
   ratings?: { figure: PublicFigure };
   summary?: Summary | null;
 }) {
@@ -316,7 +319,10 @@ export function subjectJsonLd({
   const references = new Map<string, JsonValue>();
   for (const [id, entry] of Object.entries(related)) {
     const label = text(entry.labels, locale);
-    const sameAs = 'sameAs' in entry && typeof entry.sameAs === 'string' ? entry.sameAs : undefined;
+    const sameAs =
+      'sameAs' in entry && typeof entry.sameAs === 'string' && !isWatchDestination(watches, entry.sameAs)
+        ? entry.sameAs
+        : undefined;
     references.set(id, publicSubjectReference(entry.redirect ?? id, label, entry.type, locale, site, { sameAs }));
   }
 
@@ -337,6 +343,7 @@ export function subjectJsonLd({
     for (const statement of publicStatements(visible, locale, original)) {
       if (externalId && statement.property.data_type !== 'external-id') continue;
       if (statement.value.type !== 'value') continue;
+      if (statement.property.data_type === 'url' && isWatchDestination(watches, statement.value.content)) continue;
       const value = statementValue(statement, references, property, subject.id, documents);
       if (value === undefined) continue;
       if (externalId) {

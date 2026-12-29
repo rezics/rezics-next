@@ -6,6 +6,7 @@ import { catalogueWatchUrl, isGameDestinationProperty } from '@rezics/definition
 import { useContext, type ReactNode } from 'react';
 import { ReadingOverviewContext } from './reading-overview';
 import { ReadingDate } from './reading-date';
+import type { WatchEvidence } from '../catalogue/watch-evidence';
 import type { StatementReadingValueProps } from '../catalogue/statement-reading';
 import { m } from '../../paraglide/messages.js';
 import { LANGUAGE_PROPERTY, languageName } from '../../subject/language';
@@ -45,7 +46,7 @@ export function timeText(value: unknown, locale: string): string {
 }
 
 export function inlineValue(
-  snak: Snak,
+  snak: Snak & WatchEvidence,
   related: StatementReadingValueProps['related'],
   options: ScalarValueOptions,
 ): ReactNode {
@@ -110,8 +111,8 @@ export function inlineValue(
         {content}
       </bdi>
     ) : null;
-  // Store and game URLs remain evidence in drafts. Only a current listing can offer navigation.
-  if (isGameDestinationProperty(property.id) || property.id === 'rezics:purchaseUrl')
+  // A second citation or identity field for the same destination remains readable as evidence.
+  if (snak.watchDestination || isGameDestinationProperty(property.id) || property.id === 'rezics:purchaseUrl')
     return (
       <bdi dir="ltr" className="break-all">
         {content}
@@ -130,7 +131,7 @@ export function CandidateValue({
   documentUnavailable,
   link = PlainLink,
 }: {
-  snak: Snak & { id?: string };
+  snak: Snak & WatchEvidence & { id?: string };
   related: StatementReadingValueProps['related'];
   locale: string;
   subject?: string;

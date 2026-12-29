@@ -14,6 +14,7 @@ export function WikiCitation({ snak, locale, children }: { snak: Snak; locale: s
   const href = snak.value.content;
   if (
     !hydrated ||
+    ('watchDestination' in snak && snak.watchDestination) ||
     snak.property.id !== 'schema:url' ||
     snak.property.data_type !== 'url' ||
     snak.value.type !== 'value' ||

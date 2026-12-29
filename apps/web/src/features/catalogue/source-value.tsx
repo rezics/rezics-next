@@ -28,7 +28,23 @@ export function SourceFactValue({
 }
 
 /** Only for a cited address admitted by catalogueWebUrl. Keep the path when the source has no title. */
-export function CitationAddress({ url, titled, openInNewTab }: { url: URL; titled?: boolean; openInNewTab?: boolean }) {
+export function CitationAddress({
+  url,
+  titled,
+  openInNewTab,
+  watchDestination,
+}: {
+  url: URL;
+  titled?: boolean;
+  openInNewTab?: boolean;
+  watchDestination?: boolean | undefined;
+}) {
+  if (watchDestination)
+    return (
+      <bdi dir="ltr" className="wrap-anywhere">
+        {url.href}
+      </bdi>
+    );
   return (
     <a
       className="ui-touch-target min-w-0 text-primary underline underline-offset-4 wrap-anywhere"
@@ -76,7 +92,7 @@ export function CitationPart({
         </bdi>
       )}{' '}
       {url ? (
-        <CitationAddress url={url} openInNewTab={openInNewTab} />
+        <CitationAddress url={url} watchDestination={part.snak.watchDestination} openInNewTab={openInNewTab} />
       ) : (
         <bdi>
           <SourceValue snak={part.snak} related={related} locale={locale} link={link} />
