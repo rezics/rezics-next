@@ -10,7 +10,7 @@ import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { candidateContext } from '../candidate-context';
 import { ArtworkReaderContext } from '../subject-artwork/session';
 import { SubjectArtwork } from '../subject-artwork/view';
-import { galleryItemHref } from './return';
+import { galleryItemHref, useZoneGalleryOrigin } from './return';
 import type { GalleryDelivery } from './delivery';
 import { videoProperty, type SubjectGalleryEntry } from './model';
 import { AddGalleryVideo, StudioVideoLink } from './contribute';
@@ -55,8 +55,9 @@ export function GalleryMember({
   const context = subject.context;
   const query = selectedRealm ? '?' + new URLSearchParams({ realm: selectedRealm }) : '';
   const holder = { id: subject.id, label: pageText(subject.labels, locale).text };
+  const zoneOrigin = useZoneGalleryOrigin(overview?.currentHref, subject.id, locale);
   const origin = galleryItemHref(
-    subjectViewHref(holder, locale, galleryPage ? 'gallery' : 'overview', query),
+    zoneOrigin ?? subjectViewHref(holder, locale, galleryPage ? 'gallery' : 'overview', query),
     member.id,
   );
   const destination = withSubjectVisitReturn(subjectHref(target, locale).href + query, origin, locale);

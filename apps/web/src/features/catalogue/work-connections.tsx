@@ -19,6 +19,7 @@ import { connectionReturn, type ConnectionRead } from '../pages/subject-connecti
 import {
   connectionReturnWindow,
   connectionWindowFragment,
+  subjectReadingOrigin,
   subjectVisitReturn,
   withSubjectVisitReturn,
   type ConnectionReturnWindow,
@@ -404,7 +405,12 @@ function Reading(props: Scope) {
         )
       : undefined;
   const base = address(props, id, label ?? '');
+  const pin = props.currentHref?.includes('#video?')
+    ? subjectReadingOrigin(props.currentHref, base, locale)
+    : undefined;
   const origin = (row: WorkOccurrence) => {
+    // A reader following a credit from an exact video passage should land back on that passage.
+    if (pin?.includes('#video?')) return pin;
     const point = here && connectionReturn(here, page, row.statement.id, row.holder);
     const current =
       typeof window !== 'undefined' && window.location.pathname.includes('/subjects/' + id + '/')
@@ -683,7 +689,8 @@ export function WorkConnections(props: Props) {
       {...props}
       currentHref={
         props.currentHref ??
-        (overview?.subject === props.id && (recordingScenes || overview.currentHref?.includes('#work-parts?'))
+        (overview?.subject === props.id &&
+        (recordingScenes || overview.currentHref?.includes('#work-parts?') || overview.currentHref?.includes('#video?'))
           ? overview.currentHref
           : undefined)
       }

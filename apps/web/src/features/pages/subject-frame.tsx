@@ -699,7 +699,13 @@ export function SubjectViewPage({
       ) : null}
     </div>
   );
-  return catalogueDetail === 'gallery' ? <GalleryReturn key={page.currentHref}>{content}</GalleryReturn> : content;
+  return catalogueDetail === 'gallery' ? (
+    <GalleryReturn key={page.currentHref} currentHref={page.currentHref}>
+      {content}
+    </GalleryReturn>
+  ) : (
+    content
+  );
 }
 
 function CreditsPage({
