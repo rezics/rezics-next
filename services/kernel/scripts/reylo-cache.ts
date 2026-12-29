@@ -1,8 +1,10 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  closeSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   readdirSync,
   renameSync,
@@ -176,8 +178,10 @@ function readCacheSnapshot(base: string): ReyloCacheSnapshot | undefined {
     throw error;
   }
   if (!/^[a-f0-9]{64}$/.test(snapshotId)) return undefined;
+  return readSnapshotDirectory(join(base, 'snapshots', snapshotId), snapshotId);
+}
 
-  const directory = join(base, 'snapshots', snapshotId);
+function readSnapshotDirectory(directory: string, snapshotId: string): ReyloCacheSnapshot | undefined {
   let manifestText: string;
   try {
     manifestText = readFileSync(join(directory, 'manifest.json'), 'utf8');
@@ -200,42 +204,42 @@ function readCacheSnapshot(base: string): ReyloCacheSnapshot | undefined {
   }
 }
 
-/** Copy one immutable snapshot into a private run and verify the content digest before trusting its manifest. */
-function copyVerifiedSnapshot(snapshot: ReyloCacheSnapshot, privateRoot: string): boolean {
+/** Readers copy as they verify. A competing publisher only needs to verify the existing tree. */
+function verifySnapshot(snapshot: ReyloCacheSnapshot, privateRoot?: string): boolean {
   try {
     const hash = createHash('sha256');
-    copyCacheTree(join(snapshot.directory, 'reylo/.cache'), join(privateRoot, 'reylo/.cache'), hash, 'reylo/.cache');
+    const destination = privateRoot === undefined ? undefined : join(privateRoot, 'reylo/.cache');
+    copyCacheTree(join(snapshot.directory, 'reylo/.cache'), destination, hash, 'reylo/.cache');
     hash.update('manifest.json').update('\0').update(snapshot.manifestText).update('\0');
     if (hash.digest('hex') !== snapshot.id)
       throw new InvalidReyloAnalysisCache('Reylo analysis cache snapshot digest does not match its contents');
     return true;
   } catch (error) {
     if (!(error instanceof InvalidReyloAnalysisCache) && !isInvalidCachePath(error)) throw error;
-    rmSync(join(privateRoot, 'reylo/.cache'), { recursive: true, force: true });
+    if (privateRoot !== undefined) rmSync(join(privateRoot, 'reylo/.cache'), { recursive: true, force: true });
     return false;
   }
 }
 
 function copyCacheTree(
   source: string,
-  destination: string,
+  destination: string | undefined,
   hash: ReturnType<typeof createHash>,
   relativeRoot: string,
 ): void {
-  mkdirSync(destination, { recursive: true });
+  if (destination !== undefined) mkdirSync(destination, { recursive: true });
   for (const entry of readdirSync(source, { withFileTypes: true }).sort((left, right) =>
     left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
   )) {
     const from = resolve(source, entry.name);
-    const to = resolve(destination, entry.name);
+    const to = destination === undefined ? undefined : resolve(destination, entry.name);
     const relativePath = `${relativeRoot}/${entry.name}`;
     if (entry.isSymbolicLink())
       throw new InvalidReyloAnalysisCache(`Reylo analysis cache contains a symbolic link: ${from}`);
     if (entry.isDirectory()) copyCacheTree(from, to, hash, relativePath);
     else if (entry.isFile()) {
-      mkdirSync(dirname(to), { recursive: true });
       const contents = readFileSync(from);
-      writeFileSync(to, contents);
+      if (to !== undefined) writeFileSync(to, contents);
       hash.update(relativePath).update('\0').update(contents).update('\0');
     } else throw new InvalidReyloAnalysisCache(`Reylo analysis cache contains an unsupported file: ${from}`);
   }
@@ -250,14 +254,31 @@ function publishCacheSnapshot(base: string, project: string, manifest: string): 
     copyCacheTree(join(project, 'reylo/.cache'), join(temporary, 'reylo/.cache'), hash, 'reylo/.cache');
     writeFileSync(join(temporary, 'manifest.json'), manifest);
     hash.update('manifest.json').update('\0').update(manifest).update('\0');
-    const digest = hash.digest('hex');
+    commitSnapshot(snapshots, temporary, hash.digest('hex'));
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+function commitSnapshot(snapshots: string, temporary: string, digest: string): void {
+  const base = dirname(snapshots);
+  // The stable directory descriptor keeps this base locked after flock exits, through pointer swap and pruning.
+  const descriptor = openSync(snapshots, 'r');
+  try {
+    const lock = Bun.spawnSync(['flock', '-x', '0'], {
+      stdin: descriptor,
+      stdout: 'ignore',
+      stderr: 'pipe',
+      timeout: 5_000,
+    });
+    if (!lock.success) throw new Error('Could not lock the Reylo snapshot directory for publication');
     const target = join(snapshots, digest);
-    try {
+    const present = existsSync(target);
+    const resident = present ? readSnapshotDirectory(target, digest) : undefined;
+    if (!resident || !verifySnapshot(resident)) {
+      // Move a damaged tree intact. The normal sweep also handles an interrupted replacement.
+      if (present) renameSync(target, join(snapshots, `damaged-${randomUUID()}`));
       renameSync(temporary, target);
-    } catch (error) {
-      const code = (error as NodeJS.ErrnoException).code;
-      if ((code !== 'EEXIST' && code !== 'ENOTEMPTY') || !existsSync(target)) throw error;
-      rmSync(temporary, { recursive: true, force: true });
     }
     const pointer = join(base, `.current-${randomUUID()}.tmp`);
     writeFileSync(pointer, `${digest}\n`);
@@ -267,7 +288,7 @@ function publishCacheSnapshot(base: string, project: string, manifest: string): 
     for (const name of readdirSync(snapshots))
       if (name !== digest && !name.startsWith('.')) rmSync(join(snapshots, name), { recursive: true, force: true });
   } finally {
-    rmSync(temporary, { recursive: true, force: true });
+    closeSync(descriptor);
   }
 }
 
@@ -372,7 +393,7 @@ export async function prepareReyloAnalysisCache(
   try {
     let inherited = false;
     if (snapshot) {
-      if (!(await phase('snapshot', () => copyVerifiedSnapshot(snapshot, privateRoot)))) {
+      if (!(await phase('snapshot', () => verifySnapshot(snapshot, privateRoot)))) {
         previous = { version: 1, files: {} };
         changed = sourceFiles;
       }
@@ -380,7 +401,7 @@ export async function prepareReyloAnalysisCache(
       const seedIdentity = sha256(cacheIdentity(repository, seedWorkspace, [seedWorkspace]), databaseConfiguration);
       const seedBase = join(cacheRoot, `reylo-${basename(seedWorkspace)}`, seedIdentity, schemaDigest);
       const seedSnapshot = readCacheSnapshot(seedBase);
-      if (seedSnapshot && (await phase('seed-snapshot', () => copyVerifiedSnapshot(seedSnapshot, privateRoot)))) {
+      if (seedSnapshot && (await phase('seed-snapshot', () => verifySnapshot(seedSnapshot, privateRoot)))) {
         const prefix = relative(repository, seedWorkspace).split(sep).join('/');
         previous = {
           version: 1,
