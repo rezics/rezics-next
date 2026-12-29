@@ -3977,7 +3977,8 @@
         "apps/web/src/features/catalogue/type-frame.ts",
         "apps/web/src/features/catalogue/character-work-visit/chapter-link.ts",
         "apps/web/src/zones/page-choice.ts",
-        "apps/web/src/features/catalogue/catalogue-file-sources.tsx"
+        "apps/web/src/features/catalogue/catalogue-file-sources.tsx",
+        "apps/web/src/features/catalogue/screen-episode-reader/season-contents.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
