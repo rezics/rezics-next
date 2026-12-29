@@ -65,8 +65,9 @@ development dependencies for Reylo and dbmate. Account reads `contracts/actions.
 Main generates its OpenAPI response from mounted routes.
 
 The [native build](Dockerfile) loads the entry modules and offline queries as the runtime user with
-networking disabled. It also reads Account bindings and checks migration tools.
-Keep service startup behind `import.meta.main` and exercise deferred entry modules in the same offline step.
+networking disabled. It reads Account bindings and checks migration tools. Because Account starts
+at the repository root, the build also calls its [deferred module loader](../../services/auth/scripts/production.ts)
+there and verifies a native SQL import before entering Kernel. Keep startup behind `import.meta.main`.
 
 ## Production operator
 
