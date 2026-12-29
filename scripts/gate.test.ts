@@ -697,7 +697,7 @@ test('an interrupted Gate preserves an independently bound pass until a transiti
   }
 });
 
-test('Auth Pages reuses a bound pass across Search edits and invalidates it for actual peer inputs', () => {
+test('Auth Pages and the Auth service reuse passes across edits outside their respective inputs', () => {
   const { env, dir } = scenario();
   const checkout = candidateCheckout(dir);
   const peers = [
@@ -710,7 +710,12 @@ test('Auth Pages reuses a bound pass across Search edits and invalidates it for 
     'apps/auth/tests/start-documents-fixture/login.txt',
   ];
   const coldSearch = 'services/kernel/src/search/access-capabilities.ts';
+  const selector = 'services/platform/db/shared.txt';
+  const migration = 'services/platform/db/migrations/0002_platform.sql';
   for (const path of [
+    'services/auth/package.json',
+    'services/platform/README.md',
+    selector,
     'apps/auth/package.json',
     'apps/auth/tests/recovery.test.ts',
     'apps/auth/src/router.tsx',
@@ -721,12 +726,16 @@ test('Auth Pages reuses a bound pass across Search edits and invalidates it for 
     mkdirSync(resolve(destination, '..'), { recursive: true });
     copyFileSync(join(repository, path), destination);
   }
+  mkdirSync(join(checkout, 'services/platform/db/migrations'));
+  writeFileSync(join(checkout, migration), '-- migrate:up\nSELECT 1;\n');
+  const auth = JSON.parse(readFileSync(join(checkout, 'services/auth/package.json'), 'utf8'));
+  const service = { name: auth.name, directory: 'services/auth', checkScript: auth.scripts.check };
   const manifestPath = join(checkout, 'apps/auth/package.json');
   const manifestText = readFileSync(manifestPath, 'utf8');
   const manifest = JSON.parse(manifestText);
   const workspace = { name: manifest.name, directory: 'apps/auth', checkScript: manifest.scripts.check };
   const command = ['bun', 'run', 'check'];
-  const source = { run: 'auth-pages', revision: 'a'.repeat(40), sourceSha256: 'b'.repeat(64) };
+  const source = { run: 'auth-workspaces', revision: 'a'.repeat(40), sourceSha256: 'b'.repeat(64) };
   const receipts = join(dir, 'receipts', source.run);
   mkdirSync(receipts, { recursive: true });
   writeFileSync(
@@ -739,10 +748,10 @@ test('Auth Pages reuses a bound pass across Search edits and invalidates it for 
   writeFileSync(browser, 'fixture browser');
   const environment = { ...env, REMOTE_CHECK_HOST: 'b', PLAYWRIGHT_BROWSERS_PATH: browsers };
   const results = GateWorkspaceResults.open(checkout, dir, environment, source)!;
-  const edit = (path: string) => {
+  const edit = (path: string, replacement?: string) => {
     const filename = join(checkout, path);
     const original = readFileSync(filename, 'utf8');
-    writeFileSync(filename, original + '\n');
+    writeFileSync(filename, replacement ?? original + '\n');
     return () => writeFileSync(filename, original);
   };
   try {
@@ -755,6 +764,21 @@ test('Auth Pages reuses a bound pass across Search edits and invalidates it for 
     expect(results.key(workspace, command)).toBeUndefined();
     rmSync(generated);
     results.record(key, workspace, 10);
+
+    const serviceKey = results.key(service, command)!;
+    expect(serviceKey).toMatch(/^[a-f0-9]{64}$/);
+    results.record(serviceKey, service, 10);
+    edit('services/platform/README.md');
+    expect(results.lookup(results.key(service, command)!, service)).toMatchObject({ run: source.run });
+    for (const path of [selector, migration]) {
+      const restore = edit(path, '');
+      const changed = results.key(service, command)!;
+      expect(changed, path).toMatch(/^[a-f0-9]{64}$/);
+      expect(changed, path).not.toBe(serviceKey);
+      expect(results.lookup(changed, service), path).toBeUndefined();
+      expect(results.key(workspace, command), path).toBe(key);
+      restore();
+    }
 
     edit(coldSearch);
     expect(results.key(workspace, command)).toBe(key);
