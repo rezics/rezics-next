@@ -21,9 +21,8 @@ import { bookTypeListRequest } from '../search/request.ts';
 import type { BookCatalogueReader } from '../search/http/catalogue-search.ts';
 import { runComposedPageReads } from '../search/composed-book-reads.ts';
 import { validateSearchLimit } from '../search/hits.ts';
-import { withPublicStatementReader } from '../semantic/statement-disclosure.ts';
-import type { PublicInverseVisit } from '../semantic/public-inverse.ts';
-export { publicInverseVisit } from '../semantic/public-inverse.ts';
+import { withPublicStatementReader, type PublicInverseVisit } from '../semantic/public-page-reader.ts';
+export { publicInverseVisit } from '../semantic/public-page-reader.ts';
 import { type SessionComponent, decodeSession, encodeSession, mergeSession } from '../tokens/session.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 
