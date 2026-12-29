@@ -1,23 +1,20 @@
 # Books discovery
 
-A visitor chooses **family relationships**, adds **historical fiction**, opens a translation
-and goes Back. Start with the host. It determines the eligible works, the filters the reader
-can change and the return address. This guide owns the experience and its release gaps.
-[Serve a page of book discoveries](book-discovery-queries.md) owns the configured
-request, return protocol and work limits.
+A visitor chooses **family relationships** and **historical fiction**, opens a translation
+and returns. The host sets the eligible works, editable filters and return address.
+[Serving a page](book-discovery-queries.md) covers requests, returns and work limits.
 
 - [Trace a tag or Search return](#one-identity-from-the-homepage-to-the-catalogue) · [Discover and Catalogue](#visiting-the-books-zone)
 - [List meanings](#what-each-list-measures) · [Nine configured regions](#capability-inventory)
 - [Cost of a visit](#journeys-shared-by-the-nine-regions) · [Acceptance](#delivery-and-acceptance)
 
-[Pick a book](../library/reading-choice.md) starts from the current Discover draft or the
-reader's private shelf. It checks proposed preferences against exact works and editions.
-Custom Zone lists keep their own scope and never acquire this broader search implicitly.
+[Pick a book](../library/reading-choice.md) compares preferences with works and editions
+in the Discover draft or private shelf. Custom Zones keep their own scope.
 
 ## Entry points and current data
 
-The [Books shortcut](../../../apps/web/src/routes/books.tsx) uses the same [site entry rules](../zones/README.md#public-directory)
-as other configured Zones. Opening `/{locale}/books` creates no follow.
+The [Books shortcut](../../../apps/web/src/routes/books.tsx) follows [Zone entry rules](../zones/README.md#public-directory).
+Opening `/{locale}/books` creates no follow.
 
 | Host | Current behavior |
 | --- | --- |
@@ -25,20 +22,17 @@ as other configured Zones. Opening `/{locale}/books` creates no follow.
 | Explicit binding | Open the admitted Zone's authored Home. Its identity governs navigation, Search, lists, follows and pins. An unavailable binding leaves retry and direct ISBN lookup. The empty Library shelf checks the same binding before offering suggestions. |
 | [Starter](../../../packages/definitions/presentation/book/zone.json) | Home requests six works. `works` and `editions` each request twelve in name order under [separate scopes](../../../packages/definitions/filters/book.yaml). It supplies no Zone ID and never updates saved copies. |
 
-An authored Home can be plain text. The shortcut alone adds no reading controls or chapter
-requests. A [configured Home with a readable Work list](../../../apps/web/src/zones/book-page.tsx)
-can offer Updates, Library, Feeds and a signed-in reader's private checkpoint. Require an active,
-visible, non-geographic TypeList restricted to `schema:Book` and its matching native window.
-Omit these controls on continuations and filtered visits. Library checks its own access. A
-direct ISBN link stays on the lookup page and can return to the admitted site without opening
-Global shelves.
+A text Home needs no reading controls or chapter requests. [Home](../../../apps/web/src/zones/book-page.tsx)
+can offer Updates, Library, Feeds and a member's private checkpoint on the first unfiltered page.
+Require an active, visible, non-geographic `schema:Book`-only TypeList with its native window.
+Library checks access independently. ISBN lookup can return directly to the admitted site.
 
-**Release boundary.** [First release](../../products/scope.md#public-systems) requires [exact Book, Series and
-Edition discovery](../../../services/kernel/src/search/request.ts). Other Search is closed by default.
-Advanced facets, scopes and rating sorts remain second scope. [Facets](../../../services/kernel/src/search/http/routes.ts)
-require `search_advanced`. A source-free page can open independently. Configured source reads and
-direct catalogue targets are [closed by default](../zones/README.md#public-exposure-boundary). Even owners
-need `zone_sources` and current source authority. Do not substitute Global or fixture results.
+**Release boundary.** [First release](../../products/scope.md#public-systems) admits
+[Book, Series and Edition searches](../../../services/kernel/src/search/request.ts) and
+[preset lengths](../search/conditions.md#book-character-bands) for unscoped Books.
+Other searches, scopes and rating sorts stay closed by default. [Facets](../../../services/kernel/src/search/http/routes.ts)
+require `search_advanced`. A page without sources can open independently. For [configured reads and catalogue targets](../zones/README.md#public-exposure-boundary)
+even owners need `zone_sources` and current source access. Never substitute Global or sample results.
 
 ## One identity from the homepage to the catalogue
 
@@ -54,12 +48,11 @@ Works via `schema:exampleOfWork`. Format uses `wdt:P7937`. Author searches follo
 
 ### Trace a tag and its return
 
-**Configured Zone.** Reuse one paged works route for every tag within the
-[16-page configuration](../zones/configuration.md#configuration-publication-and-access).
-A [classification selection](../../../packages/composition/src/list-selection.ts) names node,
-property, scheme and Concept. Readers can also choose [character ranges](book-discovery-queries.md#a-bounded-native-page)
-on the same Work list. Each band is an alternative within that selection. A Search [Zone condition](../search/conditions.md#conditions-and-resource-meaning)
-alone cannot reconstruct B.
+**Configured Zone.** Share one paged Works route across tags within the
+[16-page limit](../zones/configuration.md#configuration-publication-and-access).
+A [selection](../../../packages/composition/src/list-selection.ts) names node, property, scheme and
+Concept. Add [lengths](book-discovery-queries.md#a-bounded-native-page) to match any chosen range
+on that list. A [Zone condition](../search/conditions.md#conditions-and-resource-meaning) alone cannot recover B.
 
 A curator can order a list about families in historical fiction and explain each pick.
 To find works by classification, AND a keyword and a genre with B. Replace these placeholders

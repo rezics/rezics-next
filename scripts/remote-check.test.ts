@@ -1079,9 +1079,9 @@ if (script.includes('/proc/loadavg')) {
   if (config.resources) {
     const host = address.slice(address.indexOf('@') + 1).replace(/\\.test$/, '');
     const run = readFileSync(dir + '/' + hostKey + '.run-id', 'utf8');
-    if (config.firstResourceReply) {
+    if (config.firstResourceReply || config.firstPreparedReply) {
       log({ kind: 'resource-read', slotHeld: slotHeld() });
-      if (count('resource-read') === 0) {
+      if (config.firstResourceReply && count('resource-read') === 0) {
         if (config.firstResourceReply === 'timeout') await Bun.sleep(10_000);
         reply('resources', '{');
         process.exit(0);
@@ -1090,8 +1090,18 @@ if (script.includes('/proc/loadavg')) {
     reply('resources', JSON.stringify({ ...config.resources, host, run }));
   }
 } else if (script.includes('REMOTE_CHECK_PREPARED_INPUTS')) {
-  if (config.firstResourceReply) log({ kind: 'prepared-read' });
+  if (config.firstResourceReply || config.firstPreparedReply) log({ kind: 'prepared-read', slotHeld: slotHeld() });
   if (!config.preparedInputs) process.exit(4);
+  if (config.firstPreparedReply && count('prepared-read') === 0) {
+    if (config.firstPreparedReply === 'invalid-manifest') {
+      const inputs = config.preparedInputs;
+      writeFileSync(1, JSON.stringify({ ...inputs, manifestSha256: [inputs.manifestSha256] }));
+      process.exit(0);
+    }
+    if (config.firstPreparedReply === 'partial-timeout') writeFileSync(1, '{');
+    await Bun.sleep(10_000);
+    process.exit(1);
+  }
   if (config.receiptWarning) console.error(config.receiptWarning);
   console.log(JSON.stringify(config.preparedInputs));
 } else if (script.includes('REMOTE_CHECK_RETURNS')) {
@@ -1380,6 +1390,7 @@ type HostConfig = {
   invalidProbeLine?: boolean;
   resources?: Omit<PhysicalResourceReceipt, 'host' | 'run'>;
   firstResourceReply?: 'timeout' | 'malformed';
+  firstPreparedReply?: 'timeout' | 'partial-timeout' | 'invalid-manifest';
   preparedSource?: string;
   retainedPreparationAbort?: boolean;
   stallHeartbeats?: boolean;
@@ -9678,6 +9689,52 @@ test('full-disk source/native publication skips optional caching without evictio
   expect(partials.every((name) => existsSync(join(run.run, '.temp/check-host', name, 'partial')))).toBe(true);
 });
 
+test('pressure control failures abort warm verification without invalidating source or native artifacts', () => {
+  const fixture = preparationFixture();
+  const settings = { mode: 'native', version: '1.20261019.1' };
+  const cold = fixture.create(settings);
+  expect(cold.execute().status).toBe(0);
+  const cache = join(fixture.directory, 'dependency-artifacts');
+  const key = cold.artifacts().key;
+  const events = fixture.events();
+  for (const layer of ['source', 'native']) {
+    // Expose the warm native seed only after checking the complete entry.
+    if (layer === 'native') rmSync(join(cache, key), { recursive: true });
+    const entry = layer === 'source' ? join(cache, key) : join(cache, 'native', key);
+    const phase = `${layer}-cache-verification`;
+    const program = dependencyPreparationProgram
+      .replace(
+        'PREPARATION_PRESSURE_SECONDS = {}',
+        `PREPARATION_PRESSURE_SECONDS = {}
+def update_host_pressure(directory, ordinary=False):
+    if PREPARATION_IO_PHASE != '${phase}': return 'clear', False, None
+    if PREPARATION_IO_PHASE == 'native-cache-verification': raise OSError(errno.EIO, 'pressure state')
+    return 'paused', False, {'memoryFull': 0, 'ioFull': 10}`,
+      )
+      .replace(
+        '    PREPARATION_IO_PHASE = phase',
+        `    global PREPARATION_IO_NEXT
+    PREPARATION_IO_PHASE = phase
+    if phase == '${phase}': PREPARATION_IO_NEXT = 0
+    if phase == 'host-pressure-wait': raise OSError(errno.EIO, 'pressure marker')`,
+      );
+    const warm = fixture.create({ ...settings, program });
+    const result = warm.execute();
+    expect(result.status, result.stderr).toBe(70);
+    expect(warm.receipt()).toMatchObject({
+      phase: 'install/preparation',
+      status: 'infrastructure-failure',
+      logTail: expect.stringContaining(`host pressure control failed during ${phase}`),
+    });
+    expect(fixture.events()).toEqual(events);
+    expect(existsSync(join(warm.run, 'command-invoked'))).toBe(false);
+    expect(existsSync(join(warm.run, '.bun-install-complete'))).toBe(false);
+    expect(readdirSync(join(warm.run, '.temp/check-host')).some((name) => name.startsWith('restore-'))).toBe(false);
+    expect(existsSync(join(entry, 'manifest.json'))).toBe(true);
+    expect(existsSync(`${entry}.invalid`)).toBe(false);
+  }
+});
+
 test('native preparation invalidates changed package version, lock, platform, runtime revision and corrupt or partial artifacts', () => {
   const fixture = preparationFixture();
   const first = fixture.create();
@@ -11027,20 +11084,22 @@ test('real caller cancellation uses exact remote stop before releasing its lease
   expect(slotMarkers(fixture.env, 'a')).toEqual([]);
 });
 
-for (const [firstResourceReply, name] of [
-  ['timeout', 'after a reaped timeout'],
-  ['malformed', 'rejects a malformed first reply'],
+for (const [fault, name] of [
+  [{ firstResourceReply: 'timeout' }, 'bound resource recovery after a reaped timeout'],
+  [{ firstResourceReply: 'malformed' }, 'bound resource recovery rejects a malformed first reply'],
+  [{ firstPreparedReply: 'timeout' }, 'bound prepared input recovery after a silent reaped timeout'],
+  [{ firstPreparedReply: 'partial-timeout' }, 'bound prepared input recovery rejects partial output before timeout'],
+  [{ firstPreparedReply: 'invalid-manifest' }, 'bound prepared input recovery rejects a non-string manifest digest'],
 ] as const) {
-  test(`bound resource recovery ${name}`, async () => {
+  test(name, async () => {
     const directory = workspace();
     const source = await currentCheckSourceManifest(directory);
     const resources = {
       ...resourceClock(),
       cgroup: { path: '/fixture', device: 1, inode: 2, invocation: 'fixture' },
     };
-    const fixture = scenario({
-      a: { available: 8e9, preparedSource: source.sourceSha256, resources, firstResourceReply },
-    });
+    const host: HostConfig = { available: 8e9, preparedSource: source.sourceSha256, resources, ...fault };
+    const fixture = scenario({ a: host });
     const child = Bun.spawn(
       [
         process.execPath,
@@ -11053,7 +11112,7 @@ for (const [firstResourceReply, name] of [
       command: ['true'], expectedSourceManifest: source, expectedSourceSha256: source.sourceSha256,
       completed: value => console.log('COMPLETED ' + JSON.stringify(value)),
       settled: value => console.log('SETTLED ' + JSON.stringify(value)),
-    }, new AbortController().signal);
+    }, new AbortController().signal).catch(error => { console.error(String(error)); return 1; });
   `,
       ],
       { env: fixture.env, stdout: 'pipe', stderr: 'pipe' },
@@ -11063,21 +11122,42 @@ for (const [firstResourceReply, name] of [
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ]);
-    expect(code, stderr).toBe(0);
+    const rejected = host.firstPreparedReply === 'partial-timeout' || host.firstPreparedReply === 'invalid-manifest';
+    expect(code, stderr).toBe(rejected ? 1 : 0);
+    if (rejected) expect(stderr).toContain('prepared source/generated input evidence is unavailable');
     const callbacks = stdout.split('\n').filter((line) => /^(COMPLETED|SETTLED) /.test(line));
     expect(callbacks.map((line) => line.split(' ', 1)[0])).toEqual(['COMPLETED', 'SETTLED']);
     const [completed, settlement] = callbacks.map((line) => JSON.parse(line.slice(line.indexOf(' ') + 1)));
-    expect(settlement.preparedInputs.sourceSha256).toBe(source.sourceSha256);
+    const inputs = {
+      schema: 1,
+      sourceSha256: source.sourceSha256,
+      manifestSha256: 'a'.repeat(64),
+      fileCount: 1,
+      totalBytes: 12,
+    };
+    expect(settlement.preparedInputs).toEqual(rejected ? null : inputs);
     expect(settlement.cleanup.status).toBe('verified');
+    expect(settlement.transportChildReaped).toBe(true);
     expect(completed).toEqual(settlement.native);
-    const retry = firstResourceReply === 'timeout';
-    expect(completed.resources).toEqual(retry ? { ...resources, host: 'a', run: settlement.run } : null);
+    expect(completed.exitCode).toBe(0);
+    expect(completed.resources).toEqual(
+      host.firstResourceReply === 'malformed' ? null : { ...resources, host: 'a', run: settlement.run },
+    );
     const events = fixture.events();
-    expect(events.filter((event) => event.kind === 'resource-read').every((event) => !event.slotHeld)).toBe(true);
+    for (const event of events)
+      if (event.kind === 'resource-read' || event.kind === 'prepared-read') expect(event.slotHeld).toBe(false);
     const steps = events
       .map(({ kind }) => kind)
       .filter((kind) => ['run', 'release', 'resource-read', 'prepared-read', 'cleanup'].includes(kind));
-    expect(steps).toEqual(['run', 'release', 'resource-read', 'prepared-read', ...(retry ? ['resource-read'] : []), 'cleanup']);
+    expect(steps).toEqual([
+      'run',
+      'release',
+      'resource-read',
+      'prepared-read',
+      ...(host.firstResourceReply === 'timeout' ? ['resource-read'] : []),
+      ...(host.firstPreparedReply === 'timeout' ? ['prepared-read'] : []),
+      'cleanup',
+    ]);
   });
 }
 

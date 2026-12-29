@@ -346,16 +346,18 @@ test('publication reports new private imports, external code and omitted data un
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 
-test('tracked JSON, WebP and CSS moves reach unchanged production and story imports', () => {
+test('tracked JSON, WebP, SVG and CSS moves reach unchanged production and story imports', () => {
   const f = fixture();
   for (const dir of ['docs/architecture', 'src', 'stories', 'fixtures'])
     mkdirSync(join(f.work, dir), { recursive: true });
   const art = 'fixtures/harbour.webp';
   const data = 'fixtures/shelf.json';
+  const mark = 'fixtures/reader.svg';
   const style = 'src/styles.css';
   const generated = 'src/generated.json';
   for (const file of [art, data, generated, 'stories/harbour.webp', 'fixtures/kept.json'])
     writeFileSync(join(f.work, file), '{}');
+  writeFileSync(join(f.work, mark), '<svg/>');
   writeFileSync(join(f.work, style), 'body { color: inherit }');
   writeFileSync(
     join(f.work, 'src/page.ts'),
@@ -365,7 +367,10 @@ import './generated.json';
 import './already-missing.json';
 import '../fixtures/kept.json';
 const stylesheet = () => import('./styles.css?url');
-import '@rezics/ui/styles.css';`,
+import '@rezics/ui/styles.css';
+import mark from '../fixtures/reader.svg?url';
+import '@rezics/ui/brand/reader.svg?url';
+const logo = '../fixtures/reader.svg';`,
   );
   writeFileSync(
     join(f.work, 'stories/page.ts'),
@@ -373,7 +378,8 @@ import '@rezics/ui/styles.css';`,
 const load = () => import('../fixtures/shelf.json');
 import './harbour.webp?url';
 // import '../fixtures/shelf.json';
-import '../src/styles.css';`,
+import '../src/styles.css';
+import icon from '../fixtures/reader.svg?raw';`,
   );
   for (let i = 0; i < 129; i++) writeFileSync(join(f.work, 'stories', i + '.ts'), "import '../fixtures/kept.json';");
   git(f.work, 'add', 'src', 'stories', 'fixtures');
@@ -389,9 +395,11 @@ import '../src/styles.css';`,
   git(f.work, 'push', 'origin', 'HEAD:dev');
   const manifest = loadManifest(f.work);
   const callers = sourceCallers(f.work, manifest, art);
+  const marks = sourceCallers(f.work, manifest, mark);
   const styles = sourceCallers(f.work, manifest, style);
   const popular = sourceCallers(f.work, manifest, 'fixtures/kept.json', true);
   git(f.work, 'mv', art, 'fixtures/port.webp');
+  git(f.work, 'mv', mark, 'fixtures/book.svg');
   git(f.work, 'mv', style, 'src/site.css');
   git(f.work, 'rm', data, generated);
   f.commit(f.work, 'fixtures/kept.json', '{"updated":true}');
@@ -401,12 +409,16 @@ import '../src/styles.css';`,
     `Review src/page.ts:1 — ../fixtures/harbour.webp?url still points to deleted ${art}`,
     `Review src/page.ts:2 — ../fixtures/shelf.json still points to deleted ${data}`,
     `Review src/page.ts:6 — ./styles.css?url still points to deleted ${style}`,
+    `Review src/page.ts:8 — ../fixtures/reader.svg?url still points to deleted ${mark}`,
     `Review stories/page.ts:1 — ../fixtures/harbour.webp#preview still points to deleted ${art}`,
     `Review stories/page.ts:2 — ../fixtures/shelf.json still points to deleted ${data}`,
     `Review stories/page.ts:5 — ../src/styles.css still points to deleted ${style}`,
+    `Review stories/page.ts:6 — ../fixtures/reader.svg?raw still points to deleted ${mark}`,
   ]);
   expect(callers?.callersInProduction).toEqual(['src/page.ts:1 — ../fixtures/harbour.webp?url']);
   expect(callers?.callersOutsideProduction).toEqual(['stories/page.ts:1 — ../fixtures/harbour.webp#preview']);
+  expect(marks?.callersInProduction).toEqual(['src/page.ts:8 — ../fixtures/reader.svg?url']);
+  expect(marks?.callersOutsideProduction).toEqual(['stories/page.ts:6 — ../fixtures/reader.svg?raw']);
   expect(styles?.callersInProduction).toEqual(['src/page.ts:6 — ./styles.css?url']);
   expect(styles?.callersOutsideProduction).toEqual(['stories/page.ts:5 — ../src/styles.css']);
   expect(popular?.callersInProduction).toEqual(['src/page.ts:5 — ../fixtures/kept.json']);

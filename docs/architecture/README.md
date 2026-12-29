@@ -34,7 +34,7 @@ to compare a new service boundary with the existing local operation.
 Use `bun run guide --path <source>` before moving exports. `directImports.missingExports` flags
 names missing from relative TypeScript providers, even in tests, scripts and stories. For production
 files, check `callersInProduction`, `callersOutsideProduction` and their `missingExports` too.
-Before moving a tracked JSON, WebP or CSS file, look up its path even outside production roots.
+Before moving a tracked JSON, WebP, SVG or CSS file, look up its path even outside production roots.
 Both groups list explicit relative imports in JS/TS, including loader queries such as `?url`.
 Each group reads up to 128 caller files and 8 MiB. Use `--all` past four results.
 If a group exceeds its limit, the guide flags that group and still reports the other one.
@@ -58,7 +58,7 @@ in the previous tip, closeout checks access at the published tip and reports imp
 Restricting an entry to composition preserves eligible roots. Use the captured-base comparison for
 wildcards, conditional exports with different targets and aliases declared only in TypeScript paths.
 
-When a JSON, WebP or CSS file moves or disappears, closeout identifies JS/TS callers that still import the
+When a JSON, WebP, SVG or CSS file moves or disappears, closeout identifies JS/TS callers that still import the
 old path. It checks the published files and declared generated entries first. Editing a recording,
 image or package version in place leaves its import path intact.
 
@@ -76,24 +76,58 @@ Changes to the selector alone and dependencies reached through unchanged imports
 
 On each baseline edit, closeout compares the exact module, rule, source and edge at both
 revisions. It reports added exceptions even when an equal number were removed. Detecting
-a restored import under an unchanged exception still needs the captured-base comparison.
+a restored private import under an unchanged exception still needs the captured-base comparison.
 
 Closeout also flags private-entry exceptions still recorded at the published tip after a
 caller, target or import occurrence disappears, or an exact entry becomes available to the caller.
 The notice never edits the baseline. Confirm the retired entries with the full
 [`--update-baseline` scan](#commands-and-exit-codes) and review the deletions.
 
-Closeout counts deleted JSON, WebP and CSS paths toward the 1,024-file limit for production changes
+Closeout counts deleted JSON, WebP, SVG and CSS paths toward the 1,024-file limit for production changes
 and deletions. It reads JS/TS sources in groups of at most 128. When a group exceeds 8 MiB,
 it uses Git object sizes to retry smaller groups, keeping both revisions of a file together.
 A single pair over 8 MiB still needs manual review. Closeout prints the first eight issues and a
 command to inspect the full list. An unavailable lookup leaves publication intact. Use the comparison
-with a [captured base](#commands-and-exit-codes) for wider changes such as cycles, changed package
-exports or rules affecting unchanged callers.
+with a [captured base](#commands-and-exit-codes) for changed package exports, uncovered cycles or
+other rules affecting unchanged callers.
 
 For example, the Benchmark worker needs network execution. A page showing provider choices
 needs only an approved projection of the registry. Its report reader needs neither. See the
 [three dependencies](bindings.md#benchmarks) for the concrete entries.
+
+## Reusing a cycle comparison
+
+A successful full audit can retain one local cycle comparison base in
+`.temp/architecture/graph.json.cycles`. Look for `Retained cycle comparison base` and the commit ID.
+The same applies when `--changed <base>` runs a full clean audit of the candidate. A changed-file
+refresh, an unchanged-input shortcut or baseline pruning cannot create this evidence.
+
+For an already approved remote audit, declare `--returns .temp/architecture/graph.json.cycles` on the
+[stack run](../../scripts/docs/checks.md#route-a-stack-or-walk). Pass `bun` as a separate command argument
+for the [Git snapshot](../../scripts/docs/transport.md#bind-the-git-snapshot). The runner clears declared
+outputs first. Use a fresh destination in the launching checkout. Verify the successful audit, expected
+commit, [return digest and settlement](../../scripts/docs/results.md#bounded-returned-artifacts).
+For closeout from another checkout, copy the verified bytes to a temporary sibling in the primary
+checkout and rename into an empty destination without overwriting an existing audit.
+
+When closeout reviews imports, it reconstructs the previous published tip from the audited commit.
+An intervening documentation edit can reuse the audited cycle keys. When production files, owners or
+exceptions changed, it computes the predecessor’s keys before comparing them with the new tip. This keeps
+an earlier regression out of a later publication’s findings. For a different interval or a publication
+outside that review, use `bun scripts/architecture.ts --imports <base-sha> <tip-sha>`. Both comparisons
+leave the audit intact and cover only their endpoints.
+
+The comparison checks the Git delta against the saved production files. It resolves every saved import
+again, including unchanged callers of added or deleted files. It reports new and restored cycle edges and
+cycles that lost their exception. File cycles use value imports. Module cycles also use type imports and
+the owners at each revision. The notices are advisory and do not change the direct review's exit status.
+
+Reuse requires matching tools, resolver, roots, intact cache and ancestry from audit through base to tip.
+Both intervals share 1,024 production changes, 8 MiB of changed import records and five seconds for cycle
+comparison. The saved graph projection is capped at 8 MiB. Earlier source changes must fit one additional
+Git read of up to 128 code files, 128 KiB per file and 8 MiB total. On a miss, the direct review can
+still find same-module value cycles through its bounded walk. Use `--changed <base>` at the intended
+candidate for a complete boundary comparison.
 
 ## Parser and runtime
 

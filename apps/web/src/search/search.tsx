@@ -1,8 +1,7 @@
 import { bookCharacters, isBookCount } from '../subject/book-count-properties';
 import { BookCharacterChoices, bookCharacterBandLabel } from '../subject/book-character-choices';
-import { useSubjectLabels } from '../subject/public-labels';
+import { useSubjectLabelPage } from '../subject/public-labels';
 import { referenceId } from '../subject/pasted-reference';
-import { bookSubjectPageSize } from '../books/book-subjects-read';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Menu } from '@rezics/ui/menu';
 import { useSearchLibraryActionHost } from './library-action-port';
@@ -979,10 +978,7 @@ export function SearchPage({
                 (id) => referenceId.test(id) && !data?.selectedFacetLabels[property]?.[id]?.text.trim(),
               ),
         );
-  const readingNames = useSubjectLabels(
-    [...new Set(missingChoices)].slice(0, bookSubjectPageSize),
-    conceptLookup.lifetimeKey,
-  );
+  const readingNames = useSubjectLabelPage(missingChoices, conceptLookup.lifetimeKey);
   const readingName = (property: string, id: string) =>
     data?.selectedFacetLabels[property]?.[id]?.text.trim() || readingNames.get(id)?.trim();
   const number = new Intl.NumberFormat(locale);

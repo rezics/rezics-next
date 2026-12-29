@@ -553,6 +553,10 @@
     {
       "path": "scripts/docs-research.ts",
       "extensions": [".ts"]
+    },
+    {
+      "path": "scripts/handbook.ts",
+      "extensions": [".ts"]
     }
   ],
   "modules": [
@@ -685,6 +689,7 @@
         "auth-request-proofs",
         "auth-service",
         "editor-preferences",
+        "filter",
         "kernel-access-contract",
         "kernel-access-core",
         "kernel-commerce",
@@ -3706,6 +3711,7 @@
         "apps/web/src/threads/discussion-form.tsx",
         "apps/web/src/threads/knowledge-image-upload.ts",
         "apps/web/src/threads/navigation.ts",
+        "apps/web/src/threads/own-drafts/choices.tsx",
         "apps/web/src/threads/own-drafts/studio-openings.ts",
         "apps/web/src/threads/post-inspection.tsx",
         "apps/web/src/threads/post-reading.css",
@@ -4561,6 +4567,7 @@
         "apps/web/src/product-entry-navigation.ts",
         "apps/web/src/products/directory.tsx",
         "apps/web/src/products/sites.ts",
+        "apps/web/src/dated-choices.ts",
         "apps/web/src/resource-identifier.tsx",
         "apps/web/src/session/return-target.ts",
         "apps/web/src/shell/local-download.ts",
@@ -4679,6 +4686,7 @@
         "apps/web/src/shell/reading-tools.tsx",
         "apps/web/src/shell/secondary-navigation.tsx",
         "apps/web/src/subject/book-count-properties.ts",
+        "apps/web/src/subject/book-character-choices.tsx",
         "apps/web/src/subject/relation-summary.ts",
         "apps/web/src/knowledge/subject-discovery.tsx",
         "apps/web/src/discovery/occupations.ts",
@@ -4901,7 +4909,7 @@
       "id": "handbook",
       "kind": "adapter",
       "owner": "platform",
-      "paths": ["apps/handbook/src/**", "scripts/docs-research.ts"],
+      "paths": ["apps/handbook/src/**", "scripts/docs-research.ts", "scripts/handbook.ts"],
       "publicEntries": [],
       "allowedDependencies": ["ui"],
       "capabilities": ["handbook-publishing"]

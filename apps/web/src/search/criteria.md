@@ -85,7 +85,7 @@ offer genre. Series can offer genre and publisher. [Editions](https://storybook.
 can offer the edition language, translator and publisher. Show at most six current examples per
 field and load the admitted options on request. Every selected row applies. Values within one row
 are alternatives. Keep display languages independent. When a finished public search has no
-label for an applied genre, translator or publisher, use at most one [batch](../books/book-subjects-read.ts)
+label for an applied genre, translator or publisher, use at most one [batch](../subject/public-labels.tsx)
 of four current anonymous references. Keep this separate from result hydration. Reset the names
 on a changed reader, request, locale or release. Never fall back to a previous visit's names or
 use this lookup for scoped or private filters.
