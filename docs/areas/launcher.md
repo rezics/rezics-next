@@ -1,4 +1,7 @@
-# Extensible desktop application workbench
+# Launcher in REZICS Library
+
+[Library](library.md#cross-device-acceptance) owns the cross-device resource and device
+association. This area owns launching and managing specific installations and tools.
 
 ## Outcome
 

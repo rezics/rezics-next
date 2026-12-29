@@ -29,6 +29,12 @@ Development targets below describe where to investigate a task.
 
 [What happens to a shared browser’s reading settings when an account changes?](../../research/product-visits/accountreading.md)
 
+## Library on your devices
+
+[REZICS Library](library.md) brings personal and team resources together with the files,
+tools and games available on this device. Open a project component, locate its checkout
+or continue into Launcher for an installation. [Bindings](../../architecture/library.md)
+
 ## Games and desktop tools
 
 | Product or task | Recurring task | Boundary and implementation |

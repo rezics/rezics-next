@@ -9,6 +9,9 @@ For instructions, start with [your Library](../../products/personal/library.md),
 or [Collections](../../products/personal/collections.md). For a change to the model, start with the
 decision below.
 
+[Portable resources and device bindings](../../architecture/library.md) connect the desktop
+application with personal records and team projects. [Product guide](../../products/applications/library.md)
+
 ## Find a Library contract
 
 | Decision | Owner and related contracts |

@@ -3,7 +3,7 @@ title: "Launcher"
 description: "Run local games and tools, keep separate installations and choose which records to connect to REZICS."
 ---
 
-Launcher is a desktop app in development for Windows x64. Choose **Offline mode**
+Launcher manages installations and execution in [REZICS Library](library.md) for Windows x64. Choose **Offline mode**
 to organize installations, mods and backups without a REZICS account. Each game
 can still require its own downloads, licence or sign-in.
 

@@ -9,6 +9,19 @@ or either placement. They decide which individual records or selections to publi
 [Product behavior](../capabilities/library/README.md) · [Acceptance by task](library.capabilities.md) ·
 [Release scope](../products/scope.md#public-systems)
 
+## Cross-device acceptance
+
+Follow [a portable resource](../architecture/library.md) from an offline folder to a private
+account and a separate team project. Reopen a Web component from a second device, bind only
+a subdirectory, then look up both projects using that folder. A second worktree after a
+full page can change an apparently unique match. Preserve the task selection. Replace the
+original at the same path with an identical clone. No stale action may open the replacement.
+
+Check a concurrent edit, removal, membership withdrawal and account switch during selection.
+No stale device handle can disclose a team record. A local project stays usable. Follow a
+public game link without an installation and distinguish two worlds with the same mod pack.
+Repeat through the authorized agent caller. [Launcher](launcher.md) owns execution checks.
+
 ## Done when
 
 - **Manage personal records.** An owner can change one exclusive Entry state, independent labels,
