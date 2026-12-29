@@ -1,10 +1,22 @@
 import { expect, mock, test } from 'bun:test';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  RouterProvider,
+} from '@tanstack/react-router';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
-import { RealmHomeActions, discussionStartReturn, type RealmFollowSession } from '../src/community/realm-home-actions';
+import {
+  RealmHomeActions,
+  discussionStartReturn,
+  realmDiscussionAccess,
+  type RealmFollowSession,
+} from '../src/community/realm-home-actions';
+import { productLink, type ProductSite } from '../src/product-entry-navigation';
 import type { NativeRealmHomeObservation } from '../src/community/realm-home-native';
 import { RealmHomeDetails, RealmHomeHeader, RealmImageSources } from '../src/community/realm-home-header';
 import type { RealmPresentationImage } from '../src/threads/board-community-source';
@@ -139,10 +151,16 @@ async function load(state: State = 'available', suppliedDescription = descriptio
   return { page, calls };
 }
 
-async function render(content: ReactNode) {
+const targetId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+async function render(content: ReactNode, site?: ProductSite) {
   setLocale('en', { reload: false });
-  const route = createRootRoute({ component: () => content });
-  const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) });
+  const root = createRootRoute();
+  const route = createRoute({ getParentRoute: () => root, path: '/realms/$id', component: () => content });
+  const router = createRouter({
+    routeTree: root.addChildren([route]),
+    history: createMemoryHistory({ initialEntries: [`/realms/${targetId}`] }),
+    rewrite: { output: ({ url }) => productLink(url, site) },
+  });
   await router.load();
   const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
   const window = new Window({ url: 'https://site.test/en/' });
@@ -151,7 +169,6 @@ async function render(content: ReactNode) {
 }
 
 test('the discussion link follows current participation independently of membership and Join', async () => {
-  const targetId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
   function actions(
     session: RealmFollowSession,
     viewer: NativeRealmHomeObservation['viewer'],
@@ -171,7 +188,7 @@ test('the discussion link follows current participation independently of members
         Follow={({ renderAction }) => renderAction?.({ following: false, entry: null }) ?? null}
         moreActions={() => null}
         atlasHome={current ? observation : null}
-        discussion={{ observation, current: () => current }}
+        discussion={realmDiscussionAccess(observation, () => current, session)}
       />
     );
   }
@@ -216,6 +233,24 @@ test('the discussion link follows current participation independently of members
     for (const section of withheld) expect(section.textContent).not.toContain(m.board_start_thread());
   } finally {
     await view.close();
+  }
+  const dedicated = await render(
+    <>
+      <section>{actions('signed-in', member, 'admitted')}</section>
+      <section>{actions('signed-in', member, 'admitted', false)}</section>
+    </>,
+    { entry: { origin: 'https://site.test', mode: 'site', product: 'realms' }, website: 'https://www.example.test' },
+  );
+  try {
+    const [joined, retired] = dedicated.document.querySelectorAll('section');
+    expect(joined!.querySelector('a[href*="/search/realm-author"], a[href*="/atlases"]')).toBeNull();
+    expect(joined!.textContent).toContain(m.library_subject_unavailable());
+    expect(joined!.textContent).toContain(m.my_realms_contributions());
+    expect(joined!.textContent).toContain(m.atlas_gallery_title());
+    expect(retired!.textContent).not.toContain(m.my_realms_contributions());
+    expect(retired!.textContent).not.toContain(m.atlas_gallery_title());
+  } finally {
+    await dedicated.close();
   }
 });
 

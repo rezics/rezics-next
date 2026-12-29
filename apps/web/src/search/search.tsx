@@ -2387,6 +2387,7 @@ export function SearchPage({
   const filterContents = (surface: 'desktop' | 'mobile') => (
     <div className={cn('min-w-0 space-y-4 pt-2', editingBookTag && 'min-h-[calc(85dvh-10rem)]')}>
       <input type="hidden" name="q" value={editor?.query ?? query} />
+      {embedded && fixedResourceScope?.kind === 'realm' && <input type="hidden" name="view" value="catalogue" />}
       {committedState.sort && <input type="hidden" name="sort" value={committedState.sort} />}
       {committedState.geo && <input type="hidden" name="geo" value={JSON.stringify(committedState.geo)} />}
       {committedState.ratingPopulation && (
@@ -2814,10 +2815,11 @@ export function RealmCatalogueSearch({
   const resourceScope = queryState.resourceScope!;
   const pathname = location.pathname;
   const publicPathname = new URL(location.publicHref, 'https://rezics.invalid').pathname;
-  const pageSearch = new URLSearchParams();
+  // A filter form has no results fragment to select the Catalogue tab on a Realm page.
+  const pageSearch = new URLSearchParams({ view: 'catalogue' });
   if (search.node === 'boards' || search.node === 'publications') pageSearch.set('node', search.node);
   if (typeof search.cursor === 'string' && search.cursor) pageSearch.set('cursor', search.cursor);
-  const action = `${publicPathname}${pageSearch.size ? `?${pageSearch}` : ''}`;
+  const action = `${publicPathname}?${pageSearch}`;
   const hrefForState = (state: SearchLoaderDeps) => {
     const url = new URL(
       discoverySearchHref(locale, state, { pathname: publicPathname, cursorParam: 'searchCursor' }),
@@ -2832,6 +2834,7 @@ export function RealmCatalogueSearch({
   const heading = (
     <h2
       id="realm-catalogue-works"
+      tabIndex={-1}
       className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
     >
       {m.realm_catalogue_works_heading({}, messageOptions(locale))}

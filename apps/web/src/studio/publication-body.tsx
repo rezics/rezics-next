@@ -1,4 +1,5 @@
 import { realmAuthorHref } from '../search/realm-author';
+import { UnavailableProductLink, useLocalProductPath } from '../shell/path-link';
 import { useDiscussionForm } from '../threads/discussion-form';
 import { RevisionReference } from './version-reference';
 import { RealmName, type RealmChoice } from '../community/realm-picker';
@@ -144,6 +145,7 @@ export function ArticlePublicationReview(props: ReviewProps) {
 }
 
 function ArticlePublicationReviewVisit({ controller, state, review, presentation }: ReviewProps) {
+  const localAuthorSearch = useLocalProductPath('/search/realm-author');
   const options = { locale: getLocale() };
   const heading = useDecisionFocus();
   const confirmationId = useId();
@@ -215,17 +217,21 @@ function ArticlePublicationReviewVisit({ controller, state, review, presentation
             <p className="font-medium">{m.studio_article_uncertain({}, options)}</p>
             <p>{m.studio_article_retry_help({}, options)}</p>
             {snapshot.realm ? (
-              <p>
-                {m.rfc_verify({}, options)}{' '}
-                <a
-                  className="underline underline-offset-4"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  href={realmAuthorHref(options.locale, { realm: snapshot.realm.id, scope: 'self' })}
-                >
-                  {m.my_realms_contributions({}, options)}
-                </a>
-              </p>
+              localAuthorSearch ? (
+                <p>
+                  {m.rfc_verify({}, options)}{' '}
+                  <a
+                    className="underline underline-offset-4"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    href={realmAuthorHref(options.locale, { realm: snapshot.realm.id, scope: 'self' })}
+                  >
+                    {m.my_realms_contributions({}, options)}
+                  </a>
+                </p>
+              ) : (
+                <UnavailableProductLink>{m.my_realms_contributions({}, options)}</UnavailableProductLink>
+              )
             ) : null}
             <Button
               type="button"

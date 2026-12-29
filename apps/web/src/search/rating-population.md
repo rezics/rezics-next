@@ -14,6 +14,11 @@ ID and no member-page cursor, notes, filters or occurrence order. The [Realm hom
 offers a standard rating search outside its discussion. Both entries use the [existing gates](advanced-admission.ts).
 A choice or a label cannot grant access. Kernel checks Global Subject read and each protected source.
 
+On a [dedicated site](../../docs/public-pages.md#product-addresses) where Search would leave the current site,
+these actions show their labels as unavailable. Finding a member still works within the current window.
+The [local Realm catalogue](../community/realm-catalogue-navigation.md#a-community-visit) can search by membership.
+It cannot replace a search over all Subjects ordered by one Realm's ratings.
+
 [Order](sort.tsx) keeps a pending pair. Select Top rated, choose a Realm through the
 [reader’s directory or an exact lookup](../community/realm-picker.tsx), confirm and Apply.
 An open picker pauses submission. Clearing the choice and applying explicitly selects Global.

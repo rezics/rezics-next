@@ -20,12 +20,19 @@ The publication shelf retains its own editorial order and continuation. Search o
 and available rating options. Its embedded view uses the current Realm identity, released facets and
 a single 20-row window.
 
-Browse opens the localized Search page with the current Realm resource filter. The admitted home may supply
-the [standard search preset](../search/header.md#page-presets) alongside that scope. Search owns the draft,
+On Main, Browse opens the localized Search page with the current Realm resource filter. The admitted home may
+supply the [standard search preset](../search/header.md#page-presets) alongside that scope. Search owns the draft,
 submitted address, conditions, facets, rating controls and recovery. Browse and header submission leave the
 original history entry intact. Browser Back restores the Realm view, shelf cursor and section anchor.
 An empty scoped query opens all matching works. Native Search checks reader access when executing the
 query, including for verified anonymous readers.
+
+On a [dedicated Realms site](../../docs/public-pages.md#product-addresses), Search belongs to another site.
+With a current reader and [both Search gates](../search/advanced-admission.ts), Browse opens the Works heading
+in a fresh local Catalogue visit. The header submits to the same named or UUID Realm with `view=catalogue`.
+Its form keeps the complete membership filter. The tab stays outside the suggestion criteria. Applying a
+filter keeps Catalogue open. If admission closes, Browse reports unavailability and the header keeps the
+scope visible with submission disabled. Removing the scope explicitly starts a general search.
 
 Subject links from scoped Search carry a bounded same-locale return through the existing
 Subject `via` field. Browser Back retains the full visit when the return cannot be admitted.
@@ -278,10 +285,7 @@ An uncertain command keeps its exact operands and key across dialog dismissal in
 Retry it or check current state. A successful command rereads the inventory and shows the affected
 view first. A later change or a conflicting revision requires a new decision.
 
-## Rating meaning and unavailable seams
-
-Decision: RealmHome provides no authorized rating choices or readiness, so rating discovery opens
-scoped Search with an explanation; it does not preselect a rating population or claim a ranking is ready.
+## Rating meaning and unavailable actions
 
 The Realm resource filter controls which works belong in the results. `ratingPopulation` independently
 controls whose native ratings supply meaning, and `sort=rating` alone never adds membership. The
@@ -289,8 +293,10 @@ installed Search owner validates the chosen population and owns preparation, ref
 change. This region supplies neither a numerical population nor a readiness badge. A Realm's
 existence and the viewer's membership are not rating admission.
 
-The Browse destination carries the Realm resource filter only. Search offers supported rating populations and
-explains readiness at the point of selection. A Realm page makes no ranking or readiness claims.
+Browse selects membership alone. The separate [Top rated by this Realm](../search/rating-population.md)
+action selects the rating population alone. On the Realms site, Home marks that action, My contributions
+and the Realm galleries unavailable when their destination would discard the selection. Each label still
+requires its original admission. The embedded catalogue cannot supply a ranking across the whole site.
 
 An absent or unreadable Realm supplies no catalogue destination. The catalogue region can remain
 visible without an action when an existing Realm has a malformed identity, a hidden presentation,
@@ -318,11 +324,12 @@ scheduling their existing React state updates. Previous handlers compare that re
 so a late event is refused even before the replacement render commits. A successor render creates
 a fresh entry source from the newly admitted state rather than reviving the previous draft.
 
-The shared header accepts up to 512 UTF-8 bytes for the native Realm query. The catalogue entry port provides
-the closed `{realm:{id}}` membership URL. Search applies its existing query limit and explicit scope-removal behavior.
+The shared header accepts up to 512 UTF-8 bytes for the native Realm query. The catalogue entry supplies
+the current Realm for the closed `{realm:{id}}` predicate. Search applies its existing query limit and explicit scope-removal behavior.
 
 Encoding and validation are O(Q), with Q at most 512 UTF-8 bytes, and source identity is O(1).
-The navigation retains no result page and makes no page, row, background, population or command request.
+The navigation reuses the current operation exposure and router. It retains no result page and makes no
+additional page, row, population or command request.
 It does not iterate publications. Existing twelve-publication windows and separate board limits and
 native continuations remain unchanged.
 

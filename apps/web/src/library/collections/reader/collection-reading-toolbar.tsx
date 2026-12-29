@@ -9,6 +9,7 @@ import { ViewPair } from '@rezics/ui/view-menu';
 import { useRouter } from '@tanstack/react-router';
 import { useAdvancedSearch } from '../../../search/advanced-admission';
 import { searchResourceScopeAction } from '../../../search/advanced-scope';
+import { UnavailableProductLink, useLocalProductPath } from '../../../shell/path-link';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import type { CollectionLayout } from '../collection-presentation';
@@ -31,6 +32,7 @@ export function CollectionReadingToolbar({
   onValueChange?: ((layout: CollectionLayout) => void) | undefined;
 }) {
   const searchAdmitted = useAdvancedSearch();
+  const localSearch = useLocalProductPath('/search');
   const router = useRouter({ warn: false });
   const options = [
     { value: 'list', label: m.library_layout_list(), icon: <ListIcon /> },
@@ -43,17 +45,21 @@ export function CollectionReadingToolbar({
         className="gap-y-1 sm:gap-x-2"
         filters={
           <>
-            {searchAdmitted && searchId && (
-              <a
-                className={buttonVariants({
-                  variant: 'outline',
-                  className: 'ui-control max-w-full h-auto whitespace-normal',
-                })}
-                href={searchResourceScopeAction(getLocale(), { kind: 'collection', id: searchId })}
-              >
-                {m.search_collection_all()}
-              </a>
-            )}
+            {searchAdmitted &&
+              searchId &&
+              (localSearch ? (
+                <a
+                  className={buttonVariants({
+                    variant: 'outline',
+                    className: 'ui-control max-w-full h-auto whitespace-normal',
+                  })}
+                  href={searchResourceScopeAction(getLocale(), { kind: 'collection', id: searchId })}
+                >
+                  {m.search_collection_all()}
+                </a>
+              ) : (
+                <UnavailableProductLink>{m.search_collection_all()}</UnavailableProductLink>
+              ))}
             {children}
           </>
         }

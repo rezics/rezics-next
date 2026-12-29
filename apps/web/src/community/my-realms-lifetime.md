@@ -132,7 +132,6 @@ explicit Cancel/Discard and page/session retirement retain that placement and fo
 the existing immutable selected episode and command controller unchanged. Illustrative interaction fixtures remain
 labelled; integrated native, privacy and growth acceptance is deferred to the dev verifier.
 
-
 ## My contributions
 
 The signed-in reader enters from an admitted membership row or the current readable Realm home. They
@@ -141,6 +140,10 @@ can also leave a denied manager activity report for this separate read. The link
 the author from [the same reader and credential](../search/scoped-search-session.md) and rejects an absent,
 anonymous or mismatched reader. Public handle searches remain a separate selection. Changing readers retires
 the previous rows and pending return focus.
+
+The [site boundary](../../docs/public-pages.md#product-addresses) excludes both the Realm and the author choice.
+Where Search would leave the site, the admitted action shows as unavailable. This also applies to the verification
+shortcut for an unresolved personal publication in Discussions or Studio. The original retry stays available.
 
 Show one native slice of discussions, reviews or replies by creation time. Include readable history before the
 current membership episode. Each type or order starts a fresh slice. Keep reading through an empty page with

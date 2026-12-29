@@ -9,6 +9,7 @@ import type { RealmClaimRead } from '../src/community/realm-claim';
 import type { RealmPageData } from '../src/community/realm-page-model';
 import { realmCatalogueSearchLoaderDeps, searchLoaderDeps } from '../src/search/search-params';
 import { parseSearch, stringifySearch } from '../src/router-search';
+import type { ProductSite } from '../src/product-entry-navigation';
 import type { HeaderSearchPreset } from '../src/search/header-search/types';
 
 const { Window } = await import('happy-dom');
@@ -56,6 +57,7 @@ const { RealmPage } = await import('../src/session/community-application');
 const { RealmCatalogueCurrent } = await import('../src/community/realm-catalogue-current');
 const { HeaderSearchPresetProvider, useHeaderSearchPreset } = await import('../src/search/header-search/preset');
 const { ShellSearch } = await import('../src/search/header-search/shell-search');
+const { productLink } = await import('../src/product-entry-navigation');
 const { RealmPageLifetimeHost, captureRealmPageAdmission, bindRealmPageResult } =
   await import('../src/community/realm-page-lifetime');
 const { m } = await import('../src/paraglide/messages.js');
@@ -147,11 +149,12 @@ const searchRoute = createRoute({
 });
 const routeTree = rootRoute.addChildren([communityRoute, searchRoute]);
 let router: ReturnType<typeof makeRouter>;
-function makeRouter(initialHref: string) {
+function makeRouter(initialHref: string, site?: ProductSite) {
   return createRouter({
     routeTree,
     parseSearch,
     stringifySearch,
+    rewrite: { output: ({ url }) => productLink(url, site) },
     history: createMemoryHistory({ initialEntries: [initialHref] }),
     defaultPendingMinMs: 0,
   });
@@ -176,11 +179,13 @@ async function mount(
   signedIn = false,
   initialHref = '/en/realms/by-address/reading',
   supplyCatalogue = false,
+  site?: ProductSite,
 ) {
   setBrowserLocale('en');
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const session = signedIn ? actor : { state: 'signed-out' as const, subject: null, csrfToken: null };
   client.setQueryData(sessionQuery.queryKey, session);
+  if (site) client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: ['search', 'search_advanced'] });
   if (supplyCatalogue) {
     // Supply the embedded Search window independently of the publication shelf and results page.
     const params = realmCatalogueSearchLoaderDeps({}, value.realm.id);
@@ -190,7 +195,7 @@ async function mount(
     });
   }
   current = { page: value, locale: 'en', epoch: 1 };
-  router = makeRouter(initialHref);
+  router = makeRouter(initialHref, site);
   await router.load();
   host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);
@@ -312,6 +317,54 @@ test('Browse and header Search keep shelf state on the Realm history entry only'
     expect(router.state.location.publicHref).toBe(shared);
     expect(region()).not.toBeNull();
   }
+});
+
+test('a dedicated Realm keeps Browse and the shared GET form on the admitted catalogue and retires closed actions', async () => {
+  const path = '/en/realms/by-address/reading';
+  const shared = `${path}?view=catalogue&node=publications&cursor=shelf`;
+  await mount(page(), false, shared, true, {
+    entry: { origin: window.location.origin, mode: 'site', product: 'realms' },
+    website: 'https://www.example.test',
+  });
+  const fresh = `${path}?view=catalogue#realm-catalogue-works`;
+  expect(browse().getAttribute('href')).toBe(fresh);
+  await act(async () => {
+    browse().click();
+    await tick();
+  });
+  expect(router.state.location.publicHref).toBe(fresh);
+  await act(async () => {
+    router.history.back();
+    await tick();
+  });
+  expect(router.state.location.publicHref).toBe(shared);
+  await query('雪 & Prince');
+  expect(form().getAttribute('action')).toBe(path);
+  expect(new window.FormData(form() as never).get('view')).toBe('catalogue');
+  const submitted = formRequest();
+  expect(submitted.resourceScope).toEqual({ kind: 'realm', id: id(2) });
+  await act(async () => {
+    expect(cancelled(form(), 'submit')).toBe(true);
+    await tick();
+  });
+  expect(router.state.location.pathname).toBe(path);
+  const search = parseSearch(router.state.location.searchStr);
+  expect(search.view).toBe('catalogue');
+  expect(search.cursor).toBeUndefined();
+  expect(realmCatalogueSearchLoaderDeps(search, id(2))).toMatchObject({
+    query: '雪 & Prince',
+    resourceScope: submitted.resourceScope,
+  });
+  const previous = currentPreset!;
+  await act(async () => {
+    client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted: ['search'] });
+    await tick();
+  });
+  expect(previous.isCurrent?.()).toBe(false);
+  expect(region().querySelector('a')).toBeNull();
+  expect(region().textContent).toContain(m.realm_catalogue_unavailable());
+  expect(currentPreset?.scope?.id).toBe(id(2));
+  expect(currentPreset?.scope?.searchAction).toBeUndefined();
 });
 
 test('bounded navigation is independent of 1/6/12 supplied publications and does not start a read', async () => {

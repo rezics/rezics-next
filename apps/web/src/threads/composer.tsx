@@ -1,5 +1,6 @@
 import { ActionBar } from '@rezics/ui/toolbar';
 import { realmAuthorHref } from '../search/realm-author';
+import { UnavailableProductLink, useLocalProductPath } from '../shell/path-link';
 import { ResourceIdentifier } from '../resource-identifier';
 import { replyParentExcerpt } from './reply-parent-excerpt';
 import { DraftDetails } from './own-drafts/details';
@@ -158,6 +159,7 @@ function WritingRequestRecovery({
 }) {
   const heading = useId();
   const reader = useId();
+  const localAuthorSearch = useLocalProductPath('/search/realm-author');
   const retryButton = useRef<HTMLButtonElement>(null);
   const keepButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -187,21 +189,25 @@ function WritingRequestRecovery({
         {acknowledged ? m.thread_recovery_acknowledged() : m.thread_recovery_unknown()}
       </p>
       {!acknowledged && request.action === 'create' && request.recheckClassification && request.target ? (
-        <p className="text-sm">
-          {m.rfc_verify()}{' '}
-          <a
-            className="font-medium underline underline-offset-4"
-            href={
-              command.publishingAs
-                ? `/${getLocale()}/realms/${encodeURIComponent(request.target)}`
-                : realmAuthorHref(getLocale(), { realm: request.target, scope: 'self' })
-            }
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {command.publishingAs ? m.my_realms_open() : m.my_realms_contributions()}
-          </a>
-        </p>
+        command.publishingAs || localAuthorSearch ? (
+          <p className="text-sm">
+            {m.rfc_verify()}{' '}
+            <a
+              className="font-medium underline underline-offset-4"
+              href={
+                command.publishingAs
+                  ? `/${getLocale()}/realms/${encodeURIComponent(request.target)}`
+                  : realmAuthorHref(getLocale(), { realm: request.target, scope: 'self' })
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {command.publishingAs ? m.my_realms_open() : m.my_realms_contributions()}
+            </a>
+          </p>
+        ) : (
+          <UnavailableProductLink>{m.my_realms_contributions()}</UnavailableProductLink>
+        )
       ) : null}
       {changed || acknowledged ? <p>{m.thread_write_uncertain_changed()}</p> : null}
       <p className="text-sm text-muted-foreground">

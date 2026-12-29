@@ -11,6 +11,7 @@ import type {
   DynamicMembersResult,
 } from '../src/library/collections/reader/collection-load';
 import type { SessionEnv } from '../src/session/client';
+import type { ProductSite } from '../src/product-entry-navigation';
 
 // Mounted browser reads with deferred responses and recorded native subjects.
 // Integration, native authorization and browser/visual acceptance remain deferred by the launch contract.
@@ -100,6 +101,7 @@ const { Route } = await import('../src/routes/collections/$id');
 const { sessionQuery } = await import('../src/session/query');
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { browserObservation } = await import('../src/reader/lifetime/index');
+const { productLink } = await import('../src/product-entry-navigation');
 const { libraryNavigationQuery } = await import('../src/library/workspace/pins-read');
 const moveReads = await import('../src/library/collections/editor/collection-move-read');
 const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -197,7 +199,7 @@ function CommitSnapshot({ observe }: { observe: () => void }) {
   useLayoutEffect(observe);
   return null;
 }
-async function mount(initialAddress: typeof address = { id: 'original' }) {
+async function mount(initialAddress: typeof address = { id: 'original' }, site?: ProductSite) {
   calls.length = 0;
   pageProps = undefined;
   dynamicProps = undefined;
@@ -211,7 +213,11 @@ async function mount(initialAddress: typeof address = { id: 'original' }) {
   });
   const exposure = browserObservation(client);
   const stopExposure = exposure.subscribe(() => {});
-  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory(),
+    rewrite: { output: ({ url }) => productLink(url, site) },
+  });
   const invalidations = spyOn(router, 'invalidate').mockResolvedValue(undefined);
   const commits: string[] = [];
   const content = () => (
@@ -281,6 +287,40 @@ async function mount(initialAddress: typeof address = { id: 'original' }) {
     },
   };
 }
+
+test('whole-Collection Search needs both gates and a local Search destination', async () => {
+  const id = collectionRecording.collection.id;
+  const lists: ProductSite = {
+    entry: { origin: window.location.origin, mode: 'site', product: 'lists' },
+    website: 'https://www.example.test',
+  };
+  for (const site of [undefined, lists]) {
+    const ui = await mount({ id }, site);
+    try {
+      await ui.show();
+      await ui.answer();
+      const toolbar = () => ui.host.querySelector('[data-slot="collection-toolbar"]')!;
+      expect(toolbar().textContent).not.toContain(m.search_collection_all());
+      const reader = browserObservation(ui.client).getSnapshot();
+      if (reader.state !== 'signed-in') throw new Error('Expected the current Collection reader');
+      await settle(() => {
+        ui.client.setQueryData(viewerExposureQuery(reader.observation).queryKey, {
+          subject: reader.observation.subject,
+          admitted: ['collections', 'search', 'search_advanced'],
+        });
+      });
+      const link = toolbar().querySelector<HTMLAnchorElement>('a[href*="/search?"]');
+      if (site) {
+        expect(link).toBeNull();
+        expect(toolbar().querySelector('[role="link"][aria-disabled="true"]')?.textContent).toContain(
+          m.search_collection_all(),
+        );
+      } else expect(new URL(link!.href).searchParams.get('filter')).toBe(JSON.stringify({ collection: { id } }));
+    } finally {
+      await ui.close();
+    }
+  }
+});
 
 test('Private Collection page and refresh editor member responses remain bound to the actual current viewer and exact request', async () => {
   const ui = await mount();

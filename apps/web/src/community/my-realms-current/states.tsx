@@ -6,6 +6,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
+import { UnavailableProductLink, useLocalProductPath } from '../../shell/path-link';
 import { initials } from '@rezics/ui/avatar-initials';
 import type {
   MyRealmsCurrentActionName,
@@ -74,6 +75,7 @@ export function MyRealmsCurrentRowView({
   review?: ReactNode | undefined;
 }) {
   const headingId = useId();
+  const localAuthorSearch = useLocalProductPath('/search/realm-author');
   const actions = row.current.actions;
   const banner = row.current.banner;
   const selected = controller?.review?.row.realmId === row.realmId;
@@ -118,18 +120,21 @@ export function MyRealmsCurrentRowView({
       </div>
       <AdviceStatus action="enter" advice={actions.enter} />
       <footer className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 text-sm empty:hidden">
-        {actions.enter.state === 'available' && (
-          <Link
-            to="/search/realm-author"
-            search={{ realm: row.realmId, scope: 'self' }}
-            preload={false}
-            className={cn(buttonVariants({ variant: 'outline' }), entryLinkClass)}
-            data-history-return-key={`${row.realmId}:contributions`}
-            onClick={onOpen}
-          >
-            {m.my_realms_contributions()}
-          </Link>
-        )}
+        {actions.enter.state === 'available' &&
+          (localAuthorSearch ? (
+            <Link
+              to="/search/realm-author"
+              search={{ realm: row.realmId, scope: 'self' }}
+              preload={false}
+              className={cn(buttonVariants({ variant: 'outline' }), entryLinkClass)}
+              data-history-return-key={`${row.realmId}:contributions`}
+              onClick={onOpen}
+            >
+              {m.my_realms_contributions()}
+            </Link>
+          ) : (
+            <UnavailableProductLink>{m.my_realms_contributions()}</UnavailableProductLink>
+          ))}
         {actions.manage.state === 'available' ? (
           <Link
             to="/realms/$id/members"

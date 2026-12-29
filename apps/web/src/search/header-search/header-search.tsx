@@ -25,6 +25,7 @@ import {
 } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
+import { useLocalProductPath } from '../../shell/path-link';
 import { recentHistoryDestination } from '../recent-replay';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
@@ -1195,6 +1196,7 @@ function HeaderSearchController({
   loadRealmDiscovery,
   keyboardShortcut = false,
 }: HeaderSearchProps) {
+  const localSearch = useLocalProductPath('/search');
   const operatorsEnabled = useSearchOperatorPreference();
   const [state, dispatch] = useReducer(reduceHeaderSearchState, undefined, () =>
     initialHeaderSearchState(scope, initialQuery),
@@ -1288,7 +1290,13 @@ function HeaderSearchController({
   if (selectedType) searchFields.push([selectedType === 'account' ? 'kinds' : 'type', selectedType]);
   if (advanced) searchFields.push(['syntax', 'advanced']);
   const suggestionFieldsKey = JSON.stringify(headerSearchFields(searchFields, requestScope, action));
-  const suggestionFields = useMemo(() => JSON.parse(suggestionFieldsKey) as [string, string][], [suggestionFieldsKey]);
+  const formFields = useMemo(() => JSON.parse(suggestionFieldsKey) as [string, string][], [suggestionFieldsKey]);
+  // The local Realm tab belongs to the GET form. Its filter already carries the full Search scope.
+  const catalogueTab = requestScope?.kind === 'Realm' && action?.endsWith('?view=catalogue');
+  const suggestionFields = useMemo(
+    () => (catalogueTab ? formFields.filter(([key, value]) => key !== 'view' || value !== 'catalogue') : formFields),
+    [formFields, catalogueTab],
+  );
   // Prefix suggestions require the available endpoint to carry the full context of a typed query.
   const scopedPrefix = requestScope?.kind === 'Realm' || requestScope?.kind === 'Collection';
   const prefixHasFullContext = suggestionFields.some(([key]) => key === 'type')
@@ -2031,6 +2039,7 @@ function HeaderSearchController({
     if (
       state.expanded &&
       sessionMatches &&
+      localSearch &&
       !list &&
       selectedType !== 'account' &&
       (!scope || (standalone && resourceScope(scope))) &&
@@ -2130,7 +2139,7 @@ function HeaderSearchController({
       queryLimitError={queryLimitError}
       syntaxError={syntaxError}
       usesSearchQueryLimit={(!local || !!local.subjects) && usesSearchQueryLimit(requestScope)}
-      fields={suggestionFields}
+      fields={formFields}
       region={effectiveFilters}
       inputRef={input}
       formRef={form}
@@ -2302,7 +2311,7 @@ function HeaderSearchController({
           );
           if (!onNavigate) return;
           event.preventDefault();
-          visit(headerDraftHref(action, query, suggestionFields), requestState.scope);
+          visit(headerDraftHref(action, query, formFields), requestState.scope);
         },
         onBlur: (event) => {
           if (
