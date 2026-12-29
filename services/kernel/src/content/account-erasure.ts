@@ -422,9 +422,8 @@ async function step(
         pendingNow = false;
         delayMs = 600_000;
       } else if (!(await videoReady())) {
-        nextPhase = 'video';
-        nextCursor = null;
-        pendingNow = true;
+        // Access may already have acknowledged delivery before a lost progress write.
+        // Retry this final upload page when coverage returns. Video retirement is closed.
         delayMs = 60_000;
       } else {
         nextPhase = 'reactions';

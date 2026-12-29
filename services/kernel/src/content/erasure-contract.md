@@ -142,6 +142,9 @@ Removal consumes each selected key, so a retry resumes at the first remaining ke
 partition coverage or a [cleanup job](video/worker.ts) still linked, the next step waits a minute.
 Every page has one 120-second database deadline. [Video proof](video/erasure-proof.sql) checks all eight
 account-leading indexes before advancing, before delivery acknowledgement and during final Content proof.
+If coverage lapses at delivery, [retry the last upload page](../../test/content/account-erasure.test.ts)
+with the same cursor. Access may have committed the acknowledgement before progress advanced, which
+closes the video phase to further writes.
 The [custody case](../../test/content/video-erasure.test.ts) crosses owner, package, work-decision and
 storage pages and adds a delayed master chunk between sweeps.
 
