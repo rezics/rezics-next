@@ -248,7 +248,7 @@ test('named device consent defaults to a temporary shelf read, and offline mode 
     expect(text()).toContain('Local games');
   }));
 
-test('resource edits require explicit read access and cancelled approval cannot connect the device', () =>
+test('resource edits and team discovery request separate access and cancelled approvals stay disconnected', () =>
   withDesktop(async ({ root, window, click, button, text }) => {
     const { LauncherMode } = await import('./launcher-mode');
     const { api, approval } = deviceFixture();
@@ -278,6 +278,12 @@ test('resource edits require explicit read access and cancelled approval cannot 
     ]);
     await click('Cancel sign-in');
     expect(api.cancelRezicsSignIn).toHaveBeenCalledWith(api.signInRezicsDevice.mock.calls[0]![0]);
+    await click('Sign in to REZICS');
+    await toggle('Read Library shelves and progress');
+    await toggle('Read account information to list my teams');
+    await click('Request sign-in code');
+    expect(api.signInRezicsDevice.mock.calls[1]![1].scopes).toEqual(['account:read']);
+    await click('Cancel sign-in');
     await click('Offline mode');
     await act(async () => approval.resolve());
     expect(text()).toContain('Local games');

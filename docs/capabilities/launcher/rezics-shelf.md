@@ -11,8 +11,10 @@ Choose **Device access** from the mock session to request real access separately
    file paths. The name appears in REZICS Security.
 2. Select the permissions needed on this computer. Only Library shelf and progress reads start selected.
    To browse projects, choose **Read personal and team resources**. To make changes, also select
-   **Create, edit or delete personal and team resources**. Open **Collections, saves and more** for
-   other permissions. Enabling a write permission never starts an upload.
+   **Create, edit or delete personal and team resources**. Choose **Read account information to list
+   my teams** only if you want to look up your teams. You can paste a team ID without this permission.
+   Open **Collections, saves and more** for other permissions. Enabling a write permission never starts
+   an upload.
 3. Leave **Remember this device in protected storage** off for a session that ends when Library quits.
    Closing the window keeps Library running in the tray. Enable it to keep access across restarts.
 4. Choose **Request sign-in code** and **Open verification page**. You can also open the displayed
@@ -24,7 +26,11 @@ Choose **Device access** from the mock session to request real access separately
 The [resource choices](../../products/applications/library.md) cover portable definitions in your
 account and the teams you can access. Team membership permits reading. Only a current team owner
 can change a team resource. Local folders, installations and device bindings stay on this computer.
-You can use local resources without either permission.
+You can use local resources without a device approval.
+
+The browser calls the optional team lookup permission **Read account information** (`account:read`).
+It covers account information beyond team names. Library loads the list when you ask for it.
+Opening a team's resources still requires the resource read permission.
 
 **Cancel sign-in** stops polling and discards the offer. Library cannot close the browser tab or undo
 approval in the browser. Discard cancelled codes. If a code expires or the account lacks permission,

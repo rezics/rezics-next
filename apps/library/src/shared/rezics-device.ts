@@ -6,6 +6,7 @@ export const libraryPermissions = [
   { label: 'Read Library shelves and progress', scopes: ['library_entry:list', 'progress_session:list'] },
   { label: 'Read personal and team resources', scopes: ['library_resource:read'] },
   { label: 'Create, edit or delete personal and team resources', scopes: ['library_resource:write'] },
+  { label: 'Read account information to list my teams', scopes: ['account:read'] },
 ] as const satisfies readonly DevicePermission[];
 
 export const additionalPermissions = [

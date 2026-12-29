@@ -66,6 +66,76 @@ test('the device signs each page and reviewed change with dedicated permissions 
   }
 });
 
+function inventory(organizations: unknown, viewerId = accountId) {
+  const account = { id: accountId, kind: 'actor', displayName: 'Private account', handle: 'reader' };
+  return Response.json({
+    account,
+    viewer: { state: 'current', account: { ...account, id: viewerId } },
+    organizations,
+    responsibilities: { items: [], next: 'private-operators' },
+  });
+}
+
+test('the team directory signs each page separately and projects only admitted organization memberships', async () => {
+  const teamId = scope.slice('organization:'.length);
+  const account = { id: teamId, kind: 'organization', displayName: 'Studio', handle: null };
+  const member = { account: { ...account, id, displayName: null, handle: 'club' }, role: 'member' };
+  const owner = { account, role: 'owner' };
+  const { connection, authorize, sent } = fixture([
+    inventory({
+      state: 'ready',
+      items: [
+        { ...member, navigation: { state: 'concealed' } },
+        { ...owner, navigation: { state: 'unavailable' } },
+      ],
+      next: 'more-teams',
+    }),
+    inventory({
+      state: 'ready',
+      items: [member, owner].map((item) => ({ ...item, navigation: { state: 'admitted' } })),
+      next: null,
+    }),
+  ]);
+  const reader = createResourceCloud(connection, accountId);
+  await expect(reader.teams('x'.repeat(4097))).rejects.toMatchObject({ status: 400 });
+  expect(authorize).not.toHaveBeenCalled();
+  const first = await reader.teams();
+  expect(first).toEqual({ items: [], next: 'more-teams' });
+  expect(await reader.teams(first.next!)).toEqual({
+    items: [
+      { id, displayName: null, handle: 'club', owner: false },
+      { id: teamId, displayName: 'Studio', handle: null, owner: true },
+    ],
+    next: null,
+  });
+  expect(authorize.mock.calls.map(([scopes]) => scopes)).toEqual([['account:read'], ['account:read']]);
+  expect(sent.map(({ url }) => new URL(url).search)).toEqual(['', '?organizationsCursor=more-teams']);
+  for (const request of sent) {
+    expect(new URL(request.url).pathname).toBe('/v1/me/managedAccounts');
+    expect(request.headers.get('authorization')).toBe('DPoP ' + token);
+    expect(request.init.cache).toBe('no-store');
+  }
+});
+
+test('team IDs still work after directory refusal and incomplete pages never masquerade as empty results', async () => {
+  const { connection, authorize } = fixture([
+    new Response(null, { status: 403 }),
+    Response.json({ resource: null }),
+    inventory({ state: 'preparing', items: [], next: null }),
+    inventory({ state: 'ready', items: [], next: 'again' }),
+    inventory({ state: 'ready', items: [], next: null }, id),
+  ]);
+  const reader = createResourceCloud(connection, accountId);
+  await expect(reader.teams()).rejects.toMatchObject({ status: 403 });
+  expect(await reader.get(scope, id)).toBeNull();
+  expect(authorize.mock.calls[1]![0]).toEqual(['library_resource:read']);
+  await expect(reader.teams()).rejects.toMatchObject({ status: 503 });
+  await expect(reader.teams('again')).rejects.toMatchObject({ status: 502 });
+  await expect(reader.teams()).rejects.toMatchObject({ status: 401 });
+  await expect(reader.get(scope, id)).rejects.toMatchObject({ status: 401 });
+  expect(authorize).toHaveBeenCalledTimes(5);
+});
+
 test('a replacement session for the same account cannot adopt pending approval or reuse the old reader', async () => {
   const { connection, current, sent } = fixture([]);
   expect(() => createResourceCloud(connection, id)).toThrow();

@@ -115,6 +115,8 @@ cannot authorize a request. Remembering a device protects its private signing ke
   command and cannot renew. Its session lasts at most five minutes.
 - [Personal and team resources](../launcher/rezics-shelf.md#connect-a-device) have separate read and
   edit permissions on a named device. A shelf approval alone cannot open private projects.
+  Looking up team memberships requires a separate `account:read` approval. You can enter a team ID
+  directly with just the appropriate resource permissions.
 - [Settings sync](../../../apps/library/host.md#native-preference-sync) with `--device` uses a named approval
   for that command and requests revocation on exit. Remove the session in Security if the process is interrupted.
 - A named approval creates a separate renewable session, even for the same account, installation or label. The
