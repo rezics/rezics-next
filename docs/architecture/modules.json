@@ -2722,7 +2722,8 @@
         "apps/web/src/library/subject-slot-contract.ts",
         "apps/web/src/library/subject-slot-read.ts",
         "apps/web/src/library/released-profile.ts",
-        "apps/web/src/library/realm-follow.server.ts"
+        "apps/web/src/library/realm-follow.server.ts",
+        "apps/web/src/library/home-follow.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
@@ -2764,7 +2765,8 @@
         "apps/web/src/library/save-link-target.ts",
         "apps/web/src/library/showcase-import-return/address.ts",
         "apps/web/src/library/following-kind-navigation/labels.ts",
-        "apps/web/src/library/personal-tool-return.tsx"
+        "apps/web/src/library/personal-tool-return.tsx",
+        "apps/web/src/library/record-selection.ts"
       ],
       "allowedDependencies": [
         "browser-reader-lifetime",
