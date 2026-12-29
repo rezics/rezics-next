@@ -5,12 +5,10 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { HeaderSearchView } from '../src/search/header-search/header-search';
 import { initialHeaderSearchState, reduceHeaderSearchState } from '../src/search/header-search/state';
 import { loadGlobalHeaderSuggestions } from '../src/search/header-search/suggestions';
-import {
-  readSubjectSuggestions,
-  suggestionResponse,
-  validateSuggestQuery,
-  type SuggestionResult,
-} from '../src/search/suggestions';
+import { readSubjectSuggestions } from '../src/search/subject-suggestions';
+import { suggestionResponse } from '../src/search/suggestions';
+import { validateSuggestQuery } from '../src/search/suggestion-query';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 import { nextSuggestion, startTypeahead, suggestionErrorState, suggestionFailure } from '../src/search/typeahead';
 import { validSuggestionText } from '../src/search/contracts/suggestion-prefix';
 import { requestLanguages } from '../src/kernel/languages';

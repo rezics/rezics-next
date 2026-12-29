@@ -4,7 +4,7 @@ import { parseSubjectFilter, type SubjectFilter } from '@rezics/filter';
 import { dependencyUnavailable, problem } from '../media/kernel';
 import type { Release } from '../subject/definitions';
 import { conditionTypeExtends } from './condition-targets';
-import type { SuggestQuery } from './suggestions';
+import type { SuggestQuery } from './suggestion-query';
 
 export type PickerScope = Pick<SuggestQuery, 'filter' | 'release' | 'picker'>;
 

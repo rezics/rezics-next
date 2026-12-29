@@ -9,7 +9,7 @@ import * as start from '../.storybook/react-start';
 import type { PublicationChange, PublicationOutcome } from '../src/community/publication-controls';
 import type { PublishedSubject, RealmHome } from '../src/community/realm-page-model';
 import type { PublicationTarget } from '../src/community/publication-subject-picker';
-import type { SuggestionResult } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test/en/realms/by-address/atlas-member' });

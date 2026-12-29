@@ -2,11 +2,19 @@ import { SEARCH_CURSOR_LIMIT } from '../visited-pages';
 import { coverCrop } from '../../media/cover-crop';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
-import type { SuggestionResult } from '../suggestions';
+import type { SubjectHit } from '../results';
 import { admitSuggestionWorkContexts, suggestionWorkContextSchema } from '../suggestion-context';
 import { quantityAmount } from '../quantity-amount';
 
-type NativeSuggestionPage = NonNullable<Awaited<ReturnType<KernelClient['subjects']['$suggest']['get']>>['data']>;
+export type NativeSuggestionPage = NonNullable<
+  Awaited<ReturnType<KernelClient['subjects']['$suggest']['get']>>['data']
+>;
+
+/** The browser receives type labels without reading the definitions release. */
+export type SuggestionResult = Omit<NativeSuggestionPage, 'subjects'> & {
+  subjects: (NativeSuggestionPage['subjects'][number] & Pick<SubjectHit, 'summary' | 'facts'>)[];
+  types: Record<string, Record<string, string>>;
+};
 
 const id = v.pipe(v.string(), v.uuid());
 const textMap = v.record(v.string(), v.string());

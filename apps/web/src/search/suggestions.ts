@@ -1,24 +1,11 @@
-import type { KernelClient } from '@rezics/client';
-import { requestLanguages } from '../kernel/languages.ts';
 import { dependencyUnavailable, problem, problemResponse } from '../media/kernel.ts';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import type { SessionEnv } from '../session/client';
-import { parseNativeSuggestionPage } from './header-search/suggestion-page';
-import { validSuggestionText } from './contracts/suggestion-prefix';
-import type { SubjectHit } from './results.tsx';
 import { conditionTypeExtends } from './condition-targets';
 import { parseSearchResourceScope } from './advanced-scope';
+import { suggestSubjects } from './subject-suggestions';
+import { suggestionParameters } from './suggestion-query';
 
-type Suggested = NonNullable<Awaited<ReturnType<KernelClient['subjects']['$suggest']['get']>>['data']>;
-export type SuggestQuery = {
-  q: string;
-  limit: number;
-  languages: string[];
-  filter?: string;
-  picker?: 'subject' | 'work';
-  release?: string;
-};
-export const SUGGESTION_LIMIT = 8;
 const subjectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type ConditionEntityLabelRead =
@@ -78,119 +65,6 @@ function admittedConditionTargets(filter: string): string[] {
       return invalidEntityRead();
   }
   return typeClause.type.in as string[];
-}
-
-export function validateSuggestQuery(query: SuggestQuery): SuggestQuery {
-  if (
-    !validSuggestionText(query.q) ||
-    !Number.isInteger(query.limit) ||
-    query.limit < 1 ||
-    query.limit > 10 ||
-    query.languages.length < 1 ||
-    query.languages.length > 8 ||
-    new Set(query.languages).size !== query.languages.length ||
-    query.languages.some(
-      (language) => language.length > 35 || !/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(language),
-    ) ||
-    (query.filter !== undefined && typeof query.filter !== 'string') ||
-    (query.picker !== undefined && (query.filter !== undefined || !['subject', 'work'].includes(query.picker))) ||
-    (query.release !== undefined &&
-      (typeof query.release !== 'string' || query.release.length < 1 || query.release.length > 256))
-  )
-    throw problem(400, 'invalid_request', 'Invalid suggestion parameters');
-  return query;
-}
-
-/** One native operation, with the supplied identity and cancellation; never retry anonymously. */
-export async function readSubjectSuggestions(
-  client: KernelClient,
-  query: SuggestQuery,
-  credential: string | null,
-  signal: AbortSignal,
-): Promise<Suggested> {
-  signal.throwIfAborted();
-  const { release: _release, ...nativeQuery } = validateSuggestQuery(query);
-  const result = await client.subjects.$suggest.get({
-    query: nativeQuery,
-    headers: credential === null ? {} : { authorization: credential },
-    fetch: { signal },
-  });
-  signal.throwIfAborted();
-  if (result.error || result.status !== 200) {
-    const body = result.error?.value as { code?: unknown } | undefined;
-    const failure = problem(
-      result.status,
-      typeof body?.code === 'string' ? body.code : 'dependency_unavailable',
-      'Suggestions unavailable',
-    );
-    const retryAfter = new Headers(result.headers).get('retry-after');
-    if (retryAfter !== null) throw Object.assign(failure, { headers: { 'retry-after': retryAfter } });
-    throw failure;
-  }
-  try {
-    const page = parseNativeSuggestionPage(result.data);
-    return { ...page, subjects: page.subjects.slice(0, query.limit) };
-  } catch (error) {
-    if (error instanceof TypeError) throw dependencyUnavailable();
-    throw error;
-  }
-}
-
-/**
- * The kernel's suggestions with the names of the types they carry, so the typeahead can print each suggestion's type
- * without reading the definitions release in the browser.
- */
-export type SuggestionResult = Omit<Suggested, 'subjects'> & {
-  subjects: (Suggested['subjects'][number] & Pick<SubjectHit, 'summary' | 'facts'>)[];
-  types: Record<string, Record<string, string>>;
-};
-
-function suggestionParameters(query: string, searchParams: URLSearchParams, locale: string) {
-  const languages = requestLanguages(locale);
-  const rawLimit = searchParams.get('limit');
-  const filters = searchParams.getAll('filter');
-  if (filters.length > 1) throw problem(400, 'invalid_request', 'Use one complete search filter');
-  const pickers = searchParams.getAll('picker');
-  const picker = pickers[0];
-  if (pickers.length > 1 || (picker !== undefined && picker !== 'subject' && picker !== 'work'))
-    throw problem(400, 'invalid_request', 'Use one subject or work picker');
-  const releases = [...searchParams.getAll('release'), ...searchParams.getAll('digest')];
-  if (releases.length > 1 || (releases.length === 1 && !releases[0]))
-    throw problem(400, 'invalid_request', 'Use one definitions release');
-  const languagesParam = searchParams.getAll('language');
-  return validateSuggestQuery({
-    q: query,
-    limit: rawLimit === null ? SUGGESTION_LIMIT : /^\d+$/.test(rawLimit) ? Number(rawLimit) : NaN,
-    languages: languagesParam.length ? languagesParam : languages,
-    ...(filters.length ? { filter: filters[0]! } : {}),
-    ...(picker ? { picker } : {}),
-    ...(releases.length ? { release: releases[0]! } : {}),
-  });
-}
-
-export async function suggestSubjects(
-  query: string,
-  request: Request,
-  requestedLocale?: string,
-): Promise<SuggestionResult> {
-  const { kernelClient, requestLocale } = await import('../kernel/client.ts');
-  const { readRelease } = await import('../subject/definitions.ts');
-  const { viewerCredential } = await import('../session/request.ts');
-  const params = new URL(request.url).searchParams;
-  const locale = requestedLocale ?? params.get('locale') ?? requestLocale(request) ?? 'en';
-  const parameters = suggestionParameters(query, params, locale);
-  // The release is cached by digest; a failed read leaves the suggestions without type names.
-  const [result, release] = await Promise.all([
-    readSubjectSuggestions(kernelClient(locale), parameters, viewerCredential(request), request.signal),
-    readRelease().catch(() => undefined),
-  ]);
-  if (parameters.release && (!release || release.digest !== parameters.release))
-    throw release ? problem(409, 'search_restart_required', 'Search definitions changed') : dependencyUnavailable();
-  const types: SuggestionResult['types'] = {};
-  for (const subject of result.subjects)
-    if (release && Object.hasOwn(release.types, subject.type))
-      types[subject.type] = release.types[subject.type]?.labels ?? {};
-  return { ...result, types };
 }
 
 /** Read one admitted identity through the existing public subject.get operation; never substitute a name match. */

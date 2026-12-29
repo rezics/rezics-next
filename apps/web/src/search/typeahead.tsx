@@ -1,5 +1,5 @@
 import { MediaProblem } from '../media/kernel';
-import type { SuggestionResult } from './suggestions';
+import type { SuggestionResult } from './header-search/suggestion-page';
 import { readHeaderSuggestions, type HeaderSuggestionLoader } from './header-search/suggestions';
 import type { SearchScope } from './header-search/types';
 import { searchRecoveryFromResponse, suggestionFailureFromSearchRecovery } from './search-recovery';

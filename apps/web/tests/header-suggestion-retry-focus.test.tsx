@@ -4,7 +4,7 @@ import { act, createElement, useState } from 'react';
 import { MediaProblem } from '../src/media/kernel';
 import type { RecentHistory } from '../src/search/recent-history';
 import type { HeaderSuggestionLoader } from '../src/search/header-search/suggestions';
-import type { SuggestionResult } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;

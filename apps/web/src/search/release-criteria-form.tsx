@@ -23,7 +23,7 @@ import {
   loadGlobalHeaderSuggestions,
   readHeaderSuggestions,
 } from './header-search/suggestions';
-import type { SuggestionResult } from './suggestions';
+import type { SuggestionResult } from './header-search/suggestion-page';
 import { localizedLabel } from './results';
 import {
   parseReleaseSearchDraft,
