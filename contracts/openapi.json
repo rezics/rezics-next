@@ -99128,7 +99128,7 @@
                                                         },
                                                         "labels": {
                                                           "patternProperties": {
-                                                            "^.*$": {
+                                                            "^[\\s\\S]*$": {
                                                               "type": "string"
                                                             }
                                                           },
@@ -99777,7 +99777,7 @@
                                                             },
                                                             "labels": {
                                                               "patternProperties": {
-                                                                "^.*$": {
+                                                                "^[\\s\\S]*$": {
                                                                   "type": "string"
                                                                 }
                                                               },
@@ -103744,7 +103744,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -104303,7 +104303,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -105916,7 +105916,7 @@
                                       },
                                       "labels": {
                                         "patternProperties": {
-                                          "^.*$": {
+                                          "^[\\s\\S]*$": {
                                             "type": "string"
                                           }
                                         },
@@ -107542,7 +107542,7 @@
                                         },
                                         "labels": {
                                           "patternProperties": {
-                                            "^.*$": {
+                                            "^[\\s\\S]*$": {
                                               "type": "string"
                                             }
                                           },
@@ -120022,7 +120022,7 @@
                                                 },
                                                 "labels": {
                                                   "patternProperties": {
-                                                    "^.*$": {
+                                                    "^[\\s\\S]*$": {
                                                       "type": "string"
                                                     }
                                                   },
@@ -120169,7 +120169,7 @@
                                                 },
                                                 "labels": {
                                                   "patternProperties": {
-                                                    "^.*$": {
+                                                    "^[\\s\\S]*$": {
                                                       "type": "string"
                                                     }
                                                   },
@@ -123226,7 +123226,7 @@
                                                     },
                                                     "labels": {
                                                       "patternProperties": {
-                                                        "^.*$": {
+                                                        "^[\\s\\S]*$": {
                                                           "type": "string"
                                                         }
                                                       },
@@ -123373,7 +123373,7 @@
                                                     },
                                                     "labels": {
                                                       "patternProperties": {
-                                                        "^.*$": {
+                                                        "^[\\s\\S]*$": {
                                                           "type": "string"
                                                         }
                                                       },
@@ -124867,7 +124867,7 @@
                                                   },
                                                   "labels": {
                                                     "patternProperties": {
-                                                      "^.*$": {
+                                                      "^[\\s\\S]*$": {
                                                         "type": "string"
                                                       }
                                                     },
@@ -125014,7 +125014,7 @@
                                                   },
                                                   "labels": {
                                                     "patternProperties": {
-                                                      "^.*$": {
+                                                      "^[\\s\\S]*$": {
                                                         "type": "string"
                                                       }
                                                     },
@@ -196998,7 +196998,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -197420,7 +197420,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -245273,7 +245273,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -309859,6 +309859,15 @@
           },
           {
             "in": "query",
+            "name": "presentation",
+            "required": false,
+            "schema": {
+              "const": "FULL",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "checkHistory",
             "required": false,
             "schema": {
@@ -310120,6 +310129,126 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "presentation": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "dimension": {
+                                "type": "string"
+                              },
+                              "meaning": {
+                                "enum": [
+                                  "known",
+                                  "unknown",
+                                  "unavailable"
+                                ],
+                                "type": "string"
+                              },
+                              "recording": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "inputRules": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "max": {
+                                            "type": "string"
+                                          },
+                                          "min": {
+                                            "type": "string"
+                                          },
+                                          "step": {
+                                            "type": "string"
+                                          },
+                                          "total": {
+                                            "enum": [
+                                              "optional",
+                                              "required",
+                                              "forbidden"
+                                            ],
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "step",
+                                          "total"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "state": {
+                                        "const": "supported",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "state",
+                                      "inputRules"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "state": {
+                                        "enum": [
+                                          "unsupported",
+                                          "unavailable"
+                                        ],
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "state"
+                                    ],
+                                    "type": "object"
+                                  }
+                                ]
+                              },
+                              "structure": {
+                                "const": "unverified",
+                                "type": "string"
+                              },
+                              "unitCountForms": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "few": {
+                                    "type": "string"
+                                  },
+                                  "many": {
+                                    "type": "string"
+                                  },
+                                  "one": {
+                                    "type": "string"
+                                  },
+                                  "other": {
+                                    "type": "string"
+                                  },
+                                  "two": {
+                                    "type": "string"
+                                  },
+                                  "zero": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "other"
+                                ],
+                                "type": "object"
+                              },
+                              "unitLabel": {
+                                "type": "string"
+                              },
+                              "unitLabelLanguage": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "meaning",
+                              "structure",
+                              "recording"
+                            ],
+                            "type": "object"
                           },
                           "revision": {
                             "maximum": 2147483646,
@@ -401114,7 +401243,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
@@ -409208,7 +409337,7 @@
                                                       },
                                                       "labels": {
                                                         "patternProperties": {
-                                                          "^.*$": {
+                                                          "^[\\s\\S]*$": {
                                                             "type": "string"
                                                           }
                                                         },
@@ -409980,7 +410109,7 @@
                                                     },
                                                     "labels": {
                                                       "patternProperties": {
-                                                        "^.*$": {
+                                                        "^[\\s\\S]*$": {
                                                           "type": "string"
                                                         }
                                                       },
@@ -410769,7 +410898,7 @@
                                                     },
                                                     "labels": {
                                                       "patternProperties": {
-                                                        "^.*$": {
+                                                        "^[\\s\\S]*$": {
                                                           "type": "string"
                                                         }
                                                       },
@@ -411591,7 +411720,7 @@
                                             },
                                             "labels": {
                                               "patternProperties": {
-                                                "^.*$": {
+                                                "^[\\s\\S]*$": {
                                                   "type": "string"
                                                 }
                                               },
