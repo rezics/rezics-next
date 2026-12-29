@@ -6,6 +6,7 @@ Check [public scope](../scope.md#public-systems) for the type of work before pla
 | Product or task | Entry and outcome | Decision or limit |
 | --- | --- | --- |
 | [Studio](studio.md) | Start a private manuscript at `/studio`. Resume a chapter, reorganize the outline or review a correction. | [Manuscript workspace](../../../apps/web/src/studio/manuscript-workspace.md) keeps draft structure separate from published structure. |
+| [Videos](studio.md#submit-a-video) | Start a private submission at `/studio/video` or choose an existing cut. Follow review, schedule a release or withdraw it. | [Content](../../../services/kernel/src/content/video/operations.md) checks separate grants for upload, review, publication and viewing. |
 | [Shared editor](../applications/editor.md) | Format a chapter, embed an object, mention a person or cite a Subject. | [Editor contract](../../capabilities/creation/editor.md) defines what survives editing and conversion. The [Local Editor](../applications/local-editor.md) owns file recovery. |
 | [Publishing](publishing.md) | Select revisions, publish a chapter or correct a released edition. | [Hosted chapters](../../../services/kernel/src/content/hosted-chapters.md) retain the selected revisions when a draft moves. |
 | [Gamebooks](../applications/reader.md#play-an-interactive-book) | Write branching stories and let a reader return to a choice. | [Release scope](../scope.md) covers choices and free reading within a Book. Interactive film and visual novel production are outside it. |

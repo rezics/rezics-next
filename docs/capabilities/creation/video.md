@@ -57,7 +57,7 @@ provider. The outbound page may continue past the cited end. Private resume time
 4. To upgrade one release, choose it as the replacement target. Confirm the old and new revisions
    and the switch time. A different cut leaves earlier citations on their original cut. An independently
    admissible external source can remain available when a hosted release expires.
-5. To stop just one release, withdraw it. A package suspension retires all its releases. Lifting that
+5. To stop just one release, withdraw it. A package suspension withdraws its active and scheduled releases. Lifting that
    suspension requires a fresh publication to serve it again. A work restriction stops both hosted
    and external actions, including on a work with no packages. Restore the work separately.
 

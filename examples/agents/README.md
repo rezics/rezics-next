@@ -9,7 +9,7 @@ The same files are available from the local MCP host, the CLI and the site's `/a
 
 | Guide | Use it to |
 | --- | --- |
-| [API discovery](../../apps/web/public/agents/skills/rezics-api/SKILL.md) | Find a tool, inspect an operation or recover from a stale write. |
+| [API discovery](../../apps/web/public/agents/skills/rezics-api/SKILL.md) | Find a tool, inspect an operation or recover from a stale write. [Compare video sources](../../services/kernel/src/content/video/operations.md#play-a-cited-interval) or [submit a prepared batch](../../packages/client/video.md#submit-a-prepared-batch). |
 | [Shared publishing](../../apps/web/public/agents/skills/rezics-publishing/SKILL.md) | [Publish as a designated author](#publish-as-a-designated-author) with the agent’s own credentials. |
 | [Feeds](../../apps/web/public/agents/skills/rezics-feeds/SKILL.md) | [Curate Home or Following](#curate-a-feed-with-your-own-model) or [edit private feeds and sidebar groups](#edit-private-feeds-and-sidebar-groups). |
 | [Library](../../apps/web/public/agents/skills/rezics-library/SKILL.md) | Compare editions, manage plans and Read next, [sync Kobo through calibre](../../docs/capabilities/library/reader-position.md#kobo-through-calibre) or [Audiobookshelf progress](../../docs/capabilities/library/reader-position.md#ongoing-sync), resume reading or recover a private export. |

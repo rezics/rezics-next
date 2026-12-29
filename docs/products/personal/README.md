@@ -9,7 +9,7 @@ cover different outcomes.
 | Product or task | Entry and outcome | Decision or limit |
 | --- | --- | --- |
 | [Library and shelves](library.md) | At `/library` organize works, editions, platforms, wishes, labels and activity. | [Personal records](../../capabilities/library/README.md) persist independently of list membership. |
-| [Continue and history](progress.md) | At `/library/continue` resume the right edition, queue chapters and review progress. | Check [Continue](../../capabilities/library/continue.md) and [episode progress](../../capabilities/library/episode-progress.md) for their respective units. |
+| [Continue and history](progress.md) | At `/library/continue` resume the right edition or [video cut](progress.md#continue-watching-a-video), queue chapters and review progress. | Check [Continue](../../capabilities/library/continue.md) and [episode progress](../../capabilities/library/episode-progress.md) for their respective units. |
 | [Passages and parallel reading](../../capabilities/library/passage-notebook.md) | Compare translations, bookmark a paragraph and carry a reading report to Notes. | A bookmark can refer to an earlier passage while progress stays ahead. [Return visit](../../../apps/web/src/library/continue/parallel-reading.md) |
 | [Study cards](../../../apps/web/src/library/continue/study.md) | Choose passages, review due cards and transfer a study set. | A schedule can travel separately from permission to read the answer. |
 | [Goals and insights](../../capabilities/library/yearly-goals.md) | Track reading days and inspect an annual report at `/library/insights`. | Check [dates and completion evidence](../../capabilities/library/reported-year-summary.md) before counting rereads. |
