@@ -16,6 +16,15 @@ Compare who can change a community, approve a member or act on a report. The [so
 | “Did a reversal restore the right thing?” | Mastodon applies a successful appeal to the original strike and its action. Discuz! X distinguishes restoring recycled content and deleting it. |
 | “How do I find or contribute the right information?” | Bangumi routes duplicate and erroneous records to wiki editors. GitHub Discussions and Apache Answer support an accepted answer. These are different from changing catalogue facts. |
 
+## How a reader finds a private group
+
+[Google Groups](https://support.google.com/groups/answer/2464926?hl=en) separates who can find a group,
+join it and view conversations. [Discord's member applications](https://support.discord.com/hc/en-us/articles/29729107418519-Server-Member-Applications)
+give a pending applicant a distinct state before joining. [Reddit's community types](https://support.reddithelp.com/hc/en-us/articles/360060416112-What-are-public-restricted-private-and-premium-only-communities)
+illustrate why reading and contributing need separate decisions. For a [Realm](../../products/community/realms.md#choose-who-can-find-and-read-the-realm)
+the decisive case is a private reading group that wants new readers to find it. A separate introduction
+lets the group publish an invitation to apply while keeping its discussions and internal summary private.
+
 ## Sources, coverage and confidence
 
 The [source manifest](sources.json) records the origin URL, full commit, local checkout name, licence, exact files inspected, one observation and its consequence for **each** project. The clones live under `.reference/community-platforms/<checkout>`. A cited file can be read offline with `git -C .reference/community-platforms/<checkout> show <revision>:<source_file>`. All checkouts were read as source. No upstream application was installed or run.

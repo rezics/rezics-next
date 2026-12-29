@@ -88,6 +88,26 @@ retires the entire connected visit and deferred selection/focus work without a r
 The producer must supply a permanently invalidated observation after any disclosure, account, Realm or interval change.
 This seam does not publish native notifications or permit production binding before the exact interval is available.
 
+## Requests and invitations
+
+Open Requests and invitations to read one private `GET /v1/realms/{id}/admissions` page.
+It contains up to 20 pending decisions and an opaque cursor. The bounded history retains at most eight
+previous page coordinates and no previous bodies. A new request follows an explicit move, refresh or
+settled decision. A refused read withholds the rows. Review the account, Realm, message and expiry before
+confirming approval, rejection or revocation. An applicant with management access cannot decide their own
+request. The decision includes both the admission ID and the account ID.
+
+For an exact, eligible nonmember, the selected-account view reads one bounded admissions page for the
+current invitation policy. Invite to join and Add member open separate confirmations. Both use the exact
+account and membership observation checked again before sending. Direct addition skips recipient acceptance.
+Inviting creates a pending record. It sends no external notification. Copy the ordinary UUID link and
+share it privately with the recipient. Reopening the queue offers the link again while the invitation is pending.
+
+Each write uses one session-bound POST and a new key per intent. Retry of an unconfirmed result reuses its
+original key and operands. An approved request can be followed by Check member status for that exact account.
+Only a fresh roster or selected-account read can confirm a current membership. Invitations and applications
+have their own [recipient controls](../../../docs/realm-access.md#introductions-and-admission).
+
 ## Actions and pending work
 
 The mounted production source makes its bounded native GET through the session-owned server function. It maps native

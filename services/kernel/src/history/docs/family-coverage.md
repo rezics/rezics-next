@@ -114,12 +114,45 @@ receiving proof, current verification, exact slot deletion, conditional wake and
 `com.rezics.history.minimized.v1` marker commit together. A gap aborts the command. A lost commit
 reply leaves either that committed disposition or a retryable slot. This proves only this copy.
 
-The [local selection allowance](../../access/core/original-work.ts) adds eight native rows, eight
-points, three statements, 4,096 bytes and eight empty seeks per attempt, including slot and proof
-probes, both foreign keys and progress invalidation. Up to three attempts are prepaid. Each separate
-five-second due attempt prepays 4,028 rows, 4,027 points, 1,175 statements, 209,920 bytes and 1,443
-empty seeks before checkout. This includes the lease, one command and its rollback, three bounded
-role reads, two custody checks, physical retention, [watch, locator and receiving invalidations](../adapters/agent-identity-inventory-work.ts)
+### Website progress receipt
+
+The same lane handles one additional copy, the `progress_session.record` receipt (4005).
+[Library](../../library/progress-record-receipt.ts) recognizes a bare, single-measure percent
+amount written by the Website. It reconstructs the exact command digest from the accepted session,
+previous revision and amount. An explicit measure ID can yield the same displayed result and a
+different digest. It remains pending, as do clears, archive writes and other unsupported commands.
+This disposition covers neither the update event nor ordinary record purges.
+
+[Selection](../adapters/library-progress-record.ts) requires one account with exactly owner, actor,
+principal and acting-human roles. It [reads the original](../adapters/library-progress-record.sql)
+at the active home by token, matches its transaction, position, epoch and principal to the Website
+write basis and excludes a requester or independent identity copy. It records a coverage gap for
+an unsupported form without scheduling it. The leased command repeats the checks under lock before
+minimizing a present response and issuing its proof in that transaction. A minimized response can
+only be verified against its existing proof for the same account, barrier version and time, home
+epoch, locator and complete roles. Verification checks the current header, basis and JSON null.
+The old request cannot be reconstructed after minimization. A failed recheck leaves an outstanding
+slot unresolved.
+
+### Library work per attempt
+
+The [local selection allowance](../../access/core/original-work.ts) reserves eight rows, eight
+points, three statements, 4,096 bytes and eight empty seeks for slot and proof probes, both
+foreign keys and progress invalidation. Progress classification adds 136 rows, eight points,
+two statements, 24,576 bytes and eight empty seeks. Up to three attempts are prepaid.
+
+The inverse locks at most two roles and checks identity exclusion. The five source points are
+the receipt, basis, partition, current proof and independent identity exclusion. A response must
+be uncompressed and fit 1,024 binary bytes. At most 128 key/value pairs fit their two four-byte
+entries per pair. Flat scalar types and bounded integers limit text expansion before the 2,048-byte
+projection cap. The byte allowance includes inspection, escaped output, transfer, decoding and
+the canonical command digest input. A header-only verification reserves five rows, five points,
+one statement, 1,024 bytes and five empty seeks.
+
+Each separate five-second due attempt prepays 4,166 rows, 4,037 points, 1,177 statements,
+235,520 bytes and 1,453 empty seeks before checkout. It covers the lease, one command and rollback,
+three bounded role reads, two custody checks, fresh classification and header verification,
+physical retention, [watch, locator and receiving invalidations](../adapters/agent-identity-inventory-work.ts)
 and retirement. No collection candidates, identity metadata sweep, witnesses or engine requests
 are admitted. An unsuccessful attempt consumes the full reservation.
 

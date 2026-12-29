@@ -80,8 +80,8 @@ async function fixture(visibility: 'public' | 'protected' = 'public', headCreate
         [route, realm.id, visibility, newId(route), realmHead, creator],
       );
       await client.query(
-        `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author,address)
-         SELECT route,realm_id,$3,$4,$5,visibility,context_id,$6,creator,$7
+        `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,public_description,visibility,context_id,created_at,author,address)
+         SELECT route,realm_id,$3,$4,$5,$4,visibility,context_id,$6,creator,$7
          FROM community.realm WHERE route=$1 AND realm_id=$2`,
         [route, realm.id, realmHead, '\u0001'.repeat(1024), '𝄞'.repeat(4096), headCreatedAt, 'a'.repeat(64)],
       );
@@ -107,7 +107,7 @@ test('one Realm viewer batch reserves both temporal ban keys per Realm for a del
   const readers = [anonymous, actor, { ...actor, requestedBy: `urn:rezics:request:${principal}:${newId(route)}` }];
   const ids = Array.from({ length: 100 }, () => newId(route));
   const at = new Date().toISOString();
-  const projection = ids.map((id) => ({ id, public: false, configured: false, writable: false }));
+  const projection = ids.map((id) => ({ id, public: false, configured: false, writable: false, joinable: false }));
   for (const [count, reader] of readers.entries()) {
     const accounts = realmReadBanAccounts(reader);
     expect(accounts).toHaveLength(count);

@@ -14,7 +14,9 @@ The section renders public state with optional Continue and Retry callbacks. Sea
 For each valid page, the adapter calls `client.realms.discovery.get` once and
 validates the closed `{ realms, next }` response. An avatar is null or a same-Realm image with up to twelve
 published derivatives. Rows use guarded `MediaImage` or initials, preserve empty descriptions and link to
-localized `/realms/{realmId}`. Native image metadata supplies the available presentation without per-row reads.
+localized `/realms/{realmId}`. Listed private Realms can appear with their explicit public introduction.
+The directory never substitutes their internal summary or derives participation from listing.
+Native image metadata supplies the available public presentation without per-row reads.
 
 The [native Community contract](../../../services/kernel/src/community/docs/discovery.md#public-realm-discovery) owns
 qualification, ranking, expiry and anonymous disclosure. Popular covers the previous 30 complete UTC days,
@@ -51,8 +53,42 @@ before redirecting. Otherwise it reads the home by ID. Each branch makes a bound
 and leaves shelf continuation to the existing separate endpoints. An anonymous request carries no session bearer.
 `tests/realm-pages-cost.test.ts` checks request and display bounds at 1, 10 and 100 fixture rows.
 
-For both ID and named routes, retain the current-reader check and the same missing state for a hidden or
-unknown Realm. [Shared link recovery](../../../docs/products/community/realms.md#if-a-shared-link-opens-page-not-found)
+### Introductions and admission
+
+Only the ordinary ID and address routes can fall back from a failed Home lookup to
+`GET /v1/realms/{id}/preview` or `GET /v1/realmAddresses/{address}/preview`.
+The [link reader](../src/community/admissions/route-read.ts) tries the actual Home with the current reader
+before displaying a private Realm’s public title, address, optional introduction and membership policy.
+A listed introduction can appear in search or the directory. Anyone with the link can see an unlisted
+introduction. A public Realm omitted from those listings still has public discussions. Keep the private
+summary, artwork, counts, discussions, shelves and management controls out of the introduction.
+A full Home opens independently for every authorized reader, including an owner who has never joined.
+
+A browser session can read its own pending request or invitation at
+`GET /v1/realms/{id}/admissions/me`. An applicant can supply a message of up to 500 Unicode code points,
+withdraw a pending request or reopen the link to see a decision. Requests expire after 30 days.
+An invitation expires after seven days. Send the account-bound invitation from
+[Members](../src/community/members/README.md#requests-and-invitations), then copy and privately share the ordinary
+Realm UUID link, including when the Realm also has a name. A hidden Realm has no public introduction.
+A signed-in invitee following that UUID can see just the Realm title and their own status. Declining or losing
+the invitation removes that special access. The browser rechecks the session before showing anything private.
+
+A visible Realm with restricted joining still lets readers open Home, subject to the current reading policy.
+The Home membership control offers self-join only for an open public Realm. A nonmember with a direct read
+grant can check their invitation or request from Home. Posting and management use independent native advice.
+A request, approval or acceptance receipt cannot establish membership. The applicant can check again and
+open the Realm when current membership is confirmed. Each private action sends one keyed POST and reads the
+result for the same account. Unknown results offer the same request key and exact original body on retry.
+
+A missed Home adds at most one preview lookup per route load. A private UUID miss can add one own-admission
+check to decide whether to mount the invitation view. The mounted control reads one current record per mount
+or refresh and stores it outside route and query data. No polling or per-result lookups are needed.
+The [route stories](../src/stories/realms/membership/realm-admissions.stories.tsx) show these steps using
+illustrative native responses.
+
+### Missing links
+
+A hidden Realm without an applicable invitation or read grant and an unknown Realm share the same missing state. [Shared link recovery](../../../docs/products/community/realms.md#if-a-shared-link-opens-page-not-found)
 uses the shell's sign-in return policy for guests. Signed-in readers can check their own account at
 `/settings#account` without passing the failed link to Settings. Back restores the original history entry.
 Try again reruns the current route and its normal address checks. The missing state supplies no Realm
@@ -79,7 +115,7 @@ a separate capability. Storybook supplies illustrative identities and decisions.
 ## Community page head
 
 - **Touches:** Builds title, description, the first available published cover (or default share card), robots and one JSON-LD graph from the
-  public Realm data already rendered by the page. A protected Realm marks the page `noindex, follow`.
+  public Realm data already rendered by the page. An introduction, a private Realm or an unlisted Realm marks the page `noindex, follow`.
 - **Bound:** 0 additional K, D, R or A; constant local work per page.
 - **Growth check:** `tests/community-seo.test.ts`: unique localized metadata, public visibility, one WebPage and
   BreadcrumbList graph.

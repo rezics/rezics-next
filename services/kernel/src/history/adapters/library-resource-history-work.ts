@@ -12,7 +12,7 @@ import {
   withSingleCommandAttempt,
   type CommandTransaction,
 } from '../../command/command.ts';
-import { nativeQueryValues } from '../../database/native-source-query.ts';
+import { nativeQueryValues, nativeSourceQuery } from '../../database/native-source-query.ts';
 import { withBoundedCommandConnection } from '../../database/pool.ts';
 import { memoizedValue } from '../../memoized.ts';
 import {
@@ -21,11 +21,18 @@ import {
   type HistoryArtifact,
   type HistoryBarrier,
   type HistoryRegistry,
+  type HistoryLocator,
 } from '../contract/index.ts';
 import {
   accountHistoryWorkDeclaration,
   IDENTITY_HISTORY_ACCOUNTS_LOCAL_WORK as nativeCosts,
 } from './agent-identity-inventory-work.ts';
+import {
+  checkProgressRecord,
+  isProgressRecord,
+  PROGRESS_RECORD,
+  receiveProgressRecord,
+} from './library-progress-record.ts';
 import { isPersonalResourceCopy, RESOURCE_COMMAND, RESOURCE_EVENT } from './library-resource-consumers.ts';
 import { wakeAfterLocalHistory } from './local-history-work.ts';
 import { minimizeHistoryOutbox } from './outbox.ts';
@@ -56,8 +63,27 @@ export async function stageLibraryResourceHistory(
   originalId: string,
 ): Promise<boolean> {
   if (!isPersonalResourceCopy(artifact, barrier)) return false;
-  const type = artifact.locator.artifactType;
-  if (type === 'durable-work/v1' || !resourceOwner(registry, type)) return false;
+  if (!resourceOwner(registry, artifact.locator)) return false;
+  const digest = scopeDigest(artifact);
+  if (isProgressRecord(artifact.locator)) {
+    // Leave unsupported forms in the coverage gap instead of creating a permanently retrying lease.
+    const scope = await nativeSourceQuery(tx, roles, {
+      partition_no: artifact.partition,
+      artifact_type: artifact.locator.artifactType,
+      locator,
+    });
+    const account = scope[0];
+    if (
+      scope.length !== 1 ||
+      !account ||
+      account.minimizer_version !== 1 ||
+      account.account_route !== barrier.accountRoute ||
+      account.account_id !== barrier.accountId ||
+      account.roles !== artifact.accounts[0]?.roles ||
+      !(await checkProgressRecord(tx, artifact, barrier, { epoch, roleDigest: digest, association: account }))
+    )
+      return false;
+  }
   await tx.query(
     stage.sql,
     nativeQueryValues(stage, {
@@ -71,15 +97,21 @@ export async function stageLibraryResourceHistory(
       artifact_type: artifact.locator.artifactType,
       barrier_version: barrier.version,
       barrier_at: barrier.at,
-      role_digest: scopeDigest(artifact),
+      role_digest: digest,
     }),
   );
   return true;
 }
 
-function resourceOwner(registry: HistoryRegistry, type: 'command-receipt/v1' | 'outbox-event/v1') {
-  const owner = registry.owner(type, type === 'command-receipt/v1' ? RESOURCE_COMMAND : RESOURCE_EVENT);
-  return owner?.selectedReceiver === 'library-resource/v1' ? owner : undefined;
+function resourceOwner(registry: HistoryRegistry, locator: HistoryLocator) {
+  if (locator.artifactType === 'durable-work/v1') return;
+  const progress = isProgressRecord(locator);
+  const name =
+    locator.artifactType === 'outbox-event/v1' ? RESOURCE_EVENT : progress ? PROGRESS_RECORD : RESOURCE_COMMAND;
+  const owner = registry.owner(locator.artifactType, name);
+  return owner?.selectedReceiver === (progress ? 'library-progress-record/v1' : 'library-resource/v1')
+    ? owner
+    : undefined;
 }
 
 // Reuse the physical watch, locator, proof and role range prices. No Source or SDK work is admitted.
@@ -94,6 +126,8 @@ function resourceHistoryWork() {
       originalControlWork(32, 32, 6, 4096, 32), // eight due keys, job and slot locks, ticket and changed home
       originalControlWork(64, 64, 32, 8192, 64), // one command with the empty marker, head advancement and rollback
       originalControlWork(32, 32, 12, 16384, 32), // selected predecessor, barrier, full personal role and source
+      // One bounded scalar response classification plus its header-only verification, including misses.
+      originalControlWork(138, 10, 2, 25600, 10),
       scaleOriginalControl(price('roleScope'), 3), // minimizer, receiving insert and current verifier
       scaleOriginalControl(originalControlWork(64, 64, 16, 73728, 32), 2), // receipt and verifier custody
       originalControlWork(128, 128, 40, 8192, 128), // physical writes, two Subject checks and retention guards
@@ -205,19 +239,39 @@ async function receiveResourceCopy(tx: CommandTransaction, work: Ticket, registr
   };
   if (!isPersonalResourceCopy(artifact, barrier)) throw new CopyPending();
 
-  const owner = resourceOwner(registry, artifact_type);
+  const owner = resourceOwner(registry, locator);
   if (!owner) throw new CopyPending();
   const source = { partition_no, epoch, account_id: job.account_id };
+  const prove = async () => {
+    if (await recordHistoryReceivingProof(tx, barrier, partition_no, locator)) throw new CopyPending();
+  };
   if (locator.artifactType === 'command-receipt/v1') {
+    const progress = isProgressRecord(locator);
+    const command_kind = progress ? PROGRESS_RECORD : RESOURCE_COMMAND;
     if (
-      locator.commandKindId !== COMMAND_HISTORY_KINDS[RESOURCE_COMMAND] ||
+      locator.commandKindId !== COMMAND_HISTORY_KINDS[command_kind] ||
       locator.principalKind !== 'account' ||
       locator.principalId !== job.account_id
     )
       throw new CopyPending();
     const storage_key = `rk1.${locator.keyVersion}.${Buffer.from(locator.keyToken, 'hex').toString('base64url')}`;
-    if (!(await receipt.run(tx, { ...source, command_kind: RESOURCE_COMMAND, storage_key }))) throw new CopyPending();
-    if (await minimizeHistoryReceipt(tx, job, encoded, registry, barrier)) throw new CopyPending();
+    if (!(await receipt.run(tx, { ...source, command_kind, storage_key }))) throw new CopyPending();
+    const dispose = async () => {
+      if (await minimizeHistoryReceipt(tx, job, encoded, registry, barrier)) throw new CopyPending();
+      await prove();
+    };
+    if (progress) {
+      if (
+        !(await receiveProgressRecord(
+          tx,
+          artifact,
+          barrier,
+          { epoch, roleDigest: scopeDigest(artifact), association: account },
+          dispose,
+        ))
+      )
+        throw new CopyPending();
+    } else await dispose();
   } else {
     const row = await event.run(tx, {
       ...source,
@@ -230,10 +284,10 @@ async function receiveResourceCopy(tx: CommandTransaction, work: Ticket, registr
     if (row.payload_state === 'minimized' && !(await owner.readiness(tx, artifact, barrier)).ready)
       throw new CopyPending();
     if (await minimizeHistoryOutbox(tx, job, encoded, registry, barrier)) throw new CopyPending();
+    await prove();
   }
 
-  // Insertion is idempotent. An old conflicting digest must still fail the native verifier.
-  if (await recordHistoryReceivingProof(tx, barrier, partition_no, locator)) throw new CopyPending();
+  // A reselected minimized progress copy must already have its exact native proof.
   if (!(await verifyCurrentHistoryReceiving(tx, barrier, artifact))) throw new CopyPending();
   if ((await tx.query(retire.sql, nativeQueryValues(retire, slot))).rowCount !== 1) throw new CopyPending();
   await wakeAfterLocalHistory(tx, job_id);

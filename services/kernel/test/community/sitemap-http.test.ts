@@ -66,9 +66,10 @@ beforeAll(async () => {
   });
   const inaccessible = await addRealm('hidden-realm-address', 'public');
   anonymouslyUnreadable.add(inaccessible.id);
+  await addRealm('unlisted-home', 'public', 'unlisted');
   realms = [
     await addRealm('public-home', 'public'),
-    await addRealm('protected-home', 'protected'),
+    await addRealm('protected-home', 'protected', 'listed'),
     await addRealm(null, 'public'),
   ];
 });
@@ -87,19 +88,23 @@ async function activateAddress(realmId: string, address: string): Promise<void> 
   );
 }
 
-async function addRealm(address: string | null, visibility: 'public' | 'protected'): Promise<RealmFixture> {
+async function addRealm(
+  address: string | null,
+  visibility: 'public' | 'protected',
+  discoverability: 'listed' | 'unlisted' | 'hidden' = visibility === 'public' ? 'listed' : 'hidden',
+): Promise<RealmFixture> {
   const id = newId(route);
   const revision = newId(route);
   await inTransaction(async (client) => {
     await client.query(
-      `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
-     VALUES ($1,$2,'active',$3,$4,$5,$6,$7)`,
-      [route, id, visibility, GLOBAL_CONTEXT, revision, initialAt, creator],
+      `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator,discoverability)
+     VALUES ($1,$2,'active',$3,$4,$5,$6,$7,$8)`,
+      [route, id, visibility, GLOBAL_CONTEXT, revision, initialAt, creator, discoverability],
     );
     await client.query(
-      `INSERT INTO community.realm_revision(route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author,address)
-     VALUES ($1,$2,$3,NULL,'Sitemap Realm','',$4,$5,$6,$7,$8)`,
-      [route, id, revision, visibility, GLOBAL_CONTEXT, initialAt, creator, address],
+      `INSERT INTO community.realm_revision(route,realm_id,revision_id,predecessor,title,summary,visibility,context_id,created_at,author,address,discoverability)
+     VALUES ($1,$2,$3,NULL,'Sitemap Realm','',$4,$5,$6,$7,$8,$9)`,
+      [route, id, revision, visibility, GLOBAL_CONTEXT, initialAt, creator, address, discoverability],
     );
   });
   if (address !== null) await activateAddress(id, address);

@@ -202,7 +202,7 @@ function QuestionsInRealm({
         <bdi className="min-w-0 wrap-anywhere">{realm.title}</bdi>
       )}
       <span className="text-muted-foreground">
-        {realm.visibility === 'protected' ? m.realm_setup_protected({}, options) : m.realm_setup_public({}, options)}
+        {realm.visibility === 'protected' ? m.realm_policy_private({}, options) : m.realm_setup_public({}, options)}
       </span>
     </div>
   );
@@ -252,12 +252,12 @@ function RelatedRealms({
               <span className="text-xs text-muted-foreground">{m.subject_discussion_realm_official({}, options)}</span>
             )}
             <span className="text-xs text-muted-foreground">
-              {realm.visibility === 'protected' ? m.realm_setup_protected({}, options) : m.realm_setup_public({}, options)}
+              {realm.visibility === 'protected'
+                ? m.realm_policy_private({}, options)
+                : m.realm_setup_public({}, options)}
             </span>
             {references.has(realm.id) && (
-              <bdi className="text-sm text-muted-foreground wrap-anywhere">
-                {references.get(realm.id)}
-              </bdi>
+              <bdi className="text-sm text-muted-foreground wrap-anywhere">{references.get(realm.id)}</bdi>
             )}
           </div>
           {comparison && (

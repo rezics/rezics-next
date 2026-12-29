@@ -1,21 +1,20 @@
 import type { PoolClient } from 'pg';
-import { deadlineClient, within, prepareReadDecisions } from './domain-ports.ts';
+import { deadlineClient, within } from './domain-ports.ts';
 import { CommandUnavailableError } from '../access/unavailable.ts';
-import { authoritativeTimeValue, mintReadTime } from '../command/command.ts';
+import { mintReadTime } from '../command/command.ts';
 import { beginTransaction, rollbackTransaction, withConnection } from '../database/pool.ts';
 import { readPartition, type Partition } from '../partition/partition.ts';
 import type { ReadDecisions } from '../request/access.ts';
-import { readRealmPresentationHeads } from './active-realm-head.ts';
-import { discoveryDescription } from './contract/index.ts';
+import { readRealmPreviews } from './realm-preview.ts';
 import { readRealmDiscoveryGate } from './discovery-source.ts';
-import { realmPresentation } from './presentation.ts';
-import { realmViewerActionResource } from './realm-read.ts';
-import { readActiveRealmAddressClaims } from './realm-address.ts';
+import type { RealmPolicy } from './realm-policy.ts';
 import type { IndexedRealm, RealmDiscoveryDependencies, RealmDiscoveryKey } from './realm-discovery.ts';
 
 type Client = Pick<PoolClient, 'query'>;
 type Card = {
   indexed: IndexedRealm;
+  visibility: RealmPolicy['visibility'];
+  joinPolicy: RealmPolicy['joinPolicy'];
   avatarMediaId: string | null;
   binding: string;
 };
@@ -47,15 +46,7 @@ export async function realmDiscoverySnapshot<T>(
   );
 }
 
-export function prepareRealmDiscovery(deps: RealmDiscoveryDependencies, deadline: number) {
-  return prepareReadDecisions(deps.access, {
-    actor: { kind: 'anonymous' },
-    actions: new Set(['realm:read']),
-    context: { pool: deps.pool, deadline },
-  });
-}
-
-/** Resolve bounded native Realm keys and their current anonymous read authority. */
+/** Resolve bounded native Realm keys against their current public listing policy. */
 export async function realmDiscoveryRound(
   deps: RealmDiscoveryDependencies,
   decisions: ReadDecisions,
@@ -87,58 +78,26 @@ export async function realmDiscoveryRound(
     const cards = new Map<string, Card>();
     if (!requested.length) return { position: anchor.position, cards, next };
     const time = await mintReadTime(client, deps.clock);
-    const at = authoritativeTimeValue(time);
-    const realms = await readRealmPresentationHeads(client, requested);
-    const allowed = await decisions.decide(
-      client,
-      {
-        action: 'realm:read',
-        resourceType: 'community.realm',
-        ids: requested.map((key) => key.id),
-        eligibility: async (connection, ids, instant) => ({
-          ...Object.fromEntries(ids.map((id) => [id, false])),
-          ...(await realmViewerActionResource.read(connection, ids, instant)),
-        }),
-      },
-      time,
-    );
-    const byId = new Map(realms.map((realm) => [realm.realm_id, realm]));
-    const addressed = realms.flatMap((realm) =>
-      realm.address && allowed[realm.realm_id]?.allowed ? [{ realmId: realm.realm_id, address: realm.address }] : [],
-    );
-    const claims = await readActiveRealmAddressClaims(client, addressed);
+    const introductions = await readRealmPreviews(client, decisions, requested, time, 'directory');
     for (const key of requested) {
-      const realm = byId.get(key.id);
-      if (
-        !realm ||
-        realm.visibility !== 'public' ||
-        !allowed[key.id]?.allowed ||
-        Date.parse(realm.created_at) > Date.parse(at) ||
-        Date.parse(realm.revision_created_at) > Date.parse(at)
-      )
-        continue;
+      const realm = introductions.get(key.id);
+      if (!realm) continue;
       const gate = await readRealmDiscoveryGate(client, key.id);
       if (!gate?.settled) continue;
-      const presentation = realmPresentation(realm.presentation);
-      const address = realm.address && claims.has(JSON.stringify([key.id, realm.address])) ? realm.address : null;
+      const { address, title, visibility, joinPolicy } = realm.preview;
       cards.set(key.id, {
         indexed: {
           id: key.id,
           address,
-          title: realm.title,
-          name: realm.title,
-          description: discoveryDescription(realm.summary),
-          revision: realm.head_revision_id,
+          title,
+          name: title,
+          description: realm.description,
+          revision: realm.revision,
         },
-        avatarMediaId: presentation?.avatarMediaId ?? null,
-        binding: JSON.stringify([
-          anchor.epoch,
-          realm.head_revision_id,
-          realm.lifecycle_version,
-          realm.context_id,
-          address,
-          gate,
-        ]),
+        visibility,
+        joinPolicy,
+        avatarMediaId: realm.avatarMediaId,
+        binding: JSON.stringify([anchor.epoch, realm.revision, realm.lifecycleVersion, realm.contextId, address, gate]),
       });
     }
     return { position: anchor.position, cards, next };

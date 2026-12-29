@@ -1,5 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import { REACTION_KINDS } from '../content/events.ts';
+import { RealmPolicyFields, RealmVisibilitySchema } from './realm-policy.ts';
 import { RealmPresentationSchema } from './presentation.ts';
 import { RealmAppIdsSchema } from './realm-apps.ts';
 import { t } from 'elysia';
@@ -86,6 +87,8 @@ export function discoveryResponseSchema() {
               address: t.Union([t.String({ minLength: 1, maxLength: 64 }), t.Null()]),
               name: t.String({ minLength: 1, maxLength: 1024 }),
               description: t.String({ maxLength: 160 }),
+              visibility: RealmVisibilitySchema,
+              joinPolicy: RealmPolicyFields.joinPolicy,
               avatar: t.Union([RealmPresentationImageSchema(), t.Null()]),
             },
             closed,
@@ -242,7 +245,8 @@ export function RealmSchema() {
         realmId: id,
         address: t.Union([t.String(), t.Null()]),
         state: t.Literal('active'),
-        visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
+        visibility: RealmVisibilitySchema,
+        ...RealmPolicyFields,
         contextId: t.Union([id, t.Null()]),
         ownershipState: t.Union([t.Literal('owned'), t.Literal('orphaned')]),
         orphanedAt: t.Union([instant, t.Null()]),

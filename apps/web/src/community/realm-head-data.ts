@@ -5,7 +5,8 @@ import type { RealmPageData } from './realm-page-model';
 
 export function communityPageHead(page: RealmPageData | undefined, origin: string, locale: string, path: string) {
   const context = { origin, locale: locale as Locale, path };
-  if (page?.realm.visibility !== 'public') return pageHead({ robots: 'noindex, follow' }, context);
+  if (page?.realm.visibility !== 'public' || page.realm.nativeSource?.realm.discoverability === 'unlisted')
+    return pageHead({ robots: 'noindex, follow' }, context);
   const realm = page.realm;
   const canonical = `${origin}/${locale}${path}`;
   const description = realm.summary ?? '';

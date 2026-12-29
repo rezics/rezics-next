@@ -10,7 +10,8 @@ import {
   type DiscoveryDependencies,
   type DiscoveryPage,
 } from './discovery.ts';
-import { prepareDiscoveryAccess, readDiscoveryAvatars, readPublicRealmCards } from './discovery-projection-read.ts';
+import { readDiscoveryAvatars, readPublicRealmCards } from './discovery-projection-read.ts';
+import { prepareRealmPreviews } from './realm-preview.ts';
 import { discoverySnapshot } from './discovery-projection-store.ts';
 import seekPublicRealms from './realm-directory-public-page.sql';
 
@@ -23,7 +24,7 @@ async function activeEpoch(client: Parameters<typeof readPartition>[0], partitio
   return anchor.epoch;
 }
 
-/** Seek active public Realm keys, then apply current anonymous admission before disclosure. */
+/** Seek active listed Realm keys, then apply current card admission before disclosure. */
 export async function listRealmDirectory(
   deps: DiscoveryDependencies,
   deadline: number,
@@ -73,7 +74,7 @@ export async function listRealmDirectory(
   );
   if (!rows.length) return { realms: [], next: null };
 
-  const decisions = await prepareDiscoveryAccess(deps.pool, deps.access, deadline);
+  const decisions = await prepareRealmPreviews(deps, deadline);
   const first = await readPublicRealmCards(
     deps.pool,
     decisions,

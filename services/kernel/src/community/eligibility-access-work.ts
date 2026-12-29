@@ -35,6 +35,9 @@ const realmProjection = {
   predecessor: uuid,
   title: text(1024),
   summary: text(4096),
+  public_description: text(1024),
+  discoverability: 'unlisted',
+  join_policy: 'approval_required',
   votes: { upvote: -1, downvote: -1, like: -1, love: -1, laugh: -1, insightful: -1, sad: -1 },
   presentation: { avatarMediaId: uuid, bannerMediaId: uuid, rules: { postId: uuid, revisionId: uuid } },
   app_ids: [uuid, uuid, uuid, uuid],
@@ -233,6 +236,6 @@ export function viewerActionEligibilityWork(
     bytes:
       bytes([ids.map((id) => routeOf(id)!), ids, at, accounts]) +
       2 +
-      ids.length * (bytes({ id: uuid, public: false, configured: false, writable: false }) + 1),
+      ids.length * (bytes({ id: uuid, public: false, configured: false, writable: false, joinable: false }) + 1),
   });
 }

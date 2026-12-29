@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { observeSearchRealmEntries, realmEntryFollowing } from '../../src/search/realm-entry.ts';
 import type { RealmEntryCard } from '../../src/community/realm-discovery-entry-contract.ts';
+import { readOwnerCandidates, projectOwnerHits } from '../../src/search/disclosure/owner-current.ts';
+import type { Access } from '../../src/request/access.ts';
 import type { DiscoveryPage } from '../../src/search/discovery.ts';
 
 const id = '00000000-0000-4000-8000-000000000811';
@@ -13,6 +15,8 @@ function fixture(address: string | null = 'reading') {
     description: 'Current purpose',
     binding: 'source-1',
     presentation: {
+      visibility: 'public',
+      joinPolicy: 'open',
       identity: { kind: 'realm', id, name: 'Current identity' },
       avatar: { state: 'none' },
     },
@@ -100,6 +104,24 @@ test('one aggregate observes exact Realm following separately from current Realm
   expect(edges).toBe(1);
   expect(seeks).toBe(3);
 });
+test('mixed Search admits a current listing by ID only and withholds its stale indexed revision', async () => {
+  const id = '018f0000-0000-7000-8000-000000000811';
+  const key = { owner: 'content' as const, kind: 'realm' as const, route: 0, id };
+  const revision = '018f0000-0000-7000-8000-000000000814';
+  const listing = { id, address: null, title: 'Reading Realm', summary: null, revision, sourcePosition: '6' };
+  const candidates = await readOwnerCandidates(
+    { ownerKey: (key) => key, readCurrent: async () => new Map([[id, listing]]) },
+    [
+      { key, revision: '5', sourceVersion: revision, sourcePosition: '5' },
+      { key, revision: '3', sourceVersion: '018f0000-0000-7000-8000-000000000812', sourcePosition: '3' },
+    ],
+    { actor: { kind: 'anonymous' }, deadline: Date.now() + 10000, access: {} as Access },
+  );
+  const hits = projectOwnerHits(candidates, new Map(), new Map());
+  expect(hits[0]?.summary).toEqual({ kind: 'realm', value: { id, address: null, title: listing.title } });
+  expect(hits[1]).toBeUndefined();
+});
+
 test('an address is optional and signed-out admission and follow prompt sign-in', async () => {
   const f = fixture(null);
   for (const who of [actor, { kind: 'anonymous' as const }]) {
@@ -116,6 +138,46 @@ test('an address is optional and signed-out admission and follow prompt sign-in'
     });
   }
 });
+test('private listings never request a Library edge or offer public membership advice', async () => {
+  const f = fixture();
+  for (const who of [actor, { kind: 'anonymous' as const }]) {
+    let edges = 0;
+    const observe = () =>
+      observeSearchRealmEntries({
+        page: f.page,
+        actor: who,
+        deadline: Date.now() + 10000,
+        read: async () => f.cards,
+        follow: async () => {
+          edges++;
+          return { rows: new Map(), current: async () => true };
+        },
+      });
+    f.cards.set(id, {
+      ...f.card,
+      presentation: { ...f.card.presentation, visibility: 'protected', joinPolicy: 'approval_required' },
+      actions: { status: 'unavailable' },
+    });
+    const preview = await observe();
+    expect(preview.page.realmEntries?.rows).toEqual([
+      {
+        id,
+        destination: f.card.destination,
+        entry: 'preview',
+        admission: 'unavailable',
+        follow: { state: 'unavailable' },
+      },
+    ]);
+    expect(edges).toBe(0);
+    expect(preview.page.hits[0]?.summary).toMatchObject({
+      value: { presentation: { visibility: 'protected', joinPolicy: 'approval_required' } },
+    });
+    f.cards.set(id, { ...f.card, presentation: { ...f.card.presentation, joinPolicy: 'approval_required' } });
+    expect(await preview.finish()).toBe(false);
+    expect((await observe()).page.realmEntries?.rows[0]?.admission).toBe('disabled');
+  }
+});
+
 test('final owner disclosure retires changed address, title, media, entry and concealed Realms', async () => {
   for (const change of [
     (c: RealmEntryCard) => ({ ...c, address: 'replaced' }),

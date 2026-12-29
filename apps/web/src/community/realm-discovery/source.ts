@@ -1,8 +1,14 @@
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
+import { realmPolicyFields, validRealmPolicy } from '../realm-policy';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import type { RealmPresentationImage } from '../../threads/board-community-source';
-import type { RealmDiscoverySort, RealmDiscoveryState } from './index';
+import type { RealmDiscoveryEntry, RealmDiscoverySort, RealmDiscoveryState } from './index';
+
+/** Choosing where to publish requires a readable Realm. Keep the original page cursor even if this yields no choices. */
+export function publicRealmDestinations(realms: readonly RealmDiscoveryEntry[]) {
+  return realms.filter((realm) => realm.visibility === 'public');
+}
 
 const id = v.pipe(v.string(), v.uuid());
 const dimension = v.pipe(v.number(), v.safeInteger(), v.minValue(1));
@@ -35,6 +41,12 @@ const image = v.strictObject({
   ),
 }) satisfies v.GenericSchema<RealmPresentationImage>;
 
+/** Search and the directory receive the same fields about a listed Realm. */
+export const realmListingFields = {
+  visibility: realmPolicyFields.visibility,
+  joinPolicy: realmPolicyFields.joinPolicy,
+};
+
 const page = v.strictObject({
   realms: v.pipe(
     v.array(
@@ -50,9 +62,14 @@ const page = v.strictObject({
             v.string(),
             v.check((value) => Array.from(value).length <= 160),
           ),
+          ...realmListingFields,
           avatar: v.nullable(image),
         }),
-        v.check((realm) => realm.avatar === null || realm.avatar.containerId === realm.realmId),
+        v.check(
+          (realm) =>
+            validRealmPolicy({ ...realm, discoverability: 'listed' }) &&
+            (realm.avatar === null || (realm.visibility === 'public' && realm.avatar.containerId === realm.realmId)),
+        ),
       ),
     ),
     v.maxLength(20),
@@ -96,7 +113,11 @@ export async function loadRealmDiscovery(
       return { kind: 'unavailable' };
     }
     const parsed = v.safeParse(page, result.data);
-    if (!parsed.success || parsed.output.realms.length > Math.min(request.output.limit ?? 20, 20))
+    if (
+      !parsed.success ||
+      parsed.output.realms.length > Math.min(request.output.limit ?? 20, 20) ||
+      (sort !== 'all' && parsed.output.realms.some((realm) => realm.visibility !== 'public'))
+    )
       return { kind: 'unavailable' };
     return { kind: 'ready', realms: parsed.output.realms, next: parsed.output.next };
   } catch (error) {

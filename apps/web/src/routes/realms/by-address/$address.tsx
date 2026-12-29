@@ -1,4 +1,6 @@
-import { readCommunityRoute } from '../../../community/protected-route';
+import { readRealmLink } from '../../../community/admissions/route-read';
+import { RealmEntry } from '../../../community/admissions/entry';
+import type { CommunityRoutePage } from '../../../community/current-route-page';
 import { RealmLinkNotFound } from '../../../community/realm-link-recovery';
 import { realmReadingSearch } from '../../../community/realm-reading-return';
 import { realmCataloguePageSearch } from '../../../community/realm-catalogue-entry';
@@ -20,14 +22,21 @@ export const Route = createFileRoute('/realms/by-address/$address')({
   validateSearch: realmCataloguePageSearch,
   loaderDeps: ({ search }) => realmReadingSearch(search),
   loader: ({ params, context, abortController }) =>
-    readCommunityRoute(context.queryClient, context.credentialMode, (credentialMode) =>
-      readNamedRealm({ client: context.queryClient, credentialMode, signal: abortController.signal }, params.address),
+    readRealmLink(
+      context.queryClient,
+      context.credentialMode,
+      { kind: 'address', address: params.address },
+      abortController.signal,
+      (credentialMode) =>
+        readNamedRealm({ client: context.queryClient, credentialMode, signal: abortController.signal }, params.address),
     ),
   head: ({ loaderData, params }) =>
     realmPageHead(
-      loaderData?.admission.credentialMode === 'anonymous' ? loaderData.page : undefined,
+      loaderData && 'page' in loaderData && loaderData.admission.credentialMode === 'anonymous'
+        ? loaderData.page
+        : undefined,
       getLocale(),
-      `/realms/by-address/${encodeURIComponent(loaderData?.page.realm.address ?? params.address.toLowerCase())}`,
+      `/realms/by-address/${encodeURIComponent((loaderData && 'page' in loaderData ? loaderData.page.realm.address : undefined) ?? params.address.toLowerCase())}`,
     ),
   errorComponent: ClosedErrorPage,
   notFoundComponent: RealmLinkNotFound,
@@ -35,11 +44,15 @@ export const Route = createFileRoute('/realms/by-address/$address')({
 });
 
 function AddressedRealmRoute() {
+  const initial = Route.useLoaderData();
+  return 'page' in initial ? <Home initial={initial} /> : <RealmEntry initial={initial} />;
+}
+
+function Home({ initial }: { initial: CommunityRoutePage }) {
   const { address } = Route.useParams();
   const router = useRouter();
   const locale = getLocale();
   const { state } = useSession();
-  const initial = Route.useLoaderData();
   const { credentialMode } = initial.admission;
   const request = useMemo(
     () => ({ target: { kind: 'address' as const, address }, locale, credentialMode }),

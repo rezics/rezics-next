@@ -31,6 +31,10 @@ SELECT q.account_id::text, 'claim_request', q.requested_at::text, q.route, q.rea
 FROM community.realm_claim_request q CROSS JOIN input i
 WHERE i.kind = 'claim_request' AND q.route = i.route AND q.realm_id = i.realm AND q.request_id = i.id
 UNION ALL
+SELECT q.account_id::text, 'admission', q.created_at::text, q.route, q.realm_id::text, q.admission_id::text
+FROM community.realm_admission q CROSS JOIN input i
+WHERE i.kind = 'admission' AND q.route = i.route AND q.realm_id = i.realm AND q.admission_id = i.id
+UNION ALL
 SELECT h.removed_by::text, 'realm_remover', h.removed_at::text, h.route, h.realm_id::text, h.realm_id::text
 FROM community.realm h CROSS JOIN input i
 WHERE i.kind = 'realm_remover' AND h.route = i.route AND h.realm_id = i.id AND h.removed_by IS NOT NULL;

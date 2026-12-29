@@ -17,6 +17,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import type { PublicDiscoveryHit } from '../../../search/discovery';
 import { AccountResultRow } from '../../../search/discovery-account-row';
 import { DiscoveryPublicRow } from '../../../search/discovery-public-rows';
+import { RealmEntryControls } from '../../../search/realm-entry/controls';
 import { RealmAuthorResults } from '../../../search/realm-author-results';
 import { ReleaseResultRow } from '../../../search/release-child-row';
 import type { ReleaseSearchCard } from '../../../search/release-search-query';
@@ -30,6 +31,7 @@ const authorId = reviewCreators[0].id;
 const collectionId = '00000000-0000-4000-8000-000000000983';
 const reviewId = '00000000-0000-4000-8000-000000000984';
 const realmExampleId = '00000000-0000-4000-8000-000000000985';
+const privateRealmId = '00000000-0000-4000-8000-000000000987';
 const releaseId = '00000000-0000-7000-8000-000000000986';
 const bookTitle = book.labels.en!;
 const bookCover = reviewCover(book);
@@ -148,6 +150,8 @@ const realmHit = {
       summary: 'A reading group for stories set by the sea.',
       presentation: {
         identity: { kind: 'realm', id: realmExampleId, name: 'Harbour Readers' },
+        visibility: 'public',
+        joinPolicy: 'open',
         avatar: {
           state: 'available',
           mediaId: '0192f3a0-6c1e-7b2a-9d4e-9a2b3c4d0003',
@@ -155,6 +159,24 @@ const realmHit = {
           format: 'webp',
           width: 320,
         },
+      },
+    },
+  },
+} satisfies PublicDiscoveryHit;
+
+const privateRealmHit = {
+  key: { owner: 'community', kind: 'realm', route: 0, id: privateRealmId },
+  summary: {
+    kind: 'realm',
+    value: {
+      id: privateRealmId,
+      address: 'harbour-translations',
+      title: 'Harbour Translators',
+      presentation: {
+        identity: { kind: 'realm', id: privateRealmId, name: 'Harbour Translators' },
+        visibility: 'protected',
+        joinPolicy: 'approval_required',
+        avatar: { state: 'none' },
       },
     },
   },
@@ -308,7 +330,37 @@ export const Review: Story = {
   render: () => <DiscoveryPublicRow hit={reviewHit} kind="Review" locale={getLocale()} />,
 };
 export const Space: Story = {
-  render: () => <DiscoveryPublicRow hit={realmHit} kind="Realm" locale={getLocale()} />,
+  name: 'Public Realm and private introduction',
+  render: () => (
+    <>
+      {[realmHit, privateRealmHit].map((hit) => {
+        const { id, address } = hit.summary.value;
+        return (
+          <DiscoveryPublicRow
+            key={id}
+            hit={hit}
+            kind="Realm"
+            locale={getLocale()}
+            actions={
+              <RealmEntryControls
+                id={id}
+                locale={getLocale()}
+                returnTo={`/${getLocale()}/search?q=harbour`}
+                signedOut
+                row={{
+                  id,
+                  destination: { kind: 'realm', realmId: id, address },
+                  ...(id === privateRealmId
+                    ? ({ entry: 'preview', admission: 'unavailable', follow: { state: 'unavailable' } } as const)
+                    : ({ entry: 'allowed', admission: 'sign-in', follow: { state: 'sign-in' } } as const)),
+                }}
+              />
+            }
+          />
+        );
+      })}
+    </>
+  ),
 };
 
 const release: ReleaseSearchCard = {
