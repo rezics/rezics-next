@@ -42,7 +42,7 @@ import { AuthoredFieldEntry } from '../catalogue/authored-field-entry';
 import { RecipeEditorEntry } from '../catalogue/recipe-editor-entry';
 import { CharacterProfileEntry } from '../catalogue/character-profile-entry';
 import { CharacterRelationshipsEntry } from '../catalogue/character-relationships/entry';
-import { ScreenPartEntry } from '../catalogue/screen-part-actions';
+import { ScreenPartEntry } from '../catalogue/work-parts-entry';
 import { ScreenProfileEntry } from '../catalogue/screen-profile-entry';
 import { screenEpisodeReturnTarget } from '../catalogue/screen-episode-reader/navigation';
 import { ScreenProfileOverview } from '../catalogue/screen-profile-reader';

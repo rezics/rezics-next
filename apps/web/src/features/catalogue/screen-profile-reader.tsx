@@ -44,7 +44,7 @@ import {
   type ScreenEpisodeOrigin,
 } from './screen-episode-reader/navigation';
 import { CataloguePartEditor } from './catalogue-part-editor';
-import { ScreenPartEntry } from './screen-part-actions';
+import { ScreenPartEntry } from './work-parts-entry';
 import { ScreenEpisodeList } from './screen-episode-reader/view';
 import type { ScreenEpisodeRead, ScreenProfileReaderLoad } from './screen-episode-reader/read';
 import { useScreenEpisodeVisit, type ScreenEpisodeVisit } from './screen-episode-reader/visit/owner';
