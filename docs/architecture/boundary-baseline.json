@@ -1312,17 +1312,7 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
-          "edge": "value import \"../accounts/public-profile/page\" #1 => apps/web/src/accounts/public-profile/page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
           "edge": "value import \"../accounts/public-profile/reader-presentation/adapter\" #1 => apps/web/src/accounts/public-profile/reader-presentation/adapter.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
-          "edge": "value import \"../accounts/public-profile/view\" #1 => apps/web/src/accounts/public-profile/view.tsx"
         },
         {
           "rule": "rule 2",
@@ -1347,17 +1337,7 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/@{$handle}.tsx",
-          "edge": "value import \"../accounts/public-profile/page\" #1 => apps/web/src/accounts/public-profile/page.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}.tsx",
           "edge": "value import \"../accounts/public-profile/reader-presentation/adapter\" #1 => apps/web/src/accounts/public-profile/reader-presentation/adapter.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}.tsx",
-          "edge": "value import \"../accounts/public-profile/view\" #1 => apps/web/src/accounts/public-profile/view.tsx"
         },
         {
           "rule": "rule 2",
@@ -2083,11 +2063,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/account.tsx",
           "edge": "value import \"../../accounts/public-profile/follow\" #1 => apps/web/src/accounts/public-profile/follow.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/account.tsx",
-          "edge": "value import \"../../accounts/public-profile/view\" #1 => apps/web/src/accounts/public-profile/view.tsx"
         },
         {
           "rule": "rule 2",
