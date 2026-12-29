@@ -85,7 +85,13 @@ const native = (viewer: Viewer, subjectId = id(1), revision = 7, sessionId = 20)
   versionSubjectId: null,
   mode: 'scalar_amount',
   unit: 'page',
-  unitLabel: 'pages',
+  presentation: {
+    meaning: 'known',
+    structure: 'unverified',
+    unitLabel: 'folios',
+    unitLabelLanguage: 'en',
+    recording: { state: 'unavailable' },
+  },
   total: '100',
   amount: viewer === 'A' ? '11' : '22',
   locator: null,
@@ -603,7 +609,15 @@ test('actual preparation provenance is one reader, and refusal/absent identity c
   expect(page.page.selectedSubject?.typeLabel).toBe('Named Book');
   expect(page.page.progressChoices?.[0]?.units[0]?.id).toBe('page');
   expect([credentials, naming, releases, calls.length]).toEqual([1, 1, 1, 1]);
-  expect(new URL(calls[0]!.request.url).searchParams.get('cursor')).toBe('opaque/==');
+  const url = new URL(calls[0]!.request.url);
+  expect(url.pathname).toBe('/v1/progressSessions');
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({
+    subjectId: id(1),
+    cursor: 'opaque/==',
+    view: 'FULL',
+    presentation: 'FULL',
+  });
+  expect(page.page.sessions[0]).toMatchObject({ unit: 'page', unitLabel: 'folios', recordingState: 'unavailable' });
   retainedRequest = actualRequest;
   // A prior successful preparation must not become a fallback after this reader refuses it.
   refusal = true;
