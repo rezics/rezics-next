@@ -35,11 +35,14 @@ function published(overrides: Partial<KnowledgeDiscoveryDocument> = {}): Knowled
   };
 }
 
-const illustrative =
-  'Constructed illustrative Knowledge discovery states for phone and desktop; not native Search evidence.';
+const illustrative = 'Illustrative Knowledge discovery states for phone and desktop using constructed data.';
 
 function DiscoveryExample(props: Omit<KnowledgeDiscoveryPanelProps, 'locale' | 'returnTo'>) {
-  return <KnowledgeDiscoveryPanel {...props} locale={getLocale()} returnTo={visitHref()} />;
+  return (
+    <main className="mx-auto min-w-0 max-w-3xl p-4">
+      <KnowledgeDiscoveryPanel {...props} locale={getLocale()} returnTo={visitHref()} />
+    </main>
+  );
 }
 
 const meta = {

@@ -143,11 +143,6 @@
           "edge": "value import \"../access/lifecycle-20261025094010-command.ts\" #1 => services/kernel/src/access/lifecycle-20261025094010-command.ts"
         },
         {
-          "rule": "rule 2",
-          "file": "services/kernel/src/commerce/routes.ts",
-          "edge": "value import \"../semantic/http/summaries.ts\" #1 => services/kernel/src/semantic/http/summaries.ts"
-        },
-        {
           "rule": "rule 3",
           "file": "<module:kernel-commerce>",
           "edge": "kernel-commerce => kernel-access (module dependency cycle)"
@@ -207,11 +202,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/community/realm-home-presentation.ts",
           "edge": "type import \"../content/community-presentation-model.ts\" #1 => services/kernel/src/content/community-presentation-model.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/community/realm-home-publications.ts",
-          "edge": "value import \"../semantic/http/summaries.ts\" #1 => services/kernel/src/semantic/http/summaries.ts"
         },
         {
           "rule": "rule 2",
@@ -626,11 +616,6 @@
           "rule": "rule 2",
           "file": "services/kernel/src/rating/own-votes-page.ts",
           "edge": "value import \"../library/shelf-maintenance-gate-read.sql\" #1 => services/kernel/src/library/shelf-maintenance-gate-read.sql"
-        },
-        {
-          "rule": "rule 2",
-          "file": "services/kernel/src/rating/own-votes-schemas.ts",
-          "edge": "value import \"../semantic/http/summaries.ts\" #1 => services/kernel/src/semantic/http/summaries.ts"
         },
         {
           "rule": "rule 2",

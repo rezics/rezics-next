@@ -36,13 +36,13 @@ import { Compile } from 'typebox/compile';
 import type { Pool } from 'pg';
 import { withBoundedReadConnection } from '../../database/pool.ts';
 import { requireLiveJob } from '../../http/job.ts';
-import { BOOK_DETAIL_ADMISSION_HEADER, issueBookDetailAdmission } from '../../http/book-detail-admission.ts';
 import { customMethod, type createApp } from '../../http/route-metadata.ts';
 import { noteKernelSearchMode } from '../../telemetry.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { problemSchema } from '../../http/problem.ts';
 import {
   actionCatalogue,
+  BOOK_DETAIL_ADMISSION_HEADER,
   requiresNativeAdmission,
   type Admission,
   type AdmissionYield,
@@ -146,6 +146,7 @@ export function searchRoutes<App>(
   {
     pool,
     routeKey,
+    issueBookDetailAdmission,
     search,
     discovery,
     discoveryKinds,
@@ -158,6 +159,7 @@ export function searchRoutes<App>(
   }: {
     pool: Pool;
     routeKey: Uint8Array;
+    issueBookDetailAdmission: (admission: Admission, cursor: string, originals: readonly string[]) => string | undefined;
     search?: SearchService;
     discovery?: DiscoverySearch;
     discoveryKinds?: DiscoveryKindDirectoryRead;

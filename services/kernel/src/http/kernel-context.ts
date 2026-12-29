@@ -54,6 +54,7 @@ import { createNativeHostedReadingPort } from '../content/adapters/hosted-readin
 import { createNativePagePorts } from '../presentation/adapters/semantic-page.ts';
 import { bindPageApplication, createPageApplication } from '../presentation/page-application.ts';
 import type { Access, AccessConfig, Actor } from '../request/access.ts';
+import { claimBookDetailAdmission, issueBookDetailAdmission } from './book-detail-admission.ts';
 import { searchRoutes } from '../search/http/routes.ts';
 import { configureDefinitionCatalogue } from '../semantic/definition-catalogue.ts';
 import { subjectRoutes } from '../semantic/http/subjects.ts';
@@ -163,6 +164,7 @@ export function prepareKernel(dependencies: KernelDependencies) {
     const app = application(prepareJsonBodies);
     subjectRoutes(app, {
       ...dependencies,
+      claimBookDetailAdmission,
       collectionSubjects: () => collectionSubjects?.(),
       clock,
       tokens,
@@ -191,6 +193,7 @@ export function prepareKernel(dependencies: KernelDependencies) {
   function search(app: unknown = application()): ReturnType<typeof searchRoutes> {
     const searched: ReturnType<typeof searchRoutes> = searchRoutes(app, {
       ...dependencies,
+      issueBookDetailAdmission,
       collectionWorkClient: workClient,
       tokens,
       clock,

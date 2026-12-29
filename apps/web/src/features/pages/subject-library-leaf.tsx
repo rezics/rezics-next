@@ -120,6 +120,13 @@ export function SubjectLibraryLeaf({
     observation.owner,
     observation.value.scope,
   ]);
+  // A correction carries a bounded visit ID. Keep the full address local and preserve the ID
+  // through ordinary slot refreshes so an uncertain command can retry with its original operands.
+  const review = useRef<{ address: string; entrySeed: number; id: string } | null>(null);
+  const { entrySeed } = observation.value;
+  if (saveOnly || session.state !== 'signed-in') review.current = null;
+  else if (!review.current || review.current.address !== addressScope || review.current.entrySeed !== entrySeed)
+    review.current = { address: addressScope, entrySeed, id: crypto.randomUUID() };
   const signature = JSON.stringify([
     addressScope,
     admitted,
@@ -252,37 +259,39 @@ export function SubjectLibraryLeaf({
         locale={locale}
         data={current}
       />
-      <RichPrivateEntry
-        subject={{ id: frame.id, label: privateLabel }}
-        targetShown={!!current.entry && frame.type === 'schema:Book'}
-        session={session}
-        admitted={entryReady && query.enabled === true}
-        returnTo={returnTo}
-        entryGuard={
-          current.entry?.incarnationId && current.entry.subjectId === frame.id
-            ? { incarnationId: current.entry.incarnationId, currentRevision: current.entry.revision }
-            : null
-        }
-        origin={{
-          lifetime: JSON.stringify([observation.owner, addressScope, observation.value.entrySeed]),
-          isCurrent: () => {
-            const latest = observation.read();
-            return (
-              observation.isMounted() &&
-              latest.scope === observation.value.scope &&
-              latest.entrySeed === observation.value.entrySeed &&
-              latest.viewer === session.subject &&
-              latest.sessionReady &&
-              latest.entryAdmitted
-            );
-          },
-          refreshEntry: async () => {
-            if (!isCurrent()) return false;
-            const fresh = await refetch();
-            return isCurrent() && !fresh.isError && fresh.data?.entryAvailable === true;
-          },
-        }}
-      />
+      {review.current && (
+        <RichPrivateEntry
+          subject={{ id: frame.id, label: privateLabel }}
+          targetShown={!!current.entry && frame.type === 'schema:Book'}
+          session={session}
+          admitted={entryReady && query.enabled === true}
+          returnTo={returnTo}
+          entryGuard={
+            current.entry?.incarnationId && current.entry.subjectId === frame.id
+              ? { incarnationId: current.entry.incarnationId, currentRevision: current.entry.revision }
+              : null
+          }
+          origin={{
+            lifetime: review.current.id,
+            isCurrent: () => {
+              const latest = observation.read();
+              return (
+                observation.isMounted() &&
+                latest.scope === observation.value.scope &&
+                latest.entrySeed === entrySeed &&
+                latest.viewer === session.subject &&
+                latest.sessionReady &&
+                latest.entryAdmitted
+              );
+            },
+            refreshEntry: async () => {
+              if (!isCurrent()) return false;
+              const fresh = await refetch();
+              return isCurrent() && !fresh.isError && fresh.data?.entryAvailable === true;
+            },
+          }}
+        />
+      )}
       <ConfiguredProfileControls
         key={addressScope}
         subject={{ id: frame.id, type: frame.type, label: frame.title.text }}

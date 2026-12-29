@@ -8,9 +8,13 @@ import { readSubjectSlotSession } from '../library/subject-slot';
 import type { SessionEnv } from '../session/client';
 import { footprintAddress, footprintScope, type FootprintAddress } from './model';
 
-async function currentIdentity() {
+function currentSession() {
   setResponseHeader('cache-control', 'private, no-store');
-  const identity = await readSubjectSlotSession(getRequest(), env as Partial<SessionEnv>);
+  return readSubjectSlotSession(getRequest(), env as Partial<SessionEnv>);
+}
+
+async function currentIdentity() {
+  const identity = await currentSession();
   return identity.state === 'signed-in' ? identity : undefined;
 }
 
@@ -31,8 +35,8 @@ function footprintRead(value: Record<string, unknown>): FootprintAddress & { run
 export const readFootprints = createServerFn({ method: 'GET' })
   .validator(footprintRead)
   .handler(async ({ data }) => {
-    const identity = await currentIdentity();
-    if (!identity) return { kind: 'signed-out' as const };
+    const identity = await currentSession();
+    if (identity.state !== 'signed-in') return { kind: identity.state };
     const client = kernelClient(undefined, identity.authorization);
     try {
       const scope = {
@@ -245,8 +249,15 @@ export const importLauncherRun = createServerFn({ method: 'POST' })
     return { ...data, run };
   })
   .handler(async ({ data }): Promise<ImportResult> => {
-    const identity = await currentIdentity();
-    if (!identity?.csrfToken || identity.subject !== data.viewer || identity.csrfToken !== data.csrfToken)
+    const identity = await currentSession();
+    // A failed credential read cannot settle an earlier attempt or invalidate its acknowledgement.
+    if (identity.state === 'unavailable' && identity.sessionUnavailable) return { state: 'retry' };
+    if (
+      identity.state !== 'signed-in' ||
+      !identity.csrfToken ||
+      identity.subject !== data.viewer ||
+      identity.csrfToken !== data.csrfToken
+    )
       return { state: 'refused' };
     const client = kernelClient(undefined, identity.authorization);
     const { run, deviceId, softwareId } = data;

@@ -1,6 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
-import { SubjectSummarySchema } from '../semantic/http/summaries.ts';
+import { SubjectSummarySchema } from '../semantic/adapters/public-summary-schema.ts';
 import { RatingQuestionLifecycleSchema } from './vote-response-schemas.ts';
 
 const closed = { additionalProperties: false } as const;

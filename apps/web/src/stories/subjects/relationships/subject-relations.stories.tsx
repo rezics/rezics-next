@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
+import { prepareGuestRelationsDiscovery } from '../../../kernel/fake/knowledge-subject-relations';
 import { RelationEvidenceWindow } from '../../../features/pages/relation-evidence-pane';
 import { readRelationEvidence, relationEvidenceHref } from '../../../features/pages/relation-evidence';
 import {
@@ -40,8 +42,26 @@ export const SignedIn: Story = {
 };
 export const SignedOut: Story = {
   name: 'Signed Out',
-  play: pageReady,
-  render: () => <PageStory visitor="Signed Out" path={path} />,
+  parameters: { admitted: [...defaultStoryAdmissions, 'search'] },
+  play: async (context) => {
+    await pageReady(context);
+    const published = await within(context.canvasElement).findByText(m.knowledge_discovery_empty(), {
+      selector: '[data-slot="subject-knowledge"][data-discovery-state="empty-terminal"] [role="status"]',
+    });
+    const menu = published.closest<HTMLElement>('[data-slot="subject-tools"]')!;
+    await userEvent.click(menu.querySelector('summary')!);
+    await expect(published).toBeVisible();
+    await expect(menu).not.toHaveTextContent(m.library_rich_entry_source_retired());
+    await expect(menu).not.toHaveTextContent(m.library_rich_entry_signed_out());
+    const quotations = within(menu).getByRole('link', { name: m.quotation_title() });
+    const url = new URL(quotations.getAttribute('href')!, window.location.origin);
+    const { id, labels } = subjectRecording.subject;
+    const locale = getLocale();
+    await expect(url.searchParams.get('returnTo')).toBe(
+      subjectViewHref({ id, label: labels[locale] }, locale, 'relations'),
+    );
+  },
+  render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareGuestRelationsDiscovery} />,
 };
 
 const continuationPath = subjectViewHref(continuationSubject, 'en', 'relations').replace(/^\/en/, '');
