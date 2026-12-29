@@ -9689,6 +9689,52 @@ test('full-disk source/native publication skips optional caching without evictio
   expect(partials.every((name) => existsSync(join(run.run, '.temp/check-host', name, 'partial')))).toBe(true);
 });
 
+test('pressure control failures abort warm verification without invalidating source or native artifacts', () => {
+  const fixture = preparationFixture();
+  const settings = { mode: 'native', version: '1.20261019.1' };
+  const cold = fixture.create(settings);
+  expect(cold.execute().status).toBe(0);
+  const cache = join(fixture.directory, 'dependency-artifacts');
+  const key = cold.artifacts().key;
+  const events = fixture.events();
+  for (const layer of ['source', 'native']) {
+    // Expose the warm native seed only after checking the complete entry.
+    if (layer === 'native') rmSync(join(cache, key), { recursive: true });
+    const entry = layer === 'source' ? join(cache, key) : join(cache, 'native', key);
+    const phase = `${layer}-cache-verification`;
+    const program = dependencyPreparationProgram
+      .replace(
+        'PREPARATION_PRESSURE_SECONDS = {}',
+        `PREPARATION_PRESSURE_SECONDS = {}
+def update_host_pressure(directory, ordinary=False):
+    if PREPARATION_IO_PHASE != '${phase}': return 'clear', False, None
+    if PREPARATION_IO_PHASE == 'native-cache-verification': raise OSError(errno.EIO, 'pressure state')
+    return 'paused', False, {'memoryFull': 0, 'ioFull': 10}`,
+      )
+      .replace(
+        '    PREPARATION_IO_PHASE = phase',
+        `    global PREPARATION_IO_NEXT
+    PREPARATION_IO_PHASE = phase
+    if phase == '${phase}': PREPARATION_IO_NEXT = 0
+    if phase == 'host-pressure-wait': raise OSError(errno.EIO, 'pressure marker')`,
+      );
+    const warm = fixture.create({ ...settings, program });
+    const result = warm.execute();
+    expect(result.status, result.stderr).toBe(70);
+    expect(warm.receipt()).toMatchObject({
+      phase: 'install/preparation',
+      status: 'infrastructure-failure',
+      logTail: expect.stringContaining(`host pressure control failed during ${phase}`),
+    });
+    expect(fixture.events()).toEqual(events);
+    expect(existsSync(join(warm.run, 'command-invoked'))).toBe(false);
+    expect(existsSync(join(warm.run, '.bun-install-complete'))).toBe(false);
+    expect(readdirSync(join(warm.run, '.temp/check-host')).some((name) => name.startsWith('restore-'))).toBe(false);
+    expect(existsSync(join(entry, 'manifest.json'))).toBe(true);
+    expect(existsSync(`${entry}.invalid`)).toBe(false);
+  }
+});
+
 test('native preparation invalidates changed package version, lock, platform, runtime revision and corrupt or partial artifacts', () => {
   const fixture = preparationFixture();
   const first = fixture.create();
