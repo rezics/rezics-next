@@ -12,7 +12,7 @@ import { useCatalogueTargetSearch } from '../relation-editor-search';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from '../relation-editor-actions';
 import { readCorrection } from '../statement-editor-actions';
 import { submitFactCorrection } from '../subject-facts-actions';
-import { readSubjectCandidates, confirmSubjectCandidate } from '../../pages/curate-actions';
+import { readSubjectCandidates, confirmSubjectCandidate } from '../../pages/subject-candidate-actions';
 import { readSubjectCatalogueFile } from './actions';
 import { CatalogueFileProfilePage } from './view';
 import { catalogueFileSourceReturnHref } from '../catalogue-file-reader/navigation';

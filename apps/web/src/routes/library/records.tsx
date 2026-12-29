@@ -1,12 +1,10 @@
-import { createFileRoute, notFound } from '@tanstack/react-router';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createFileRoute } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useSyncExternalStore } from 'react';
-import { accountHref } from '../../subject/subject-href';
-import { accountPattern, loadRecordOwner } from '../../library/record-entries-server';
-import { RecordEntries } from '../../library/record-entries';
-import { recordHref, recordKinds, RecordKinds, RecordFilters, type RecordSelection } from '../../library/record-links';
+import { validateRecordSelection } from '../../library/record-selection';
+import { RecordEntries, RecordOwnerLink } from '../../library/record-entries';
+import { recordHref, RecordKinds, RecordFilters } from '../../library/record-links';
 import { LibrarySignInLink } from '../../library/page-status';
-import { libraryEntryStateWrite } from '../../library/shelf/shelf-params';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { browserObservation } from '../../reader/lifetime/index';
@@ -20,50 +18,11 @@ const RatingRecords = lazy(async () => ({ default: (await import('../../ratings/
 const SavedRecords = lazy(async () => ({ default: (await import('../../library/saved-records')).SavedRecords }));
 
 export const Route = createFileRoute('/library/records')({
-  validateSearch(search: Record<string, unknown>): RecordSelection {
-    const kind = recordKinds.find((value) => value === (search.kind ?? 'tracked'));
-    const { accountId, state, profileId } = search;
-    const audience = search.audience ?? (accountId === undefined ? 'all' : 'public');
-    if (
-      !kind ||
-      (audience !== 'public' && audience !== 'private' && audience !== 'all') ||
-      (accountId !== undefined &&
-        (typeof accountId !== 'string' || !accountPattern.test(accountId) || audience !== 'public')) ||
-      (state !== undefined && (kind !== 'tracked' || typeof state !== 'string' || !libraryEntryStateWrite(state))) ||
-      (profileId !== undefined && (!state || typeof profileId !== 'string' || !profileId || profileId.length > 256))
-    )
-      throw notFound();
-    return {
-      kind,
-      audience,
-      ...(accountId ? { accountId } : {}),
-      ...(state ? { state } : {}),
-      ...(profileId ? { profileId } : {}),
-    };
-  },
+  validateSearch: validateRecordSelection,
   head: ({ match }) =>
     pageHead({ title: m.library_records(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: RecordsPage,
 });
-
-function ProfileLink({ accountId }: { accountId: string }) {
-  const handle = useQuery({
-    queryKey: ['library-record-owner', accountId],
-    queryFn: ({ signal }) => loadRecordOwner({ data: { accountId }, signal }),
-    retry: false,
-    gcTime: 0,
-    refetchOnWindowFocus: 'always',
-  });
-  if (!handle.isSuccess || handle.isFetching || !handle.data) return null;
-  return (
-    <a
-      className="ui-control inline-flex max-w-full items-center wrap-anywhere text-sm font-medium text-primary hover:underline"
-      href={accountHref(getLocale(), handle.data)}
-    >
-      @{handle.data}
-    </a>
-  );
-}
 
 function RecordsPage() {
   const selection = Route.useSearch();
@@ -84,7 +43,7 @@ function RecordsPage() {
   return (
     <section data-record-view="" className="mx-auto w-full min-w-0 max-w-4xl scroll-mt-20 space-y-4">
       <PageHeading>{accountId ? m.library_public_records() : m.library_records()}</PageHeading>
-      {accountId && kind !== 'ratings' && <ProfileLink accountId={accountId} />}
+      {accountId && kind !== 'ratings' && <RecordOwnerLink accountId={accountId} />}
       <RecordKinds selection={selection} />
       {kind !== 'tracked' && kind !== 'everything' && <RecordFilters selection={selection} />}
       <Suspense fallback={pending} key={JSON.stringify([selection, owner?.id, locale])}>

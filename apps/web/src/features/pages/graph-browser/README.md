@@ -1,9 +1,12 @@
 # Subject graph public navigation
 
-Decision: `public-address.ts` owns the pure public graph intent parser, address budget and shared Subject path
-vocabulary. It imports only the literal candidate Context. The public `public-visit.ts` entry re-exports that
-vocabulary and composes canonical Subject links; the broader Subject return parser consumes the pure leaf directly.
-The leaf never imports either consumer. No dependency grant or cycle exception is needed.
+[`public-address.ts`](public-address.ts) owns public graph intent, its address budget and the localized Subject
+destination pattern. It depends only on the literal candidate Context and the [raw path check](../subject-return-path.ts)
+that Graph, Subject returns and Check-in apply before URL normalization. Each caller admits its own destinations.
+Check-in extracts only the Subject ID from an accepted link.
+
+[`public-visit.ts`](public-visit.ts) exposes graph navigation and composes canonical Subject links. The broader
+Subject return parser reads graph intent directly from `public-address.ts`, which imports neither consumer.
 
 ## Selection and return
 

@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { lockDefinitionActivation } from '../semantic/definition-activation-admission.ts';
+import { lockSharedDefinitionActivation } from '../semantic/definition-activation-read.ts';
 import { type DiscoveryCandidateRegistration, readDiscoveryCandidateCoverage } from './discovery-candidate-coverage.ts';
 import type { DiscoveryGeneration } from './discovery-capability.ts';
 import { discoveryAlias, discoveryIndexName, discoveryPhysicalTargetMatches } from './indices.ts';
@@ -274,7 +274,7 @@ export async function publishDiscoveryBookView(
   if (!(await tryLockDiscoveryPhysicalWriter(client, index))) return rankOnly ? 'rank-writer-busy' : 'waiting';
   // A changed receipt wakes rank after commit. Quiet maintenance needs no rank capture.
   const check = await openCheckpoint(target, !refresh);
-  await lockDefinitionActivation(client, 'read');
+  await lockSharedDefinitionActivation(client);
   if (
     !(await lockDiscoveryPrivacySnapshot(client)) ||
     !(await lockDiscoveryReceiverSnapshot(client, named.registration)) ||
@@ -521,7 +521,7 @@ export async function reserveDiscoveryReplacement(
   );
   if (pair.rowCount !== 2) throw new SearchUnavailableError('Discovery replacement pair changed');
   if (registration) {
-    await lockDefinitionActivation(client, 'read');
+    await lockSharedDefinitionActivation(client);
     if (
       !(await lockDiscoveryPrivacySnapshot(client)) ||
       !(await lockDiscoveryReceiverSnapshot(client, registration.registration))
@@ -570,7 +570,7 @@ export async function currentDiscoveryReplacementCoverage(
   checkShardCheckpoint?: CheckDiscoveryShardCheckpoint,
 ) {
   if (attempt.release_head === null) return lockCurrentDiscoveryPhysicalWriter(client, target, phase);
-  await lockDefinitionActivation(client, 'read');
+  await lockSharedDefinitionActivation(client);
   // Hold Privacy only around the durable write. Privacy reduction can commit during alias transport.
   if (phase === 'settle' && !(await lockDiscoveryPrivacySnapshot(client))) return false;
   const { rows } = await client.query<{ head: number; digest: string; privacy_revision: string }>(

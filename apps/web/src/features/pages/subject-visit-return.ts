@@ -31,7 +31,8 @@ import {
   gameClassificationReturnLimit,
 } from '../catalogue/game-current-visit-descriptor';
 import type { WorkFranchiseReturn } from './semantic-render-port';
-import { parseGraphPublicVisit, subjectDestination, subjectReturnPathAllowed } from './graph-browser/public-address';
+import { parseGraphPublicVisit, subjectDestination } from './graph-browser/public-address';
+import { subjectReturnPathAllowed } from './subject-return-path';
 
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const musicContextDestination = new RegExp(

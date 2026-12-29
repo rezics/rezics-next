@@ -9,6 +9,7 @@ let visit:
   | {
       fail: boolean;
       archive: boolean;
+      publicProfile: boolean;
       cursor: string;
       interrupt: boolean;
       audience: string;
@@ -16,10 +17,11 @@ let visit:
       statuses: Map<string, { audience: string; revision: number }>;
     }
   | undefined;
-export function prepareRecords(fail: boolean, archive = false) {
+export function prepareRecords(fail: boolean, archive = false, publicProfile = false) {
   const current: NonNullable<typeof visit> = {
     fail,
     archive,
+    publicProfile,
     cursor: crypto.randomUUID(),
     interrupt: fail,
     hidden: 'public',
@@ -86,10 +88,33 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/accounts',
     story: ({ request }) => {
-      if (visit && new URL(request.url).searchParams.get('ids') === profileId)
+      if (!visit?.publicProfile) return;
+      const query = new URL(request.url).searchParams;
+      const identity = {
+        id: profileId,
+        kind: 'actor',
+        state: 'active',
+        handle: 'mira',
+        displayName: 'Mira Okabe',
+        automated: false,
+        operatorId: null,
+      };
+      if (query.get('ids') === profileId) return { status: 200, accounts: [identity], next: null };
+      if (query.get('handle') === identity.handle)
         return {
           status: 200,
-          accounts: [{ id: profileId, state: 'active', handle: 'mira', publicViews: { collections: true } }],
+          accounts: [
+            {
+              ...identity,
+              bio: null,
+              links: [],
+              avatar: null,
+              subject: null,
+              verified: false,
+              publicViews: { posts: false, reviews: false, collections: true, realms: false },
+            },
+          ],
+          next: null,
         };
     },
   },

@@ -11,8 +11,11 @@ selection must not become current simply because the same URL reappears.
 The public Subject route loads the [Knowledge discovery slot](../../knowledge/subject-discovery.tsx)
 directly. Its query admission, original visit and return link stay with Knowledge. Private document
 authoring belongs to the workspace. [Candidate review](./subject-candidate-curation.tsx) keeps its
-current reader and contribution transport on the Subject. Visitors and members share the proposal heading, entry
-action and source navigation. Activating the guest action returns through the admitted Details address and review
+current reader and contribution transport on the Subject. The Subject panel and catalogue editors share
+[Global candidate reads and confirmations](./subject-candidate-actions.ts). Each request checks the original
+reader against the prepared session before reading private candidates or submitting a decision.
+Visitors and members share the proposal heading, entry action and source navigation.
+Activating the guest action returns through the admitted Details address and review
 fragment. Only an authenticated session can mount the private candidate reader. Opening a Subject does not require the
 separate [presentation editor](./curate-view.tsx). The production startup graph reports those
 dependencies for the overview, thread and private workspace independently.
