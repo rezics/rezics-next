@@ -78,7 +78,8 @@ function parse(event: CloudEvent) {
     route(creation.placeId);
     for (const subject of creation.subjectIds) route(subject);
   }
-  return { creation, id, sourceRoute, epoch, position };
+  const claim = type === claimed ? (data as ContentEventData<typeof claimed>) : undefined;
+  return { creation, claim, id, sourceRoute, epoch, position };
 }
 
 /** One author-partition command per creation, erasure or restoration; source checkouts are released first. */
@@ -88,8 +89,7 @@ export function createAuthorItemEffect(pool: Pool): Effect {
     types: [...sourceTypes],
     async run(event) {
       const change = parse(event);
-      const { creation, epoch, position } = change;
-      const claim = creation && 'originalActorId' in creation ? creation : undefined;
+      const { creation, claim, epoch, position } = change;
       if (
         event.type === submitted ||
         claim ||
