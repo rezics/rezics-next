@@ -144,6 +144,28 @@ test('catalogue custody sees qualifiers, reference parts and unpublished proposa
   }
 });
 
+test('a failed qualifier cannot hide a matching witness from the next relation probe', async () => {
+  const f = await fixture();
+  try {
+    const value = await f.create();
+    const role = await f.create('skos:Concept');
+    const other = await f.create('skos:Concept');
+    const property = 'ex:credit';
+    const subject = await f.create('schema:Book', {
+      [property]: [statement(property, value, [snak('ex:left', role)])],
+    });
+    const source = relationSource(f.db.pool, f.config.routeKey);
+    const prepare = (key: string) =>
+      source.preparePage([{ subject, property, value, qualifiers: [{ property: 'ex:left', in: [key] }] }]);
+    expect(await (await prepare(other)).match()).toEqual(['not_proven']);
+    const matching = await prepare(role);
+    expect(await matching.match()).toEqual([true]);
+    expect(await matching.revalidate()).toBe(true);
+  } finally {
+    await f.close();
+  }
+}, 180_000);
+
 test('the first fresh Book keyword probe sees a restored selected witness', async () => {
   const f = await fixture({ isolated: true });
   try {
