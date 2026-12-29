@@ -94,6 +94,7 @@ import type { DocumentExtensionInput } from './document-extension.ts';
 import {
   insertExtension,
   type EditorExtensionRenderer,
+  type EditorVideoRenderer,
   type EditorExtensionTools,
 } from './editor-extension-commands.ts';
 import { EditorInlineQuery, type InlineQueryOptions } from './editor-inline-query.tsx';
@@ -177,6 +178,7 @@ export interface RichTextEditorProps {
   renderImage?: DocumentImageRenderer;
   renderMedia?: DocumentMediaRenderer;
   renderExtension?: EditorExtensionRenderer;
+  renderVideo?: EditorVideoRenderer;
   renderExtensionTools?: (tools: EditorExtensionTools) => ReactNode;
   extensionShortcuts?: readonly string[];
   inlineQuery?: InlineQueryOptions;
@@ -378,6 +380,7 @@ export function RichTextEditor({
   upload,
   renderImage,
   renderMedia,
+  renderVideo,
   renderExtension,
   renderExtensionTools,
   extensionShortcuts,
@@ -565,6 +568,7 @@ export function RichTextEditor({
     isCurrent: () => mediaAdmission.current(),
     ...(renderImage ? { renderImage } : {}),
     ...(renderMedia ? { renderMedia } : {}),
+    ...(renderVideo ? { renderVideo } : {}),
     ...(renderExtension ? { renderExtension } : {}),
     visit: mediaVisitKey,
   };
@@ -1454,7 +1458,7 @@ export function RichTextEditor({
   const coarsePointer = useCoarsePointer();
   useLayoutEffect(() => {
     if (editor && !editor.isDestroyed) refreshEditorMediaViews(editor);
-  }, [editor, renderImage, renderMedia, renderExtension, resolvedLabels, mediaVisit]);
+  }, [editor, renderImage, renderMedia, renderVideo, renderExtension, resolvedLabels, mediaVisit]);
   const editorFocused = useEditorFocus(editor);
   const showPrimaryToolbar = editable && toolbarMode !== 'hidden' && (toolbarMode !== 'floating' || coarsePointer);
   const touchBarDocked =

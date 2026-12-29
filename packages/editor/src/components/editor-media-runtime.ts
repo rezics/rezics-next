@@ -1,13 +1,14 @@
 import type { Editor } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import type { DocumentImageRenderer, DocumentMediaRenderer } from './document-media.tsx';
-import type { EditorExtensionRenderer } from './editor-extension-commands.ts';
+import type { EditorExtensionRenderer, EditorVideoRenderer } from './editor-extension-commands.ts';
 import type { RichTextEditorLabels } from './editor-labels.ts';
 
 export interface EditorMediaPorts {
   renderImage?: DocumentImageRenderer;
   renderMedia?: DocumentMediaRenderer;
   renderExtension?: EditorExtensionRenderer;
+  renderVideo?: EditorVideoRenderer;
   labels: RichTextEditorLabels;
   isCurrent: () => boolean;
   /** Changes for a new document/account editing visit, including equal document bytes. */

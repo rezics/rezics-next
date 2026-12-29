@@ -27,7 +27,7 @@ export type ContentSubjectChoice = EntityPickerSubject & { type: string };
 async function readContentSubjects(
   text: string,
   signal: AbortSignal,
-  subjectType?: string,
+  subjectType?: string | readonly string[],
   isCurrent?: () => boolean,
   page?: PickerWindow,
 ) {
@@ -38,7 +38,8 @@ async function readContentSubjects(
       throw new DOMException('Subject search retired', 'AbortError');
   };
   check();
-  const target = subjectType ? { type: { in: [subjectType] } } : undefined;
+  const types = typeof subjectType === 'string' ? [subjectType] : subjectType;
+  const target = types ? { type: { in: [...types] } } : undefined;
   const result = await readPickerResults(text, signal, locale, target, page).catch((error) => {
     check();
     if (!(error instanceof PickerReadError)) throw error;
@@ -54,7 +55,7 @@ async function readContentSubjects(
   });
   check();
   const items: ContentSubjectChoice[] = result.subjects
-    .filter((subject) => !subjectType || subject.type === subjectType)
+    .filter((subject) => !types || types.includes(subject.type))
     .map((subject) => {
       const title = pickText(subject.labels, locale).text;
       return {
@@ -72,16 +73,21 @@ async function readContentSubjects(
 
 /** Discussions, reviews and Library share the same authenticated picker and scope. */
 export const searchContentSubjects = Object.assign(
-  async (text: string, signal: AbortSignal, subjectType?: string, isCurrent?: () => boolean) =>
+  async (text: string, signal: AbortSignal, subjectType?: string | readonly string[], isCurrent?: () => boolean) =>
     (await readContentSubjects(text, signal, subjectType, isCurrent)).items,
   {
     canSearchAll,
-    page: (text: string, signal: AbortSignal, cursor?: string, subjectType?: string, isCurrent?: () => boolean) =>
-      readContentSubjects(text, signal, subjectType, isCurrent, { cursor }),
+    page: (
+      text: string,
+      signal: AbortSignal,
+      cursor?: string,
+      subjectType?: string | readonly string[],
+      isCurrent?: () => boolean,
+    ) => readContentSubjects(text, signal, subjectType, isCurrent, { cursor }),
   },
 );
 
-export function contentSubjectSearch(subjectType?: string, isCurrent?: () => boolean) {
+export function contentSubjectSearch(subjectType?: string | readonly string[], isCurrent?: () => boolean) {
   return pickerSearch((text, signal, page) => readContentSubjects(text, signal, subjectType, isCurrent, page));
 }
 

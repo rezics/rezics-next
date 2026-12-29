@@ -4,6 +4,15 @@ The [Cite guide](../../../../../../docs/products/knowledge/cite.md) describes th
 workflow. The Web workspace and a trusted host use the same [project checks](project.ts),
 [author rules](authors.ts), [public source](source.ts) and [formatters](render.ts).
 
+## Video passages
+
+A citation row can include `video`, a [video reference](../../../../../../packages/document/README.md#video-references)
+whose `subjectId` equals the row ID and whose `timelineId` is required. Omit it to follow the work.
+The row retains its free-text `location`. Project admission, merging and ordering distinguish the
+timeline, optional package and millisecond interval alongside that location. The public reader checks
+each distinct work once. An unavailable work or a change to an ineligible type requires review.
+Exports do not fetch delivery metadata. The player checks the selected cut at the destination.
+
 ## Export a selection from a trusted host
 
 Use Bun with workspace dependencies installed. Bind both origins and the locale in

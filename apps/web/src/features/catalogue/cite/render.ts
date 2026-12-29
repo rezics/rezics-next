@@ -1,3 +1,5 @@
+import type { VideoReference } from '@rezics/document/snapshot';
+import { passageLocation, passagePath, validPin, videoSource } from './passage';
 import type { Author } from './authors';
 import type { Row } from './project';
 import type { Source } from './source';
@@ -36,11 +38,12 @@ export function renderCitation(
   labels: CitationLabels,
   origin: string,
   authors?: Author[],
+  video?: VideoReference,
 ) {
-  if (!validLocation(location)) return;
+  if (!validLocation(location) || (video && (!validPin(video) || video.subjectId !== source.id))) return;
   const { title, type, revision, details } = source;
-  const pinpoint = line(location);
-  const url = new URL(source.path, origin).href;
+  const pinpoint = passageLocation({ location: line(location), video });
+  const url = new URL(passagePath(source.path, video), origin).href;
   const compose = (extra: string) =>
     [
       type ? `${title} (${type})` : title,
@@ -59,12 +62,12 @@ export function renderCitation(
 }
 
 /** Always number the full list, including passages outside a sentence selection. */
-export function inlineMarkers(rows: readonly Pick<Row, 'id' | 'location'>[]) {
+export function inlineMarkers(rows: readonly Pick<Row, 'id' | 'location' | 'video'>[]) {
   const numbers = new Map<string, number>();
-  return rows.map(({ id, location }) => {
+  return rows.map(({ id, location, video }) => {
     const number = numbers.get(id) ?? numbers.size + 1;
     numbers.set(id, number);
-    const pinpoint = line(location);
+    const pinpoint = passageLocation({ location: line(location), video });
     return { number, location: pinpoint, text: pinpoint ? `[${number}, ${pinpoint}]` : `[${number}]` };
   });
 }
@@ -79,10 +82,11 @@ export function renderBibliography(rows: readonly Row[], labels: CitationLabels,
   const inline = inlineMarkers(rows);
   const references: string[] = [];
   let referencesShortened = false;
-  for (const [index, { id, revision, source, review, location, authors }] of rows.entries()) {
+  for (const [index, { id, revision, source, review, location, authors, video }] of rows.entries()) {
     if (!source || review || source.id !== id || source.revision !== revision) return;
     if (authors && !needsAuthors(source)) return;
-    const entry = renderCitation(source, location, labels, origin, authors);
+    if (video && !videoSource(source.subjectType)) return;
+    const entry = renderCitation(source, location, labels, origin, authors, video);
     if (!entry) return;
     shortened ||= entry.shortened;
     entries.push((numbered ? index + 1 + '. ' : '') + entry.text);

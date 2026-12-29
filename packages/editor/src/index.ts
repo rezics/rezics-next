@@ -35,6 +35,8 @@ export { formattingControlLabels, type FormattingControlLabels } from './compone
 export type { DocumentImageOccurrence } from './reader-input.ts';
 export type {
   DocumentMediaOccurrence,
+  DocumentVideoOccurrence,
+  DocumentVideoRenderer,
   DocumentImageRenderer,
   DocumentMediaRenderer,
 } from './components/document-media.tsx';
@@ -47,6 +49,7 @@ export type {
 export type {
   EditorExtensionControls,
   EditorExtensionRenderer,
+  EditorVideoRenderer,
   EditorExtensionTools,
 } from './components/editor-extension-commands.ts';
 

@@ -501,7 +501,7 @@ test('imported summary rejects user posts and third-party media without writing 
   const value = input();
   const invalid: ImportedFieldInput[] = [
     { ...value, source: { ...value.source, field_group: 'post' } } as unknown as ImportedFieldInput,
-    ...['image', 'media'].map((type) => ({
+    ...['image', 'media', 'video'].map((type) => ({
       ...value,
       document: {
         version: 'rezics-document-v1',
@@ -511,11 +511,14 @@ test('imported summary rejects user posts and third-party media without writing 
           content: [
             {
               type,
-              attrs: {
-                id: 'hotlink',
-                src: 'https://example.com/asset',
-                ...(type === 'media' ? { kind: 'video' } : {}),
-              },
+              attrs:
+                type === 'video'
+                  ? { id: 'video', reference: { subjectId: '0193b000-0000-7000-8000-000000000102' } }
+                  : {
+                      id: 'hotlink',
+                      src: 'https://example.com/asset',
+                      ...(type === 'media' ? { kind: 'audio' } : {}),
+                    },
             },
           ],
         },

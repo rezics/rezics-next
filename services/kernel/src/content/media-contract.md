@@ -79,6 +79,11 @@ rows with null read advice when current download authority is denied.
 
 ## Media claims
 
+A [document video reference](../../../../packages/document/README.md#video-references) identifies
+an independently published work. A Post keeps the occurrence with its revision and sends no image
+claim for it. Viewing the Post gives no right to play the work. The player checks current access
+for the cited work, cut and optional package when opened.
+
 Before a discussion thread exists, `POST /v1/media` accepts `newThread: { boardId, idempotencyKey }` for its
 opening image. The credential needs the `media:create` scope. Reservation and replay use current
 `thread:create` authority on that discussion Board, including its visibility and Realm participation checks.

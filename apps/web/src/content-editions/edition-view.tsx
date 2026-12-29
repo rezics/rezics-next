@@ -132,6 +132,7 @@ export function ContentEditionReader({
       ) : null}
       {published ? (
         <DocumentBody
+          linkedVideos
           className="max-w-none [&_a]:scroll-mt-20 [&_[id]]:scroll-mt-20"
           document={published.body}
           locale={locale}

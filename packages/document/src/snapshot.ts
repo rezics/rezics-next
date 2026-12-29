@@ -22,6 +22,7 @@ import {
 } from './types.ts';
 
 export * from './types.ts';
+export * from './video.ts';
 export * from './subject-boards.ts';
 export * from './subject-maps.ts';
 export {
@@ -327,7 +328,7 @@ function inlineText(node: DocumentNode, mentionText?: (accountId: string) => str
   if (node.type === 'footnoteReference') return `[^${String(node.attrs?.label ?? '')}]`;
   if (node.type === 'extensionInline' || node.type === 'extensionBlock') return String(node.attrs?.fallback ?? '');
   if (node.type === 'image') return String(node.attrs?.alt ?? '');
-  if (node.type === 'media') return String(node.attrs?.caption ?? '');
+  if (node.type === 'media' || node.type === 'video') return String(node.attrs?.caption ?? '');
   return (node.content ?? []).map((child) => inlineText(child, mentionText, revealSpoilers)).join('');
 }
 
@@ -344,7 +345,7 @@ function paragraphsOf(
   const units: DocumentParagraph[] = [];
   const visit = (node: DocumentNode): void => {
     if (!revealSpoilers && concealedForPreview(node)) return;
-    if (['paragraph', 'heading', 'codeBlock', 'image', 'media', 'extensionBlock'].includes(node.type)) {
+    if (['paragraph', 'heading', 'codeBlock', 'image', 'media', 'video', 'extensionBlock'].includes(node.type)) {
       units.push({ id: String(node.attrs?.id), text: inlineText(node, mentionText, revealSpoilers) });
       return;
     }
@@ -509,6 +510,7 @@ export function hasDocumentContent(snapshot: DocumentSnapshot): boolean {
       : [
           'image',
           'media',
+          'video',
           'extensionBlock',
           'extensionInline',
           'horizontalRule',

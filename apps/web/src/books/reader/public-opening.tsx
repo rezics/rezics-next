@@ -131,6 +131,7 @@ function OpeningRead({
         </dl>
       </header>
       <DocumentBody
+        linkedVideos
         document={opening.body}
         renderExtension={renderBookAtlas}
         locale={locale}

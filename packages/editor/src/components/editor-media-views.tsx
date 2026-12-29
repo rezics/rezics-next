@@ -15,10 +15,12 @@ import {
   DocumentMediaView,
   documentImageOccurrence,
   documentMediaOccurrence,
+  documentVideoOccurrence,
+  DocumentVideoView,
   imageOccurrenceKey,
 } from './document-media.tsx';
 import { documentExtensionOccurrence, extensionContext } from './document-extension.ts';
-import { extensionControls } from './editor-extension-commands.ts';
+import { extensionControls, videoControls } from './editor-extension-commands.ts';
 import { editorMediaLabels, type EditorMediaLabels } from './editor-media-labels.ts';
 import {
   applyImageProperties,
@@ -34,7 +36,7 @@ import {
   pruneEditorImagePreviewsFromDocument,
   type EditorMediaPorts,
 } from './editor-media-runtime.ts';
-import type { RichTextEditorLabels } from './editor-labels.ts';
+import { editorCommandLabel, type RichTextEditorLabels } from './editor-labels.ts';
 import type { EditorBehaviorAction } from './editor-behavior-actions.ts';
 
 export type EditorMediaPropertiesDraft = {
@@ -297,13 +299,21 @@ function ExtensionView({
   const binding = useMemo(() => ({ node, generation }), [node, generation, editor.isEditable]);
   const latest = useRef(binding);
   latest.current = binding;
-  const content = ports.renderExtension?.(
-    documentExtensionOccurrence(node, context),
-    extensionControls(
-      { editor, node, getPos, generation, currentGeneration: () => runtime.generation },
-      () => mounted.current && latest.current === binding && !!runtime.ports?.().renderExtension && ports.isCurrent(),
-    ),
-  );
+  const target = { editor, node, getPos, generation, currentGeneration: () => runtime.generation };
+  const current = () => mounted.current && latest.current === binding && ports.isCurrent();
+  const video = node.type.name === 'video';
+  const occurrence = video ? documentVideoOccurrence(node) : null;
+  const content = video
+    ? editor.isEditable && occurrence
+      ? ports.renderVideo?.(
+          occurrence,
+          videoControls(target, () => current() && !!runtime.ports?.().renderVideo),
+        )
+      : null
+    : ports.renderExtension?.(
+        documentExtensionOccurrence(node, context),
+        extensionControls(target, () => current() && !!runtime.ports?.().renderExtension),
+      );
   const hosted = content != null;
   const unavailable =
     (ports.labels as Partial<EditorMediaLabels>).embeddedComponent ?? editorMediaLabels.embeddedComponent;
@@ -319,6 +329,13 @@ function ExtensionView({
     >
       {hosted ? (
         <Fragment key={`${generation}-${editor.isEditable}-${node.attrs.id}`}>{content}</Fragment>
+      ) : video ? (
+        <DocumentVideoView
+          key={JSON.stringify([generation, node.attrs])}
+          video={occurrence}
+          unavailable={controlLabel(ports.labels, 'mediaUnavailable')}
+          reveal={editorCommandLabel(ports.labels, 'revealSpoiler')}
+        />
       ) : (
         node.attrs.fallback || unavailable
       )}
@@ -548,11 +565,11 @@ function MediaView({ node, editor, getPos, selected, fallback }: NodeViewProps &
 export function withMediaViews(extensions: Extensions, getPorts: () => EditorMediaPorts): Extensions {
   return [
     ...extensions.map((extension) =>
-      ['image', 'media', 'extensionBlock', 'extensionInline'].includes(extension.name)
+      ['image', 'media', 'video', 'extensionBlock', 'extensionInline'].includes(extension.name)
         ? (extension as TiptapNode).extend({
             addNodeView() {
               editorMediaRuntime(this.editor).ports = getPorts;
-              if (extension.name === 'extensionBlock' || extension.name === 'extensionInline') {
+              if (['extensionBlock', 'extensionInline', 'video'].includes(extension.name)) {
                 return ReactNodeViewRenderer((props) => <ExtensionView {...props} fallback={getPorts} />, {
                   // A drag, file paste or click inside a component belongs to its own controls.
                   stopEvent: ({ event }) =>

@@ -1,3 +1,4 @@
+import { passageLocation } from './passage';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -149,7 +150,7 @@ export function OutlineReview({ rows, chapters, read, refresh, locale, origin, b
                         />
                         <span className="grid min-w-0 gap-1">
                           <bdi className="font-medium whitespace-pre-wrap">
-                            {row.location || m.cite_inline_whole({}, o)}
+                            {passageLocation(row) || m.cite_inline_whole({}, o)}
                           </bdi>
                           <bdi className="text-muted-foreground">
                             {[
@@ -193,7 +194,7 @@ export function OutlineReview({ rows, chapters, read, refresh, locale, origin, b
             {(
               [
                 [parts.some((part) => part.title), copy.headings, headings, name],
-                [available.some((item) => item.row.location), copy.locations, locations, locate],
+                [available.some((item) => passageLocation(item.row)), copy.locations, locations, locate],
                 [available.some((item) => item.row.authors), copy.authors, authors, credit],
               ] as const
             ).map(

@@ -143,7 +143,7 @@ export async function appendImportedField(
   const pending = [document.snapshot.doc];
   while (pending.length) {
     const node = pending.pop()!;
-    if (node.type === 'image' || node.type === 'media')
+    if (node.type === 'image' || node.type === 'media' || node.type === 'video')
       throw new TypeError('Imported summaries cannot contain hotlinked media');
     pending.push(...(node.content ?? []));
   }

@@ -1,3 +1,4 @@
+import { isVideoReference, videoInterval, type VideoReference } from '@rezics/document/snapshot';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState, type ReactNode } from 'react';
 import type { DocumentImageOccurrence, DocumentImageRenderer as ImageRenderer } from '../reader-input.ts';
@@ -5,7 +6,7 @@ import type { DocumentImageOccurrence, DocumentImageRenderer as ImageRenderer } 
 export type DocumentMediaOccurrence = Readonly<{
   id: string;
   src: string;
-  kind: 'audio' | 'video' | 'file';
+  kind: 'audio' | 'file';
   caption: string;
 }>;
 export type DocumentImageRenderer = ImageRenderer<ReactNode>;
@@ -36,7 +37,7 @@ export function documentMediaOccurrence(node: Attributed): DocumentMediaOccurren
   return {
     id: typeof attrs.id === 'string' ? attrs.id : '',
     src: typeof attrs.src === 'string' ? attrs.src : '',
-    kind: attrs.kind === 'audio' || attrs.kind === 'video' ? attrs.kind : 'file',
+    kind: attrs.kind === 'audio' ? 'audio' : 'file',
     caption: typeof attrs.caption === 'string' ? attrs.caption : '',
   };
 }
@@ -76,7 +77,7 @@ export function DocumentImageView({
       data-occurrence-id={image.id}
       className="min-w-0 max-w-full"
       style={image.width ? { width: image.width } : undefined}
-      title={hidden ? undefined : image.title ?? undefined}
+      title={hidden ? undefined : (image.title ?? undefined)}
     >
       {hidden ? (
         <Button
@@ -135,6 +136,56 @@ export function DocumentMediaView({
           {media.caption}
         </figcaption>
       ) : null}
+    </figure>
+  );
+}
+
+export type DocumentVideoOccurrence = Readonly<{
+  id: string;
+  reference: VideoReference;
+  caption: string;
+  conceal: boolean;
+}>;
+export type DocumentVideoRenderer = (video: DocumentVideoOccurrence) => ReactNode;
+
+/** Clipboard, editor and static readers can receive a node before the host accepts a whole snapshot. */
+export function documentVideoOccurrence({ attrs }: Attributed): DocumentVideoOccurrence | null {
+  if (!attrs || typeof attrs.id !== 'string' || !attrs.id || !isVideoReference(attrs.reference)) return null;
+  return {
+    id: attrs.id,
+    reference: attrs.reference,
+    caption: typeof attrs.caption === 'string' ? attrs.caption : '',
+    conceal: attrs.conceal === true,
+  };
+}
+
+export function DocumentVideoView({
+  video,
+  renderVideo,
+  unavailable,
+  reveal,
+}: {
+  video: DocumentVideoOccurrence | null;
+  renderVideo?: DocumentVideoRenderer;
+  unavailable: string;
+  reveal: string;
+}) {
+  const [revealed, setRevealed] = useState(false);
+  if (!video) return <span>{unavailable}</span>;
+  if (video.conceal && !revealed)
+    return (
+      <Button type="button" variant="outline" className="ui-control" onClick={() => setRevealed(true)}>
+        {reveal}
+      </Button>
+    );
+  return (
+    <figure
+      data-slot="document-video-occurrence"
+      data-occurrence-id={video.id}
+      className="grid min-w-0 gap-1 wrap-anywhere"
+    >
+      {renderVideo?.(video) ?? <span>{[unavailable, videoInterval(video.reference)].filter(Boolean).join(' · ')}</span>}
+      {video.caption && <figcaption className="whitespace-pre-wrap">{video.caption}</figcaption>}
     </figure>
   );
 }

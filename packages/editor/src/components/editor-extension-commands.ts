@@ -5,6 +5,7 @@ import { Fragment, type Node } from '@tiptap/pm/model';
 import { TextSelection, type Selection, type Transaction } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
 import type { ReactNode } from 'react';
+import type { DocumentVideoOccurrence } from './document-media.tsx';
 import type {
   DocumentExtensionContext,
   DocumentExtensionInput,
@@ -29,6 +30,31 @@ export type EditorExtensionRenderer = (
   occurrence: DocumentExtensionOccurrence,
   controls: EditorExtensionControls,
 ) => ReactNode;
+
+export type EditorVideoRenderer = (
+  occurrence: DocumentVideoOccurrence,
+  controls: {
+    editable: boolean;
+    update: (change: Omit<DocumentVideoOccurrence, 'id'>) => boolean;
+    remove: () => boolean;
+  },
+) => ReactNode;
+
+export function videoControls(target: MediaEditTarget, isCurrent: () => boolean): Parameters<EditorVideoRenderer>[1] {
+  const { editor, node } = target;
+  return {
+    editable: editor.isEditable,
+    update({ reference, caption, conceal }) {
+      const pos = currentMediaPosition(target, isCurrent);
+      if (pos === null || node.type.name !== 'video') return false;
+      return apply(
+        editor,
+        editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, reference, caption, conceal }),
+      );
+    },
+    remove: extensionControls(target, isCurrent).remove,
+  };
+}
 
 export type EditorExtensionTools = Readonly<{
   insert: (input: DocumentExtensionInput) => boolean;
