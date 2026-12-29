@@ -63,8 +63,10 @@ async function kernelJson<T>(response: Response, expected: number, action: strin
   return (await response.json()) as T;
 }
 
-export async function startNativeCuratedCollectionsFixture(): Promise<NativeCuratedCollectionsFixture> {
-  const stack = await startNativeWebStack();
+export async function startNativeCuratedCollectionsFixture({
+  mixedDiscovery = false,
+} = {}): Promise<NativeCuratedCollectionsFixture> {
+  const stack = await startNativeWebStack({ mixedDiscovery });
   let auth: NativeAuthStack | undefined;
   let closed = false;
   try {
