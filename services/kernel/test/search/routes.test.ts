@@ -4,6 +4,7 @@ import type { PublicFigureView } from '../../src/rating/public-figure-http.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { Admission } from '../../src/http/admission.ts';
 import { createApp } from '../../src/http/app.ts';
+import { issueBookDetailAdmission } from '../../src/http/book-detail-admission.ts';
 import { searchRoutes } from '../../src/search/http/routes.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { openApiDocument } from '../../src/http/openapi.ts';
@@ -255,6 +256,7 @@ test('signed Book search finishes on its preparation permit with a native reques
   const app = searchRoutes(createApp({ pool, access: preparing, admission, tokens }), {
     pool,
     routeKey,
+    issueBookDetailAdmission,
     search: service,
     access: preparing,
   });

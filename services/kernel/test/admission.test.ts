@@ -268,7 +268,11 @@ test('mounted Book Search reads the current platform opening only when admitted'
   const busy = gate();
   const running = admission.run('normal', later(), () => busy.opened);
   const first = admission.run('normal', later(), () => 'oldest');
-  const app = searchRoutes(createApp({ pool, admission }), { pool, routeKey: new Uint8Array(32).fill(13) });
+  const app = searchRoutes(createApp({ pool, admission }), {
+    pool,
+    routeKey: new Uint8Array(32).fill(13),
+    issueBookDetailAdmission,
+  });
   const trace = observeSql(pool);
   const openings = () =>
     trace.records.filter(({ statement }) => statement.includes(openingAdmission.sql.trim().replace(/;$/, '')));
@@ -312,7 +316,7 @@ test('Search and ordinary reads keep independent capacity under pressure', async
     createApp({ pool, admission }).get('/probe/read', { detail: { hide: true } }, ({ admission: lanes, job }) =>
       lanes.run('normal', job, () => ({ ok: true })),
     ),
-    { pool, routeKey: new Uint8Array(32).fill(13) },
+    { pool, routeKey: new Uint8Array(32).fill(13), issueBookDetailAdmission },
   );
   try {
     expect(search.waiting).toBe(1);

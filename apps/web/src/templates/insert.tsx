@@ -1,6 +1,6 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { DocumentSnapshot, SubjectBoard } from '@rezics/document';
-import { boardTemplate, citeTemplate } from '../threads/template-application';
+import { boardTemplate, citeTemplate } from './application';
 import type { TemplateDetail, TemplateSource } from '@rezics/document/template-library';
 import { prepareTemplate } from '@rezics/document/templates';
 import type { EditorExtensionTools } from '@rezics/editor';

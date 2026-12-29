@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { documentText, fromPlainText, type SubjectBoard } from '@rezics/document';
 import { instantiateTemplate, templateBoards, type TemplateDefinition } from '@rezics/document/templates';
-import { boardTemplate, citeTemplate, readTemplateAnswers } from './template-application';
+import { boardTemplate, citeTemplate } from '../templates/application';
+import { readTemplateAnswers } from '../templates/portable';
 import { templateIntent } from './template-intent';
 
 const templateId = '11111111-1111-7111-8111-111111111111';

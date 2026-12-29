@@ -16,7 +16,7 @@ import { m } from '../paraglide/messages.js';
 import { TemplatePreviewContent } from '../threads/subject-boards/template-preview';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { SubjectSelection } from './fields';
-import { readTemplateAnswers } from '../threads/template-application';
+import { readTemplateAnswers } from './portable';
 import { actionClass } from './visit';
 
 type Inputs = Record<string, unknown>;

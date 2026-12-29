@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
-import { SubjectSummarySchema } from '../semantic/http/summaries.ts';
+import { SubjectSummarySchema } from '../semantic/adapters/public-summary-schema.ts';
 import { readSubjectSummaryObservation } from './domain-ports.ts';
 import type { SubjectSummary } from '../semantic/summaries.ts';
 import { REALM_CATEGORY_KEYS, realmCategoryMatches, type RealmCategory } from './realm-categories.ts';

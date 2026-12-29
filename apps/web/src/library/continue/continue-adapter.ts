@@ -26,7 +26,7 @@ type NativeSession = NonNullable<NativeContinuePage['subjects'][number]['activeP
 const id = v.pipe(v.string(), v.uuid());
 const positiveInteger = v.pipe(v.number(), v.safeInteger(), v.minValue(1));
 const nullableText = v.nullable(v.string());
-// Match semantic/http/summaries.ts's closed safe summary, including withheld covers and labels.
+// Match the closed safe summary in semantic/contract/summaries.ts, including withheld covers and labels.
 const subject: v.GenericSchema<NativeSubject> = v.strictObject({
   id,
   type: v.string(),
