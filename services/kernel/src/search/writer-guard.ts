@@ -45,7 +45,7 @@ import {
   type CommandTransaction,
 } from '../command/command.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
-import { awaitRelayTransport } from '../events/relay-transport.ts';
+import { awaitRelayTransport } from '../events/relay-inputs.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { readPartition } from '../partition/partition.ts';

@@ -47,9 +47,6 @@ async function reofferNewerHead(caughtUp: boolean) {
       return new Map([[consumer, scan === 1 ? [first] : scan === 2 ? [newer] : []]]);
     },
   }));
-  mock.module('../../src/events/scheduled-checkpoints.ts', () => ({
-    withScheduledRelay: <T>(_pool: Pool, run: () => Promise<T>) => run(),
-  }));
   const { startRelays } = await import('../../src/events/relays.ts');
   const events: RelayScheduleObservation[] = [];
   let runs = 0;
@@ -117,9 +114,6 @@ async function resumeCapturedHead(caughtUp: boolean) {
         }
         return new Map([[subject, [{ partition_no: partition, position: String(observedHead) }]]]);
       },
-  }));
-  mock.module('../../src/events/scheduled-checkpoints.ts', () => ({
-    withScheduledRelay: <T>(_pool: Pool, run: () => Promise<T>) => run(),
   }));
   const { startRelays } = await import('../../src/events/relays.ts');
   const pool = { options: { max: 2 } } as Pool;
@@ -204,9 +198,6 @@ async function observeSchedule() {
   let discovered = [first, second];
   mock.module('../../src/events/relay-discovery.ts', () => ({
     createRelayDiscovery: () => async () => new Map([[consumer, discovered]]),
-  }));
-  mock.module('../../src/events/scheduled-checkpoints.ts', () => ({
-    withScheduledRelay: <T>(_pool: Pool, run: () => Promise<T>) => run(),
   }));
 
   const { startRelays } = await import('../../src/events/relays.ts');
@@ -345,9 +336,6 @@ async function yieldToQueuedHome(hasPeer: boolean) {
       return new Map([[consumer, []]]);
     },
   }));
-  mock.module('../../src/events/scheduled-checkpoints.ts', () => ({
-    withScheduledRelay: <T>(_pool: Pool, run: () => Promise<T>) => run(),
-  }));
   const { startRelays } = await import('../../src/events/relays.ts');
   const events: RelayScheduleObservation[] = [];
   const starts: [number, bigint][] = [];
@@ -407,12 +395,9 @@ async function observeParkedTransport(control: 'pause' | 'stop') {
     createRelayDiscovery: () => async (consumers: readonly string[]) =>
       new Map(consumers.map((id) => [id, backlogs.get(id) ?? []])),
   }));
-  mock.module('../../src/events/scheduled-checkpoints.ts', () => ({
-    withScheduledRelay: <T>(_pool: Pool, run: () => Promise<T>) => run(),
-  }));
 
   const { startRelays } = await import('../../src/events/relays.ts');
-  const { awaitRelayTransport } = await import('../../src/events/relay-transport.ts');
+  const { awaitRelayTransport } = await import('../../src/events/relay-inputs.ts');
   const { createOpenSearch, SearchUnavailableError } = await import('../../src/search/opensearch.ts');
   const { submitSubjectRelay } = await import('../../src/search/subject-relay-recovery.ts');
   const pool = { options: { max: 2 } } as Pool;

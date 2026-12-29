@@ -11,10 +11,11 @@ import {
   type ProjectionTrace,
   type RelayIntake,
 } from '../src/events/log.ts';
-import { advanceProjectedCheckpoint, withScheduledRelay } from '../src/events/scheduled-checkpoints.ts';
+import { advanceProjectedCheckpoint } from '../src/events/scheduled-checkpoints.ts';
+import { withScheduledRelay } from '../src/events/relay-context.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from '../src/search/identity-epoch-participant-events.ts';
 import { createBookBirthAdmission, type BookBirthWrite } from '../src/search/discovery-book-dispatch.ts';
-import { awaitRelayTransport } from '../src/events/relay-transport.ts';
+import { awaitRelayTransport } from '../src/events/relay-inputs.ts';
 import { startRelays, type Relay, type RelayScheduleObservation } from '../src/events/relays.ts';
 import { costOfPlanEvidence } from './support/growth-cost.ts';
 

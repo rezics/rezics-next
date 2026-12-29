@@ -1,6 +1,10 @@
 import type { Pool } from 'pg';
 import { awaitRelayTransport } from './relay-transport.ts';
 
+// A participant can observe its scheduling scope even while parked without a grant.
+export { awaitRelayTransport };
+export { isScheduledRelay } from './relay-context.ts';
+
 // Discovery can omit its term lookup while keeping the second result in place.
 type ExternalInputs = readonly [primary: Promise<unknown>, secondary?: Promise<unknown> | undefined];
 
