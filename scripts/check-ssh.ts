@@ -301,8 +301,54 @@ async function within<T>(timeoutMs: number, work: Promise<T>): Promise<T | null>
   }
 }
 
-async function stopAndReap(operation: OwnedSshTransport): Promise<OwnedSshTransportCleanup> {
-  return reapOwnedSshTransport(operation);
+/** A multiplexed peer can hold either pipe open even after the client's entire group has exited. */
+export async function captureSshReply(argv: string[], timeoutMs: number) {
+  const operation = spawnOwnedSshTransport<'ignore', 'pipe', 'pipe'>(argv, {
+    stdin: 'ignore',
+    stdout: 'pipe',
+    stderr: 'pipe',
+    env: process.env,
+  });
+  const { child } = operation;
+  const pending = new Set<ReadableStreamDefaultReader<Uint8Array>>();
+  const read = async (stream: ReadableStream<Uint8Array>) => {
+    const reader = stream.getReader();
+    pending.add(reader);
+    const decoder = new TextDecoder();
+    let text = '';
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) return text + decoder.decode();
+        text += decoder.decode(value, { stream: true });
+      }
+    } finally {
+      pending.delete(reader);
+      reader.releaseLock();
+    }
+  };
+  // Observe either pipe failing before exit and route it as a transport failure after cleanup.
+  const output = Promise.all([read(child.stdout), read(child.stderr)]).then(
+    ([stdout, stderr]) => ({ reply: { stdout, stderr }, readError: undefined }),
+    () => ({ reply: null, readError: 'SSH output read failed' }),
+  );
+  try {
+    const deadline = performance.now() + timeoutMs;
+    let code: number | null;
+    let cleanup: OwnedSshTransportCleanup;
+    try {
+      code = await within(timeoutMs, child.exited);
+    } finally {
+      // An owned proxy may itself be holding the pipe. Reap first, then spend only the remaining budget.
+      cleanup = await reapOwnedSshTransport(operation);
+    }
+    const drainMs = Math.max(0, Math.min(SSH_OPERATION_CLEANUP_GRACE_MS, deadline - performance.now()));
+    const result = cleanup.terminal ? await within(drainMs, output) : null;
+    return { code, cleanup, reply: result?.reply ?? null, readError: result?.readError };
+  } finally {
+    // Cancellation is local to our readers. Never join the peer or treat a canceled read as EOF.
+    for (const reader of pending) void reader.cancel().catch(() => {});
+  }
 }
 
 export type MasterControlResult = { code: number; output: string; cleanupTerminal: boolean; timedOut?: boolean };
@@ -347,32 +393,19 @@ async function masterControl(
   operation: 'check' | 'exit',
   timeoutMs: number,
 ): Promise<MasterControlResult> {
-  const transport = spawnOwnedSshTransport(sshControlArgv(host, directory, operation), {
-    stdin: 'ignore',
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: process.env,
-  });
-  const child = transport.child;
-  const output = Promise.all([
-    new Response(child.stdout as ReadableStream<Uint8Array>).text(),
-    child.stderr instanceof ReadableStream ? new Response(child.stderr).text() : Promise.resolve(''),
-  ]).then(([stdout, stderr]) => stdout + stderr);
-  const code = await within(timeoutMs, child.exited);
-  const cleanup = await stopAndReap(transport);
-  const text = cleanup.terminal ? await output : '';
+  const { code, cleanup, reply } = await captureSshReply(sshControlArgv(host, directory, operation), timeoutMs);
   return {
     code: code ?? 255,
-    output: text,
+    output: reply ? reply.stdout + reply.stderr : '',
     cleanupTerminal: cleanup.terminal,
-    ...(code === null ? { timedOut: true } : {}),
+    ...(code === null || !reply ? { timedOut: true } : {}),
   };
 }
 
 /** True when the host's persisted master is alive and accepting multiplexed sessions. */
 export async function hostMasterIsLive(host: SshControlHost, directory: string, timeoutMs = 1_000): Promise<boolean> {
   const result = await masterControl(host, directory, 'check', timeoutMs);
-  return result.code === 0 && result.cleanupTerminal;
+  return result.code === 0 && result.cleanupTerminal && !result.timedOut;
 }
 
 /**
@@ -618,30 +651,22 @@ export async function acquireHostControl(
     let lastDetail = 'control probe failed';
     for (let attempt = 0; attempt < 2; attempt += 1) {
       // The shared lease spans probe startup and the entire run; retirement cannot race successful admission.
-      const transport = spawnOwnedSshTransport(
+      const { code, cleanup, reply, readError } = await captureSshReply(
         sshControlArgv(host, root, undefined, `# REMOTE_CHECK_CONTROL_PROBE\nprintf '${CONTROL_OK}\\n'`),
-        { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', env: process.env },
+        timeoutMs,
       );
-      const child = transport.child;
-      const output = Promise.all([
-        new Response(child.stdout as ReadableStream<Uint8Array>).text(),
-        child.stderr instanceof ReadableStream ? new Response(child.stderr).text() : Promise.resolve(''),
-      ]).then(([stdout, stderr]) => stdout + stderr);
-      const code = await within(timeoutMs, child.exited);
-      const cleanup = await stopAndReap(transport);
       if (!cleanup.terminal) {
         const result = code === null ? 'control probe timed out' : `control probe exited ${code}`;
         throw new Error(
           `remote-check: connection to ${host.name} failed during control probe: ${result}; ${cleanup.reason}`,
         );
       }
-      if (code === null) {
-        lastDetail = probeFailureDetail(await output, null);
-        if (attempt === 1)
-          throw new Error(`remote-check: connection to ${host.name} failed during control probe: ${lastDetail}`);
+      if (!reply) {
+        lastDetail = readError ?? 'control probe output timed out';
+        if (code !== null) lastDetail += ` (exit ${code})`;
         continue;
       }
-      const text = await output;
+      const text = reply.stdout + reply.stderr;
       if (code === 0 && text.includes(CONTROL_OK)) {
         const key = leaseKey(root, host.name);
         const held = liveLeases.get(key);
@@ -659,9 +684,6 @@ export async function acquireHostControl(
         };
       }
       lastDetail = probeFailureDetail(text, code);
-      if (attempt === 1) {
-        throw new Error(`remote-check: connection to ${host.name} failed during control probe: ${lastDetail}`);
-      }
     }
     throw new Error(`remote-check: connection to ${host.name} failed during control probe: ${lastDetail}`);
   } finally {
