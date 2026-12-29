@@ -133,6 +133,7 @@ export function KnowledgeBacklinksPanel({
   isCurrent,
   onRetire,
   region,
+  titleId,
 }: {
   address: KnowledgePrivateAddress;
   target: Pick<KnowledgeHistoryRow, 'revisionId' | 'sha256' | 'title'> | null;
@@ -143,6 +144,7 @@ export function KnowledgeBacklinksPanel({
   isCurrent: () => boolean;
   onRetire: (state: 'retired' | 'signed-out') => void;
   region: string;
+  titleId?: string;
 }) {
   const heading = useId();
   const pickerHeading = useId();
@@ -402,8 +404,13 @@ export function KnowledgeBacklinksPanel({
     </Button>
   );
   return (
-    <section id={region} aria-labelledby={heading} className="min-w-0 space-y-4 border-t border-border pt-4">
-      <h4 id={heading} className="font-semibold">
+    <section
+      id={region}
+      aria-labelledby={heading}
+      aria-describedby={titleId}
+      className="min-w-0 space-y-4 border-t border-border pt-4"
+    >
+      <h4 id={heading} className={titleId ? 'sr-only' : 'font-semibold'}>
         {target ? m.knowledge_backlinks_heading({}, options) : m.knowledge_backlinks_live({}, options)}
       </h4>
       {!target && <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_live_hint({}, options)}</p>}
@@ -628,12 +635,13 @@ export function KnowledgeBacklinksPanel({
                     className="min-w-0 divide-y divide-border [overflow-wrap:anywhere]"
                     onKeyDown={(event) => {
                       if (
-                        (hasFilter || first) &&
+                        (showTitleFilter || hasFilter || first) &&
                         event.key === 'Escape' &&
                         !event.defaultPrevented &&
                         !event.nativeEvent.isComposing
                       ) {
                         event.preventDefault();
+                        event.stopPropagation();
                         returnToSources();
                       }
                     }}

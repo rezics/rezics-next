@@ -64,8 +64,8 @@ its sheet in date order, including those outside the search results or linked to
 Subjects. Ties keep draft order. The outline, timeline, Author review and editor agree.
 Changing the date can move the event to a different position.
 
-Check the pin under the sheet name. Choose **Map marker** to inspect a pin on another
-sheet. The marker number follows the source drawing's order and stays the same when
+Use **Map marker** to inspect pins on other sheets. Open several in the list and close
+each separately. The number follows the source drawing's order and stays the same when
 you reveal spoiler layers. This distinguishes pins even with identical names and layers.
 If the pin is hidden or missing, the editor keeps its saved marker key visible. Choose
 another marker or **Entire sheet** in the event to change that reference.
@@ -91,9 +91,9 @@ events. The [comparison](../../../../docs/research/product-visits/timeline.md) u
 validated definition. For n events, sorting costs O(n log n). Each linked event checks at most
 eight sheet levels and two passes over 200 bindings. Counting counterparts within dates
 costs at most 256 × 256 comparisons. Memory is linear. The list renders eight events
-per page and the comparison shows two at a time. The list reuses the active drawing
-and reads at most one other drawing on request. Comparison reads only the two
-selected places, reusing the active drawing when applicable. Only the active sheet
+per page. Each open marker reuses the active drawing or reads one other drawing on
+demand. Closing the row or leaving that page releases its read. Comparison reads
+only its two places and also reuses the active drawing. Only the active sheet
 can show explicitly revealed layers. Neither route reads reader journals or other
 atlas versions.
 
@@ -280,7 +280,8 @@ the event and one through its marker. Rename or remove the city event and repeat
 event must never take its place.
 
 In **Subject timeline**, open **A five-minute transfer**, then **Subject timeline**.
-Compare the ledger with both reports, clear the filter and find the undated ticket.
+Open both off-sheet markers. Close the ledger's marker and check that the other stays
+visible. Compare the ledger with both reports, clear the filter and find the undated ticket.
 Change the ledger date to −2 and return to the transfer. The two linked entrances
 remain simultaneous. The conflict clears. Check the driver’s separate call as well.
 

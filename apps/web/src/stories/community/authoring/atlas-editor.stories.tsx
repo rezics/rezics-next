@@ -2,6 +2,7 @@ import { AppShell } from '../../../shell/shell';
 import { useEffect, useState } from 'react';
 import { author, prepareManuscript } from '../../content/studio/studio-manuscript-fixture';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
 import type { AtlasDetail, AtlasReference } from '@rezics/document/atlas';
 import type { StudioSelection } from '../../../atlas/studio-events';
 import { AtlasReleasePreview } from '../../../atlas/release';
@@ -254,5 +255,34 @@ export const FromPost: Story = { args: { mode: 'new' } };
 export const MissingMapAndConflict: Story = { args: { mode: 'conflict' } };
 export const TransferPreview: Story = { args: { mode: 'transfer' } };
 export const SubjectTimeline: Story = { args: { mode: 'timeline' } };
+
+export const InspectMapMarkers: Story = {
+  ...SubjectTimeline,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const starts = (label: string) => (name: string) => name.startsWith(label);
+    await userEvent.click(await canvas.findByRole('button', { name: starts(m.atlas_world_outline()) }));
+    await userEvent.click(await body.findByRole('tab', { name: starts(m.geography_events()) }));
+    await userEvent.click(await body.findByRole('button', { name: /A five-minute transfer/ }));
+    const name = m.atlas_chronology_title();
+    await userEvent.click(await canvas.findByRole('button', { name }));
+    const timeline = within(await body.findByRole('dialog', { name }));
+    const [ledger, driver] = timeline.getAllByRole('button', { name: starts(m.atlas_studio_marker()) });
+    await userEvent.click(ledger!);
+    await userEvent.click(driver!);
+    await expect(ledger).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(ledger!);
+    const compare = timeline.getByRole('button', {
+      name: (label) => label.startsWith(m.atlas_chronology_compare()) && label.includes('ferryman'),
+    });
+    await userEvent.click(compare);
+    await userEvent.click(timeline.getByRole('button', { name: m.atlas_reader_back() }));
+    await expect(compare).toHaveFocus();
+    await expect(ledger).toHaveAttribute('aria-expanded', 'false');
+    await expect(driver).toHaveAttribute('aria-expanded', 'true');
+  },
+};
+
 export const RevealComparison: Story = { args: { mode: 'compare' } };
 export const TwoChoices: Story = { args: { mode: 'choices' } };

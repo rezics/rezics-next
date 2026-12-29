@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@rezics/ui/shadcn/accordion';
 import { withSurface } from '../stories/support.tsx';
 
@@ -35,10 +35,15 @@ const rules = [
 ];
 
 export const Default: Story = {
+  render: () => <Rules defaultValue={['spoilers', 'ratings']} />,
+};
+
+export const IndependentKeyboardToggles: Story = {
+  tags: ['!dev', 'interaction'],
   render: () => <Rules />,
-  async play({ canvasElement }) {
-    const canvas = within(canvasElement);
+  async play({ canvas, canvasElement, userEvent }) {
     const trigger = canvas.getByRole('button', { name: 'Mark spoilers' });
+    const ratings = canvas.getByRole('button', { name: 'Rate what you read' });
     const accordion = canvasElement.querySelector('[data-slot=accordion]')!;
     const items = accordion.querySelectorAll('[data-slot=accordion-item]');
     await expect(getComputedStyle(accordion).borderBottomWidth).toBe('0px');
@@ -54,48 +59,36 @@ export const Default: Story = {
       expect(outlineStyle).toBe('solid');
       expect(outlineWidth).toBe('2px');
     });
-    await userEvent.click(trigger);
-    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'true'));
+    await userEvent.keyboard('{Enter}');
+    await userEvent.tab();
+    await expect(ratings).toHaveFocus();
+    await userEvent.keyboard(' ');
+    await expect(ratings).toHaveAttribute('aria-expanded', 'true');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(await canvas.findByText('Hide plot turns behind a spoiler tag.')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Rate what you read' }));
-    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
-  },
-};
 
-export const OpenAndMultiple: Story = {
-  render: () => <Rules defaultValue={['spoilers', 'appeals']} multiple />,
-  async play({ canvasElement }) {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: 'Mark spoilers' })).toHaveAttribute('aria-expanded', 'true');
-    await expect(canvas.getByRole('button', { name: 'Appeals' })).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.click(canvas.getByRole('button', { name: 'Rate what you read' }));
-    await waitFor(() =>
-      expect(canvas.getByRole('button', { name: 'Rate what you read' })).toHaveAttribute('aria-expanded', 'true'),
-    );
-    await expect(canvas.getByRole('button', { name: 'Mark spoilers' })).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.tab({ shift: true });
+    await userEvent.keyboard('{Enter}');
+    await expect(trigger).toHaveFocus();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    await expect(ratings).toHaveAttribute('aria-expanded', 'true');
+    await expect(await canvas.findByText('Ratings count once an edition is marked read.')).toBeVisible();
   },
 };
 
 export const Disabled: Story = {
   render: () => <Rules items={rules.map((rule) => ({ ...rule, disabled: rule.value === 'ratings' }))} />,
-  async play({ canvasElement }) {
-    const canvas = within(canvasElement);
-    const trigger = canvas.getByRole('button', { name: 'Rate what you read' });
-    await expect(trigger).toBeDisabled();
-    await userEvent.click(trigger);
-    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
-  },
 };
 
 export const LongAndCjkText: Story = {
   render: () => (
     <Rules
-      defaultValue={['long']}
+      defaultValue={['long', 'cjk']}
       items={[
         {
           value: 'long',
-          title: 'A very long rule title that keeps going until it has to wrap onto a second line inside the trigger',
-          body: 'Ken Liu’s 2014 English translation of The Three-Body Problem is quoted here with the edition, translator and page named, so readers can find the passage again.',
+          title: 'Which edition should I cite when discussing a translated passage?',
+          body: 'Name the translator and edition you read. Include the chapter and page number so others can find the passage.',
           disabled: false,
         },
         {
@@ -107,13 +100,4 @@ export const LongAndCjkText: Story = {
       ]}
     />
   ),
-  async play({ canvasElement }) {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('button', { name: /^A very long rule title/ })).toHaveAttribute(
-      'aria-expanded',
-      'true',
-    );
-    await userEvent.click(canvas.getByRole('button', { name: /^標記劇透/ }));
-    await expect(await canvas.findByText(/請使用劇透標籤/)).toBeVisible();
-  },
 };

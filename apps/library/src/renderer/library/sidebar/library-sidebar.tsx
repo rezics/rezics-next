@@ -3,7 +3,7 @@ import { LibraryRailGroup, LibraryRailItem } from '@rezics/ui/library-rail';
 import { Button } from '@rezics/ui/shadcn/button';
 import { GameMenu } from '../shelf/game-menu';
 import { Folder, FolderPlus, Gamepad2, Heart, LayoutGrid, ListFilter, Plus } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import { GameArt } from '../shelf/library-covers';
 import { LibraryFilters } from './library-filters';
 import {
@@ -25,7 +25,7 @@ function GameRows({
   playing,
   open,
   openGroup,
-  groupId,
+  current,
   renderActions,
 }: {
   editionLabels: ReadonlyMap<string, string>;
@@ -34,20 +34,38 @@ function GameRows({
   row: RailGroup;
   active?: string | undefined;
   playing?: string | undefined;
-  open: (game: Instance) => void;
+  open: (game: Instance, collectionId?: string) => void;
   openGroup: (id: string) => void;
-  groupId?: string | undefined;
+  current: boolean;
   renderActions?: ((game: Instance) => ReactNode) | undefined;
 }) {
-  const [more, setMore] = useState(0);
-  const [earlier, setEarlier] = useState(0);
+  const [page, setPage] = useState({ anchor: active, earlier: 0, later: 0 });
   const { from, to } = libraryWindow(
     row.games,
-    expanded ? active : undefined,
-    earlier,
-    more,
+    expanded ? page.anchor : undefined,
+    page.earlier,
+    page.later,
     row.collection ? 8 : undefined,
   );
+  const visible = expanded ? row.games.slice(from, to) : [];
+  // Opening a visible game must not slide the window or reset another collection's position.
+  if (expanded && active && active !== page.anchor && !visible.some((game) => game.id === active)) {
+    setPage({ anchor: active, earlier: 0, later: 0 });
+  }
+  // Reveal the first member on a deliberate expansion at the bottom of a short rail.
+  const opening = useRef(false);
+  const revealFirst = useCallback((list: HTMLElement | null) => {
+    if (!list || !opening.current) return;
+    opening.current = false;
+    const group = list.closest('[data-slot="library-rail-group"]');
+    const rail = group?.closest('nav');
+    if (!group || !rail) return;
+    const { top, bottom } = rail.getBoundingClientRect();
+    const first = list.firstElementChild ?? list;
+    const missing = first.getBoundingClientRect().bottom - bottom;
+    const room = group.getBoundingClientRect().top - top;
+    if (missing > 0 && room > 0) rail.scrollTop += Math.min(Math.ceil(missing), Math.floor(room));
+  }, []);
   const Icon = row.id === 'favorites' ? Heart : row.collection?.mode === 'dynamic' ? ListFilter : Folder;
   return (
     <LibraryRailGroup
@@ -55,17 +73,20 @@ function GameRows({
       label={<bdi>{row.title}</bdi>}
       icon={row.collection && <Icon />}
       count={row.games.length}
-      current={row.id === groupId}
+      current={current}
       expanded={expanded}
       disclosureLabel={(expanded ? 'Collapse ' : 'Expand ') + row.title}
-      onExpandedChange={onExpandedChange}
+      onExpandedChange={(show) => {
+        opening.current = show;
+        onExpandedChange(show);
+      }}
       render={
         row.collection
           ? (content) => (
               <button
                 type="button"
                 aria-label={'Open ' + row.title + ' collection'}
-                aria-current={row.id === groupId ? 'page' : undefined}
+                aria-current={current ? 'page' : undefined}
                 title={row.title}
                 onClick={() => openGroup(row.id)}
               >
@@ -77,15 +98,15 @@ function GameRows({
     >
       {expanded &&
         (row.games.length ? (
-          <ul>
+          <ul ref={revealFirst}>
             {from > 0 && (
               <li>
-                <Button variant="ghost" size="sm" onClick={() => setEarlier(earlier + 1)}>
+                <Button variant="ghost" size="sm" onClick={() => setPage({ ...page, earlier: page.earlier + 1 })}>
                   Show previous ({from})
                 </Button>
               </li>
             )}
-            {row.games.slice(from, to).map((game, index) => {
+            {visible.map((game, index) => {
               const edition = editionLabels.get(game.id);
               const label = edition ? game.name + ' · ' + edition : game.name;
               return (
@@ -102,7 +123,7 @@ function GameRows({
                           type="button"
                           className="rail-game"
                           aria-current={game.id === active ? 'page' : undefined}
-                          onClick={() => open(game)}
+                          onClick={() => open(game, row.collection?.id)}
                           title={label}
                         >
                           {content}
@@ -115,14 +136,16 @@ function GameRows({
             })}
             {row.games.length > to && (
               <li>
-                <Button variant="ghost" size="sm" onClick={() => setMore(more + 1)}>
+                <Button variant="ghost" size="sm" onClick={() => setPage({ ...page, later: page.later + 1 })}>
                   Show more ({row.games.length - to})
                 </Button>
               </li>
             )}
           </ul>
         ) : (
-          <p className="rail-empty">No games here yet.</p>
+          <p ref={revealFirst} className="rail-empty">
+            No games here yet.
+          </p>
         ))}
     </LibraryRailGroup>
   );
@@ -146,6 +169,7 @@ export function GameSidebar({
   filter,
   change,
   matched,
+  activeGroup,
   open,
   openGroup,
   active,
@@ -168,7 +192,8 @@ export function GameSidebar({
   filter: LibraryFilter;
   change: (filter: LibraryFilter) => void;
   matched: Instance[];
-  open: (game: Instance) => void;
+  activeGroup?: string | undefined;
+  open: (game: Instance, collectionId?: string) => void;
   openGroup: (id: string) => void;
   active?: string | undefined;
   playing?: string | undefined;
@@ -186,15 +211,31 @@ export function GameSidebar({
   const filtered = hasFilter(filter);
   const games = filtered ? matched : index.all;
   const rows = useMemo(() => railGroups(index, grouping, games, filtered), [index, grouping, games, filtered]);
-  const [choice, choose] = useState<{ grouping: Grouping; id: string | null; active: string | undefined }>();
-  const chosen = choice?.grouping === grouping ? choice : undefined;
-  const source = chosen?.id ? rows.find((row) => row.id === chosen.id) : undefined;
-  const expanded =
-    chosen?.id === null && chosen.active === active
-      ? null
-      : source && (!active || chosen?.active === active || source.games.some((game) => game.id === active))
-        ? source.id
-        : initialRailGroup(rows, groupId, active);
+  // A search can hide whole groups. Its disclosure choices never replace the workspace's.
+  const [opened, setOpened] = useState<Partial<Record<Grouping, ReadonlySet<string>>>>({});
+  const [search, setSearch] = useState<{ filter: LibraryFilter; grouping: Grouping; ids: ReadonlySet<string> }>();
+  const choices = filtered
+    ? search?.filter === filter && search.grouping === grouping
+      ? search.ids
+      : undefined
+    : opened[grouping];
+  const source = useMemo(
+    () => initialRailGroup(rows, activeGroup ?? groupId, active),
+    [rows, activeGroup, groupId, active],
+  );
+  const expanded = choices ?? new Set(source ? [source] : []);
+  function remember(ids: ReadonlySet<string>) {
+    if (filtered) setSearch({ filter, grouping, ids });
+    else setOpened((previous) => ({ ...previous, [grouping]: ids }));
+  }
+  // Seed each view once, when its rows arrive. Shelf navigation never toggles a group.
+  if (!choices && source) remember(expanded);
+  function toggle(id: string, show: boolean) {
+    const ids = new Set(expanded);
+    if (show) ids.add(id);
+    else ids.delete(id);
+    remember(ids);
+  }
   return (
     <>
       <div className="rail-home">
@@ -234,15 +275,15 @@ export function GameSidebar({
         {rows.map((row) => (
           <GameRows
             key={row.id}
-            expanded={row.id === expanded}
-            onExpandedChange={(open) => choose({ grouping, active, id: open ? row.id : null })}
+            expanded={expanded.has(row.id)}
+            onExpandedChange={(show) => toggle(row.id, show)}
             editionLabels={index.editionLabels}
             row={row}
-            active={active}
+            active={row.id === source ? active : undefined}
             playing={playing}
             open={open}
             openGroup={openGroup}
-            groupId={groupId}
+            current={!active && row.id === groupId}
             renderActions={renderActions}
           />
         ))}

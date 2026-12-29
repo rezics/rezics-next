@@ -9,7 +9,7 @@ import { subjectHref } from '../subject/subject-href';
 import { exactRevisionHref, replySelector } from './exact-revision-href';
 import { checkReplyEvidence, type ReplyEdition, type ReplyEvidence } from './reply-evidence';
 
-/** Mounted only for the open row. Page, reader and revision changes unmount the disclosure. */
+/** Each open edition owns its check. Page, reader and revision changes unmount every disclosure. */
 export function ReplyEditionChoice({
   id,
   reply,
@@ -63,8 +63,7 @@ export function ReplyEditionChoice({
   useEffect(() => {
     if (edition === undefined) return;
     const row = panel.current?.parentElement;
-    if (row?.contains(document.activeElement) || document.activeElement === document.body)
-      row?.scrollIntoView({ block: 'nearest' });
+    if (row?.contains(document.activeElement)) row.scrollIntoView({ block: 'nearest' });
   }, [edition]);
 
   return (

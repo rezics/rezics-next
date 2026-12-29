@@ -1,5 +1,7 @@
 import type { ZonePage } from '@rezics/composition';
-import type { Meta } from '@storybook/react-vite';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import { fixtureZoneId as id } from './zone-management-fixtures';
 import { settingsStory } from '../settings/routed-settings';
 import type { RoutedZoneFixture } from '../settings/routed-fixture';
@@ -97,3 +99,34 @@ function handbook(size: number): RoutedZoneFixture {
 export const Pocket = settingsStory(handbook(2));
 export const Weekend = settingsStory(handbook(40));
 export const Season = settingsStory(handbook(100));
+
+export const CompareDestinations: StoryObj = {
+  ...Weekend,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const summary = await within(canvasElement).findByText(m.zone_links_title({ count: 0 }), { selector: 'summary' });
+    await userEvent.click(summary);
+    const list = within(summary.closest('details')!);
+    const missing = list.getByRole('button', { name: /old-market/ });
+    const pier = list.getByRole('button', { name: /Meet at Pier.*departures/ });
+    await userEvent.click(list.getByRole('button', { name: m.zone_guide_check() }));
+    await waitFor(() => expect(pier).toBeEnabled());
+    await userEvent.click(missing);
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    const confirmed = within(pier.closest('li')!);
+    const unconfirmed = within(missing.closest('li')!);
+    await expect(confirmed.getByRole('link', { name: m.zone_words_source() })).toBeVisible();
+    await expect(missing).toHaveAttribute('aria-expanded', 'true');
+    await expect(unconfirmed.queryByRole('link')).toBeNull();
+    await userEvent.click(confirmed.getByRole('button', { name: m.zone_links_change() }));
+    await userEvent.type(confirmed.getByRole('textbox'), ' east');
+    await userEvent.click(missing);
+    await expect(list.getByRole('textbox')).toHaveValue('Meet at Pier east');
+    await userEvent.click(missing);
+    await userEvent.click(unconfirmed.getByRole('button', { name: m.zone_links_change() }));
+    await expect(list.getByRole('textbox')).toHaveValue('Meet at Market square');
+    await userEvent.type(list.getByRole('searchbox'), 'Market');
+    await expect(missing).toHaveAttribute('aria-expanded', 'false');
+    await expect(list.queryByRole('textbox')).toBeNull();
+  },
+};

@@ -197,7 +197,7 @@ async function verify(output: string, sandbox: string) {
       assert.deepEqual(await titles(page, rail), matches);
       assert.deepEqual(await titles(page, cards), matches);
       await page.getByRole('checkbox', { name: 'Played', exact: true }).click();
-      await heading('No games match');
+      await heading('No matches in this workspace');
       await page.getByText('0 matches', { exact: true }).waitFor();
       assert.equal(await page.locator(rail).count(), 0);
       assert.equal(await page.locator(cards).count(), 0);

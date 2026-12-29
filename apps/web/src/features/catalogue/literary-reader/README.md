@@ -46,13 +46,14 @@ sentence of the Edition’s own description and its publication facts. A local n
 otherwise identical entries. Only a current inverse `schema:exampleOfWork` row with a disclosed
 Edition target offers **Reading options**.
 
-Expand one row to resolve its [reading action](../../../books/reader/contents.md). The Edition ID
-scopes both discovery and the reader’s checkpoint. The Work's own action and other editions keep their
+Expand a row to resolve its [reading action](../../../books/reader/contents.md). Keep several rows
+open to compare credits and reading options. The Edition ID scopes both discovery and the reader’s
+checkpoint. The Work's own action and other editions keep their
 own addresses. A saved release can remain readable after its outline changes. **Online contents** opens the
 chosen Edition's current publication choices. A print listing or failed lookup leaves the bibliographic
 link available without promising text. Opening a row never saves a position.
-**Check next edition** moves focus to the next visible Edition on this page and expands its own
-reading options. Each activation checks one printing. The last one ends the sequence.
+**Check next edition** moves focus to the next visible Edition on this page. It opens that row
+only if needed and leaves the other rows alone. The last one ends the sequence.
 
 Check the [translator and ISBN](edition-identity.tsx) beside the action. Only a fresh Edition
 overview confirming this exact Work statement, reader, Context and release supplies those facts.
@@ -146,9 +147,9 @@ With two or three choices, use **Check reading options** in the picker or **Read
 **Details** and **Chapters**. [Compare the printings](./edition-choice.tsx) in choice order. Each row
 keeps the edition language, translator and ISBN beside its own reading action. A missing credit
 does not prevent reading. An unverified Work link prevents checking that edition. Retry just the
-affected row. From **Details** the individual button still checks only one column at a time.
+affected row. In **Details**, open or close each column’s reading options independently.
 
-Only the active reading view checks all selected publications. Each check uses the same
+The **Reading options** tab checks all selected publications together. Each check uses the same
 [checkpoint and discovery rules](../../../books/reader/contents.md) as an individual printing.
 **Continue reading** identifies the saved chapter and its language when offered. **Read** opens the
 reader’s confirmed start. **Online contents** can be the only option. Catalogue chapters alone
@@ -283,6 +284,6 @@ document read or target hydration.
 
 Two printings can have identical visible descriptions while only one credits a particular translator.
 Opening **Reading options** adds one ordinary overview request for that row in parallel with the
-existing reading lookup. Each retry repeats only its own read. Closing or switching rows releases
-the previous overview. No adjacent pages are read. Checking N choices by hand can cost N overview
-reads. This is suitable for checking one candidate and cannot serve as a complete translator search.
+existing reading lookup. Each retry repeats only its own read. Closing a row releases its overview.
+Changing the page or filters releases the open rows. No adjacent pages are read. Checking N choices
+by hand can cost N overview reads on the current page. This cannot serve as a complete translator search.

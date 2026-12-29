@@ -114,64 +114,64 @@ function Results<Row, Cursor>({
   );
 }
 
-function Clips({ rows }: { rows: Entry[] }) {
+function RelatedClip({ item }: { item: Entry }) {
   const { getClip } = useCapture();
   const [clip, select] = useState<SavedClip>();
   const [busy, wait] = useState(false);
-  const [error, fail] = useState('');
-  async function read(item: Entry) {
-    fail('');
-    select(undefined);
-    if (clip?.id === item.id) return;
+  const [error, fail] = useState(false);
+  async function toggle() {
+    if (clip) {
+      select(undefined);
+      return;
+    }
+    fail(false);
     wait(true);
     try {
       const copy = await getClip(item.id);
-      if (copy.revision !== item.revision) throw new Error();
+      if (copy.id !== item.id || copy.revision !== item.revision) throw new Error();
       select(copy);
     } catch {
-      fail('This clip may have changed or been removed. Search this device again.');
+      fail(true);
     } finally {
       wait(false);
     }
   }
   return (
-    <>
-      {error && <p role="alert">{error}</p>}
-      {rows.map((item) => (
-        <article className="stack" key={item.id}>
-          <div className="listing">
-            <Button
-              className="entry"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => void read(item)}
-              aria-expanded={clip?.id === item.id}
-            >
-              <ClipSummary item={item} />
-              <ChevronDown aria-hidden className={clip?.id === item.id ? 'rotate-180' : undefined} />
-            </Button>
-          </div>
-          {clip?.id === item.id && (
-            <>
-              <a href={clip.url} target="_blank" rel="noreferrer">
-                {clip.site} ↗
-              </a>
-              {clip.markdown && (
-                <pre tabIndex={0} className="raw box">
-                  {clip.markdown}
-                </pre>
-              )}
-              {clip.note && (
-                <div>
-                  <strong>Private annotation</strong>
-                  <pre className="raw">{clip.note}</pre>
-                </div>
-              )}
-            </>
+    <article className="stack">
+      <div className="listing">
+        <Button
+          className="entry"
+          variant="ghost"
+          focusableWhenDisabled
+          disabled={busy}
+          aria-busy={busy}
+          aria-expanded={!!clip}
+          onClick={() => void toggle()}
+        >
+          <ClipSummary item={item} />
+          <ChevronDown aria-hidden className={clip ? 'rotate-180' : undefined} />
+        </Button>
+      </div>
+      {error && <p role="alert">This clip may have changed or been removed. Search this device again.</p>}
+      {clip && (
+        <>
+          <a href={clip.url} target="_blank" rel="noreferrer">
+            {clip.site} ↗
+          </a>
+          {clip.markdown && (
+            <pre tabIndex={0} className="raw box">
+              {clip.markdown}
+            </pre>
           )}
-        </article>
-      ))}
-    </>
+          {clip.note && (
+            <div>
+              <strong>Private annotation</strong>
+              <pre className="raw">{clip.note}</pre>
+            </div>
+          )}
+        </>
+      )}
+    </article>
   );
 }
 
@@ -219,7 +219,7 @@ function DeviceResults({ term }: { term: string }) {
       )}
       {(!switchable || view === 'clips') && (
         <Results grouped={switchable} title="Clips and notes" results={clips}>
-          {(rows) => <Clips rows={rows} />}
+          {(rows) => rows.map((item) => <RelatedClip key={item.id + ':' + item.revision} item={item} />)}
         </Results>
       )}
     </>

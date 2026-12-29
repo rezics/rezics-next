@@ -347,7 +347,29 @@ function EarlierChoices({
   );
 }
 
-function ComparisonReading({ edition, locale, row }: { edition: Candidate; locale: Locale; row: string }) {
+type ComparisonReadingProps = { edition: Candidate; locale: Locale; row: string };
+
+function ColumnReadingOptions(props: ComparisonReadingProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button
+        variant="secondary"
+        type="button"
+        aria-expanded={open}
+        aria-describedby={props.row}
+        className="ui-control max-w-full whitespace-normal"
+        onClick={() => setOpen(!open)}
+      >
+        {m.literary_edition_reading({}, { locale: props.locale })}
+        <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
+      </Button>
+      {open && <ComparisonReading {...props} />}
+    </>
+  );
+}
+
+function ComparisonReading({ edition, locale, row }: ComparisonReadingProps) {
   const [attempt, retry] = useState(0);
   return (
     <EditionReading
@@ -389,17 +411,13 @@ function EditionComparison({
   const [view, setView] = useState(visit ? 'chapters' : startReading ? 'reading' : 'details');
   const visited = useVisitedTabs(view);
   const tabStyle = 'min-h-9 flex-auto whitespace-normal';
-  const [reading, setReading] = useState<string>();
   const columns = useColumns(rows, scope, instance, ordinal);
   const cues = (row: Candidate) => (row.source ? notes(row.source) : []);
   return (
     <Tabs
       value={view}
       onValueChange={(value) => {
-        if (value === 'details' || value === 'chapters' || value === 'reading') {
-          setReading(undefined);
-          setView(value);
-        }
+        if (value === 'details' || value === 'chapters' || value === 'reading') setView(value);
       }}
       className="min-w-0 gap-3"
     >
@@ -454,20 +472,8 @@ function EditionComparison({
             <article key={id} className="row-span-full grid min-w-0 snap-start grid-rows-subgrid wrap-anywhere">
               <div className="min-w-0 space-y-2" onClickCapture={(event) => remember(event, rows[index]!.returnTo)}>
                 <div id={instance + id}>{heading}</div>
-                {facts && (
-                  <Button
-                    variant="secondary"
-                    type="button"
-                    aria-expanded={reading === id}
-                    aria-describedby={instance + id}
-                    className="ui-control max-w-full whitespace-normal"
-                    onClick={() => setReading(reading === id ? undefined : id)}
-                  >
-                    {m.literary_edition_reading({}, o)}
-                  </Button>
-                )}
-                {facts && reading === id && view === 'details' && (
-                  <ComparisonReading edition={rows[index]!} locale={locale as Locale} row={instance + id} />
+                {facts && view === 'details' && (
+                  <ColumnReadingOptions edition={rows[index]!} locale={locale as Locale} row={instance + id} />
                 )}
               </div>
               {status ?? facts?.('details')}

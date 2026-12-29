@@ -69,12 +69,12 @@ function PackageWindow({
   const [choices, setChoices] = useState<GameSlot[]>(() =>
     slot?.compare ? [slot, slot.compare] : slot?.evidence ? [slot] : [],
   );
-  const [evidence, setEvidence] = useState<PackageEvidence | undefined>(slot?.evidence);
+  const [opened, setOpened] = useState<PackageEvidence[]>(() => (slot?.evidence ? [slot.evidence] : []));
   const [restoring, setRestoring] = useState(!!slot);
   function choose(next: GameSlot[]) {
     if (!current()) return;
     setRestoring(false);
-    if (!next.some((item) => item.holder === evidence?.holder)) setEvidence(undefined);
+    setOpened((entries) => entries.filter(({ holder }) => next.some((item) => item.holder === holder)));
     setChoices(next);
     section.current?.focus({ preventScroll: true });
     section.current?.scrollIntoView({ block: 'start' });
@@ -158,11 +158,11 @@ function PackageWindow({
               choices={choices}
               base={{ id, context }}
               version={page.caughtUp && versionSources.length ? version : undefined}
-              evidence={evidence}
-              inspect={(fact) => {
+              opened={opened}
+              inspect={(entries) => {
                 if (!current()) return;
                 setRestoring(false);
-                setEvidence(fact);
+                setOpened(entries);
               }}
               locale={locale}
               realm={realm}

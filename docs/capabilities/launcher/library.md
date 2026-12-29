@@ -57,9 +57,12 @@ view and extension layouts are saved per workspace. **All** and other mixed libr
 search and layout across item types. Open a collection there to use its game controls.
 
 Select a collection name to open its games on the shelf. Use its arrow to show or hide games
-directly below the name in the sidebar. Expanding a group collapses the previous one and leaves
-the shelf unchanged. In a narrow window, **Library sidebar** opens this same list. Opening a
-destination closes the sidebar. Use **Ctrl+F** to focus search even when the sidebar is closed.
+under the name. Keep several groups open to compare them or close them all. Each arrow leaves
+the other groups and the shelf unchanged. Clearing a search restores the open groups for that
+view. When the same game appears twice, only the row you chose is highlighted.
+
+In a narrow window, **Library sidebar** opens the same list. Opening a destination closes the
+sidebar. Use **Ctrl+F** to focus search even when the sidebar is closed.
 
 Collection counts, cover mosaics and reading shortcuts show games in the current workspace.
 Editing a collection, its filters or its cover changes it across workspaces. **Add existing instances**
@@ -146,7 +149,7 @@ active game providers. The Host checks any [edition markers](extension-sdk.md#re
 for these candidates without sending executable paths to the renderer. A manual membership lookup uses
 an instance ID set. A dynamic collection scans the local games when its inputs change. The sidebar orders
 by title and stable ID. Bounded rendering keeps artwork and controls proportional to the visible page.
-The shelf starts at 60 games. One sidebar collection preview shows up to eight installations.
+The shelf starts at 60 games. Each open sidebar collection starts with up to eight installations.
 A game-type group or the alphabetical list starts with up to 60. Previous and next controls extend
 the sidebar independently of the shelf. A game opened from an overlapping collection retains its
 source, and each row uses the installation ID. Overlapping views share pending

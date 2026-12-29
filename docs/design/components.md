@@ -99,6 +99,15 @@ on cards, detail pages and replies.
 **Expand in place only if the closed section owns its full row in the card, column, sidebar, panel or page.**
 Ignore wrappers and incidental wrapping. An independent command such as Pin rules out inline expansion.
 
+**Let people open and close each section independently.** Opening a second group keeps the first
+one open, with its filters and place in the list intact. Allow every group to be closed. Keep
+focus on the toggle for a simple reveal. If a task moves focus inside, return to its own
+control on close. Load details on demand. To check, open two groups and close the first
+with the keyboard.
+
+Treat a selection, a shared inspector or a temporary popover according to its purpose. A single
+active destination does not limit how many inline groups someone can read.
+
 - A navigation group’s name, count and arrow can own one row. In [REZICS Library](../capabilities/launcher/library.md#navigation),
   the name opens the collection. Its arrow shows or hides games below it.
 - Give a [disclosure](../../packages/ui/docs/controls.md#form-fields) such as a score distribution its own row.
@@ -128,7 +137,7 @@ and [Inline review](https://storybook.rezics.com/ui/?path=/story/design-foundati
   and selection state. Use the shared overlay on a whole clickable row. Keep independent actions above it.
 - A menu item, button or selectable option uses the control’s own hit area, focus and state feedback.
   Apply hover to the actual target. Keep selection and keyboard focus recognizable independently.
-- A summary or accordion [opens in place](#expanding-in-place). Show a changing chevron or an explicit state label and keep
+- A disclosure [opens in place](#expanding-in-place). Show a changing chevron or an explicit state label and keep
   the summary stable. Leave inline links in the expanded text readable as links.
 
 Align the most useful comparison first, such as years beside repeated titles. Set supporting facts in
