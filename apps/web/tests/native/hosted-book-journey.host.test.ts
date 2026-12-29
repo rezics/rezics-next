@@ -1658,6 +1658,8 @@ nativeTest(
       'Mara comptait les lanternes depuis le pont du bac et dessinait le port silencieux sur sa carte.';
     const frenchTitle = 'Les lanternes du port';
     const oneText = 'Mara counted the lanterns from the ferry deck and marked the quiet harbor on her chart.';
+    const historyStage =
+      'author checks the current release in Publication history and returns from its exact Reader tab';
     if (seed) {
       const owner = await hostedSignIn('alice', studioDraftPath(seed.chapterOne));
       const ownerViewport = { width: 1440, height: 1000 };
@@ -2429,10 +2431,11 @@ nativeTest(
           );
         }
         if (authorRelease && chapterFrench) {
-          await journal.run(
+          const privateFrenchMarker = 'Brouillon privé ultérieur';
+          const revisedFrench = await journal.run(
             'later private French edits do not change either frozen published language',
             async () => {
-              const privateText = 'Brouillon privé ultérieur : la carte du port reste secrète après la publication.';
+              const privateText = `${privateFrenchMarker} : la carte du port reste secrète après la publication.`;
               const laterFrench = await saveChapterDraft(page, seed!.author, seed!.chapterFrench, privateText, false);
               expect(laterFrench.post.revisionId).not.toBe(chapterFrench!.revisionId);
               const frozenEnglish = {
@@ -2490,6 +2493,128 @@ nativeTest(
             () => pageObservation(page),
           );
 
+          // The author and guest enter independently. Both must see exactly the selected chapter and saved bodies.
+          async function readFrozenChapters(reader: Page) {
+            const chapter = reader
+              .locator(`[data-occurrence="${chapterOneOccurrence}"]`)
+              .getByRole('link', { name: `${m.book_reader_open_chapter()} · ${chapterOneTitle}`, exact: true });
+            await chapter.waitFor({ state: 'visible' });
+            expect(await reader.locator('[data-occurrence]').count()).toBe(1);
+            if (chapterTwoTitle) expect(await reader.getByRole('main').innerText()).not.toContain(chapterTwoTitle);
+            await chapter.click();
+            await reader.waitForURL((url) => url.searchParams.get('bodyRevision') === chapterOne!.revisionId);
+            await reader.getByRole('heading', { name: chapterOneTitle!, exact: true }).waitFor({ state: 'visible' });
+            const article = reader.locator('article.book-reading-display');
+            for (const [language, post, text] of [
+              ['en', chapterOne!, oneText],
+              ['fr', chapterFrench!, frenchText],
+            ] as const) {
+              if (language === 'fr') await selectReaderLanguage(reader, frenchTitle, language);
+              await article.getByText(text, { exact: true }).waitFor({ state: 'visible' });
+              const exact = new URL(reader.url()).searchParams;
+              expect(exact.get('release')).toBe(authorRelease);
+              expect(exact.get('occurrence')).toBe(chapterOneOccurrence);
+              expect(exact.get('bodyLanguage')).toBe(language);
+              expect(exact.get('bodyPost')).toBe(post.id);
+              expect(exact.get('bodyRevision')).toBe(post.revisionId);
+              expect(exact.get('bodySha256')).toBe(post.sha256);
+              const visible = await reader.getByRole('main').innerText();
+              for (const withheld of [privateFrenchMarker, laterText, twoText]) expect(visible).not.toContain(withheld);
+            }
+            expect(await article.getAttribute('lang')).toBe('fr');
+            expect(await reader.locator('html').getAttribute('lang')).toBe('en');
+            return reader.url();
+          }
+
+          await journal.run(
+            historyStage,
+            async () => {
+              await page.goto(`${stack.web}/en/studio?section=history`, { waitUntil: 'domcontentloaded' });
+              await hydrate(page);
+              await page.bringToFront();
+              const inventory = page.getByRole('region', { name: m.studio_books_heading(), exact: true });
+              const book = inventory.getByRole('link', { name: seed!.opening.title, exact: true });
+              const row = book.locator('xpath=ancestor::li[1]');
+              const browse = row.getByRole('button', { name: m.studio_book_history_show() });
+              await browse.waitFor({ state: 'visible' });
+
+              // Listing and inspection each request one author page. Only Check reader access may probe the release.
+              const catalogue = `/v1/hostedCatalogues/${catalogueId}`;
+              const own = `/v1/accounts/${seed!.authorAccountId}/hostedCatalogues/${catalogueId}`;
+              await stack.syncKernelRequests();
+              let offset = stack.kernelRequests().length;
+              async function reads() {
+                await stack.syncKernelRequests();
+                const requests = stack.kernelRequests().slice(offset);
+                offset += requests.length;
+                return requests.flatMap(({ method, url, fixtureRequest, authorization, session }) => {
+                  if (fixtureRequest || method !== 'GET') return [];
+                  const { pathname, searchParams } = new URL(url, stack.kernelOrigin);
+                  if (pathname !== own && pathname !== catalogue && !pathname.startsWith(catalogue + '/')) return [];
+                  return [
+                    { path: pathname, query: Object.fromEntries(searchParams), signedIn: !!(authorization || session) },
+                  ];
+                });
+              }
+              const current = { title: m.studio_book_history_current_release() };
+              const release = { kind: 'publication', revisionId: authorRelease };
+              await browse.press('Enter');
+              const inspect = row.getByRole('button', { name: m.studio_book_history_inspect_title(current) });
+              await inspect.waitFor({ state: 'visible' });
+              expect(await reads()).toEqual([{ path: catalogue + '/history', query: { limit: '20' }, signedIn: true }]);
+              await inspect.press('Enter');
+              const panel = row.getByRole('region', { name: m.studio_book_history_inspector_title(current) });
+              await panel.getByText(m.studio_book_history_outline_complete()).waitFor({ state: 'visible' });
+              expect(await panel.evaluate((element) => element === document.activeElement)).toBe(true);
+              const selected = panel.getByRole('listitem');
+              await selected.getByText(chapterOneTitle!, { exact: true }).waitFor({ state: 'visible' });
+              await inspectStudioDetails(
+                selected,
+                [chapterOneOccurrence!, chapterOne!.revisionId, chapterOne!.sha256],
+                m.catalogue_technical_details(),
+              );
+              const link = panel.getByRole('link', { name: m.studio_hosted_view_published_book() });
+              expect(await link.count()).toBe(0);
+              expect(await reads()).toEqual([
+                { path: catalogue + '/outline', query: { ...release, limit: '20' }, signedIn: true },
+              ]);
+              await panel.getByRole('button', { name: m.arc_history_check_reader() }).press('Enter');
+              await link.waitFor({ state: 'visible' });
+              expect(await reads()).toEqual([
+                { path: own, query: {}, signedIn: true },
+                { path: catalogue, query: release, signedIn: false },
+              ]);
+              const href = await link.getAttribute('href');
+              expect(href).toBe(`/en/books/${catalogueId}/read?release=${authorRelease}`);
+              const [reader] = await Promise.all([
+                page.context().waitForEvent('page', { timeout: 30_000 }),
+                link.press('Enter'),
+              ]);
+              let french: URLSearchParams;
+              try {
+                await hydrate(reader);
+                expect(reader.url()).toBe(new URL(href!, stack.web).href);
+                french = new URL(await readFrozenChapters(reader)).searchParams;
+              } finally {
+                await reader.close();
+              }
+              await row
+                .getByRole('button', { name: m.arc_history_back_to_book({ title: seed!.opening.title }) })
+                .press('Enter');
+              expect(await book.evaluate((element) => element === document.activeElement)).toBe(true);
+              expect(await link.isVisible()).toBe(true);
+              await panel.getByRole('button', { name: m.studio_book_history_close_title(current) }).press('Enter');
+              await panel.waitFor({ state: 'hidden' });
+              expect(await inspect.evaluate((element) => element === document.activeElement)).toBe(true);
+              return {
+                value: href,
+                observation: `checked=${href} occurrence=${french.get('occurrence')} frozenFrench=${french.get('bodyRevision')} sha256=${french.get('bodySha256')} omitted=${chapterTwoOccurrence} privateEdits=absent focus=book,release`,
+              };
+            },
+            () => pageObservation(page),
+            changed && revisedFrench ? undefined : 'The later private English and French edits were not both confirmed',
+          );
+
           await page.close();
           await journal.run(
             'anonymous reader opens the frozen contents, then chooses French and Automatic with exact browser history',
@@ -2507,36 +2632,7 @@ nativeTest(
                 });
                 await reader.goto(stack.web + contents, { waitUntil: 'domcontentloaded' });
                 await hydrate(reader);
-                const chapterLink = reader
-                  .locator(`[data-occurrence="${chapterOneOccurrence}"]`)
-                  .getByRole('link', { name: `Read chapter · ${chapterOneTitle}`, exact: true });
-                await chapterLink.click();
-                await reader.waitForURL((url) => url.searchParams.get('bodyRevision') === chapterOne!.revisionId);
-                await reader
-                  .getByRole('heading', { name: chapterOneTitle!, exact: true })
-                  .waitFor({ state: 'visible' });
-                const english = new URL(reader.url()).searchParams;
-                expect(english.get('release')).toBe(authorRelease);
-                expect(english.get('occurrence')).toBe(chapterOneOccurrence);
-                expect(english.get('bodyPost')).toBe(chapterOne!.id);
-                expect(english.get('bodySha256')).toBe(chapterOne!.sha256);
-                await reader.locator('article.book-reading-display').getByText(oneText, { exact: true }).waitFor({
-                  state: 'visible',
-                });
-                await selectReaderLanguage(reader, frenchTitle, 'fr');
-                await reader
-                  .locator('article.book-reading-display')
-                  .getByText(frenchText, { exact: true })
-                  .waitFor({ state: 'visible' });
-                expect(await reader.locator('article.book-reading-display').getAttribute('lang')).toBe('fr');
-                expect(await reader.locator('html').getAttribute('lang')).toBe('en');
-                const exact = new URL(reader.url());
-                expect(exact.searchParams.get('bodyPost')).toBe(chapterFrench!.id);
-                expect(exact.searchParams.get('bodyRevision')).toBe(chapterFrench!.revisionId);
-                expect(exact.searchParams.get('bodySha256')).toBe(chapterFrench!.sha256);
-                frenchExactHref = reader.url();
-                expect(await reader.locator('main').innerText()).not.toContain('Brouillon privé ultérieur');
-                expect(await reader.locator('main').innerText()).not.toContain(laterText);
+                frenchExactHref = await readFrozenChapters(reader);
                 await reader.goBack({ waitUntil: 'domcontentloaded' });
                 await reader
                   .getByRole('heading', { name: chapterOneTitle!, exact: true })
@@ -2697,15 +2793,18 @@ nativeTest(
               'member Book Library save, French checkpoint and Continue',
               'The anonymous exact French reader was not admitted',
             );
-        } else
+        } else {
+          journal.unreached(historyStage, 'The selected private release did not activate');
           journal.unreached(
             'published language reader, private edits and checkpoints',
             'The selected private release did not activate',
           );
+        }
       } else {
         for (const stage of [
           'refuse explicit activation when another authorized Studio visit advances the draft',
           'reopen the Book, explicitly select exact versions again, and activate the new candidate',
+          historyStage,
         ]) {
           journal.unreached(stage, 'The selected private candidate was not sealed with recorded immutable operands');
         }
@@ -2730,6 +2829,7 @@ nativeTest(
         'reopen the Book, explicitly select exact versions again, and activate the new candidate',
         'later private edit and move isolation',
         'later private French edits do not change either frozen published language',
+        historyStage,
         'anonymous reader opens the frozen contents, then chooses French and Automatic with exact browser history',
         'member saves the published Book to Library and resumes its exact French chapter through Library Continue',
       ])
