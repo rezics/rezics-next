@@ -99,7 +99,7 @@ export type AddedBinding = { path: string; name: string; line: number };
 
 // A feature branch can add a caller after a parallel branch has moved its provider.
 // Match the imported spelling, so renaming a local variable does not add a dependency.
-export function changedBindings(file: string, previous: string | undefined, text: string) {
+export function changedImports(file: string, previous: string | undefined, text: string) {
   const parser = syntaxParser();
   const after = parser.parseSync(file, text);
   const before = previous ? parser.parseSync(file, previous) : undefined;
@@ -111,6 +111,14 @@ export function changedBindings(file: string, previous: string | undefined, text
     if (name === 'default' || !/^\.\.?\//.test(path) || seen.has(path + '\0' + name)) return;
     added.push({ path, name, line: text.slice(0, offset).split('\n').length });
   });
+  return { added, before, after };
+}
+
+// Only production callers also need export declarations and the full program trees.
+export function changedBindings(file: string, previous: string | undefined, text: string) {
+  const changes = changedImports(file, previous, text);
+  if (!changes) return;
+  const { added, before, after } = changes;
   const removed =
     before && previous !== undefined
       ? removedBindings(exportedNames(before, previous), exportedNames(after, text))
