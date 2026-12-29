@@ -127,7 +127,7 @@ import repairRevised from './public-filter-source-binding-repair-revised.sql';
 import type { Pool, PoolClient, QueryResult } from 'pg';
 import type { Access } from '../access/index.ts';
 import { planPublicFilterEnrollment } from './public-filter-preparation-budget.ts';
-import type { AccountDiscoveryEnrollment } from '../access/account-discovery-reduction.ts';
+import type { AccountDiscoveryEnrollment } from '../access/adapters/index.ts';
 import {
   retainedAccountDiscoveryRepairCurrent,
   type AccountDiscoveryRepairObservation,
