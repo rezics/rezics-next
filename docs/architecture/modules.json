@@ -1432,6 +1432,7 @@
         "services/kernel/src/library/passage-notebook-routes.ts",
         "services/kernel/src/library/personal-routes.ts",
         "services/kernel/src/library/pin-routes.ts",
+        "services/kernel/src/library/progress-record-receipt.ts",
         "services/kernel/src/library/progress-routes.ts",
         "services/kernel/src/library/reading-day-routes.ts",
         "services/kernel/src/library/reading-report-routes.ts",
