@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import type { AccountProfile } from '../../features/pages/account-read';
+import type { AccountProfile } from '../../features/pages/account-profile-reading';
 import { publicAccountRead } from './request';
 
 export type PublicReadState = 'denied' | 'preparing' | 'unavailable';

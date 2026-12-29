@@ -1,6 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import type { View } from '@rezics/composition';
-import type { SubjectPageData } from '../../features/pages/subject';
+import type { SubjectPageData } from '../../features/pages/page-model';
 import {
   AgentReadError,
   agentPath,
@@ -8,11 +7,14 @@ import {
   continueAgentList,
   formerHandleRedirect,
   loadAgentPages,
-  pageProfile,
 } from '../../features/pages/agent';
 import { isRecord } from '../../features/pages/shared';
-import { viewIsPublic } from '../../features/pages/account-read';
-import { plannedAccountProfileSource } from '../../features/pages/account-profile-reading';
+import {
+  pageProfile,
+  plannedAccountProfileSource,
+  viewIsPublic,
+  type AccountView,
+} from '../../features/pages/account-profile-reading';
 import { subjectTabs } from '../../features/pages/views';
 import { readPageAuthors } from '../../identity/read';
 import { keepSearch } from '../../subject/subject-href';
@@ -21,8 +23,6 @@ import { profileAuthor } from './book-credits';
 import { readBookCredits } from './book-credits-read';
 import { readPublicRealms } from './read';
 import { OPERATOR_READ_MS, publicAccountRead } from './request';
-
-export type AccountView = View | 'realms';
 
 /** A different account view starts a different list; other query selections keep their original bytes. */
 function overviewFallback(locale: string, handle: string, view: AccountView, search = ''): string {

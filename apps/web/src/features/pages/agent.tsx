@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument, type PageRead, type View } from '@rezics/composition';
 import { requestLanguages } from '../../kernel/languages.ts';
 import { accountHref, canonicalRedirect } from '../../subject/load-subject';
-import { accountOf, pageProfile, plannedAccountProfileSource } from './account-profile-reading';
+import { accountOf, pageProfile, plannedAccountProfileSource, type AccountView } from './account-profile-reading';
 export { pageProfile } from './account-profile-reading';
 import { pageContext, type SubjectPageData } from './page-model';
 import { isRecord } from './shared';
@@ -47,7 +47,7 @@ function problemError(value: unknown): Error {
 }
 
 /** The address of an agent's page, or of one of its views. */
-export function agentPath(locale: string, handle: string, view?: View | 'realms'): string {
+export function agentPath(locale: string, handle: string, view?: AccountView): string {
   return accountHref(locale, handle, view);
 }
 
@@ -56,7 +56,7 @@ export async function formerHandleRedirect(
   client: KernelClient,
   handle: string,
   locale: string,
-  view?: View | 'realms',
+  view?: AccountView,
   search = '',
 ) {
   const result = await client.accounts.get({ query: { handle } });
@@ -74,7 +74,7 @@ export async function formerHandleRedirect(
 async function readAgentComposition(
   client: KernelClient,
   handle: string,
-  view?: View | 'realms',
+  view?: AccountView,
   locale = 'en',
 ): Promise<AgentPageLoad> {
   const result = await client.pages.$read.post({
@@ -99,7 +99,7 @@ async function readAgentComposition(
 export async function loadAgentPage(
   client: KernelClient,
   handle: string,
-  view?: View | 'realms',
+  view?: AccountView,
   locale = 'en',
 ): Promise<AgentPageLoad> {
   const result = await readAgentComposition(client, handle, view, locale);

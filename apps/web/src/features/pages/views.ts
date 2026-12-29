@@ -9,7 +9,7 @@ import {
   type SelectedContext,
   type PageContinuation,
 } from '@rezics/composition';
-import { accountOf, viewIsPublic, type AccountProfile } from './account-read';
+import { accountOf, viewIsPublic, type AccountProfile } from './account-profile-reading';
 import { countFromLinks, sumCounts, type Count } from '../count';
 import { bestRank, isRecord, type Stmt } from './reading-values';
 import { relationPreviewCount } from './subject-relations-preview';
