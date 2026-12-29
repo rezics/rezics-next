@@ -8887,12 +8887,13 @@ if [ -r "$file" ]; then printf '%s' ${quote(RUN_LIFETIME_FAILURE_MARKER)}; head 
 
 const RESOURCE_RECEIPT_TIMEOUT_MS = 1_000;
 const PREPARED_INPUTS_TIMEOUT_MS = 5_000;
+type ReceiptRetry = { deadline: number; options: RemoteCheck; signal: AbortSignal };
 
 async function recoverResources(
   prepared: PreparedRun,
   workspace: string,
   code: number,
-  retry?: { deadline: number; options: RemoteCheck; signal: AbortSignal },
+  retry?: ReceiptRetry,
 ): Promise<PhysicalResourceReceipt | null | 'reaped-timeout'> {
   const step = 'physical resource receipt';
   const reader = `import json,sys
@@ -8946,19 +8947,38 @@ print(json.dumps(value))`;
   } // Sampling cannot change native exits, fallback, capacity or cleanup.
 }
 
-async function recoverPreparedInputs(prepared: PreparedRun): Promise<RemotePreparedInputsEvidence | null> {
+async function recoverPreparedInputs(
+  prepared: PreparedRun,
+  retry?: ReceiptRetry,
+): Promise<RemotePreparedInputsEvidence | null> {
   const file = `${ROOT}/receipts/${prepared.id}/prepared-inputs.json`;
   const script = `# REMOTE_CHECK_PREPARED_INPUTS\nfile=${quote(file)}; if [ -r "$file" ]; then head -c 4096 "$file"; else exit 4; fi`;
   try {
-    const result = await boundedSsh(
-      prepared.host,
-      prepared.connectionId,
-      script,
-      'prepared input evidence',
-      PREPARED_INPUTS_TIMEOUT_MS,
-    );
-    if (result.code !== 0 || Buffer.byteLength(result.stdout) > 4096) return null;
-    const value: unknown = JSON.parse(result.stdout);
+    const argv = [sshExecutable(), ...sshOptions(prepared.host, prepared.connectionId), prepared.host.address, script];
+    let result = await captureSshReply(argv, PREPARED_INPUTS_TIMEOUT_MS);
+    // Even on a reaped exit timeout, partial output or an undrained pipe rules out another read.
+    if (
+      retry &&
+      result.cleanup.terminal &&
+      result.code === null &&
+      result.reply?.stdout === '' &&
+      result.reply.stderr === ''
+    ) {
+      assertExecutionAllowed(retry.options, retry.signal);
+      const timeoutMs = Math.min(RESOURCE_RECEIPT_TIMEOUT_MS, Math.floor(retry.deadline - performance.now()));
+      if (timeoutMs <= 0) return null;
+      result = await captureSshReply(argv, timeoutMs);
+      assertExecutionAllowed(retry.options, retry.signal);
+      if (performance.now() >= retry.deadline) return null;
+    }
+    if (
+      !result.cleanup.terminal ||
+      result.code !== 0 ||
+      !result.reply ||
+      Buffer.byteLength(result.reply.stdout) > 4096
+    )
+      return null;
+    const value: unknown = JSON.parse(result.reply.stdout);
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     const item = value as Record<string, unknown>;
     if (
@@ -8966,8 +8986,10 @@ async function recoverPreparedInputs(prepared: PreparedRun): Promise<RemotePrepa
       item.schema !== 1 ||
       item.host !== prepared.host.name ||
       item.run !== prepared.id ||
-      !/^[a-f0-9]{64}$/.test(String(item.sourceSha256)) ||
-      !/^[a-f0-9]{64}$/.test(String(item.manifestSha256)) ||
+      typeof item.sourceSha256 !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(item.sourceSha256) ||
+      typeof item.manifestSha256 !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(item.manifestSha256) ||
       !Number.isSafeInteger(item.fileCount) ||
       (item.fileCount as number) < 0 ||
       (item.fileCount as number) > PREPARED_INPUT_MAX_FILES ||
@@ -8979,8 +9001,8 @@ async function recoverPreparedInputs(prepared: PreparedRun): Promise<RemotePrepa
       return null;
     return {
       schema: 1,
-      sourceSha256: item.sourceSha256 as string,
-      manifestSha256: item.manifestSha256 as string,
+      sourceSha256: item.sourceSha256,
+      manifestSha256: item.manifestSha256,
       fileCount: item.fileCount as number,
       totalBytes: item.totalBytes as number,
     };
@@ -9749,28 +9771,30 @@ async function runLeased(
         resources: resources === 'reaped-timeout' ? null : resources,
       };
       native = physical;
-      preparedInputs = options.expectedSourceSha256 === undefined ? null : await recoverPreparedInputs(prepared);
-      if (options.expectedSourceSha256 !== undefined && !preparedInputs) {
-        primaryFailure ??= new Error('remote-check: prepared source/generated input evidence is unavailable');
-      } else if (
-        resources === 'reaped-timeout' &&
-        code === 0 &&
-        commandTerminal &&
-        transportChildReaped &&
-        leaseReleased &&
-        !stoppedWithRetainedLease &&
-        !leaseReleaseFailure &&
-        primaryFailure === undefined &&
-        options.expectedSourceSha256 !== undefined &&
-        prepared.expectedSourceSha256 === options.expectedSourceSha256 &&
-        preparedInputs?.sourceSha256 === options.expectedSourceSha256
-      ) {
-        const recovered = await recoverResources(prepared, options.workspace, code, {
-          deadline: readDeadline,
-          options,
-          signal,
-        });
-        if (recovered !== 'reaped-timeout') physical.resources = recovered;
+      if (options.expectedSourceSha256 !== undefined) {
+        const retry =
+          code === 0 &&
+          commandTerminal &&
+          transportChildReaped &&
+          leaseReleased &&
+          !stoppedWithRetainedLease &&
+          !leaseReleaseFailure &&
+          primaryFailure === undefined &&
+          prepared.expectedSourceSha256 === options.expectedSourceSha256
+            ? { deadline: readDeadline, options, signal }
+            : undefined;
+        // Only one read can retry, and only with the other receipt already verified.
+        preparedInputs = await recoverPreparedInputs(prepared, physical.resources ? retry : undefined);
+        if (!preparedInputs) {
+          primaryFailure ??= new Error('remote-check: prepared source/generated input evidence is unavailable');
+        } else if (
+          resources === 'reaped-timeout' &&
+          retry &&
+          preparedInputs.sourceSha256 === options.expectedSourceSha256
+        ) {
+          const recovered = await recoverResources(prepared, options.workspace, code, retry);
+          if (recovered !== 'reaped-timeout') physical.resources = recovered;
+        }
       }
       try {
         await options.completed?.(physical);

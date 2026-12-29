@@ -1093,6 +1093,11 @@ if (script.includes('/proc/loadavg')) {
   if (config.firstResourceReply || config.firstPreparedReply) log({ kind: 'prepared-read', slotHeld: slotHeld() });
   if (!config.preparedInputs) process.exit(4);
   if (config.firstPreparedReply && count('prepared-read') === 0) {
+    if (config.firstPreparedReply === 'invalid-manifest') {
+      const inputs = config.preparedInputs;
+      writeFileSync(1, JSON.stringify({ ...inputs, manifestSha256: [inputs.manifestSha256] }));
+      process.exit(0);
+    }
     if (config.firstPreparedReply === 'partial-timeout') writeFileSync(1, '{');
     await Bun.sleep(10_000);
     process.exit(1);
@@ -1385,7 +1390,7 @@ type HostConfig = {
   invalidProbeLine?: boolean;
   resources?: Omit<PhysicalResourceReceipt, 'host' | 'run'>;
   firstResourceReply?: 'timeout' | 'malformed';
-  firstPreparedReply?: 'timeout' | 'partial-timeout';
+  firstPreparedReply?: 'timeout' | 'partial-timeout' | 'invalid-manifest';
   preparedSource?: string;
   retainedPreparationAbort?: boolean;
   stallHeartbeats?: boolean;
@@ -11038,6 +11043,7 @@ for (const [fault, name] of [
   [{ firstResourceReply: 'malformed' }, 'bound resource recovery rejects a malformed first reply'],
   [{ firstPreparedReply: 'timeout' }, 'bound prepared input recovery after a silent reaped timeout'],
   [{ firstPreparedReply: 'partial-timeout' }, 'bound prepared input recovery rejects partial output before timeout'],
+  [{ firstPreparedReply: 'invalid-manifest' }, 'bound prepared input recovery rejects a non-string manifest digest'],
 ] as const) {
   test(name, async () => {
     const directory = workspace();
@@ -11070,17 +11076,20 @@ for (const [fault, name] of [
       new Response(child.stdout).text(),
       new Response(child.stderr).text(),
     ]);
-    const rejected = host.firstPreparedReply === 'partial-timeout';
+    const rejected = host.firstPreparedReply === 'partial-timeout' || host.firstPreparedReply === 'invalid-manifest';
     expect(code, stderr).toBe(rejected ? 1 : 0);
     if (rejected) expect(stderr).toContain('prepared source/generated input evidence is unavailable');
     const callbacks = stdout.split('\n').filter((line) => /^(COMPLETED|SETTLED) /.test(line));
     expect(callbacks.map((line) => line.split(' ', 1)[0])).toEqual(['COMPLETED', 'SETTLED']);
     const [completed, settlement] = callbacks.map((line) => JSON.parse(line.slice(line.indexOf(' ') + 1)));
-    expect(settlement.preparedInputs).toEqual(
-      rejected
-        ? null
-        : { schema: 1, sourceSha256: source.sourceSha256, manifestSha256: 'a'.repeat(64), fileCount: 1, totalBytes: 12 },
-    );
+    const inputs = {
+      schema: 1,
+      sourceSha256: source.sourceSha256,
+      manifestSha256: 'a'.repeat(64),
+      fileCount: 1,
+      totalBytes: 12,
+    };
+    expect(settlement.preparedInputs).toEqual(rejected ? null : inputs);
     expect(settlement.cleanup.status).toBe('verified');
     expect(settlement.transportChildReaped).toBe(true);
     expect(completed).toEqual(settlement.native);
@@ -11095,7 +11104,10 @@ for (const [fault, name] of [
       .map(({ kind }) => kind)
       .filter((kind) => ['run', 'release', 'resource-read', 'prepared-read', 'cleanup'].includes(kind));
     expect(steps).toEqual([
-      'run', 'release', 'resource-read', 'prepared-read',
+      'run',
+      'release',
+      'resource-read',
+      'prepared-read',
       ...(host.firstResourceReply === 'timeout' ? ['resource-read'] : []),
       ...(host.firstPreparedReply === 'timeout' ? ['prepared-read'] : []),
       'cleanup',
