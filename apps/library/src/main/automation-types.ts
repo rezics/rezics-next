@@ -1,6 +1,7 @@
 import type { BundledHostCommand, BundledPluginId, HostCommandDeclaration } from '@rezics/launcher-contract';
 import type { Launcher } from '@rezics/launcher-core';
 import type { VisualNovelBatchResult } from '../shared/desktop';
+import type { createLibraryAutomation } from './automation-library';
 
 export type AutomationResult = {
   value: unknown;
@@ -14,6 +15,7 @@ export type AutomationResult = {
 };
 
 export type AutomationPorts = {
+  library: ReturnType<typeof createLibraryAutomation>;
   importVisualNovels(batch: unknown[], base: string): Promise<VisualNovelBatchResult[]>;
 };
 

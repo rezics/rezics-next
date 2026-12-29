@@ -2,6 +2,7 @@ import schema from '@rezics/launcher-contract/extension.schema.json';
 import { once } from 'node:events';
 import { version } from '../package.json';
 import { agentOperations, type AgentCommand } from '../src/main/agent-commands';
+import { libraryTools } from '../src/main/automation-library-commands';
 import { sendAutomation } from '../src/main/automation-transport';
 import { record } from '../src/main/rpc-values';
 import { checkInline, companionLimit, fields } from './extension-fixture';
@@ -143,7 +144,7 @@ const agentInputs = {
   'agent-apply': { planId: id },
   'agent-status': { planId: id },
 } satisfies Record<AgentCommand, Record<string, unknown>>;
-const agentTools = (Object.keys(agentInputs) as AgentCommand[]).map((command) => {
+const launcherTools = (Object.keys(agentInputs) as AgentCommand[]).map((command) => {
   const spec = tool(command.replace('-', '_'), agentOperations[command], agentInputs[command]);
   if (command !== 'agent-plan') return { command, tool: spec };
   // A repair has no model-selected fields. A novel requires all four choices.
@@ -154,17 +155,31 @@ const agentTools = (Object.keys(agentInputs) as AgentCommand[]).map((command) =>
   };
   return { command, tool: { ...spec, inputSchema } };
 });
+const agentTools = [...launcherTools, ...libraryTools];
 
-async function callAgent(dataDir: string, params: unknown) {
+async function callAgent(dataDir: string, params: unknown, client: { libraryOffer: string | undefined }) {
   const { name, arguments: args } = record(params);
   const entry = agentTools.find(({ tool }) => tool.name === name);
   if (!entry) throw new Error('Unknown tool.');
-  const keys = Object.keys(agentInputs[entry.command]);
+  const { properties, required } = entry.tool.inputSchema;
+  const keys = Object.keys(properties);
   const input = fields(args === undefined ? {} : args, keys);
-  const required = entry.command === 'agent-plan' && Object.keys(input).length === 1 ? ['offerId'] : keys;
-  if (!required.every((key) => Object.hasOwn(input, key))) throw new Error('Missing input.');
+  const needed = entry.command === 'agent-plan' && Object.keys(input).length > 1 ? keys : required;
+  if (!needed.every((key) => Object.hasOwn(input, key))) throw new Error('Missing input.');
+  if (
+    entry.command.startsWith('agent-library-') &&
+    entry.command !== 'agent-library-offer' &&
+    (!client.libraryOffer || input.offerId !== client.libraryOffer)
+  ) {
+    return content({ state: 'offer-required' }, true);
+  }
   try {
     const reply = await sendAutomation(dataDir, { command: entry.command, argument: input });
+    if (entry.command === 'agent-library-offer' && !reply.partial) {
+      const { offerId } = record(reply.value);
+      if (typeof offerId === 'string') client.libraryOffer = offerId;
+    }
+    if (entry.command === 'agent-library-end') client.libraryOffer = undefined;
     return content(reply.value, !!reply.partial);
   } catch {
     return content({ state: 'desktop-required' }, true);
@@ -172,6 +187,7 @@ async function callAgent(dataDir: string, params: unknown) {
 }
 
 function session(dataDir: string, agent: boolean) {
+  const client = { libraryOffer: undefined };
   let phase: 'new' | 'initializing' | 'ready' = 'new';
   return async (line: Buffer) => {
     let value: unknown;
@@ -211,7 +227,8 @@ function session(dataDir: string, agent: boolean) {
       }
       if (phase !== 'ready') return failure(id, -32002, 'Initialize the session first');
       if (method === 'tools/list') return reply({ tools: agent ? agentTools.map((entry) => entry.tool) : tools });
-      if (method === 'tools/call') return reply(await (agent ? callAgent : callTool)(dataDir, params));
+      if (method === 'tools/call')
+        return reply(await (agent ? callAgent(dataDir, params, client) : callTool(dataDir, params)));
       return failure(id, -32601, 'Method not found');
     } catch {
       return failure(id, -32602, 'Invalid tool or parameters');

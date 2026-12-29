@@ -159,7 +159,8 @@ an external agent without reviewing the content first.
 
 Use `--commands` to discover installed operations. These commands use the connected desktop's
 authenticated automation connection. The [player MCP server](agent-sdk.md#use-the-player-mcp-server)
-runs with `agent-mcp` and exposes only the tools below. Use `tools/list` for their schemas.
+runs with `agent-mcp` and exposes the tools below alongside the separately
+[reviewed Library resource tools](../../../apps/library/resources.md#offer-a-scope). Use `tools/list` for their schemas.
 The player offers one resource for up to ten minutes. Check `available` before proposing a plan or
 reading status. The offer is local to this account session and profile.
 

@@ -335,6 +335,8 @@ Configure an absolute executable and the desktop profile in a trusted local MCP 
 stdio protocol and frame limit apply. The [reviewed tools](commands.md#player-reviewed-agent-commands)
 also support a [player-selected local repair](local-game.md#offer-a-repair) or
 [read-only Overlay status](commands.md#read-overlay-status) for one shared session.
+For projects, checkouts and device bindings, start with a
+[Library offer](../../../apps/library/resources.md#offer-a-scope) on the same server.
 Do not give an agent shell access, a profile directory as a workspace, or the general host script
 command to perform this workflow. Those capabilities would give the caller other ways to operate the profile.
 
