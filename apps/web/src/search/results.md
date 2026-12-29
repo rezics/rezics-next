@@ -61,11 +61,10 @@ during filter edits, on failure, or with other criteria or scopes. Keep empty-re
 separate. No preview reads, facet counts or ranking changes are needed. At most three links
 are built regardless of the number of results or registered types.
 
-In [Winter](../stories/discover/search/book-results.stories.tsx), switch from page two to
-Edition. Compare the two 2017 printings on the next page. Show a repeated Edition's complete
-short title-language description immediately after its date so readers can distinguish the
-printings before repeated credits. Longer descriptions keep their preview. Open the paperback
-and return to the same link. Going back through the type change restores the earlier mixed page.
+In [Winter](../stories/discover/search/book-results.stories.tsx), compare the two 2017
+printings on page two. Open the paperback through **Search options → Analyze this page**
+and return to its ranked link. Change the type to Edition. The first page of the new search
+starts at the first translation. Going back through the type change restores the mixed page.
 
 ### Why a separate Edition search?
 
@@ -83,17 +82,24 @@ an edition. A new Type search can also find printings beyond this window.
 
 ## Distinguish same-name results
 
-[Subject rows](results.tsx) use the UI library’s SearchResultRow. One wrapping title link covers
-artwork and plain facts including the year. A drag can select text. Linked credits and controls
-keep their own targets. Put type, date and key facts before aliases. Keep qualifiers and links
-with the corresponding admitted statement. If details cover the list, repeat the selected title,
-available cover, type and short description.
+[Subject rows](results.tsx) use the UI library’s SearchResultRow. One wrapping title link
+covers artwork and plain text. A drag can select text. Linked credits and controls keep
+their own targets. Keep qualifiers and links with the corresponding admitted statement.
+Put aliases after the identifying facts. A named scope can supply the repeated type.
 
-Keep the type and date below the title on both Books and Editions, including namesakes.
-Show the linked authors disclosed for that result. Let an Edition's parent link wrap with
-its own label. Typed catalogue cards with descriptions and mixed Search cards use the
-[same native facts](../../../../services/kernel/src/semantic/docs/lists.md) for the selected
-records. Keep the original result when a credit is unavailable.
+**Choose a Book.** Lead with the cover, title, linked author, available length and premise.
+Use the [facts in this result](work-context/facts.ts), including a genre when supplied for
+display. Never request extra data per row. Keep a routine publication date on the
+Subject and in [page analysis](#page-analysis). Show it in the row when comparing repeated
+titles or applying a publication date range. Keep its recorded precision. A missing author
+or length leaves the remaining information and the original destination intact.
+
+**Choose an Edition.** Keep the date with the printing. Emphasize a repeated Edition's
+short description in the title language before the credits. Leave longer descriptions
+in the preview. Let a parent work link wrap with its own label. Typed catalogue cards
+and mixed Search cards use the [same native facts](../../../../services/kernel/src/semantic/docs/lists.md)
+for the selected records. In open details, repeat the title, available cover, type, date and
+short description so the reader can verify the selection.
 
 Compare [recorded lengths](https://storybook.rezics.com/?path=/story/discover-search-result-components--glass-almanac)
 below the credits. Distinguish characters, words and chapters. Preserve exact zero and leave
@@ -101,15 +107,16 @@ missing or conflicting amounts out. The opened Book or Edition shows all its ava
 under its own credits. Never borrow a count from another record or treat the chapter total
 as a count of chapters available to read.
 
-Compare visible titles in the current window. Include the displayed authors and recorded date
-in the accessible names of same-title links and shelf actions. Use the description if those
-facts leave a tie, then a short reference only for Books that remain indistinguishable.
-Keep the same choice in the sign-in prompt. A named Books scope already supplies the type.
+[Compare visible titles](result-titles.ts) in the current window. Carry the applicable author,
+date and printing into same-title links, shelf actions, sign-in and expanded analysis.
+For Books still tied by credit and date, compare returned lengths and a short description.
+Use a short reference for unresolved ties. Never replace a destination with a matching label.
 
-When a Work and an Edition share a displayed title, name the target on each signed-in shelf
-action. Keep **Manage shelf status** for a confirmed entry and **Choose shelf status** for
-confirmed absence. Missing or unavailable entry facts warrant only **Shelf options**.
-Opening these options keeps the exact result’s `slot=collections` destination and writes nothing.
+**Shelf** opens a choice for the exact Book or Edition. A guest sees the target before
+sign-in. A confirmed entry offers **Manage shelf status**. When a Work and Edition share
+a title, name each target on the signed-in actions and use **Shelf options** if status is
+unavailable. Keep the result's `slot=collections` destination and the same control mounted
+as personal data arrives. Opening it writes nothing.
 
 For a single same-named parent work keep a separate direct link with its full accessible name.
 Keep match evidence in the same list item. Highlight exact matches in place and disclose extra
@@ -156,13 +163,14 @@ page count. A Subject can have several links, so link counts need not sum to the
 | Breakdown | Identity and evidence |
 | --- | --- |
 | Type | Use the exact type ID when named. Put missing labels together as unnamed. Order by frequency. Omit a single type when shared links already distinguish the page |
-| Date | Group the first recorded date by property and year, newest first with missing dates separate. For one property show its label once. Suppress a mixed-property breakdown when names are missing or ambiguous |
+| Date | Group the first recorded date by property and year, newest first. Include dates omitted from compact rows. Show the precise date in the expanded entry. Keep missing dates separate. Label a single property once. Suppress a mixed-property breakdown when names are missing or ambiguous |
 | Shared facts | Require a property label and linked Subject ID. Group by property and target ID, count a row once per pair and keep groups shared by at least two rows. Translated names alone cannot join groups |
 
 Rows and analysis use the [same preview](work-context/facts.ts). Inspect at most four date
 properties and three values each. For key facts inspect at most four properties and three values
 each, keeping at most four displayed facts. Show five groups per breakdown and expand the rest
 in place. For n rows the summary uses O(n) space and O(n log n) worst-case sorting work.
+Short references compare only unresolved ties in this window, up to O(n²) comparisons.
 
 Check [shared authors and genres](../stories/discover/search/result-components.stories.tsx).
 Open a shared author, follow one work, then go Back. Return to the unique ranked work link even
@@ -261,7 +269,8 @@ the named discovery region. Passive reads never take focus.
 [Same-tab return](search-window/result-return.ts) retains one identity and viewport position
 in memory. Match the original browser entry, request, reader, locale and cursor. After a fresh
 read focus the unique surviving link once. Keep the shelf action distinct from the same Subject’s
-title and visible when personal rows appear. For linked facts combine the result, property and
+title. Leave the focused link clear of fixed navigation, including when personal rows appear.
+Allow space to see which printing the title opens. For linked facts combine the result, property and
 destination. For a Collection member combine the Collection, occurrence and Subject. A missing
 or ambiguous match falls back to Results. A different interaction, reader, request or visit
 cancels restoration.

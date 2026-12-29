@@ -1,4 +1,5 @@
 import { ClientOnly } from '@tanstack/react-router';
+import { walkFilter } from '@rezics/filter';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetailsDialog } from '../../resource-details';
 import { useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
@@ -159,6 +160,17 @@ const linkClass = cn(
 function messageOptions(locale: string) {
   return { locale: locales.find((value) => value === locale) ?? 'en' };
 }
+
+function comparesPublication(state: SearchLoaderDeps | undefined) {
+  if (state?.ranges?.['schema:datePublished']) return true;
+  if (state?.condition) {
+    for (const node of walkFilter(state.condition))
+      if ('statement' in node && node.statement.property === 'schema:datePublished' && 'range' in node.statement)
+        return true;
+  }
+  return false;
+}
+
 /** Presentation consumes the host's executed page and retired reader-owned actions. */
 export function SearchResultsRegion({
   query,
@@ -312,6 +324,7 @@ export function SearchResultsRegion({
       ? observation?.emptyRecovery
       : undefined;
   const sort = data?.sort ?? 'relevance';
+  const publicationRange = comparesPublication((pendingWindow ?? data)?.queryState);
   const analysis = standalone && !invalid && !recovery && !unavailableOrder && !pendingWindow;
   const analyzeInOptions = Boolean(criteriaToolbar && coverage);
   const sortLabel = searchSortLabel(sort, options, retryState);
@@ -474,7 +487,11 @@ export function SearchResultsRegion({
         data-search-results
         className={
           standalone
-            ? 'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-md focus-visible:outline-offset-6 [[data-search-windows]+&]:scroll-mt-[min(45dvh,22rem)] [&_.list-row-overlay:focus]:before:opacity-100'
+            ? cn(
+                'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-md focus-visible:outline-offset-6 [[data-search-windows]+&]:scroll-mt-[min(45dvh,22rem)] [&_.list-row-overlay:focus]:before:opacity-100',
+                // Allow for the sticky page controls above and the first identifying line below the title.
+                '[&_a]:scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)] [&_a]:scroll-mb-[calc(var(--bottom-nav-height,0px)+3rem)]',
+              )
             : undefined
         }
         onClick={onResultLink}
@@ -487,6 +504,7 @@ export function SearchResultsRegion({
                 headingLevel={standalone ? 2 : 3}
                 state={pendingWindow.discovery}
                 locale={locale}
+                publicationRange={publicationRange}
                 yearProperties={pendingWindow.yearProperties}
                 factDefinitions={pendingWindow.conditionMetadata?.properties}
               />
@@ -494,6 +512,7 @@ export function SearchResultsRegion({
               <ResultList
                 hits={pendingWindow.result?.subjects ?? []}
                 locale={locale}
+                publicationRange={publicationRange}
                 hitTypes={pendingWindow.hitTypes}
                 yearProperties={pendingWindow.yearProperties}
                 factDefinitions={pendingWindow.conditionMetadata?.properties}
@@ -546,6 +565,7 @@ export function SearchResultsRegion({
                   yearProperties={data.yearProperties}
                   factDefinitions={data.conditionMetadata?.properties}
                   librarySignedIn={librarySignedIn}
+                  publicationRange={publicationRange}
                   scopeType={scopeType}
                   subjectHrefFor={subjectHrefFor}
                   restartHref={data.queryState ? hrefFor({ ...data.queryState, cursor: undefined }) : undefined}
@@ -562,6 +582,7 @@ export function SearchResultsRegion({
                   yearProperties={data?.yearProperties ?? []}
                   factDefinitions={data?.conditionMetadata?.properties}
                   librarySignedIn={librarySignedIn}
+                  publicationRange={publicationRange}
                   scopeType={scopeType}
                   subjectHrefFor={subjectHrefFor}
                 />

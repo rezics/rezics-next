@@ -65,7 +65,15 @@ const browseBooks = {
 
 export const CompleteBookList: Story = {
   name: 'Book Results',
-  parameters: searchExamples,
+  parameters: {
+    ...searchExamples,
+    docs: {
+      description: {
+        story:
+          'Compare the authors and premises of four classics, then try the character ranges on the invented titles. Choose 100K–200K and 500K–1M together to bring a later match onto this page. Open a book for publication details or compare recorded years under Search options.',
+      },
+    },
+  },
   render: () => <BookListVisit key={getLocale()} path={bookSearchPath} scenario={browseBooks} />,
 };
 export const CharacterBands: Story = {
@@ -548,8 +556,16 @@ export const EditionFilters: Story = {
 };
 
 export const WinterCatalogue: Story = {
-  parameters: searchExamples,
   name: 'Find a printing among works, series and editions',
+  parameters: {
+    ...searchExamples,
+    docs: {
+      description: {
+        story:
+          'On page two, compare the illustrated edition and paperback from 2017. Open Shelf for the paperback and dismiss sign-in. The two printings also appear separately in page analysis.',
+      },
+    },
+  },
   render: () => (
     <BookResultsReturn
       path="/search?q=Winter&syntax=advanced&f.type=schema%3ABook&f.type=schema%3ABookSeries&f.type=bf%3AInstance&language=en&language=ja"
@@ -564,10 +580,33 @@ export const WinterTypeReturn: Story = {
   globals: { locale: 'en' },
   play: async ({ canvasElement, userEvent }) => {
     const { router } = await waitFor(() => bookVisit(canvasElement));
-    const page = within(await searchStoryResults(canvasElement));
-    await userEvent.click(await page.findByRole('link', searchPageAction(m.search_window_next())));
-    await page.findByText('Paperback');
+    const firstVisit = within(await searchStoryResults(canvasElement));
+    await userEvent.click(await firstVisit.findByRole('link', searchPageAction(m.search_window_next())));
+    await firstVisit.findByText('Paperback');
     const mixed = router.state.location.publicHref;
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(firstVisit.getByRole('button', { name: m.search_context_about() }));
+    const options = within(await body.findByRole('dialog', { name: m.search_context_about() }));
+    await userEvent.click(await options.findByText(m.search_analysis()));
+    await userEvent.click(await options.findByText('2017'));
+    const printing = { name: /The Mapmaker’s Winter.*2017.*Paperback/ };
+    const summary = await options.findByRole('link', printing);
+    const href = summary.getAttribute('href');
+    expect(href).toContain('/subjects/' + winterPrintings[7]!.id + '/');
+    summary.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.publicHref).toBe(href));
+    await within(canvasElement).findByRole('heading', { level: 1, name: winter.labels.en });
+    router.history.back();
+    const page = within(await searchStoryResults(canvasElement));
+    await waitFor(() => {
+      const restored = page.getByRole('link', printing);
+      expect(restored).toHaveFocus();
+      const { left, top, width, height } = restored.getBoundingClientRect();
+      const center = restored.ownerDocument.elementFromPoint(left + width / 2, top + height / 2);
+      expect(center?.closest('a')).toBe(restored);
+    });
+    expect(router.state.location.publicHref).toBe(mixed);
     await userEvent.click(page.getByRole('button', { name: m.rw_catalogue_change() }));
     const choices = within(
       await within(canvasElement.ownerDocument.body).findByRole('navigation', { name: m.rw_catalogue_change() }),
@@ -633,6 +672,19 @@ export const EditionPageReturn: Story = {
         ),
       );
     }
+    const shelf = await within(results()).findByRole('button', {
+      name: /Shelf.*The Mapmaker’s Winter.*2017.*Paperback/,
+    });
+    shelf.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    await expect(dialog).toHaveTextContent('Paperback');
+    const signIn = within(dialog).getByRole('link', { name: m.account_sign_in() });
+    expect(new URL(signIn.getAttribute('href')!, location.origin).searchParams.get('return_to')).toBe(
+      row(paperback.id)!.getAttribute('href') + '?slot=collections',
+    );
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(shelf).toHaveFocus());
     // Remove the selected row first while its namesake survives, then exhaust the same window.
     for (const [edition, remaining] of [
       [illustrated, null],

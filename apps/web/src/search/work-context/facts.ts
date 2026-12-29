@@ -23,10 +23,7 @@ export function resultFactLabel(property: string, definitions: ResultFactDefinit
 }
 
 /** Keep the selected property's identity alongside its recorded date and precision. */
-export function resultDateFact(
-  facts: Readonly<Record<string, readonly Fact[]>> | undefined,
-  properties: readonly string[],
-) {
+function resultDateFact(facts: Readonly<Record<string, readonly Fact[]>> | undefined, properties: readonly string[]) {
   for (const property of properties.slice(0, 4)) {
     const date = hitCalendarDate(facts, [property]);
     if (date) return { property, date };
@@ -49,8 +46,12 @@ export function resultPreview(
   const releasedPresentation =
     parseListPresentation(hit.listPresentation) ?? parseListPresentation(listPresentationFor?.(subject.types));
   const listPresentation = releasedPresentation ?? fallbackListPresentation(subject.types);
-  const factProperties = releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
   const literary = hit.type === 'schema:Book' || hit.type === 'bf:Instance';
+  // A public catalogue page can arrive before its display definitions. Keep the date in
+  // the same place in both cases, independent of whether it belongs in the scanning view.
+  const dateProperties = literary && !yearProperties.length ? ['schema:datePublished'] : yearProperties;
+  const dateFact = resultDateFact(hit.facts, dateProperties);
+  const factProperties = releasedPresentation?.keyFacts ?? fallbackListFactProperties(subject.types);
   const lengths = bookLengthLabels(hit.type, locale, (property) => {
     if (hit.summary && (hit.summary.id !== hit.id || hit.summary.type !== hit.type)) return;
     const values = hit.facts?.[property];
@@ -63,7 +64,7 @@ export function resultPreview(
     .filter((property) => !literary || !isBookCount(property))
     .flatMap((property) =>
       (hit.facts?.[property] ?? []).slice(0, 3).flatMap((value) =>
-        listKeyFacts({ [property]: [value] }, [property], yearProperties, locale).map((formatted) => ({
+        listKeyFacts({ [property]: [value] }, [property], dateProperties, locale).map((formatted) => ({
           ...formatted,
           sameWorkTitle:
             property === 'schema:exampleOfWork' &&
@@ -82,5 +83,5 @@ export function resultPreview(
       ),
     )
     .slice(0, 4);
-  return { subject, listPresentation, facts, lengths };
+  return { subject, listPresentation, facts, lengths, dateFact };
 }
