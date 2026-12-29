@@ -3,8 +3,6 @@ import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import type { Admission } from './admission.ts';
 import { ADMISSION_LIMITS } from './admission-limits.ts';
 
-export const BOOK_DETAIL_ADMISSION_HEADER = 'x-rezics-book-detail-admission';
-
 type Credit = { originals: ReadonlySet<string>; expires: number; spent: boolean };
 const listeners = new WeakMap<Admission, Map<string, Credit>>();
 
