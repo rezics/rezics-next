@@ -11043,8 +11043,8 @@ for (const [firstResourceReply, name] of [
     process.exitCode = await remoteCheck({
       hosts: readHosts(process.env.KERNEL_CHECK_REMOTE), workspace: ${JSON.stringify(directory)},
       command: ['true'], expectedSourceManifest: source, expectedSourceSha256: source.sourceSha256,
-      completed: value => console.log(JSON.stringify(value)),
-      settled: value => console.log(JSON.stringify(value)),
+      completed: value => console.log('COMPLETED ' + JSON.stringify(value)),
+      settled: value => console.log('SETTLED ' + JSON.stringify(value)),
     }, new AbortController().signal);
   `,
       ],
@@ -11056,10 +11056,9 @@ for (const [firstResourceReply, name] of [
       new Response(child.stderr).text(),
     ]);
     expect(code, stderr).toBe(0);
-    const [completed, settlement] = stdout
-      .trim()
-      .split('\n')
-      .map((line) => JSON.parse(line));
+    const callbacks = stdout.split('\n').filter((line) => /^(COMPLETED|SETTLED) /.test(line));
+    expect(callbacks.map((line) => line.split(' ', 1)[0])).toEqual(['COMPLETED', 'SETTLED']);
+    const [completed, settlement] = callbacks.map((line) => JSON.parse(line.slice(line.indexOf(' ') + 1)));
     expect(settlement.preparedInputs.sourceSha256).toBe(source.sourceSha256);
     expect(settlement.cleanup.status).toBe('verified');
     expect(completed).toEqual(settlement.native);
