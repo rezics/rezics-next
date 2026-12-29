@@ -10,7 +10,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { workbenchCopy } from '../../../studio/workbench-copy';
 import { bookReleaseCopy } from '../../../studio/book-release-copy';
 import { discoverySettings } from '../../../studio/manuscript-discovery';
-import { openingDiscoveryCopy } from '../../../books/opening-discovery-copy';
+import { manuscriptDiscoveryCopy } from '../../../studio/manuscript-discovery-copy';
 import { manuscriptNative } from '../../../studio/manuscript-actions';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { PageStory } from '../../page';
@@ -699,7 +699,7 @@ export const DiscoverOpening: Story = {
   render: () => <ManuscriptPage scenario="discovery" />,
   play: async ({ canvasElement }) => {
     const dialog = await shareOpening(canvasElement);
-    const labels = openingDiscoveryCopy[getLocale()];
+    const labels = manuscriptDiscoveryCopy[getLocale()];
     const catalogue = await dialog.findByRole('link', { name: (name) => name.includes(labels.catalogue) });
     await expect(new URL(catalogue.getAttribute('href')!, location.origin).searchParams.get('q')).toBe(opening.title);
     await click(dialog, labels.settings);

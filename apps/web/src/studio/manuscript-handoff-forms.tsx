@@ -5,6 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import * as v from 'valibot';
+import { bookIdLabel } from '../books/book-id-label';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { IdentifierDetail, ResourceIdentifier } from '../resource-identifier';
@@ -343,7 +344,7 @@ export function HandoffManagement({
       {(scope === 'title' || recipient || candidate) && (
         <NativeDisclosure label={m.access_identity_details({}, options)}>
           <dl className="grid min-w-0 gap-2 text-sm">
-            {scope === 'title' && <IdentifierDetail value={catalogueId} label={common.bookId} locale={locale} />}
+            {scope === 'title' && <IdentifierDetail value={catalogueId} label={bookIdLabel[locale]} locale={locale} />}
             {recipient && <IdentifierDetail value={recipient.id} label={subject} locale={locale} />}
             {candidate && (
               <IdentifierDetail value={candidate.id} label={m.access_review_proposed({}, options)} locale={locale} />
