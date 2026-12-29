@@ -18279,6 +18279,8 @@
   "search_book_access": "這些篩選條件需要進階搜尋權限。",
   "search_book_add_tag": "新增標籤",
   "search_book_back_to_tags": "返回標籤結果",
+  "search_book_band_any": "不限",
+  "search_book_band_help": "可複選，20 萬整計入 20–50 萬。",
   "search_book_cancel_tag": "取消新增",
   "search_book_chapters": "章數",
   "search_book_chapters_help": "已發表的章節可能無法在本站閱讀。",

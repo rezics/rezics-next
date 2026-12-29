@@ -18279,6 +18279,8 @@
   "search_book_access": "Estos filtros requieren acceso a la búsqueda avanzada.",
   "search_book_add_tag": "Añadir etiqueta",
   "search_book_back_to_tags": "Volver a los resultados de etiquetas",
+  "search_book_band_any": "Cualquiera",
+  "search_book_band_help": "Puedes elegir varios intervalos. El límite superior abre el siguiente.",
   "search_book_cancel_tag": "Cancelar etiqueta",
   "search_book_chapters": "Capítulos",
   "search_book_chapters_help": "Algunos capítulos publicados pueden no estar disponibles aquí.",
