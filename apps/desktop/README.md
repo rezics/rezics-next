@@ -261,8 +261,11 @@ the selected body and its language, and applies the current viewer's authority.
 
 A chapter link pins one source. An original uses `bodyDocument` for a chapter of the catalogue in
 the path. A reused Post uses `bodyPost`. Both include `release`, `occurrence`, `bodyRevision`,
-`bodySha256` and any selected `bodyLanguage`. Playback returns to this reader address. Only the
-exact chapter coordinates survive restart. Navigation context such as the Subject return stays in Web.
+`bodySha256` and any selected `bodyLanguage`. Playback returns to this reader address.
+
+[Read from chapter start](../web/src/books/reader/progress.md#reread-without-moving-a-saved-passage)
+adds `start=chapter` to a pinned link with `view=chapter`. Desktop passes that choice to Web for
+this visit. Only the exact chapter coordinates survive restart or identify a download.
 
 Desktop can restore the last exact public chapter after restart. It retains the interface locale,
 catalogue, publication, occurrence and exact body coordinates. Desktop asks Web for a fresh
