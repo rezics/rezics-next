@@ -4814,9 +4814,9 @@ CREATE TABLE search.facet_value (
 --
 
 CREATE TABLE search.freshness_groups (
-    consumer text CONSTRAINT freshness_positions_consumer_not_null NOT NULL,
-    shard integer CONSTRAINT freshness_positions_shard_not_null NOT NULL,
-    positions jsonb CONSTRAINT freshness_positions_positions_not_null NOT NULL,
+    consumer text NOT NULL,
+    shard integer NOT NULL,
+    positions jsonb NOT NULL,
     CONSTRAINT freshness_positions_consumer_check CHECK (((consumer = ''::text) OR starts_with(consumer, 'search_'::text))),
     CONSTRAINT freshness_positions_positions_check CHECK ((jsonb_typeof(positions) = 'object'::text)),
     CONSTRAINT freshness_positions_shard_check CHECK ((shard >= 0))
