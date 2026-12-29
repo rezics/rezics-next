@@ -24,7 +24,6 @@ import { languageRanges } from '@rezics/definitions';
 import { decodeCursor, encodeCursor } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { LibraryNotFoundError } from './collection-command-work.ts';
-import { FactSchema } from '../search/http/routes.ts';
 import {
   createEntryAnnotationCorrectionCommands,
   ENTRY_ANNOTATION_CORRECTION_LIMITS,
@@ -99,7 +98,6 @@ export type {
   PersonalEntryTimestampValue,
 } from './entry-personal-model.ts';
 import {
-  listFacts,
   shelfScoreQuestionSchema,
   shelfScorePreparationSchema,
   shelfTitlePreparationSchema,
@@ -118,7 +116,7 @@ import { assertShelfPageCurrent } from './shelf-viewer-currentness.ts';
 import { followContributionTarget, withFollowAccountTargets, withFollowContribution } from './follow-contribution.ts';
 import { followResponse as serializeFollowResponse, withFollowWork } from './follow-operation-bounds.ts';
 import { admitPrivateFollowRead } from './follow-read-admission.ts';
-import { basicQuery, embedded, fullView, subjectFields, targetFields, viewQuery } from './views.ts';
+import { basicQuery, embedded, fullView, listFactsSchema, subjectFields, targetFields, viewQuery } from './views.ts';
 
 type Dependencies = {
   routeKey: Uint8Array;
@@ -423,14 +421,14 @@ function copyListContextSchema() {
         {
           state: t.Literal('available'),
           work: t.Array(copyListContextIdentitySchema, { maxItems: 3 }),
-          facts: t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 }),
+          facts: listFactsSchema(),
         },
         closed,
       ),
       t.Object(
         {
           state: t.Literal('unsupported'),
-          facts: t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 }),
+          facts: listFactsSchema(),
         },
         closed,
       ),
@@ -1459,7 +1457,10 @@ export function personalLibraryRoutes(app: ReturnType<typeof createApp>, depende
           200: t.Object(
             {
               libraryEntries: t.Array(
-                t.Union([shelfEntrySchema(), embedded(entrySchema(), { ...subjectFields(), facts: listFacts() })]),
+                t.Union([
+                  shelfEntrySchema(),
+                  embedded(entrySchema(), { ...subjectFields(), facts: t.Optional(listFactsSchema()) }),
+                ]),
               ),
               navigation: t.Optional(
                 t.Object(

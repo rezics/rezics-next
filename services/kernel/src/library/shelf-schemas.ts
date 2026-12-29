@@ -1,19 +1,13 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
-import { FactSchema } from '../search/http/routes.ts';
 import { progressPresentationSchema, SHELF_DIRECTIONS, SHELF_ORDERS } from './contract/index.ts';
-import { embedded, subjectFields, viewQuery } from './views.ts';
+import { embedded, listFactsSchema, subjectFields, viewQuery } from './views.ts';
 import { libraryStoredVocabularySchema } from './profile-schemas.ts';
 
 const closed = { additionalProperties: false } as const;
 const text = t.String();
 const nullable = t.Union([text, t.Null()]);
 const revision = t.Integer({ minimum: 1, maximum: 2_147_483_646 });
-export function listFacts() {
-  return memoizedValue(listFacts, () =>
-    t.Optional(t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 })),
-  );
-}
 export const shelfPageQuery = {
   limit: t.Optional(t.Integer({ minimum: 1, maximum: 100, default: 20 })),
   cursor: t.Optional(t.String({ maxLength: 4096 })),
@@ -90,7 +84,7 @@ export function shelfEntrySchema() {
         },
         closed,
       ),
-      { ...subjectFields(), facts: listFacts() },
+      { ...subjectFields(), facts: t.Optional(listFactsSchema()) },
     ),
   );
 }

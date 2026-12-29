@@ -1,8 +1,7 @@
 import type { PublicFigure } from './subject-ratings';
 import { documentRead, type CompositionDocument } from '@rezics/composition';
 import { coverImagePreload } from '@rezics/ui/cover';
-import { coverSrc } from '../../media/cover-src';
-import { publicCardImage, publicCover } from '../../media/public-card';
+import { projectCoverMetadata } from '../../media/cover-metadata';
 import { originalLanguage } from '../../subject/language';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { pageHead, type PagePaths } from '../../shell/head';
@@ -128,11 +127,11 @@ export function subjectHead(page: SubjectPageData, context: SubjectHeadContext) 
   const title = `${titleLabel}${parts.length ? ` (${parts.join(', ')})` : ''}`;
   const titleWithView = context.viewLabel || context.view ? `${title} – ${context.viewLabel ?? context.view}` : title;
   const description = descriptionFor(page, read.subject, read.documents, locale);
-  const cover = publicCover(read.summary?.cover);
-  const image =
-    context.shareCard === undefined
-      ? (publicCardImage(cover, titleLabel) ?? shareCardImage())
-      : shareCardImage(context.shareCard);
+  const cover = projectCoverMetadata(read.summary?.cover, {
+    preload: coverImagePreload,
+    ...(context.shareCard === undefined ? { alt: titleLabel } : {}),
+  });
+  const image = cover?.image ?? shareCardImage(context.shareCard);
   const jsonLd =
     context.includeJsonLd === false
       ? undefined
@@ -161,14 +160,14 @@ export function subjectHead(page: SubjectPageData, context: SubjectHeadContext) 
       ...(paths === undefined ? {} : { paths }),
     },
   );
-  if (!cover) return result;
+  if (!cover?.preload) return result;
   return {
     ...result,
     links: [
       {
         rel: 'preload',
         as: 'image',
-        ...coverImagePreload(cover, coverSrc),
+        ...cover.preload,
         fetchpriority: 'high',
       },
     ],

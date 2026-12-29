@@ -1,4 +1,4 @@
-import { purchaseHistorySearch } from '../../checkout/purchase-return';
+import { entitlementReturnSearch } from '../../checkout/entitlement-history-address';
 import { createFileRoute } from '@tanstack/react-router';
 import { EntitlementCurrent } from '../../checkout/entitlements-current';
 import { readBuyerEntitlementCurrent } from '../../checkout/entitlements';
@@ -10,7 +10,7 @@ import { pageHeadContext } from '../../shell/head-context';
 
 export const Route = createFileRoute('/entitlements/$id')({
   beforeLoad: requireSignedIn,
-  validateSearch: purchaseHistorySearch,
+  validateSearch: entitlementReturnSearch,
   loader: ({ params }) => readBuyerEntitlementCurrent({ data: { id: params.id, locale: getLocale() } }),
   staleTime: 0,
   head: ({ match }) =>

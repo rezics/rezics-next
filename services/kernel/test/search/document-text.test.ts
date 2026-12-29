@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import type { DocumentView } from '../../src/content/document-read.ts';
 import {
   DOCUMENT_TEXT_COST,
   projectDocumentText,
   selectDocumentText,
   verifyDocumentTextWindow,
+  type DocumentTextView,
   type PublicDocumentTextSource,
 } from '../../src/search/document-text.ts';
 
@@ -17,7 +17,7 @@ const reference = {
   language: 'ja',
 };
 const selection = { subject, observation: 'native-observation-1', references: [reference] };
-const value = (text = '弱火で静かに煮込む。'): Extract<DocumentView, { origin: 'account' }> => ({
+const value = (text = '弱火で静かに煮込む。'): Extract<DocumentTextView, { origin: 'account' }> => ({
   id: reference.document,
   subjectId: subject,
   candidateId: reference.candidate,

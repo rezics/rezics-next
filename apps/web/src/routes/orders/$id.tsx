@@ -1,4 +1,4 @@
-import { purchaseHistorySearch } from '../../checkout/purchase-return';
+import { orderReturnSearch } from '../../checkout/order-history-address';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
@@ -8,18 +8,9 @@ import { readOrder } from '../../checkout/order';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 
-function checkoutQuery(value: unknown): 'canceled' | 'success' | undefined {
-  if (value === 'canceled') return 'canceled';
-  if (value === 'success') return 'success';
-  return undefined;
-}
-
 export const Route = createFileRoute('/orders/$id')({
   beforeLoad: requireSignedIn,
-  validateSearch: (search: Record<string, unknown>) => {
-    const checkout = checkoutQuery(search.checkout);
-    return { ...purchaseHistorySearch(search), ...(checkout ? { checkout } : {}) };
-  },
+  validateSearch: orderReturnSearch,
   loader: ({ params }) => readOrder({ data: { id: params.id, locale: getLocale() } }),
   // Reader returns must re-admit this private detail before presenting its selected receipt.
   staleTime: 0,

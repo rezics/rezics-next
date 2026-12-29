@@ -1,8 +1,11 @@
-import { purchaseHistorySearch } from '../../checkout/purchase-return';
 import { createFileRoute } from '@tanstack/react-router';
 import { EntitlementsCurrent } from '../../checkout/entitlements-current';
 import { readBuyerEntitlementsCurrent } from '../../checkout/entitlements';
-import { entitlementHistoryAddress, loadEntitlementHistoryAddress } from '../../checkout/entitlement-history-address';
+import {
+  entitlementHistoryAddress,
+  entitlementReturnSearch,
+  loadEntitlementHistoryAddress,
+} from '../../checkout/entitlement-history-address';
 import { EntitlementsAddressRecovery } from '../../checkout/entitlements-page';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -13,7 +16,7 @@ import { pageHeadContext } from '../../shell/head-context';
 export const Route = createFileRoute('/entitlements/')({
   beforeLoad: requireSignedIn,
   validateSearch: (search: Record<string, unknown>) => ({
-    ...purchaseHistorySearch(search),
+    ...entitlementReturnSearch(search),
     address: entitlementHistoryAddress(search),
   }),
   loaderDeps: ({ search }) => search.address,

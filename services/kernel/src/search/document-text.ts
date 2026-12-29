@@ -2,15 +2,15 @@ import { memoizedValue } from '../memoized.ts';
 import { createHash } from 'node:crypto';
 import { pageDocumentReferences, type PageDocumentReference } from '@rezics/composition';
 import { documentText, serializeDocument } from '@rezics/document';
-import type { DocumentView } from '../content/document-read.ts';
-import { MAX_DOCUMENT_BYTES } from '../content/document.ts';
+import type { readCurrentContentDocument } from '../content/adapters/subject-document.ts';
+import { CONTENT_DOCUMENT_BYTES } from '../content/contract/index.ts';
 
 /** Consumer bounds, chosen before dispatch. The producer must bound bytes before reading a body. */
 export function DOCUMENT_TEXT_COST() {
   return memoizedValue(DOCUMENT_TEXT_COST, () =>
     Object.freeze({
       documents: 8,
-      sourceBytesPerDocument: MAX_DOCUMENT_BYTES,
+      sourceBytesPerDocument: CONTENT_DOCUMENT_BYTES,
       textBytesPerSubject: 64 * 1024,
       serializedBytesPerSubject: 96 * 1024,
       excerptCodePoints: 240,
@@ -21,7 +21,8 @@ export const DOCUMENT_TEXT_RECIPE = 'public-native-text-v1' as const;
 
 type Failure = 'unsupported' | 'preparing' | 'unavailable';
 export type DocumentTextCoverage = 'complete' | 'partial' | Failure;
-export type DocumentTextRead = { status: 'public'; document: DocumentView } | { status: 'absent' | Failure };
+export type DocumentTextView = NonNullable<Awaited<ReturnType<typeof readCurrentContentDocument>>>['document'];
+export type DocumentTextRead = { status: 'public'; document: DocumentTextView } | { status: 'absent' | Failure };
 
 /** A consumer seam for the native public document owner, not an alternative body reader.
  * `read` must admit public plain-text rights independently of Subject accessibility and
@@ -113,7 +114,7 @@ function retainSelection(selection: DocumentTextSelection): DocumentTextSelectio
 function binding(reference: PageDocumentReference): string {
   return JSON.stringify([reference.candidate, reference.document, reference.digest, reference.language]);
 }
-function matches(selection: DocumentTextSelection, reference: PageDocumentReference, value: DocumentView): boolean {
+function matches(selection: DocumentTextSelection, reference: PageDocumentReference, value: DocumentTextView): boolean {
   return (
     value.subjectId === selection.subject &&
     value.id === reference.document &&
@@ -145,7 +146,7 @@ function identity(reference: PageDocumentReference, revision: number, text: stri
 function extract(
   selection: DocumentTextSelection,
   reference: PageDocumentReference,
-  document: DocumentView,
+  document: DocumentTextView,
   remaining: number,
 ): IndexedDocumentText | Failure {
   if (!matches(selection, reference, document) || document.availability !== 'available') return 'unavailable';

@@ -1,15 +1,17 @@
-import { readDocument, type DocumentReadDependencies, type DocumentView } from '../content/document-read.ts';
-import { MAX_DOCUMENT_BYTES } from '../content/document.ts';
+import {
+  readCurrentContentDocument,
+  type CurrentContentDocumentRequest,
+  type CurrentContentDocumentRuntime,
+} from '../content/adapters/subject-document.ts';
+import { CONTENT_DOCUMENT_BYTES } from '../content/contract/index.ts';
 import type { ReadContext } from '../content/reads.ts';
 import type { PageDocumentReference } from '@rezics/composition';
-import type { DocumentTextRead, PublicDocumentTextSource } from './document-text.ts';
+import type { DocumentTextRead, DocumentTextView, PublicDocumentTextSource } from './document-text.ts';
 
 type BoundedDocumentRead = (
-  dependencies: DocumentReadDependencies,
-  id: string,
-  context: ReadContext,
-  maxSourceBytes?: number,
-) => Promise<{ document: DocumentView } | null>;
+  dependencies: CurrentContentDocumentRuntime,
+  request: Required<CurrentContentDocumentRequest>,
+) => Promise<{ document: DocumentTextView } | null>;
 
 /**
  * Compose Content's bounded body reader with the current native selection and rights fence.
@@ -18,22 +20,27 @@ type BoundedDocumentRead = (
  */
 export function createPublicDocumentTextSource(
   input: Readonly<{
-    dependencies: DocumentReadDependencies;
+    dependencies: CurrentContentDocumentRuntime;
     context: ReadContext;
     current: PublicDocumentTextSource['current'];
     read?: BoundedDocumentRead;
   }>,
 ): PublicDocumentTextSource {
-  const boundedRead = input.read ?? readDocument;
+  const boundedRead = input.read ?? readCurrentContentDocument;
   const read = async ({
     subject,
     reference,
     maxSourceBytes,
   }: Parameters<PublicDocumentTextSource['read']>[0]): Promise<DocumentTextRead> => {
-    if (!Number.isSafeInteger(maxSourceBytes) || maxSourceBytes < 1 || maxSourceBytes > MAX_DOCUMENT_BYTES)
+    if (!Number.isSafeInteger(maxSourceBytes) || maxSourceBytes < 1 || maxSourceBytes > CONTENT_DOCUMENT_BYTES)
       return { status: 'unavailable' };
     try {
-      const result = await boundedRead(input.dependencies, reference.document, input.context, maxSourceBytes);
+      const result = await boundedRead(input.dependencies, {
+        id: reference.document,
+        actor: input.context.actor,
+        deadline: input.context.deadline,
+        maxSourceBytes,
+      });
       if (!result || !currentReference(result.document, subject, reference)) return { status: 'unavailable' };
       return { status: 'public', document: result.document };
     } catch {
@@ -46,7 +53,7 @@ export function createPublicDocumentTextSource(
   };
 }
 
-function currentReference(document: DocumentView, subject: string, reference: PageDocumentReference): boolean {
+function currentReference(document: DocumentTextView, subject: string, reference: PageDocumentReference): boolean {
   return (
     document.availability === 'available' &&
     document.subjectId === subject &&
