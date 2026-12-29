@@ -105,17 +105,14 @@ introduces no separate approval history or owner store.
 - `access.agent_page`, verified account: [account-agent effects](account-agent-effect.ts) wait for reversal/unmerge
   and label synchronization; [reversal](agent-verification.ts) removes the exact receipt-bound pointer. The
   [schema](../../db/access/schema.sql) has no account reverse index or general stale-pointer erasure sweep.
-- `access.handle_claim`, current owner: [lifecycle commands](lifecycle.ts) retire the deleted account's current handle
-  without forwarding. [The schema](../../db/access/schema.sql) still requires its account mapping.
-- `access.handle_claim`, former owner: [reservation/expiry](lifecycle-handle-expire.sql) can release unclaimed holds;
-  [handle retirement](lifecycle.ts) permanently reserves former allocations and limits forwarding to 30 days.
-  The account, reservation/operation, expected-handle and transaction fields have no erasure scrub.
-- `access.lifecycle_handle_operation`, subject: [the schema](../../db/access/schema.sql) retains terminal handle,
-  reservation and replay state without an account-erasure trigger or deadline; purpose is handle recovery.
-- `access.lifecycle_handle_effect`, subject: [the schema](../../db/access/schema.sql) retains handle/account,
-  operation/reservation, effect and transaction evidence without account-erasure cleanup.
-- `access.lifecycle_registration_expiry`, registrant: [the schema](../../db/access/schema.sql) retains expiry and
-  reservation evidence without account-erasure cleanup; expiry does not physically erase the proof.
+- `access.handle_claim` keeps allocated spellings. [Erasure](cleanup-contract.md) strips owner, operation,
+  forwarding, reservation, transaction and hold fields from retired claims. [Expiry](lifecycle-handle-expire.sql)
+  can release an ordinary pending claim. An expired signup can lose its exact pending or active claim.
+- Handle operations and effects retain account, transition, reservation and replay evidence until native consumers
+  finish. [Cleanup](cleanup-contract.md) also discovers account-side registration expiry and fence records.
+- `access.lifecycle_registration_retirement` permanently consumes one signup reservation on the handle partition.
+  The [immutable key](../../db/access/schema.sql) holds route and reservation UUID only. Other records can link
+  the UUID to an account. It has no erasure deadline.
 
 ## Relationships and traversal stores
 

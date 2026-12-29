@@ -120,7 +120,7 @@ import {
 import { beginAuthReceivingClosure, createAuthReceivingClosureProducer } from './receiving-closure.ts';
 import { startNativeErasure, nativeErasurePage, redriveNativeErasure } from './erasure-native.ts';
 import { installNativeRoleProducer, installNativeRoleCoverage } from './erasure-coverage.ts';
-import { recordRecoveryCompletion } from './erasure-consumers.ts';
+import { missingPendingStage, recordRecoveryCompletion } from './erasure-consumers.ts';
 import { completeCopy, eraseCopy } from './erasure-copy.ts';
 import { chargeAccountAttempt, chargeTransportAttempt } from './rate-limit.ts';
 import { eraseDueConsents, hasDueConsentErasure } from './consent-erasure.ts';
@@ -2949,7 +2949,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             'SELECT 1 FROM auth_registration_stage WHERE account_id=$1 AND completed_at IS NULL LIMIT 1',
             [accountId],
           );
-          if (!expiry.rowCount) throw new Denied(503);
+          if (!expiry.rowCount) throw Object.assign(new Denied(503), { [missingPendingStage]: account.authnEpoch });
         }
         const id = await startNativeErasure(database, accountId, account.authnEpoch, identity ?? undefined);
         if (identity) await bindErasureBarrier(database, id, identity);
