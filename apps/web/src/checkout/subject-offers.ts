@@ -9,7 +9,7 @@ import { isPlatformClosedError } from '../kernel/platform-closed';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
-import { cookie, SESSION_COOKIE } from '../session/cookies';
+import { carriesSession } from '../session/csrf';
 import { capturedBenefit } from './benefit';
 import { recordedMoneyUnit, recordedTaxBehavior } from './money-schema';
 import { UUID } from './price';
@@ -173,7 +173,7 @@ export async function loadSubjectOffers(
     const authorization = viewerCredential(request);
     if (staleSession || (data.credentialMode === 'session' && !authorization))
       return { kind: 'denied', status: 401, code: null };
-    if (!authorization && cookie(request, SESSION_COOKIE) !== undefined) return { kind: 'unavailable' };
+    if (!authorization && carriesSession(request)) return { kind: 'unavailable' };
     const result = await api.read({
       subjectId: data.subjectId,
       locale: data.locale,

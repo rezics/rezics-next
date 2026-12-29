@@ -10,7 +10,7 @@ import { recordedMoneyUnit, recordedTaxBehavior } from './money-schema';
 import { env } from 'cloudflare:workers';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, viewerCredential } from '../session/request';
-import { cookie, SESSION_COOKIE } from '../session/cookies';
+import { carriesSession } from '../session/csrf';
 
 const reads = new WeakMap<Request, Map<string, Promise<OfferPageData>>>();
 
@@ -18,7 +18,7 @@ async function readOnce(id: string, locale: string): Promise<OfferPageData> {
   const request = getRequest();
   if (await prepareSession(request, env as Partial<SessionEnv>)) throw problem(401, 'unauthorized', 'Unauthorized');
   const authorization = viewerCredential(request);
-  if (!authorization && cookie(request, SESSION_COOKIE) !== undefined) throw dependencyUnavailable(503);
+  if (!authorization && carriesSession(request)) throw dependencyUnavailable(503);
   const result = await kernelClient()
     .offers({ offerId: id })
     .get({
