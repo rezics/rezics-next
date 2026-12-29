@@ -19868,7 +19868,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         };
         "$readPage": {
           "post": { // zone.read_page
-            body: { target: { route: string; } | { subject: string; view?: 'appearances' | 'characters' | 'collections' | 'contents' | 'credits' | 'details' | 'discussion' | 'editions' | 'gallery' | 'lists' | 'overview' | 'posts' | 'relations' | 'releases' | 'requirements' | 'reviews' | 'works'; }; languages?: string[]; selection?: { tabs?: Record<string, string>; filters?: { node: string; property: 'schema:genre' | 'schema:keywords'; scheme: string; concept: string; }[]; }; geoClusters?: { viewport: [number, number, number, number]; zoom: number; limit?: number; cursor?: string; }; };
+            body: { target: { route: string; } | { subject: string; view?: 'appearances' | 'characters' | 'collections' | 'contents' | 'credits' | 'details' | 'discussion' | 'editions' | 'gallery' | 'lists' | 'overview' | 'posts' | 'relations' | 'releases' | 'requirements' | 'reviews' | 'works'; }; languages?: string[]; selection?: { asset?: { node: string; category?: string; channel?: string; author?: string; query?: string; formats?: string[]; licenses?: string[]; compatibleWith?: { id: string; versionConstraint?: string; }; sort?: 'collections' | 'name'; }; tabs?: Record<string, string>; filters?: { node: string; property: 'schema:genre' | 'schema:keywords'; scheme: string; concept: string; }[]; }; geoClusters?: { viewport: [number, number, number, number]; zoom: number; limit?: number; cursor?: string; }; };
             headers: { 'if-match'?: string; };
             params: { id: string; };
             query: { cursor?: string; };
