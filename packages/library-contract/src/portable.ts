@@ -50,8 +50,7 @@ export function newLibraryId(): string {
 export function isLibraryScope(value: unknown): value is LibraryScope {
   if (value === 'local' || value === 'personal') return true;
   if (typeof value !== 'string' || !value.startsWith('organization:')) return false;
-  const id = value.slice(13);
-  return isLibraryId(id) || subject.test(id);
+  return subject.test(value.slice('organization:'.length));
 }
 
 function record(value: unknown, allowed: string[]): value is Record<string, unknown> {

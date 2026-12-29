@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { newLibraryId } from '@rezics/library-contract';
 import type {
   BindingEdit,
   BindingLocation,
@@ -266,7 +267,7 @@ test('partial replay retries failed worlds only, rechecks access and separates p
   withLibrary(async ({ add, access, worlds, resources, reopen }) => {
     const ref = add('world', 'Game');
     const account = randomUUID();
-    const team: LibraryRef = { ...ref, scope: ('organization:' + randomUUID()) as LibraryScope };
+    const team: LibraryRef = { ...ref, scope: ('organization:' + newLibraryId()) as LibraryScope };
     const red: BindingLocation = { kind: 'world', instanceId: 'local-game', world: 'Red' };
     const blue = { ...red, world: 'Blue' };
     worlds.set('Red', 'original-red').set('Blue', 'original-blue');
