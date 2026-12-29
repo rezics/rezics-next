@@ -45,7 +45,11 @@ import {
   previewSubjectsLimit,
   type SubjectPreviewDetails,
 } from '../subject-artwork.ts';
-import { CoverSummarySchema, RelatedSubjectSummarySchema, SubjectSummarySchema } from './summaries.ts';
+import {
+  CoverSummarySchema,
+  RelatedSubjectSummarySchema,
+  SubjectSummarySchema,
+} from '../adapters/public-summary-schema.ts';
 import { SourceSchema, BatchReferenceSchema } from '@rezics/definitions/bulk';
 import { admitMergeSubjects, observeSubjectIdentityOperation } from '../merges.ts';
 import { SubjectRedirectError } from '../contract/subject-errors.ts';
