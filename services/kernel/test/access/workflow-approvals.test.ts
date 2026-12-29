@@ -1,6 +1,7 @@
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
+import { Pool } from 'pg';
 import type { AccountOperation } from '@rezics/auth';
 import { createPool } from '../../src/database/pool.ts';
 import { createAccess } from '../../src/access/index.ts';
@@ -129,6 +130,33 @@ beforeAll(async () => {
 afterAll(async () => {
   await pool.end();
   await admin.end();
+});
+
+test('permission preparation releases native checkouts through the original pool', async () => {
+  const f = await fixture();
+  const native = access();
+  const owner = new Pool({ connectionString: url, max: 1 });
+  try {
+    const request = { pool: owner, deadline: Date.now() + 5000 };
+    const actor = await native.authenticate(f.bearer, request);
+    // pg-pool schedules idle removal on the receiver that releases the checkout.
+    const receivers = new Set<Pool>();
+    owner.on('release', function (this: Pool) {
+      receivers.add(this);
+    });
+    const check = await accessCheck(
+      native,
+      actor,
+      'account:update',
+      { route: routeOf(f.target)!, id: f.target },
+      request,
+    );
+    expect(receivers.size).toBe(1);
+    expect(receivers.has(owner)).toBe(true);
+    expect(await check(owner)).toBe(true);
+  } finally {
+    await owner.end();
+  }
 });
 
 test('native approval authenticates, persists only bounded claims and resolves after Access restart', async () => {
