@@ -1991,11 +1991,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/character-relationships.tsx",
-          "edge": "value import \"../catalogue/character-relationships/reading\" #1 => apps/web/src/features/catalogue/character-relationships/reading.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/data.tsx",
           "edge": "value import \"../catalogue/source-tag-weight\" #1 => apps/web/src/features/catalogue/source-tag-weight.tsx"
         },
@@ -2191,11 +2186,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-slots.tsx",
-          "edge": "type import \"../catalogue/character-relationships/reading\" #1 => apps/web/src/features/catalogue/character-relationships/reading.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject.tsx",
           "edge": "type import \"../../report/turnstile\" #1 => apps/web/src/report/turnstile.tsx"
         },
@@ -2379,11 +2369,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/character-identity-visit/view.tsx",
           "edge": "value import \"../../pages/cover-list\" #1 => apps/web/src/features/pages/cover-list.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/character-relationships/view.tsx",
-          "edge": "value import \"../../pages/character-relationships\" #1 => apps/web/src/features/pages/character-relationships.tsx"
         },
         {
           "rule": "rule 2",

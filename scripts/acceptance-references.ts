@@ -23,12 +23,18 @@ export type AcceptanceReference = {
 
 type Snapshot = { commit: string; env: NodeJS.ProcessEnv };
 const caseFile = /\.(?:test\.[cm]?[jt]sx?|stories\.tsx)$/;
+const walkScript = /^apps\/web\/scripts\/[^/]+-walk\.ts$/;
 
-// The selection column and the Book/Knowledge link suffix name the hosted journeys.
+// The selection column, Book/Knowledge suffix and native map link name hosted journeys.
 // An example command elsewhere on the page can select just one sibling.
-function linkedWalks(text: string) {
+function linkedWalks(inventory: string, text: string) {
   if (text.indexOf('.host.test.ts') !== text.lastIndexOf('.host.test.ts')) return;
-  const selection = text.startsWith('|') ? text.split('|', 2)[1]?.trim() : text.match(/\((W\d{2})\)\.\*\*\s*$/)?.[1];
+  const selection =
+    inventory === nativeMap
+      ? text.match(/\[(W[^\]]*)\]\([^)]+\.host\.test\.ts\)/)?.[1]
+      : text.startsWith('|')
+        ? text.split('|', 2)[1]?.trim()
+        : text.match(/\((W\d{2})\)\.\*\*\s*$/)?.[1];
   const ids = selection?.split(/,\s*| and /);
   return ids?.every((id) => /^W\d{2}$/.test(id)) ? ids : undefined;
 }
@@ -124,14 +130,19 @@ export function acceptanceReferences(
   if (!patterns.size) return [];
   const helpers = new Set(
     [...wanted].filter(
-      (file) => /\/(?:tests?|stories|fixtures)\//.test(file) && !caseFile.test(file) && !/[\r\n]/.test(file),
+      (file) =>
+        (/\/(?:tests?|stories|fixtures)\//.test(file) || walkScript.test(file)) &&
+        !caseFile.test(file) &&
+        !/[\r\n]/.test(file),
     ),
   );
   let records: string | undefined;
   if (helpers.size > 1024) helpers.clear();
+  const walksOnly = [...helpers].every((file) => walkScript.test(file));
   if (helpers.size) {
     try {
-      records = grepReferences(root, [...patterns, '.test.', '.stories.'], snapshot);
+      const candidates = walksOnly ? ['.host.test.ts'] : ['.test.', '.stories.'];
+      records = grepReferences(root, [...patterns, ...candidates], snapshot);
     } catch {
       // A crowded case inventory must not suppress direct references.
       helpers.clear();
@@ -140,6 +151,9 @@ export function acceptanceReferences(
   records ??= grepReferences(root, [...patterns], snapshot);
 
   const hits = new Map<string, AcceptanceReference>();
+  // Native map labels identify shared walks. The same host may also register
+  // unrelated cases (e.g. CI-QA) with their own test helpers.
+  const scriptHosts = new Map<AcceptanceReference, string[]>();
   for (const record of records.split('\n')) {
     if (!record) continue;
     const [name, number, text] = record.split('\0');
@@ -160,9 +174,12 @@ export function acceptanceReferences(
       const key = source + '\0' + inventory;
       const hit: AcceptanceReference = hits.get(key) ?? { source, inventory, line: Number(number), rows: 0 };
       hit.rows++;
-      if (inventory === webWalk && source.endsWith('.host.test.ts') && hit.rows === 1) {
-        const ids = linkedWalks(text);
-        if (ids) hit.walks = ids;
+      if ((inventory === webWalk || inventory === nativeMap) && source.endsWith('.host.test.ts') && hit.rows === 1) {
+        const ids = linkedWalks(inventory, text);
+        if (ids) {
+          scriptHosts.set(hit, ids);
+          if (inventory === webWalk) hit.walks = ids;
+        }
       }
       for (const name of stories) (hit.stories ??= []).push({ name, line: Number(number) });
       hits.set(key, hit);
@@ -172,13 +189,22 @@ export function acceptanceReferences(
   const cases = new Set<string>();
   for (const hit of hits.values()) {
     if (wanted.has(hit.source)) references.push(hit);
-    if (helpers.size && caseFile.test(hit.source)) cases.add(hit.source);
+    if (helpers.size && caseFile.test(hit.source) && (!walksOnly || scriptHosts.has(hit))) cases.add(hit.source);
   }
   if (cases.size) {
     try {
       const links = caseInputs(root, [...cases], helpers, snapshot);
       for (const hit of hits.values()) {
-        for (const source of links.get(hit.source) ?? []) references.push({ ...hit, source, via: hit.source });
+        for (const source of links.get(hit.source) ?? []) {
+          // Other cases may import utilities from the runner without hosting any of its walks.
+          const ref = { ...hit, source, via: hit.source };
+          if (walkScript.test(source)) {
+            const walks = scriptHosts.get(hit);
+            if (!walks) continue;
+            ref.walks = walks;
+          }
+          references.push(ref);
+        }
       }
     } catch {
       // Always preserve direct evidence when the optional caller lookup is unavailable.
@@ -245,6 +271,25 @@ function walkCalls(file: string, text: string | undefined) {
   return calls;
 }
 
+// Narrow a shared script only when both revisions agree byte for byte outside
+// one named walker's indented body. A setup or dispatch change keeps the full row.
+function editedWalker(before: string | undefined, after: string | undefined) {
+  if (!before || !after || before === after) return;
+  let first = 0;
+  while (first < before.length && before[first] === after[first]) first++;
+  const start = before.lastIndexOf('\nasync function walk', first) + 1;
+  const header = before.slice(start, first).match(/^async function walk(W\d{2})\([^\n]*\{\r?\n/);
+  if (!header) return;
+  const body = start + header[0].length;
+  function suffix(text: string) {
+    const rest = text.slice(body);
+    const end = rest.search(/^\S/m);
+    if (body + end >= first && rest[end] === '}') return rest.slice(end);
+  }
+  const tail = suffix(before);
+  if (tail && tail === suffix(after)) return header[1];
+}
+
 /** A changed case warrants comparing receipts, never an automatic rerun. */
 export function publishedAcceptanceAdvice(
   root: string,
@@ -275,15 +320,23 @@ export function publishedAcceptanceAdvice(
     changed.delete(file);
   }
 
-  // Only a directly edited, shared host needs both blobs. An imported fixture
-  // or an unlabelled suite inherits the whole inventory row for review.
+  // Compare shared hosts and their imported walk scripts. Other fixtures
+  // and unlabelled suites inherit the whole inventory row for review.
   const walkEdits: string[] = [];
-  const suites = references.filter((ref) => !ref.via && ref.walks && ref.walks.length > 1 && changed.has(ref.source));
+  const suites = references.filter(
+    ({ source, via, walks }) => walks && walks.length > 1 && changed.has(source) && (!via || walkScript.test(source)),
+  );
   if (suites.length && suites.length <= 64) {
     try {
       const paths = suites.flatMap(({ source }) => [base + ':' + source, tip + ':' + source]);
       const blobs = publicationBlobs(root, env, paths);
-      for (const { source, inventory, line, walks } of suites) {
+      for (const ref of suites) {
+        const { source, inventory, line, walks } = ref;
+        if (ref.via) {
+          const id = editedWalker(blobs.get(base + ':' + source), blobs.get(tip + ':' + source));
+          if (id && walks?.includes(id)) ref.walks = [id];
+          continue;
+        }
         const before = walkCalls(source, blobs.get(base + ':' + source));
         const after = walkCalls(source, blobs.get(tip + ':' + source));
         if (!walks || !before || !after || !walks.every((id) => before.has(id) && after.has(id))) continue;
@@ -367,8 +420,10 @@ export function publishedAcceptanceAdvice(
       continue;
     }
     const selection = walk?.walks?.join(', ');
+    const seeded = walk?.via && walkScript.test(source) && refs.find((ref) => !ref.via && ref.inventory === webWalk);
+    const shared = seeded ? `the seeded walk (${seeded.inventory}:${seeded.line}) and ` : '';
     const message = callers.length
-      ? `${source} changed. Check ${selection ? selection + ' in ' : ''}${callers[0]} before reusing evidence.`
+      ? `${source} changed. Check ${selection ? selection + ' in ' : ''}${shared}${callers[0]} before reusing evidence.`
       : selection
         ? `${source} changed. Compare ${selection} and shared inputs before reuse.`
         : names && names.length > 1

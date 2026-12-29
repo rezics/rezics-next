@@ -6,12 +6,12 @@ import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rez
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useMemo, type MouseEvent, type Ref } from 'react';
-import { m } from '../../paraglide/messages.js';
-import { CHARACTER_QUALIFIER, VOICE_PROPERTY } from '../../subject/cast';
-import { subjectHref } from '../../subject/subject-href';
-import { CandidateValue } from './scalar-value';
-import { spoilerLevel, type PageLink, type Related, type Snak } from './shared';
-import { SpoilerBlur } from './values';
+import { m } from '../../../paraglide/messages.js';
+import { CHARACTER_QUALIFIER, VOICE_PROPERTY } from '../../../subject/cast';
+import { subjectHref } from '../../../subject/subject-href';
+import { CandidateValue } from '../../pages/scalar-value';
+import { spoilerLevel, type PageLink, type Related, type Snak } from '../../pages/shared';
+import { SpoilerBlur } from '../../pages/values';
 import {
   admittedQualifiers,
   appearanceProperty,
@@ -22,7 +22,7 @@ import {
   type CharacterAssociationStream,
   type CharacterRelationshipsRead,
   type UnavailableConfiguration,
-} from '../catalogue/character-relationships/reading';
+} from './reading';
 
 const characterRelationshipsActionClass = 'ui-control';
 const characterRelationshipsSummaryClass =
@@ -137,7 +137,7 @@ function AssociationStatement({
   row: CharacterAssociationRow;
   stream: CharacterAssociationStream;
   headingId: string;
-  onTargetVisit: TargetVisit | undefined;
+  onTargetVisit: TargetVisit;
   read: Reading;
   locale: string;
   names: ReturnType<typeof associationNames>;
@@ -147,7 +147,7 @@ function AssociationStatement({
   const link = useMemo<PageLink>(
     () =>
       function AssociationLink(props) {
-        return <a {...props} onClick={(event) => onTargetVisit?.(row, event)} />;
+        return <a {...props} onClick={(event) => onTargetVisit(row, event)} />;
       },
     [row, onTargetVisit],
   );
@@ -192,7 +192,7 @@ function AssociationStatement({
             className="text-destination hover:underline"
             href={subjectHref({ id: related.redirect ?? id, label: text }, locale).href}
             lang={lang ?? undefined}
-            onClick={(event) => onTargetVisit?.(row, event)}
+            onClick={(event) => onTargetVisit(row, event)}
           >
             {label}
           </a>
@@ -297,6 +297,7 @@ export function CharacterRelationshipsGroups({
   id,
   locale,
   read,
+  names,
   streamId,
   selectedWork,
   busy,
@@ -314,29 +315,29 @@ export function CharacterRelationshipsGroups({
   id: string;
   locale: string;
   read: Reading;
+  names: ReturnType<typeof associationNames>;
   streamId: string;
   selectedWork?: string | undefined;
-  busy?: boolean;
-  sliceStatus?: Ref<HTMLParagraphElement>;
-  onSelectStream?: (key: string) => void;
-  onSelectWork?: (work: string | undefined) => void;
+  busy: boolean;
+  sliceStatus: Ref<HTMLParagraphElement>;
+  onSelectStream: (key: string) => void;
+  onSelectWork: (work: string | undefined) => void;
   onCorrect?: (
     row: CharacterAssociationRow,
     stream: CharacterAssociationStream,
     opener: HTMLButtonElement,
     keyboard: boolean,
   ) => void;
-  onMore?: (event: MouseEvent<HTMLButtonElement>) => void;
-  onPrevious?: (event: MouseEvent<HTMLButtonElement>) => void;
+  onMore: (event: MouseEvent<HTMLButtonElement>) => void;
+  onPrevious: (event: MouseEvent<HTMLButtonElement>) => void;
   onRestart?: (event: MouseEvent<HTMLButtonElement>) => void;
-  onTargetVisit?: TargetVisit;
-  canPrevious?: boolean;
-  returnChanged?: boolean;
+  onTargetVisit: TargetVisit;
+  canPrevious: boolean;
+  returnChanged: boolean;
 }) {
   const o = { locale: locale as never };
   const title = pickText(read.public.subject.labels, locale);
   const stream = read.stream;
-  const names = associationNames(read, locale);
   const { displayName, seasons } = names;
   const direction = (item: CharacterAssociationStream) =>
     item.direction === 'forward'
@@ -350,7 +351,7 @@ export function CharacterRelationshipsGroups({
     const label = item.label.text || kindMessage(item.kind, locale);
     return item.kind === 'appearance' ? label : `${label} · ${direction(item)}`;
   };
-  const canChoose = onSelectStream && read.streams.length > 1;
+  const canChoose = read.streams.length > 1;
   const issue = read.independentlyUnreadable;
   const groups = (['appearances', 'relationships', 'performances'] as const).map((group) => ({
     group,
@@ -359,24 +360,18 @@ export function CharacterRelationshipsGroups({
   return (
     <div
       data-slot="character-relationships"
-      className={
-        onSelectStream
-          ? 'min-w-0 space-y-3 [&_summary]:min-h-11 [&_summary]:py-3 [&_a]:min-h-11 [&_a]:inline-flex [&_a]:items-center [&_a]:underline-offset-4'
-          : 'space-y-6'
-      }
+      className="min-w-0 space-y-3 [&_summary]:min-h-11 [&_summary]:py-3 [&_a]:min-h-11 [&_a]:inline-flex [&_a]:items-center [&_a]:underline-offset-4"
     >
-      {onSelectStream && (
-        <h2>
-          <ContentItemTitleLink
-            stretch={false}
-            className={`${characterRelationshipsLinkClass} text-xl`}
-            lang={title.lang ?? undefined}
-            href={subjectHref({ id, label: title.text }, locale).href}
-          >
-            {displayName(id, title.text)}
-          </ContentItemTitleLink>
-        </h2>
-      )}
+      <h2>
+        <ContentItemTitleLink
+          stretch={false}
+          className={`${characterRelationshipsLinkClass} text-xl`}
+          lang={title.lang ?? undefined}
+          href={subjectHref({ id, label: title.text }, locale).href}
+        >
+          {displayName(id, title.text)}
+        </ContentItemTitleLink>
+      </h2>
       {!read.streams.length && (
         <p ref={sliceStatus} role="status" tabIndex={-1}>
           {m.character_relationships_no_stream({}, o)}
@@ -394,7 +389,7 @@ export function CharacterRelationshipsGroups({
                   value: item.key,
                   label: description(item),
                 }))}
-                onValueChange={(value) => value !== null && onSelectStream?.(value)}
+                onValueChange={(value) => value !== null && onSelectStream(value)}
               >
                 <SharedSelect.SelectTrigger
                   id={streamId}
@@ -476,13 +471,7 @@ export function CharacterRelationshipsGroups({
             )}
             {returnChanged && <span className="block">{m.character_relationships_return_changed({}, o)}</span>}
           </p>
-          <ul
-            className={
-              onSelectStream
-                ? 'divide-y divide-border [&>li]:scroll-mt-24 [&>li[data-selected]]:border-s-2 [&>li[data-selected]]:border-primary [&>li[data-selected]]:ps-3'
-                : undefined
-            }
-          >
+          <ul className="divide-y divide-border [&>li]:scroll-mt-24 [&>li[data-selected]]:border-s-2 [&>li[data-selected]]:border-primary [&>li[data-selected]]:ps-3">
             {read.rows.map((row, index) => {
               const vanished = !row.summary;
               const season = seasons.get(row);
@@ -496,7 +485,7 @@ export function CharacterRelationshipsGroups({
               const item = (
                 <>
                   <ContentItemHeading
-                    level={onSelectStream ? 3 : 2}
+                    level={3}
                     id={headingId}
                     lang={row.summary?.label?.language}
                     className="font-sans text-[17px] leading-snug font-semibold whitespace-normal [overflow-wrap:anywhere] sm:text-lg md:text-xl"
@@ -506,7 +495,7 @@ export function CharacterRelationshipsGroups({
                         href={subjectHref({ id: row.summary.id, label: row.summary.label?.value ?? '' }, locale).href}
                         aria-describedby={season ? `${headingId}-season` : undefined}
                         className="hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                        onClick={(event) => onTargetVisit?.(row, event)}
+                        onClick={(event) => onTargetVisit(row, event)}
                       >
                         {displayName(row.summary.id, row.summary.label?.value)}
                       </ContentItemTitleLink>
@@ -524,7 +513,7 @@ export function CharacterRelationshipsGroups({
                           href={subjectHref({ id: season.id, label: season.text }, locale).href}
                           lang={season.lang ?? undefined}
                           className="relative z-10 text-destination underline focus-visible:outline-2 focus-visible:outline-ring"
-                          onClick={(event) => onTargetVisit?.(row, event)}
+                          onClick={(event) => onTargetVisit(row, event)}
                         >
                           {displayName(season.id, season.text)}
                         </a>
@@ -560,7 +549,7 @@ export function CharacterRelationshipsGroups({
                         {m.character_relationships_correct({}, o)}
                       </Button>
                     )}
-                    {onSelectWork && canFocus && (
+                    {canFocus && (
                       <Button
                         className={`${characterRelationshipsActionClass} relative z-10 px-2`}
                         aria-describedby={headingId}
@@ -608,9 +597,9 @@ export function CharacterRelationshipsGroups({
               );
             })}
           </ul>
-          {((canPrevious && onPrevious) || (read.next && onMore) || onRestart) && (
+          {(canPrevious || read.next || onRestart) && (
             <div className="flex flex-wrap gap-2">
-              {canPrevious && onPrevious && (
+              {canPrevious && (
                 <Button
                   className={characterRelationshipsActionClass}
                   variant="outline"
@@ -620,7 +609,7 @@ export function CharacterRelationshipsGroups({
                   {m.character_relationships_previous({}, o)}
                 </Button>
               )}
-              {read.next && onMore && (
+              {read.next && (
                 <Button
                   className={characterRelationshipsActionClass}
                   variant="outline"
