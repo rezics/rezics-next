@@ -9,7 +9,7 @@ import {
   type AuthService,
 } from '@rezics/auth';
 import { DBOS } from '@dbos-inc/dbos-sdk';
-import { createCipheriv, createHash, createHmac, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
+import { createCipheriv, createHmac, hkdfSync, randomBytes, randomUUID } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { Pool } from 'pg';
 import { registerAuthMaintenance } from '../../../auth/src/maintenance.ts';
@@ -303,7 +303,7 @@ export type IdentitySupport = {
 
 /** Native ordinary composition shared with later content fixtures. Account credentials
  * travel only through Auth; native pending locators/approvals stay in their owning stores.
- * The unrelated baseline history is seeded in set-based writes; measured outcomes remain native. */
+ * Set-based planner data stays separate from native growth and measured operations. */
 export async function openImportIdentity(options: ImportIdentityOptions): Promise<ImportIdentity> {
   const { database, clock } = options;
   configureTestReceiptKeys(database.pool);
@@ -745,46 +745,13 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
       async function seedBaselineRows(count: number) {
         const now = Date.now();
         const baseline = Array.from({ length: count }, (_, index) => {
-          const accountId = Bun.randomUUIDv7();
           const handle = `baseline_${index}`;
-          const email = `${handle}@identity.test`;
-          const registrationId = randomBytes(24).toString('base64url');
-          const reservationId = Bun.randomUUIDv7();
-          const credentialId = randomUUID();
-          const expiresAt = new Date(now + 30 * 60_000).toISOString();
-          const requestDigest = createHash('sha256')
-            .update(JSON.stringify([handle]))
-            .digest('hex');
-          const credentialDigestKey = Buffer.from(
-            hkdfSync('sha256', registrationStagingKey, '', 'rezics.auth.registration-binding.v1', 32),
-          );
-          const credentialDigest = createHmac('sha256', credentialDigestKey)
-            .update(JSON.stringify({ email, password }))
-            .digest('hex');
-          const provisioningDigest = createHmac('sha256', authSecret)
-            .update(
-              JSON.stringify([
-                'auth-provisioning-v2',
-                accountId,
-                email,
-                password,
-                [registrationId, reservationId, 1, expiresAt],
-              ]),
-            )
-            .digest('hex');
           return {
-            account_id: accountId,
+            account_id: Bun.randomUUIDv7(),
             handle,
-            email,
+            email: `${handle}@identity.test`,
             transaction_id: Bun.randomUUIDv7(),
-            registration_id: registrationId,
-            reservation_id: reservationId,
-            credential_id: credentialId,
-            expires_at: expiresAt,
-            pending_reference: randomBytes(32).toString('base64url'),
-            request_digest: requestDigest,
-            credential_digest: credentialDigest,
-            provisioning_digest: provisioningDigest,
+            credential_id: randomUUID(),
           };
         });
         const serialized = JSON.stringify(baseline);
@@ -816,50 +783,26 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
           [serialized],
         );
 
+        // Use Auth's producer pool for every protected store. These unrelated accounts
+        // never registered, so only the real workflows may supply stages and provisioning receipts.
         const passwordHash = (
-          await authDatabase!.pool.query<{ password: string }>(
+          await authPool.query<{ password: string }>(
             `SELECT password FROM account WHERE "userId"=$1 AND "providerId"='credential'`,
             [human.accountId],
           )
         ).rows[0]?.password;
         if (!passwordHash) throw new Error('Missing native password hash for identity baseline');
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO "user" (id,name,email,"emailVerified",image)
          SELECT row.account_id, '', row.email, false, NULL
          FROM jsonb_to_recordset($1::jsonb) AS row(account_id text, email text)`,
           [serialized],
         );
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO account (id,"accountId","providerId","userId",password,"updatedAt")
          SELECT row.credential_id, row.account_id, 'credential', row.account_id, $2, statement_timestamp()
          FROM jsonb_to_recordset($1::jsonb) AS row(account_id text, credential_id text)`,
           [serialized, passwordHash],
-        );
-        await authDatabase!.pool.query(
-          `INSERT INTO auth_registration_stage
-           (registration_id,request_key,handle,account_id,reservation_id,request_digest,credential_digest,
-            expires_at,completed_at,pending_reference)
-         SELECT row.registration_id, row.handle, row.handle, row.account_id, row.reservation_id,
-                decode(row.request_digest,'hex'), decode(row.credential_digest,'hex'), row.expires_at,
-                statement_timestamp(), row.pending_reference
-         FROM jsonb_to_recordset($1::jsonb) AS row(
-           registration_id text, handle text, account_id text, reservation_id text, request_digest text,
-           credential_digest text, expires_at timestamptz, pending_reference text
-         )`,
-          [serialized],
-        );
-        await authDatabase!.pool.query(
-          `INSERT INTO auth_provisioning_receipt
-           (idempotency_key,account_id,digest,registration_id,reservation_id,authn_epoch,expires_at,
-            owner_id,credential_id,provisioning_kind)
-         SELECT 'registration:' || row.registration_id, row.account_id, decode(row.provisioning_digest,'hex'),
-                row.registration_id, row.reservation_id, 1, row.expires_at, row.account_id,
-                row.credential_id, 'password'
-         FROM jsonb_to_recordset($1::jsonb) AS row(
-           registration_id text, account_id text, provisioning_digest text, reservation_id text,
-           expires_at timestamptz, credential_id text
-         )`,
-          [serialized],
         );
 
         const publicKey = await exportJWK(accountKey.publicKey);
@@ -910,13 +853,13 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
             opening_reference: randomUUID(),
           };
         });
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO auth_public_key (account_id,kid,public_jwk)
          SELECT $2, row.kid, row.public_jwk
          FROM jsonb_to_recordset($1::jsonb) AS row(kid text, public_jwk jsonb)`,
           [JSON.stringify(keys.map(({ kid, public_jwk }) => ({ kid, public_jwk }))), robot.accountId],
         );
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO auth_effect_receipt
            (receipt_id,account_id,purpose,minimum_authn_epoch,operation_key,effect_reference,effect_digest,
             stage_version,credential_row_id,credential_row_version,acting_human_id,client_id,scopes,
@@ -948,7 +891,7 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
             auth_methods: 'private_key_jwt',
           };
         });
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO session
            (id,token,"createdAt","updatedAt","expiresAt","userId","clientId","grantedScope",
             "authnEpoch","authTime","authMethods")
@@ -962,7 +905,7 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
           [JSON.stringify(sessionRows)],
         );
         const assertions = Array.from({ length: 64 }, () => ({ jti: randomUUID() }));
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO auth_key_assertion (account_id,jti,expires_at)
          SELECT $2, row.jti, statement_timestamp() + interval '30 seconds'
          FROM jsonb_to_recordset($1::jsonb) AS row(jti text)`,
@@ -972,7 +915,7 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
         // Keep unrelated native-shaped history beyond PostgreSQL's small-table
         // crossover so the measured owners retain stable indexed plans.
         const fillerKey = (
-          await authDatabase!.pool.query<{ public_jwk: unknown }>(
+          await authPool.query<{ public_jwk: unknown }>(
             'SELECT public_jwk FROM auth_public_key WHERE account_id=$1 LIMIT 1',
             [result.bulk.accountId],
           )
@@ -980,36 +923,36 @@ export async function openImportIdentity(options: ImportIdentityOptions): Promis
         if (!fillerKey) throw new Error('Missing native key for identity growth fixture');
         const seededAccounts = 2_048;
         const accountId = `(md5('import-identity-growth-' || i)::uuid)::text`;
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO public."user" (id,name,email,"emailVerified",image)
          SELECT ${accountId},'',NULL,false,NULL FROM generate_series(1,$1::integer) AS i`,
           [seededAccounts],
         );
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO public.account (id,"accountId","providerId","userId",password,"updatedAt")
          SELECT 'growth-credential-'||i,${accountId},'credential',${accountId},'growth-fixture-unusable-hash',statement_timestamp()
          FROM generate_series(1,$1::integer) AS i`,
           [seededAccounts],
         );
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO public.session (id,token,"userId","expiresAt","updatedAt","clientId","grantedScope","authnEpoch","authTime","authMethods")
          SELECT 'growth-session-'||i,'growth-token-'||i,${accountId},statement_timestamp()+interval '1 day',
            statement_timestamp(),$2,array_to_string($3::text[],' '),1,1,'private_key_jwt'
          FROM generate_series(1,$1::integer) AS i`,
           [seededAccounts, client.clientId, client.scopes],
         );
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO public.auth_consent (account_id,client_id,scopes)
          SELECT ${accountId},$2,$3::text[] FROM generate_series(1,$1::integer) AS i`,
           [seededAccounts, client.clientId, client.scopes],
         );
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO public.auth_public_key (account_id,kid,public_jwk)
          SELECT ${accountId},'growth-key-'||i,jsonb_set($2::jsonb,'{kid}',to_jsonb('growth-key-'||i),true)
          FROM generate_series(1,$1::integer) AS i`,
           [seededAccounts, fillerKey],
         );
-        await authDatabase!.pool.query(
+        await authPool.query(
           `INSERT INTO public.auth_effect_receipt (receipt_id,account_id,purpose,minimum_authn_epoch)
          SELECT 'growth-receipt-'||i,${accountId},'session',1
          FROM generate_series(1,$1::integer) AS i`,
