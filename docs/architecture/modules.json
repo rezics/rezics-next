@@ -3648,7 +3648,8 @@
         "apps/web/src/ratings/release-question-options.server.ts",
         "apps/web/src/ratings/work-question-vote.server.ts",
         "apps/web/src/community/navigation.ts",
-        "apps/web/src/media/book-share-dialog.tsx"
+        "apps/web/src/media/book-share-dialog.tsx",
+        "apps/web/src/media/share-card-projection.ts"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-lifecycle-input.ts",

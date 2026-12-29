@@ -14,7 +14,8 @@ import { mediaClient } from './kernel';
 import { readBookCardArt } from './share-card-cover';
 import { readShareCardPage } from './share-card-page';
 import { createShareCardRenderer } from './share-card-renderer';
-import { shareCardResponse, type ShareCardPage } from './share-card';
+import { shareCardResponse } from './share-card';
+import type { ShareCardPage } from './share-card-projection';
 import { localMediaStorage, type LocalMediaBindings, type MediaStorage } from './storage';
 
 const loadedFonts = new Map<string, Font>();

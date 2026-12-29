@@ -1214,11 +1214,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/shell/share-card.ts",
-          "edge": "value import \"../media/share-card\" #1 => apps/web/src/media/share-card.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/subject/definitions.ts",
           "edge": "value import \"../features/catalogue/definition-guide\" #1 => apps/web/src/features/catalogue/definition-guide.ts"
         },
@@ -2077,11 +2072,6 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/agent-page.ts",
-          "edge": "type import \"../../media/share-card\" #1 => apps/web/src/media/share-card.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/agent-page.ts",
           "edge": "value import \"../../media/public-card\" #1 => apps/web/src/media/public-card.ts"
         },
         {
@@ -2273,11 +2263,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-frame.tsx",
           "edge": "value import \"../catalogue/work-parts-entry\" #1 => apps/web/src/features/catalogue/work-parts-entry.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-head.ts",
-          "edge": "type import \"../../media/share-card\" #1 => apps/web/src/media/share-card.ts"
         },
         {
           "rule": "rule 2",

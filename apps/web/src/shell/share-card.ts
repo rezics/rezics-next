@@ -1,5 +1,5 @@
 import { publicCardImage, type PublicCardImage } from '../media/public-card';
-import { shareCardId, shareCardPath, shareCardSize, type ShareCardProjection } from '../media/share-card';
+import { shareCardId, shareCardPath, shareCardSize, type ShareCardProjection } from '../media/share-card-projection';
 
 /** Optional head boundary: consume only the same current anonymous projection as the public page. */
 export function shareCardImage(projection?: ShareCardProjection): PublicCardImage {

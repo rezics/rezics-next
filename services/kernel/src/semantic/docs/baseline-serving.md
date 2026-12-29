@@ -5,8 +5,9 @@
 ## Serving from published catalogue coverage
 
 Full Subject publication enrolls a catalogue-text key for label, alias, description, name-order and relevance
-reductions. The same native outbox fanout writes this key alongside each matching exact dependency. Its receiver
-uses the original enrollment, creation pin, verified terminal chain and contiguous ACK.
+reductions. These include [selected title and alias statements](filter-privacy.md#affected-keys-and-narrowed-admission).
+The same native outbox fanout writes this key alongside each matching exact dependency. Its receiver uses the
+original enrollment, creation pin, verified terminal chain and contiguous ACK.
 
 An eligible serving plan retains its own definition, bootstrap and observation. The bootstrap pins the exact job
 and current receiver generation of a clean active publication whose coverage includes every compiled dependency.
