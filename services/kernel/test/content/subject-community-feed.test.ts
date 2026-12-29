@@ -405,8 +405,10 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     };
     expect(await search({ selection: { kind: 'all' }, phrase })).toMatchObject([expectedReply]);
     expect(await search({ selection: { kind: 'question' }, phrase })).toEqual([]);
-    expect(await board('General Realm')).toMatchObject([expectedReply]);
-    expect(await board('Direct')).toEqual([]);
+    // The Board filters opening Post text before checking the separate reply phrase.
+    expect(await board('missing pages')).toMatchObject([expectedReply]);
+    expect(await board('General Realm')).toEqual([]); // Only the title matches.
+    expect(await board('published contribution')).toEqual([]); // Only the direct opening matches.
 
     // Only the opening body can preserve a match across a later title change.
     const suggestions = await search({ selection: { kind: 'all' }, phrase: 'discussion', includeOpenings: true });
@@ -435,7 +437,7 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     expect(direct.entries.at(-1)).toMatchObject({ source: 'direct' });
     expect(ids((await walk(world, active)).entries)).toEqual([discussion.thread.id]);
     expect(await search({ selection: { kind: 'all' }, phrase })).toEqual([]);
-    expect(await board('General Realm')).toMatchObject([expectedReply]);
+    expect(await board('missing pages')).toMatchObject([expectedReply]);
     expect(direct.entries[1].thread.id).toBe(question.thread.id);
     expect(direct.entries[1].thread.card).not.toHaveProperty('acceptedAnswer');
     expect(direct.entries[3].thread.card.acceptedAnswer).toEqual({ ...concealed, excerpt: null });
