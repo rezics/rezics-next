@@ -5,6 +5,24 @@ Check overview, individual sources, alternate views and relations. [Coverage map
 Each Story column applies at 390 and 1280 px. Links identify fixtures and interactions in source.
 A pattern demonstrates only its own controls.
 
+## Video works and placements
+
+Start on the work or on a gallery entry. Pattern stories simulate source decisions.
+The game story checks that expansion keeps the selected frame. Provider playback requires a separate visit.
+
+| Decision | Viewer | Story |
+| --- | --- | --- |
+| Give the work two cited viewing destinations. Mark only the studio link official. | contributor | apps/web/src/stories/catalogue/changes-and-corrections/catalogue-create.stories.tsx#CitedWatchLinks (interaction) |
+| Open the trailer on its own page. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWork |
+| Read The keeper’s first shift without a playable source. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#VideoWithoutDelivery |
+| Move from the first screenshot to the trailer with the keyboard. Select YouTube and expand the same frame. | member | apps/web/src/stories/subjects/games/game-showcase.stories.tsx#GalleryNavigation (interaction) |
+| Select the Fieldnotes walkthrough on Overview and check its address without embedding it. | member | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#OverviewVideo (interaction) |
+| Follow the same walkthrough from Gallery and check the credit. | anonymous | apps/web/src/stories/subjects/software/software-showcase.stories.tsx#GalleryVideoSelection |
+| Choose an external option after a simulated stream failure. | simulated viewer | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#MultipleSources |
+| See that a withdrawn source no longer opens. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#RemovedBeforeOpening |
+| Check the new statement before opening a replacement link. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#ReplacedWatchStatement |
+| Inspect the checked link at eight seconds. The destination can continue beyond the excerpt. | anonymous | apps/web/src/stories/catalogue/presentation/subject-gallery.stories.tsx#TimedWatchLink |
+
 ## Creative assets and software
 
 | Decision | Viewer | Story |

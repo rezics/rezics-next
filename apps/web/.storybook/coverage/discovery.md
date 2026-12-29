@@ -39,6 +39,20 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | Copy the opening excerpt link, propose it for No. 1, check the pending proposal and return to compare the unchanged No. 6. | guest source → contributor | apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#OpeningExcerpt, apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#LinkOpening, apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#PendingOpening (interaction) |
 | Choose a book or a discussion draft on Studio home. | author | apps/web/src/stories/content/studio/studio-entry.stories.tsx#Overview |
 | Browse My books. | author | apps/web/src/stories/content/studio/studio-entry.stories.tsx#Works |
+| Write a chapter from the outline of The Last Ferry. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#PlacedChapter |
+| Check a saved draft before adding it to the outline. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#AppendReview |
+| Check the published title before sharing an opening with a private rename pending. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ShareOpening |
+| Recover when the opening is withdrawn before copying. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ShareWithdrawn |
+| Review or withdraw a chapter release separately from the opening. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ChapterRelease |
+| Compare two same-title openings in place and keep both reading links. | anonymous | apps/web/src/stories/discover/search/book-criteria.stories.tsx#OriginalOpenings |
+| Withhold the preview if a listing disappears or the opening changes under the same title. | anonymous | apps/web/src/stories/discover/search/book-criteria.stories.tsx#OriginalOpeningChanged |
+| Open the author’s shared link to The Last Ferry, read A ticket for two and return to the same opening without a linked Subject. | anonymous | apps/web/src/stories/book/reader/shared-original.stories.tsx#Guest |
+| Reopen the same link after withdrawal. | anonymous | apps/web/src/stories/book/reader/shared-original.stories.tsx#Withdrawn |
+
+## Video Studio
+
+| Decision | Viewer | Story |
+| --- | --- | --- |
 | Find a work and set the rights for a private video draft. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#Intake |
 | Compare hosted and external cuts through an empty results page. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#ExistingCuts |
 | Change Context while matching an external cut and confirm the exact ID on the saved draft. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#MatchExternalCut (interaction) |
@@ -50,15 +64,6 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | Retry a lost restriction decision, erase the last package and restore the work by title. | moderator | apps/web/src/stories/content/studio/studio-video.stories.tsx#AfterErasure (interaction) |
 | Verify that a public release in the Cinema Context needs the matching Realm. | publisher | apps/web/src/stories/content/studio/studio-video.stories.tsx#RealmScope |
 | Compare the old release with its proposed replacement and check the audience before confirming. | publisher | apps/web/src/stories/content/studio/studio-video.stories.tsx#Replace |
-| Write a chapter from the outline of The Last Ferry. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#PlacedChapter |
-| Check a saved draft before adding it to the outline. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#AppendReview |
-| Check the published title before sharing an opening with a private rename pending. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ShareOpening |
-| Recover when the opening is withdrawn before copying. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ShareWithdrawn |
-| Review or withdraw a chapter release separately from the opening. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ChapterRelease |
-| Compare two same-title openings in place and keep both reading links. | anonymous | apps/web/src/stories/discover/search/book-criteria.stories.tsx#OriginalOpenings |
-| Withhold the preview if a listing disappears or the opening changes under the same title. | anonymous | apps/web/src/stories/discover/search/book-criteria.stories.tsx#OriginalOpeningChanged |
-| Open the author’s shared link to The Last Ferry, read A ticket for two and return to the same opening without a linked Subject. | anonymous | apps/web/src/stories/book/reader/shared-original.stories.tsx#Guest |
-| Reopen the same link after withdrawal. | anonymous | apps/web/src/stories/book/reader/shared-original.stories.tsx#Withdrawn |
 
 ## Reader, authoring and admitted Search entries
 

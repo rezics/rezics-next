@@ -185,6 +185,18 @@ The shelf shows a summary. These examples supply the Continue region with positi
 | apps/web/src/routes/library/continue.tsx | Retry a temporary read failure and find the session again | member | apps/web/src/stories/library/continue/library-continue-patterns.stories.tsx#Unavailable |
 | apps/web/src/routes/library/continue.tsx | Access denied without a retry prompt | member | apps/web/src/stories/library/continue/library-continue-patterns.stories.tsx#Denied |
 
+### Video positions
+
+The [trailer](subjects.md#video-works-and-placements) has separate positions for different cuts.
+The playback pattern uses a slider for the player clock.
+
+| Decision | Viewer | Story |
+| --- | --- | --- |
+| Find the original trailer and the recut in Continue. | member | apps/web/src/stories/library/continue/video-positions.stories.tsx#SavedCuts |
+| Compare two device positions on the same cut. | member | apps/web/src/stories/library/continue/video-positions.stories.tsx#Conflict |
+| Move to another moment and choose whether to save it. | member | apps/web/src/stories/library/continue/video-positions.stories.tsx#Playback |
+| Confirm a clear after a later save arrives. Check that the new save survives. | member | apps/web/src/stories/library/continue/video-positions.stories.tsx#StaleClear (interaction) |
+
 ## Progress detail
 
 | Route | Outcome | Viewer | Story |

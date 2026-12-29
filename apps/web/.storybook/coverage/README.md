@@ -5,6 +5,7 @@ Locate a story by outcome. The tables distinguish available fixtures from missin
 ## Find a page
 
 - **[Books, Search and presentation](discovery.md)** [Refine a book search](discovery.md#search-results), [compare editions or write a chapter in Studio](discovery.md#book-editions-and-studio). Check Home and curation.
+- **[Video](subjects.md#video-works-and-placements)** Follow a trailer into a game. Choose a source, [prepare a release](discovery.md#video-studio) or [resume the cut](library.md#video-positions).
 - **[Accounts, organizations and staff](accounts.md)** Check the active viewer, account recovery, route guards and privileged actions.
 - **[Discussions, notices and messages](community.md)** Trace publication and return paths across posts, the Inbox and direct messages.
 - **[Check-in and economy](economy.md)** Check participation rewards, private auctions, Wallet access, offers and orders.
