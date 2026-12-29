@@ -21,7 +21,8 @@ import {
   cropCaptionIncludes,
   cropControlIncludes,
 } from '../../subject/artwork-editor';
-import { assetCodeLabel, assetCodeOptions } from './asset-codes';
+import { assetCodeLabel, assetCodeOptions, releasedCodeOptions } from './asset-codes';
+import { workRoles } from './work-roles';
 import { assetMeasurementUnit } from './asset-measurement';
 import { FileSourceFields } from './file-source-fields';
 import { ProposalOutcomeLink } from './proposal-outcome-link';
@@ -30,6 +31,7 @@ import { firstStatementControl } from './statement-focus';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { FormActions } from '@rezics/ui/form-layout';
 import { SubjectEditHeading } from './subject-edit-layout';
+import { watchDestinations } from './watch-evidence';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
@@ -73,6 +75,8 @@ import {
   correctionInspectionAvailability,
   correctionProposalAvailability,
   editableScalar,
+  gregorianCalendar,
+  statementCalendars,
   initialEditorDraft,
   proposalDecision,
   proposalFromDraft,
@@ -104,8 +108,6 @@ export function statementHolderKey(value: object): number | undefined {
 }
 export { PartValue };
 export type { StatementFieldsRead };
-const gregorian = 'http://www.wikidata.org/entity/Q1985727';
-const julian = 'http://www.wikidata.org/entity/Q1985786';
 
 const actionClassName = 'ui-control text-center';
 const inputClassName = 'min-w-0';
@@ -224,7 +226,9 @@ function ScalarControl({
   compactDate = false,
   directCount = false,
   languageLabel,
+  concrete = false,
 }: {
+  concrete?: boolean;
   compactDate?: boolean;
   directCount?: boolean;
   languageLabel?: string | undefined;
@@ -257,20 +261,27 @@ function ScalarControl({
   const o = { locale: locale as never };
   const content = part.value.type === 'value' ? part.value.content : undefined;
   const schema = definition && isRecord(definition.value) ? definition.value : {};
-  const codeOptions = definition?.datatype === 'string' ? assetCodeOptions(part.property.id, schema.pattern) : [];
+  const roles = definition?.datatype === 'string' && workRoles(part.property.id, locale);
+  const codeOptions =
+    definition?.datatype !== 'string'
+      ? []
+      : roles
+        ? releasedCodeOptions(schema.pattern)
+        : assetCodeOptions(part.property.id, schema.pattern);
+  const codeLabel = (code: string) =>
+    roles ? (roles.find((role) => role.value === code)?.label ?? code) : assetCodeLabel(code, locale);
+  const language =
+    languageLabel ??
+    (part.property.id === 'schema:inLanguage' || part.property.id === 'schema:subtitleLanguage'
+      ? (ariaLabel ?? pageText(definition?.labels, locale).text)
+      : undefined);
   const properties = isRecord(schema.properties) ? schema.properties : {};
-  const calendarSchema = isRecord(properties.calendarmodel) ? properties.calendarmodel : {};
-  const calendars = Array.isArray(calendarSchema.enum)
-    ? calendarSchema.enum.filter((value): value is string => typeof value === 'string')
-    : typeof calendarSchema.const === 'string'
-      ? [calendarSchema.const]
-      : [];
-  const supportedCalendars: string[] = calendars.filter((value) => value === gregorian || value === julian);
+  const supportedCalendars = statementCalendars(definition);
   // A new empty date can start with a visible calendar. Never reinterpret a supplied or cleared record.
   const record: Record<string, unknown> = isRecord(content)
     ? content
-    : definition?.datatype === 'time' && content === '' && supportedCalendars.includes(gregorian)
-      ? { calendarmodel: gregorian }
+    : definition?.datatype === 'time' && content === '' && supportedCalendars.includes(gregorianCalendar)
+      ? { calendarmodel: gregorianCalendar }
       : {};
   // Unknown compound datatypes and schemas without an admitted calendar remain intact and visible.
   if (!editableScalar(definition) || (definition?.datatype === 'time' && !supportedCalendars.length))
@@ -339,7 +350,7 @@ function ScalarControl({
   const calendarLabel = (value: string) =>
     !supportedCalendars.includes(value)
       ? m.time_unsupported_calendar({ calendar: value }, o)
-      : value === gregorian
+      : value === gregorianCalendar
         ? m.time_calendar_gregorian({}, o)
         : m.time_calendar_julian({}, o);
   const setDate = (index: number, value: string, nextPrecision = precision) => {
@@ -415,52 +426,58 @@ function ScalarControl({
           : ['url', 'string', 'external-id'].includes(definition.datatype) && part.value.type === 'value'
             ? cn(
                 'flex min-w-0 flex-wrap items-end gap-3 [&>*:first-child]:flex-[1_1_8.5rem]',
-                definition.datatype === 'url' || languageLabel
+                definition.datatype === 'url' || language
                   ? '[&>*:last-child]:flex-[3_1_17rem]'
                   : '[&>*:last-child]:flex-[2_1_8.5rem]',
               )
             : 'min-w-0 space-y-3'
       }
     >
-      <Field className="min-w-0">
-        <FieldLabel className={labelClassName} htmlFor={id('state')}>
-          {m.correction_value_state({}, o)}
-        </FieldLabel>
-        <Select
-          value={part.value.type}
-          onValueChange={(nextSelectValue) => {
-            const type = nextSelectValue ?? '';
-            if (type === 'somevalue' || type === 'novalue') onChange({ type });
-            else
-              onChange({
-                type: 'value',
-                content:
-                  definition.datatype === 'monolingualtext' ||
-                  definition.datatype === 'time' ||
-                  definition.datatype === 'quantity'
-                    ? {}
-                    : '',
-              });
-          }}
-        >
-          <SelectTrigger className={selectClassName} {...control('state')} aria-label={m.correction_value_state({}, o)}>
-            <SelectValue>
-              {part.value.type === 'value'
-                ? m.correction_known({}, o)
-                : part.value.type === 'somevalue'
-                  ? m.subject_value_unknown({}, o)
-                  : m.subject_value_none({}, o)}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="value">{m.correction_known({}, o)}</SelectItem>
-              <SelectItem value="somevalue">{m.subject_value_unknown({}, o)}</SelectItem>
-              <SelectItem value="novalue">{m.subject_value_none({}, o)}</SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
+      {(!concrete || part.value.type !== 'value') && (
+        <Field className="min-w-0">
+          <FieldLabel className={labelClassName} htmlFor={id('state')}>
+            {m.correction_value_state({}, o)}
+          </FieldLabel>
+          <Select
+            value={part.value.type}
+            onValueChange={(nextSelectValue) => {
+              const type = nextSelectValue ?? '';
+              if (type === 'somevalue' || type === 'novalue') onChange({ type });
+              else
+                onChange({
+                  type: 'value',
+                  content:
+                    definition.datatype === 'monolingualtext' ||
+                    definition.datatype === 'time' ||
+                    definition.datatype === 'quantity'
+                      ? {}
+                      : '',
+                });
+            }}
+          >
+            <SelectTrigger
+              className={selectClassName}
+              {...control('state')}
+              aria-label={m.correction_value_state({}, o)}
+            >
+              <SelectValue>
+                {part.value.type === 'value'
+                  ? m.correction_known({}, o)
+                  : part.value.type === 'somevalue'
+                    ? m.subject_value_unknown({}, o)
+                    : m.subject_value_none({}, o)}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="value">{m.correction_known({}, o)}</SelectItem>
+                <SelectItem value="somevalue">{m.subject_value_unknown({}, o)}</SelectItem>
+                <SelectItem value="novalue">{m.subject_value_none({}, o)}</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+      )}
       {part.value.type === 'value' &&
         (bookCount ? (
           countField()
@@ -671,10 +688,10 @@ function ScalarControl({
               (value) => patch('language', value),
             )}
           </>
-        ) : languageLabel && definition.datatype === 'string' ? (
+        ) : language && definition.datatype === 'string' ? (
           <Field className="min-w-0">
             <FieldLabel className={labelClassName} htmlFor={id('value')}>
-              {languageLabel}
+              {language}
             </FieldLabel>
             <CatalogueLanguageInput
               {...control('value')}
@@ -698,9 +715,7 @@ function ScalarControl({
                 aria-label={ariaLabel ?? m.correction_value({}, o)}
               >
                 <SelectValue>
-                  {typeof content === 'string' && content
-                    ? assetCodeLabel(content, locale)
-                    : m.correction_choose({}, o)}
+                  {typeof content === 'string' && content ? codeLabel(content) : m.correction_choose({}, o)}
                 </SelectValue>
               </SelectTrigger>
               <SelectContent>
@@ -713,7 +728,7 @@ function ScalarControl({
                   )}
                   {codeOptions.map((code) => (
                     <SelectItem key={code} value={code}>
-                      {assetCodeLabel(code, locale)}
+                      {codeLabel(code)}
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -745,7 +760,9 @@ function PartEditor({
   ariaLabel,
   unitLabel,
   excluded = false,
+  concrete = false,
 }: {
+  concrete?: boolean;
   excluded?: boolean;
   localKey: number;
   ariaLabel?: string | undefined;
@@ -768,7 +785,7 @@ function PartEditor({
     part.property.id === 'schema:url' &&
     part.value.type === 'value' &&
     read.release.properties[part.property.id]?.datatype === 'url' &&
-    !ariaLabel;
+    (!ariaLabel || concrete);
   return (
     <ContentItemFrame
       as="div"
@@ -800,11 +817,17 @@ function PartEditor({
               read={read}
               locale={locale}
               ariaLabel={ariaLabel}
+              concrete={concrete}
               unitLabel={unitLabel}
               onChange={onChange}
             />
           )}
         </InitialStatement>
+        {!withdrawn && part.property.id === 'rezics:watchTimeline' && (
+          <p className="mt-1 text-sm text-muted-foreground">
+            <DefinitionMeaning values={read.release.properties[part.property.id]?.descriptions} locale={locale} />
+          </p>
+        )}
         {removal}
       </div>
     </ContentItemFrame>
@@ -819,7 +842,9 @@ function AddPart({
   onAdd,
   allowItems,
   compact = false,
+  watch = false,
 }: {
+  watch?: boolean;
   compact?: boolean;
   allowItems?: boolean;
   ids: readonly string[] | (() => readonly string[]);
@@ -833,7 +858,10 @@ function AddPart({
   const lazy = typeof ids === 'function';
   const choice = (id: string) => {
     const definition = read.release.properties[id];
-    const name = pageText(definition?.labels, locale).text;
+    const name =
+      watch && id === 'schema:inLanguage'
+        ? m.rw_catalogue_watch_audio({}, { locale: locale as never })
+        : pageText(definition?.labels, locale).text;
     const supportedItem =
       (allowItems || (lazy && id === citedWorkProperty)) &&
       definition?.datatype === 'wikibase-item' &&
@@ -1244,6 +1272,16 @@ export function StatementFields({
   }
   const definition = current.release.properties[draft.property.id];
   const bookCount = definition && bookCountInput(draft, definition);
+  const watch = draft.property.id === 'rezics:watchUrl' && definition?.datatype === 'url';
+  // Keep the common pair of URLs together. Always reveal structured or reused evidence in full.
+  const [moreSources, setMoreSources] = useState(false);
+  const singleSource =
+    watch &&
+    localDraft &&
+    draft.references.length === 1 &&
+    draft.references[0]?.parts.length === 1 &&
+    draft.references[0].parts[0]?.property.id === 'schema:url';
+  const simpleSource = singleSource && !moreSources;
   const urlProperty = current.release.properties['schema:url'];
   const allowUrl =
     editableScalar(urlProperty) && urlProperty.datatype === 'url' && !!pageText(urlProperty.labels, locale).text;
@@ -1286,6 +1324,206 @@ export function StatementFields({
           address: stablePartAddresses && part ? `part-${identity(part).key}` : address,
         }
       : undefined;
+  const citations = (
+    <section
+      hidden={pendingChoice && !draft.references.length}
+      {...section('references')}
+      className={`${sectionClassName} space-y-4`}
+    >
+      <ContentItemHeading
+        level={Heading === 'h2' ? 2 : 4}
+        className={simpleSource || (classification && !draft.references.length) ? 'sr-only' : headingClassName}
+      >
+        {m.correction_references({}, o)}
+      </ContentItemHeading>
+      {!simpleSource && (!classification || !!draft.references.length) && (
+        <p className="text-sm text-muted-foreground">
+          {bookCount ? m.correction_count_source({}, o) : m.correction_citation_hint({}, o)}
+        </p>
+      )}
+      {allowUrl && replyUrl && (
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control h-auto max-w-full whitespace-normal"
+          disabled={citedReply || draft.references.length >= referenceGroupLimit}
+          onClick={(event) => citeUrl(event, replyUrl)}
+        >
+          {citedReply ? m.reply_evidence_cited({}, o) : m.reply_evidence_cite({}, o)}
+        </Button>
+      )}
+      {draft.references.map((reference, index) => (
+        <fieldset
+          key={identity(reference).key}
+          ref={(node) => {
+            if (node) referenceGroups.current[index] = node;
+          }}
+          data-statement-addition={identity(reference).key}
+          tabIndex={-1}
+          className={cn(sectionClassName, !simpleSource && 'border-t border-border pt-4')}
+        >
+          <legend
+            className={
+              draft.references.length > 1
+                ? 'max-w-full whitespace-normal px-1 text-sm font-medium [overflow-wrap:anywhere]'
+                : 'sr-only'
+            }
+          >
+            {m.correction_references({}, o)} {index + 1}
+          </legend>
+          {reference.parts.map((part, partIndex) => (
+            <PartEditor
+              localKey={identity(part).key}
+              control={(item, update) => {
+                const custom = partControl?.(item, update);
+                if (custom != null) return custom;
+                const definition = current.release.properties[item.property.id];
+                if (
+                  item.property.id !== citedWorkProperty ||
+                  definition?.datatype !== 'wikibase-item' ||
+                  !definition.targets?.length ||
+                  item.value.type !== 'value'
+                )
+                  return;
+                return <CitedWorkPicker part={item} read={current} locale={locale} onChange={update} />;
+              }}
+              feedback={scalarFeedback(`reference-${index}-part-${partIndex}`, part)}
+              concrete={singleSource}
+              ariaLabel={singleSource ? m.relation_citation({}, o) : referencePartLabel?.(part, index, partIndex)}
+              key={identity(part).key}
+              part={part}
+              read={current}
+              locale={locale}
+              unitLabel={unitLabel}
+              removal={
+                !simpleSource &&
+                identity(part).added && (
+                  <>
+                    <Button
+                      className={actionClassName}
+                      type="button"
+                      variant="ghost"
+                      onClick={(event) => remove(event.currentTarget, part, 'part')}
+                    >
+                      {m.correction_remove_reference_part({}, o)}
+                    </Button>
+                    {choice(identity(part).key, 'part')}
+                  </>
+                )
+              }
+              onChange={(value) =>
+                change({
+                  ...draft,
+                  references: draft.references.map((item, i) =>
+                    i !== index
+                      ? item
+                      : revision(item, {
+                          parts: item.parts.map((snak, n) =>
+                            n === partIndex ? revision(snak, { ...snak, value }) : snak,
+                          ),
+                        }),
+                  ),
+                })
+              }
+            />
+          ))}
+          {singleSource && (
+            <Button
+              type="button"
+              variant="ghost"
+              className={actionClassName}
+              aria-expanded={moreSources}
+              onClick={() => setMoreSources((current) => !current)}
+            >
+              {m.correction_references({}, o)} ·{' '}
+              {moreSources ? m.disclosure_show_less({}, o) : m.disclosure_show_more({}, o)}
+            </Button>
+          )}
+          {!simpleSource && (
+            <AddPart
+              allowItems={!!partControl}
+              ids={() => referenceProperties(current)}
+              read={current}
+              locale={locale}
+              label={m.correction_add_part({}, o)}
+              onAdd={(id, event) =>
+                change({
+                  ...draft,
+                  references: draft.references.map((item, i) =>
+                    i !== index
+                      ? item
+                      : revision(item, {
+                          parts: [
+                            ...item.parts,
+                            addition({ property: { id }, value: { type: 'value', content: '' } }, event),
+                          ],
+                        }),
+                  ),
+                })
+              }
+            />
+          )}
+          {!simpleSource && reuse && reference.parts.length > 0 && (
+            <Button
+              className={actionClassName}
+              type="button"
+              variant="outline"
+              disabled={reuse.disabled}
+              aria-label={`${m.facts_reuse_reference({}, o)} · ${m.correction_references({}, o)} ${index + 1}`}
+              onClick={(event) => reuse.onReuse(index, event.detail === 0)}
+            >
+              {m.facts_reuse_reference({}, o)}
+            </Button>
+          )}
+          {duplicates.has(index) && (
+            <p id={`${duplicateNotice}-${index}`} role="status" className="mb-2 text-sm text-muted-foreground">
+              {m.correction_duplicate_reference({ group: (duplicates.get(index) ?? 0) + 1 }, o)}
+            </p>
+          )}
+          {!simpleSource && identity(reference).added && (
+            <>
+              <Button
+                className={actionClassName}
+                type="button"
+                variant="ghost"
+                aria-describedby={duplicates.has(index) ? `${duplicateNotice}-${index}` : undefined}
+                onClick={(event) => remove(event.currentTarget, reference, 'reference')}
+              >
+                {m.correction_remove_reference({}, o)}
+              </Button>
+              {choice(identity(reference).key, 'reference')}
+            </>
+          )}
+        </fieldset>
+      ))}
+      <div hidden={simpleSource} className="flex min-w-0 flex-wrap gap-2">
+        {allowUrl && (
+          <Button
+            className={actionClassName}
+            type="button"
+            variant="outline"
+            disabled={draft.references.length >= referenceGroupLimit}
+            onClick={(event) => citeUrl(event, '')}
+          >
+            {m.correction_cite_url({}, o)}
+          </Button>
+        )}
+        <Button
+          ref={addReference}
+          className={actionClassName}
+          type="button"
+          variant="outline"
+          disabled={draft.references.length >= referenceGroupLimit}
+          onClick={(event) => change({ ...draft, references: [...draft.references, addition({ parts: [] }, event)] })}
+        >
+          {m.correction_add_reference({}, o)}
+        </Button>
+      </div>
+      {allowUrl && readReports && (
+        <ReportedSourceCitation locale={locale} read={readReports} references={draft.references} cite={citeUrl} />
+      )}
+    </section>
+  );
   return (
     <>
       {!referencesOnly && (
@@ -1318,7 +1556,7 @@ export function StatementFields({
                     </p>
                   </>
                 )}
-                {!comparison && fieldGuide}
+                {!comparison && !(watch && localDraft) && fieldGuide}
                 {introduction ? (
                   <AboutPostFields draft={draft} locale={locale} change={change} feedback={scalarFeedback('fact')} />
                 ) : artworkSubject ? (
@@ -1333,6 +1571,7 @@ export function StatementFields({
                   (valueControl ?? (
                     <ScalarControl
                       part={draft}
+                      concrete={watch}
                       directCount={directCount}
                       feedback={scalarFeedback('fact')}
                       definition={definition}
@@ -1367,14 +1606,19 @@ export function StatementFields({
                     }}
                   />
                 )}
-                {!introduction && !bookCount && !artworkSubject && (
+                {!introduction && !bookCount && !artworkSubject && !(watch && localDraft) && (
                   <p className="text-sm text-muted-foreground">
-                    {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
+                    {watch
+                      ? m.rw_catalogue_watch_help({}, o)
+                      : definition?.multivalued
+                        ? m.correction_multiple({}, o)
+                        : m.correction_single({}, o)}
                   </p>
                 )}
               </ContentItemFrame>
             )}
           </section>
+          {watch && citations}
           <section
             {...section('qualifiers')}
             className={sectionClassName}
@@ -1386,7 +1630,7 @@ export function StatementFields({
           >
             <ContentItemHeading
               level={Heading === 'h2' ? 2 : 4}
-              className={classification && !draft.qualifiers?.length ? 'sr-only' : headingClassName}
+              className={watch || (classification && !draft.qualifiers?.length) ? 'sr-only' : headingClassName}
             >
               {m.correction_qualifiers({}, o)}
             </ContentItemHeading>
@@ -1397,6 +1641,10 @@ export function StatementFields({
                   control={partControl}
                   excluded={!definition?.qualifiers.includes(part.property.id)}
                   feedback={scalarFeedback(`qualifier-${index}`, part)}
+                  concrete={watch}
+                  ariaLabel={
+                    watch && part.property.id === 'schema:inLanguage' ? m.rw_catalogue_watch_audio({}, o) : undefined
+                  }
                   key={identity(part).key}
                   part={part}
                   read={current}
@@ -1430,10 +1678,18 @@ export function StatementFields({
             )}
             <AddPart
               allowItems={!!partControl}
-              ids={definition?.qualifiers.filter((id) => !imageSubject || !artworkQualifiers.includes(id)) ?? []}
+              watch={watch}
+              ids={
+                definition?.qualifiers.filter((id) => {
+                  if (imageSubject && artworkQualifiers.includes(id)) return false;
+                  if (watch && !current.release.properties[id]?.multivalued)
+                    return !draft.qualifiers?.some((part) => part.property.id === id);
+                  return true;
+                }) ?? []
+              }
               read={current}
               locale={locale}
-              compact={classification}
+              compact={classification || watch}
               label={m.correction_add_qualifier({}, o)}
               onAdd={(id, event) =>
                 change({
@@ -1448,188 +1704,7 @@ export function StatementFields({
           </section>
         </>
       )}
-      <section
-        hidden={pendingChoice && !draft.references.length}
-        {...section('references')}
-        className={`${sectionClassName} space-y-4`}
-      >
-        <ContentItemHeading
-          level={Heading === 'h2' ? 2 : 4}
-          className={classification && !draft.references.length ? 'sr-only' : headingClassName}
-        >
-          {m.correction_references({}, o)}
-        </ContentItemHeading>
-        {(!classification || !!draft.references.length) && (
-          <p className="text-sm text-muted-foreground">
-            {bookCount ? m.correction_count_source({}, o) : m.correction_citation_hint({}, o)}
-          </p>
-        )}
-        {allowUrl && replyUrl && (
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control h-auto max-w-full whitespace-normal"
-            disabled={citedReply || draft.references.length >= referenceGroupLimit}
-            onClick={(event) => citeUrl(event, replyUrl)}
-          >
-            {citedReply ? m.reply_evidence_cited({}, o) : m.reply_evidence_cite({}, o)}
-          </Button>
-        )}
-        {draft.references.map((reference, index) => (
-          <fieldset
-            key={identity(reference).key}
-            ref={(node) => {
-              if (node) referenceGroups.current[index] = node;
-            }}
-            data-statement-addition={identity(reference).key}
-            tabIndex={-1}
-            className={`${sectionClassName} border-t border-border pt-4`}
-          >
-            <legend
-              className={
-                draft.references.length > 1
-                  ? 'max-w-full whitespace-normal px-1 text-sm font-medium [overflow-wrap:anywhere]'
-                  : 'sr-only'
-              }
-            >
-              {m.correction_references({}, o)} {index + 1}
-            </legend>
-            {reference.parts.map((part, partIndex) => (
-              <PartEditor
-                localKey={identity(part).key}
-                control={(item, update) => {
-                  const custom = partControl?.(item, update);
-                  if (custom != null) return custom;
-                  const definition = current.release.properties[item.property.id];
-                  if (
-                    item.property.id !== citedWorkProperty ||
-                    definition?.datatype !== 'wikibase-item' ||
-                    !definition.targets?.length ||
-                    item.value.type !== 'value'
-                  )
-                    return;
-                  return <CitedWorkPicker part={item} read={current} locale={locale} onChange={update} />;
-                }}
-                feedback={scalarFeedback(`reference-${index}-part-${partIndex}`, part)}
-                ariaLabel={referencePartLabel?.(part, index, partIndex)}
-                key={identity(part).key}
-                part={part}
-                read={current}
-                locale={locale}
-                unitLabel={unitLabel}
-                removal={
-                  identity(part).added && (
-                    <>
-                      <Button
-                        className={actionClassName}
-                        type="button"
-                        variant="ghost"
-                        onClick={(event) => remove(event.currentTarget, part, 'part')}
-                      >
-                        {m.correction_remove_reference_part({}, o)}
-                      </Button>
-                      {choice(identity(part).key, 'part')}
-                    </>
-                  )
-                }
-                onChange={(value) =>
-                  change({
-                    ...draft,
-                    references: draft.references.map((item, i) =>
-                      i !== index
-                        ? item
-                        : revision(item, {
-                            parts: item.parts.map((snak, n) =>
-                              n === partIndex ? revision(snak, { ...snak, value }) : snak,
-                            ),
-                          }),
-                    ),
-                  })
-                }
-              />
-            ))}
-            <AddPart
-              allowItems={!!partControl}
-              ids={() => referenceProperties(current)}
-              read={current}
-              locale={locale}
-              label={m.correction_add_part({}, o)}
-              onAdd={(id, event) =>
-                change({
-                  ...draft,
-                  references: draft.references.map((item, i) =>
-                    i !== index
-                      ? item
-                      : revision(item, {
-                          parts: [
-                            ...item.parts,
-                            addition({ property: { id }, value: { type: 'value', content: '' } }, event),
-                          ],
-                        }),
-                  ),
-                })
-              }
-            />
-            {reuse && reference.parts.length > 0 && (
-              <Button
-                className={actionClassName}
-                type="button"
-                variant="outline"
-                disabled={reuse.disabled}
-                aria-label={`${m.facts_reuse_reference({}, o)} · ${m.correction_references({}, o)} ${index + 1}`}
-                onClick={(event) => reuse.onReuse(index, event.detail === 0)}
-              >
-                {m.facts_reuse_reference({}, o)}
-              </Button>
-            )}
-            {duplicates.has(index) && (
-              <p id={`${duplicateNotice}-${index}`} role="status" className="mb-2 text-sm text-muted-foreground">
-                {m.correction_duplicate_reference({ group: (duplicates.get(index) ?? 0) + 1 }, o)}
-              </p>
-            )}
-            {identity(reference).added && (
-              <>
-                <Button
-                  className={actionClassName}
-                  type="button"
-                  variant="ghost"
-                  aria-describedby={duplicates.has(index) ? `${duplicateNotice}-${index}` : undefined}
-                  onClick={(event) => remove(event.currentTarget, reference, 'reference')}
-                >
-                  {m.correction_remove_reference({}, o)}
-                </Button>
-                {choice(identity(reference).key, 'reference')}
-              </>
-            )}
-          </fieldset>
-        ))}
-        <div className="flex min-w-0 flex-wrap gap-2">
-          {allowUrl && (
-            <Button
-              className={actionClassName}
-              type="button"
-              variant="outline"
-              disabled={draft.references.length >= referenceGroupLimit}
-              onClick={(event) => citeUrl(event, '')}
-            >
-              {m.correction_cite_url({}, o)}
-            </Button>
-          )}
-          <Button
-            ref={addReference}
-            className={actionClassName}
-            type="button"
-            variant="outline"
-            disabled={draft.references.length >= referenceGroupLimit}
-            onClick={(event) => change({ ...draft, references: [...draft.references, addition({ parts: [] }, event)] })}
-          >
-            {m.correction_add_reference({}, o)}
-          </Button>
-        </div>
-        {allowUrl && readReports && (
-          <ReportedSourceCitation locale={locale} read={readReports} references={draft.references} cite={citeUrl} />
-        )}
-      </section>
+      {(!watch || referencesOnly) && citations}
     </>
   );
 }
@@ -1894,6 +1969,7 @@ function StatementEditorLive({
       setBusy(false);
     }
   }
+  const watches = watchDestinations(current?.public.subject.statements['rezics:watchUrl']);
   const evidence = current?.source && (
     <section className="min-w-0 [overflow-wrap:anywhere]">
       <ContentItemFrame as="div" className="min-w-0 space-y-3 border-y border-border py-5 @3xl:border-t-0 @3xl:pt-0">
@@ -1910,7 +1986,7 @@ function StatementEditorLive({
         ) : image ? (
           <ArtworkStatementPreview statement={current.source} locale={locale} />
         ) : (
-          <PartValue part={current.source} read={current} locale={locale} />
+          <PartValue part={current.source} read={current} locale={locale} watches={watches} />
         )}
         {current.source.qualifiers.map((part, index) =>
           image && cropCaptionIncludes(current.source!, part.property.id) ? null : (
@@ -1927,7 +2003,7 @@ function StatementEditorLive({
                 :{' '}
               </span>
               <div className="min-w-0">
-                <PartValue part={part} read={current} locale={locale} />
+                <PartValue part={part} read={current} locale={locale} watches={watches} />
               </div>
             </div>
           ),
@@ -1936,7 +2012,7 @@ function StatementEditorLive({
           references={current.source.references}
           locale={locale}
           label={(id) => pageText(current.release.properties[id]?.labels, locale)}
-          value={(part) => <PartValue part={part} read={current} locale={locale} />}
+          value={(part) => <PartValue part={part} read={current} locale={locale} watches={watches} />}
         />
       </ContentItemFrame>
     </section>

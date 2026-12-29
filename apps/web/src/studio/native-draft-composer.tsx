@@ -28,7 +28,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PostReadingBody } from '../threads/post-reading-body';
-import { atlasEditor } from './atlas-editor';
+import { studioBlocksEditor } from './blocks-editor';
 import type { NativeDraftCreate, PublicationReview, StudioSelection } from './contract';
 import type { StudioController } from './controller';
 import { previewStudioExtension, StudioDraftPreview } from './draft-preview';
@@ -417,7 +417,7 @@ export function NativeDraftComposer({
         aria-label={m.studio_workspace_write_region({}, options)}
       >
         <RichTextEditor
-          {...atlasEditor}
+          {...studioBlocksEditor}
           key={generation}
           value={form.body}
           label={m.studio_account_body({}, options)}

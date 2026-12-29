@@ -183,6 +183,19 @@ function publicResult(url: URL, path: string, locale: string, entry?: ProductEnt
       if (!normalized) return;
       target.searchParams.set('isbn', normalized);
     }
+  } else if (path === '/studio/video') {
+    // A catalogue work may start intake on Main. Private submissions and queue positions stay on their site.
+    const { subjectId } = select(url, 'subjectId');
+    if (subjectId !== undefined) {
+      if (url.searchParams.size !== 1 || !routedId.test(subjectId)) return;
+      target.searchParams.set('subjectId', subjectId);
+    }
+  } else if (
+    path === '/catalogue/new' &&
+    url.searchParams.size === 1 &&
+    url.searchParams.get('type') === 'rezics:VideoWork'
+  ) {
+    target.searchParams.set('type', 'rezics:VideoWork');
   } else if (path === '/studio') {
     const start = select(url, 'books', 'section');
     if (start.books === 'new' || start.section === 'create') {

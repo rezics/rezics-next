@@ -3,6 +3,7 @@ import {
   syncAreas,
   isSyncId,
   syncDocumentBytes,
+  validVideoPositionChange,
   syncLimits,
   type ReplicaArea as SyncArea,
   type SyncMutation,
@@ -40,7 +41,7 @@ export async function readSyncHeads(db: Db, owner: Owner) {
 function installed(area: SyncArea) {
   const maxPieces = syncLimits.bytes / pieceBytes;
 
-  return createApplicationDataStore<Key['kind'], Piece>({
+  const store = createApplicationDataStore<Key['kind'], Piece>({
     name: namespace(area),
     isKey(input): input is Key {
       if (!input || typeof input !== 'object' || !('id' in input) || !('kind' in input)) return false;
@@ -64,6 +65,7 @@ function installed(area: SyncArea) {
       return kind === 'entry' ? input.count > 0 && input.count <= maxPieces : input.count === 0;
     },
   });
+  return { ...store, area };
 }
 const areas = new Map<SyncArea, ReturnType<typeof installed>>();
 export function syncStore(area: string) {
@@ -85,6 +87,8 @@ export async function readDocuments(db: Db, tokens: KeyRing, owner: Owner, store
     if (row.kind !== 'entry') continue;
     const { id, revision } = row;
     const value = row.value === null ? null : await assemble(db, store, owner, row);
+    if (store.area === 'video-positions' && !(await validVideoPositionChange(owner.id, id, value)))
+      throw new ProblemError('dependency_unavailable');
     items.push({ id, revision, value });
   }
   return { ...page, items };
@@ -117,7 +121,9 @@ export async function changeDocuments(
   const { generation, changes } = input;
   if (new Set(changes.map((row) => row.id)).size !== changes.length) throw new ProblemError('invalid_request');
   let bytes = 0;
-  for (const { value } of changes) {
+  for (const { id, value } of changes) {
+    if (store.area === 'video-positions' && !(await validVideoPositionChange(owner.id, id, value)))
+      throw new ProblemError('invalid_request');
     if (value === null) continue;
     const size = syncDocumentBytes(value);
     if (!size) throw new ProblemError('invalid_request');

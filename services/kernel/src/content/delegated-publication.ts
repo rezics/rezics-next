@@ -62,7 +62,7 @@ export function requireUnattachedDocument(snapshot: DocumentSnapshot) {
   const pending = [snapshot.doc];
   while (pending.length) {
     const node = pending.pop()!;
-    if (node.type === 'image' || node.type === 'media' || previewUploads(node).length)
+    if (node.type === 'image' || node.type === 'media' || node.type === 'video' || previewUploads(node).length)
       throw new InvalidDocumentError('Delegated publication cannot attach media');
     if (node.content) for (const child of node.content) pending.push(child);
   }

@@ -109,7 +109,9 @@ test('RIS keeps book roles and conflicting numbers separate across complete reco
     'TY  - CHAP\n' + book + 'ER  -',
     'TY  - EDBOOK\n' + book + 'ER  -',
     'TY  - BOOK\n' + book + 'SN  - 9784991000034\nER  -',
-    'TY  - EBOOK\n' + book + 'SN  - ISBN: 978-4-9910000-2-7\nAU  - Archive Group\nA3  - Other\nPY  - 2019\nET  - 2\nER  -',
+    'TY  - EBOOK\n' +
+      book +
+      'SN  - ISBN: 978-4-9910000-2-7\nAU  - Archive Group\nA3  - Other\nPY  - 2019\nET  - 2\nER  -',
   ].join('\n');
   const { items } = await openBibliography(file(text));
   expect(items.map((item) => item.isbn)).toEqual([undefined, '9784991000027', undefined, '9784991000027']);
@@ -354,4 +356,32 @@ test('short book notes follow a usable earlier edition, even when a second print
   expect(chicagoNote(distinct, 2, { title: 'Tides' }, reviewed).issue).toBe('collision');
   expect(chicagoNote(distinct, 2, { title: 'Atlas' }, reviewed)).toMatchObject({ text: 'Hayashi, Atlas, 125–27.' });
   expect(chicagoNote(distinct, 2, { full: true }, reviewed)).toMatchObject({ title: edition.title });
+});
+
+test('equal times on different edits survive save, reread and exact export while only one work enters CSL', async () => {
+  const videoSource: Source = { ...source, subjectType: 'schema:Episode', type: 'Episode', title: 'Harbour lights' };
+  const rows = ['0193b000-0000-7000-8000-000000000103', '0193b000-0000-7000-8000-000000000104'].map((timelineId) => ({
+    id,
+    revision: source.revision,
+    location: '',
+    source: videoSource,
+    video: { subjectId: id, timelineId, startMs: 0, endMs: 49001 },
+  }));
+  const reopen = (data: string) => openProject(new TextEncoder().encode(data));
+  const bytes = projectFile(rows, true);
+  const project = await reopen(bytes);
+  expect(project.citations.map((row) => row.video)).toEqual(rows.map((row) => row.video));
+  const reread = (value: Source) => checkRows(project.citations, async () => value, new AbortController().signal);
+  const bibliography = formatBibliography(await reread(videoSource), 'en', 'https://example.org', true)!;
+  expect(bibliography.sources).toHaveLength(1);
+  expect(bibliography.text).toContain('00:00–00:49.001');
+  for (const { video } of rows) expect(bibliography.text).toContain('timelineId=' + video.timelineId);
+  expect(bibliography.inline.markers[0]!.text).not.toBe(bibliography.inline.markers[1]!.text);
+  expect((await reread(source)).every((row) => row.review && !row.source)).toBe(true);
+  const injected = JSON.parse(bytes);
+  injected.citations[0].video.subjectId = rows[1]!.video.timelineId;
+  await expect(reopen(JSON.stringify(injected))).rejects.toThrow();
+  injected.citations[0].video = { ...rows[0]!.video, grant: 'forged' };
+  await expect(reopen(JSON.stringify(injected))).rejects.toThrow();
+  expect(() => projectFile(injected.citations, false)).toThrow();
 });

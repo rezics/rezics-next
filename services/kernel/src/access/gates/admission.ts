@@ -20,10 +20,11 @@ import {
   areExposureGroupsOpen,
   gateAuthorityActions,
   isExposureGroup,
-  isGeoExposureGroup,
+  requiresIndividualExposureGrants,
   readExplicitExposureGrant,
   readExposure,
   requiresExplicitExposureGrant,
+  videoExposureScope,
 } from './catalogue.ts';
 import { parseExposure } from './declaration.ts';
 
@@ -64,6 +65,8 @@ export function exposureClientScope(
   operationId?: string,
 ): boolean {
   if (actor.kind !== 'account' || !actor.scopes.includes(action)) return false;
+  const videoScope = group && videoExposureScope(group);
+  if (videoScope) return action === videoScope;
   if (group === 'application_data') return applicationDataClient(actor, action, operationId);
   if (action === 'library_resource:read' || action === 'library_resource:write')
     return (
@@ -75,8 +78,8 @@ export function exposureClientScope(
   return true;
 }
 
-/** Identify the principal for a separate Geo grant check. The reference proves no grant. */
-export function geoGrantPrincipalId(requestedBy: string): string | undefined {
+/** Identify the principal for a separate grant check. The reference proves no grant. */
+export function exposureGrantPrincipalId(requestedBy: string): string | undefined {
   return parseDelegationReference(requestedBy)?.principalId;
 }
 
@@ -94,8 +97,8 @@ export async function authorizeExposureGroup(input: {
   if (actor.kind !== 'account' || !exposureClientScope(actor, group, clientAction)) return false;
   if (requiresExplicitExposureGrant(group)) {
     let principalId = actor.accountId;
-    if (isGeoExposureGroup(group) && actor.requestedBy !== null) {
-      const principal = geoGrantPrincipalId(actor.requestedBy);
+    if (requiresIndividualExposureGrants(group) && actor.requestedBy !== null) {
+      const principal = exposureGrantPrincipalId(actor.requestedBy);
       if (!principal) return false;
       principalId = principal;
     }

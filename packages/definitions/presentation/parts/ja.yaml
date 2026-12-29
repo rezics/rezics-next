@@ -12,6 +12,9 @@ types:
   rezics:SoftwareComponent: "ソフトウェア部品"
   rezics:RecipeStep: "調理手順"
 properties:
+  schema:subtitleLanguage: "字幕の言語"
+  rezics:watchStatus: "公式配信かどうか"
+  rezics:watchTimeline: "一致するタイムライン"
   rezics:watchUrl: "視聴先URL"
   rezics:musicUse: "音楽の用途"
   rezics:workUse: "使用方法"
@@ -66,3 +69,30 @@ typeDescriptions:
   rezics:DocumentWork: "個別に引用できるガイド、マニュアル、リリースノート。"
   rezics:SoftwareComponent: "固有の名前を持つモジュールやプラグイン。"
   rezics:RecipeStep: "個別に話し合ったり引用したりできる調理の一工程。"
+propertyDescriptions:
+  schema:subtitleLanguage: "この視聴先で確認された字幕の言語。"
+  rezics:watchStatus: "公式の配信元による動画かどうか。不明な場合は省略します。"
+  rezics:watchTimeline: "この編集版との一致が確認された公開タイムラインの UUID。再生を許可するものではありません。"
+libraryProfiles:
+  video.work:
+    states:
+      planned: '観たい'
+      in_progress: '視聴中'
+      completed: '視聴済み'
+      paused: '中断'
+      dropped: '断念'
+    units:
+      scalar_amount:
+        minute:
+          label: '分'
+          countForms:
+            other: '分'
+    copyKinds:
+      physical: '物理'
+      digital: 'デジタル'
+    copyStatuses:
+      physical:
+        owned: '所持'
+        disposed: '手放した'
+      digital:
+        owned: '所持'

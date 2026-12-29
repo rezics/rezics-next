@@ -13,6 +13,7 @@
     "./reading-shelf": "./src/reading-shelf.ts",
     "./read-next": "./src/read-next.ts",
     "./book-transfer": "./src/book-transfer/index.ts",
+    "./video": "./src/video.ts",
     "./distribution": "./src/distribution.ts",
     "./agent": "./src/agent/index.ts",
     "./reading-finish": "./src/reading-finish.ts",

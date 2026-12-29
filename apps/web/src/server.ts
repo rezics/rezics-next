@@ -21,6 +21,8 @@ import {
 } from './session/csrf.ts';
 import { problem, problemResponse } from './media/kernel.ts';
 import { mediaRequest, type MediaEnv } from './media/index.ts';
+import { videoRequest, type VideoEnv } from './video/transport/index.ts';
+import { nativeVideoPrefix, nativeVideoStorage } from './video/transport/native.ts';
 import { agentGuideResponse, type AgentGuideEnv } from './sitemap/agent-guides.ts';
 import { sitemapResponse, type SitemapEnv } from './sitemap/serve.ts';
 import { sitemapFeeds } from './sitemap/feeds.ts';
@@ -340,6 +342,7 @@ async function nativeMediaStorageRequest(request: Request): Promise<Response | u
   }
   if (path[0] !== 'content-media') return new Response(null, { status: 404 });
   const key = path.slice(1).join('/');
+  if (key.startsWith('v/')) return nativeVideoStorage(request, media, key);
   if (key && (key.length > 1024 || !mediaKeyPattern.test(key))) return new Response(null, { status: 404 });
 
   if (request.method === 'GET' && !key) {
@@ -349,7 +352,7 @@ async function nativeMediaStorageRequest(request: Request): Promise<Response | u
     if (
       url.searchParams.get('list-type') !== '2' ||
       url.searchParams.get('encoding-type') !== 'url' ||
-      !mediaPrefixPattern.test(prefix) ||
+      (!mediaPrefixPattern.test(prefix) && !nativeVideoPrefix(prefix)) ||
       !Number.isInteger(maxKeys) ||
       maxKeys < 1 ||
       maxKeys > 1000
@@ -359,8 +362,8 @@ async function nativeMediaStorageRequest(request: Request): Promise<Response | u
       const result = await media.list({ prefix, limit: maxKeys, ...(cursor ? { cursor } : {}) });
       const entries = result.objects
         .map(
-          ({ key: objectKey, size }) =>
-            `<Contents><Key>${encodeURIComponent(objectKey)}</Key><Size>${size}</Size></Contents>`,
+          ({ key: objectKey, size, httpEtag }) =>
+            `<Contents><Key>${encodeURIComponent(objectKey)}</Key><Size>${size}</Size><ETag>${xml(httpEtag)}</ETag></Contents>`,
         )
         .join('');
       const continuation =
@@ -431,7 +434,7 @@ function sessionApiHandler(pathname: string) {
   }
 }
 
-async function fetchRequest(request: Request, zoneReadAdmitted: boolean): Promise<Response> {
+async function fetchRequest(request: Request, zoneReadAdmitted: boolean, context: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   if (request.method === 'GET') {
     const callback = telegramCallback(url);
@@ -711,7 +714,12 @@ async function fetchRequest(request: Request, zoneReadAdmitted: boolean): Promis
   if (!isMedia) return siteRequest(request);
   try {
     if (!isRead) clearSessionCookie = await prepareSession(request, env as Partial<SessionEnv>);
-    const response = await mediaRequest(request, env as Partial<MediaEnv>);
+    const response = url.pathname.startsWith('/media/video/')
+      ? await videoRequest(request, env as VideoEnv, {
+          open: () => caches.open('rezics-video-objects'),
+          retain: (write) => context.waitUntil(write),
+        })
+      : await mediaRequest(request, env as Partial<MediaEnv>);
     if (!clearSessionCookie) return response;
     const headers = new Headers(response.headers);
     headers.append('set-cookie', clearCookie(SESSION_COOKIE));
@@ -724,17 +732,18 @@ async function fetchRequest(request: Request, zoneReadAdmitted: boolean): Promis
 
 export default {
   scheduled,
-  fetch(request: Request) {
+  fetch(request: Request, _bindings: unknown, context: ExecutionContext) {
     return productEntryResponse(request, env as typeof env & ProductEntryEnv, {
       client: kernelClient,
       manifest: productManifestResponse,
       sessionApi: sessionApiHandler,
-      serve: serveWebsite,
+      serve: (source, path, admitted) => serveWebsite(source, path, admitted, context),
     });
   },
 };
 
-async function serveWebsite(request: Request, path: string, zoneReadAdmitted: boolean) {
+async function serveWebsite(request: Request, path: string, zoneReadAdmitted: boolean, context: ExecutionContext) {
+  if (path.startsWith('/media/video/')) return fetchRequest(request, zoneReadAdmitted, context);
   if (path === '/.well-known/rezics-build' && request.method === 'GET')
     return Response.json(
       {
@@ -754,7 +763,7 @@ async function serveWebsite(request: Request, path: string, zoneReadAdmitted: bo
     buildId: (env as Partial<{ BUILD_ID: string }>).BUILD_ID ?? 'development',
     dehydratedData: () => consumeDehydratedPageData(request),
     freshNonce: () => requestNonce(request) ?? createNonce(request),
-    render: () => fetchRequest(request, zoneReadAdmitted),
+    render: () => fetchRequest(request, zoneReadAdmitted, context),
   });
   if (!path.startsWith('/auth/') && !path.startsWith('/_serverFn/')) return response;
   const headers = new Headers(response.headers);

@@ -8,6 +8,7 @@ a caller and [area briefs](../areas/README.md) to find the case that would dispr
 | --- | --- | --- |
 | Who is acting, and which resource do they mean? | [Accounts](accounts/README.md), [Paths](accounts/paths.md) | A name or a link grants no permission. |
 | What is the work, edition or release? | [Catalogue](catalogue/README.md), [relationships](catalogue/relationship-model.md) | [Corrections and source review](catalogue/import-review.md) need the exact target. |
+| Which version of a video can play here? | [Video](creation/video.md), [gallery](catalogue/media.md#follow-a-gallery-link) | Check the work, exact appearance, cut and current source separately. |
 | Which entries can the reader find? | [Search](search/README.md), [filters](search/filtered-lists.md), [SEO](search/seo.md) | A known link can work while discovery stays closed. |
 | Which comparison is meaningful? | [Analysis](catalogue/entity-analysis.md), [benchmarks](benchmarks.md) | Match population, method and release before comparing reported values. |
 | Who determines a site's navigation and selection? | [Zones](zones/README.md), [community and feeds](community/README.md) | Separate source permission from site access and group membership. |

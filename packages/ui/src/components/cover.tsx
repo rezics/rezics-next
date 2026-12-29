@@ -95,6 +95,8 @@ export interface CoverProps {
   inline?: boolean;
   /** Mount the host's attribution only for an image actually displayed. */
   loadedCredit?: React.ReactNode;
+  /** A separate host visual may occupy a true gap. Never replace an existing, failed or concealed cover. */
+  emptyVisual?: React.ReactNode;
   crop?: { fit?: CoverFit; position?: string; zoom?: number; width?: number };
   subject: CoverSubject;
   /** The cover summary the kernel returned with the subject, or null when the reader may not see a cover. */
@@ -139,6 +141,7 @@ export function Cover({
   maxBlockSize,
   inline,
   loadedCredit,
+  emptyVisual,
   crop,
   src,
   frameClassName,
@@ -151,7 +154,8 @@ export function Cover({
   labels,
   className,
 }: CoverProps) {
-  const cover = useContext(SpoilerMediaConcealed) ? null : suppliedCover;
+  const concealed = useContext(SpoilerMediaConcealed);
+  const cover = concealed ? null : suppliedCover;
   const text = { ...coverLabels, ...labels };
   const memberPresentation = parseListPresentation(listPresentation);
   const natural =
@@ -229,7 +233,10 @@ export function Cover({
         className={cn('@container overflow-hidden bg-muted ring-1 ring-foreground/10', coverRadius, frameClassName)}
       >
         {state === 'placeholder' ? (
-          <Placeholder subject={subject} size={size} colors={colors} ratio={frameRatio} />
+          <>
+            <Placeholder subject={subject} size={size} colors={colors} ratio={frameRatio} />
+            {!concealed && !suppliedCover && emptyVisual}
+          </>
         ) : (
           <>
             <span className="absolute inset-0" style={{ backgroundColor: image!.placeholder.color }} />

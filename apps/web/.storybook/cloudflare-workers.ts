@@ -29,6 +29,11 @@ export function createStoryFetch(liveFetch: typeof fetch, recordedFetch?: typeof
       return kernelFetch(input, init);
     }
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+    // The catalogue fixtures have cited external sources and no hosted releases.
+    if (url.origin === window.location.origin && url.pathname === '/media/video/api/resolve' && method === 'POST') {
+      init?.signal?.throwIfAborted();
+      return Response.json({ sources: [], nextCursor: null, blocked: false });
+    }
     if (
       url.origin !== window.location.origin ||
       (url.pathname !== '/api/search/suggestions' &&

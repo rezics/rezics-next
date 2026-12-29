@@ -1,4 +1,5 @@
 import { m } from '../../../paraglide/messages.js';
+import { workRoles } from '../work-roles';
 import type { GalleryPurpose } from './model';
 import type { SubjectGalleryMessages } from './view';
 
@@ -16,7 +17,8 @@ export function galleryPurpose(purpose: GalleryPurpose, locale: string) {
     promo: m.subject_gallery_promo({}, options),
     clip: m.subject_gallery_clip({}, options),
   };
-  return names[purpose];
+  if (Object.hasOwn(names, purpose)) return names[purpose as keyof typeof names];
+  return workRoles('rezics:galleryVideoPurpose', locale)?.find(({ value }) => value === purpose)?.label ?? names.video;
 }
 
 export function galleryCopy(locale: string): SubjectGalleryMessages {
@@ -29,17 +31,6 @@ export function galleryCopy(locale: string): SubjectGalleryMessages {
     empty: m.subject_gallery_empty({}, options),
     fullscreen: m.subject_gallery_fullscreen({}, options),
     exitFullscreen: m.subject_gallery_exit_fullscreen({}, options),
-    play: m.asset_media_play({}, options),
-    pause: m.asset_media_pause({}, options),
-    seek: m.asset_media_position({}, options),
-    mute: m.subject_gallery_mute({}, options),
-    unmute: m.subject_gallery_unmute({}, options),
-    volume: m.asset_media_volume({}, options),
-    loadingVideo: m.subject_gallery_loading({}, options),
-    videoUnavailable: m.subject_gallery_failed({}, options),
-    retry: m.subject_section_retry({}, options),
-    watchOnYouTube: m.subject_gallery_watch_youtube({}, options),
-    watchOnSource: (host) => m.subject_gallery_watch_source({ host }, options),
     entryTitle: (purpose, index) => m.subject_gallery_entry({ kind: galleryPurpose(purpose, locale), index }, options),
     imageLabel: (purpose) => galleryPurpose(purpose, locale),
   };

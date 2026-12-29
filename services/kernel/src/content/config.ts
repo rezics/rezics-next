@@ -1,3 +1,5 @@
+import { createVideoStorage } from './video/storage/index.ts';
+import { readStorage } from './work-config.ts';
 import { isIP } from 'node:net';
 import { ConfigError } from '../commerce/config.ts';
 import { createTurnstileVerifier } from './turnstile.ts';
@@ -53,16 +55,19 @@ function turnstile(env: Environment) {
   return createTurnstileVerifier({ secret, hostname, action: 'report' });
 }
 
-/** Trusted HTTP composition. Worker storage credentials are deliberately not read here. */
+/** The HTTP host can inspect a completed video slot without exposing a bucket client to routes. */
 export function readContentConfig(env: Environment): ContentRuntime {
+  const storage = readStorage(env);
+  const video = storage ? { videoStorage: createVideoStorage(storage) } : {};
   const anonymousVerifier = turnstile(env);
   const verifier = anonymousVerifier === undefined ? {} : { anonymousVerifier };
   const consent = readContentEditionConsent(env);
   const readConsent = consent === undefined ? {} : { readConsent: consent };
-  if (env.CONTENT_SOURCE_HOSTS === undefined) return Object.freeze({ ...verifier, ...readConsent });
+  if (env.CONTENT_SOURCE_HOSTS === undefined) return Object.freeze({ ...verifier, ...readConsent, ...video });
   if (!env.CONTENT_SOURCE_HOSTS) throw new ConfigError('CONTENT_SOURCE_HOSTS');
   return Object.freeze({
     fetchConfig: Object.freeze({ allowedHosts: sourceHosts(env.CONTENT_SOURCE_HOSTS) }),
+    ...video,
     ...verifier,
     ...readConsent,
   });

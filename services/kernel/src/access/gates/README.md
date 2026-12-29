@@ -88,6 +88,43 @@ Ordinary grant commands issue Geo gate grants to individual active accounts on t
 assign them through its existing delegation authority. A platform opening, a wildcard, a resource role, or a
 group grant confers no Geo admission. In-process Geo call sites use the same gate for every protected result.
 
+### Hosted video
+
+The [six video permissions](../contract/video.ts) start closed. A caller needs the exact action in the
+current client scope and on the seeded Global Context. The same account also needs a direct, current
+identity grant for the matching gate on Global. A distinct delegation principal needs its own gate and
+action authority. Access checks the assignment, account state and denials at the same operation time.
+
+| Client scope and Global action | Direct Global gate | What the holder can request |
+| --- | --- | --- |
+| `video:view` | `gate:video_view` | Resolve hosted sources and play a currently authorized publication |
+| `video:upload` | `gate:video_upload` | Create and manage the owner's submission, transfer, erasure and appeal |
+| `video:master` | `gate:video_master` | Retain a master during upload and restore the owner's private master by exact digest |
+| `video:review` | `gate:video_review` | Preview a submission and review its exact revision and digest |
+| `video:publish` | `gate:video_publish` | Release a reviewed package to a specific audience or withdraw its publication |
+| `video:moderate` | `gate:video_moderate` | Apply or lift a restriction on a submission or work |
+
+Use ordinary Global grants for a named account. Select the action and its matching gate separately.
+The grantor needs `access:grant`, the actions being delegated and matching client scopes. A grantor's
+`gate:any` can cover delegation of a gate. Openings, wildcards, roles and group grants cannot admit a
+video request. The [governance role](../platform-governance.json) supplies only the mounted actions.
+There is no standing grant. Revoke the gate to stop admission, or revoke the action to remove its authority.
+
+[Content](../../content/video/authority.ts) rechecks the selected branch for shared reads, each protected
+media request and every command attempt including receipt replay. A review preview uses review authority.
+Master retention also requires upload authority. Private restoration is limited to the owner. A locator
+identifies a selection and carries no authority.
+
+Public catalogue access is independent of hosted admission. Check the requested Context and any matching
+Realm, the canonical work and the exact disclosed gallery statement on its holder. The [Semantic reader](../../semantic/video.ts)
+verifies both releases, the original target, current selection and source fences. It reads the role from
+the selected statement. Removing one occurrence leaves the standalone work intact. Public publication
+requires anonymous readability as well as the caller's access. A members-only publication requires
+a configured, readable Realm in that Context and current, unbanned membership for each represented account.
+Content still checks ownership, rights, publication state, trusted territory and permitted use.
+
+### Ordinary grant management
+
 Ordinary entries without mounted routes apply the same rule through `admitGroup` (`admission.ts`), which `admitExposure`
 also calls: an open group admits everyone, a closed one only an account holding `gate:<group>` or `gate:any` on the
 Global Context. The `organizations` group closes organization creation. The Auth host's account-operation approval for

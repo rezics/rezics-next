@@ -324,7 +324,9 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       assertion(serial + 4, 'rezics:distributedOn', fieldnotesPlatform.id, { source: releaseSource + '/listing' }),
     );
   if (target === walkthrough)
-    statements.push(assertion(76, 'rezics:watchUrl', 'https://www.youtube.com/watch?v=FNPreview24'));
+    statements.push(
+      assertion(76, 'rezics:watchUrl', 'https://www.youtube.com/watch?v=FNPreview24', { source: `${base}/preview` }),
+    );
   if (pairMode && release && buildsByRelease.has(release)) {
     const files = buildsByRelease.get(release)!;
     const index = release === fieldnotesPatch ? 500 : 520;

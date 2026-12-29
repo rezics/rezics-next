@@ -401,7 +401,7 @@ function QuotationStatement({
               lang={document.language}
               className="min-w-0 max-w-prose font-serif text-xl leading-relaxed sm:text-2xl"
             >
-              <DocumentBody document={document.body} locale={locale} />
+              <DocumentBody linkedVideos document={document.body} locale={locale} />
             </blockquote>
           ) : text.text !== undefined ? (
             <blockquote

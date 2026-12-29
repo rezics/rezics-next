@@ -212,6 +212,7 @@ function CreateSubjectFormLive({
   profile,
   readyReceipt,
   childDraft,
+  initialType,
   onAcknowledged,
   onCreated,
   navigation,
@@ -220,6 +221,7 @@ function CreateSubjectFormLive({
   restoredAcknowledgementId,
   recoveryOnly = false,
 }: {
+  initialType?: string | undefined;
   childDraft?: import('./child-create').ChildDraft;
   readyReceipt?: { id: string; content: (href: string) => ReactNode };
   profile?: {
@@ -1051,7 +1053,7 @@ function CreateSubjectFormLive({
               {m.catalogue_create_signed_out({}, options)}{' '}
               <a
                 className="underline"
-                href={`/auth/sign-in?return_to=${encodeURIComponent(profile?.href ?? `/${locale}/catalogue/new`)}`}
+                href={`/auth/sign-in?return_to=${encodeURIComponent(profile?.href ?? `/${locale}/catalogue/new${initialType ? `?type=${encodeURIComponent(initialType)}` : ''}`)}`}
               >
                 {m.account_sign_in({}, options)}
               </a>
@@ -1243,6 +1245,7 @@ function CreateSubjectFormLive({
                       locale={locale}
                       transport={transport.typeDirectory!}
                       selected={directoryType}
+                      initialType={directDirectory ? initialType : undefined}
                       disabled={directDirectory && session === 'signed-out' ? locked : draftDisabled}
                       invalid={invalid('create-type')}
                       describedBy={`${showWorkHint ? 'create-grain ' : ''}create-type-help${invalid('create-type') ? ' create-type-error' : ''}`}

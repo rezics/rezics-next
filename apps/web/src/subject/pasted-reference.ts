@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { siteLink } from '../paths/site-link';
 
 export const referenceId = /^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i;
@@ -38,4 +39,28 @@ export function classifySubjectInput(input: string, siteOrigin: string): Subject
   if (!addressOrId(value)) return { kind: 'name' };
   const subjectId = pastedReference(value, 'subject', siteOrigin);
   return exactId.test(subjectId) ? { kind: 'exact', subjectId } : { kind: 'invalid' };
+}
+
+/** Only a plain Subject address or an explicit Global context can enter an anonymous reader. */
+function publicEntryLink(text: string, origin: string) {
+  const link = siteLink(text, origin);
+  if (!link || link.parts.length > 3 || /[#\s]/u.test(text)) return false;
+  // The URL parser can silently discard a path segment or an empty authority.
+  if (/^https?:\/\/(?:\/|[^/?]*@)|\/(?:\.|%2e){1,2}(?:[/?]|$)/i.test(text)) return false;
+  try {
+    const slug = link.parts[2];
+    if (slug !== undefined && !/^[\p{L}\p{M}\p{N}_-]+$/u.test(decodeURIComponent(slug))) return false;
+  } catch {
+    return false;
+  }
+  const query = text.indexOf('?');
+  return query === -1 || text.slice(query) === `?context=${PAGE_GLOBAL_CONTEXT}`;
+}
+
+export function classifyPublicSubjectInput(input: string, origin: string): SubjectLookupInput {
+  const text = input.trim();
+  if (!text.isWellFormed()) return { kind: 'invalid' };
+  const result = classifySubjectInput(text, origin);
+  if (result.kind === 'exact' && !referenceId.test(text) && !publicEntryLink(text, origin)) return { kind: 'invalid' };
+  return result;
 }

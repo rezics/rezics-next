@@ -168,6 +168,7 @@ function outlineKind(type: string): OutlineKind {
       return 'table';
     case 'image':
       return 'image';
+    case 'video':
     case 'media':
       return 'media';
     case 'extensionBlock':
@@ -266,7 +267,7 @@ export function projectWriting(candidate: unknown, title: string | null, facts: 
       images++;
       if (images === replyImageLimit + 1 && typeof node.attrs?.id === 'string') firstExcessImage = node.attrs.id;
     }
-    if (node.type === 'media') media++;
+    if (node.type === 'media' || node.type === 'video') media++;
     if (
       (node.type === 'image' || node.type === 'media') &&
       typeof node.attrs?.src === 'string' &&

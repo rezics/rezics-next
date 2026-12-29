@@ -29,6 +29,7 @@ export type OverviewSources = Sources & {
     revision: Subject['revision'];
     related: Related;
     fields: import('../catalogue/source-fields').SourceField[];
+    watches?: import('../catalogue/watch-evidence').WatchDestinations;
     detailSources?: import('./detail-sources').DetailSources | undefined;
     labelFor: (property: string) => ReturnType<typeof pageText>;
   };

@@ -1,6 +1,7 @@
 import { ArtworkStatementPreview, cropCaptionIncludes } from '../../subject/artwork-editor';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { pickText } from '@rezics/composition';
+import { watchDestinations } from './watch-evidence';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import type { ReactNode } from 'react';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -34,6 +35,7 @@ export function StatementSummary({
   qualifierLabel?: (property: string) => string | undefined;
 }) {
   const o = { locale: locale as never };
+  const watches = statement.property.id === 'rezics:watchUrl' ? watchDestinations([statement]) : undefined;
   const property = statementPartLabel(statement, read.release, locale);
   const reading = useStatementReading();
   const value =
@@ -68,7 +70,7 @@ export function StatementSummary({
                 )}
               </dt>
               <dd>
-                <PartValue part={part} read={read} locale={locale} />
+                <PartValue part={part} read={read} locale={locale} watches={watches} />
               </dd>
             </div>
           );
@@ -80,7 +82,7 @@ export function StatementSummary({
         showPropertyIds={false}
         locale={locale}
         label={(id) => pickText(read.release.properties[id]?.labels ?? {}, locale)}
-        value={(part) => <PartValue part={part} read={read} locale={locale} />}
+        value={(part) => <PartValue part={part} read={read} locale={locale} watches={watches} />}
       />
       {!groupedDetails && (
         <NativeDisclosure

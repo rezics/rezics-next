@@ -55,6 +55,7 @@ function inspect(bytes: Uint8Array, viewer: string) {
       depth > limits.documentDepth ||
       node.type === 'image' ||
       node.type === 'media' ||
+      node.type === 'video' ||
       node.type === 'mention' ||
       ((node.type === 'extensionBlock' || node.type === 'extensionInline') && !componentReferenceId(node))
     )

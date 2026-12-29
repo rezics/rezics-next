@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 
-async function storageBindings(local: boolean) {
+async function storageBindings(local: boolean, hosted = false) {
   const env: NodeJS.ProcessEnv = { ...process.env, NODE_ENV: 'development' };
+  env.REZICS_HOSTED_WEB_BUILD = hosted ? '1' : '0';
   delete env.WEBSITE_CONFIGURATION_FILE;
   delete env.LOCAL_MEDIA_ORIGIN;
   delete env.LOCAL_MEDIA_TOKEN;
@@ -30,6 +31,12 @@ async function storageBindings(local: boolean) {
   expect(code).toBe(0);
   return JSON.parse(output);
 }
+
+test('hosted builds keep the private R2 binding even in a local stack shell', async () => {
+  expect(await storageBindings(true, true)).toEqual({
+    MEDIA: { type: 'r2', name: 'rezics-media', dev: { remote: false } },
+  });
+});
 
 test('the default Worker retains R2 media storage', async () => {
   expect(await storageBindings(false)).toEqual({ MEDIA: { type: 'r2', name: 'rezics-media', dev: { remote: false } } });

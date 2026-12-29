@@ -1,3 +1,5 @@
+import type { VideoReference } from '@rezics/document/snapshot';
+import { savedPassage } from '../../../video/passage';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { FileInput, FolderOpen, GitCompareArrows, ListPlus } from 'lucide-react';
@@ -33,11 +35,13 @@ export function CiteWorkspace({
   find,
   read,
   initial,
+  initialVideo,
 }: {
   locale: Locale;
   find: Finder;
   read: ReadSource;
   initial?: string | undefined;
+  initialVideo?: VideoReference | undefined;
 }) {
   const o = { locale };
   const [rows, setRows] = useState<Row[]>([]);
@@ -72,12 +76,13 @@ export function CiteWorkspace({
     }
   });
   const active = !!draft || !!task;
-  const dirty = !!rows.length || !!draft?.location || !!draft?.authors.length;
+  const dirty = !!rows.length || !!draft?.location || !!draft?.authors.length || !!draft?.passage;
   useAuthoringDeparture(
     dirty,
     false,
     JSON.stringify([
-      rows.map(({ id, location, authors }) => [id, location, authors]),
+      rows.map(({ id, location, authors, video }) => [id, location, authors, video]),
+      draft?.passage,
       draft?.authors,
       draft?.location,
       draft?.locationSource,
@@ -129,6 +134,7 @@ export function CiteWorkspace({
     location: string,
     isbn?: string,
     returnTo?: Draft['returnTo'],
+    pin?: VideoReference,
   ) {
     const signal = begin('reading');
     const fresh = await read(id, signal).catch(() => null);
@@ -139,12 +145,16 @@ export function CiteWorkspace({
     const matches = !isbn || (!!source?.isbn && normalizeBookIsbn(source.isbn) === isbn);
     // Remember where the writer checked the locator, even across retries or multiple replacements.
     const locationSource = draft?.locationSource ?? id;
+    const previous = pin ?? (position === null ? undefined : rows[position]?.video);
+    const passage =
+      !pin && draft?.id === id ? draft.passage : previous?.subjectId === id ? savedPassage(previous) : undefined;
     const authors = rows.find((row) => row.id === id)?.authors ?? [];
     setDraft({
       id,
       position,
       location,
       locationSource,
+      passage,
       isbn,
       source: matches ? source : null,
       authors,
@@ -155,7 +165,7 @@ export function CiteWorkspace({
     setFocus(typeof returnTo === 'object' ? returnTo.focus : returnTo ? 'authors' : 'location');
   }
   useEffect(() => {
-    if (initial) void inspect(initial, null, '');
+    if (initial) void inspect(initial, null, '', undefined, undefined, initialVideo);
     return () => request.current?.abort();
   }, [initial]);
   useEffect(() => {
@@ -174,9 +184,9 @@ export function CiteWorkspace({
     setRows((current) => current.map((row) => (row.id === id ? refreshRow(row, source) : row)));
     setDraft({ id, source, location: '', locationSource: id, position: null, authors });
   }
-  function commit(source: Source, location: string, authors: Author[]) {
+  function commit(source: Source, location: string, authors: Author[], video?: VideoReference) {
     if (!draft) return;
-    const next = { id: source.id, revision: source.revision, source, location };
+    const next: Row = { id: source.id, revision: source.revision, source, location, ...(video && { video }) };
     const position = draft.position;
     if (position === null && rows.length >= maxCitations) return;
     // A location is local to one row. A reader credit belongs to every passage from this exact book.
@@ -443,6 +453,7 @@ export function CiteWorkspace({
                   setDraft({ ...draft, location, locationSource: draft.id });
                   if (location === draft.location) setFocus('location');
                 }}
+                changePassage={(passage) => setDraft({ ...draft, passage })}
                 changeAuthors={(authors) => setDraft({ ...draft, authors })}
                 save={commit}
                 replace={() => {
@@ -490,7 +501,9 @@ export function CiteWorkspace({
                     </Button>
                   )
                 }
-                choose={(id, isbn) => void inspect(id, draft?.position ?? null, draft?.location ?? '', isbn)}
+                choose={(id, isbn, video) =>
+                  void inspect(id, draft?.position ?? null, draft?.location ?? '', isbn, undefined, video)
+                }
               />
               {!populated && (
                 <p className="border-t pt-4 text-sm text-muted-foreground">

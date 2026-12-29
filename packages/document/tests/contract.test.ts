@@ -8,6 +8,8 @@ import {
   checkDocument,
   documentJsonSchema,
   documentText,
+  documentTextWithoutSpoilers,
+  videoInterval,
   documentVersion,
   fromMarkdown,
   fromPlainText,
@@ -16,6 +18,7 @@ import {
   serializeDocument,
   type DocumentNode,
   type DocumentSnapshot,
+  type JsonValue,
 } from '../src/index.ts';
 
 const root = join(import.meta.dir, '..');
@@ -42,6 +45,43 @@ test('stored text is the RFC 8785 canonical form of the normalized snapshot', ()
   const stored = serializeDocument(value);
   expect(stored).toBe(canonicalize(normalizeDocument(value))!);
   expect(parseDocument(JSON.parse(stored))).toEqual(normalizeDocument(value));
+});
+
+test('a timed video keeps an exact cut and caption without importing delivery or disclosing spoilers', () => {
+  const subjectId = '0193b000-0000-7000-8000-000000000102';
+  const timelineId = '0193b000-0000-7000-8000-000000000103';
+  const packageRevisionId = '0193b000-0000-7000-8000-000000000104';
+  const sourceId = '0193b000-0000-7000-8000-000000000105';
+  const reference = { subjectId, timelineId, packageRevisionId, sourceId, startMs: 0, endMs: 3600001 };
+  const block = (value: JsonValue): DocumentNode => ({
+    type: 'video',
+    attrs: { id: 'clip', reference: value, caption: 'The reveal', conceal: true },
+  });
+  const restored = parseDocument(JSON.parse(serializeDocument(snapshot([block(reference)]))));
+  expect(restored.doc.content![0]!.attrs?.reference).toEqual(reference);
+  expect(videoInterval(reference)).toBe('00:00–01:00:00.001');
+  expect(documentText(restored)).toBe('The reveal');
+  expect(documentTextWithoutSpoilers(restored)).toBe('');
+  expect(checkDocument(snapshot([block({ subjectId })]))).toBe(true);
+  expect(checkDocument(snapshot([block({ subjectId, sourceId })]))).toBe(true);
+  expect(checkDocument(snapshot([block(reference)], 'text'))).toBe(false);
+  for (const value of [
+    { subjectId: 'https://example.org/watch' },
+    { subjectId, packageRevisionId },
+    { subjectId, sourceId, startMs: 0 },
+    { subjectId, sourceId: 'https://example.org/private' },
+    { subjectId, startMs: 0 },
+    { subjectId, timelineId, endMs: 1 },
+    { ...reference, startMs: 3, endMs: 3 },
+    { ...reference, startMs: 5, endMs: 3 },
+    { ...reference, startMs: 0.5 },
+    { ...reference, endMs: Number.MAX_SAFE_INTEGER + 1 },
+    { ...reference, manifestUrl: 'https://example.org/manifest' },
+  ])
+    expect(checkDocument(snapshot([block(value)]))).toBe(false);
+  expect(checkDocument(snapshot([{ type: 'media', attrs: { id: 'video', kind: 'video', src: 'external' } }]))).toBe(
+    false,
+  );
 });
 
 test('a Blocks image keeps its content attributes and no longer carries legacy media identities', () => {

@@ -13,6 +13,7 @@ import {
 import { Undo2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
+import { ConversationPostVisible } from './conversation-visibility';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -152,9 +153,11 @@ function ReadingVisit({
   );
   const isReadingCurrent = useCallback(() => position.isCurrent(), [position]);
   // Opening, dismissing and returning only render the controls; they never traverse the snapshot again.
+  const visible = useContext(ConversationPostVisible);
   const body = useMemo(() => {
     const bodyProps = {
       ...props,
+      linkedVideos: visible && (props.linkedVideos ?? false),
       locale,
       headingAttributes: attributes,
       linkAttributes,
@@ -190,6 +193,10 @@ function ReadingVisit({
     props.labels,
     props.allowRehide,
     props.renderImage,
+    props.renderMedia,
+    props.renderVideo,
+    props.linkedVideos,
+    visible,
     props.renderCodeBlock,
     props.renderTable,
     props.renderExtension,

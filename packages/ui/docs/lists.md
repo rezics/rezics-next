@@ -72,9 +72,9 @@ The [member reading contract](../src/components/list-presentation.mdx#member-rea
 opening and closing focus, replacement retirement and supplied evidence. Render the selected detail in that
 `MemberReadingItem`'s outlet, after the compact row or inside the grid card's measured content flow.
 
-The current released hints and exact Type fallbacks all select portrait 5:7. Unknown Types retain a valid
-configured composition ratio, otherwise the same portrait default. A Collection kind may guide composition;
-it never rewrites a member's actual Type. Rows use 72/96 px portrait and square frames and 128/192 px explicitly
+Released hints take precedence. A Video work falls back to landscape 16:9 and uses the catalogue duration
+when it is already in the read. Unknown Types keep a valid composition ratio or default to portrait 5:7.
+Each Collection member retains its actual Type. Rows use 72/96 px portrait and square frames and 128/192 px explicitly
 configured landscape frames on phone/desktop, with a common radius and wrapping attached title. Artwork keeps
 its own dimensions and fit independently of the frame. Standalone `Cover` accepts list presentation when passed.
 

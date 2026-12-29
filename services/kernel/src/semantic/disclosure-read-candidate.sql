@@ -1,9 +1,10 @@
 WITH input AS NOT MATERIALIZED (
   SELECT :route::integer AS route,
          :subject_id::uuid AS subject_id,
-         :candidate_id::uuid AS candidate_id
+         wanted.candidate_id
+  FROM unnest(:candidate_ids::uuid[]) AS wanted(candidate_id)
 )
-SELECT s.visibility,
+SELECT i.candidate_id::text AS candidate_id, s.visibility,
        s.security_revision::text AS security_revision,
        (c.candidate_id IS NOT NULL OR f.statement_id IS NOT NULL) AS known,
        -- A proposal is unique. On the compact path two operations already

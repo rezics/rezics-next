@@ -1,4 +1,5 @@
 import { PLATFORM_PRODUCT_GATES } from '../action-declarations.ts';
+import { VIDEO_EXPOSURE_GROUPS } from '../contract/index.ts';
 export { DEVICE_AUTHORIZATION_GATE, DEVICE_AUTHORIZATION_GATE_ACTION } from '../action-declarations.ts';
 import { accessNativeWork, accessCheckout, accessTransaction, type AccessWorkAccounting } from '../work.ts';
 import { AccessUnavailableError, CommandUnavailableError, throwAccessUnavailable } from '../unavailable.ts';
@@ -57,8 +58,18 @@ export const studioFeatureGates = new Map([
   ['studio_book_import', 'thread:create'],
 ]);
 
-export function isGeoExposureGroup(group: string): boolean {
-  return group === GEO_READ_GATE || group === GEO_IMPORT_GATE || group === GEO_MANAGE_GATE;
+const videoScopes = new Map<string, string>(
+  Object.entries(VIDEO_EXPOSURE_GROUPS).map(([action, group]) => [group, action] as const),
+);
+
+/** A video gate cannot borrow a different mounted operation's scope. */
+export function videoExposureScope(group: string): string | undefined {
+  return videoScopes.get(group);
+}
+
+/** Every represented account needs its own direct Global grant, including a delegating principal. */
+export function requiresIndividualExposureGrants(group: string): boolean {
+  return group === GEO_READ_GATE || group === GEO_IMPORT_GATE || group === GEO_MANAGE_GATE || videoScopes.has(group);
 }
 
 /** Grant-only groups require the account's exact platform grant. */
@@ -82,7 +93,7 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === CHECKIN_GLOBAL_XP_GATE ||
     group === CHECKIN_REALM_XP_GATE ||
     group === KNOWLEDGE_PORTABILITY_GATE ||
-    isGeoExposureGroup(group)
+    requiresIndividualExposureGrants(group)
   );
 }
 

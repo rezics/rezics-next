@@ -1,3 +1,4 @@
+import { passageLocation } from './passage';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -209,7 +210,8 @@ function Review({
         row && {
           label: index === 0 ? from : to,
           marker:
-            row.marker?.text ?? [m.cite_draft_unused({}, o), row.location || m.cite_inline_whole({}, o)].join(' · '),
+            row.marker?.text ??
+            [m.cite_draft_unused({}, o), passageLocation(row) || m.cite_inline_whole({}, o)].join(' · '),
           detail: [
             `#${row.position}`,
             ordered && m.cite_draft_uses({ count: row.uses.length }, o),

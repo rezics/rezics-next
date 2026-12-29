@@ -145,7 +145,10 @@ function RelationEditorSessionLive({
           addArtist ||
           creditHandoff ||
           relatedWorkHandoff ||
-          (initialSlot && ['rezics:chapter', 'schema:character', 'schema:keywords'].includes(initialSlot.property))
+          (initialSlot &&
+            ['rezics:chapter', 'schema:character', 'schema:keywords', 'rezics:galleryVideo'].includes(
+              initialSlot.property,
+            ))
         )
       }
       initialSlot={initialSlot}

@@ -121,7 +121,7 @@ const Route = getRouteApi('/threads/$id_/$slug');
 
 export function ThreadRouteError({ fromInbox, ...props }: ErrorComponentProps & { fromInbox: boolean }) {
   const { id } = Route.useParams();
-  const { placeReturn, pollReturn, subjectReturn, post, board, sort, cursor } = Route.useSearch();
+  const { placeReturn, pollReturn, subjectReturn, post, board, video, sort, cursor } = Route.useSearch();
   // A replacement credential can retire the first load before any page has been admitted.
   const loaded = Route.useLoaderData();
   if (
@@ -146,6 +146,7 @@ export function ThreadRouteError({ fromInbox, ...props }: ErrorComponentProps & 
       threadId={id}
       post={post}
       board={board}
+      video={video}
       placeReturn={placeReturn}
       pollReturn={pollReturn}
       subjectReturn={subjectReturn}
@@ -153,7 +154,7 @@ export function ThreadRouteError({ fromInbox, ...props }: ErrorComponentProps & 
   ) : (
     <ClosedErrorPage
       {...props}
-      genericRecovery={fromInbox ? null : threadSignInRecovery(props.error, id, post, sort, board)}
+      genericRecovery={fromInbox ? null : threadSignInRecovery(props.error, id, post, sort, board, video)}
     />
   );
 }
@@ -471,6 +472,7 @@ export function ThreadPage() {
     search.subjectReturn,
     sort,
     search.board,
+    search.video,
   );
   const returnTo = location.hash.replace(/^#/, '') === 'reply' ? `${resume.split('#')[0]}#reply` : resume;
   const routeSearch = JSON.stringify(location.search);
@@ -806,6 +808,7 @@ export function ThreadPage() {
         search.subjectReturn,
         sort,
         search.board,
+        search.video,
       );
       if (!current()) throw new Error('Thread reader changed');
       accepted = true;

@@ -7,6 +7,7 @@ export type OperationAudience = 'account' | 'public';
 export const RATE_LIMIT_FAMILIES = Object.freeze([
   'write',
   'upload',
+  'video_part',
   'report',
   'correspondence',
   'search',

@@ -5,6 +5,9 @@ import { m } from '../../paraglide/messages.js';
 import { catalogueEntries } from './catalogue-entry';
 import { storyArcEntry } from './story-arc-profile-entry';
 
+const rowClassName =
+  'flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-1 py-2 text-start text-sm font-medium leading-snug wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:text-base';
+
 /** Shortcuts describe the job. Only the destination can offer its currently released Types. */
 export function CreateSubjectChoices({
   locale,
@@ -51,6 +54,7 @@ export function CreateSubjectChoices({
     {
       title: m.rw_catalogue_screen_games({}, o),
       icon: Clapperboard,
+      choice: ['rezics:VideoWork', m.rw_catalogue_video({}, o)],
       links: [
         [catalogueEntries.screen(address), m.rw_catalogue_screen({}, o)],
         [catalogueEntries.gameProfile(address), m.rw_catalogue_game({}, o)],
@@ -82,7 +86,7 @@ export function CreateSubjectChoices({
       aria-label={m.rw_catalogue_choices({}, o)}
       className="grid min-w-0 gap-x-12 gap-y-5 px-1 pt-2 sm:grid-cols-2 sm:gap-y-8"
     >
-      {groups.map(({ title, links, icon: Icon }) => (
+      {groups.map(({ title, links, icon: Icon, ...group }) => (
         <div key={title} className="min-w-0">
           <h2 className="flex items-center gap-2.5 border-b pb-2.5 text-base font-semibold tracking-tight">
             <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
@@ -93,15 +97,25 @@ export function CreateSubjectChoices({
               ([entry, name]) =>
                 entry && (
                   <ListRow key={entry.href}>
-                    <a
-                      href={entry.href}
-                      className="flex min-h-11 items-center justify-between gap-3 rounded-lg px-1 py-2 text-sm font-medium leading-snug wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:text-base"
-                    >
+                    <a href={entry.href} className={rowClassName}>
                       {name}
                       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
                     </a>
                   </ListRow>
                 ),
+            )}
+            {'choice' in group && (
+              <ListRow>
+                <button
+                  type="button"
+                  className={rowClassName}
+                  disabled={disabled}
+                  onClick={(event) => choose(group.choice[0], event.currentTarget)}
+                >
+                  {group.choice[1]}
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+                </button>
+              </ListRow>
             )}
           </ul>
         </div>

@@ -19,6 +19,7 @@ import { connectionReturn, type ConnectionRead } from '../pages/subject-connecti
 import {
   connectionReturnWindow,
   connectionWindowFragment,
+  subjectReadingOrigin,
   subjectVisitReturn,
   withSubjectVisitReturn,
   type ConnectionReturnWindow,
@@ -104,10 +105,22 @@ function Occurrence({
   const title = row.title || m.subject_value_unlabelled({}, o);
   const description = useId();
   const cue = row.statement.property.id === 'rezics:usesMusic';
+  const placement =
+    row.statement.property.id === 'rezics:galleryVideo' && row.holder === row.id && row.holder !== profile.id;
   const trace = cue && row.holder !== profile.id && profile.type === recordingType;
+  const destinationHref = placement
+    ? subjectViewHref(
+        { id: row.id, label: row.title },
+        locale,
+        'gallery',
+        profile.realm ? '?realm=' + encodeURIComponent(profile.realm) : '',
+      ) +
+      '#media-' +
+      row.statement.id
+    : address(profile, row.id, row.title) + (trace ? sceneFragment : '');
   const destination = (
     <a
-      href={withSubjectVisitReturn(address(profile, row.id, row.title) + (trace ? sceneFragment : ''), origin, locale)}
+      href={withSubjectVisitReturn(destinationHref, origin, locale)}
       aria-current={selected ? 'location' : undefined}
       aria-describedby={cue ? description + ' ' + description + '-kind' : undefined}
       lang={row.language}
@@ -222,7 +235,14 @@ function Reading(props: Scope) {
       choices.find((c) => !c.inbound && props.populated?.includes(c.property)) ??
       choices[0]!,
   );
-  const { visit, snapshot, current: here, page, failure: failed, recheck } = useSubjectRelationWindow(() => ({
+  const {
+    visit,
+    snapshot,
+    current: here,
+    page,
+    failure: failed,
+    recheck,
+  } = useSubjectRelationWindow(() => ({
     address: {
       id,
       locale,
@@ -385,7 +405,12 @@ function Reading(props: Scope) {
         )
       : undefined;
   const base = address(props, id, label ?? '');
+  const pin = props.currentHref?.includes('#video?')
+    ? subjectReadingOrigin(props.currentHref, base, locale)
+    : undefined;
   const origin = (row: WorkOccurrence) => {
+    // A reader following a credit from an exact video passage should land back on that passage.
+    if (pin?.includes('#video?')) return pin;
     const point = here && connectionReturn(here, page, row.statement.id, row.holder);
     const current =
       typeof window !== 'undefined' && window.location.pathname.includes('/subjects/' + id + '/')
@@ -664,7 +689,8 @@ export function WorkConnections(props: Props) {
       {...props}
       currentHref={
         props.currentHref ??
-        (overview?.subject === props.id && (recordingScenes || overview.currentHref?.includes('#work-parts?'))
+        (overview?.subject === props.id &&
+        (recordingScenes || overview.currentHref?.includes('#work-parts?') || overview.currentHref?.includes('#video?'))
           ? overview.currentHref
           : undefined)
       }

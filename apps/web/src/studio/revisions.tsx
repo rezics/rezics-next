@@ -274,6 +274,7 @@ export function RevisionBody({
       </p>
       <ExactVersionDetails exact={revision.exact} />
       <PostReadingBody
+        linkedVideos
         renderExtension={previewStudioExtension}
         {...presentation.reader?.(revision.exact)}
         document={revision.body}

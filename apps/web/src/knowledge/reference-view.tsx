@@ -920,6 +920,7 @@ export function KnowledgeReferenceBody({
   const body = (
     <>
       <DocumentBody
+        linkedVideos={mediaSelection?.representation === 'public'}
         document={reading}
         locale={props.locale}
         {...(visitKey === undefined ? {} : { visitKey })}

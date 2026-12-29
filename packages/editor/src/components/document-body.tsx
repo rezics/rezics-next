@@ -30,6 +30,9 @@ import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import {
   DocumentImageView,
   DocumentMediaView,
+  DocumentVideoView,
+  documentVideoOccurrence,
+  type DocumentVideoRenderer,
   documentImageOccurrence,
   documentMediaOccurrence,
   imageOccurrenceKey,
@@ -48,7 +51,10 @@ type AuthoredBlockAttributes = {
 };
 
 /** Project only the document's common block fields onto rendered output. */
-function authoredBlockAttributes(node: DocumentNode): AuthoredBlockAttributes {
+function authoredBlockAttributes(node: {
+  type: unknown;
+  attrs?: Readonly<Record<string, unknown>>;
+}): AuthoredBlockAttributes {
   const type: unknown = node.type;
   const name = typeof type === 'string' ? type : (type as { name?: string } | null)?.name;
   const attrs = node.attrs as { id?: string | null; lang?: string | null; dir?: string | null } | undefined;
@@ -313,6 +319,7 @@ export type DocumentBodyProps = DocumentReadingInput<ReactNode> & {
   /** Optional local movement within one currently admitted reading. */
   footnoteNavigation?: FootnoteNavigation;
   renderMedia?: DocumentMediaRenderer;
+  renderVideo?: DocumentVideoRenderer;
   renderExtension?: DocumentExtensionRenderer;
   /** Inline reader controls after the text of an identified paragraph or heading. */
   renderTextBlockEnd?: (blockId: string) => ReactNode;
@@ -338,6 +345,7 @@ export function DocumentBody({
   footnoteNavigation,
   renderImage,
   renderMedia,
+  renderVideo,
   renderExtension,
   renderTextBlockEnd,
   renderCodeBlock,
@@ -520,6 +528,17 @@ export function DocumentBody({
             </div>
           );
         },
+        video: ({ node }: { node: typeof readingNode }) => (
+          <div {...authoredBlockAttributes(node)}>
+            <DocumentVideoView
+              key={visitId}
+              video={documentVideoOccurrence(node)}
+              {...(renderVideo ? { renderVideo } : {})}
+              unavailable={resolved.mediaUnavailable}
+              reveal={resolved.revealSpoiler}
+            />
+          </div>
+        ),
         media: ({ node }: any) => (
           <div {...authoredBlockAttributes(node)}>
             <DocumentMediaView
@@ -530,7 +549,11 @@ export function DocumentBody({
           </div>
         ),
         taskItem: ({ node, children }: any) => (
-          <li {...authoredBlockAttributes(node)} data-type="taskItem" data-checked={String(node.attrs?.checked === true)}>
+          <li
+            {...authoredBlockAttributes(node)}
+            data-type="taskItem"
+            data-checked={String(node.attrs?.checked === true)}
+          >
             <NativeCheckbox
               checked={node.attrs?.checked === true}
               disabled
@@ -671,6 +694,7 @@ export function DocumentBody({
                       visitKey={JSON.stringify([visitId, visitKey, 'footnote', label])}
                       {...(renderImage ? { renderImage } : {})}
                       {...(renderMedia ? { renderMedia } : {})}
+                      {...(renderVideo ? { renderVideo } : {})}
                       {...(renderExtension ? { renderExtension } : {})}
                       {...(renderCodeBlock ? { renderCodeBlock } : {})}
                       {...(renderTable ? { renderTable } : {})}

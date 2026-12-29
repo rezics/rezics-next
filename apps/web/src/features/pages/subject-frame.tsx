@@ -64,7 +64,8 @@ import { typeExtends } from '@rezics/definitions/contract';
 import { isSeriesReturn } from '../catalogue/literary-reader/navigation';
 import { GalleryReturn, useGalleryOverviewHref } from '../catalogue/subject-gallery/reading';
 import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';
-import { SubjectViewDirectory, viewNavigationHref, withZoneListReturn, type ViewTabLabels } from './view-tabs';
+import { withZoneListReturn } from '../../zones/visit';
+import { SubjectViewDirectory, viewNavigationHref, type ViewTabLabels } from './view-tabs';
 import { profileRelationWindows } from './profile-relation-windows';
 import type { ViewTab } from './views';
 import { CreditOrder, CreditOrderSelect } from './credit-directory';
@@ -699,7 +700,13 @@ export function SubjectViewPage({
       ) : null}
     </div>
   );
-  return catalogueDetail === 'gallery' ? <GalleryReturn key={page.currentHref}>{content}</GalleryReturn> : content;
+  return catalogueDetail === 'gallery' ? (
+    <GalleryReturn key={page.currentHref} currentHref={page.currentHref}>
+      {content}
+    </GalleryReturn>
+  ) : (
+    content
+  );
 }
 
 function CreditsPage({

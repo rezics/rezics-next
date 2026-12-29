@@ -217,7 +217,7 @@ function validate(input: unknown): asserts input is TemplateDefinition {
     return value;
   };
   walk(body.doc, (node, parent) => {
-    if (['image', 'media', 'mention'].includes(node.type)) refuse('media');
+    if (['image', 'media', 'video', 'mention'].includes(node.type)) refuse('media');
     if (node.marks?.some((mark) => !validLink(mark))) refuse('link');
     if (prose(node, parent))
       inspect(node.text!, parent !== 'ruby' && !node.marks?.some((mark) => mark.type === 'link'));
@@ -397,13 +397,19 @@ export function prepareTemplate(body: DocumentSnapshot): TemplateDefinition {
   const escape = (value: string) => value.replace(token, (marker) => '\\' + marker);
   function clean(node: DocumentNode, parent?: string): DocumentNode {
     const known = portableExtension(node);
-    const attachment = node.type === 'image' || node.type === 'media';
+    const attachment = node.type === 'image' || node.type === 'media' || node.type === 'video';
     if (attachment || (node.type === 'extensionBlock' && !known)) {
       const text = String(node.attrs?.alt ?? node.attrs?.caption ?? node.attrs?.fallback ?? '');
       return {
         type: 'paragraph',
         attrs: { id: String(node.attrs?.id) },
-        ...(text ? { content: [{ type: 'text', text: escape(text) }] } : {}),
+        ...(text
+          ? {
+              content: [
+                { type: 'text', text: escape(text), ...(node.attrs?.conceal ? { marks: [{ type: 'spoiler' }] } : {}) },
+              ],
+            }
+          : {}),
       };
     }
     let next = replacePreviewUploads(node, () => null);

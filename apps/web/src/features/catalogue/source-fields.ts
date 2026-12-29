@@ -3,9 +3,10 @@ import type { SelectedFact } from '@rezics/composition';
 import { catalogueWebUrl, isGameDestinationProperty } from '@rezics/definitions/contract';
 import type { Related } from '../../subject/read-contract';
 import { isRecord, type pageText, type Snak, type Stmt } from '../pages/reading-values';
+import { watchDestinations, watchEvidence, type WatchEvidence } from './watch-evidence';
 
 type Label = ReturnType<typeof pageText>;
-export type SourcePart = { label: Label; snak: Snak; partial?: boolean };
+export type SourcePart = { label: Label; snak: Snak & WatchEvidence; partial?: boolean };
 export type SourceFact = {
   /** A local return to a displayed value. Omitted for hidden facts and footer-only resources. */
   readingAnchor?: string;
@@ -14,7 +15,7 @@ export type SourceFact = {
   statement?: string;
   selection?: SelectedFact;
   correctionHref?: string;
-  snak: Snak;
+  snak: Snak & WatchEvidence;
   display?: 'document' | 'media';
   qualifiers: SourcePart[];
   citations: SourcePart[][];
@@ -59,6 +60,7 @@ export function sourceFact(
   related: Related,
   labelFor: (property: string) => Label,
   preview = false,
+  watches = statement.property.id === 'rezics:watchUrl' ? watchDestinations([statement]) : undefined,
 ): SourceFact[] {
   const type = statement.property.data_type;
   const display = type === 'document' || type === 'media' ? type : undefined;
@@ -66,16 +68,24 @@ export function sourceFact(
   const parts = (values: Snak[]) =>
     values.flatMap((snak): SourcePart[] =>
       presentable(snak, related)
-        ? [{ label: labelFor(snak.property.id), snak: { property: snak.property, value: snak.value } }]
+        ? [
+            {
+              label: labelFor(snak.property.id),
+              snak: watchEvidence({ property: snak.property, value: snak.value }, watches),
+            },
+          ]
         : [],
     );
   return [
     {
       statement: statement.id,
-      snak: {
-        property: statement.property,
-        value: display && statement.value.type === 'value' ? { type: 'somevalue' } : statement.value,
-      },
+      snak: watchEvidence(
+        {
+          property: statement.property,
+          value: display && statement.value.type === 'value' ? { type: 'somevalue' } : statement.value,
+        },
+        watches,
+      ),
       ...(display ? { display } : {}),
       qualifiers: parts(statement.qualifiers.filter((snak) => snak.property.id !== 'rezics:spoilerLevel')),
       citations: statement.references.flatMap(({ parts: group }) => {

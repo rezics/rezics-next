@@ -77,7 +77,15 @@ test('the gallery names a work even without delivery and only the video owns wat
   const id = '0193d000-0000-7000-8000-000000000911';
   const url = 'https://youtu.be/M7lc1UVf-VE';
   const watch = 'rezics:watchUrl';
-  for (const type of ['schema:VideoGame', 'schema:Movie', 'schema:SoftwareApplication']) {
+  for (const type of [
+    'schema:VideoGame',
+    'rezics:GameEdition',
+    'wd:Q20631656',
+    'rezics:GameBundle',
+    'schema:Movie',
+    'schema:SoftwareApplication',
+    'rezics:SoftwareRelease',
+  ]) {
     for (const property of [video, 'rezics:galleryArtwork']) {
       expect(checkSubjectInput(input(type, property, id), bundledRelease).violations).toEqual([]);
       expect(checkSubjectInput(input(type, property, url), bundledRelease).violations.length).toBeGreaterThan(0);
@@ -88,12 +96,80 @@ test('the gallery names a work even without delivery and only the video owns wat
     'http://video.example/v',
     'https://reader:key@video.example/v',
     'https://video.example:8888/v',
+    'https://127.0.0.1/watch',
+    'https://media.example/media/video/play/temporary/t1-1.bin',
+    'https://watch.example/v?X-Amz-Signature=temporary',
+    'https://video.example/v?next=https%3A%2F%2Fuser%3Apass%40video.example',
+    'https://video.example/v?next=%2Fplay%3Ftoken%3Dtemporary',
   ]) {
     expect(checkStatementInput(value(watch, invalid), bundledRelease).violations).toContainEqual({
       pointer: '/statement/value/content',
       code: 'invalid_format',
     });
   }
+});
+
+test('each watch destination carries its own public evidence and optional details for one cut', () => {
+  const property = 'rezics:watchUrl';
+  const source = (host: string) => [{ parts: [value('schema:url', 'https://' + host + '.example/news')] }];
+  const languages = [
+    value('schema:inLanguage', 'ja'),
+    value('schema:inLanguage', 'en'),
+    value('schema:subtitleLanguage', 'en'),
+  ];
+  const studio = {
+    ...value(property, 'https://studio.example/watch'),
+    qualifiers: [
+      ...languages,
+      value('rezics:watchStatus', 'official'),
+      value('schema:version', 'Festival cut'),
+      value('rezics:watchTimeline', '0193d000-0000-7000-8000-000000000911'),
+    ],
+    references: source('studio'),
+  };
+  const festival = { ...value(property, 'https://festival.example/watch'), references: source('festival') };
+  const submit = (...links: unknown[]) =>
+    checkSubjectInput(
+      {
+        type: 'rezics:VideoWork',
+        labels: { en: 'Harbour Lights' },
+        statements: { [property]: links },
+      },
+      bundledRelease,
+    ).violations;
+  expect(submit(studio, festival)).toEqual([]);
+  expect(submit(studio, { ...festival, ...value(property, 'https://STUDIO.example/watch') })).toContainEqual({
+    pointer: '/statements/rezics:watchUrl/1/value/content',
+    code: 'out_of_range',
+  });
+  expect(submit(studio, { ...festival, references: [] })).toContainEqual({
+    pointer: '/statements/rezics:watchUrl/1/references',
+    code: 'required',
+  });
+  const propose = (changes: object) =>
+    checkStatementInput({ ...festival, ...changes }, bundledRelease, { holderType: 'rezics:VideoWork' }).violations;
+  expect(propose({ references: [{ parts: [value('wdt:P1065', 'https://archive.example/item')] }] })).toContainEqual({
+    pointer: '/statement/references',
+    code: 'required',
+  });
+  expect(
+    propose({
+      references: [
+        ...festival.references,
+        { parts: [value('schema:url', 'https://studio.example/watch?sig=temporary')] },
+      ],
+    }),
+  ).toContainEqual({
+    pointer: '/statement/references/1/parts/0/value/content',
+    code: 'invalid_format',
+  });
+  for (const qualifiers of [
+    [...languages, languages[0]],
+    [value('rezics:watchStatus', 'unofficial'), value('rezics:watchStatus', 'official')],
+    [value('rezics:watchTimeline', 'same-length')],
+    [value('schema:subtitleLanguage', 'en-us')],
+  ])
+    expect(propose({ qualifiers }).length).toBeGreaterThan(0);
 });
 
 test('a native Software license declaration keeps a citation to its source', () => {

@@ -7,6 +7,7 @@ import { ContinueSection, useContinueRefresh, type ContinueWindowAction } from '
 import { readContinueEntries } from './continue-read';
 import { HostedCheckpointBooks } from './hosted-checkpoint-books';
 import { InteractiveReading } from './interactive-reading';
+import { ContinueVideos } from './continue-videos';
 import { AccountPassageDirectory } from './passage-directory';
 import { hostedBookHref } from '../../books/reader/address';
 import { ContentSectionTitleLink } from '@rezics/ui/content-section';
@@ -331,6 +332,7 @@ export function ContinuePage({ cursor, loaderData }: { cursor: unknown; loaderDa
           }
         />
       )}
+      <ContinueVideos linked={location.hash.replace(/^#/, '') === 'video-positions'} />
       <HostedCheckpointBooks locale={locale} bookHref={hostedBookHref} />
       <InteractiveReading locale={locale} linked={location.hash.replace(/^#/, '') === 'interactive-reading'} />
       <div className="border-t pt-4">

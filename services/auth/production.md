@@ -129,6 +129,19 @@ Already issued tokens keep their ordinary lifetime and Access checks. Use native
 immediate authority change. Re-enabling a client requires explicitly supplying both settings again.
 Use the existing client reduction workflow before applying a smaller Website scope set.
 
+## Hosted video permissions
+
+[Website registration](src/website-scopes.ts) takes its video scopes from the installed Kernel
+actions. Generate the Account and Website bindings from the same release. An existing session
+keeps its consent ceiling. Sign in again to request newly installed scopes. Register automation
+clients with only the operations they need. Shared authenticated reads also use `account:read`.
+
+The [video permission table](../kernel/src/access/gates/README.md#hosted-video) pairs each
+scope with a separate Global action and an individual gate. Installing the Website or consenting
+to an application leaves all six gates closed. A client asking to review a submission needs
+`video:review`. Viewing a publication and restoring a private original each require distinct
+authority. A public catalogue destination can remain available without any hosted permission.
+
 ## Reviewing sponsored model usage
 
 The default action catalogue includes the [sponsored benchmark review](../kernel/docs/benchmark-providers.md#inspect-and-resolve-uncertain-usage).

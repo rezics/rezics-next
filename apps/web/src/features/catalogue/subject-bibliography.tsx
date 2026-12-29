@@ -128,7 +128,13 @@ export function referencePresentation(parts: SourcePart[], reading: Reading, ful
             <SourceValue {...reading} snak={part.snak} />
           </bdi>
         ))}
-        {url && <CitationAddress url={url} titled={!!lead && !fullAddress} />}
+        {url && (
+          <CitationAddress
+            url={url}
+            watchDestination={address?.snak.watchDestination}
+            titled={!!lead && !fullAddress}
+          />
+        )}
       </div>
     ),
   };

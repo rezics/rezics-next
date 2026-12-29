@@ -9,7 +9,7 @@ import { SUMMARY_PROPERTY } from './contract';
 export const SUMMARY_CHOICE_METADATA_BYTE_CAP = 256 * 1024;
 export const SUMMARY_CHOICE_ENTRY_CAP = 512;
 
-const workTypes = new Set(['wd:Q689445', 'schema:Movie', 'schema:TVSeries', 'schema:Book']);
+const workTypes = new Set(['wd:Q689445', 'schema:Movie', 'rezics:VideoWork', 'schema:TVSeries', 'schema:Book']);
 
 export type SynopsisChoice = {
   statement: Stmt;

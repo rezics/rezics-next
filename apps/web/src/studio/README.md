@@ -9,6 +9,9 @@ An author can also [start from a discussion or include a Post](works.md#hosted-a
 The Post keeps its own author and access rules, including when it appears beside original chapters.
 The device drafts and discussion composer apply to Post drafts.
 
+Choose [Videos](video/README.md) to prepare a private package, resume transfer or appeal a decision.
+Authorized reviewers and publishers use the same entry to preview a verified package and manage releases.
+
 Choose [Replies to my writing](../insights/README.md#replies-to-my-writing) in the Studio menu.
 Find a discussion or review by title on each page and open its public reply count to read the replies. For an individual Book's publication history, use Insights.
 

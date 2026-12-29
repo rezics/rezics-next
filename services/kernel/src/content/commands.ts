@@ -70,6 +70,7 @@ import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { readGlobalContext } from '../semantic/global-context-read.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { insertCommunityPoll, type CommunityPollInput } from './community-poll-store.ts';
+import { indexPostVideos } from './video/post-index.ts';
 import { prepareThreadSubjectReferences } from './thread-subject-references.ts';
 import { claimMedia, InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
 import { mediaParentSnapshot, realmParticipationMatches, type RealmParticipationProof } from './media-parent.ts';
@@ -1168,6 +1169,7 @@ export async function createThread(
         publication?.reviewTagIds,
         automaticTags,
       );
+      if (body.visibility === 'published') await indexPostVideos(tx, value, validated.snapshot);
       if (poll) await insertCommunityPoll(tx, target.route, value.threadId, poll);
       inserted.set(tx, command.transactionId);
       for (const entry of entries) await initializeResourceGrants(tx, entry);
@@ -1384,6 +1386,7 @@ export async function createPost(
         command.time,
         body.fic,
       );
+      if (visibility === 'published') await indexPostVideos(tx, value, validated.snapshot);
       inserted.set(tx, command.transactionId);
       await initializeResourceGrants(tx, entries[0]!);
       if (mediaIds.length)
@@ -1800,6 +1803,7 @@ async function writePostRevision(
         security_revision: previous.security_revision,
       });
       if (!changed) throw new ContentNotFoundError();
+      if (visibility === 'published') await indexPostVideos(tx, value, validated.snapshot);
       if (firstPublication && isFirstPost) {
         const published = await publishOpeningThread.run(tx, {
           route: r,

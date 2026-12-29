@@ -157,7 +157,7 @@ export function renderPage(page: Page, pages: Page[]) {
     const id = componentReferenceId(node);
     if (id) return indent + prose(reference(node, id, indent));
     omitted++;
-    if (node.type === 'image' || node.type === 'media') {
+    if (node.type === 'image' || node.type === 'media' || node.type === 'video') {
       const caption = prose(literal(String(node.attrs?.alt ?? node.attrs?.caption ?? '')));
       return indent + caption.replaceAll('\n', '\n' + indent);
     }

@@ -1,6 +1,6 @@
 ---
 title: "Progress and Continue"
-description: "Return to the right edition, keep separate reading sessions and review your year."
+description: "Return to a video cut or book edition, keep separate reading sessions and review your year."
 ---
 
 Open **Books** to read from a saved place. Open **Continue** for active works and
@@ -67,6 +67,26 @@ Opening a bookmark leaves your saved position and sessions unchanged.
 
 Try [returning from chapter 3](https://storybook.rezics.com/?path=/story/pages-book-installed-reader--saved-place-after-turn).
 Check that the [saved passage](../../journeys/discovery.md#try-read-ahead-without-losing-your-place) belongs to the right volume.
+
+## Continue watching a video
+
+Sign in and open the video on its own page. Once the hosted player can seek
+on a verified cut, choose **Save position** at the moment you want to keep.
+Saving again replaces that cut’s time. Watching a preview, following a time
+link or finishing playback leaves your position and Library status alone.
+
+In **Library → Continue → Continue watching**, choose a title. Search includes
+older pages. If the same title appears twice, compare the cut, saved time and
+duration. Open that cut and choose **Continue at** to jump to your time.
+A recut has its own position. If the original is unavailable or its length
+has changed, you can keep your save or choose **Clear position** in Continue.
+
+**Video positions** shows whether your account has caught up. On another
+device, sign in to the same account and wait for **Synced**. If two devices
+changed the same cut, choose **Review changes** and compare the times before
+keeping one. **Stop on this device** pauses [sync](../../capabilities/accounts/device-sync.md).
+Clearing one position reaches other devices when synced. **Clear account copy**
+applies to all video positions in the account.
 
 ## Save an audiobook or e-reader position
 

@@ -1,3 +1,6 @@
+import type { VideoPostOccurrence } from '@rezics/definitions/video';
+import { blockToken, blockFromToken, isDocumentBlockId, maxFragmentBlock } from './block-address';
+import { isPublicationScopeId } from './publication-scope';
 import { slug } from '@rezics/definitions/slug';
 import { admittedPollDirectoryReturn, pollDirectoryAnchor } from '../community/realm-community/polls-address';
 import { subjectCommunityVisitReturn } from '../features/pages/subject-visit-navigation';
@@ -29,6 +32,34 @@ export function threadHref(thread: { id: string; title: string | null }): string
   return `/threads/${encodeURIComponent(thread.id)}/${encodeURIComponent(threadSlug(thread.title))}`;
 }
 
+/** A block ID can contain punctuation or arbitrary Unicode. Keep this local selection bounded through redirects. */
+export function videoPostIntent(post: unknown, value: unknown) {
+  if (
+    !isPublicationScopeId(post) ||
+    typeof value !== 'string' ||
+    value.length > 37 + maxFragmentBlock ||
+    value[36] !== '.'
+  )
+    return;
+  const revisionId = value.slice(0, 36);
+  if (!isPublicationScopeId(revisionId)) return;
+  const nodeId = blockFromToken(value.slice(37));
+  if (nodeId) return { revisionId, nodeId };
+}
+
+export function videoPostHref(locale: string, post: VideoPostOccurrence) {
+  const { threadId, postId, revisionId, nodeId } = post;
+  if (
+    !isPublicationScopeId(threadId) ||
+    !isPublicationScopeId(postId) ||
+    !isPublicationScopeId(revisionId) ||
+    !isDocumentBlockId(nodeId)
+  )
+    return;
+  const href = threadLocation(locale, { id: threadId }, undefined, postId);
+  return href.replace('#', '&video=' + revisionId + '.' + blockToken(nodeId) + '#');
+}
+
 /** The locale path of a thread, keeping an opaque cursor when the reader is past the first page. */
 export function threadLocation(
   locale: string,
@@ -41,6 +72,7 @@ export function threadLocation(
   subjectReturn?: string,
   sort?: 'new',
   board?: string,
+  video?: string,
 ): string {
   // With no title projection, use the ID route so its normal reader can canonicalize after reading.
   const route =
@@ -53,6 +85,7 @@ export function threadLocation(
   if (cursor !== undefined) search.push(`cursor=${encodeURIComponent(cursor)}`);
   if (post !== undefined) search.push(`post=${encodeURIComponent(post)}`);
   if (board && parseBoardIntent(post, board)) search.push(`board=${encodeURIComponent(board)}`);
+  else if (video && videoPostIntent(post, video)) search.push(`video=${encodeURIComponent(video)}`);
   const origin = admittedPublicationReturn(placeReturn);
   if (origin) search.push(`placeReturn=${encodeURIComponent(origin)}`);
   const pollOrigin = admittedPollDirectoryReturn(pollReturn);
@@ -74,6 +107,7 @@ export function threadSearch(search: Record<string, unknown>): {
   cursor?: string;
   post?: string;
   board?: string;
+  video?: string;
   historyReturn?: string;
   historyRevision?: string;
   placeReturn?: string;
@@ -90,7 +124,11 @@ export function threadSearch(search: Record<string, unknown>): {
     ...(subjectReturn ? { subjectReturn } : {}),
     ...(typeof search.cursor === 'string' && search.cursor.length <= 4096 ? { cursor: search.cursor } : {}),
     ...(typeof search.post === 'string' && search.post.length <= 128 ? { post: search.post } : {}),
-    ...(typeof search.board === 'string' && parseBoardIntent(search.post, search.board) ? { board: search.board } : {}),
+    ...(typeof search.board === 'string' && parseBoardIntent(search.post, search.board)
+      ? { board: search.board }
+      : typeof search.video === 'string' && videoPostIntent(search.post, search.video)
+        ? { video: search.video }
+        : {}),
     ...(parseHistoryReturnToken(search.historyReturn)
       ? { historyReturn: parseHistoryReturnToken(search.historyReturn)! }
       : {}),

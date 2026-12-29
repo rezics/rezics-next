@@ -1,20 +1,34 @@
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import type { PoolClient } from 'pg';
 import { routeOf } from '../route/route.ts';
 import readCandidateDisclosureStatement from './disclosure-read-candidate.sql';
 
 type Candidate = { subject: string; candidate: string };
 
-async function readCandidatePoint(client: Pick<PoolClient, 'query'>, ref: Candidate) {
-  const route = routeOf(ref.subject);
-  if (route === null || routeOf(ref.candidate) !== route) return null;
-  const result = await readCandidateDisclosureStatement.run(client, {
+/** One bounded Subject selection uses the same disclosure rules as an individual proposal. */
+async function candidatePoints(client: Pick<PoolClient, 'query'>, subject: string, ids: readonly string[]) {
+  if (ids.length > MAX_SLOT_SELECTION) throw new RangeError('Too many candidate disclosures');
+  const route = routeOf(subject);
+  if (route === null) return [];
+  const candidates = [...new Set(ids)].filter((candidate) => routeOf(candidate) === route);
+  if (!candidates.length) return [];
+  const rows = await readCandidateDisclosureStatement.run(client, {
     route,
-    subject_id: ref.subject,
-    candidate_id: ref.candidate,
+    subject_id: subject,
+    candidate_ids: candidates,
   });
-  const row = Array.isArray(result) ? result[0] : result;
-  if (!row?.known) return null;
-  return { row, disclosed: row.visibility === 'visible' && !row.hidden };
+  return rows
+    .filter((row) => row.known)
+    .map((row) => ({ row, disclosed: row.visibility === 'visible' && !row.hidden }));
+}
+
+async function readCandidatePoint(client: Pick<PoolClient, 'query'>, ref: Candidate) {
+  return (await candidatePoints(client, ref.subject, [ref.candidate]))[0] ?? null;
+}
+
+export async function readDisclosedSlotIds(client: Pick<PoolClient, 'query'>, subject: string, ids: readonly string[]) {
+  const points = await candidatePoints(client, subject, ids);
+  return new Set(points.flatMap(({ row, disclosed }) => (disclosed ? [row.candidate_id] : [])));
 }
 
 /** Point read for content. It reports disclosure and never authorizes. */

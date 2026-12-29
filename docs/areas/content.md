@@ -68,6 +68,10 @@ exact revision selection, controlled interruption, restoration boundaries and me
 the reader on the same candidate. Check that a chapter link still opens the intended
 chapter after a move and that readers receive one complete released revision.
 
+For [video on demand](content/video.md), trace one trailer through external and hosted sources,
+a second placement, a cited moment and a change of rights. Keep each hosting grant closed until
+its delivery path and recovery are qualified.
+
 Use [discussion classification cases](content/classification.md) for the proposed forum extensions.
 Keep the current publication place and grant boundaries until the applicable journeys are admitted.
 

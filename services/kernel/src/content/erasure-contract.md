@@ -79,6 +79,8 @@ The retention inventory follows.
 | [`content.discussion_link`](discussion-links.md#permanent-erasure) | Retire both directions of every incident pair in Realm pages of at most 100 when the opening or author is permanently erased. | Retain manager decision history. Reversible hiding preserves the existing pair. | Authored items including late delivery, or Post purge. |
 | `content.thread` | Clear the title and review-live state when its opening post is erased. | A thread whose opening post remains published and available is retained with that post. | Authored-items page under the closed fence. |
 | `content.media` and stored objects | Erase uploader media not attached to retained public content and delete every stored object before removing its upload locator. | Media on an available, published post stays with that post; a permanent native Realm claim stays with its Realm revisions. | Uploads page; object deletion is the delivery proof. |
+| Hosted video submissions, releases and private masters | [Stop delivery, detach the uploader and erase draft data](video/erasure.ts). The job removes release, object and evidence pages and holds an account locator until it finishes. | A retired package ID and independently admitted cut may remain. Catalogue evidence, appearances and other owners' packages have their own lifecycles. | [Video phase](#video-phase), before upload delivery proof. |
+| Video quota, reviewer and decision roles | Delete the quota. Clear the current reviewer, private decision text and each matching actor or delegating principal on package and work records. | An unrelated owner's approval outcome survives. The most recent review revision determines whose delegated reason to remove. | Indexed owner and role pages, followed by [empty-store proof](video/erasure-proof.sql). |
 | Authored fields | Clear body and mark erased unless the anonymous reader is served the field. | Fields served to anonymous readers remain as public contributions. | Uploads page. |
 | `content.report` | Clear reporter identity, evidence text and the rule reference. Keep the report and its decision. | No account attribution, evidence text or rule reference is retained. | Reporter-locator page. |
 | `content.moderation_decision` | Clear the decider. Clear statements outside the exception window. | Statements of reasons from the previous 183 days remain for the affected person's complaint and are purged at each decision's expiry. | Moderation-locator page and expiry purge. |
@@ -91,7 +93,7 @@ The retention inventory follows.
 | `content.knowledge_memo`, `content.knowledge_memo_tag`, `content.knowledge_memo_revision` and `content.knowledge_memo_relation` | Drain revisions with their private text, digests, excerpts and Subject links. Remove references in both directions. Delete the head, folded text, pin and tags, including any active tag rows. | No publication, attribution or private skeleton survives. A hold keeps the participant pending. | [Memo purge](#memo-purge) or the Knowledge participant. |
 | `content.knowledge_memo_views` | [Delete the ordered set](memos/erase-views.sql) by owner and route, including a version left after the last removal. | No view name, criteria or set version remains in Content. | [Knowledge participant](knowledge-account-erasure.ts) and [final proof](account-erasure.ts). |
 
-One content acknowledgement covers authored items, uploads, reactions, reports and moderation records. `none` means
+One content acknowledgement covers authored items, video custody, uploads, reactions, reports and moderation records. `none` means
 every bounded phase found no data; otherwise it is `erased`. A recent moderation statement adds the single
 `content.moderation_decision.statement` exception with the complaint purpose and exact expiry. Retained statements
 move from the party locator to `content.account_erasure_statement`, an account-partition expiry key that also handles
@@ -102,7 +104,7 @@ account-partition expiry-key write.
 
 ### Knowledge phase
 
-The Content participant advances `authored → manuscripts → knowledge → uploads`. Knowledge runs one account-home native
+The Content participant advances `authored → manuscripts → knowledge → video → uploads`. Knowledge runs one account-home native
 command per participant step, under the original committed Access erasure and the current phase, cursor and step.
 Each call examines at most 100 candidate keys and has a 120-second command deadline. Its native hook commits eligible selected
 publications as de-identified licensed contributions before removing private ancestry, working titles, unselected
@@ -110,11 +112,41 @@ revisions and account links. That disposition belongs to Knowledge; the particip
 The same command marks `content_found` when the hook reports real data. The existing global progress CAS persists
 the returned cursor and pending state. A pending page stays in Knowledge, delays, then advances through a new
 participant step and receipt on every retry; pending never proves completion. Only a nonpending exhausted page
-advances to uploads. The existing final proof and single Content acknowledgement follow all these phases.
+advances to video. The existing final proof and single Content acknowledgement follow all these phases.
 Permanent permitted public contributions are not an expiring Access retention exception; the existing finite
 moderation-statement exception and its expiry purge remain separate.
 
 Resume only the current phase and cursor. A pending result cannot authorize a later phase or final acknowledgement.
+
+### Video phase
+
+Use the [current account step](video/erasure-step.sql) under the closed fence. The worker retires up to four
+packages on the uploader's partition. Marking a submission erased immediately stops delivery across all
+its releases. The same transaction fences the previous job lease, clears private metadata and transfers
+the owner link to the [purge job](video/erasure-wait.sql). This protects a retry that lost the response
+before advancing participant progress. Before removing objects, the job separately [removes the package
+directory and up to 64 releases](video/forget-releases.sql) on the work's partition.
+
+The [role walk](video/erasure-roles.sql) first selects at most 12 keys per package reviewer, actor and
+principal index. Once those ranges are empty, it selects up to 12 actor and 12 principal keys for work
+decisions. Release the account connection before grouping the keys by destination partition. Each command
+checks the same terminal step and current partition coverage, then locks its rows in ID order.
+
+A later review can share a timestamp with an earlier one. The [current review seek](video/erasure-scrub.sql)
+uses the revision to preserve the later reason. Erasing a delegated appeal clears its mirrored text
+while the submission still records that the appeal was used. [Work decisions](video/erasure-scrub-work.sql)
+use their own IDs, so the platform can remove the affected party and private details even for restrictions
+without a hosted package. Other parties' identities and the effective publication or restriction survive.
+
+Removal consumes each selected key, so a retry resumes at the first remaining key. With incomplete
+partition coverage or a [cleanup job](video/worker.ts) still linked, the next step waits a minute.
+Every page has one 120-second database deadline. [Video proof](video/erasure-proof.sql) checks all eight
+account-leading indexes before advancing, before delivery acknowledgement and during final Content proof.
+If coverage lapses at delivery, [retry the last upload page](../../test/content/account-erasure.test.ts)
+with the same cursor. Access may have committed the acknowledgement before progress advanced, which
+closes the video phase to further writes.
+The [custody case](../../test/content/video-erasure.test.ts) crosses owner, package, work-decision and
+storage pages and adds a delayed master chunk between sweeps.
 
 ### Memo purge
 
@@ -161,10 +193,14 @@ the shared-history acknowledgement.
 
 ### Delivery
 
-The `delivery` participant covers media storage and the media service. Media responses are `private, no-cache` and
-make a content decision on every request, so no shared cache holds a platform copy; browser caches are outside the
-platform's custody. `content.account_upload` is the storage-deletion proof: an erased media locator remains until
-`purgeObject` returns, including for already-erased media and late uploads. Delivery acknowledges `none` when no
-media locator was found and `erased` after every erased media object's stored prefix is deleted. Retained public
-media and permanently claimed Realm assets keep their objects. The uploads page touches at most 50 locators; each already-erased media key adds one
-idempotent prefix delete, plus one acknowledgement command per account.
+The `delivery` participant covers both image and video custody. Image responses use `private, no-cache`.
+An erased image's `content.account_upload` locator remains until `purgeObject` returns, including for late
+uploads. Retained public images and permanently claimed Realm assets keep their objects. Each uploads page
+touches at most 50 locators. An already-erased image key adds one idempotent prefix delete.
+
+Protected video responses use `private, no-store`. Current authorization precedes every internal byte-cache
+lookup. A nonempty package's purge job remains linked through writer expiry, the internal cache lifetime,
+a second storage sweep and database cleanup. A worker failure leaves this proof pending. Delivery acknowledges
+`none` only when the participant found neither an image locator nor a reserved video part. Otherwise the
+acknowledgement is `erased` after both proof paths complete. Copies already delivered to a device are
+outside platform custody.

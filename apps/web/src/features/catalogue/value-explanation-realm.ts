@@ -1,3 +1,4 @@
+import { statementEvidence, watchDestinations } from './watch-evidence';
 import type { KernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { originalLanguage } from '../../subject/language';
@@ -76,7 +77,7 @@ export async function readRealmValue(
     }
 
     // Return one selected assertion. No other statement, source record, candidate, history or write advice.
-    page.statement = selected;
+    page.statement = statementEvidence(selected, watchDestinations(subject.statements['rezics:watchUrl']));
     const catalogue = source.catalogue;
     const definitions =
       catalogue?.state === 'released' && catalogue.type === subject.type && catalogue.digest === selected.rezics.release

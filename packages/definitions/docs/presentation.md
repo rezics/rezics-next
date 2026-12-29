@@ -64,9 +64,9 @@ All other annotations and LinkML validation remain intact. Older releases may om
 
 Set `annotations.cover_ratio` to `W:H` with positive integer sides from 1 to 64.
 A Type uses its own ratio or the nearest annotated base’s ratio. An absent ratio
-allows a consumer default. The bundled Types use portrait 5:7 for both covers and
-lists. Landscape and square list frames remain valid. This leaves media dimensions,
-source authority, `LibraryProfileSource` and accepted profile pins unchanged.
+allows a consumer default. Bundled Types use portrait 5:7 for covers and lists except
+`rezics:VideoWork`, which uses landscape 16:9. Its catalogue cover is an independently
+disclosed image. Never infer access to a playback poster from a Type or list hint.
 
 A multivalued `schema:image` accepts optional role, aspect ratio, focal point and zoom qualifiers.
 Each statement can describe one crop of a shared file, including several choices for a single role. See
@@ -79,6 +79,7 @@ The bundled list hints keep the following order.
 | --- | --- |
 | Book | Author, publication date, word count |
 | Movie | Director, publication date, duration |
+| VideoWork | Author, duration, publication date |
 | Recipe | Cooking time, suitable diet |
 | MusicAlbum | Publication date, genre |
 | MusicRelease | Publication date, distribution format |
@@ -163,7 +164,7 @@ equivalence, change native identity or follow automatically from a class name,
 Wikidata ID or mapping. [Web JSON-LD](../../../docs/capabilities/search/seo.md#structured-data) tries
 `schemaOrgType`, then the existing `schema:` mapping, then `Thing`.
 
-The [1.0.37 bundle](../release/rezics.json) groups the following Types by class.
+The [released bundle](../release/rezics.json) groups the following Types by class.
 Book work and edition both use Book. Fictional characters and food use Thing.
 The instrument Type `wd:Q34379` has no explicit class.
 
@@ -179,7 +180,7 @@ The instrument Type `wd:Q34379` has no explicit class.
 | `rezics:AnimeRelease`, `rezics:AssetVersion`, `rezics:CreativeAsset`, `rezics:Package`, `rezics:PackageRelease` | `https://schema.org/CreativeWork` |
 | `wd:Q2620972`, `wd:Q209163`, `wd:Q20631656`, `rezics:DocumentWork`, `rezics:GameBundle` | `https://schema.org/CreativeWork` |
 | `rezics:GameEdition`, `rezics:GameEnding`, `rezics:GameLevel`, `rezics:GameQuest`, `rezics:GameRoute` | `https://schema.org/CreativeWork` |
-| `rezics:Performance`, `rezics:RecipeStep`, `rezics:Scene`, `rezics:SoftwareComponent`, `rezics:VideoWork` | `https://schema.org/CreativeWork` |
+| `rezics:Performance`, `rezics:RecipeStep`, `rezics:Scene`, `rezics:SoftwareComponent` | `https://schema.org/CreativeWork` |
 | `wd:Q7725310` | `https://schema.org/CreativeWorkSeries` |
 | `skos:Concept` | `https://schema.org/DefinedTerm` |
 | `skos:ConceptScheme` | `https://schema.org/DefinedTermSet` |
@@ -208,6 +209,7 @@ The instrument Type `wd:Q34379` has no explicit class.
 | `rezics:AIModel`, `rezics:AIModelFamily`, `rezics:AIModelRelease`, `rezics:GameElement`, `rezics:Benchmark` | `https://schema.org/Thing` |
 | `wd:Q95074`, `wd:Q2095`, `rezics:SoftwareRelease` | `https://schema.org/Thing` |
 | `schema:VideoGame`, `wd:Q689445` | `https://schema.org/VideoGame` |
+| `rezics:VideoWork` | `https://schema.org/VideoObject` |
 | `wd:Q34379` | Omitted |
 
 ## URL slug

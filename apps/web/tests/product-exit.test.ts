@@ -99,7 +99,7 @@ test('the Worker and router reconstruct public pins without workspace fields', a
   expect(productLink(input, undefined)).toBe(input.href);
 });
 
-test('Search can open an exact ISBN and Create can open either blank Studio form on Main', async () => {
+test('Main preserves public book and video entry choices while leaving private drafts on their site', async () => {
   const search: ProductSite = {
     entry: { origin: 'https://search.example.test', mode: 'site', product: 'search' },
     website,
@@ -107,11 +107,16 @@ test('Search can open an exact ISBN and Create can open either blank Studio form
   const lookup = '/fr/books?isbn=9780306406157';
   const book = '/fr/studio?books=new';
   const draft = '/fr/studio?section=create';
+  const intake = '/fr/studio/video?subjectId=' + id;
+  const work = '/fr/catalogue/new?type=rezics%3AVideoWork';
   for (const [path, expected] of [
     [lookup, lookup],
     ['/fr/books?isbn=0-306-40615-2&q=private&cursor=previous', lookup],
     [book, book],
     [draft, draft],
+    [intake, intake],
+    [work, work],
+    ['/fr/studio/video?submissionId=' + revision + '&queue=managed', '/fr/studio/video'],
     ['/fr/studio', '/fr/studio'],
     ['/fr/studio?postId=' + id + '&draftCursor=previous', '/fr/studio'],
   ] as const) {
@@ -217,6 +222,8 @@ test('malformed exact selectors never turn into latest or partially selected res
     '/fr/books/' + id + '/read?view=chapter&start=chapter',
     '/fr/books?isbn=9780306406158',
     '/fr/books?isbn=9780306406157&%69sbn=9780306406157',
+    '/fr/studio/video?subjectId=' + id + '&submissionId=' + revision,
+    '/fr/studio/video?subjectId=' + id + '&subjectId=' + revision,
     '/fr/studio?books=new&books=new',
     '/fr/studio?books=new&section=create',
     '/fr/studio?section=create&postId=' + id,

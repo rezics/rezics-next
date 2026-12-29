@@ -1,4 +1,3 @@
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { catalogueIsbn, lookUpBookIsbn, type ReadBookIsbn } from '../../books/catalogue/isbn-intake';
 import { readWithin } from '../../kernel/read-deadline';
@@ -6,8 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { searchReadTimeout } from '../../search/search-read-timeout';
 import { validSuggestionText } from '../../search/contracts/suggestion-prefix';
 import { browserPublicOrigin } from '../../shell/origin';
-import { classifySubjectInput, referenceId } from '../../subject/pasted-reference';
-import { siteLink } from '../../paths/site-link';
+import { classifyPublicSubjectInput, referenceId } from '../../subject/pasted-reference';
 
 type Rejected = { kind: 'invalid' | 'limit' };
 export type EntryInput =
@@ -21,22 +19,6 @@ export type EntryMatches<T extends EntryChoice = EntryChoice> =
   | Rejected
   | { kind: 'unavailable' | 'isbn-unavailable' }
   | { kind: 'ready'; items: readonly T[]; incomplete?: boolean };
-
-/** Only a plain Subject address or an explicit Global context can enter an anonymous reader. */
-function publicEntryLink(text: string, origin: string) {
-  const link = siteLink(text, origin);
-  if (!link || link.parts.length > 3 || /[#\s]/u.test(text)) return false;
-  // The URL parser can silently discard a path segment or an empty authority.
-  if (/^https?:\/\/(?:\/|[^/?]*@)|\/(?:\.|%2e){1,2}(?:[/?]|$)/i.test(text)) return false;
-  try {
-    const slug = link.parts[2];
-    if (slug !== undefined && !/^[\p{L}\p{M}\p{N}_-]+$/u.test(decodeURIComponent(slug))) return false;
-  } catch {
-    return false;
-  }
-  const query = text.indexOf('?');
-  return query === -1 || text.slice(query) === `?context=${PAGE_GLOBAL_CONTEXT}`;
-}
 
 // Broken IDs and scheme-less catalogue paths can look like short titles to the prefix reader.
 function brokenReference(text: string) {
@@ -52,9 +34,8 @@ function brokenReference(text: string) {
 export function entryInput(input: string, origin = browserPublicOrigin()): EntryInput {
   const text = input.trim();
   if (!text || text.length > 2048 || !text.isWellFormed()) return { kind: 'invalid' };
-  const lookup = classifySubjectInput(text, origin);
+  const lookup = classifyPublicSubjectInput(text, origin);
   if (lookup.kind === 'exact') {
-    if (!referenceId.test(text) && !publicEntryLink(text, origin)) return { kind: 'invalid' };
     return { kind: 'exact', id: lookup.subjectId };
   }
   // Catalogue also recognizes an Open Library ISBN address. Only the checked number leaves this field.

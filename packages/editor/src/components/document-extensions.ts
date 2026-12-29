@@ -10,6 +10,8 @@ import {
   parseImageAttributes,
   mediaDOMAttributes,
   parseMediaAttributes,
+  videoDOMAttributes,
+  parseVideoAttributes,
 } from './document-component-data.ts';
 import {
   parseFormattingData,
@@ -68,27 +70,26 @@ const tags = (tag: string): TagParseRule[] => [{ tag }];
 
 const block = (name: string, tag: string, extra: Attribute = {}, parseHTML: TagParseRule[] = tags(tag)) => {
   const nestedOnly = ['listItem', 'taskItem', 'tableRow', 'tableCell', 'tableHeader'].includes(name);
-  const content =
-    name === 'horizontalRule' || name === 'image' || name === 'media' || name === 'extensionBlock'
-      ? undefined
-      : name === 'table'
-        ? 'tableRow+'
-        : name === 'tableRow'
-          ? '(tableCell | tableHeader)*'
-          : name === 'tableCell' || name === 'tableHeader'
-            ? 'block+'
-            : name === 'listItem' || name === 'taskItem'
-              ? 'paragraph block*'
-              : name === 'bulletList' || name === 'orderedList'
-                ? 'listItem+'
-                : name === 'taskList'
-                  ? 'taskItem+'
-                  : name === 'blockquote'
-                    ? 'block+'
-                    : name === 'codeBlock'
-                      ? 'text*'
-                      : 'inline*';
-  const isLeaf = ['horizontalRule', 'image', 'media', 'extensionBlock'].includes(name);
+  const isLeaf = ['horizontalRule', 'image', 'media', 'video', 'extensionBlock'].includes(name);
+  const content = isLeaf
+    ? undefined
+    : name === 'table'
+      ? 'tableRow+'
+      : name === 'tableRow'
+        ? '(tableCell | tableHeader)*'
+        : name === 'tableCell' || name === 'tableHeader'
+          ? 'block+'
+          : name === 'listItem' || name === 'taskItem'
+            ? 'paragraph block*'
+            : name === 'bulletList' || name === 'orderedList'
+              ? 'listItem+'
+              : name === 'taskList'
+                ? 'taskItem+'
+                : name === 'blockquote'
+                  ? 'block+'
+                  : name === 'codeBlock'
+                    ? 'text*'
+                    : 'inline*';
   const isDraggable = !nestedOnly;
 
   return Node.create({
@@ -105,8 +106,10 @@ const block = (name: string, tag: string, extra: Attribute = {}, parseHTML: TagP
             String(
               name === 'image'
                 ? (node.attrs.alt ?? '')
-                : name === 'media'
-                  ? (node.attrs.caption ?? '')
+                : name === 'media' || name === 'video'
+                  ? node.attrs.conceal
+                    ? ''
+                    : (node.attrs.caption ?? '')
                   : (node.attrs.fallback ?? ''),
             ),
         }
@@ -144,6 +147,12 @@ const block = (name: string, tag: string, extra: Attribute = {}, parseHTML: TagP
           'figure',
           { ...commonRendered(attributes), ...imageDOMAttributes(node.attrs) },
           ['span', {}, node.attrs.alt || 'Image'],
+        ];
+      if (name === 'video')
+        return [
+          'figure',
+          { ...commonRendered(attributes), ...videoDOMAttributes(node.attrs) },
+          ['figcaption', {}, node.attrs.conceal ? '' : node.attrs.caption],
         ];
       if (name === 'media')
         return [
@@ -660,7 +669,7 @@ const media = block(
         const figure = element as HTMLElement;
         const kind = figure.dataset.media;
         const src = figure.querySelector('a')?.getAttribute('href') ?? '';
-        return ['audio', 'video', 'file'].includes(kind ?? '') && src
+        return ['audio', 'file'].includes(kind ?? '') && src
           ? {
               ...commonAttrs(figure),
               src,
@@ -671,6 +680,16 @@ const media = block(
       },
     },
   ],
+);
+const video = block(
+  'video',
+  'figure',
+  {
+    reference: { default: null, rendered: false, parseHTML: () => null },
+    caption: { default: '', rendered: false, parseHTML: () => null },
+    conceal: { default: false, rendered: false, parseHTML: () => null },
+  },
+  [{ tag: 'figure[data-document-video]', getAttrs: (element) => parseVideoAttributes(element as HTMLElement) }],
 );
 const extensionBlock = block(
   'extensionBlock',
@@ -715,6 +734,7 @@ export const documentExtensions: Extensions = [
   tableHeader,
   image,
   media,
+  video,
   extensionBlock,
   InlineExtension,
   FootnoteDefinition,

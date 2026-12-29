@@ -1,3 +1,4 @@
+import { passageKey, passageLocation, passagePath } from './passage';
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -54,6 +55,7 @@ export function Bibliography({
   const heading = chapters ? m.cite_draft_pool({}, o) : m.cite_bibliography({}, o);
   const order = orderOf(rows, chapters);
   const ids = rows.map((row) => row.id);
+  const sources = rows.flatMap(({ video }) => (video?.sourceId ? [video.sourceId] : []));
   return (
     <section className="grid min-w-0 content-start gap-3" aria-label={heading}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -99,12 +101,13 @@ export function Bibliography({
       )}
       <ol className="divide-y border-t">
         {rows.map((row, index) => {
-          const { source, location } = row;
+          const { source } = row;
+          const location = passageLocation(row, sources);
           const uses = order.filter((i) => i === index).length;
           const label = source?.title || shortenIdentifier(row.id, ids);
           return (
             <li
-              key={JSON.stringify([row.id, location])}
+              key={passageKey(row)}
               className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 py-3 aria-current:bg-muted/50"
               aria-current={index === focusRow ? 'step' : undefined}
             >
@@ -136,6 +139,17 @@ export function Bibliography({
                   <p className="text-sm">
                     <bdi>{location}</bdi>
                   </p>
+                )}
+                {source && row.video && !row.review && (
+                  <a
+                    className="ui-touch-target inline-flex items-center text-sm underline underline-offset-4"
+                    href={passagePath(source.path, row.video)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {m.document_video_open({}, o)}
+                    <span className="sr-only"> · {m.catalogue_context_new_tab({}, o)}</span>
+                  </a>
                 )}
                 {chapters && (
                   <p className="text-sm font-medium">

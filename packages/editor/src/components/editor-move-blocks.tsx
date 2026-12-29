@@ -26,6 +26,7 @@ function blockText(node: Node, labels: RichTextEditorLabels): string {
       return node.attrs.alt || labels.image;
     case 'extensionBlock':
       return node.attrs.fallback || editorCommandLabel(labels, 'embeddedComponent');
+    case 'video':
     case 'media':
       return node.attrs.caption || editorCommandLabel(labels, 'mediaUnavailable');
     case 'heading':

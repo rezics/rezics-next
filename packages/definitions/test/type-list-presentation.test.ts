@@ -3,7 +3,7 @@ import { bundledRelease } from '../src/bundled.ts';
 import { compileCatalogue } from '../src/compile.ts';
 import { validateRelease } from '../src/index.ts';
 const hint = (type: string) => Reflect.get(bundledRelease.types[type]!, 'listPresentation');
-test('actual released book film and recipe lists carry portrait defaults and real property hints', () => {
+test('released list hints pair each frame with that type’s key facts', () => {
   expect(hint('schema:Book')).toEqual({
     imageAspect: 'portrait',
     keyFacts: ['schema:author', 'schema:datePublished', 'schema:wordCount'],
@@ -11,6 +11,10 @@ test('actual released book film and recipe lists carry portrait defaults and rea
   expect(hint('schema:Movie')).toEqual({
     imageAspect: 'portrait',
     keyFacts: ['schema:director', 'schema:datePublished', 'schema:duration'],
+  });
+  expect(hint('rezics:VideoWork')).toEqual({
+    imageAspect: 'landscape',
+    keyFacts: ['schema:author', 'schema:duration', 'schema:datePublished'],
   });
   expect(hint('schema:Recipe')).toEqual({
     imageAspect: 'portrait',

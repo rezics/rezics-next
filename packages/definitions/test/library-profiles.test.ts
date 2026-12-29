@@ -562,31 +562,25 @@ test('presentation homes are closed, mode-specific, English-required and bounded
   }
 });
 
-test('book anime game visual novel and recipe library profiles are configuration only', () => {
+test('released tracking profiles carry their localized actions and supported progress units', () => {
   const release = bundledRelease;
   const reading = ['Want to read', 'Currently reading', 'Read'];
+  const watching = ['Want to watch', 'Currently watching', 'Watched'];
   const labelsByGroup = {
     book: reading,
     'visual-novel': reading,
     game: ['Want to play', 'Currently playing', 'Played'],
-    anime: ['Want to watch', 'Currently watching', 'Watched'],
+    anime: watching,
+    parts: watching,
     recipe: ['Want to make', 'Currently cooking', 'Made'],
   };
   for (const [group, , type, id, unit] of launchProfiles) {
     expect(referenceOf(release, type)).toEqual({ profileId: id });
     const p = profileOf(release, type)!;
-    const source = libraryProfile(id, unit);
-    if (group === 'book') {
-      source.progress.allowed[0].units.push(
-        { ...unitData('second'), dimension: 'elapsed_seconds', precision: 0 },
-        { ...unitData('percent'), precision: 2, totalPolicy: 'forbidden' },
-      );
-    }
-    const expected = compiledProfile(source);
+    expect(p).toEqual(compiledProfile(libraryProfile(id, unit)));
     labelsByGroup[group].forEach((en, index) => {
-      expected.entryStateSet.states[index].labels = expect.objectContaining({ en });
+      expect(p.entryStateSet.states[index].labels.en).toBe(en);
     });
-    expect(p).toEqual(expected);
     for (const labels of [
       ...p.entryStateSet.states.map((s: ProfileData) => s.labels),
       ...p.progress.allowed.flatMap((m: ProfileData) => m.units.map((u: ProfileData) => u.labels)),

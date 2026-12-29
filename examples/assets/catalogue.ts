@@ -1,10 +1,9 @@
 // A read-only agent can shortlist by metadata, inspect previews and check each exact version independently.
 import { parseArgs } from 'node:util';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
-import { catalogueDestinationUrl, catalogueWebUrl } from '@rezics/definitions/contract';
+import { catalogueDestinationUrl, catalogueWatchUrl, catalogueWebUrl } from '@rezics/definitions/contract';
 import { parseFilter, readNativeSpoilerLevel } from '../../packages/filter/src/filter.ts';
 import { coverSrc } from '../../apps/web/src/media/cover-src.ts';
-import { parseGalleryVideo } from '../../packages/ui/src/components/gallery-video.ts';
 
 type Statement = SubjectRead['subject']['statements'][string][number];
 type Cover = NonNullable<SubjectRead['summary']>['cover'];
@@ -212,8 +211,10 @@ async function run() {
     if (property.data_type === 'url' && value.type === 'value') {
       const url = ['schema:license', 'schema:acquireLicensePage', 'schema:contentUrl'].includes(property.id)
         ? catalogueDestinationUrl(content)
-        : catalogueWebUrl(content);
-      if (!url || (property.id === 'rezics:watchUrl' && !parseGalleryVideo(url))) return [];
+        : property.id === 'rezics:watchUrl'
+          ? catalogueWatchUrl(content)
+          : catalogueWebUrl(content);
+      if (!url) return [];
     }
     const target = property.data_type === 'wikibase-item' && typeof content === 'string' ? related[content] : undefined;
     if (property.data_type === 'wikibase-item' && value.type === 'value' && !target) return [];

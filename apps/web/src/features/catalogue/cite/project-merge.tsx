@@ -1,3 +1,4 @@
+import { passageLocation } from './passage';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -166,7 +167,7 @@ function Preview({
   const summary = m.cite_merge_summary({ count: additions, names: replacements }, o);
   const over = rows.length > maxCitations;
   function markerText(row: Row, marker: (typeof result)[number]) {
-    return marker?.text ?? [m.cite_draft_unused({}, o), row.location].filter(Boolean).join(' · ');
+    return marker?.text ?? [m.cite_draft_unused({}, o), passageLocation(row)].filter(Boolean).join(' · ');
   }
   return (
     <div className="grid min-w-0 items-start gap-6 text-sm lg:grid-cols-2 lg:gap-10">
@@ -208,7 +209,7 @@ function Preview({
                       #{index + 1} {markerText(row, marker)}
                       {target !== undefined && ' → #' + (target + 1) + ' ' + markerText(row, result[target])}
                     </bdi>
-                    {!row.location && ' · ' + m.cite_inline_whole({}, o)}
+                    {!passageLocation(row) && ' · ' + m.cite_inline_whole({}, o)}
                     {duplicate && ' · ' + m.cite_merge_duplicate({}, o)}
                     {row.review && (
                       <span className="block font-medium">

@@ -63,7 +63,7 @@ function storageValue(env: Environment, variable: string): string {
   return value;
 }
 
-function readStorage(env: Environment): ContentStorageConfig | null {
+export function readStorage(env: Environment): ContentStorageConfig | null {
   const r2Configured = groupPresent(env, STORAGE_VARIABLES);
   const localRoot = env.CONTENT_LOCAL_MEDIA_ROOT;
   if (r2Configured) {

@@ -1585,6 +1585,7 @@
       "publicEntries": [
         "services/kernel/src/semantic/chapter-destinations.ts",
         "services/kernel/src/semantic/eligibility.ts",
+        "services/kernel/src/semantic/video.ts",
         "services/kernel/src/semantic/merges.ts",
         "services/kernel/src/semantic/references.ts",
         "services/kernel/src/semantic/fact-reference.ts",
@@ -2757,7 +2758,9 @@
         "apps/web/src/library/subject-slot-read.ts",
         "apps/web/src/library/released-profile.ts",
         "apps/web/src/library/realm-follow.server.ts",
-        "apps/web/src/library/home-follow.tsx"
+        "apps/web/src/library/home-follow.tsx",
+        "apps/web/src/library/continue/video-position-sync.ts",
+        "apps/web/src/library/video-positions.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
@@ -3579,6 +3582,7 @@
         "apps/web/src/ratings/**",
         "apps/web/src/moderation/**",
         "apps/web/src/media/**",
+        "apps/web/src/video/transport/**",
         "apps/web/src/about-post.tsx",
         "apps/web/src/features/feed/content-preview.tsx",
         "apps/web/src/inbox/conversation-mute-transport.ts"
@@ -3758,7 +3762,9 @@
         "apps/web/src/community/navigation.ts",
         "apps/web/src/media/book-share-dialog.tsx",
         "apps/web/src/media/share-card-projection.ts",
-        "apps/web/src/media/cover-metadata.ts"
+        "apps/web/src/media/cover-metadata.ts",
+        "apps/web/src/video/transport/index.ts",
+        "apps/web/src/video/transport/native.ts"
       ],
       "compositionEntries": [
         "apps/web/src/community/container-lifecycle-input.ts",
@@ -4098,7 +4104,10 @@
         "apps/web/src/features/catalogue/value-explanation-href.ts",
         "apps/web/src/features/catalogue/work-parts-entry.tsx",
         "apps/web/src/zones/zone-identity.ts",
-        "apps/web/src/features/catalogue/character-profile-entry.tsx"
+        "apps/web/src/features/catalogue/character-profile-entry.tsx",
+        "apps/web/src/features/catalogue/work-roles.ts",
+        "apps/web/src/features/catalogue/subject-gallery/model.ts",
+        "apps/web/src/features/catalogue/watch-evidence.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -4170,7 +4179,8 @@
         "apps/web/src/zones/route-title.ts",
         "apps/web/src/zones/selection-recovery.tsx",
         "apps/web/src/zones/zone-page-surface.tsx",
-        "apps/web/src/zones/zone-subject-route-data.ts"
+        "apps/web/src/zones/zone-subject-route-data.ts",
+        "apps/web/src/features/catalogue/cite/passage.ts"
       ],
       "allowedDependencies": [
         "index-analytics",
@@ -4180,6 +4190,7 @@
         "definitions",
         "definitions-compiler",
         "definitions-compiler-adapter",
+        "document-schema",
         "document",
         "editor",
         "filter",
@@ -4363,6 +4374,7 @@
         "apps/web/src/ratings/**",
         "apps/web/src/moderation/**",
         "apps/web/src/media/**",
+        "apps/web/src/video/transport/**",
         "apps/web/src/features/import-review/person-identity*",
         "apps/web/src/features/import-review/provider-*",
         "apps/web/src/features/catalogue/**",
@@ -4699,7 +4711,16 @@
         "apps/web/src/content-editions/edition-format.ts",
         "apps/web/src/kernel/anonymous-preview-fetch.ts",
         "apps/web/src/subject/load-reader.ts",
-        "apps/web/src/kernel/context-directory.ts"
+        "apps/web/src/kernel/context-directory.ts",
+        "apps/web/src/video/links.ts",
+        "apps/web/src/video/passage.ts",
+        "apps/web/src/video/passage-fields.tsx",
+        "apps/web/src/video/view.tsx",
+        "apps/web/src/video/summary.tsx",
+        "apps/web/src/video/post-appearances.tsx",
+        "apps/web/src/video/document-editor.tsx",
+        "apps/web/src/account-sync/labels.ts",
+        "apps/web/src/video/pasted-link.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
@@ -4773,7 +4794,9 @@
         "apps/web/src/subject/release-load.ts",
         "apps/web/src/subject/view-error.tsx",
         "apps/web/src/templates/detail.tsx",
-        "apps/web/src/templates/gallery.tsx"
+        "apps/web/src/templates/gallery.tsx",
+        "apps/web/src/studio/video/title.ts",
+        "apps/web/src/studio/video/visit.tsx"
       ],
       "allowedDependencies": [
         "account-sync",
@@ -5222,6 +5245,7 @@
         "packages/operations/src/inference.ts",
         "packages/operations/src/reading-choice.ts",
         "packages/operations/src/account-sync.ts",
+        "packages/operations/src/video-position.ts",
         "packages/operations/src/resource.ts",
         "packages/operations/src/collection-target.ts",
         "packages/operations/src/reading-challenge.ts",
@@ -5295,6 +5319,7 @@
         "packages/operations/src/inference.ts",
         "packages/operations/src/reading-choice.ts",
         "packages/operations/src/account-sync.ts",
+        "packages/operations/src/video-position.ts",
         "packages/operations/src/resource.ts",
         "packages/operations/src/collection-target.ts",
         "packages/operations/src/reading-challenge.ts",
@@ -5426,6 +5451,7 @@
         "@rezics/definitions/validate",
         "@rezics/definitions/bulk",
         "@rezics/definitions/media-import",
+        "@rezics/definitions/video",
         "@rezics/definitions/knowledge-media",
         "@rezics/definitions/research-table",
         "@rezics/definitions/slug",
@@ -5519,6 +5545,7 @@
         "packages/document/src/schema.ts",
         "packages/document/src/subject-boards.ts",
         "packages/document/src/subject-maps.ts",
+        "packages/document/src/video.ts",
         "packages/document/src/table-map-budget.ts",
         "packages/document/src/types.ts"
       ],
@@ -5566,6 +5593,7 @@
         "packages/document/src/schema.ts",
         "packages/document/src/subject-boards.ts",
         "packages/document/src/subject-maps.ts",
+        "packages/document/src/video.ts",
         "packages/document/src/table-map-budget.ts",
         "packages/document/src/types.ts"
       ],
@@ -5632,7 +5660,7 @@
         "@rezics/editor/schema",
         "@rezics/editor/styles.css"
       ],
-      "allowedDependencies": ["document", "editor-preferences", "editor-reader-input", "ui"],
+      "allowedDependencies": ["document-schema", "document", "editor-preferences", "editor-reader-input", "ui"],
       "capabilities": ["document-editing", "document-rendering"],
       "excludes": ["packages/editor/src/preferences.ts", "packages/editor/src/reader-input.ts"]
     },
@@ -5683,7 +5711,8 @@
         "@rezics/client/offline-queue",
         "@rezics/client/problem",
         "@rezics/client/question-management-schemas",
-        "@rezics/client/reading-finish"
+        "@rezics/client/reading-finish",
+        "@rezics/client/video"
       ],
       "allowedDependencies": [
         "library-contract",

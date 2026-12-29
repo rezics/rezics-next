@@ -309,6 +309,7 @@ function Visit({
               )}
               {!layout && translationLicence}
               <PostReadingBody
+                linkedVideos
                 key={pin.revisionId}
                 onFollowReference={() => {
                   if (!exact) rememberTranslation(post.id, pin);

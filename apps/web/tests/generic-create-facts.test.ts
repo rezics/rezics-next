@@ -107,6 +107,20 @@ test('blank scaffolds stay terms only and current item properties remain exact-t
   expect(genericCreateSpecializedPath('wd:Q2095')).toBeUndefined();
 });
 
+test('a video can retain a cited publication year without a watch link', () => {
+  const video = descriptor('rezics:VideoWork');
+  const date = genericCreateFact(video, 'schema:datePublished', 'year')!;
+  const watch = genericCreateFact(video, 'rezics:watchUrl', 'untouched')!;
+  date.statement.value = {
+    type: 'value',
+    content: { time: '+2026-00-00T00:00:00Z', precision: 9, calendarmodel: 'http://www.wikidata.org/entity/Q1985727' },
+  };
+  date.statement.references[0]!.parts[0]!.value = { type: 'value', content: 'https://festival.example/selection' };
+  const prepared = prepareGenericCreate(video.id, [{ ...terms[0]!, label: 'Harbour Lights' }], [date, watch], video);
+  expect(prepared.errors).toEqual([]);
+  expect(prepared.item.statements).toEqual({ 'schema:datePublished': [date.statement] });
+});
+
 test('an edition draft names its verified parent, even a visual novel, but cannot silently bind a different work', async () => {
   const parent = '0193d000-0000-7000-8000-000000000073';
   const type = 'rezics:GameEdition';

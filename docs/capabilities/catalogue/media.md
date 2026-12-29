@@ -69,6 +69,7 @@ by its statement. An artwork or video title opens its Subject even when no file 
 the supplied caption, credit and purpose on this occurrence. Apply spoiler and suitability controls
 before revealing the entry. Keep uploaded screenshots and their media credits on the attachment.
 
+Follow the [video reference](../creation/video.md#choose-the-reference) to play a particular cut or source.
 Playback requires a separately admitted source. A video can have a REZICS delivery, a file selected
 on the device or an explicit external watch destination. A supported embedded player can resume near
 its last position. A provider failure leaves the internal title and other available choices intact.
@@ -169,7 +170,8 @@ show the host and any declared digest and length. Open a linked file for its own
 verification control computes a selected file's digest on the device. A match alone grants no rights.
 
 The [public projection](../../../apps/web/src/features/pages/asset-publication.ts) uses the same disclosed facts
-for Global JSON-LD, including the exact type, public video destinations and content encodings. It omits
+for Global JSON-LD, including the exact type and content encodings. Every admitted gallery shares
+the [public video projection](../search/seo.md#structured-data). The asset projection omits
 constrained relations that would lose their meaning when flattened. Only the public card supplies an
 image URL. The Harbour Lights stories illustrate a reusable lantern revision and a lighting kit with
 a model, effect, UI and runtime dependency.

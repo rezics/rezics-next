@@ -41,6 +41,8 @@ export async function loadSelection(owner: string, area: SyncArea): Promise<Sync
       return (await import('../features/catalogue/subject-comparison/endings/sync')).savedEndings(owner, current);
     case 'reader-display':
       return (await import('../books/reader/display-sync')).readerDisplaySync(owner);
+    case 'video-positions':
+      return (await import('../library/continue/video-position-sync')).videoPositionSync(owner);
     case 'opening-scenarios':
       return (await import('../openings-studio/scenario-sync')).scenarioSync(owner);
   }

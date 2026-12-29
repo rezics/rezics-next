@@ -39,6 +39,17 @@ ranked rows and focus the originating volume. The explicit Reader link carries t
 | Copy the opening excerpt link, propose it for No. 1, check the pending proposal and return to compare the unchanged No. 6. | guest source → contributor | apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#OpeningExcerpt, apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#LinkOpening, apps/web/src/stories/book/works/the-lantern-ships.stories.tsx#PendingOpening (interaction) |
 | Choose a book or a discussion draft on Studio home. | author | apps/web/src/stories/content/studio/studio-entry.stories.tsx#Overview |
 | Browse My books. | author | apps/web/src/stories/content/studio/studio-entry.stories.tsx#Works |
+| Find a work and set the rights for a private video draft. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#Intake |
+| Compare hosted and external cuts through an empty results page. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#ExistingCuts |
+| Change Context while matching an external cut and confirm the exact ID on the saved draft. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#MatchExternalCut (interaction) |
+| Refresh after the transfer start and verification submission were saved but could not be read back. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#SavedTransfer |
+| Drop source retention from a draft after losing permission and continue to file selection. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#DropRetention (interaction) |
+| Inspect the confirmed parts of an interrupted transfer. | uploader | apps/web/src/stories/content/studio/studio-video.stories.tsx#InterruptedTransfer |
+| Recover an approval response without making a second decision. | reviewer | apps/web/src/stories/content/studio/studio-video.stories.tsx#LostReview (interaction) |
+| Suspend a work that has only external viewing links, without upload access. | moderator | apps/web/src/stories/content/studio/studio-video.stories.tsx#ExternalOnly |
+| Retry a lost restriction decision, erase the last package and restore the work by title. | moderator | apps/web/src/stories/content/studio/studio-video.stories.tsx#AfterErasure (interaction) |
+| Verify that a public release in the Cinema Context needs the matching Realm. | publisher | apps/web/src/stories/content/studio/studio-video.stories.tsx#RealmScope |
+| Compare the old release with its proposed replacement and check the audience before confirming. | publisher | apps/web/src/stories/content/studio/studio-video.stories.tsx#Replace |
 | Write a chapter from the outline of The Last Ferry. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#PlacedChapter |
 | Check a saved draft before adding it to the outline. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#AppendReview |
 | Check the published title before sharing an opening with a private rename pending. | author | apps/web/src/stories/content/studio/studio-manuscript.stories.tsx#ShareOpening |
