@@ -59,6 +59,8 @@ test('a timed gallery selection cannot drop its cut or switch to standalone auth
   const passage = { subjectId, timelineId, startMs: 42_000, endMs: 49_000 };
   const gallery = { reference: passage, context, occurrence: { subjectId: id, statementId: timelineId }, use: 'embed' };
   expect(Value.Check(videoRequests.resolve, gallery)).toBe(true);
+  const long = { ...gallery, reference: { subjectId, timelineId, startMs: 7 * 3600000, endMs: 7 * 3600000 + 10000 } };
+  expect(Value.Check(videoRequests.resolve, long)).toBe(true);
   const post = { threadId: subjectId, postId: id, revisionId: timelineId, nodeId: 'opening' };
   const citation = { reference: passage, context, post, use: 'embed' };
   expect(Value.Check(videoRequests.summaries, { targets: [gallery, citation] })).toBe(true);
@@ -68,6 +70,7 @@ test('a timed gallery selection cannot drop its cut or switch to standalone auth
   expect(Value.Check(videoRequests.resolve, { ...gallery, reference: { subjectId, startMs: 42_000 } })).toBe(false);
   const begin = { ...gallery, publicationId: id, revision: 2 };
   expect(Value.Check(videoRequests.begin, begin)).toBe(true);
+  expect(Value.Check(videoRequests.begin, { ...begin, reference: long.reference })).toBe(false);
   expect(Value.Check(videoRequests.begin, { ...begin, use: 'watch' })).toBe(false);
   expect(Value.Check(videoRequests.begin, { ...begin, audience: 'public' })).toBe(false);
 });
@@ -142,11 +145,23 @@ test('erasure acknowledges the exact change without returning private submission
 test('a withheld target discloses no continuation and playback cannot expose retained media', () => {
   const cut = { subjectId, timelineId, packageRevisionId: id, durationMs: 50_000, tracks: [{ id: 1, kind: 'video' }] };
   const source = { ...cut, publicationId: id, revision: 1, featured: true, label: 'Trailer' };
-  const page = { sources: [source], nextCursor: null, blocked: false };
+  const page = { sources: [source], watch: [], nextCursor: null, blocked: false };
   expect(Value.Check(videoResponses.resolve, page)).toBe(true);
   expect(Value.Check(videoResponses.resolve, { ...page, blocked: true })).toBe(false);
-  expect(Value.Check(videoResponses.resolve, { sources: [], blocked: false, nextCursor: 'continue' })).toBe(true);
-  expect(Value.Check(videoResponses.resolve, { sources: [], blocked: true, nextCursor: 'continue' })).toBe(false);
+  expect(Value.Check(videoResponses.resolve, { sources: [], watch: [], blocked: false, nextCursor: 'continue' })).toBe(
+    true,
+  );
+  expect(Value.Check(videoResponses.resolve, { ...page, sources: [], blocked: true, nextCursor: 'continue' })).toBe(
+    false,
+  );
+  expect(
+    Value.Check(videoResponses.resolve, {
+      sources: [],
+      watch: [{ statementId: source.subjectId, url: 'https://screen.example/watch' }],
+      blocked: true,
+      nextCursor: null,
+    }),
+  ).toBe(false);
   const playback = {
     ...cut,
     manifestUrl: '/media/video/play/short-lived/master.m3u8',

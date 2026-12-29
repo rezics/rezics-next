@@ -1,6 +1,7 @@
 import { MAX_SLOT_SELECTION, type Release } from '@rezics/definitions/contract';
 import { catalogueWatchUrl } from '@rezics/definitions/validate';
-import type { VideoOccurrence } from '@rezics/definitions/video';
+import { videoLanguageKey, type VideoOccurrence, type VideoWatchSource } from '@rezics/definitions/video';
+import { readNativeSpoilerLevel } from '@rezics/filter';
 import { AccessUnavailableError } from '../access/contract/index.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import type { Partition } from '../partition/partition.ts';
@@ -31,12 +32,13 @@ type Input = {
   partitions: ReadonlyMap<number, Partition>;
   routeKey: Uint8Array;
   includeWatch: boolean;
+  spoilerLevel?: 0 | 1 | 2;
 };
 
 export type VideoSelection = {
   type: string;
   purpose: string | null;
-  watch: { statementId: string; url: string }[];
+  watch: VideoWatchSource[];
 };
 
 type StoredPart = { property: string; value: Value };
@@ -59,7 +61,12 @@ function assertion(fact: FactRow, property: string) {
     !Array.isArray(body.references)
   )
     return null;
-  return { value: body.value.content, qualifiers: body.qualifiers, references: body.references };
+  return {
+    preferred: body.rank === 'preferred',
+    value: body.value.content,
+    qualifiers: body.qualifiers,
+    references: body.references,
+  };
 }
 
 function admitsGallery(release: Release, holder: string, type: string) {
@@ -125,12 +132,48 @@ async function placement(
   return { purpose: value.content };
 }
 
+/** Only facts from this exact statement may describe the destination. Do
+ * not infer a timeline from language, duration, a provider ID or its title. */
+function watchDetails(qualifiers: StoredPart[], current: Release, recorded: Release) {
+  const values = (name: string) => {
+    if (!current.properties[WATCH]?.qualifiers.includes(name) || !recorded.properties[WATCH]?.qualifiers.includes(name))
+      return [];
+    return qualifiers.flatMap((part) =>
+      part.property === name &&
+      part.value.type === 'value' &&
+      typeof part.value.content === 'string' &&
+      part.value.content.trim()
+        ? [part.value.content]
+        : [],
+    );
+  };
+  const single = (name: string) => {
+    const items = values(name);
+    return items.length === 1 ? items[0] : undefined;
+  };
+  const languages = (name: string) =>
+    [...new Set(values(name).filter((value) => !!videoLanguageKey(value)))].slice(0, 64);
+  const audio = languages('schema:inLanguage');
+  const subtitles = languages('schema:subtitleLanguage');
+  const edition = single('schema:version');
+  const status = single('rezics:watchStatus');
+  const timeline = single('rezics:watchTimeline');
+  return {
+    ...(edition && [...edition].length <= 250 ? { edition } : {}),
+    ...(status === 'official' || status === 'unofficial' ? { official: status === 'official' } : {}),
+    ...(timeline && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(timeline) ? { timelineId: timeline } : {}),
+    ...(audio.length ? { audio } : {}),
+    ...(subtitles.length ? { subtitles } : {}),
+  };
+}
+
 /** The scalar selection is bounded by the release limit. Never expose a hidden,
  * withdrawn or uncited URL, even when the current reader is a statement editor. */
 async function readWatch(
   client: CommandTransaction,
   input: Input,
   type: string,
+  current: Release,
   recorded: ReleaseReader,
 ): Promise<VideoSelection['watch']> {
   const { subjectId: subject, context, defaults, routeKey } = input;
@@ -141,6 +184,14 @@ async function readWatch(
   const entries = facts.flatMap((fact) => {
     const selected = assertion(fact, WATCH);
     if (!selected || !fact.statement_id || routeOf(fact.statement_id) !== route) return [];
+    if (
+      selected.qualifiers.some((part) => {
+        if (part.property !== 'rezics:spoilerLevel') return false;
+        const level = part.value.type === 'value' ? readNativeSpoilerLevel(part.value.content) : null;
+        return level === null || Number(level) > (input.spoilerLevel ?? 0);
+      })
+    )
+      return [];
     const url = catalogueWatchUrl(selected.value);
     if (
       !url ||
@@ -159,6 +210,8 @@ async function readWatch(
         candidate_id: fact.statement_id,
         slot_id: slot,
         url: url.href,
+        preferred: selected.preferred,
+        qualifiers: selected.qualifiers,
         release: fact.fact_release,
       },
     ];
@@ -169,7 +222,12 @@ async function readWatch(
     if (!original || !admitsWatch(original, type)) continue;
     const candidate = entry.candidate_id;
     if ((await readCandidateDisclosure(client, { subject, candidate }))?.disclosed)
-      watch.push({ statementId: candidate, url: entry.url });
+      watch.push({
+        statementId: candidate,
+        url: entry.url,
+        ...(entry.preferred ? { preferred: true } : {}),
+        ...watchDetails(entry.qualifiers, current, original),
+      });
   }
   return watch;
 }
@@ -216,7 +274,9 @@ export async function readVideoSelection(client: CommandTransaction, input: Inpu
         purpose = point.purpose;
       }
       const watch =
-        input.includeWatch && admitsWatch(active.release, type) ? await readWatch(client, input, type, recorded) : [];
+        input.includeWatch && admitsWatch(active.release, type)
+          ? await readWatch(client, input, type, active.release, recorded)
+          : [];
       return { type, purpose, watch };
     } catch (error) {
       if (error instanceof FencePending) throw new AccessUnavailableError('contention');

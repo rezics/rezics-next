@@ -108,7 +108,8 @@ export function checkCapacity(s: Submission, parts: number, bytes: number) {
 export function checkTarget(target: VideoTarget) {
   const { subjectId, timelineId, packageRevisionId, startMs, endMs } = target.reference;
   route(subjectId);
-  if (timelineId) route(timelineId);
+  // Editorial cut identifiers can predate hosting and need not be a routed package ID.
+  if (timelineId && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(timelineId)) invalid();
   if (packageRevisionId) route(packageRevisionId);
   if (target.occurrence && target.post) invalid('A video placement has exactly one host');
   if ((target.occurrence || target.post) && target.use !== 'embed') invalid('A video placement requires embed use');

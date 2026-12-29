@@ -26,6 +26,7 @@ import setWork from './set-work.sql';
 import retireReleases from './retire-releases.sql';
 import featured from './featured.sql';
 import bump from './bump.sql';
+import touchRelease from './touch-release.sql';
 
 export function releaseState(p: Release, now: number): VideoPublication['state'] {
   if (p.withdrawn_at) return 'withdrawn';
@@ -107,6 +108,12 @@ export async function publishVideo(db: CommandTransaction, s: Submission, input:
       if (!(await query(db)(shorten, { id: previous.id, revision: previous.revision, end_at: starts })).rowCount)
         stale();
     } else await close(db, previous.id, previous.revision, at);
+    // Release state participates in both Studio revisions, even across custody homes.
+    if (
+      previous.package_id !== s.id &&
+      !(await query(db)(touchRelease, { id: previous.package_id, subject, at })).rowCount
+    )
+      stale();
   }
   if (input.featured) {
     const overlapping = await query(db)(featured, {

@@ -10,7 +10,7 @@ import type { AccountActor, Actor } from '../../request/access.ts';
 import type { CommandTransaction } from '../../command/command.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { activeContentActors } from '../access-port.ts';
-import { canReadVideoTarget, canVideo, requireVideo, showVideoPosters } from './authority.ts';
+import { canReadVideoTarget, canVideo, readVideoTarget, requireVideo, showVideoPosters } from './authority.ts';
 import { epoch, query, read, readDirectory } from './database.ts';
 import { continuation, destination } from './locator.ts';
 import { missing, type Policy, type Release, type Submission, type VideoDependencies } from './model.ts';
@@ -24,16 +24,17 @@ import candidates from './candidates.sql';
 import work from './work.sql';
 const zero = '00000000-0000-0000-0000-000000000000';
 const first = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
-const empty = (blocked: boolean): VideoResolution => ({ sources: [], nextCursor: null, blocked });
+const empty = (blocked: boolean): VideoResolution => ({ sources: [], watch: [], nextCursor: null, blocked });
 type Page = { featured: boolean; id: string; epoch: number };
 
 type Candidate = Pick<Submission, 'id' | 'route' | 'owner_id' | 'subject_id' | 'timeline_id' | 'draft' | 'plan'> & {
   epoch: number;
 };
-function targetScope(target: VideoTarget) {
+function targetScope(target: VideoRequest['resolve']) {
   const { reference: r, context, realmId, use, occurrence } = target;
   return JSON.stringify([
     'video.resolve',
+    target.spoilerLevel ?? 0,
     r.subjectId,
     r.timelineId,
     r.packageRevisionId,
@@ -105,13 +106,20 @@ async function resolvePage(
   checkTarget(input);
   if (input.post && !(await canReadVideoPost(deps, actor, input, deadline))) return empty(true);
   const point = targetPoint(input);
-  if (!(await canReadVideoTarget(deps, actor, point, deadline))) return empty(true);
+  // The first page is the sole source of external actions for Web and agents.
+  // Poster batches, later pages and immutable package citations need no URLs.
+  const external = mode === 'full' && !input.cursor && !input.reference.packageRevisionId;
+  const admitted = external
+    ? await readVideoTarget(deps, actor, { ...point, spoilerLevel: input.spoilerLevel ?? 0 }, deadline)
+    : await canReadVideoTarget(deps, actor, point, deadline);
+  if (!admitted) return empty(true);
+  const watch = admitted === true ? [] : admitted.watch;
   const subject = point.subjectId;
   const before = await read(deps.pool, deadline, (db) => policy(db, subject));
   if (before.work_suspended) return empty(true);
   // A closed hosted gate must leave independently admitted catalogue sources available.
   if (actor.kind !== 'account' || (mode === 'full' && !(await canVideo(deps, actor, 'video:view', deadline))))
-    return empty(false);
+    return { ...empty(false), watch };
   const scope = targetScope(input);
   const boundary = input.cursor ? destination<Page>(deps, actor, scope, input.cursor) : undefined;
   const { generation, records } = await read(deps.pool, deadline, async (db) => {
@@ -169,7 +177,7 @@ async function resolvePage(
         continue;
       if (!owners.has(s.owner_id)) continue;
       const poster = mode !== 'duration' && s.plan!.tracks.find((t) => t.kind === 'poster');
-      const { cursor: _cursor, ...target } = input;
+      const { cursor: _cursor, spoilerLevel: _spoilerLevel, ...target } = input;
       const selection = { ...target, publicationId: p.id, revision: p.revision };
       const posterUrl = poster
         ? address(deps, actor, {
@@ -198,6 +206,7 @@ async function resolvePage(
     const last = fresh[11];
     return {
       sources,
+      watch,
       blocked: false,
       nextCursor:
         fresh.length > 12 && last

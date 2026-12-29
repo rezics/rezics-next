@@ -1,3 +1,4 @@
+import { MAX_SLOT_SELECTION } from '@rezics/definitions/contract';
 import { VIDEO_MAX_TRACKS, VIDEO_SUMMARY_BATCH } from '@rezics/definitions/video';
 import { Type as t } from 'typebox';
 import {
@@ -84,7 +85,15 @@ export const appearances = t.Object(
 export const deliveryRequests = {
   appearances: t.Object({ subjectId: id, cursor: t.Optional(cursor) }, closed),
   summaries: t.Object({ targets: t.Array(t.Object(target, selection), batch) }, closed),
-  resolve: t.Object({ ...target, cursor: t.Optional(cursor) }, selection),
+  resolve: t.Object(
+    {
+      ...target,
+      reference: citation,
+      spoilerLevel: t.Optional(t.Union([t.Literal(0), t.Literal(1), t.Literal(2)])),
+      cursor: t.Optional(cursor),
+    },
+    selection,
+  ),
   begin: t.Object({ ...target, ...selected }, selection),
   preview: exact,
   master: exact,
@@ -107,12 +116,36 @@ const source = t.Object(
   { ...summary, tracks: playbackTracks, featured: t.Boolean(), label: t.String({ minLength: 1, maxLength: 240 }) },
   closed,
 );
+const watchLanguage = t.Optional(t.Array(language, { maxItems: 64, uniqueItems: true }));
+const watchSource = t.Object(
+  {
+    statementId: id,
+    // Canonical URL serialization can expand non-ASCII code units.
+    url: t.String({ pattern: '^https://', maxLength: 13500 }),
+    preferred: t.Optional(t.Boolean()),
+    official: t.Optional(t.Boolean()),
+    edition: t.Optional(t.String({ minLength: 1, maxLength: 250 })),
+    timelineId: t.Optional(id),
+    audio: watchLanguage,
+    subtitles: watchLanguage,
+  },
+  closed,
+);
 export const resolution = t.Object(
-  { sources: t.Array(source, { maxItems: 12 }), nextCursor, blocked: t.Boolean() },
+  {
+    sources: t.Array(source, { maxItems: 12 }),
+    watch: t.Array(watchSource, { maxItems: MAX_SLOT_SELECTION }),
+    nextCursor,
+    blocked: t.Boolean(),
+  },
   {
     ...closed,
     if: t.Object({ blocked: t.Literal(true) }),
-    then: t.Object({ sources: t.Array(source, { maxItems: 0 }), nextCursor: t.Null() }),
+    then: t.Object({
+      sources: t.Array(source, { maxItems: 0 }),
+      watch: t.Array(watchSource, { maxItems: 0 }),
+      nextCursor: t.Null(),
+    }),
   },
 );
 

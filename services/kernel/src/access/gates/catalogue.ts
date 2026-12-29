@@ -1,5 +1,5 @@
 import { PLATFORM_PRODUCT_GATES } from '../action-declarations.ts';
-import { VIDEO_EXPOSURE_GROUPS } from '../contract/video.ts';
+import { VIDEO_EXPOSURE_GROUPS } from '../contract/index.ts';
 export { DEVICE_AUTHORIZATION_GATE, DEVICE_AUTHORIZATION_GATE_ACTION } from '../action-declarations.ts';
 import { accessNativeWork, accessCheckout, accessTransaction, type AccessWorkAccounting } from '../work.ts';
 import { AccessUnavailableError, CommandUnavailableError, throwAccessUnavailable } from '../unavailable.ts';

@@ -181,7 +181,7 @@ export function videoAuthorization(
 }
 
 type Scope = Omit<VideoPublicationScope, 'audience'> & { audience?: VideoPublicationScope['audience'] };
-type Target = Scope & { subjectId: string; occurrence?: VideoOccurrence };
+type Target = Scope & { subjectId: string; occurrence?: VideoOccurrence; spoilerLevel?: 0 | 1 | 2 };
 
 /** Scope-only selections support private drafts. A supplied work always requires its own
  * canonical identity and any exact host occurrence, even for a public catalogue read. */
@@ -274,6 +274,7 @@ async function selection(
           defaults,
           partitions,
           includeWatch,
+          spoilerLevel: target?.spoilerLevel ?? 0,
           routeKey: deps.routeKey,
           ...(occurrence ? { occurrence } : {}),
         });
