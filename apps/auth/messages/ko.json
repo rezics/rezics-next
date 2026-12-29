@@ -250,6 +250,8 @@
   "auth_device_library_entry_list": "내 라이브러리 항목 목록 보기",
   "auth_device_library_entry_read": "개별 라이브러리 항목 읽기",
   "auth_device_library_entry_update": "내 라이브러리 항목 업데이트",
+  "auth_device_library_resource_read": "개인 및 팀 리소스 읽기",
+  "auth_device_library_resource_write": "개인 및 팀 리소스 만들기, 수정 또는 삭제",
   "auth_device_mail": "이메일로 받은 코드 입력",
   "auth_device_new": "새 기기에서 로그인",
   "auth_device_no_vault": "보관함에 접근하려면 별도 전송이 필요합니다. 이 승인으로는 보관함이 열리지 않습니다.",

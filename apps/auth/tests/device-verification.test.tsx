@@ -14,7 +14,7 @@ const review = {
   clientName: 'REZICS Library',
   accountLabel: 'first@example.test',
   deviceName: 'Living room',
-  scopes: ['subject:read'],
+  scopes: ['library_resource:read', 'library_resource:write', 'subject:read'],
 };
 const paths = { viewer: '/signin/page', inspect: '/device/verify/inspect', decide: '/device/verify/decide' };
 
@@ -103,7 +103,9 @@ test('approval sends only the issuer review after the person sees the account, a
   expect(host.textContent).toContain(review.clientName);
   expect(host.textContent).toContain(review.deviceName);
   expect(host.textContent).toContain(m.auth_device_renewable());
-  expect(host.textContent).toContain(review.scopes[0]!);
+  for (const scope of review.scopes) expect(host.textContent).toContain(scope);
+  expect(host.textContent).toContain(m.auth_device_library_resource_read());
+  expect(host.textContent).toContain(m.auth_device_library_resource_write());
   expect(host.querySelector(`a[href="${deviceSwitchAccountHref}"]`)).not.toBeNull();
 
   await flush(() => button(host, m.auth_consent_approve())!.click());

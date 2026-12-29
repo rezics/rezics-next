@@ -248,8 +248,8 @@ test('named device consent defaults to a temporary shelf read, and offline mode 
     expect(text()).toContain('Local games');
   }));
 
-test('cancelling the displayed code keeps local play available after a late approval', () =>
-  withDesktop(async ({ root, click, text }) => {
+test('resource edits require explicit read access and cancelled approval cannot connect the device', () =>
+  withDesktop(async ({ root, window, click, button, text }) => {
     const { LauncherMode } = await import('./launcher-mode');
     const { api, approval } = deviceFixture();
     await act(async () =>
@@ -260,7 +260,22 @@ test('cancelling the displayed code keeps local play available after a late appr
       ),
     );
     await click('Sign in to REZICS');
+    const toggle = (label: string) => {
+      const row = [...window.document.querySelectorAll('label')].find((item) => item.textContent.trim() === label);
+      return act(async () => row!.querySelector<import('happy-dom').HTMLElement>('[role="checkbox"]')!.click());
+    };
+    await toggle('Read Library shelves and progress');
+    await toggle('Create, edit or delete personal and team resources');
+    expect(button('Request sign-in code')?.disabled).toBe(true);
+    expect(text()).toContain(
+      'Also select the permissions needed to review these changes: Read personal and team resources',
+    );
+    await toggle('Read personal and team resources');
     await click('Request sign-in code');
+    expect(api.signInRezicsDevice.mock.calls[0]![1].scopes.toSorted()).toEqual([
+      'library_resource:read',
+      'library_resource:write',
+    ]);
     await click('Cancel sign-in');
     expect(api.cancelRezicsSignIn).toHaveBeenCalledWith(api.signInRezicsDevice.mock.calls[0]![0]);
     await click('Offline mode');

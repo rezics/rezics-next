@@ -5,6 +5,8 @@ export const DEVICE_AUTHORIZATION_SCOPES = Object.freeze(['library_entry:list', 
 /** Registration is the ceiling. Each named Launcher receives only its explicitly reviewed subset. */
 export const LAUNCHER_DEVICE_SCOPES = Object.freeze([
   ...DEVICE_AUTHORIZATION_SCOPES,
+  'library_resource:read',
+  'library_resource:write',
   'app_data:read',
   'app_data:write',
   'private_file:read',

@@ -29,6 +29,13 @@ endpoint, grants, public authentication and supported scopes when the registered
 composed. The reserved client can establish sessions only by redeeming approvals. A separate direct Global
 `gate:device_authorization` for the human is required. No product permission follows from registration or that gate.
 
+Named devices can request `library_resource:read` to find and open [portable resources](../../docs/architecture/library.md)
+and `library_resource:write` to create, edit or retire them. A shelf or Launcher settings grant provides
+neither permission. The unnamed CLI can request only shelf and progress reads. Register the full ceiling
+before accepting requests. Existing approvals retain their reviewed subset. The [Website client](website.md#registration-and-key-rotation)
+receives the two actions through the mounted catalogue. Kernel rechecks the account and team access
+on each request, including continuation and replay.
+
 Device forms include `client_id=rezics-launcher` and the exact API `resource`. Use issuer HTTPS, no redirects,
 no cookies, no Authorization header, no browser Origin and no query parameters. Keep credentials, codes, reviews
 and protocol bodies out of logs and URLs. The browser uses only same-origin Auth JSON with its human session.

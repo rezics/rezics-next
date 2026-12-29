@@ -328,6 +328,8 @@ async function live(
 test('unnamed requests cannot obtain renewable or write scopes, and invalid labels never enter review', async () => {
   for (const fields of [
     { scope: 'app_data:write' },
+    { scope: 'library_resource:read' },
+    { scope: 'library_resource:write' },
     { device_name: 'PC' },
     { device_name: 'PC', scope: 'account:update' },
     { device_name: 'PC', scope: 'game_save:read' },
@@ -406,7 +408,12 @@ test('rotation and reuse revoke one family and its live access token, preserving
 test('named Security permissions are exact, owner-only and narrower across subsequent renewals', async () => {
   const owner = await person();
   const stranger = await person();
-  const grant = await named(owner, 'Studio', [...dataScopes, 'launcher:report']);
+  const grant = await named(owner, 'Studio', [
+    ...dataScopes,
+    'launcher:report',
+    'library_resource:read',
+    'library_resource:write',
+  ]);
   const page = await (
     await service.handler(
       new Request(issuer + '/security-page', {
@@ -438,6 +445,7 @@ test('named Security permissions are exact, owner-only and narrower across subse
   expect((await live(grant.access_token)).status).toBe(401);
   const after = await (await renew(grant.refresh_token)).json();
   expect(after.scope).toBe(dataScopes.join(' '));
+  await expectError(await renew(after.refresh_token, { scope: 'library_resource:write' }), 400, 'invalid_scope');
   const readOnly = await (await renew(after.refresh_token, { scope: 'app_data:read' })).json();
   expect(readOnly.scope).toBe('app_data:read');
   expect((await live(after.access_token)).status).toBe(401);
