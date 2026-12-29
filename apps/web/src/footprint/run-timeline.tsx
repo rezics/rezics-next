@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -83,6 +83,7 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
   const client = useQueryClient();
   const [query, load] = useState<{ cursor?: string }>({});
   const [page, set] = useState<Ready['page'] | null>();
+  const peers = useMemo(() => page?.entries.map((entry) => entry.id) ?? [], [page]);
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const request = new AbortController();
@@ -91,7 +92,7 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
       set(null);
       return;
     }
-    void readFootprints({ data: { targetId, ...query }, signal: request.signal })
+    void readFootprints({ data: { runTimeline: true, targetId, ...query }, signal: request.signal })
       .catch(() => null)
       .then((result) => {
         if (request.signal.aborted) return;
@@ -166,7 +167,7 @@ function Records({ viewer, csrfToken, targetId }: Owner & { targetId: string }) 
                     <span>
                       {entry.measurement === 'process_elapsed' ? m.footprint_process() : m.footprint_reported()}
                     </span>
-                    <ResourceIdentifier value={entry.id} peers={page.entries.map((item) => item.id)} />
+                    <ResourceIdentifier value={entry.id} peers={peers} />
                   </div>
                   {!entry.startedAt && (
                     <p className="text-muted-foreground">

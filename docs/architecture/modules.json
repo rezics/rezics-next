@@ -4561,6 +4561,7 @@
         "apps/web/src/features/geography/route-search.ts",
         "apps/web/src/feeds/page.tsx",
         "apps/web/src/footprint/page.tsx",
+        "apps/web/src/footprint/route.ts",
         "apps/web/src/geo-subscriptions/page.tsx",
         "apps/web/src/geo-subscriptions/visit.ts",
         "apps/web/src/geo/spatial-read.ts",
