@@ -1,8 +1,7 @@
 import type { AccessClient, Resource } from '../request/access.ts';
 import { partitionOf } from '../route/route.ts';
 
-/** Read the selected active Realm and its current content Context. */
-export async function readCheckInRealm(client: AccessClient, realm: Resource, lock = false) {
+async function readCheckInRealm(client: AccessClient, realm: Resource, lock: boolean) {
   const { rows } = await client.query<{ realmId: string; contextId: string | null }>(
     `SELECT realm_id::text AS "realmId", context_id::text AS "contextId"
      FROM community.realm WHERE route = $1 AND realm_id = $2 AND state = 'active'${lock ? ' FOR SHARE NOWAIT' : ''}`,
@@ -11,8 +10,34 @@ export async function readCheckInRealm(client: AccessClient, realm: Resource, lo
   return rows[0] ?? null;
 }
 
+/** Hold the active Realm for attendance or XP until the writer finishes.
+ * The caller must still check the account and Realm on this transaction. */
+export async function lockCheckInRealm(client: AccessClient, realm: Resource): Promise<boolean> {
+  return (await readCheckInRealm(client, realm, true)) !== null;
+}
+
+/** Capture the authorized Realm before admission locks its Context's home.
+ * Only a fresh claim needs the publication check on the admitted writer. */
+export async function prepareCheckInPublication(
+  client: AccessClient,
+  input: Readonly<{ realm: Resource; subjectId: string; accountId: string }>,
+) {
+  const { subjectId, accountId } = input;
+  const realm = { route: input.realm.route, id: input.realm.id };
+  const selected = await readCheckInRealm(client, realm, false);
+  if (!selected?.contextId) return null;
+  return {
+    contextId: selected.contextId,
+    async readPublicationTime(writer: AccessClient) {
+      const current = await readCheckInRealm(writer, realm, true);
+      if (!current || current.realmId !== selected.realmId || current.contextId !== selected.contextId) return null;
+      return readCheckInPublicationTime(writer, { route: realm.route, realmId: current.realmId, subjectId, accountId });
+    },
+  } as const;
+}
+
 /** A shared Context alone carries no authority from the selected Realm. */
-export async function readCheckInPublicationTime(
+async function readCheckInPublicationTime(
   client: AccessClient,
   input: Readonly<{ route: number; realmId: string; subjectId: string; accountId: string }>,
 ): Promise<string | null> {
