@@ -26,10 +26,11 @@ test('Withdraw and restore an owned contribution without deleting its subject th
     operation: 'delete',
     current: { subject: 'available', candidate: 'deleted', selected: false },
   });
+  const restoreKey = crypto.randomUUID();
   const restored = await fixture.transport.change({
     ...input,
     operation: 'restore',
-    key: crypto.randomUUID(),
+    key: restoreKey,
     ...(deleted.ok && deleted.session ? { session: deleted.session } : {}),
   });
   expect(restored).toMatchObject({
@@ -42,9 +43,9 @@ test('Withdraw and restore an owned contribution without deleting its subject th
     ['DELETE', `/v1/subjects/${input.id}/candidates/${input.candidate}`],
     ['POST', `/v1/subjects/${input.id}/candidates/${input.candidate}:restoreDeleted`],
   ]);
-  expect(mutations[0]?.key).toBe(input.key);
+  expect(mutations[0]?.key).toBe(`"${input.key}"`);
   expect(mutations[0]?.session).toBe('proposal-session');
-  expect(mutations[1]?.key).not.toBe(input.key);
+  expect(mutations[1]?.key).toBe(`"${restoreKey}"`);
   expect(mutations[1]?.body).toEqual({});
   expect(fixture.calls.every((call) => call.authorization === 'Bearer fixture')).toBe(true);
   expect(fixture.calls.some((call) => call.method === 'GET' && call.session === 'contribution-session')).toBe(true);
@@ -105,7 +106,7 @@ test('DELETE sends authority and replay headers as options with no body; the fix
   const url = `https://contribution.test/v1/subjects/${input.id}/candidates/${input.candidate}`;
   const headers = {
     authorization: 'Bearer fixture',
-    'idempotency-key': input.key,
+    'idempotency-key': `"${input.key}"`,
     'rezics-session-token': input.session!,
   };
   // The former Eden call serialized these options into a DELETE body, without sending its headers.
@@ -118,7 +119,7 @@ test('DELETE sends authority and replay headers as options with no body; the fix
     path: new URL(url).pathname,
     authorization: headers.authorization,
     session: input.session,
-    key: input.key,
+    key: `"${input.key}"`,
     body: null,
   });
 });
@@ -202,7 +203,7 @@ test.each(['delete', 'restore'] as const)(
         {
           method: operation === 'delete' ? 'DELETE' : 'POST',
           path: `/v1/subjects/${input.id}/candidates/${input.candidate}${operation === 'restore' ? ':restoreDeleted' : ''}`,
-          key: input.key,
+          key: `"${input.key}"`,
           session: input.session!,
         },
       ]);

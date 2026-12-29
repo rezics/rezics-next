@@ -2,7 +2,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { statementsHref } from './creator-statements-page';
-import type { StatementDetailSearch } from './creator-statements';
+import type { StatementDetailSearch } from './creator-statement-search';
 
 type RecoveryProps =
   | { kind: 'list'; locale: string }

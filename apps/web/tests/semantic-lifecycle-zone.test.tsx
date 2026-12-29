@@ -129,11 +129,14 @@ mock.module('../src/features/zones/editor/server', () => ({
 }));
 
 test('owner delete and restore map native status without leaking configuration', async () => {
+  const deleteKey = '11111111-1111-4111-8111-111111111111';
+  const restoreKey = '22222222-2222-4222-8222-222222222222';
   const calls: { method: string; path: string }[] = [];
   const client: ZoneLifecycleClient = {
     zones(input) {
       return {
-        async delete() {
+        async delete(_body, { headers }) {
+          expect(headers['idempotency-key']).toBe(`"${deleteKey}"`);
           calls.push({ method: 'DELETE', path: `/v1/zones/${input.id}` });
           return {
             status: 200,
@@ -147,7 +150,8 @@ test('owner delete and restore map native status without leaking configuration',
           };
         },
         $restore: {
-          async post() {
+          async post(_body, { headers }) {
+            expect(headers['idempotency-key']).toBe(`"${restoreKey}"`);
             calls.push({ method: 'POST', path: `/v1/zones/${input.id}:restore` });
             return { status: 200, data: { zone: { revision: '3', deletedAt: null, restoreUntil: null } } };
           },
@@ -158,13 +162,13 @@ test('owner delete and restore map native status without leaking configuration',
   const deleted = await changeZoneLifecycle(client, 'Bearer owner', {
     id: '018f1a2b-3c4d-7000-8000-000000000001',
     revision: '1',
-    key: '11111111-1111-4111-8111-111111111111',
+    key: deleteKey,
     operation: 'delete',
   });
   const restored = await changeZoneLifecycle(client, 'Bearer owner', {
     id: '018f1a2b-3c4d-7000-8000-000000000001',
     revision: '2',
-    key: '22222222-2222-4222-8222-222222222222',
+    key: restoreKey,
     operation: 'restore',
   });
   expect(deleted).toEqual({

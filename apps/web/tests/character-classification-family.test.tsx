@@ -491,7 +491,7 @@ test('uncertain retry reuses the identical sealed command and key; only delibera
       method: 'POST',
       path: `/v1/subjects/${setup.read.public.subject.id}/candidates`,
       body: { statement: original.statement },
-      key: original.key,
+      key: JSON.stringify(original.key),
     });
     expect(original.statement.value).toEqual({ type: 'value', content: replacement });
     expect(original.statement.references[0]!.parts[0]!.value).toEqual({ type: 'value', content: evidence });

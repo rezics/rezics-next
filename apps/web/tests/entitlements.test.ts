@@ -1,7 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import type { BuyerEntitlement, BuyerEntitlementPage } from '../src/checkout/entitlements';
+import type { BuyerEntitlement, BuyerEntitlementPage } from '../src/checkout/entitlement-read';
 import { EntitlementsPage } from '../src/checkout/entitlements-page';
 import { EntitlementPage } from '../src/checkout/entitlement-page';
 import { OrdersPage } from '../src/checkout/orders-page';

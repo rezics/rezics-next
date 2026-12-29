@@ -217,7 +217,7 @@ test('A contributor reads the selected value and composition evidence before tec
     const input = (snak: typeof original) => ({ property: { id: snak.property.id }, value: snak.value });
     expect(post.path).toBe(`/v1/subjects/${workPartId}/candidates`);
     expect(post.authorization).toBe('Bearer contributor');
-    expect(post.key).toMatch(/^[0-9a-f-]{36}$/);
+    expect(post.key).toMatch(/^"[0-9a-f-]{36}"$/);
     expect(post.body).toEqual({
       statement: {
         ...input(original),

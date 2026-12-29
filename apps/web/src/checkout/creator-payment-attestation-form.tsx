@@ -5,7 +5,7 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
 import { useCreatorIntent } from './creator-current-origin';
 import type { CreatorOfferGuard } from './creator-offers';
-import type { CreatorStatement } from './creator-statements';
+import type { CreatorStatement } from './creator-statement-admission';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ResourceIdentifier } from '../resource-identifier';
 import { StatementPayment } from './creator-statements-page';

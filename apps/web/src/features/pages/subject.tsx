@@ -163,7 +163,7 @@ import {
   SubjectCommunityRefreshContext,
   SubjectCommunityVerificationContext,
 } from './subject-community-view';
-import type { VerificationConfig } from '../../report/turnstile';
+import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import { subjectUrlForView } from '../../subject/subject-href';
 import { ContextNavigation, contextHref } from './context-navigation';
 import { isShelfRow, subjectShelfReturn } from '../../community/realm-reading-return';

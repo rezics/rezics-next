@@ -8,7 +8,7 @@ import type {
   CreatorStatementsCurrentRead,
   CreatorStatementsData,
   CreatorStatementData,
-} from '../src/checkout/creator-statements';
+} from '../src/checkout/creator-statement-admission';
 import {
   creatorLineFixture,
   creatorStatementFixture,
@@ -58,6 +58,7 @@ mock.module('@tanstack/react-start/server', () => ({
 const { viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { browserObservation } = await import('../src/reader/lifetime/index');
 const reads = await import('../src/checkout/creator-statements');
+const { acceptsStatementsCurrent } = await import('../src/checkout/creator-statement-admission');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 setLocale('en', { reload: false });
@@ -167,8 +168,8 @@ test('actual current readers prepare once, bind empty pages and exact point/line
     });
     expect(preparations - before).toBe(1);
     expect(calls).toHaveLength(1);
-    expect(reads.acceptsStatementsCurrent(empty, B, emptyAddress)).toBe(false);
-    expect(reads.acceptsStatementsCurrent(empty, A, { ...emptyAddress, cursor: null })).toBe(false);
+    expect(acceptsStatementsCurrent(empty, B, emptyAddress)).toBe(false);
+    expect(acceptsStatementsCurrent(empty, A, { ...emptyAddress, cursor: null })).toBe(false);
     expect(calls[0]!.headers.get('authorization')).toBe('Bearer credential-A');
     expect(calls[0]!.headers.get('accept-language')).toStartWith('fr');
     expect(Object.fromEntries(new URL(calls[0]!.url).searchParams)).toEqual({
@@ -187,9 +188,9 @@ test('actual current readers prepare once, bind empty pages and exact point/line
     subject = A;
     token = 'credential-A';
     expect(calls).toHaveLength(3);
-    expect(reads.acceptsStatementsCurrent(value, A, { ...value.requested, locale: 'fr' })).toBe(false);
+    expect(acceptsStatementsCurrent(value, A, { ...value.requested, locale: 'fr' })).toBe(false);
     expect(
-      reads.acceptsStatementsCurrent(value, A, {
+      acceptsStatementsCurrent(value, A, {
         ...value.requested,
         kind: 'detail',
         id: creatorStatementFixture.id,

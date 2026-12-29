@@ -106,7 +106,7 @@ export async function writeAccess(
   const subject = change.subject;
   try {
     const result = await reviewWithin(async (signal): Promise<Result> => {
-      const options = { headers: { authorization, 'idempotency-key': change.key }, fetch: { signal } };
+      const options = { headers: { authorization, 'idempotency-key': JSON.stringify(change.key) }, fetch: { signal } };
       let result: Result;
       if (change.kind === 'role') {
         const body = { resource, subject, role: change.role!, valid: change.valid };

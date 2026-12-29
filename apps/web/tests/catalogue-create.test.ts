@@ -71,7 +71,7 @@ test('Create a real catalogue subject from an admitted Type through the existing
       path: '/v1/subjects',
       authorization: 'Bearer server-only',
       session: null,
-      key: input.key,
+      key: `"${input.key}"`,
       body: {
         type: 'schema:Movie',
         labels: { en: 'A new film', ja: '新しい映画' },

@@ -118,7 +118,7 @@ test('the current-session BFF forwards sanitized own IDs from its single native 
     expect(calls).toHaveLength(1);
     expect(new URL(calls[0]!.url).pathname).toBe('/v1/orders');
     expect(calls[0]!.headers.get('authorization')).toBe('Bearer current-buyer');
-    expect(calls[0]!.headers.get('idempotency-key')).toBe(intent.idempotencyKey);
+    expect(calls[0]!.headers.get('idempotency-key')).toBe(`"${intent.idempotencyKey}"`);
     expect(await calls[0]!.json()).toEqual({ offerId: intent.offerId, expectedOfferRevision: 7 });
     pageRequest = request({ ...intent, entitlementId: acquisitionProblems.owned.entitlementId });
     await expect(startCheckout(pageRequest, {})).rejects.toMatchObject({ problem: { status: 400 } });

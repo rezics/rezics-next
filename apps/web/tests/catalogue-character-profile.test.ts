@@ -162,7 +162,7 @@ test('Character identity and credit editor uses actual released metadata native 
   const result = await fixture.transport.create(command);
   expect(result).toMatchObject({ ok: true, id: characterCreatedId, reader: { state: 'ready' } });
   const write = fixture.calls.find((call) => call.method === 'POST');
-  expect(write).toEqual({ method: 'POST', path: '/v1/subjects', key: command.key, body: draft.item });
+  expect(write).toEqual({ method: 'POST', path: '/v1/subjects', key: `"${command.key}"`, body: draft.item });
   expect(fixture.calls.at(-1)?.path).toBe(`/v1/subjects/${characterCreatedId}`);
   expect(draft.item).not.toHaveProperty('source');
   expect(draft.item.statements).not.toHaveProperty('schema:character');
@@ -258,8 +258,8 @@ test('character correction and uncertain creation retain native facts, keys and 
   expect(await lost.transport.create(command)).toMatchObject({ ok: false, reason: 'unavailable' });
   expect(await lost.transport.create(command)).toMatchObject({ ok: true, id: characterCreatedId });
   expect(lost.calls.filter((call) => call.method === 'POST').map((call) => call.key)).toEqual([
-    command.key,
-    command.key,
+    `"${command.key}"`,
+    `"${command.key}"`,
   ]);
   const concealed = characterProfileFixture('concealed');
   expect(await readCreatedSubject(concealed.client, characterCreatedId, 'en')).toEqual({ state: 'concealed' });

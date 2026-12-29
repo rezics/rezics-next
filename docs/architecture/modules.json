@@ -1148,7 +1148,8 @@
         "services/kernel/src/community/realm-read.ts",
         "services/kernel/src/community/publication-reads.ts",
         "services/kernel/src/community/realm-visibility-epoch.ts",
-        "services/kernel/src/community/check-in-publication.ts"
+        "services/kernel/src/community/check-in-publication.ts",
+        "services/kernel/src/community/discovery-qualification.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -3510,9 +3511,12 @@
         "apps/web/src/checkout/creator-sales-current.tsx",
         "apps/web/src/checkout/creator-statement-address.tsx",
         "apps/web/src/checkout/creator-statement-page.tsx",
+        "apps/web/src/checkout/creator-statement-search.ts",
         "apps/web/src/checkout/creator-statements-current.tsx",
+        "apps/web/src/checkout/creator-statements.ts",
         "apps/web/src/checkout/entitlement-history-address.ts",
         "apps/web/src/checkout/entitlements-current.tsx",
+        "apps/web/src/checkout/entitlements.ts",
         "apps/web/src/checkout/external-subject-channels.tsx",
         "apps/web/src/checkout/offer-page.tsx",
         "apps/web/src/checkout/offer.ts",
@@ -4061,7 +4065,8 @@
         "apps/web/src/features/catalogue/literary-return.ts",
         "apps/web/src/features/catalogue/value-explanation-href.ts",
         "apps/web/src/features/catalogue/work-parts-entry.tsx",
-        "apps/web/src/zones/zone-identity.ts"
+        "apps/web/src/zones/zone-identity.ts",
+        "apps/web/src/features/catalogue/character-profile-entry.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",

@@ -38,7 +38,7 @@ for (const body of [false, true])
             });
             return review();
           }
-          expect(request.headers.get('idempotency-key')).toBe(intent.key);
+          expect(request.headers.get('idempotency-key')).toBe(`"${intent.key}"`);
           expect(await request.json()).toEqual({ reason: intent.reason });
           if (phase === 'dispatch') return stalled(body);
           if (phase === 'readback') throw Error('response lost after possible commit');

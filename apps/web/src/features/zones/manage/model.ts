@@ -26,13 +26,6 @@ export const pageLimit = 20;
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const labelPattern = new RegExp(Reflect.get(plainText({ maxLength: 80 }), 'pattern'), 'u');
 
-export function listInput(value: Record<string, unknown>): ListInput {
-  return {
-    deleted: value.deleted === true || value.deleted === 'true',
-    ...(typeof value.cursor === 'string' && value.cursor.length > 0 ? { cursor: value.cursor } : {}),
-  };
-}
-
 export function validRevisionCommand(command: DuplicateSource & { key: string }): boolean {
   return (
     !!command &&

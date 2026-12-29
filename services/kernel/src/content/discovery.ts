@@ -6,7 +6,7 @@ import {
   type CommandEvent,
   type CommandTransaction,
 } from '../command/command.ts';
-import type { RealmDiscoveryBinding } from '../community/discovery-source.ts';
+import type { RealmDiscoveryBinding } from '../community/discovery-qualification.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { DiscoveryDelta } from './discovery-events.ts';
 import { discoverySourceEvent, type DiscoverySourceFact } from './discovery-source.ts';

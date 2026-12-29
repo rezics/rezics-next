@@ -244,7 +244,7 @@ test('a response loss and tab reload resume the exact original decision and key,
   expect(calls[0]).toMatchObject({
     path: `/v1/verification-requests/${requestId}:approve`,
     body: { reason: operation.reason },
-    key: operation.key,
+    key: `"${operation.key}"`,
     authorization: 'Bearer current',
   });
 });

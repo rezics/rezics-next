@@ -379,7 +379,11 @@ export async function createContentUserCasesDriver(): Promise<ContentUserCasesDr
         return result(await send('GET', `/v1/subjects/${subjectId}/figure`, actor), (json) => json.figure);
       },
       async searchCard(subjectId, actor) {
-        const response = await send('POST', '/v1/subjects:search', actor, { text: labels.get(subjectId), limit: 100 });
+        const response = await send('POST', '/v1/subjects:search', actor, {
+          text: labels.get(subjectId),
+          filter: { type: { in: ['schema:Book'] } },
+          limit: 100,
+        });
         return result(response, (json) => {
           const hit = (json.subjects as { id: string; figure?: PublicFigureView }[]).find(
             (candidate) => candidate.id === subjectId,

@@ -14,12 +14,18 @@ test('a caller finds its own contract before general advice and skips neighborin
 [Reports](../../docs/capabilities/benchmarks.md#reports)
 use [disclosure](reports.ts).
 
+[Home](home.stories.tsx) holds the [shared API](../../docs/development/storybook/publication.md#component-api-ownership).
+
 | [Open](tasks.ts) | [Task](../../docs/capabilities/benchmarks.md#optional-execution) |
 | [Create](books.ts) | [Book](../../docs/capabilities/catalogue/book-discovery.md) |`;
   const lookup = (file: string) =>
     handbookLinks(root, 'services/example/README.md', readme, 'services/example/' + file);
   expect(lookup('reports.ts')).toEqual(['docs/capabilities/benchmarks.md#reports', 'docs/products/model.md']);
   expect(lookup('books.ts')).toEqual(['docs/capabilities/catalogue/book-discovery.md', 'docs/products/model.md']);
+  expect(lookup('new.stories.tsx')).toEqual([
+    'docs/development/storybook/publication.md#component-api-ownership',
+    'docs/products/model.md',
+  ]);
   expect(lookup('new.ts')).toEqual(['docs/products/model.md']);
 });
 

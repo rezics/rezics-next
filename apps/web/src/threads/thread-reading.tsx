@@ -1057,6 +1057,7 @@ export function ThreadReading({
               }
               canSubmit={canSubmitReply}
               suspendedReply={!currentPersonal || !pageCurrent}
+              accountPreferencesActive={replyExpanded && replyReaderReady}
               slowModeAdvice={
                 page.composed
                   ? page.composed.currentness.slowMode === 'current' && observationMatches

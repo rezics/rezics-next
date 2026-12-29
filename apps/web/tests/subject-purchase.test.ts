@@ -32,7 +32,7 @@ const { OfferPage } = await import('../src/checkout/offer-page');
 const { startCheckout } = await import('../src/checkout/start');
 const { loadOrderPage } = await import('../src/checkout/order.server');
 const { OrderPage } = await import('../src/checkout/order-page');
-const { loadBuyerEntitlementsCurrent, loadBuyerEntitlementCurrent } = await import('../src/checkout/entitlements');
+const { loadBuyerEntitlementsCurrent, loadBuyerEntitlementCurrent } = await import('../src/checkout/entitlement-read');
 const { EntitlementsPage } = await import('../src/checkout/entitlements-page');
 const { EntitlementPage } = await import('../src/checkout/entitlement-page');
 const { createNativeEditionApi } = await import('../src/content-editions/edition-api');
@@ -121,7 +121,7 @@ test('Subject benefit entry into the actual offer/checkout/owned benefit journey
     expect(await checkout.json()).toEqual({ checkoutUrl: 'https://checkout.stripe.com/c/pay/example' });
     const creation = calls.find((call) => call.method === 'POST')!;
     expect(await creation.json()).toEqual({ offerId: offer.id, expectedOfferRevision: 7 });
-    expect(creation.headers.get('idempotency-key')).toBe(offer.idempotencyKey);
+    expect(creation.headers.get('idempotency-key')).toBe(`"${offer.idempotencyKey}"`);
     request = currentRequest();
     const order = await loadOrderPage(paid.order.id, 'en');
     expect(renderToString(createElement(OrderPage, { order }))).toContain(`/en/entitlements/${mappedEntitlement.id}`);

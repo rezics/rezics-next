@@ -1098,7 +1098,7 @@ test('native adapter preserves the score guard and replays an uncertain apply wi
   expect(reviewCalls[0]!.body).toEqual(reviewCommand.input);
   expect(reviewCalls[0]!.headers).toMatchObject({
     authorization: 'Bearer sender-a',
-    'idempotency-key': reviewCommand.key,
+    'idempotency-key': `"${reviewCommand.key}"`,
   });
   const lost = await firstPort.apply(command);
   expect(lost.kind).toBe('unknown');

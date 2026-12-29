@@ -55,6 +55,7 @@ test('generated grant transports use exact target, current authority, native com
   expect(recovery.snapshot().pending).toBeNull();
   const posts = calls.filter((call) => call.method === 'POST');
   expect(posts.map((call) => call.path)).toEqual(['/v1/grants:change', '/v1/grants:change']);
+  expect(posts[0]!.key).toBe(`"${pending!.key}"`);
   expect(posts[0]!.key).toBe(posts[1]!.key);
   expect(posts[0]!.body).toEqual(posts[1]!.body);
   expect(posts[0]!.body).toEqual({
