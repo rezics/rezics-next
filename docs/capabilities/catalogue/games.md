@@ -196,10 +196,11 @@ comparison checks one stated requirement using the [catalogue version rules](../
 Missing or inconclusive evidence leaves the result unknown. Check the package version and any
 additional prerequisites separately.
 
-Expand a cited value to inspect its sources. If both packages cite the same language tag, expanding
-it shows both sources. Open either package title and return to the release to
-[resume at the selected fact](../../research/product-visits/editionfit.md). If it changed or lost its
-citation, inspect a current value. Remove a package to replace it or close the list to clear both.
+Expand several cited values to compare sources across both packages. Each value closes separately.
+If both packages cite the same language tag, expanding it shows both sources. Open either package
+title and return to the release to [resume at the last value you left open](../../research/product-visits/editionfit.md).
+If it changed or lost its citation, inspect a current value. Remove a package to replace it or
+close the list to clear both.
 
 Under **Also requires**, open the name to inspect the
 [exact prerequisite](../../research/product-visits/editionneed.md). The number beside it is the

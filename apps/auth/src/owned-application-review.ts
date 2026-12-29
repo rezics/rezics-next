@@ -5,15 +5,15 @@ type Cursor = string | undefined;
 type Intent = { cursor: Cursor; direction: 'next' | 'previous' | 'reload' | 'restart' };
 type ReadyPage = Extract<InventoryPage<'clients'>, { kind: 'ready' }>;
 type Failure = Exclude<InventoryPage<'clients'>['kind'], 'ready'>;
-type CopyFeedback = 'idle' | 'pending' | 'copied' | 'failed';
+type CopyFeedback = { clientId: string; status: 'pending' | 'copied' | 'failed' };
 type Observation =
   | { kind: 'loading' | 'retired' }
   | { kind: 'failed'; failure: Failure }
   | { kind: 'ready'; page: ReadyPage };
 type ReviewState = {
   observation: Observation;
-  expanded: string | null;
-  copy: CopyFeedback;
+  expanded: ReadonlySet<string>;
+  copy: CopyFeedback | null;
   previous: boolean;
   accepted: boolean;
   hasCursor: boolean;
@@ -28,8 +28,8 @@ export type OwnedApplicationReviewOptions = {
 
 const emptyState = (): ReviewState => ({
   observation: { kind: 'retired' },
-  expanded: null,
-  copy: 'idle',
+  expanded: new Set(),
+  copy: null,
   previous: false,
   accepted: false,
   hasCursor: false,
@@ -53,7 +53,6 @@ export function useOwnedApplicationReview({
   const [state, setState] = useState<ReviewState>(emptyState);
   const current = useRef(state);
   const generation = useRef(0);
-  const copyGeneration = useRef(0);
   const readLifetime = useRef<AbortController | null>(null);
   const acceptedCursor = useRef<Cursor>(undefined);
   const history = useRef<Cursor[]>([]);
@@ -71,9 +70,8 @@ export function useOwnedApplicationReview({
     if (!controller || controller.signal.aborted || current.current.observation.kind === 'loading') return;
     intended.current = intent;
     const ticket = ++generation.current;
-    copyGeneration.current++;
     if (focus) heading.current?.focus();
-    publish({ ...current.current, observation: { kind: 'loading' }, expanded: null, copy: 'idle' });
+    publish({ ...current.current, observation: { kind: 'loading' }, expanded: new Set(), copy: null });
     let result: InventoryPage<'clients'>;
     try {
       result = await source('clients', intent.cursor, controller.signal);
@@ -105,8 +103,8 @@ export function useOwnedApplicationReview({
     };
     publish({
       observation: { kind: 'ready', page },
-      expanded: null,
-      copy: 'idle',
+      expanded: new Set(),
+      copy: null,
       previous: history.current.length > 0,
       accepted: true,
       hasCursor: intent.cursor !== undefined,
@@ -118,7 +116,6 @@ export function useOwnedApplicationReview({
     readLifetime.current = controller;
     function clear() {
       generation.current++;
-      copyGeneration.current++;
       controller.abort();
       intended.current = null;
       acceptedCursor.current = undefined;
@@ -136,7 +133,6 @@ export function useOwnedApplicationReview({
     return () => {
       lifetime?.removeEventListener('abort', retire);
       generation.current++;
-      copyGeneration.current++;
       controller.abort();
       intended.current = null;
       acceptedCursor.current = undefined;
@@ -150,28 +146,34 @@ export function useOwnedApplicationReview({
     const value = current.current;
     if (readLifetime.current?.signal.aborted || value.observation.kind !== 'ready') return;
     if (!value.observation.page.rows.some((row) => row.client_id === clientId)) return;
-    copyGeneration.current++;
-    publish({ ...value, expanded: value.expanded === clientId ? null : clientId, copy: 'idle' });
+    const expanded = new Set(value.expanded);
+    if (expanded.has(clientId)) expanded.delete(clientId);
+    else expanded.add(clientId);
+    publish({ ...value, expanded, copy: value.copy?.clientId === clientId ? null : value.copy });
   }
 
-  async function copy() {
+  async function copy(clientId: string) {
     const value = current.current;
     const controller = readLifetime.current;
-    if (!controller || controller.signal.aborted || value.observation.kind !== 'ready' || value.copy === 'pending')
+    if (
+      !controller ||
+      controller.signal.aborted ||
+      value.observation.kind !== 'ready' ||
+      value.copy?.status === 'pending'
+    )
       return;
-    const row = value.observation.page.rows.find((row) => row.client_id === value.expanded);
-    if (!row) return;
-    const ticket = ++copyGeneration.current;
-    const observation = generation.current;
-    publish({ ...value, copy: 'pending' });
-    let feedback: CopyFeedback = 'copied';
+    if (!value.expanded.has(clientId)) return;
+    const pending: CopyFeedback = { clientId, status: 'pending' };
+    publish({ ...value, copy: pending });
+    let status: CopyFeedback['status'] = 'copied';
     try {
-      await copyIdentifier(row.client_id);
+      await copyIdentifier(clientId);
     } catch {
-      feedback = 'failed';
+      status = 'failed';
     }
-    if (controller.signal.aborted || ticket !== copyGeneration.current || observation !== generation.current) return;
-    publish({ ...current.current, copy: feedback });
+    // Closing the copied row or replacing the page retires this exact request.
+    if (controller.signal.aborted || current.current.copy !== pending) return;
+    publish({ ...current.current, copy: { clientId, status } });
   }
 
   return {

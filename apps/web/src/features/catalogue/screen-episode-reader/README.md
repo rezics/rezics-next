@@ -29,7 +29,10 @@ a created but unlinked part. No delivery or progress state establishes membershi
 Opening an episode retains one validated upstream series membership on the season return address.
 Both links survive a fresh load. Browser Back uses separate series and season
 openers bound to the history entry and reading. Both returns reveal the exact position when admitted.
-Only Sources opens the source controls. Concealing a spoiler again removes its title, link and evidence.
+Turn on **Sources** to inspect the supplied membership evidence for several seasons or episodes
+at once. Each row opens and closes independently. Concealing a spoiler again removes its title,
+link and evidence while other rows stay open. Changing ranges or turning off **Sources** closes
+the expanded evidence. None of these actions changes the return position or reads another page.
 
 Keep the first actual spoiler preference outside native query and visit identity. An absent setting,
 including the Subject caller's shared `defaultReader` sentinel, renders at level zero. The first actual setting

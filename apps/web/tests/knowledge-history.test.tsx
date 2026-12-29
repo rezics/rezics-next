@@ -119,15 +119,19 @@ const citingDocumentId = '0192f3a0-6c1e-7b2a-9d4e-000000000019';
 const copyDocumentId = '0192f3a0-6c1e-7b2a-9d4e-000000000020';
 const backlinksAccess = { ...access, backlinks: 'available' as const };
 
-function savedRevisionBacklinks(revisionId: string): HTMLButtonElement {
-  const row = [...document.querySelectorAll('#knowledge-revisions ol > li')].find((candidate) =>
-    candidate.textContent?.includes(savedTitle(revisionId)),
-  );
-  const button = [...(row?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
-    (candidate) => candidate.textContent?.trim() === 'Backlinks',
+function savedRevisionBacklinks(revisionId: string) {
+  const button = document.querySelector<HTMLButtonElement>(
+    `[role="dialog"] button[aria-expanded][aria-describedby$="-revision-title-${revisionId}"]`,
   );
   if (!button) throw new Error(`Backlinks control missing for ${revisionId}`);
   return button;
+}
+
+function backlinkAction(revisionId: string, label: string) {
+  const panel = document.getElementById(savedRevisionBacklinks(revisionId).getAttribute('aria-controls')!);
+  const action = [...(panel?.querySelectorAll('button') ?? [])].find((node) => node.textContent?.trim() === label);
+  if (!action) throw new Error(`${label} missing for ${revisionId}`);
+  return action;
 }
 
 function backlinkRows(title: string, next: string | null = null): KnowledgeBacklinksRead {
@@ -255,15 +259,17 @@ test('history finds exact saved backlinks without editing the draft and browses 
   }
 });
 
-test('changing saved revision or account visit retires in-flight backlink results immediately', async () => {
+test('saved backlinks accept late sibling results but discard requests from closed rows or a retired visit', async () => {
   const mounted = await harness();
   const first = deferred<KnowledgeBacklinksRead>();
   const second = deferred<KnowledgeBacklinksRead>();
+  const more = deferred<KnowledgeBacklinksRead>();
   const requests: KnowledgeBacklinksRequest[] = [];
   const ops = operations({
     backlinks: {
       read: async (_address, request) => {
         requests.push(request);
+        if (request.cursor === 'next sources') return more.promise;
         return request.revisionId === revisionB ? first.promise : second.promise;
       },
       readNotebooks: async () => ({ state: 'unavailable' }),
@@ -274,12 +280,21 @@ test('changing saved revision or account visit retires in-flight backlink result
     await view.click(view.button('Open revision history'));
     await view.findText(savedTitle(revisionB));
     await view.click(savedRevisionBacklinks(revisionB));
-    await view.click(view.button('Find backlinks'));
+    await view.activate(backlinkAction(revisionB, 'Find backlinks'));
     await view.click(savedRevisionBacklinks(revisionA));
-    await view.click(view.button('Find backlinks'));
-    first.resolve(backlinkRows('Late row from another revision'));
+    expect(requests).toHaveLength(1);
+    const findSecond = backlinkAction(revisionA, 'Find backlinks');
+    await view.activate(findSecond);
+    first.resolve(backlinkRows('Source for the first revision', 'next sources'));
+    await view.findText('Source for the first revision');
+    expect(view.activeElement()).toBe(findSecond);
+    await view.click(backlinkAction(revisionB, 'More'));
+    await view.activate(savedRevisionBacklinks(revisionB));
+    view.expectMissingText('Source for the first revision');
+    more.resolve(backlinkRows('Late row from the closed search'));
     await mounted.flush();
-    view.expectMissingText('Late row from another revision');
+    view.expectMissingText('Late row from the closed search');
+    expect(backlinkAction(revisionA, 'Find backlinks')).toBe(findSecond);
     await mounted.replace(address, ops, { ...backlinksAccess, owner: 'replaced-session', backlinks: 'denied' });
     second.resolve(backlinkRows('Late row from the former visit'));
     await mounted.flush();
@@ -287,10 +302,11 @@ test('changing saved revision or account visit retires in-flight backlink result
     await view.click(view.button('Open revision history'));
     await view.findText(savedTitle(revisionB));
     view.expectMissingText('Backlinks');
-    expect(requests.map(({ revisionId }) => revisionId)).toEqual([revisionB, revisionA]);
+    expect(requests.map(({ revisionId }) => revisionId)).toEqual([revisionB, revisionA, revisionB]);
   } finally {
     first.resolve({ state: 'retired' });
     second.resolve({ state: 'retired' });
+    more.resolve({ state: 'retired' });
     await mounted.close();
   }
 });

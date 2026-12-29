@@ -56,14 +56,19 @@ test('public identity, ordered capabilities, duplicate names and local disclosur
   expect(text()).toContain(m.auth_owned_disabled());
   expect(text()).toContain(m.auth_owned_scopes_empty());
   expect(text()).toContain(m.auth_owned_disabled_note());
+  await expand(3);
+  const regions = host.querySelectorAll('[role="region"]');
+  const region = regions[1]!;
+  expect(document.activeElement).toBe(region.querySelector('h3'));
+  // The first row's copy and close buttons still belong to it after opening the next row.
   await click(m.auth_owned_copy());
   expect(copied).toEqual([longId]);
-  expect(text()).toContain(m.auth_owned_copied());
+  expect(regions[0]!.textContent).toContain(m.auth_owned_copied());
+  expect(region.textContent).not.toContain(m.auth_owned_copied());
   await click(m.auth_owned_close());
   expect(document.activeElement).toBe(host.querySelectorAll('[data-owned-control]')[2]);
   expect(text()).not.toContain(m.auth_owned_copied());
-  await expand(3);
-  const region = host.querySelector('[role="region"]')!;
+  expect(host.querySelector('[role="region"]')).toBe(region);
   expect([...region.querySelectorAll('ul code')].map((code) => code.textContent)).toEqual(scopes);
   expect(region.textContent).toContain(permissionDescription(scopes[0]!).detail);
   expect(region.textContent).toContain(m.auth_owned_capabilities());
@@ -71,7 +76,6 @@ test('public identity, ordered capabilities, duplicate names and local disclosur
   expect(data.cursors()).toEqual([undefined]);
   const control = host.querySelector('[aria-expanded="true"]')!;
   expect(region.id).toBe(control.getAttribute('aria-controls'));
-  expect(document.activeElement?.tagName).toBe('H3');
 });
 
 test('held Next gates duplicate activation; exact retry commits history only once', async () => {

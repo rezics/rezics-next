@@ -13,6 +13,13 @@ function Example({ character = false, oversized = false }: { character?: boolean
   const locale = getLocale();
   const fixture = useMemo(() => {
     const supplied = peopleFactsExample(character);
+    if (!character) {
+      const english = '00000000-0000-4000-8000-00000000d205';
+      supplied.read.related[english] = { type: 'skos:Concept', labels: { en: 'English' } };
+      supplied.read.subject.statements['schema:knowsLanguage']!.push(
+        supplied.statement('schema:knowsLanguage', english, 'wikibase-item'),
+      );
+    }
     if (oversized)
       supplied.rows[0]!.references[0]!.parts[0]!.value = {
         type: 'value',

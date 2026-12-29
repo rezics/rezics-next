@@ -208,9 +208,11 @@ Only the expanded afterword cites a manuscript, even though another Chapter has 
 ## Finding chapters
 
 Contents keeps the ordinary directory and printed jump in place. **Search chapters** opens a dialog
-for the active source. Opening the dialog makes no chapter search. Choosing a chapter type, tag or character
-picker requests just that facet, including the other draft conditions. **Search** applies those choices
-and the title together. **All chapters** returns to the existing directory and its expanded branches.
+for the active source. Opening the dialog makes no chapter search. Open chapter type, tags and characters
+independently. Each picker requests its own values on expansion and keeps its search and page while
+another opens. Changing a draft condition refreshes the other open pickers that depend on it.
+**Search** applies those choices and the title together. **All chapters** returns to the existing
+directory and its expanded branches.
 
 Catalogue entries belong to their exact holder. A series groups hits under the ordered volume that contains
 them. Read online uses the chosen catalogue, publication and source revisions. Only linked, disclosed Web

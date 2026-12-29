@@ -53,6 +53,36 @@ const facetName = {
   'schema:character': m.subject_characters,
   'schema:keywords': m.subject_tags,
 };
+type FacetProps = {
+  entry: ChapterSearchEntry;
+  field: ChapterFacet;
+  input: ChapterFilters;
+  update: (value: ChapterFilters) => void;
+};
+
+function FacetGroup(props: FacetProps) {
+  const [open, setOpen] = useState(false);
+  const { field, input } = props;
+  return (
+    <div className="min-w-0">
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        className={pill + ' w-full justify-between px-2 text-start'}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+      >
+        <span>
+          {facetName[field]()} {input[field].length || null}
+        </span>
+        <ChevronDown aria-hidden className={open ? 'rotate-180' : undefined} />
+      </Button>
+      {open && <FacetOptions {...props} />}
+    </div>
+  );
+}
+
 function FacetOptions({
   entry,
   field,
@@ -61,11 +91,7 @@ function FacetOptions({
   trail = false,
   named,
   names,
-}: {
-  entry: ChapterSearchEntry;
-  field: ChapterFacet;
-  input: ChapterFilters;
-  update: (value: ChapterFilters) => void;
+}: FacetProps & {
   trail?: boolean;
   named?: (choice: Choice) => void;
   names?: ReadonlyMap<string, string>;
@@ -106,7 +132,7 @@ function FacetOptions({
             autoFocus={trail}
             type="search"
             className="ui-touch-target max-w-xs"
-            aria-label={m.classification_search()}
+            aria-label={trail ? m.classification_search() : facetName[field]() + ' · ' + m.classification_search()}
             placeholder={m.classification_search()}
             maxLength={128}
             autoComplete="off"
@@ -506,7 +532,6 @@ function SearchPanel({
     entry.visit?.selection ?? (entry.start?.beginRecap ? noFilters : (entry.start ?? noFilters)),
   );
   const [draft, setDraft] = useState(selection);
-  const [field, setField] = useState<ChapterFacet>();
   const [panel, setPanel] = useState<'trail' | 'search'>();
   const open = panel === 'search';
   const trail = panel === 'trail';
@@ -529,7 +554,6 @@ function SearchPanel({
   }, [open, draft.text]);
   const close = () => {
     setPanel(undefined);
-    setField(undefined);
     setStopping(undefined);
   };
   const restart = () => {
@@ -788,29 +812,13 @@ function SearchPanel({
             </div>
             <div className="grid min-w-0 grid-cols-1 divide-y">
               {facets.map((key) => (
-                <div className="min-w-0" key={key}>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    className={pill + ' w-full justify-between px-2 text-start'}
-                    aria-expanded={key === field}
-                    onClick={() => setField(field === key ? undefined : key)}
-                  >
-                    <span>
-                      {facetName[key]()} {draft[key].length || null}
-                    </span>
-                    <ChevronDown aria-hidden className={key === field ? 'rotate-180' : undefined} />
-                  </Button>
-                  {field === key && (
-                    <FacetOptions
-                      entry={entry}
-                      field={field}
-                      input={{ ...draft, text: title }}
-                      update={(changed) => setDraft({ ...changed, text: draft.text })}
-                    />
-                  )}
-                </div>
+                <FacetGroup
+                  key={key}
+                  entry={entry}
+                  field={key}
+                  input={{ ...draft, text: title }}
+                  update={(changed) => setDraft({ ...changed, text: draft.text })}
+                />
               ))}
             </div>
             {entry.source.kind === 'hosted' && (

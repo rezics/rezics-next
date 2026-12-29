@@ -1,7 +1,7 @@
 import accounts from '../../../kernel/recorded/accounts.json';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { gameItemFragment } from '../../../features/catalogue/game-content-visit';
 import {
@@ -159,6 +159,34 @@ export const LanguagePack: Story = {
           'Compare the Traditional Chinese pack and the bilingual reader for the June Windows release. Follow a package and return, then replace it with the community translation. The later Windows release and the cartridge list Traditional Chinese directly.',
       },
     },
+  },
+};
+
+export const PackageSourceReturn: Story = {
+  ...LanguagePack,
+  name: 'Interaction · compare package citations and return to the latest open source',
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  async play({ canvas, userEvent }) {
+    const button = (name: RegExp) => canvas.findByRole('button', { name });
+    await userEvent.click(await canvas.findByText(m.game_reader_packages(), {}, { timeout: 15_000 }));
+    await userEvent.click(await button(/^Compare .*Traditional Chinese/));
+    await userEvent.click(await button(/^Compare .*Bilingual reader/));
+    const chinese = /Bilingual reader .*Traditional Chinese · Sources$/;
+    const english = /Bilingual reader .*English · Sources$/;
+    await userEvent.click(await button(chinese));
+    await userEvent.click(await button(english));
+    const other = await button(/Traditional Chinese language pack .*Traditional Chinese · Sources$/);
+    other.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getAllByRole('link', { name: /^Source .*Language · Traditional Chinese ·/ })).toHaveLength(4);
+    await expect(canvas.getByRole('link', { name: /^Source .*Language · English ·/ })).toBeVisible();
+    await userEvent.keyboard(' ');
+    await expect(await button(chinese)).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(canvas.getByRole('link', { name: /^Letters · Traditional Chinese language pack/ }));
+    await userEvent.click(await canvas.findByRole('link', { name: m.recording_reader_return() }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: english })).toHaveFocus());
+    await expect(await button(chinese)).toHaveAttribute('aria-expanded', 'false');
   },
 };
 

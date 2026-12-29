@@ -212,11 +212,19 @@ export function ScreenEpisodeList({
     visitKey,
     returnedSelection,
     first: Math.floor(Math.max(returnedIndex, 0) / rangeSize) * rangeSize,
-    selected: undefined as string | undefined,
+    expanded: new Set<string>(),
     evidence: false,
   };
   const [selection, setSelection] = useState(initial);
   if (selection.visitKey !== visitKey || selection.returnedSelection !== returnedSelection) setSelection(initial);
+  function setEvidence(membership: string, open: boolean) {
+    setSelection((current) => {
+      const expanded = new Set(current.expanded);
+      if (open) expanded.add(membership);
+      else expanded.delete(membership);
+      return { ...current, expanded };
+    });
+  }
   const shown = grouped ? entries.slice(selection.first, selection.first + rangeSize) : entries;
   const restart =
     visit?.startHref ??
@@ -258,7 +266,7 @@ export function ScreenEpisodeList({
               variant="ghost"
               className="ui-control-sm text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
               aria-pressed={selection.evidence}
-              onClick={() => setSelection({ ...selection, selected: undefined, evidence: !selection.evidence })}
+              onClick={() => setSelection({ ...selection, expanded: new Set(), evidence: !selection.evidence })}
             >
               {m.subject_sources({}, o)}
             </Button>
@@ -318,7 +326,9 @@ export function ScreenEpisodeList({
                 type="button"
                 aria-pressed={selection.first === first}
                 className="ui-control px-2 tabular-nums"
-                onClick={() => setSelection({ ...selection, first, selected: undefined })}
+                onClick={() => {
+                  if (selection.first !== first) setSelection({ ...selection, first, expanded: new Set() });
+                }}
               >
                 <bdi>{entry.position === end ? end : `${entry.position}–${end}`}</bdi>
               </Button>
@@ -363,7 +373,7 @@ export function ScreenEpisodeList({
                   const label = entry.label || entry.typeLabel.text || fallback;
                   const href = screenEpisodeSubjectHref(entry, label, locale, origin, hrefs);
                   const elementId = screenEpisodeEntryElementId(entry.membershipId);
-                  const expanded = selection.selected === entry.membershipId;
+                  const expanded = selection.expanded.has(entry.membershipId);
                   const hidden = spoilerLevel(statement as unknown as Stmt) > readerSpoilerLevel;
                   const current = !hidden && returnedSelection === entry.membershipId;
                   const content = (
@@ -445,12 +455,7 @@ export function ScreenEpisodeList({
                               {...(expanded
                                 ? { 'aria-controls': `screen-episode-evidence-${entry.membershipId}` }
                                 : {})}
-                              onClick={() =>
-                                setSelection({
-                                  ...selection,
-                                  selected: expanded ? undefined : entry.membershipId,
-                                })
-                              }
+                              onClick={() => setEvidence(entry.membershipId, !expanded)}
                             >
                               {expanded
                                 ? m.screen_episode_reader_hide_evidence({}, o)
@@ -486,7 +491,7 @@ export function ScreenEpisodeList({
                           allowRehide
                           resetKey={readerSpoilerLevel}
                           onOpenChange={(open) => {
-                            if (!open && expanded) setSelection({ ...selection, selected: undefined });
+                            if (!open && expanded) setEvidence(entry.membershipId, false);
                           }}
                         >
                           {content}

@@ -4,7 +4,7 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import { useEditionFilters } from '../edition-filters';
-import { Fragment, useState } from 'react';
+import { Fragment, useRef } from 'react';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { LinkedEditionSearch } from './linked-edition-search';
 import { EditionReadingOptions } from './edition-reading';
@@ -139,14 +139,13 @@ export function LiteraryNativeWindow({
     locale,
     reader.spoilerLevel,
   );
-  const [selected, setSelected] = useState<string>();
+  const readingOptions = useRef(new Map<string, () => void>());
   const editionList = native.property === 'schema:exampleOfWork' && native.direction === 'inverse';
   const showNextNotice = canRead && native.next && (!rows.length || state !== 'ready');
   const showRestart = restartHref && (continued || state === 'unavailable');
   const visible = editionVisit ? rows.filter(({ row }) => filter.matches(printing(row))) : rows;
   const { selection } = filter;
   const nextCursor = native.next;
-  const readingKeyFor = (row: LiteraryRow) => JSON.stringify([row.key, row.id, filter.selectionKey]);
   return (
     <section
       data-slot="literary-window"
@@ -250,10 +249,10 @@ export function LiteraryNativeWindow({
                   other.description?.value === row.description?.value &&
                   filter.notes(other).join(' · ') === notes.join(' · '),
               );
-            const readingKey = edition && editionVisit ? readingKeyFor(row) : undefined;
             const picked = visit.picks.some((pick) => pick.id === row.id);
             const nextEdition =
-              readingKey &&
+              edition &&
+              editionVisit &&
               visible.slice(index + 1).find((item) => literaryGrain(item.row.type, definitions) === 'edition')?.row;
             const titleId = literaryFocusId(rowFocus);
             const infoId = titleId + '-edition';
@@ -332,8 +331,13 @@ export function LiteraryNativeWindow({
                             )}
                           </div>
                         </div>
-                        {readingKey && editionVisit && (
+                        {editionVisit && (
                           <EditionReadingOptions
+                            key={JSON.stringify([row.id, filter.selectionKey])}
+                            ref={(check) => {
+                              if (check) readingOptions.current.set(row.key, check);
+                              else readingOptions.current.delete(row.key);
+                            }}
                             identity={{ ...editionVisit, row, work: rootId, realm, context, reader }}
                             choice={
                               row.id !== rootId && (
@@ -366,9 +370,7 @@ export function LiteraryNativeWindow({
                             infoId={infoId}
                             locale={locale as Locale}
                             returnTo={rowReturn}
-                            open={selected === readingKey}
-                            toggle={() => setSelected(selected === readingKey ? undefined : readingKey)}
-                            next={nextEdition ? () => setSelected(readingKeyFor(nextEdition)) : undefined}
+                            next={nextEdition ? () => readingOptions.current.get(nextEdition.key)?.() : undefined}
                           />
                         )}
                         <div className="min-w-0 sm:col-span-2">{evidence}</div>

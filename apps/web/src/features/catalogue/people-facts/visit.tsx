@@ -35,10 +35,10 @@ type Facts = {
   sources: boolean;
   setSources: (open: boolean) => void;
   projection: FactProjection | undefined;
-  expanded: string | undefined;
+  expanded: ReadonlySet<string>;
   inspecting: boolean;
   inspectable: boolean;
-  expand: (field: string | undefined) => void;
+  toggle: (field: string) => void;
   inspect: (visit: Visit) => void;
   conceal: (statement: PersonStatement) => void;
   stale: ReadonlySet<string>;
@@ -141,7 +141,7 @@ function FactVisit({
   );
   const page = useContext(SubjectDetailContext);
   const [showSources, setShowSources] = useState(false);
-  const [expanded, expand] = useState<string>();
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [visit, setVisit] = useState<Visit>();
   const [stale, setStale] = useState<ReadonlySet<string>>(new Set());
   const [changed, setChanged] = useState(false);
@@ -175,7 +175,7 @@ function FactVisit({
         sources: !page || showSources || !!visit,
         setSources(open) {
           if (page && current()) {
-            if (!open && !visit) expand(undefined);
+            if (!open && !visit) setExpanded(new Set());
             setShowSources(open);
           }
         },
@@ -183,11 +183,13 @@ function FactVisit({
         expanded,
         inspecting: !!visit,
         inspectable,
-        expand(field) {
-          if (current()) {
-            expand(field);
-            setVisit(undefined);
-          }
+        toggle(field) {
+          if (!current() || visit) return;
+          setExpanded((fields) => {
+            const next = new Set(fields);
+            if (!next.delete(field)) next.add(field);
+            return next;
+          });
         },
         inspect(next) {
           if (current() && inspectable && projection && !stale.has(next.statement.id)) {

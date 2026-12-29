@@ -8,7 +8,12 @@ import * as session from '../src/session/query';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import { peopleFactsExample } from '../src/stories/subjects/people/people-facts-examples';
 import { personGroups, personScalarFields } from '../src/features/catalogue/person-reader/model';
-import { admitFacts, factAddress, factVisitBounds, sameFactReading } from '../src/features/catalogue/people-facts/model';
+import {
+  admitFacts,
+  factAddress,
+  factVisitBounds,
+  sameFactReading,
+} from '../src/features/catalogue/people-facts/model';
 import type { ValueRequest } from '../src/features/catalogue/value-address';
 import { readValueExplanation, type ValueRead } from '../src/features/catalogue/value-explanation';
 import type { ProfileReading } from '../src/features/catalogue/person-reader/contract';
@@ -125,7 +130,7 @@ async function mounted(character = false, overview = false) {
   };
 }
 
-test('switching fields restores the preview without carrying over hidden rows or a pager', async () => {
+test('each fact field keeps its page and filter when another field opens or closes', async () => {
   const page = await mounted();
   try {
     const { host, fixture, click, button, window } = page;
@@ -149,8 +154,15 @@ test('switching fields restores the preview without carrying over hidden rows or
     await click(button(m.people_facts_browse(), language()));
     expect(language().querySelector('input')).not.toBeNull();
     expect(button(m.people_facts_next(), language())).toBeUndefined();
+    expect(occupation.querySelector('input')?.value).toBe('nothing here');
+    expect(occupation.textContent).toContain(m.people_facts_empty());
+    await click(button(m.people_facts_reset(), occupation));
+    expect(occupation.textContent).toContain('Condition 21');
+    await click(button(m.people_facts_collapse(), occupation));
+    expect(button(m.people_facts_collapse(), language()).getAttribute('aria-expanded')).toBe('true');
     expect(occupation.querySelector('li[hidden]')).toBeNull();
-    expect(occupation.textContent).toContain('Condition 2');
+    expect(occupation.textContent).toContain('最初 العربية');
+    expect(button(m.people_facts_next(), occupation)).toBeUndefined();
     expect(occupation.querySelector('input')).toBeNull();
   } finally {
     await page.close();

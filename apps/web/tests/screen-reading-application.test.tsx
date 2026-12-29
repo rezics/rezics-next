@@ -11,6 +11,7 @@ import {
 } from '../src/features/catalogue/screen-episode-reader/navigation';
 import { ScreenEpisodeList } from '../src/features/catalogue/screen-episode-reader/view';
 import type { ScreenEpisodeEntry, ScreenEpisodeRead } from '../src/features/catalogue/screen-episode-reader/read';
+import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -77,7 +78,7 @@ function entry(id: string, label: string, reference: string, spoiled = false): S
   };
 }
 
-test('screen reading application preserves bounded navigation and discloses evidence after Inspect', async () => {
+test('screen reading preserves bounded navigation and closes only the concealed episode’s sources', async () => {
   const windowAddress = screenEpisodeWindowAddress(origin);
   expect(windowAddress).toContain('screenCursor=page-two');
   expect(windowAddress).not.toContain('screenSelection=');
@@ -145,17 +146,33 @@ test('screen reading application preserves bounded navigation and discloses evid
       true,
     );
 
-    const inspect = host.querySelector<HTMLButtonElement>('ul li button');
-    expect(inspect?.getAttribute('aria-expanded')).toBe('false');
-    await act(async () => {
-      inspect!.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
-    });
-    expect(inspect?.getAttribute('aria-expanded')).toBe('true');
+    const { within } = await import('@testing-library/dom');
+    const screen = within(host);
+    const button = (name: string) => screen.getByRole('button', { name });
+    const click = (control: HTMLElement) => act(async () => control.click());
+    const o = { locale: 'en' } as const;
+    const sources = button(m.subject_sources({}, o));
+    await click(sources);
+    const inspect = button(m.screen_episode_reader_inspect({}, o));
+    expect(inspect.getAttribute('aria-expanded')).toBe('false');
+    await click(inspect);
+    expect(inspect.getAttribute('aria-expanded')).toBe('true');
     expect([...host.querySelectorAll('[data-page-value]')].map((node) => node.textContent)).toEqual([
       'https://example.invalid/source',
     ]);
     expect(host.textContent).not.toContain('Concealed special');
     expect(host.innerHTML).not.toContain('https://example.invalid/concealed');
+    await click(button(m.subject_spoiler_show({}, o)));
+    await click(button(m.screen_episode_reader_inspect({}, o)));
+    expect(host.textContent).toContain('https://example.invalid/concealed');
+    await click(button(m.subject_spoiler_hide({}, o)));
+    expect(host.innerHTML).not.toContain('https://example.invalid/concealed');
+    expect(inspect.getAttribute('aria-expanded')).toBe('true');
+    await click(button(m.subject_spoiler_show({}, o)));
+    expect(host.innerHTML).not.toContain('https://example.invalid/concealed');
+    await click(sources);
+    await click(sources);
+    expect(host.querySelector('[data-page-value]')).toBeNull();
   } finally {
     await act(async () => root.unmount());
     window.happyDOM.abort();

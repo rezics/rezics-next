@@ -257,7 +257,15 @@ export const OlderModVersions: Story = {
     const browser = within(
       await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: /^Find mods for/ }),
     );
-    await userEvent.click(await browser.findByRole('button', { name: 'Next projects' }));
+    const first = await browser.findByRole('button', { name: 'Versions for Trail atlas atlas1' });
+    const second = browser.getByRole('button', { name: 'Versions for Trail atlas atlas2' });
+    await userEvent.click(first);
+    await userEvent.click(second);
+    await expect(first).toHaveAttribute('aria-expanded', 'true');
+    await expect(second).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(first);
+    await expect(second).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(browser.getByRole('button', { name: 'Next projects' }));
     await userEvent.click(await browser.findByRole('button', { name: 'Versions for Trail atlas atlas26' }));
     const filter = await browser.findByRole('searchbox', { name: 'Filter versions for Trail atlas' });
     await expect(browser.getAllByRole('button', { name: /^Review release / })).toHaveLength(12);

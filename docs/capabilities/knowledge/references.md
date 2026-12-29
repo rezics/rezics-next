@@ -157,8 +157,12 @@ a page name and checking which claims still depend on an older passage.
 The page follows the native continuation even when its current window has no visible matches. An empty final
 continuation ends the search without discounting earlier matches. Previous rereads an earlier page using a bounded
 history of cursors. It retains no prior results. At the limit the author can start over. Retry preserves
-the exact request and a stale continuation requires a restart. Changing the selected revision, source notebook,
-or current visit retires list results. The source editor checks its own permissions when opened.
+the exact request and a stale continuation requires a restart. The source editor checks its own permissions when opened.
+
+Open **Backlinks** on several saved revisions to compare their sources in the list. Each row waits for
+**Find backlinks** and keeps its own source notebook, filters and page. Changing notebooks or closing a row clears
+only that row’s results. Moving to another history page, starting a comparison, leaving history or losing access
+clears all open searches.
 
 ### Check and repair a passage
 

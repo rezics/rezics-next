@@ -1,9 +1,8 @@
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
-import { firstPickerPage, pickerPages, type PickerPosition } from '@rezics/ui/entity-picker-pages';
+import { firstPickerPage, pickerPages } from '@rezics/ui/entity-picker-pages';
 import { Identifier } from './identifier';
 import type {
-  CatalogPackage,
   CatalogRelease,
   Instance,
   InstalledOverlayExtension,
@@ -804,20 +803,49 @@ const catalogSearchLabel: Record<PackageKind, string> = {
   'minecraft-mod': 'Search REZICS mods',
 };
 
+function VersionGroup({ label, pending, children }: { label: string; pending: boolean; children: ReactNode }) {
+  const id = useId();
+  const [expanded, setExpanded] = useState(false);
+  // A new search can leave the old page visible until the new results arrive.
+  if (pending && expanded) setExpanded(false);
+  const name = 'Versions for ' + label;
+  return (
+    <>
+      <Button
+        className="mb-2 w-full justify-start"
+        size="sm"
+        variant="ghost"
+        aria-expanded={expanded}
+        aria-controls={expanded ? id : undefined}
+        aria-label={name}
+        disabled={pending}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <ChevronRight aria-hidden className={expanded ? 'rotate-90' : ''} />
+        Versions
+      </Button>
+      {expanded && (
+        <div id={id} role="group" aria-label={name}>
+          {children}
+        </div>
+      )}
+    </>
+  );
+}
+
 function CatalogBrowser(props: CatalogBrowserProps) {
   const { api, kind } = props;
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<CatalogPackage>();
   const paging = usePaging();
   const { cursor } = paging;
   const load = useCallback(() => api.listPackages(kind, query, cursor), [api, kind, query, cursor]);
   const instanceId = 'instanceId' in props ? props.instanceId : undefined;
   const scope = useMemo(() => ({ api, kind, instanceId }), [api, kind, instanceId]);
   const packages = useCatalogueRead(load, scope);
+  const next = packages.data?.nextCursor;
 
   function search(next: string) {
     setQuery(next);
-    setSelected(undefined);
     paging.reset();
     if (next === query && !cursor) packages.reload();
   }
@@ -851,39 +879,17 @@ function CatalogBrowser(props: CatalogBrowserProps) {
                   )}
                 </div>
               </div>
-              <Button
-                className="mb-2 w-full justify-start"
-                size="sm"
-                variant="ghost"
-                aria-expanded={selected?.id === item.id}
-                aria-label={kind === 'minecraft-mod' ? 'Versions for ' + item.title : undefined}
-                disabled={packages.pending}
-                onClick={() => setSelected((current) => (current?.id === item.id ? undefined : item))}
-              >
-                <ChevronRight aria-hidden className={selected?.id === item.id ? 'rotate-90' : ''} />
-                Versions
-              </Button>
-              {selected?.id === item.id && <ReleaseVersions browser={props} packageId={item.id} />}
+              <VersionGroup pending={packages.pending} label={item.title}>
+                <ReleaseVersions browser={props} packageId={item.id} />
+              </VersionGroup>
             </li>
           ))}
         </ul>
       )}
       <Pager
         cursor={cursor}
-        previous={() => {
-          setSelected(undefined);
-          paging.previous();
-        }}
-        next={
-          !packages.pending && !packages.error && packages.data?.nextCursor
-            ? () => {
-                const next = packages.data?.nextCursor;
-                if (!next) return;
-                setSelected(undefined);
-                paging.next(next);
-              }
-            : undefined
-        }
+        previous={paging.previous}
+        next={!packages.pending && !packages.error && next ? () => paging.next(next) : undefined}
       />
     </>
   );
@@ -1087,8 +1093,7 @@ function ModrinthBrowser({
   onInstall: () => void;
 }) {
   const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState<ModrinthProject>();
-  const [position, setPosition] = useState(firstPickerPage);
+  const [position, move] = useState(firstPickerPage);
   const cursor = position.cursors.at(-1);
   const load = useCallback(() => api.searchMods(instanceId, query, cursor), [api, instanceId, query, cursor]);
   const scope = useMemo(() => ({ api, instanceId, query }), [api, instanceId, query]);
@@ -1101,10 +1106,6 @@ function ModrinthBrowser({
     (mod) => mod.id,
     (mod) => [mod.title],
   );
-  function move(target: PickerPosition) {
-    setSelected(undefined);
-    setPosition(target);
-  }
   return (
     <>
       <SearchField
@@ -1154,19 +1155,7 @@ function ModrinthBrowser({
                   )}
                 </div>
               </div>
-              <Button
-                className="mb-2 w-full justify-start"
-                size="sm"
-                variant="ghost"
-                aria-expanded={selected?.id === mod.id}
-                aria-label={'Versions for ' + mod.title + (paged || peers.has(mod.id) ? ' ' + mod.id : '')}
-                disabled={mods.pending}
-                onClick={() => setSelected((current) => (current?.id === mod.id ? undefined : mod))}
-              >
-                <ChevronRight aria-hidden className={selected?.id === mod.id ? 'rotate-90' : ''} />
-                Versions
-              </Button>
-              {selected?.id === mod.id && (
+              <VersionGroup pending={mods.pending} label={mod.title + (paged || peers.has(mod.id) ? ' ' + mod.id : '')}>
                 <ModrinthVersions
                   api={api}
                   instanceId={instanceId}
@@ -1176,7 +1165,7 @@ function ModrinthBrowser({
                   locked={locked}
                   onInstall={onInstall}
                 />
-              )}
+              </VersionGroup>
             </li>
           ))}
         </ul>

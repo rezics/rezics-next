@@ -42,11 +42,12 @@ export function Sources({ urls, locale, title }: { urls: string[]; locale: strin
 
 type Choice = NonNullable<Awaited<ReturnType<typeof loadPackageChoice>>>;
 type Fact = NonNullable<Choice['requirement']['fact']>;
+type LanguageSources = Map<string, { title: string; fact: Fact }>;
 type Props = {
   choices: GameSlot[];
   base: Pick<PackageAddress, 'id' | 'context'>;
-  evidence: PackageEvidence | undefined;
-  inspect: (fact: PackageEvidence | undefined) => void;
+  opened: PackageEvidence[];
+  inspect: (entries: PackageEvidence[]) => void;
   version: string | undefined;
   definitions: GameDefinitions;
   digest: string;
@@ -59,6 +60,7 @@ type Props = {
 };
 
 type Row = {
+  inspection?: PackageEvidence;
   target?: Prerequisite;
   label: string;
   text: string;
@@ -133,7 +135,7 @@ function cited(fact: Fact | null): fact is Fact {
 }
 
 export function PackageChoices(props: Props) {
-  const { choices, base, definitions, locale, digest, evidence } = props;
+  const { choices, base, definitions, locale, digest, opened } = props;
   const instance = useId();
   const queries = useQueries({
     queries: choices.map(({ holder, statement, cursor }) => {
@@ -148,6 +150,9 @@ export function PackageChoices(props: Props) {
       };
     }),
   });
+  // The list can keep several rows open, but a visit can restore only one exact occurrence.
+  const evidence = opened.at(-1);
+  const matched = new Set<PackageEvidence>();
   const columns = queries.map((query, index) => {
     const data = query.isSuccess && !query.isFetching ? query.data : null;
     const choice =
@@ -158,44 +163,59 @@ export function PackageChoices(props: Props) {
         : null;
     const item = choices[index]!;
     const rows = choice ? rowsFor(choice, definitions, locale) : [];
-    const active =
-      item.holder === evidence?.holder
-        ? rows.find(
-            ({ fact, target }) =>
-              fact?.statement === evidence.statement &&
-              fact.revision === evidence.revision &&
-              (evidence.target ? target?.id === evidence.target : cited(fact)),
-          )
-        : undefined;
-    return { item, choice, rows, active, query };
+    const requested = new Map(
+      opened.filter((entry) => entry.holder === item.holder).map((entry) => [entry.statement, entry]),
+    );
+    const languages: LanguageSources = new Map();
+    for (const row of rows) {
+      const { fact, language, target } = row;
+      if (!fact) continue;
+      if (choice?.caughtUp && language && cited(fact) && !languages.has(language)) {
+        languages.set(language, { fact, title: choice.label.value });
+      }
+      const entry = requested.get(fact.statement);
+      if (
+        entry &&
+        !matched.has(entry) &&
+        fact.revision === entry.revision &&
+        (entry.target ? target?.id === entry.target : cited(fact))
+      ) {
+        row.inspection = entry;
+        matched.add(entry);
+      }
+    }
+    const active = evidence && rows.find((row) => row.inspection === evidence);
+    return { item, choice, rows, active, query, languages };
   });
   const peers = identityPeers(
     columns.flatMap(({ rows }) => rows.flatMap((row) => (row.target ? [row.target] : []))),
     (target) => target.id,
     (target) => [target.label],
   );
-  const selected = columns.find(({ active }) => active);
+  const confirmed = opened.findLast((entry) => matched.has(entry));
+  const retained = opened.filter(
+    (entry) =>
+      matched.has(entry) || columns.some(({ item, query }) => item.holder === entry.holder && query.isFetching),
+  );
   return (
     <div className="grid min-w-0 gap-x-6 divide-y divide-border border-t border-border @xl:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))] @xl:divide-y-0">
       {columns.map(({ item, choice, rows, active, query }) => {
         const peer = columns.find((column) => column.item !== item);
-        const shared =
-          active?.language && choice?.caughtUp && peer?.choice?.caughtUp
-            ? peer.rows.find((row) => row.language === active.language && cited(row.fact))
-            : undefined;
         return (
           <PackageChoice
             key={item.holder + item.statement}
             {...props}
+            opened={retained}
+            evidence={evidence}
             item={item}
             choice={choice}
             rows={rows}
             peers={peers}
             active={active}
-            shared={shared?.fact && peer?.choice ? { fact: shared.fact, title: peer.choice.label.value } : undefined}
+            languages={choice?.caughtUp ? peer?.languages : undefined}
             pending={query.isFetching}
             retry={() => void query.refetch()}
-            confirmed={selected ? evidence : undefined}
+            confirmed={confirmed}
             compare={peer?.item}
           />
         );
@@ -214,10 +234,11 @@ function PackageChoice({
   retry,
   compare,
   confirmed,
-  shared,
+  languages,
   base,
   version,
   evidence,
+  opened,
   inspect,
   locale,
   origin,
@@ -231,7 +252,8 @@ function PackageChoice({
   rows: Row[];
   peers: ReturnType<typeof identityPeers>;
   active: Row | undefined;
-  shared: { fact: Fact; title: string } | undefined;
+  evidence: PackageEvidence | undefined;
+  languages: LanguageSources | undefined;
   pending: boolean;
   retry: () => void;
   confirmed: PackageEvidence | undefined;
@@ -309,7 +331,8 @@ function PackageChoice({
           <dl className="mt-2">
             {rows.map((row, index) => {
               const { label, text, fact } = row;
-              const expanded = row === active && cited(fact);
+              const expanded = !!row.inspection && cited(fact);
+              const shared = expanded && row.language ? languages?.get(row.language) : undefined;
               const title = [choice.label.value, label, text].join(' · ');
               return (
                 <div
@@ -342,7 +365,7 @@ function PackageChoice({
                     )}
                     {cited(fact) ? (
                       <Button
-                        ref={expanded ? control : undefined}
+                        ref={row === active ? control : undefined}
                         variant="link"
                         className={
                           row.target
@@ -354,8 +377,11 @@ function PackageChoice({
                         onClick={() =>
                           inspect(
                             expanded
-                              ? undefined
-                              : { holder: item.holder, statement: fact.statement, revision: fact.revision },
+                              ? opened.filter((entry) => entry !== row.inspection)
+                              : [
+                                  ...opened,
+                                  { holder: item.holder, statement: fact.statement, revision: fact.revision },
+                                ],
                           )
                         }
                       >
