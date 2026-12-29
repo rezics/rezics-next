@@ -12,7 +12,7 @@ import { spoilerLevel, webUrl, type Stmt } from './shared.tsx';
 import { statementDocument } from './documents.ts';
 import { projectCoverMetadata } from '../../media/cover-metadata';
 import { originalLanguage } from '../../subject/language.ts';
-import { subjectHref } from '../../subject/subject-href';
+import { keepSearch, subjectHref } from '../../subject/subject-href';
 import { timePresentation } from '../../subject/time-presentation';
 import type { Related, Subject, Summary } from '../../subject/read-contract.ts';
 
@@ -47,6 +47,7 @@ const reserved = new Set([
   'alternateName',
   'identifier',
   'image',
+  'video',
   'aggregateRating',
 ]);
 
@@ -66,13 +67,13 @@ export function publicSubjectReference(
   type: string | undefined,
   locale: string,
   origin: string,
-  sameAs?: string,
+  { sameAs, schemaOrgType }: { sameAs?: string | undefined; schemaOrgType?: string | undefined } = {},
 ): Record<string, JsonValue> {
   return {
     '@id': `${idBase}${id}`,
     ...(label === undefined ? {} : { name: label }),
-    ...(type ? { '@type': schemaType(type) } : {}),
-    ...(type && label ? { url: `${origin}${subjectHref({ id, label }, locale).href}` } : {}),
+    ...(type ? { '@type': schemaType(type, schemaOrgType) } : {}),
+    ...(type && label ? { url: `${origin}${keepSearch(subjectHref({ id, label }, locale).href)}` } : {}),
     ...(sameAs && webUrl(sameAs) ? { sameAs } : {}),
   };
 }
@@ -99,18 +100,20 @@ function date(value: unknown): string | undefined {
   return result.state === 'supported' ? result.structuredDate : undefined;
 }
 
-/** The released property measures integer minutes; never round or guess a unit. */
-function cookTime(value: unknown): string | undefined {
-  if (!record(value) || value.unit !== 'http://www.wikidata.org/entity/Q7727') return;
+/** Both released durations require exact whole units. */
+function duration(value: unknown, property: 'schema:cookTime' | 'schema:duration'): string | undefined {
+  const minutes = property === 'schema:cookTime';
+  const unit = minutes ? 'http://www.wikidata.org/entity/Q7727' : 'http://www.wikidata.org/entity/Q11574';
+  if (!record(value) || value.unit !== unit) return;
   if (typeof value.amount !== 'string' || !/^\+?(?:0|[1-9]\d*)$/.test(value.amount)) return;
   if (Object.keys(value).some((key) => !['amount', 'unit', 'lowerBound', 'upperBound'].includes(key))) return;
   for (const key of ['lowerBound', 'upperBound']) {
     const bound = value[key];
     if (bound !== undefined && bound !== value.amount) return;
   }
-  const minutes = Number(value.amount);
-  if (!Number.isSafeInteger(minutes)) return;
-  return `PT${minutes}M`;
+  const amount = Number(value.amount);
+  if (!Number.isSafeInteger(amount)) return;
+  return `PT${amount}${minutes ? 'M' : 'S'}`;
 }
 
 /** Remove concealed inline branches before using the document package's reading traversal. */
@@ -187,8 +190,8 @@ function statementValue(
 ): JsonValue | undefined {
   if (statement.value.type !== 'value') return;
   const content = statement.value.content;
-  if (property === 'schema:cookTime')
-    return statement.property.data_type === 'quantity' ? cookTime(content) : undefined;
+  if (property === 'schema:cookTime' || property === 'schema:duration')
+    return statement.property.data_type === 'quantity' ? duration(content, property) : undefined;
   if (property === 'schema:recipeIngredient')
     return statement.property.data_type === 'monolingualtext' &&
       record(content) &&
@@ -314,7 +317,7 @@ export function subjectJsonLd({
   for (const [id, entry] of Object.entries(related)) {
     const label = text(entry.labels, locale);
     const sameAs = 'sameAs' in entry && typeof entry.sameAs === 'string' ? entry.sameAs : undefined;
-    references.set(id, publicSubjectReference(entry.redirect ?? id, label, entry.type, locale, site, sameAs));
+    references.set(id, publicSubjectReference(entry.redirect ?? id, label, entry.type, locale, site, { sameAs }));
   }
 
   const identifiers: JsonValue[] = [];

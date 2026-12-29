@@ -5823,7 +5823,7 @@
           "schema:datePublished"
         ]
       },
-      "schemaOrgType": "https://schema.org/CreativeWork",
+      "schemaOrgType": "https://schema.org/VideoObject",
       "library": {
         "profileId": "video.work"
       },

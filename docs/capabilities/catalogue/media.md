@@ -169,7 +169,8 @@ show the host and any declared digest and length. Open a linked file for its own
 verification control computes a selected file's digest on the device. A match alone grants no rights.
 
 The [public projection](../../../apps/web/src/features/pages/asset-publication.ts) uses the same disclosed facts
-for Global JSON-LD, including the exact type, public video destinations and content encodings. It omits
+for Global JSON-LD, including the exact type and content encodings. Every admitted gallery shares
+the [public video projection](../search/seo.md#structured-data). The asset projection omits
 constrained relations that would lose their meaning when flattened. Only the public card supplies an
 image URL. The Harbour Lights stories illustrate a reusable lantern revision and a lighting kit with
 a model, effect, UI and runtime dependency.

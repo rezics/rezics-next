@@ -2,7 +2,6 @@ import { catalogueDestinationUrl } from '@rezics/definitions/contract';
 import { catalogueFileSources } from '@rezics/distribution/catalogue-files';
 import { assetTechnicalFields } from './asset-technical';
 import { defaultReader, type Reader } from '../../subject/reader';
-import { publicGalleryVideos } from '../catalogue/subject-gallery/publication';
 import { publicSubjectReference, type subjectJsonLd } from './jsonld';
 import { fieldLabel, pageText, webUrl, type Related, type Stmt, type Subject } from './shared';
 import { publicPublicationStatements, type PublicationDefinitions } from './subject-metadata';
@@ -213,13 +212,4 @@ export function addAssetMetadata(
     }
     if (values.length) node[key] = values.length === 1 ? values[0]! : values;
   }
-  const videos = publicGalleryVideos({ subject, related, definitions, locale }).map(
-    ({ id, label, type, caption, credit }) => ({
-      ...publicSubjectReference(id, label, type, locale, origin),
-      '@type': 'VideoObject',
-      ...(caption ? { caption } : {}),
-      ...(credit ? { creditText: credit } : {}),
-    }),
-  );
-  if (videos.length) node.video = videos;
 }
