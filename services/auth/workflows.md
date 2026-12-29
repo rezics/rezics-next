@@ -256,9 +256,9 @@ operations. Final claim, old redirect and completion are separate partition
 commands. Old redirects retain the original 30-day interval. Trusted cancellation
 uses `cancelHandleTransition` followed by `releaseHandleTransition`; its permanent
 account-local terminal slot prevents delayed publication and stale releases.
-`expireRegistration` and `releaseExpiredRegistrationHandle` provide separate
-account-terminal and exact-reservation cleanup commands. Generic account patches
-continue to reject handle changes.
+`expireRegistration` fences the pending account. `releaseExpiredRegistrationHandle`
+consumes its exact reservation once on the handle partition, including after
+reassignment. Resume with the journaled key. Generic patches reject handle changes.
 
 ## Release a membership hold
 
