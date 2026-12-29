@@ -1410,7 +1410,9 @@
         "services/kernel/src/library/workspace-routes.ts",
         "services/kernel/src/library/workspace.ts",
         "services/kernel/src/library/yearly-goal-routes.ts",
-        "services/kernel/src/library/geo-subscription-application.ts"
+        "services/kernel/src/library/geo-subscription-application.ts",
+        "services/kernel/src/library/geo-subscription-work.ts",
+        "services/kernel/src/library/shelf-title-inputs-composition.ts"
       ]
     },
     {
@@ -1513,6 +1515,7 @@
       "compositionEntries": [
         "services/kernel/src/presentation/http/profiles.ts",
         "services/kernel/src/presentation/setup.ts",
+        "services/kernel/src/search/collection-discovery.ts",
         "services/kernel/src/search/discovery-host.ts",
         "services/kernel/src/search/discovery-kind-directory.ts",
         "services/kernel/src/search/geo-source.ts",
@@ -1522,6 +1525,7 @@
         "services/kernel/src/search/installed-service.ts",
         "services/kernel/src/search/profile-activity-http.ts",
         "services/kernel/src/search/recent-searches.ts",
+        "services/kernel/src/search/review-discovery.ts",
         "services/kernel/src/search/subject-placement.ts",
         "services/kernel/src/search/subject-projection.ts",
         "services/kernel/src/search/work.ts"
@@ -1694,6 +1698,7 @@
         "services/kernel/src/semantic/http/subject-pages.ts",
         "services/kernel/src/semantic/http/subjects.ts",
         "services/kernel/src/semantic/http/withdrawn-proposals.ts",
+        "services/kernel/src/semantic/isbn-editions.ts",
         "services/kernel/src/semantic/relation-relays.ts",
         "services/kernel/src/semantic/search-book-cards.ts",
         "services/kernel/src/semantic/search-subject-enrollment.ts",
@@ -5567,7 +5572,8 @@
         "services/kernel/src/semantic/contract/index.ts",
         "services/kernel/src/semantic/contract/global-context.ts",
         "services/kernel/src/semantic/contract/library-observation.ts",
-        "services/kernel/src/semantic/events.ts"
+        "services/kernel/src/semantic/events.ts",
+        "services/kernel/src/semantic/contract/subject-reading.ts"
       ],
       "allowedDependencies": ["definitions", "kernel-library-contract", "operations-resource"],
       "capabilities": ["semantic-contract"]
