@@ -5,6 +5,7 @@ import type { DesktopApi, DesktopRpc } from './desktop';
 
 export const hostDesktopCommands = [
   'runCloudCommand',
+  'resourceCall',
   'readGameLibrary',
   'listCreativeTools',
   'chooseCreativeTool',

@@ -43,6 +43,7 @@ import {
 } from '../shared/desktop';
 import { readPackagedMinecraftClientId } from '../shared/minecraft-client';
 import { createLauncherHost } from './host';
+import { desktopLibraryReview } from './automation-library-review';
 import {
   createReleaseActivationInbox,
   releaseActivationArgument,
@@ -138,6 +139,7 @@ async function start() {
     secretStorage,
     overlayExecutable: overlayPath(),
     automation: {
+      libraryReview: desktopLibraryReview(() => (hiddenCheck ? null : launcher)),
       onInstalledChanged(archivedInstanceIds) {
         if (launcher && !launcher.webContents.isDestroyed()) {
           launcher.webContents.send(installedChangedChannel, archivedInstanceIds);

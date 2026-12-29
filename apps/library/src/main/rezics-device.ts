@@ -321,8 +321,8 @@ export function createRezicsDevice(options: DeviceOptions, time?: Parameters<typ
   return {
     handlers,
     authorize,
-    currentAccount() {
-      return (enabled || localOnly) && account
+    currentAccount(onlineOnly = false) {
+      return (enabled || (!onlineOnly && localOnly)) && account
         ? { accountId: account.grant.accountId, signal: boundary.signal }
         : undefined;
     },

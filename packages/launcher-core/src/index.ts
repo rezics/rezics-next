@@ -43,7 +43,7 @@ import {
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdir, realpath } from 'node:fs/promises';
+import { lstat, mkdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import {
@@ -132,6 +132,7 @@ export type LauncherOptions = {
 type AutomaticBackupResult = { snapshot: Snapshot } | { snapshot: null; priorFailure: string | null };
 
 export type Launcher = LauncherApi & {
+  installationIdentity(id: string, minecraft: boolean, world?: string): Promise<string | false>;
   library: GameLibraryStore;
   gameServers: ReturnType<typeof createBuiltinPlugins>['game-servers'];
   creativeTools: CreativeTools;
@@ -1527,6 +1528,18 @@ export function createLauncher(options: LauncherOptions): Launcher {
     }),
     workbench,
     listInstances: () => instances.list(),
+    async installationIdentity(id, minecraft, world) {
+      const active = await instances.findActiveInstallation(id);
+      if (!active || ((minecraft || world !== undefined) && active.kind !== 'minecraft')) return false;
+      // Reusing a directory name after deleting a save must not inherit its previous associations.
+      const directory =
+        world === undefined
+          ? instances.directory(id)
+          : (await minecraftWorldRoot(instances.gamePath(id), { kind: 'world', id: world })).path;
+      const info = await lstat(directory, { bigint: true });
+      if (!info.isDirectory()) return false;
+      return [active.kind, info.dev, info.ino, info.birthtimeNs].join('/');
+    },
     listArchivedInstances: () => instances.listArchivedInstances(),
     setLocalGameArchived: (id, archived) =>
       locks.run(instanceLock(id), () =>

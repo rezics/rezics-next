@@ -110,8 +110,10 @@ import type { VisualNovelJournalDesktopApi, VisualNovelCatalogDesktopApi } from 
 import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktopApi } from '@rezics/launcher-contract';
 
 import type { ThunderstoreApi } from './thunderstore';
+import type { ResourceBridge } from './resource-api';
 
 export type DesktopApi = GameServerApi &
+  ResourceBridge &
   CreativeToolsApi &
   ThunderstoreApi &
   WorkbenchDesktopApi &

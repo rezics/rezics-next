@@ -2594,6 +2594,7 @@
       "publicEntries": [
         "apps/web/src/library/adapters/community-follow.tsx",
         "apps/web/src/library/application.tsx",
+        "apps/web/src/library/resources/page.tsx",
         "apps/web/src/library/collections/editor/collection-add-review.tsx",
         "apps/web/src/library/collections/collection-choice.ts",
         "apps/web/src/library/continue/hosted-checkpoint-books.tsx",
@@ -2737,6 +2738,7 @@
       ],
       "compositionEntries": [
         "apps/web/src/library/archive-collection-recovery/native.ts",
+        "apps/web/src/library/resources/server.ts",
         "apps/web/src/library/archive-entry-recovery/index.ts",
         "apps/web/src/library/asset-library.tsx",
         "apps/web/src/library/bulk-operation-recovery-server.ts",
