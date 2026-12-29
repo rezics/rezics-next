@@ -35,6 +35,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   acquireHostControl,
+  captureSshReply,
   clearPlacementProbeTimeout,
   collectSshStderr,
   scrubSshDiagnostic,
@@ -6712,23 +6713,11 @@ async function runPlacementProbe(host: Host, uploadedDirectory: string | undefin
 touch ${quote(`${uploadedDirectory}/.alive`)} || exit 75
 `
     : '';
-  const transport = spawnOwnedSshTransport(
+  const { code, cleanup, reply, readError } = await captureSshReply(
     [sshExecutable(), ...sshOptions(host), host.address, placementHeartbeat + probeScript(host)],
-    {
-      stdin: 'ignore',
-      stdout: 'pipe',
-      stderr: 'pipe',
-    },
+    placementProbeTimeoutMs(),
   );
-  const child = transport.child;
-  const output = Promise.all([
-    new Response(child.stdout).text(),
-    child.stderr instanceof ReadableStream ? new Response(child.stderr).text() : Promise.resolve(''),
-  ]);
-  const code = await within(placementProbeTimeoutMs(), child.exited);
-  const cleanup = await reapOwnedSshTransport(transport);
   if (!cleanup.terminal) {
-    void output.catch(() => {});
     throw new RemoteTransportError(
       host.name,
       'placement probe cleanup',
@@ -6737,10 +6726,8 @@ touch ${quote(`${uploadedDirectory}/.alive`)} || exit 75
       cleanup.reason,
     );
   }
-  const [stdout, stderr] = await output;
-  if (code === null) {
-    return { probe: null, error: probeErrorLine(stdout, stderr, null) };
-  }
+  if (!reply) return { probe: null, error: readError ?? 'probe timed out' };
+  const { stdout, stderr } = reply;
   if (code !== 0) return { probe: null, error: probeErrorLine(stdout, stderr, code) };
   const probe = parseProbe(stdout);
   return probe ? { probe } : { probe: null, error: probeErrorLine(stdout, stderr, code) };
@@ -7796,23 +7783,18 @@ async function boundedSsh(
   step: string,
   timeoutMs: number,
 ): Promise<{ code: number; output: string; stdout: string; stderr: string }> {
-  const child = Bun.spawn([sshExecutable(), ...sshOptions(host, connectionId), host.address, script], {
-    stdin: 'ignore',
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: process.env,
-  });
-  const streams = Promise.all([
-    new Response(child.stdout).text(),
-    child.stderr instanceof ReadableStream ? new Response(child.stderr).text() : Promise.resolve(''),
-  ]).then(([stdout, stderr]) => ({ output: stdout + stderr, stdout, stderr }));
-  const code = await within(timeoutMs, child.exited);
-  if (code === null) {
-    await stopAndReap(child);
-    await streams;
-    throw new RemoteTransportError(host.name, step, REMOTE_TRANSPORT_FAILURE);
+  const { code, cleanup, reply, readError } = await captureSshReply(
+    [sshExecutable(), ...sshOptions(host, connectionId), host.address, script],
+    timeoutMs,
+  );
+  if (!cleanup.terminal)
+    throw new RemoteTransportError(host.name, step, REMOTE_TRANSPORT_FAILURE, false, cleanup.reason);
+  if (code === null) throw new RemoteTransportError(host.name, step, REMOTE_TRANSPORT_FAILURE);
+  if (!reply) {
+    const detail = `${readError ?? 'SSH output timed out'} (exit ${code})`;
+    throw new RemoteTransportError(host.name, step, REMOTE_TRANSPORT_FAILURE, false, detail);
   }
-  return { code, ...(await streams) };
+  return { code, ...reply, output: reply.stdout + reply.stderr };
 }
 
 /** Verifies a selected host's own master before any upload or run work uses it. */
