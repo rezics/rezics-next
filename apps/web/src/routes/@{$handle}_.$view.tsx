@@ -6,8 +6,7 @@ import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@ta
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { env } from 'cloudflare:workers';
 import { agentPageHead, agentPagePaths, agentPathView, agentViewAvailable } from '../features/pages/agent-page';
-import { canonicalRedirect, keepSearch } from '../subject/subject-href';
-import { agentPath } from '../features/pages/agent';
+import { accountHref, canonicalRedirect, keepSearch } from '../subject/subject-href';
 import { agentViewQuery } from '../features/pages/agent-queries';
 import { usePublicProfileVisit } from '../accounts/public-profile/collection-windows/return';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
@@ -33,27 +32,6 @@ const publicOrigin = createIsomorphicFn()
   .client(() =>
     validatePublicOrigin(new URL(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href).origin),
   );
-
-const viewLabel = {
-  realms: () => m.public_account_realms(),
-  overview: () => m.subject_overview(),
-  gallery: () => m.subject_gallery(),
-  requirements: () => m.subject_requirements(),
-  releases: () => m.subject_releases(),
-  editions: () => m.subject_editions(),
-  contents: () => m.subject_contents(),
-  characters: () => m.subject_characters(),
-  appearances: () => m.subject_appearances(),
-  credits: () => m.subject_credits(),
-  works: () => m.subject_works(),
-  relations: () => m.subject_relations(),
-  posts: () => m.subject_posts(),
-  reviews: () => m.subject_reviews(),
-  discussion: () => m.subject_discussion(),
-  lists: () => m.subject_lists(),
-  collections: () => m.subject_collections(),
-  details: () => m.subject_details(),
-};
 
 export const Route = createFileRoute('/@{$handle}_/$view')({
   staticData: { publicCache: true, readingWindowSearch: /^(cursor|order|q|activity|searchCursor)$/ },
@@ -99,12 +77,12 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
     }
     if (page.kind === 'state') return { ...page, querySearch: location.searchStr, address: location.publicHref };
     if (view !== 'realms' && !agentViewAvailable(page.tabs, view) && !page.overview.views?.includes(view))
-      throw redirect(canonicalRedirect(agentPath(locale, page.handle), search, hash, 302));
+      throw redirect(canonicalRedirect(accountHref(locale, page.handle), search, hash, 302));
     const canonicalAccount = page.page.account;
     const canonicalHandle = canonicalAccount?.handle;
     if (!canonicalAccount || !canonicalHandle) throw notFound();
     if (canonicalHandle !== params.handle) {
-      const target = canonicalRedirect(agentPath(locale, canonicalHandle, view), search, hash, 308);
+      const target = canonicalRedirect(accountHref(locale, canonicalHandle, view), search, hash, 308);
       if (typeof window !== 'undefined' && (view === 'posts' || view === 'reviews' || view === 'discussion'))
         forwardContributionWindow({
           owner: { accountId: canonicalAccount.id, view, locale, published: true, oldest: deps.order === 'oldest' },
@@ -194,6 +172,8 @@ function NamedAccountViewRoute({
   }
   if (data.kind === 'state')
     return <PublicAccountState page state={data.state} retry={windows?.retry ?? (() => void router.invalidate())} />;
+  const base = accountHref(locale, handle);
+  const labels = viewTabLabels();
   return (
     <AccountCollectionWindowsScope value={windows}>
       <PublicProfilePage
@@ -223,12 +203,12 @@ function NamedAccountViewRoute({
         view={view}
         tabs={data.tabs}
         overviewViews={data.overview.views}
-        tabLabels={viewTabLabels()}
-        base={`/${encodeURIComponent(locale)}/@${encodeURIComponent(handle)}`}
+        tabLabels={labels}
+        base={base}
         heading={{
           title: data.title,
-          label: viewLabel[view](),
-          href: `/${encodeURIComponent(locale)}/@${encodeURIComponent(handle)}`,
+          label: labels.names[view],
+          href: base,
         }}
         publicRealms={data.publicRealms}
         renderJsonLd={false}

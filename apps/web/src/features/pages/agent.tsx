@@ -1,7 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument, type PageRead, type View } from '@rezics/composition';
 import { requestLanguages } from '../../kernel/languages.ts';
-import { accountHref, canonicalRedirect } from '../../subject/load-subject';
+import { accountHref, canonicalRedirect } from '../../subject/subject-href';
 import { accountOf, pageProfile, plannedAccountProfileSource, type AccountView } from './account-profile-reading';
 export { pageProfile } from './account-profile-reading';
 import { pageContext, type SubjectPageData } from './page-model';

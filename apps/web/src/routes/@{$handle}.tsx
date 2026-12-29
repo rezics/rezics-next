@@ -5,8 +5,7 @@ import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@ta
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { env } from 'cloudflare:workers';
 import { agentPageHead, agentPagePaths } from '../features/pages/agent-page';
-import { canonicalRedirect, keepSearch } from '../subject/subject-href';
-import { agentPath } from '../features/pages/agent';
+import { accountHref, canonicalRedirect, keepSearch } from '../subject/subject-href';
 import { agentPageQuery } from '../features/pages/agent-queries';
 import { usePublicProfileVisit } from '../accounts/public-profile/collection-windows/return';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
@@ -46,7 +45,7 @@ export const Route = createFileRoute('/@{$handle}')({
     const canonicalHandle = page.page.account?.handle;
     if (!canonicalHandle) throw notFound();
     if (canonicalHandle !== params.handle) {
-      throw redirect(canonicalRedirect(agentPath(locale, canonicalHandle), location.searchStr, location.hash, 308));
+      throw redirect(canonicalRedirect(accountHref(locale, canonicalHandle), location.searchStr, location.hash, 308));
     }
     return {
       ...page,
@@ -120,7 +119,7 @@ function AgentRoute() {
       link={SubjectLink}
       tabs={data.tabs}
       tabLabels={viewTabLabels()}
-      base={`/${encodeURIComponent(locale)}/@${encodeURIComponent(handle)}`}
+      base={accountHref(locale, handle)}
       publicRealms={data.publicRealms}
       renderJsonLd={false}
     />
