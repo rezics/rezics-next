@@ -497,7 +497,7 @@ accountLifecycleFixture(
         }
         expect(request.headers.get('authorization')).toBe('Bearer fixture-only');
         expect(path).toBe(`/v1/accounts/${account.id}:suspend`);
-        expect(request.headers.get('idempotency-key')).toBe(activeIntent.key);
+        expect(request.headers.get('idempotency-key')).toBe(`"${activeIntent.key}"`);
         expect(await request.clone().json()).toEqual({ reason });
         effects.push(request);
         if (response === 'unknown' || response === 'not_applied')

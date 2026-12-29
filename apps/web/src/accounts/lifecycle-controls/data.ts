@@ -130,7 +130,10 @@ export async function commandLifecycle(
     const target = client.accounts({ accountId: intent.accountId });
     const result = await readWithin(
       async (signal) => {
-        const options = { headers: { authorization, 'idempotency-key': intent.key }, fetch: { signal } };
+        const options = {
+          headers: { authorization, 'idempotency-key': JSON.stringify(intent.key) },
+          fetch: { signal },
+        };
         return intent.action === 'suspend'
           ? target.$suspend.post(body, options)
           : target.$reinstate.post(body, options);
