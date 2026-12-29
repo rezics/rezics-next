@@ -54,6 +54,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs detailedRole instrumentUsed position appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: none
       relation_order: name
       relation_slot_key: wdt:P1303

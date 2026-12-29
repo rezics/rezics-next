@@ -120,7 +120,15 @@ function catalogueOnly(filter: DiscoveryFilterDocument): FilterDocument {
 }
 
 export type FilterRelease = {
-  types: Record<string, { bases?: readonly string[]; facets?: readonly string[] }>;
+  types: Record<
+    string,
+    {
+      bases?: readonly string[];
+      properties?: readonly string[];
+      facets?: readonly string[];
+      cardFacetCount?: number;
+    }
+  >;
   properties: Record<
     string,
     {
@@ -137,8 +145,9 @@ export type FilterRelease = {
 function spoilerThresholdSupport(release: FilterRelease, property: string): 'supported' | 'missing' | 'unaffected' {
   const definition = Object.hasOwn(release.properties, property) ? release.properties[property] : undefined;
   const group = definition?.relation?.group;
-  if (group !== 'classification' && group !== 'appearance') return 'unaffected';
-  return definition?.qualifiers?.includes('rezics:spoilerLevel') === true ? 'supported' : 'missing';
+  if (definition?.qualifiers?.includes('rezics:spoilerLevel') && relationFacetProperty(release, property))
+    return 'supported';
+  return group === 'classification' || group === 'appearance' ? 'missing' : 'unaffected';
 }
 
 /** Owner-context admission checks structure, not authorization, capabilities or accepted historical pins. */
@@ -727,6 +736,15 @@ function ownRecordValue(input: unknown, key: string): unknown {
   return field.found ? field.value : undefined;
 }
 
+/** Card facts are a separate projection from filtering. A URL remains available on the full Subject. */
+export function searchFactKind(definition: unknown) {
+  const datatype = dataField(definition, 'datatype');
+  if (datatype === 'wikibase-item') return 'item';
+  if (datatype === 'time' || datatype === 'quantity') return datatype;
+  const pattern = dataField(dataField(definition, 'value'), 'pattern');
+  if (datatype === 'string' && typeof pattern === 'string' && pattern.length > 0) return 'code';
+}
+
 export function relationFacetProperty(release: FilterRelease, property: string): boolean {
   const properties = dataField(release, 'properties');
   const definition = ownRecordValue(properties, property);
@@ -823,8 +841,12 @@ function buildConstruction(release: FilterRelease): Construction {
       const definition = ownRecordValue(types, type);
       const selected = new Set<string>();
       for (const facet of direct.get(type) ?? []) selected.add(facet);
+      // A base URI may also name a concrete sibling. Its own slots need not exist on this holder.
+      const properties = Array.isArray(dataField(definition, 'properties'))
+        ? new Set(ownStringList(definition, 'properties'))
+        : undefined;
       for (const base of ownStringList(definition, 'bases')) {
-        for (const facet of direct.get(base) ?? []) selected.add(facet);
+        for (const facet of direct.get(base) ?? []) if (!properties || properties.has(facet)) selected.add(facet);
       }
       facets.set(type, selected);
       for (const facet of selected) all.add(facet);

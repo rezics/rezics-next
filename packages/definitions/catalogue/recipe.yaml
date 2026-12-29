@@ -84,6 +84,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: rezics:recipeForDiet
       relation_order: name
   recipeInstructions:

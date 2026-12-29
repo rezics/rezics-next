@@ -18,10 +18,13 @@ test('published property coverage belongs to the exact catalogue release and cap
   const compile = (options: { catalogueCoverage?: true; catalogueProperties?: readonly string[] }) =>
     compilePublicFilterConsumerCapture({ ...base, ...options }, meaning);
   const catalogueProperties = [
+    'rezics:assetKind',
+    'rezics:uiFramework',
     'schema:cookTime',
     'schema:keywords',
     'schema:suitableForDiet',
     'schema:wordCount',
+    'wdt:P4092',
     'wdt:P7937',
   ];
   // A newly added setting must not make an absent operand a published dependency.
@@ -29,6 +32,7 @@ test('published property coverage belongs to the exact catalogue release and cap
     'schema:wordCount',
   ]);
   expect(publishedCatalogueProperties(bundledRelease, ['unknown:missing'])).toEqual([]);
+  expect(publishedCatalogueProperties(bundledRelease, ['rezics:versionConstraint', 'schema:url'])).toEqual([]);
   expect(() => compile({ catalogueProperties })).toThrow();
   expect(() =>
     compilePublicFilterConsumerCapture(

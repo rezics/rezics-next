@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { admitFilter, facetProperties, type FilterRelease } from '../src/index.ts';
+import { admitFilter, facetProperties, searchCardProperties, type FilterRelease } from '../src/index.ts';
 
 const item = { datatype: 'wikibase-item', qualifiers: [] };
 const release: FilterRelease = {
@@ -58,4 +58,27 @@ test('every facet property is admitted as a statement condition on its types', (
       expect(() => admitFilter(filter, release)).not.toThrow();
     }
   }
+});
+
+test('an exact holder inherits only legal facets and keeps search-only relations off its cards', () => {
+  const types = ['schema:Book'];
+  const exact = {
+    ...release,
+    types: {
+      ...release.types,
+      'schema:Book': {
+        ...release.types['schema:Book'],
+        properties: ['schema:author', 'wdt:P179', 'schema:genre'],
+        cardFacetCount: 1,
+      },
+    },
+  };
+  expect(facetProperties(exact, types)).toEqual(['schema:author', 'wdt:P179', 'schema:genre']);
+  expect(searchCardProperties(exact, types).properties).toEqual(['schema:author']);
+  expect(() =>
+    admitFilter(
+      { and: [{ type: { in: types } }, { statement: { property: 'schema:inLanguage', in: ['en'] } }] },
+      exact,
+    ),
+  ).toThrow();
 });

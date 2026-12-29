@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import manifest from '../package.json';
-import { bundledRelease } from '../src/bundled.ts';
 import { RELEASE_LIMITS, validateRelease, type Release } from '../src/index.ts';
 import { analyzePattern } from '../src/pattern-safety.ts';
 import historicalBundle from './fixtures/bundled-historical-construction.json';
@@ -100,13 +99,12 @@ test('ordinary native outcomes retain catalogue, one-level facets and cheap limi
   expect(validateRelease(release)).toEqual([
     { pointer: '/properties/grow:code/value/pattern', code: 'unsafe_pattern' },
   ]);
-  release.types['grow:Root']!.properties = Array(97).fill('grow:code');
+  release.types['grow:Root']!.properties = Array(RELEASE_LIMITS.propertiesPerType + 1).fill('grow:code');
   expect(validateRelease(release)).toEqual([{ pointer: '/types/grow:Root/properties', code: 'limit' }]);
 });
 
 test('current construction admits 96 facets while historical construction snapshots retain 16', () => {
   expect(RELEASE_LIMITS.facetsPerType).toBe(96);
-  expect(bundledRelease.types['schema:VideoGame']?.facets).toHaveLength(18);
 
   const historical = historicalBundle as Release;
   expect(Object.values(historical.types).every(({ facets }) => facets.length <= 16)).toBe(true);

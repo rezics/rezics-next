@@ -50,8 +50,12 @@ release.properties['ex:credit'] = {
   qualifiers: ['ex:key'],
   relation: { group: 'credit', inverse: 'none', order: 'name', slotKey: 'ex:key' },
 };
-release.types['schema:Book']!.properties = ['ex:credit', 'schema:author', 'schema:inLanguage'];
-release.types['schema:Book']!.facets = ['schema:author', 'ex:credit', 'schema:inLanguage'];
+const book = release.types['schema:Book']!;
+book.properties = ['ex:credit', 'schema:author', 'schema:inLanguage'];
+book.facets = ['schema:author', 'ex:credit', 'schema:inLanguage'];
+delete book.cardFacetCount;
+delete book.collection;
+delete book.listPresentation;
 const digest = releaseDigest(release);
 const people = Array.from({ length: 4226 }, () => newId(route));
 const target = people[0]!;

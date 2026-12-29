@@ -89,6 +89,9 @@ and the [editor’s field selection](../../../apps/web/src/subject/relation-cand
   requires an admitted `schema:position` qualifier. Series members use position.
 - `relation_filter` can name one or two distinct admitted item qualifiers. A filter selects matching
   statements. Preserve the same-statement requirement across all qualifiers.
+- [`relation_facet`](authoring.md#choose-filter-fields) opts a reviewed public relationship into
+  Search for each Type that admits the main property. A qualifier keeps its role on the parent
+  assertion. For example, filter a concert by `schema:performer` with an instrument qualifier.
 - `relation_slot_key` compiles to `relation.slotKey`. This item qualifier distinguishes repeated
   associations to the same target. The general contributor role is `wdt:P3831`. Keep an unknown
   role in its own unqualified slot. Cast and voice credits use `wdt:P453` for the Character.

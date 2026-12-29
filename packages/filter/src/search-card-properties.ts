@@ -1,4 +1,4 @@
-import { facetProperties, type FilterRelease } from './filter.ts';
+import { facetProperties, searchFactKind, type FilterRelease } from './filter.ts';
 
 const YEAR_LIMIT = 4;
 const FACTS_PER_TYPE = 2;
@@ -8,14 +8,7 @@ function propertyDefinition(release: FilterRelease, property: string) {
 }
 
 function typeFacts(release: FilterRelease, facets: readonly string[]): string[] {
-  return facets
-    .filter((property) => {
-      const definition = propertyDefinition(release, property);
-      if (!definition) return false;
-      if (['wikibase-item', 'time', 'quantity'].includes(definition.datatype)) return true;
-      return definition.datatype === 'string' && !!definition.value?.pattern;
-    })
-    .slice(0, FACTS_PER_TYPE);
+  return facets.filter((property) => searchFactKind(propertyDefinition(release, property))).slice(0, FACTS_PER_TYPE);
 }
 
 function yearProperties(release: FilterRelease, candidates: readonly string[], limit: number): string[] {
@@ -29,7 +22,7 @@ function yearProperties(release: FilterRelease, candidates: readonly string[], l
 
 /** The released card defaults keep their facet order and the first year for each selected Type. */
 export function searchCardProperties(release: FilterRelease, types?: readonly string[]) {
-  const typeFacets = types?.map((type) => facetProperties(release, [type]));
+  const typeFacets = types?.map((type) => ({ type, facets: facetProperties(release, [type]) }));
   const years =
     typeFacets === undefined
       ? yearProperties(
@@ -37,7 +30,12 @@ export function searchCardProperties(release: FilterRelease, types?: readonly st
           Object.keys(release.types).flatMap((type) => facetProperties(release, [type])),
           YEAR_LIMIT,
         )
-      : [...new Set(typeFacets.flatMap((facets) => yearProperties(release, facets, 1)))].slice(0, YEAR_LIMIT);
-  const facts = typeFacets?.flatMap((facets) => typeFacts(release, facets)) ?? [];
+      : [...new Set(typeFacets.flatMap(({ facets }) => yearProperties(release, facets, 1)))].slice(0, YEAR_LIMIT);
+  // Expanding the searchable relation set must not add card disclosures or reorder editorial defaults.
+  const facts =
+    typeFacets?.flatMap(({ type, facets }) => {
+      const count = Object.hasOwn(release.types, type) ? release.types[type]?.cardFacetCount : undefined;
+      return typeFacts(release, count === undefined ? facets : facets.slice(0, count));
+    }) ?? [];
   return { years, properties: [...new Set([...facts, ...years])].slice(0, 4) };
 }

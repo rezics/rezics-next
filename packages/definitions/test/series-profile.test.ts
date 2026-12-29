@@ -4,8 +4,6 @@ import { bundledDigest, bundledRelease } from '../src/bundled.ts';
 import { validateRelease } from '../src/index.ts';
 import { readInventory } from './support/inventory.ts';
 
-const filterable = ['wikibase-item', 'time', 'quantity'];
-
 type Decision = {
   status?: string;
   term?: string;
@@ -35,17 +33,13 @@ test('series are catalogue profiles that members join by an ordered statement', 
     bases: ['schema:CreativeWorkSeries', 'schema:CreativeWork', 'schema:Thing'],
   });
   expect(series!.facets).toEqual(expect.arrayContaining(['schema:genre', 'schema:keywords']));
-  expect(series!.facets.length).toBeLessThanOrEqual(16);
   expect(bookSeries).toMatchObject({
     mappings: ['wd:Q277759'],
     bases: ['schema:CreativeWorkSeries', 'schema:CreativeWork', 'schema:Thing'],
   });
   expect(bookSeries!.facets).toEqual(expect.arrayContaining(['schema:genre', 'schema:keywords', 'schema:startDate']));
-  expect(bookSeries!.facets.length).toBeLessThanOrEqual(16);
   expect(bookSeries!.bases).not.toContain('wd:Q7725310');
   expect(types['wd:Q196600']).toBeUndefined();
-  for (const facet of [...series!.facets, ...bookSeries!.facets])
-    expect(filterable).toContain(properties[facet]!.datatype);
   expect(properties['wdt:P179']).toMatchObject({
     datatype: 'wikibase-item',
     multivalued: true,

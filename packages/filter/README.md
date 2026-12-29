@@ -115,7 +115,10 @@ Facets are admitted from the types a query can return: a top-level type leaf sel
 intersects its direct type children, and other forms may return every release type. A type contributes its own facets
 and the facets of its bases. The exported `facetProperties(release, types)` provides the same rule for display: in the
 supplied type order, it returns each type's own facets followed by each base's facets in base order, without repeats.
-Lookups use own properties only. A registered string facet admits `in` only when its
+If the Type declares its effective properties, inherited facets must also occur in that list.
+A base URI shared with a concrete sibling cannot make the sibling's fields searchable here.
+Search cards use the curated prefix specified by `cardFacetCount` when present. Additional relation
+facets can be requested explicitly. Lookups use own properties only. A registered string facet admits `in` only when its
 definition declares `value.pattern`: each value must be 1 to 128 code units and match that pattern, compiled with the
 `u` flag once per property definition; without a pattern the catalogue facet condition stays unsupported.
 
@@ -125,7 +128,8 @@ limit, plus the native fixed string schema's `minLength`, `maxLength` and option
 present, with the native string schema's pattern semantics. The 128-code-unit catalogue code-facet limit does not apply to qualifiers. Equality preserves exact
 bytes: no coercion, trimming, case folding, Unicode normalization, language guessing or label lookup. Canonical
 language and SHA-256 patterns retain their exact spelling. Canonical spoiler quantities admit equality levels
-`0`, `1` and `2`. Monolingual text and time qualifiers remain unsupported. Released item/string relation qualifiers use the same admission rules. Search forwards the entire
+`0`, `1` and `2`. An explicit threshold narrows every released relation declaring
+`rezics:spoilerLevel`, including membership, association and credit. Monolingual text and time qualifiers remain unsupported. Released item/string relation qualifiers use the same admission rules. Search forwards the entire
 conjunction to its bounded native current-evidence probes, retaining uncertainty under NOT; see
 [qualified credit evidence](../../services/kernel/src/search/character-person.md). This extension does not certify
 complete negative evidence or whole-page preparation.

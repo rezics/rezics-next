@@ -236,6 +236,8 @@ function semantics(
       if (expand(base) === undefined) add(at(at(pointer, 'bases'), index));
     });
     const typeProperties = new Set(type.properties);
+    if (type.cardFacetCount !== undefined && type.cardFacetCount > type.facets.length)
+      add(at(pointer, 'cardFacetCount'));
     type.listPresentation?.keyFacts.forEach((key, index) => {
       const property = release.properties[key];
       if (expand(key) === undefined || !typeProperties.has(key) || !property || !facetable(property))

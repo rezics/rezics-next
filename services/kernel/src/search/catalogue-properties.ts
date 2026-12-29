@@ -1,4 +1,4 @@
-import { relationFacetProperty, type FilterRelease } from '@rezics/filter';
+import { relationFacetProperty, searchFactKind, type FilterRelease } from '@rezics/filter';
 
 // Keep at least 12 homes per full cold enrollment offer (56 + 2 keys per property).
 const maxProperties = 8;
@@ -20,6 +20,8 @@ export function publishedCatalogueProperties(release: FilterRelease, requested: 
     const property = release.properties[key];
     return (
       property?.datatype === 'quantity' ||
+      (searchFactKind(property) === 'code' &&
+        Object.values(release.types).some((type) => type.facets?.includes(key))) ||
       (property?.datatype === 'wikibase-item' && relationFacetProperty(release, key))
     );
   });

@@ -241,6 +241,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel galleryCaption
       relation_group: membership
+      relation_facet: true
       inverse: rezics:artworkInGallery
       relation_order: position
       relation_slot_key: wdt:P642
@@ -254,6 +255,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel timecode
       relation_group: membership
+      relation_facet: true
       inverse: rezics:sceneOf
       relation_order: position
       relation_slot_key: wdt:P642
@@ -270,6 +272,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel chapterLocator
       relation_group: membership
+      relation_facet: true
       inverse: rezics:partOfArc
       relation_order: position
       relation_slot_key: wdt:P642
@@ -288,6 +291,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel branchCondition
       relation_group: membership
+      relation_facet: true
       inverse: rezics:partOfGame
       relation_order: position
       relation_slot_key: wdt:P642
@@ -306,6 +310,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel branchCondition
       relation_group: association
+      relation_facet: true
       inverse: rezics:reachedFrom
       relation_order: position
       relation_slot_key: wdt:P642
@@ -316,6 +321,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: rezics:gameEditions
       relation_order: name
   bundleOfGame:
@@ -326,6 +332,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:gameBundles
       relation_order: name
       acyclic: true
@@ -338,6 +345,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel chapterLocator
       relation_group: membership
+      relation_facet: true
       inverse: rezics:includedBy
       relation_order: position
       relation_slot_key: wdt:P642
@@ -355,6 +363,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel musicUse chapterLocator timecode appliesToPart versionConstraint creditedAs
       relation_group: association
+      relation_facet: true
       inverse: rezics:musicUsedIn
       relation_order: position
       relation_slot_key: wdt:P642
@@ -374,6 +383,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel workUse chapterLocator timecode appliesToPart versionConstraint creditedAs
       relation_group: association
+      relation_facet: true
       inverse: rezics:featuredIn
       relation_order: position
       relation_slot_key: wdt:P642
@@ -388,6 +398,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel timecode
       relation_group: membership
+      relation_facet: true
       inverse: rezics:onProgramme
       relation_order: position
       relation_slot_key: wdt:P642
@@ -403,6 +414,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel timecode
       relation_group: membership
+      relation_facet: true
       inverse: rezics:performedAt
       relation_order: position
       relation_slot_key: wdt:P642
@@ -418,6 +430,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel timecode
       relation_group: association
+      relation_facet: true
       inverse: rezics:recordedPerformance
       relation_order: position
       relation_slot_key: wdt:P642
@@ -434,6 +447,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel versionConstraint
       relation_group: membership
+      relation_facet: true
       inverse: rezics:componentOf
       relation_order: position
       relation_slot_key: wdt:P642
@@ -447,6 +461,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel versionConstraint
       relation_group: membership
+      relation_facet: true
       inverse: rezics:documentationOf
       relation_order: position
       relation_slot_key: wdt:P642
@@ -460,6 +475,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel
       relation_group: membership
+      relation_facet: true
       inverse: rezics:notesForRelease
       relation_order: position
       relation_slot_key: wdt:P642
@@ -473,6 +489,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel chapterLocator
       relation_group: membership
+      relation_facet: true
       inverse: rezics:stepOfRecipe
       relation_order: position
       relation_slot_key: wdt:P642
@@ -486,6 +503,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position listingPart spoilerLevel chapterLocator
       relation_group: association
+      relation_facet: true
       inverse: rezics:preparedFor
       relation_order: position
       relation_slot_key: wdt:P642

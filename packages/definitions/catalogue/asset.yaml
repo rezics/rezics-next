@@ -259,6 +259,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:usesCreativeAsset
       relation_order: name
   depicts:
@@ -270,6 +271,7 @@ slots:
       datatype: wikibase-item
       qualifiers: spoilerLevel
       relation_group: appearance
+      relation_facet: true
       inverse: rezics:depictedByAsset
       relation_order: name
   realizes:
@@ -280,6 +282,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:realizedBy
       relation_order: name
   usesAsset:
@@ -290,6 +293,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:assetUsedBy
       relation_order: name
       acyclic: true
@@ -301,6 +305,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: rezics:assetVariant
       relation_order: name
       acyclic: true
@@ -312,6 +317,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: rezics:assetBasedOnWork
       relation_order: name
       acyclic: true
@@ -322,6 +328,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: rezics:assetVersions
       relation_order: date
       acyclic: true
@@ -333,6 +340,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:fileFor
       relation_order: name
   packagesWork:
@@ -347,6 +355,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:distributedAsPackage
       relation_order: name
   releaseOfPackage:
@@ -356,6 +365,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: rezics:packageReleases
       relation_order: date
       acyclic: true
@@ -367,6 +377,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:inPackage
       relation_order: name
   includesPackage:
@@ -377,6 +388,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:bundledInPackage
       relation_order: name
       acyclic: true
@@ -396,6 +408,7 @@ slots:
       datatype: wikibase-item
       qualifiers: versionConstraint
       relation_group: association
+      relation_facet: true
       inverse: rezics:requiredBy
       relation_order: name
   recommends:
@@ -414,6 +427,7 @@ slots:
       datatype: wikibase-item
       qualifiers: versionConstraint
       relation_group: association
+      relation_facet: true
       inverse: rezics:recommendedByPackage
       relation_order: name
   suggests:
@@ -432,6 +446,7 @@ slots:
       datatype: wikibase-item
       qualifiers: versionConstraint
       relation_group: association
+      relation_facet: true
       inverse: rezics:suggestedByPackage
       relation_order: name
   conflictsWith:
@@ -450,6 +465,7 @@ slots:
       datatype: wikibase-item
       qualifiers: versionConstraint
       relation_group: association
+      relation_facet: true
       inverse: rezics:conflictReportedBy
       relation_order: name
   provides:
@@ -463,6 +479,7 @@ slots:
       datatype: wikibase-item
       qualifiers: versionConstraint
       relation_group: association
+      relation_facet: true
       inverse: rezics:providedByPackage
       relation_order: name
   replacesPackage:
@@ -474,6 +491,7 @@ slots:
       datatype: wikibase-item
       qualifiers: versionConstraint
       relation_group: order
+      relation_facet: true
       inverse: rezics:replacedByPackage
       relation_order: name
       acyclic: true
@@ -494,6 +512,7 @@ slots:
       datatype: wikibase-item
       qualifiers: versionConstraint
       relation_group: association
+      relation_facet: true
       inverse: rezics:compatibleResources
       relation_order: name
   elementOf:
@@ -507,6 +526,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:gameElements
       relation_order: name
   assetSubtype:
@@ -813,6 +833,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:rigUsedBy
       relation_order: name
   usesTexture:
@@ -823,6 +844,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:textureUsedBy
       relation_order: name
   usesMaterial:
@@ -833,6 +855,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:materialUsedBy
       relation_order: name
   usesShader:
@@ -843,6 +866,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:shaderUsedBy
       relation_order: name
   animatedBy:
@@ -853,6 +877,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:animatesAsset
       relation_order: name
   replacesAsset:
@@ -863,6 +888,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:assetReplacedBy
       relation_order: name
   elementCharacter:
@@ -873,6 +899,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:characterElement
       relation_order: name
   partOfElement:
@@ -883,6 +910,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: rezics:elementParts
       relation_order: name
       acyclic: true
@@ -895,6 +923,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: rezics:elementVariants
       relation_order: name
       acyclic: true
@@ -906,5 +935,6 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:elementUsedBy
       relation_order: name

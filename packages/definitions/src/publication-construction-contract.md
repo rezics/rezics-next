@@ -33,7 +33,9 @@ Hash traversal, encoded bytes, diagnostic view copies and object key sorting rem
 
 `createFilterConstruction` owns a descriptor-only snapshot and its indexes for one explicit construction lifetime.
 Definitions uses it once for all saved filters and relation qualifier membership. Each type's own facets precede
-its listed bases' **direct** facets, in list order with stable first-seen deduplication; grandparents do not recurse.
+its listed bases' **direct** facets, in list order with stable first-seen deduplication. When the Type supplies
+effective properties, inherited choices must belong to that set. A shared ancestor URI can also identify a
+concrete sibling. Grandparents do not recurse.
 An untyped union stays separate from selected returnable types. Admission retains the selected Sets and probes
 membership per leaf rather than rebuilding a union per filter. Display enumeration charges actual returned entries.
 Qualifier and unit membership Sets are built once; datatype, value/pattern, same-statement, item/string/query limits
@@ -230,13 +232,23 @@ that Map's cumulative memory or establish policy-version identity.
 Beyond the B input bytes, account for selected facet Sets, the untyped union, qualifier/unit Sets, pattern
 sources/proofs, saved-filter normalized nodes and diagnostics. Count actual insertions and emitted entries. If Eb
 is the submitted base-reference count and C is `RELEASE_LIMITS.facetsPerType`, direct base expansion visits at
-most C × Eb facets. Each type's own list contributes at most C more. The frozen historical construction
-source retains its 16-facet validator and exact snapshot bytes. Historical bases and mappings remain
-bounded by B, without the new-publication shape caps. Unknown base IRIs do not recurse.
+most C × Eb facets. Each Type contributes at most C direct facets and 104 effective properties for membership
+checks. The frozen historical construction source retains its 16-facet validator and exact snapshot
+bytes. Historical bases and mappings remain bounded by B, without the new-publication shape caps.
+Unknown base IRIs do not recurse.
 Qualifier/unit indexing follows declaration entries. Typed leaf admission probes selected type Sets
 and qualifier membership without rebuilding their unions. LinkML induction
 is a producer-time compiler operation, not part of HTTP publication. Effective Type list hints are already emitted
 inert metadata and add at most four references per hinted Type; they confer no resource or publication proof.
+
+The [shared relation declaration](../docs/authoring.md#choose-filter-fields) closes the case where
+a SoftwareComponent admitted a keyword but had no corresponding filter. During compilation, index
+the opted-in slots once. For each Type, inspect its effective properties once and sort only the
+missing facets within the 96-field cap. A 97th facet fails compilation. This adds no per-query
+holder discovery or database lookup. More declared relations can fill the existing
+[native projection](../../../services/kernel/src/semantic/search-source.ts) sooner. Indexing splits
+saturated multi-Subject batches, and [current probes](../../../services/kernel/src/semantic/search-relations.ts)
+retain their existing limits and disclosure rules.
 
 Charge schema-selected member hashing by actual traversed nodes/bytes, including malformed objects, and key
 sorting by actual comparisons/compared bytes. Distinct-source sorting likewise compares source bytes. A generic

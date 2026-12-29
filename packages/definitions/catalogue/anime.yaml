@@ -389,6 +389,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: bf:partOf
       relation_order: name
       acyclic: true
@@ -403,6 +404,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:filmDistributionOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -414,6 +416,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:includedInRelease
       relation_order: name
   encodesCreativeWork:
@@ -424,6 +427,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:encodedByFile
       relation_order: name
   numberOfEpisodes:
@@ -446,6 +450,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:originalBroadcastOf
       relation_order: name
   copyrightNotice:
@@ -487,6 +492,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position
       relation_group: membership
+      relation_facet: true
       inverse: schema:hasPart
       relation_order: position
       acyclic: true

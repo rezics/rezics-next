@@ -47,8 +47,12 @@ const kernel = createKernel({
 });
 const release = structuredClone(bundledRelease);
 release.catalogue = { id: 'https://example.test/facet-rebuild-growth', version: '1' };
-release.types['schema:Book']!.facets = ['schema:author'];
-release.types['schema:Book']!.properties = ['schema:author', 'schema:contributor'];
+const book = release.types['schema:Book']!;
+book.facets = ['schema:author'];
+book.properties = ['schema:author', 'schema:contributor'];
+delete book.cardFacetCount;
+delete book.collection;
+delete book.listPresentation;
 release.filters = {};
 const consumer = 'semantic_relation_facet_rebuilds';
 const changed = 'com.rezics.subject.relation_facet_changed.v1';
