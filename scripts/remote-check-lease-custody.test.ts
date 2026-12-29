@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { cleanupScript, leaseCustodyCheckScript, leaseHolderProgram, slotScript, supervisorStopProgram } from './remote-check.ts';
+import { ROOT, cleanupScript, leaseCustodyCheckScript, leaseHolderProgram, slotScript, supervisorStopProgram } from './remote-check.ts';
 
 const repository = resolve(import.meta.dir, '..');
 const ownerProgram = String.raw`import json,os,signal,sys,time
@@ -46,8 +46,12 @@ async function fixture(actualSlot = false, bound = 10_000, slots = ['0', 'expres
   const owner = Bun.spawn(['python3', prepare, 'lifetime', String(bound), 'a', run, directory, 'fixture', '900000', 'ordinary'],
     { detached: true, env: { ...process.env, FIXTURE_CGROUP: group }, stdin: 'ignore', stdout: 'ignore', stderr: 'ignore' });
   await until(() => existsSync(join(directory, 'owner-ready')));
-  const holderProgram = leaseHolderProgram.replaceAll('/srv/rezics-check', hostRoot).replaceAll('/sys/fs/cgroup', cgroups);
-  const stop = supervisorStopProgram.replaceAll('/srv/rezics-check', hostRoot);
+  // On a check host the fixture itself lives below ROOT. Translate the generated paths exactly once.
+  const scriptDirectory = join(ROOT, 'runs', run);
+  const localize = (source: string) =>
+    source.replaceAll(ROOT, () => hostRoot).replaceAll('/sys/fs/cgroup', () => cgroups);
+  const holderProgram = localize(leaseHolderProgram);
+  const stop = localize(supervisorStopProgram);
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   const cleanup = `test ! -e ${quote(join(directory, 'cleanup-fail'))} || exit 1\npython3 -c ${quote(stop)} ${quote(directory)} lease-orphan\n`;
   let script = slots.map((name) => `exec ${name === 'express' ? 11 : 10}>${quote(join(hostRoot, 'slots', `${name}.lock`))}\nflock -n ${name === 'express' ? 11 : 10}\nprintf '4294967296\\n' > ${quote(join(hostRoot, 'slots', `${name}.memory`))}`).join('\n');
@@ -56,8 +60,7 @@ async function fixture(actualSlot = false, bound = 10_000, slots = ['0', 'expres
     const bin = join(hostRoot, 'bin'); mkdirSync(bin);
     const systemctl = join(bin, 'systemctl');
     writeFileSync(systemctl, `#!/usr/bin/env python3\nimport sys\nfrom pathlib import Path\ngroup=Path(${JSON.stringify(group)})\nlive='populated 1' in (group/'cgroup.events').read_text()\nargs=sys.argv[1:]\nif 'is-active' in args:sys.exit(0 if live else 1)\nif 'show' in args and any('TasksCurrent' in x for x in args):print(1 if live else 0)\n`); chmodSync(systemctl, 0o755);
-    script = slotScript({ name: 'a', address: 'fixture', identity: 'fixture', slots: 3, memoryMaxGiB: 24, cpuQuotaPercent: 600, processorsPerSlot: 2 }, 1, 3, 2, 2, false, undefined, false)
-      .replaceAll('/srv/rezics-check', hostRoot).replaceAll('/sys/fs/cgroup', cgroups)
+    script = localize(slotScript({ name: 'a', address: 'fixture', identity: 'fixture', slots: 3, memoryMaxGiB: 24, cpuQuotaPercent: 600, processorsPerSlot: 2 }, 1, 3, 2, 2, false, undefined, false))
       .replaceAll('update_host_pressure(sys.argv[1])[0]', '"clear"');
     // The actual SSH transport still carries slotScript as one argv string.
     expect(Buffer.byteLength(script)).toBeLessThan(120_000);
@@ -70,8 +73,10 @@ async function fixture(actualSlot = false, bound = 10_000, slots = ['0', 'expres
   if (actualSlot) { holder.stdin.write(run+'\n'); await holder.stdin.flush(); }
   await until(() => existsSync(join(retained, 'lease-custody.json')) || holder.exitCode !== null);
   expect(holder.exitCode, await (holder.exitCode === null ? Promise.resolve('holder started') : stderr)).toBeNull();
-  const proof = () => spawnSync('sh', ['-c', leaseCustodyCheckScript(quote(directory)).replaceAll('/srv/rezics-check', hostRoot)], { encoding: 'utf8' });
-  return { hostRoot, run, directory, retained, cgroups, group, holder, owner, stdout, stderr, proof,
+  const proof = () => spawnSync('sh', ['-c', localize(leaseCustodyCheckScript(quote(scriptDirectory)))], { encoding: 'utf8' });
+  const finalCleanup = (host?: string, terminalExit?: number) =>
+    localize(cleanupScript(run, scriptDirectory, host, terminalExit));
+  return { hostRoot, run, directory, retained, group, holder, owner, stdout, stderr, proof, finalCleanup,
     async close() { for (const child of [holder, owner]) { if (child.exitCode === null) child.kill('SIGKILL'); await child.exited; }
       await Promise.all([stdout, stderr]); rmSync(hostRoot, { recursive: true, force: true }); } };
 }
@@ -202,7 +207,7 @@ test('stale sweep and ordinary client-final cleanup preserve kernel-proved live 
     expect(swept.status, swept.stderr).toBe(0);
     expect(f.owner.exitCode).toBeNull();
     expect(f.proof().status).toBe(0);
-    const final = cleanupScript(f.run, f.directory).replaceAll('/srv/rezics-check', f.hostRoot);
+    const final = f.finalCleanup();
     const refused = spawnSync('bash', ['-c', final], { encoding: 'utf8', timeout: 3000 });
     expect(refused.status).toBe(75);
     expect(refused.stderr).toContain('live reservation remains owned');
@@ -230,9 +235,7 @@ esac
 `, { mode: 0o755 });
     writeFileSync(join(bin, 'docker'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
     const clean = (state: string, terminalExit?: number) => {
-      const script = cleanupScript(f.run, f.directory, 'a', terminalExit)
-        .replaceAll('/srv/rezics-check', f.hostRoot)
-        .replaceAll('/sys/fs/cgroup', f.cgroups);
+      const script = f.finalCleanup('a', terminalExit);
       return spawnSync('bash', ['-c', script], {
         encoding: 'utf8', timeout: 3000,
         env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SCOPE_STATE: state },
