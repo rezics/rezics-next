@@ -1704,7 +1704,7 @@ export function publicationBlobs(root: string, env: NodeJS.ProcessEnv, names: st
 }
 
 // An unchanged binding can move from a deferred function to a top-level read.
-// Only the edited sources can report findings. Their direct dependencies establish literal leaves.
+// An unchanged caller can also lose its exemption when a literal provider starts executing code.
 function kernelInitializerAdvice(
   root: string,
   sources: Map<string, ImportEdge[]>,
@@ -2115,15 +2115,16 @@ function movedProviderAdvice(
   maxFiles: number,
   incomplete: Set<string>,
   withdrawn: ReadonlyMap<string, 'public' | 'composition'>,
-  revisit: (file: string, edge: ImportEdge, scope: 'public' | 'composition') => void,
+  formerLeaves: ReadonlySet<string>,
+  revisit: (file: string, edge: ImportEdge, scope: 'public' | 'composition' | 'initializer') => void,
 ) {
-  const providers = new Set([...removed.keys(), ...deleted, ...withdrawn.keys()]);
+  const providers = new Set([...removed.keys(), ...deleted, ...withdrawn.keys(), ...formerLeaves]);
   const selected = callerCandidates(root, env, providers, tracked, maxFiles, tip, deleted);
   const notices = new Set<string>();
   for (let i = 0; i < selected.length; i += 64) {
     for (const [key, text] of publicationBlobs(root, env, selected.slice(i, i + 64))) {
       const file = key.slice(tip.length + 1);
-      if (deleted.size || withdrawn.size) {
+      if (deleted.size || withdrawn.size || formerLeaves.size) {
         const { imports, errors } = collectImports(text, file);
         if (errors.length) {
           incomplete.add(file);
@@ -2134,6 +2135,7 @@ function movedProviderAdvice(
           if (!provider) continue;
           const scope = withdrawn.get(provider);
           if (scope && !deleted.has(provider)) revisit(file, edge, scope);
+          if (formerLeaves.has(provider)) revisit(file, edge, 'initializer');
           if (deleted.has(provider))
             notices.add(file + ':' + edge.line + ' — ' + edge.specifier + ' still points to deleted ' + provider);
         }
@@ -2168,6 +2170,7 @@ export function reviewPublishedImports(
   const detached = new Map<string, Set<string>>();
   const addedBindings = new Map<string, AddedBinding[]>();
   const removedExports = new Map<string, RemovedBindings>();
+  const formerLeaves = new Set<string>();
   const incomplete = new Set<string>();
   const generated = architectureTargets(manifest, []);
   const deleted = new Set(removed.filter((path) => CODE_EXTENSIONS.has(extname(path)) && !generated.has(path)));
@@ -2195,6 +2198,14 @@ export function reviewPublishedImports(
         try {
           const changes = changedBindings(file, previous, source);
           if (!changes) incomplete.add(file);
+          if (
+            file.startsWith('services/kernel/src/') &&
+            !file.endsWith('.d.ts') &&
+            changes?.before &&
+            literalLeaf(changes.before) &&
+            !literalLeaf(changes.after)
+          )
+            formerLeaves.add(file);
           if (changes?.removed?.size) removedExports.set(file, changes.removed);
           if (changes?.added.length) addedBindings.set(file, changes.added);
         } catch {
@@ -2237,14 +2248,17 @@ export function reviewPublishedImports(
     ];
   }
   if (parserUnavailable)
-    exceptions.unshift('Review named imports and removed exports manually. The syntax parser was unavailable.');
+    exceptions.unshift(
+      'Review named imports, removed exports and Kernel initializers manually. The syntax parser was unavailable.',
+    );
   if (
     !additions.size &&
     !kernel.size &&
     !addedBindings.size &&
     !removedExports.size &&
     !deleted.size &&
-    !withdrawn.size
+    !withdrawn.size &&
+    !formerLeaves.size
   )
     return { issues: [], outsideRoots: [], initializers: [], exceptions, incomplete: [...incomplete] };
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
@@ -2271,10 +2285,20 @@ export function reviewPublishedImports(
     }
   }
   const visibilityChanges = new Set<ImportEdge>();
-  if (removedExports.size || deleted.size || withdrawn.size) {
+  if (removedExports.size || deleted.size || withdrawn.size || formerLeaves.size) {
     try {
-      const revisit = (file: string, edge: ImportEdge, scope: 'public' | 'composition') => {
-        if (!previous || !isProductionPath(file, manifest)) return;
+      const edited = new Set(files);
+      const revisit = (file: string, edge: ImportEdge, scope: 'public' | 'composition' | 'initializer') => {
+        if (!isProductionPath(file, manifest)) return;
+        if (scope === 'initializer') {
+          // Edited callers already include all imports. Revisit only affected edges in unchanged callers.
+          if (!file.startsWith('services/kernel/src/') || edited.has(file)) return;
+          const edges = kernel.get(file) ?? [];
+          edges.push(edge);
+          kernel.set(file, edges);
+          return;
+        }
+        if (!previous) return;
         if (scope === 'composition' && moduleForFile(file, previous)[0]?.kind !== 'composition root') return;
         const edges = additions.get(file) ?? [];
         if (edges.some((item) => stableEdge(item, '') === stableEdge(edge, ''))) return;
@@ -2293,17 +2317,15 @@ export function reviewPublishedImports(
           maxFiles,
           incomplete,
           withdrawn,
+          formerLeaves,
           revisit,
         ),
       );
     } catch {
       exceptions.unshift(
         Number.isFinite(maxFiles)
-          ? 'Check callers of removed files, exports and entries with bun scripts/architecture.ts --imports ' +
-              base +
-              ' ' +
-              tip
-          : 'Review callers of removed files, exports and entries directly. The published caller list was unavailable.',
+          ? 'Check callers of changed providers with bun scripts/architecture.ts --imports ' + base + ' ' + tip
+          : 'Review callers of changed providers directly. The published caller list was unavailable.',
       );
     }
   }

@@ -37,9 +37,10 @@ Review computed imports and untracked callers separately.
 
 For Kernel source, the guide and publication review also report imported values read during
 initialization, even when only the use changed. They read direct dependencies to identify literal
-constants. Publication loads these sources in one Git request capped at 8 MiB. If that request or
-the native parser is unavailable, direct import advice still runs. An edit to a provider can
-affect unchanged callers. Use the captured-base comparison for that case.
+constants. When a Kernel module stops exporting only literal data, publication also follows its
+relative imports back to unchanged Kernel callers. Only reads from the affected modules are
+rechecked in those callers. Git reads are capped at 8 MiB per request. If a request or the native
+parser is unavailable, use the captured-base comparison for a complete review.
 
 After publication, [worktree closeout](../../CONTRIBUTING.md#worktree-lifecycle) compares added and
 edited production sources with the previous Origin tip. It reports newly written imports of private
