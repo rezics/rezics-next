@@ -140,30 +140,21 @@ background listener. Closing Connect leaves the file for manual removal.
 
 ## Local clip library
 
-Open the [device library](https://storybook.rezics.com/browser/?path=/story/connect-web-clipper--library-tab)
-and search for *limpets*. An article result shows the saved passage containing those words.
-A private annotation match is labelled without quoting the annotation. Return from the article,
-search for *Ferry times*, add **Tides** to Read later and check **Coast survey** beside Undo.
-Compare [the account copy](https://storybook.rezics.com/browser/?path=/story/connect-account-clips--reading-across-devices)
-under **Saved**. Its source address stays on the original device. All clips uses capture
-time. Read later uses the date added to the queue. Open the reader to compare both times.
+Try [passage search and Read later](../../docs/products/applications/connect.md#resume-an-article-offline).
+The side panel and `index.html?clips` share [IndexedDB](src/capture/saved.ts).
+Create clips, sets, selections and all three clip indexes together. The tab opens saved
+material only. During capture, one index lookup compares the exact source address,
+mode and saved Markdown. Keep the original title searchable after a rename. No read
+fetches the source page.
 
-The side panel and `index.html?clips` use one [IndexedDB schema](src/capture/saved.ts).
-Create clips, sets, selections and the three clip indexes together. The tab opens only
-saved material. New captures compare the exact source address, mode and saved Markdown
-in one index lookup during the write. Keep the captured title for search even when the
-reader renames the copy. No lookup fetches the source page.
+Resume the descending `[captured, id]` index at the last displayed key. Scan up to
+64 clips per cancellable read. Keep 20 summaries and one lookahead per page. A sparse
+search may scan the library once. Page sets by normalized name, ten plus one lookahead.
+Each set has a revision and up to 32 distinct IDs. Compare revisions on replacement or
+deletion. Removing a clip never scans sets.
 
-Walk the descending `[captured, id]` index from the last displayed key. Each
-cancellable read examines at most 64 clips, retaining 20 summaries and one
-lookahead per page. A sparse text
-search can still read the library once. A set page reads ten names and one lookahead
-in normalized name order. Each set holds up to 32 distinct IDs and its own revision.
-Compare revisions on replacement or deletion. Removing a clip never scans sets.
-
-Review reads only those IDs in one transaction and keeps their order. Show missing
-positions until the reader resolves them. Reopening reads current copies and resets
-export choices.
+Read just those IDs in one transaction for review. Keep their order and unresolved
+positions. Reopening refreshes copies and resets export choices.
 
 ### Read a set in order
 
@@ -174,12 +165,10 @@ seminar opens a missing member on resume. See the
 [reader guide](../../docs/products/applications/connect.md#read-a-set-in-order)
 and [comparison with Reader and epub.js](../../docs/research/product-visits/setreader.md).
 
-The [set reader](src/capture/set-reader.tsx) follows the saved order even
-when the Read later queue sorts the same copies differently. Each crossing
-checks the set revision and reads one member by ID in one transaction.
-Keep the last part per visited ID in memory until the reader leaves.
-Return focus to the current row after reloading review. A missing member
-keeps its slot. A changed set requires a fresh choice from the list.
+The [reader](src/capture/set-reader.tsx) follows set order independently of Read later.
+On each move, check the set revision and read one member by ID in a transaction.
+Remember the last part per ID until exit. After reloading review, focus the current
+row. Keep missing slots. A changed set requires a fresh choice from the list.
 
 Only **Save place** records a member ID and zero-based part in the existing
 set record. Validate the part against that copy under the set write lock.
