@@ -661,7 +661,9 @@ test('ordinary Editions page turns keep the picked printing in this router only'
   const choice = () => picker().querySelector<HTMLElement>('[role="checkbox"]')!;
   await act(async () => {
     picker().open = true;
-    choice().click();
+    expect(choice().getAttribute('aria-checked')).toBe('false');
+    // happy-dom forwards a click on the checkbox span before Base UI can cancel the label's default action.
+    choice().closest('label')!.click();
   });
   expect(choice().getAttribute('aria-checked')).toBe('true');
 
