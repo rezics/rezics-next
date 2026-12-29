@@ -1,5 +1,10 @@
 import { documentVersion, videoInterval, type DocumentSnapshot } from '@rezics/document/snapshot';
-import type { DocumentVideoOccurrence, EditorExtensionTools, EditorVideoRenderer } from '@rezics/editor';
+import type {
+  DocumentVideoOccurrence,
+  EditorExtensionTools,
+  EditorVideoRenderer,
+  RichTextEditorProps,
+} from '@rezics/editor';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
@@ -181,18 +186,19 @@ function VideoForm({
   );
 }
 
-function VideoEdit({
-  video,
-  controls,
-}: {
-  video: DocumentVideoOccurrence;
-  controls: Parameters<EditorVideoRenderer>[1];
-}) {
-  const [editing, edit] = useState(false);
+type EditProps = { video: DocumentVideoOccurrence; controls: Parameters<EditorVideoRenderer>[1] };
+
+function PostVideoEdit({ video, controls }: EditProps) {
   const id = video.reference.subjectId;
   const preview = usePreviews(video.conceal ? [] : [id]);
   const work = video.conceal ? null : preview.get(id);
   const title = work?.id === id && work.types.some(videoSource) ? work.title : null;
+  return <VideoEdit video={video} controls={controls} title={title} />;
+}
+
+function VideoEdit({ video, controls, title }: EditProps & { title?: string | null }) {
+  const [editing, edit] = useState(false);
+  const id = video.reference.subjectId;
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <div className="grid min-w-0 gap-1 rounded-xl border p-3 font-sans text-sm">
@@ -234,8 +240,15 @@ function VideoEdit({
 }
 
 export const renderEditorVideo: EditorVideoRenderer = (video, controls) => (
-  <VideoEdit video={video} controls={controls} />
+  <PostVideoEdit video={video} controls={controls} />
 );
+
+/** Private writing can edit the supplied occurrence without sending its work ID for a title preview. */
+export const videoDraftEditor = {
+  extensionShortcuts: ['/video'],
+  renderExtensionTools: (tools) => <VideoInsert tools={tools} />,
+  renderVideo: (video, controls) => <VideoEdit video={video} controls={controls} />,
+} satisfies Pick<RichTextEditorProps, 'extensionShortcuts' | 'renderExtensionTools' | 'renderVideo'>;
 
 export function VideoInsert({ tools }: { tools: EditorExtensionTools }) {
   const trigger = useRef<HTMLButtonElement>(null);

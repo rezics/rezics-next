@@ -72,6 +72,15 @@ export function ThreadPostReadingBody({
       ),
     [post, author, reply, guestBoardHref],
   );
+  const videoHost = useMemo(
+    () =>
+      post.availability === 'available' &&
+      post.revisionId &&
+      (post.visibility === 'published' || post.visibility === 'protected')
+        ? { threadId: post.threadId, postId: post.id, revisionId: post.revisionId }
+        : false,
+    [post],
+  );
   if (post.availability !== 'available') return null;
   return (
     <PostLanguages post={post} locale={locale} author={translationAuthor} isCurrent={isReaderCurrent}>
@@ -97,6 +106,7 @@ export function ThreadPostReadingBody({
                 post.translations?.sourceLanguage ??
                 (typeof post.body.doc.attrs?.lang === 'string' ? post.body.doc.attrs.lang : null)
               }
+              linkedVideos={videoHost}
               document={post.body}
               mentions={mentions}
               locale={locale}

@@ -10,7 +10,14 @@ import { threadLocation } from './thread-href';
 const postIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A new sign-in can belong to another reader. Resolve the title and position again by ID. */
-export function threadSignInRecovery(error: unknown, id: string, post?: string, sort?: 'new', board?: string) {
+export function threadSignInRecovery(
+  error: unknown,
+  id: string,
+  post?: string,
+  sort?: 'new',
+  board?: string,
+  video?: string,
+) {
   if (!isThreadCredentialChallenge(error)) return null;
   const target = post && postIdPattern.test(post) ? post : undefined;
   const path = threadLocation(
@@ -24,6 +31,7 @@ export function threadSignInRecovery(error: unknown, id: string, post?: string, 
     undefined,
     sort,
     board,
+    video,
   );
   return (
     <a
@@ -91,6 +99,7 @@ export function ThreadPageError({
   sort,
   post,
   board,
+  video,
   placeReturn,
   pollReturn,
   subjectReturn,
@@ -99,6 +108,7 @@ export function ThreadPageError({
   sort?: 'new' | undefined;
   post?: string | undefined;
   board?: string | undefined;
+  video?: string | undefined;
   placeReturn?: string | undefined;
   pollReturn?: string | undefined;
   subjectReturn?: string | undefined;
@@ -108,7 +118,19 @@ export function ThreadPageError({
   // Resolve the post again under current access without replaying a cursor or history command.
   const retry =
     post && postIdPattern.test(post)
-      ? threadLocation(locale, thread, undefined, post, undefined, placeReturn, pollReturn, subjectReturn, sort, board)
+      ? threadLocation(
+          locale,
+          thread,
+          undefined,
+          post,
+          undefined,
+          placeReturn,
+          pollReturn,
+          subjectReturn,
+          sort,
+          board,
+          video,
+        )
       : undefined;
   const className = 'ui-control';
   return (

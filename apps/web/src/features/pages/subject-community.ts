@@ -68,6 +68,7 @@ export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'auth
   continuation?: { postId: string; revisionId: string };
   spoilerPreview?: { postId: string; revisionId: string; text: string; truncated?: true };
   reviewBody?: DocumentSnapshot;
+  reviewPostId?: string;
   reviewBodyTruncated?: true;
   licence: string;
   postRevisionId?: string;
@@ -505,7 +506,7 @@ function project(
     if (withinCommunityBytes(withPreview, COMMUNITY_PROJECTED_BYTES)) return withPreview;
   }
   if (reviewBodyAdmitted && hasDocumentContent(post.body)) {
-    const withBody = { ...projected, reviewBody: post.body };
+    const withBody = { ...projected, reviewBody: post.body, reviewPostId: post.id };
     if (withinCommunityBytes(withBody, COMMUNITY_PROJECTED_BYTES)) return withBody;
     const preview = { ...projected, reviewBodyTruncated: true as const };
     if (withinCommunityBytes(preview, COMMUNITY_PROJECTED_BYTES)) return preview;

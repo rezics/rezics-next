@@ -196,7 +196,7 @@ export function ConversationTurnPreview({
     <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
       <h4 className="font-semibold">{result.title}</h4>
       <p className="text-sm font-medium">{result.speaker}</p>
-      <DocumentBody linkedVideos document={result.body} locale={locale} visitKey={JSON.stringify(result.target)} />
+      <DocumentBody document={result.body} locale={locale} visitKey={JSON.stringify(result.target)} />
     </div>
   );
 }
@@ -920,7 +920,7 @@ export function KnowledgeReferenceBody({
   const body = (
     <>
       <DocumentBody
-        linkedVideos
+        linkedVideos={mediaSelection?.representation === 'public'}
         document={reading}
         locale={props.locale}
         {...(visitKey === undefined ? {} : { visitKey })}

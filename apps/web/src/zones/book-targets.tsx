@@ -345,6 +345,7 @@ function ChapterRow(props: ChapterRowProps) {
             className="min-w-0 overflow-y-auto overscroll-contain px-1 text-base focus-visible:outline-2 focus-visible:outline-ring"
           >
             <PostReadingBody
+              linkedVideos
               {...page.body}
               documentLanguage={page.language}
               documentDirection={page.direction}

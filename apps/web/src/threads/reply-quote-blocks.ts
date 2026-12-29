@@ -1,6 +1,7 @@
 import { m } from '../paraglide/messages.js';
 import { isPublicationScopeId } from './publication-scope';
-import { boardFragment, isBoardOccurrence, type BoardCitation } from './subject-boards/board-source';
+import { isDocumentBlockId } from './block-address';
+import { boardFragment, type BoardCitation } from './subject-boards/board-source';
 import { boardInput } from './subject-boards/editor-input';
 import { reuseBoard } from './subject-boards/model';
 import { isSubjectBoard, type SubjectBoard, fromPlainText, withDocumentIds, type DocumentNode } from '@rezics/document';
@@ -15,7 +16,7 @@ export function replyQuoteBlocks(quote: ReplyInsertion): readonly DocumentNode[]
   const { href } = quote;
   let block: DocumentNode;
   if ('board' in quote) {
-    if (!isSubjectBoard(quote.board) || !isBoardOccurrence(quote.occurrenceId) || !isPublicationScopeId(quote.threadId))
+    if (!isSubjectBoard(quote.board) || !isDocumentBlockId(quote.occurrenceId) || !isPublicationScopeId(quote.threadId))
       return null;
     const payload = reuseBoard(quote.board, false);
     const { definition, version, fallback } = boardInput(payload);

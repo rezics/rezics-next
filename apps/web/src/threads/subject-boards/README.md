@@ -327,6 +327,16 @@ button in the text. For a missing cut the timing and your caption remain readabl
 work supplies no title or destination. Draft previews without linked reading show the caption
 and time after disclosure.
 
+On a video’s Global page, **Posts citing this video** lists each visible occurrence separately.
+**Next page** can continue past a page with no visible matches. Open a row to load the discussion
+under current access. A matching revision focuses the exact visible button. A changed revision
+or concealed block leaves the reader at the Post. Following a link never reveals a spoiler.
+
+Current discussion Posts and full live reviews supply the thread, Post, revision and block IDs
+to the player. The host and the work must both remain available. An exact historical reading
+or a translation cites the work independently. The player receives only the selected reference
+and host IDs. It does not receive the Post body or caption.
+
 ### Choosing entries for a board
 
 Add directly to a cell, search for several Subjects, paste links, choose a work to list

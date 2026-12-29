@@ -294,6 +294,11 @@ the published material. They do not establish live app behavior or timing.
 
 ## From notebook discovery to writing
 
+In a notebook page using Blocks, choose **Video** or type `/video` to [cite a work or an exact cut](../../../../docs/products/knowledge/cite.md#cite-a-video-passage).
+The picker sends only the search or selected work needed for that action. It never uses page text
+as a query. Reopening a draft and previewing a private page make no video lookup. Public readers
+can open the cited work after disclosure. Text-only pages and private memos keep their existing profile.
+
 Use **Your notebooks** for the directory at `/knowledge?view=notebooks` and links back to it.
 The Notes product link opens `/knowledge`. In Notes and the directory, **New private note**
 opens `/knowledge/new?destination=notebook` with the private editor ready for writing.
