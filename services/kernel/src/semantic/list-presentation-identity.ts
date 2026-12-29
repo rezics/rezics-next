@@ -1,7 +1,7 @@
 import type { Partition } from '../partition/partition.ts';
 import type { AccessClient } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import type { IdentityMappingEvidence } from './identity-core/mapping.ts';
+import type { IdentityMappingEvidence } from './identity-core/index.ts';
 import identityHomes from './list-identity-homes.sql';
 import identityConfirmation from './list-identity-confirmation.sql';
 
