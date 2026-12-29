@@ -229,17 +229,39 @@ case "$1" in
 esac
 `, { mode: 0o755 });
     writeFileSync(join(bin, 'docker'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
-    const script = cleanupScript(f.run, f.directory, 'a').replaceAll('/srv/rezics-check', f.hostRoot);
-    const clean = (state: string) => spawnSync('bash', ['-c', script], {
-      encoding: 'utf8', timeout: 3000,
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SCOPE_STATE: state },
-    });
+    const clean = (state: string, terminalExit?: number) => {
+      const script = cleanupScript(f.run, f.directory, 'a', terminalExit)
+        .replaceAll('/srv/rezics-check', f.hostRoot)
+        .replaceAll('/sys/fs/cgroup', f.cgroups);
+      return spawnSync('bash', ['-c', script], {
+        encoding: 'utf8', timeout: 3000,
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, SCOPE_STATE: state },
+      });
+    };
     expect(clean('inactive').status).toBe(75);
     writeFileSync(join(f.directory, 'finish'), '');
     await f.owner.exited;
-    await f.holder.stdin.end();
-    expect(await f.holder.exited).toBe(0);
-    rmSync(f.directory, { recursive: true });
+    // The disconnected client's server-side input is still open after the supervisor has gone.
+    expect(clean('inactive', 7).status).toBe(75);
+    const native = { schema: 1, host: 'a', run: f.run, exitCode: 7 };
+    writeFileSync(join(f.retained, 'physical-run-status.json'), JSON.stringify(native));
+    expect(clean('inactive', 0).status).toBe(75);
+    writeFileSync(join(f.group, 'cgroup.events'), 'populated 1\n');
+    expect(clean('inactive', 7).status).toBe(75);
+    writeFileSync(join(f.group, 'cgroup.events'), 'populated 0\n');
+    const record = join(f.retained, 'lease-custody.json');
+    const lease = JSON.parse(readFileSync(record, 'utf8'));
+    writeFileSync(record, JSON.stringify({ ...lease, slots: lease.slots.slice(0, 1) }));
+    expect(clean('inactive', 7).status).toBe(75);
+    writeFileSync(record, JSON.stringify(lease));
+    expect(f.proof().status).toBe(0);
+    const recovered = clean('inactive', 7);
+    expect(recovered.status, recovered.stderr).toBe(0);
+    expect(recovered.stdout.trim()).toBe(`CLEANED ${f.run}`);
+    expect(await f.holder.exited).toBe(143);
+    expect(oldReader(f.hostRoot)).toBe('0 0 0');
+    expect(existsSync(f.directory)).toBe(false);
+    expect(JSON.parse(readFileSync(join(f.retained, 'physical-run-status.json'), 'utf8'))).toEqual(native);
     for (const state of ['active', 'unknown']) {
       const refused = clean(state);
       expect(refused.status).not.toBe(0);

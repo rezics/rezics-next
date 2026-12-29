@@ -1228,9 +1228,12 @@ if (script.includes('/proc/loadavg')) {
 } else {
   log({ kind: 'cleanup', script, slotHeld: slotHeld() });
   const runId = script.match(/^run_id=([^\\r\\n]+)$/m)?.[1]?.replace(/^'|'$/g, '');
-  if (script.includes('original lease release remains unverified') && !config.verifyUnacknowledgedLease) {
-    console.error('lease still held');
-    process.exit(75);
+  if (script.includes('original lease release remains unverified')) {
+    const host = address.slice(address.indexOf('@') + 1).replace(/\\.test$/, '');
+    if (!config.verifyUnacknowledgedLease || !script.includes('"$run_directory" ' + host + ' ' + (config.exit ?? 0) + ' ||')) {
+      console.error('lease still held');
+      process.exit(75);
+    }
   }
   if (runId) reply('cleanup', 'CLEANED ' + runId);
 }
@@ -3781,6 +3784,8 @@ test('a dropped run reconnects through repeated status losses, then returns its 
     a: {
       available: 8e9,
       transportFailures: 1,
+      slotReleaseExit: 255,
+      verifyUnacknowledgedLease: true,
       statusFailureProbes: [1, 2, 4],
       statusCompleteAfter: 5,
       statusWarning: 'ControlPath stale; disabling multiplexing',
@@ -3797,6 +3802,7 @@ test('a dropped run reconnects through repeated status losses, then returns its 
   expect(readFileSync(join(directory, '.temp/output'), 'utf8')).toBe('completed output\n');
   expect(result.stderr).toMatch(/reconnected to a in [0-9.]+ s/);
   expect(result.stderr.match(/reconnected to a in [0-9.]+ s/g)).toHaveLength(2);
+  expect(result.stderr).toContain('exit 255; independently verified cleanup on a run=');
   expect(
     events()
       .filter((event) => event.kind === 'status')
@@ -11119,8 +11125,11 @@ test.each([false, true])(
     expect(settlement.returns).toMatchObject({ status: 'missing', missing: ['artifact'] });
     expect(settlement.transportChildReaped).toBe(true);
     expect(settlement.cleanup.status).toBe(verified ? 'verified' : 'unknown');
-    if (verified) expect(settlement.cleanup.failures).toEqual([]);
-    else {
+    if (verified) {
+      expect(settlement.cleanup.failures).toEqual([]);
+      expect(stderr).toContain('exit 255, diagnostic "mux peer closed"');
+      expect(stderr).toContain(`independently verified cleanup on a run=${settlement.run}`);
+    } else {
       const failures = settlement.cleanup.failures.join(' ');
       expect(failures).toContain('slot lease release failed');
       expect(failures).toContain('exit 255, diagnostic "mux peer closed"');
