@@ -5,7 +5,7 @@ import { shelfLabels } from './reading-shelf-labels';
 import { useReadingShelf, useShelfRevision } from './use-reading-shelf';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers } from '@rezics/ui/short-identifier';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../../../resource-identifier';
@@ -19,15 +19,16 @@ import { savedSessions, sessionKey, type Session, type SessionNote } from './ses
 
 export function SavedReadings({ collectionId }: { collectionId?: string }) {
   const { owner, adapter } = useReadingShelf();
+  const intake = useRef<HTMLElement>(null);
   return (
-    <>
+    <Fragment key={JSON.stringify([owner, collectionId])}>
       {!collectionId && adapter && (
-        <AccountSync key={adapter.owner} adapter={adapter} onApplied={refreshShelf} explain={shelfLabels().consent} />
+        <AccountSync adapter={adapter} onApplied={refreshShelf} explain={shelfLabels().consent} />
       )}
-      {owner && <Shelf key={owner} owner={owner} collectionId={collectionId} />}
-      <Shelf key={owner ? 'device-' + owner : 'device'} owner={null} collectionId={collectionId} copyTo={owner} />
-      <PreparationIntake key={JSON.stringify([owner, collectionId])} owner={owner} collectionId={collectionId} />
-    </>
+      {owner && <Shelf owner={owner} collectionId={collectionId} />}
+      <Shelf owner={null} collectionId={collectionId} copyTo={owner} onEmpty={() => intake.current?.focus()} />
+      <PreparationIntake ref={intake} owner={owner} collectionId={collectionId} />
+    </Fragment>
   );
 }
 
@@ -35,15 +36,16 @@ function Shelf({
   owner,
   collectionId,
   copyTo,
+  onEmpty,
 }: {
   owner: string | null;
   collectionId: string | undefined;
   copyTo?: string | null;
+  onEmpty?: () => void;
 }) {
   const [rows, setRows] = useState<SessionNote[]>([]);
   const revision = useShelfRevision();
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<string>();
   const heading = useRef<HTMLElement>(null);
   useEffect(() => {
     setRows(
@@ -65,10 +67,9 @@ function Shelf({
       onToggle={(event) => {
         if (event.currentTarget !== event.target) return;
         setOpen(event.currentTarget.open);
-        setSelected(undefined);
       }}
     >
-      <LibraryDisclosureSummary ref={heading} className="font-medium">
+      <LibraryDisclosureSummary ref={heading} className="scroll-mt-32 font-medium">
         {owner ? shelfLabels().account + ' (' + rows.length + ')' : m.collection_session_list({ count: rows.length })}
       </LibraryDisclosureSummary>
       {open && (
@@ -79,41 +80,16 @@ function Shelf({
           <ol className="divide-y border-y">
             {rows.map((row) => (
               <li key={sessionKey(row)} className="py-2 wrap-anywhere">
-                <details
-                  name={owner ? 'account-reading' : 'saved-reading'}
-                  onToggle={(event) => {
-                    if (event.currentTarget !== event.target) return;
-                    const key = sessionKey(row);
-                    if (event.currentTarget.open) setSelected(key);
-                    else setSelected((current) => (current === key ? undefined : current));
+                <SavedReading
+                  row={row}
+                  owner={owner}
+                  copyTo={copyTo}
+                  forgotten={() => {
+                    if (!owner && rows.length === 1) return onEmpty?.();
+                    heading.current?.focus({ preventScroll: true });
+                    heading.current?.scrollIntoView({ block: 'nearest' });
                   }}
-                >
-                  <LibraryDisclosureSummary>
-                    <span className="grid min-w-0 gap-1 text-start">
-                      <span className="font-semibold">
-                        {readingDate(row.day, getLocale())} · {row.chapter}
-                      </span>
-                      <span>
-                        {row.title} · {row.guide}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {row.finished ? m.collection_session_finished() : m.collection_session_todo()}
-                      </span>
-                    </span>
-                  </LibraryDisclosureSummary>
-                  {selected === sessionKey(row) && (
-                    <ReadingCheck
-                      key={JSON.stringify(row)}
-                      row={row}
-                      owner={owner}
-                      copyTo={copyTo}
-                      forgotten={() => {
-                        heading.current?.focus();
-                        setRows(rows.filter((item) => item !== row));
-                      }}
-                    />
-                  )}
-                </details>
+                />
                 {peers.has(row.id) && <ResourceIdentifier value={row.id} peers={peers.get(row.id)} />}
               </li>
             ))}
@@ -124,17 +100,51 @@ function Shelf({
   );
 }
 
-function ReadingCheck({
-  row,
-  forgotten,
-  owner,
-  copyTo,
-}: {
+type ReadingProps = {
   row: SessionNote;
   forgotten: () => void;
   owner: string | null;
   copyTo: string | null | undefined;
-}) {
+};
+
+function SavedReading({ row, forgotten, ...props }: ReadingProps) {
+  const [open, setOpen] = useState(false);
+  const details = useRef<HTMLDetailsElement>(null);
+  return (
+    <details
+      ref={details}
+      onToggle={(event) => {
+        if (event.currentTarget === event.target) setOpen(event.currentTarget.open);
+      }}
+    >
+      <LibraryDisclosureSummary className="scroll-mt-32">
+        <span className="grid min-w-0 gap-1 text-start">
+          <span className="font-semibold">
+            {readingDate(row.day, getLocale())} · {row.chapter}
+          </span>
+          <span>
+            {row.title} · {row.guide}
+          </span>
+          <span className="text-muted-foreground">
+            {row.finished ? m.collection_session_finished() : m.collection_session_todo()}
+          </span>
+        </span>
+      </LibraryDisclosureSummary>
+      {open && (
+        <ReadingCheck
+          key={JSON.stringify(row)}
+          {...props}
+          row={row}
+          forgotten={() => {
+            if (details.current?.contains(document.activeElement)) forgotten();
+          }}
+        />
+      )}
+    </details>
+  );
+}
+
+function ReadingCheck({ row, forgotten, owner, copyTo }: ReadingProps) {
   const [copy, setCopy] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const link = useRef<HTMLAnchorElement>(null);

@@ -1,3 +1,4 @@
+import { readingTarget } from '@rezics/operations/resource';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
@@ -10,6 +11,7 @@ import {
   type CalendarCase,
 } from '../../../kernel/fake/collection-exact-share';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
+import { changeSession } from '../../../library/collections/reader/collection-public-reading/session-notes';
 import { m } from '../../../paraglide/messages.js';
 import { productLink } from '../../../product-entry-navigation';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../../paraglide/runtime.js';
@@ -122,6 +124,52 @@ export const InterruptedAgenda: Story = programmeStory('interrupted');
 
 export const OpenClubEntry: Story = {
   render: () => <PageStory visitor="Signed Out" path="/collections" previewNewTabs prepareFixture={club.prepare} />,
+};
+
+function prepareQuestions() {
+  const release = club.prepare();
+  const notes = [original, duplicate].map((member, index) => {
+    const { day, chapter } = readingTarget(readings[index])!;
+    return {
+      collectionId: collection.id,
+      id: member.id,
+      target: 'subject/' + member.subjectId,
+      title: member.subject.label.value,
+      guide: 'Winter reading club',
+      chapter,
+      day,
+      finished: index === 0,
+      question: index ? 'Why a box instead of a sheep?' : 'Who else sees a hat?',
+    };
+  });
+  const created = notes.filter((row) => changeSession(null, row, undefined, row) === 'saved');
+  return () => {
+    release();
+    for (const row of created) changeSession(null, row, row, null);
+  };
+}
+
+export const CompareSavedReadings: Story = {
+  name: 'Compare questions from two readings of the same book',
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path="/collections" prepareFixture={prepareQuestions} />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByText(m.collection_session_list({ count: 2 })));
+    const shelf = canvasElement.querySelector<HTMLElement>('[data-saved-readings]')!;
+    const [first, second] = await within(shelf).findAllByRole('listitem');
+    const chapter = first!.querySelector('summary')!;
+    await userEvent.click(chapter);
+    await userEvent.click(await within(first!).findByRole('button', { name: m.collection_session_check() }));
+    const current = await within(first!).findByRole('link');
+    await userEvent.click(second!.querySelector('summary')!);
+    await within(second!).findByText('Why a box instead of a sheep?');
+    await expect(current).toBeVisible();
+    await expect(club.reads.map((entry) => entry.memberId)).toEqual([original.id]);
+    await userEvent.click(chapter);
+    await waitFor(() => expect(current).not.toBeInTheDocument());
+    await expect(chapter).toHaveFocus();
+    await expect(within(second!).getByText('Why a box instead of a sheep?')).toBeVisible();
+  },
 };
 
 export const RevealFirstChapter: Story = {
