@@ -1,10 +1,12 @@
 /** A small native catalogue for the dedicated loopback development stack. */
+import { existsSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
 import { createKernelClient, decodeKernelFailure, type KernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
+import { sameBookBody } from '@rezics/reader/source';
 import * as v from 'valibot';
 import { booksPilotAuthorScopes } from '../../../services/auth/scripts/books-pilot.ts';
 import { createAccountTokenProvider } from '../../../services/importer/src/api/credentials.ts';
@@ -12,12 +14,14 @@ import { normalizeBookIsbn } from '../src/books/catalogue/isbn-intake.ts';
 import { hostedOccurrenceId } from '../src/studio/hosted-structure.ts';
 import { createJourneyPost, publishJourneyChapters } from '../tests/native/hosted-book-journey-fixture.ts';
 import { bookCoverageInput } from './book-coverage.ts';
+import { observePilot } from './book-pilot-reader.ts';
 
 const stack = resolve(import.meta.dir, '../../../.temp/local-stack');
 const output = resolve(stack, 'books');
 const title = 'The Lantern Ferry';
 const isbn = '0-306-40615-2';
 const proof = 'The Sounding Bell';
+const verify = 'verify-withdraw-revoke';
 
 async function clients() {
   const seed = parseEnv(await Bun.file(resolve(stack, 'seed.env')).text());
@@ -52,6 +56,7 @@ async function clients() {
     return createKernelClient(origin!, { headers: { authorization: 'Bearer ' + (await token()) } });
   }
   return {
+    account,
     editor: await connect(seed.REZICS_DEV_PERSONA_CLIENT, ['subject:create', 'subject:read', 'statement:propose']),
     author: await connect(seed.REZICS_DEV_SHOWCASE_CLIENT, authorScopes),
   };
@@ -132,6 +137,11 @@ const bell = [
   ],
 ] as const;
 
+function pilotPost(name: string, suffix: string, prose: string) {
+  const id = key(name + '-' + suffix);
+  return { id, body: fromPlainText(prose, 'text', () => id) };
+}
+
 // The author publishes only the opening. Each private Post gets its own Book-scoped permission.
 async function publish(
   author: KernelClient,
@@ -142,8 +152,7 @@ async function publish(
   text: readonly (readonly [string, string])[],
 ) {
   function post(suffix: string, heading: string, prose: string, opening = false) {
-    const id = key(name + '-' + suffix);
-    const body = fromPlainText(prose, 'text', () => id);
+    const { id, body } = pilotPost(name, suffix, prose);
     return createJourneyPost(
       author,
       PAGE_GLOBAL_CONTEXT,
@@ -278,11 +287,15 @@ async function proofCopy(editor: KernelClient, author: KernelClient) {
   return { separate, control };
 }
 
-async function main() {
-  const [action, ...extra] = Bun.argv.slice(2);
-  if (extra.length || (action !== 'prepare' && action !== 'withdraw' && action !== 'revoke'))
-    throw new Error('Use books:pilot prepare, withdraw or revoke');
-  const { editor, author } = await clients();
+async function main(action: string) {
+  if (
+    action === verify &&
+    (existsSync(resolve(import.meta.dir, '../../../.git')) ||
+      process.env.REZICS_WALK_STACK_SLOT ||
+      process.env.REZICS_SEARCH_PILOT)
+  )
+    throw new Error('Use a fresh dedicated Books export');
+  const { editor, author, account } = await clients();
   if (action === 'prepare') {
     await mkdir(output, { recursive: true, mode: 0o700 });
     await prepare(editor, author);
@@ -290,14 +303,44 @@ async function main() {
     return;
   }
   const manifest = Bun.file(resolve(output, 'all.json'));
-  if (!(await manifest.exists())) throw new Error('Prepare the pilot first');
-  const sample = v.parse(bookCoverageInput, await manifest.json()).find((item) => item.query === proof);
+  if (!(await manifest.exists()) || manifest.size > 1024 * 1024) throw new Error('Prepare the pilot first');
+  const prepared = await manifest.text();
+  const samples = v.parse(bookCoverageInput, JSON.parse(prepared));
+  const sample = samples.find((item) => item.query === proof);
+  const chapter = sample?.chapters[0];
+  if (!sample?.id || !chapter || chapter === 'unmapped') throw new Error('Prepare the withdrawal control first');
+  if (
+    action === verify &&
+    (samples.length !== 6 ||
+      samples.flatMap((row) => row.chapters).length !== 5 ||
+      sample.type !== 'schema:Book' ||
+      sample.chapters.length !== 1 ||
+      chapter.language !== 'en' ||
+      chapter.occurrenceId !== (await hostedOccurrenceId(chapter.catalogueId, key('bell-chapter-0'))))
+  )
+    throw new Error('The original chapter controls changed');
+  const pilot =
+    action === verify
+      ? await observePilot(
+          samples,
+          sample.id,
+          account,
+          pilotPost('bell', 'source-0', bell[0][1]).body,
+          pilotPost('pocket', 'source-1', pocket[1][1]).body,
+        )
+      : undefined;
+  if (
+    pilot &&
+    pilot.positive.selection.occurrenceId !==
+      (await hostedOccurrenceId(pilot.positive.publication.id, key('pocket-chapter-1')))
+  )
+    throw new Error('The original French chapter changed');
+
   const { separate, control } = await proofCopy(editor, author);
   const permit = control.disclosures[0]!;
-  const chapter = sample?.chapters[0];
-  if (sample?.id !== separate || !chapter || chapter === 'unmapped' || chapter.catalogueId !== permit.catalogueId)
+  if (sample.id !== separate || chapter.catalogueId !== permit.catalogueId)
     throw new Error('The prepared control no longer matches this stack');
-  if (action === 'withdraw') {
+  async function withdraw() {
     const receipt = received(
       'withdraw contents',
       await author.hostedCatalogues({ id: permit.catalogueId }).$publish.post(
@@ -311,16 +354,58 @@ async function main() {
     );
     if (receipt.catalogueId !== permit.catalogueId || receipt.revisionId === control.publicationRevisionId)
       throw new Error('The withdrawal did not return a new release on the selected Book');
-    console.info({ operation: 'withdraw', catalogueId: receipt.catalogueId, revisionId: receipt.revisionId });
-  } else {
+    return receipt;
+  }
+  async function revoke() {
     const receipt = received(
       'revoke disclosure',
       await author.posts({ id: permit.target.postId }).$revokeRevisionDisclosure.post(permit, command('bell-revoke')),
     );
-    if (receipt.catalogueId !== permit.catalogueId || receipt.state !== 'revoked')
+    if (
+      receipt.catalogueId !== permit.catalogueId ||
+      receipt.disclosureId !== permit.disclosureId ||
+      receipt.state !== 'revoked'
+    )
       throw new Error('The permission was not revoked on the selected Book');
+    return receipt;
+  }
+  if (pilot) {
+    const { publication, selection } = pilot.bell;
+    if (
+      publication.id !== permit.catalogueId ||
+      publication.structureRevisionId !== control.structureRevisionId ||
+      publication.releaseRevisionId !== control.publicationRevisionId ||
+      selection.occurrenceId !== control.chapters[0]!.occurrenceId ||
+      !sameBookBody(selection.body, permit.target)
+    )
+      throw new Error('The current chapter differs from the writer receipt');
+    const reader = await pilot.save();
+    if (prepared !== (await manifest.text())) throw new Error('The original manifest changed');
+    const replacement = await withdraw();
+    console.info('The writer confirmed withdrawal. Checking current contents and the old release.');
+    await reader.withdrawn(replacement.revisionId);
+    if (prepared !== (await manifest.text())) throw new Error('The original manifest changed');
+    await revoke();
+    console.info('The writer confirmed revocation. Checking public access and a new sign-in.');
+    await reader.revoked();
+  } else if (action === 'withdraw') {
+    const receipt = await withdraw();
+    console.info({ operation: 'withdraw', catalogueId: receipt.catalogueId, revisionId: receipt.revisionId });
+  } else if (action === 'revoke') {
+    const receipt = await revoke();
     console.info({ operation: 'revoke', catalogueId: receipt.catalogueId, state: receipt.state });
   }
 }
 
-await main();
+const [action, ...extra] = Bun.argv.slice(2);
+if (extra.length || (action !== 'prepare' && action !== 'withdraw' && action !== 'revoke' && action !== verify))
+  throw new Error('Use books:pilot prepare, withdraw, revoke or verify-withdraw-revoke');
+if (action === verify) {
+  try {
+    await main(action);
+  } catch {
+    // Native failures may include private data. Preserve the last completed stage only.
+    console.error('Pilot verification stopped. Inspect the last completed stage before starting a fresh export.');
+    process.exitCode = 1;
+  }
+} else await main(action);
