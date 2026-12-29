@@ -6,7 +6,7 @@ import pg from 'pg';
 import { readFreshness } from '../../src/search/freshness.ts';
 import { subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { searchSubjects } from '../../src/search/query.ts';
 import { createDriverClient, type DriverClient } from './support/driver-client.ts';
 import { subjectSourceRevision } from './support/native-generation.ts';

@@ -115,7 +115,7 @@ export function changedBindings(file: string, previous: string | undefined, text
     before && previous !== undefined
       ? removedBindings(exportedNames(before, previous), exportedNames(after, text))
       : undefined;
-  return { added, removed };
+  return { added, removed, before: before?.program, after: after.program };
 }
 
 function literalImport(node: Node | null | undefined) {

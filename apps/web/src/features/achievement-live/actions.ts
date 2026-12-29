@@ -15,12 +15,11 @@ import type {
   AchievementVisibility,
 } from '../achievements';
 import {
-  isAchievementNoticeProofTarget,
   isAchievementVersionComparisonInput,
   matchesAchievementVersionComparison,
   type AchievementNoticeProof,
-  type AchievementNoticeProofTarget,
 } from '../achievements/contracts';
+import { achievementNoticeProofTarget, type AchievementNoticeProofTarget } from '../achievements/proof-address';
 import type { AchievementReadResult, NativeAchievementCall } from './transport.server';
 
 export type AchievementPage<Row> = { rows: Row[]; next: string | null };
@@ -99,9 +98,9 @@ export const readAchievementUnlockNotices = createServerFn({ method: 'GET' }).ha
 
 export const readAchievementNoticeProof = createServerFn({ method: 'GET' })
   .validator((value: AchievementNoticeProofTarget) => {
-    if (!isAchievementNoticeProofTarget(value)) throw new Error('Invalid achievement notice proof');
-    const { key, version, proofId } = value;
-    return { key, version, proofId };
+    const target = achievementNoticeProofTarget(value);
+    if (!target) throw new Error('Invalid achievement notice proof');
+    return target;
   })
   .handler(async ({ data: { key, version, proofId } }): Promise<AchievementReadResult<AchievementNoticeProof>> => {
     const result = await achievementRequest<AchievementNoticeProof>((client, options) =>

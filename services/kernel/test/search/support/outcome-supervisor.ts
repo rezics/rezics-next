@@ -31,7 +31,7 @@ import { createReleasedBookImport } from './released-imports.ts';
 import { assertNativeGenerationCoverage } from './native-generation.ts';
 import { createSubjectSourceKeyPages } from '../../../src/semantic/subject-source-key-pages.ts';
 import { readFreshness } from '../../../src/search/freshness.ts';
-import { subjectConsumer } from '../../../src/search/runner.ts';
+import { subjectConsumer } from '../../../src/search/consumer-name.ts';
 import { subjectGenerations, subjectIndexName } from '../../../src/search/indices.ts';
 import { subjectTarget } from '../../../src/semantic/subject.ts';
 import { searchProxy } from './outcome-proxy.ts';

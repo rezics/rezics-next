@@ -15,9 +15,9 @@ import readLogCohort from './read-log-cohort.sql';
 import {
   advanceProjectedCheckpoint,
   advanceScheduledCheckpoint,
-  isScheduledRelay,
   tryAdvanceCheckpoint,
 } from './scheduled-checkpoints.ts';
+import { isScheduledRelay } from './relay-context.ts';
 
 export { parseRows, type CloudEvent, type Envelope, type LogRow, type StopReason } from './validated-log.ts';
 export { EVENT_TYPES } from './catalogue.ts';

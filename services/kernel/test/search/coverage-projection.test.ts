@@ -8,7 +8,7 @@ import { createCoverageStore } from '../../src/search/coverage-store.ts';
 import { createSubjectIndexer, type SubjectApplyGuard } from '../../src/search/indexer.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
 import { createCoverageFixture, holdBulk } from './coverage-fixture.ts';

@@ -1,4 +1,4 @@
-import { ProfileAchievementBadges } from '../../features/achievement-live/projections';
+import { ProfileAchievementBadges } from '../../features/achievement-live/profile-badges';
 import { AccountPageApplication } from '../../features/pages/account-page-application';
 import { pageProfile } from '../../features/pages/account-profile-reading';
 import type { AccountProfilePort } from '../../features/pages/account-profile-port';

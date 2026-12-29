@@ -1675,36 +1675,91 @@ function architectureEnvironmentPaths(manifest: ArchitectureManifest): Set<strin
   return paths;
 }
 
-// Read both ends in one bounded Git request. Blob lengths are bytes, including for
-// source with non-ASCII text. A missing path is normal for an added file or optional config.
-export function publicationBlobs(root: string, env: NodeJS.ProcessEnv, names: string[]) {
-  const result = spawnSync('git', ['--no-replace-objects', 'cat-file', '--batch', '-Z'], {
+const publicationByteLimit = 8 * 1024 * 1024;
+
+function readObjects(root: string, env: NodeJS.ProcessEnv, names: string[], mode: '--batch' | '--batch-check') {
+  const result = spawnSync('git', ['--no-replace-objects', 'cat-file', mode, '-Z'], {
     cwd: root,
     env,
     input: names.join('\0') + '\0',
-    maxBuffer: 8 * 1024 * 1024,
+    maxBuffer: publicationByteLimit,
     timeout: 2500,
   });
+  if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ENOBUFS') throw result.error;
   if (result.error || result.status !== 0) throw new Error('Cannot read published architecture inputs.');
+  return result.stdout;
+}
+
+function publishedBodySize(header: string, name: string) {
+  if (header === name + ' missing') return;
+  const bytes = Number(/^[0-9a-f]+ blob (\d+)$/.exec(header)?.[1]);
+  if (!Number.isSafeInteger(bytes)) throw new Error('Invalid published source size.');
+  return bytes;
+}
+
+// Read both ends in one bounded Git request. Blob lengths are bytes, including for
+// source with non-ASCII text. A missing path is normal for an added file or optional config.
+export function publicationBlobs(root: string, env: NodeJS.ProcessEnv, names: string[]) {
   const blobs = new Map<string, string>();
-  const bytes = result.stdout;
+  const bytes = readObjects(root, env, names, '--batch');
   let offset = 0;
   for (const name of names) {
     const end = bytes.indexOf(0, offset);
     if (end < 0) throw new Error('Incomplete Git object header.');
     const header = bytes.toString('utf8', offset, end);
     offset = end + 1;
-    if (header === name + ' missing') continue;
-    const size = Number(/^[0-9a-f]+ blob (\d+)$/.exec(header)?.[1]);
-    if (!Number.isSafeInteger(size) || bytes[offset + size] !== 0) throw new Error('Incomplete Git object.');
+    const size = publishedBodySize(header, name);
+    if (size === undefined) continue;
+    if (bytes[offset + size] !== 0) throw new Error('Incomplete Git object.');
     blobs.set(name, bytes.toString('utf8', offset, offset + size));
     offset += size + 1;
   }
   return blobs;
 }
 
+// Keep both revisions of each source together. Only an oversized request pays for a
+// size lookup. Never inspect partial output or retry a timeout or a broken object.
+function* publishedSources(root: string, env: NodeJS.ProcessEnv, files: string[], revisions: string[]) {
+  for (let index = 0; index < files.length; index += 128) {
+    const batch = files.slice(index, index + 128);
+    const width = revisions.length;
+    const names = batch.flatMap((path) => revisions.map((rev) => rev + ':' + path));
+    try {
+      yield { batch, blobs: publicationBlobs(root, env, names) };
+      continue;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOBUFS' || batch.length === 1) throw error;
+    }
+    // --batch-check emits the same NUL-terminated headers as --batch, without the bodies.
+    const headers = readObjects(root, env, names, '--batch-check').toString('utf8').split('\0');
+    if (headers.length !== names.length + 1) throw new Error('Incomplete published source sizes.');
+    let start = 0;
+    let bytes = 0;
+    for (let i = 0; i < batch.length; i++) {
+      let size = 0;
+      for (let j = i * width; j < (i + 1) * width; j++) {
+        const header = headers[j]!;
+        size += Buffer.byteLength(header) + 1;
+        const body = publishedBodySize(header, names[j]!);
+        if (body !== undefined) size += body + 1;
+      }
+      if (size > publicationByteLimit) throw new Error('Published source exceeds the request limit.');
+      if (bytes + size > publicationByteLimit) {
+        yield {
+          batch: batch.slice(start, i),
+          blobs: publicationBlobs(root, env, names.slice(start * width, i * width)),
+        };
+        start = i;
+        bytes = 0;
+      }
+      bytes += size;
+    }
+    yield { batch: batch.slice(start), blobs: publicationBlobs(root, env, names.slice(start * width)) };
+  }
+}
+
 // An unchanged binding can move from a deferred function to a top-level read.
-// Only the edited sources can report findings. Their direct dependencies establish literal leaves.
+// An unchanged caller can also lose its exemption when a literal provider starts executing code.
 function kernelInitializerAdvice(
   root: string,
   sources: Map<string, ImportEdge[]>,
@@ -1739,6 +1794,7 @@ function directImportReview(
   options: {
     baseline?: BoundaryBaseline;
     changedKernel?: Map<string, ImportEdge[]>;
+    visibilityChanges?: ReadonlySet<ImportEdge>;
     preload?: (paths: string[]) => void;
   } = {},
 ) {
@@ -1782,6 +1838,8 @@ function directImportReview(
         const open: string[] = [];
         // An exception for one rule does not cover a second problem on the same import.
         for (const [rule, reason] of problems) {
+          // The import already existed. Only its entry permission changed.
+          if (options.visibilityChanges?.has(edge) && rule !== 'rule 2') continue;
           const detail = reason ?? 'private entry';
           const key = dependencyEdge(edge, target, reason);
           if (recorded?.has(`${source.id}\n${baselineKey({ rule, file, edge: key })}`))
@@ -1859,16 +1917,15 @@ function publishedExceptionAdvice(
   paths: readonly string[],
   removed: readonly string[],
   detached: Map<string, Set<string>>,
+  previous?: ArchitectureManifest,
 ): string[] {
   const manifestChanged = paths.includes(MANIFEST_PATH);
   const baselineChanged = paths.includes(BASELINE_PATH);
   if (removed.includes(BASELINE_PATH)) return [`Review removed boundary baseline ${BASELINE_PATH}.`];
   if (!manifestChanged && !baselineChanged && !removed.length && !detached.size) return [];
   const name = tip + ':' + BASELINE_PATH;
-  const previous = base + ':' + MANIFEST_PATH;
   const priorBaseline = base + ':' + BASELINE_PATH;
   const names = [name];
-  if (manifestChanged) names.push(previous);
   if (baselineChanged) names.push(priorBaseline);
   const blobs = publicationBlobs(root, env, names);
   const text = blobs.get(name);
@@ -1901,9 +1958,8 @@ function publishedExceptionAdvice(
       );
     };
   }
-  const prior = blobs.get(previous);
-  const wasVisible = prior && visibility(JSON.parse(prior));
-  const nowVisible = prior && visibility(manifest);
+  const wasVisible = previous && visibility(previous);
+  const nowVisible = previous && visibility(manifest);
   for (const [id, group] of Object.entries(baseline.modules)) {
     for (const { rule, file, edge } of group.violations) {
       if (rule !== 'rule 2') continue;
@@ -2087,6 +2143,21 @@ function addedBindingAdvice(
   return [...notices].sort();
 }
 
+// Only exact entries can be checked by following local literals. A public entry
+// restricted to composition still needs its application callers reviewed.
+function narrowedEntries(previous: ArchitectureManifest, current: ArchitectureManifest) {
+  const visible = new Set(current.modules.flatMap((module) => module.publicEntries));
+  const composition = new Set(current.modules.flatMap((module) => module.compositionEntries ?? []));
+  const lost = new Map<string, 'public' | 'composition'>();
+  for (const module of previous.modules) {
+    for (const path of module.compositionEntries ?? [])
+      if (!visible.has(path) && !composition.has(path)) lost.set(path, 'composition');
+    for (const path of module.publicEntries)
+      if (!visible.has(path) && CODE_EXTENSIONS.has(extname(path)) && !path.includes('*')) lost.set(path, 'public');
+  }
+  return lost;
+}
+
 // A moved export can leave an unchanged caller outside production roots.
 // Read only literal candidates in the published tree, including native fixtures.
 function movedProviderAdvice(
@@ -2098,14 +2169,17 @@ function movedProviderAdvice(
   tracked: KnownFiles,
   maxFiles: number,
   incomplete: Set<string>,
+  withdrawn: ReadonlyMap<string, 'public' | 'composition'>,
+  formerLeaves: ReadonlySet<string>,
+  revisit: (file: string, edge: ImportEdge, scope: 'public' | 'composition' | 'initializer') => void,
 ) {
-  const providers = new Set([...removed.keys(), ...deleted]);
+  const providers = new Set([...removed.keys(), ...deleted, ...withdrawn.keys(), ...formerLeaves]);
   const selected = callerCandidates(root, env, providers, tracked, maxFiles, tip, deleted);
   const notices = new Set<string>();
   for (let i = 0; i < selected.length; i += 64) {
     for (const [key, text] of publicationBlobs(root, env, selected.slice(i, i + 64))) {
       const file = key.slice(tip.length + 1);
-      if (deleted.size) {
+      if (deleted.size || withdrawn.size || formerLeaves.size) {
         const { imports, errors } = collectImports(text, file);
         if (errors.length) {
           incomplete.add(file);
@@ -2113,7 +2187,11 @@ function movedProviderAdvice(
         }
         for (const edge of imports) {
           const provider = relativeProvider(root, file, edge.specifier, tracked, deleted);
-          if (provider && deleted.has(provider))
+          if (!provider) continue;
+          const scope = withdrawn.get(provider);
+          if (scope && !deleted.has(provider)) revisit(file, edge, scope);
+          if (formerLeaves.has(provider)) revisit(file, edge, 'initializer');
+          if (deleted.has(provider))
             notices.add(file + ':' + edge.line + ' — ' + edge.specifier + ' still points to deleted ' + provider);
         }
       }
@@ -2147,6 +2225,7 @@ export function reviewPublishedImports(
   const detached = new Map<string, Set<string>>();
   const addedBindings = new Map<string, AddedBinding[]>();
   const removedExports = new Map<string, RemovedBindings>();
+  const formerLeaves = new Set<string>();
   const incomplete = new Set<string>();
   const generated = architectureTargets(manifest, []);
   const deleted = new Set(removed.filter((path) => CODE_EXTENSIONS.has(extname(path)) && !generated.has(path)));
@@ -2154,15 +2233,7 @@ export function reviewPublishedImports(
   if (files.length + deleted.size > maxFiles) throw new Error('Large publication.');
   const additions = new Map<string, ImportEdge[]>();
   const kernel = new Map<string, ImportEdge[]>();
-  // Bound the source bytes retained at once even for a multi-workspace publication.
-  const batchSize = 128;
-  for (let index = 0; index < files.length; index += batchSize) {
-    const batch = files.slice(index, index + batchSize);
-    const blobs = publicationBlobs(
-      root,
-      env,
-      batch.flatMap((path) => [tip + ':' + path, base + ':' + path]),
-    );
+  for (const { batch, blobs } of publishedSources(root, env, files, [tip, base])) {
     for (const file of batch) {
       const source = blobs.get(tip + ':' + file);
       if (source === undefined) throw new Error('Missing published source.');
@@ -2174,6 +2245,14 @@ export function reviewPublishedImports(
         try {
           const changes = changedBindings(file, previous, source);
           if (!changes) incomplete.add(file);
+          if (
+            file.startsWith('services/kernel/src/') &&
+            !file.endsWith('.d.ts') &&
+            changes?.before &&
+            literalLeaf(changes.before) &&
+            !literalLeaf(changes.after)
+          )
+            formerLeaves.add(file);
           if (changes?.removed?.size) removedExports.set(file, changes.removed);
           if (changes?.added.length) addedBindings.set(file, changes.added);
         } catch {
@@ -2198,16 +2277,36 @@ export function reviewPublishedImports(
     }
   }
   let exceptions: string[];
+  let previous: ArchitectureManifest | undefined;
+  let withdrawn = new Map<string, 'public' | 'composition'>();
   try {
-    exceptions = publishedExceptionAdvice(root, env, base, tip, manifest, paths, removed, detached);
+    if (paths.includes(MANIFEST_PATH)) {
+      const name = base + ':' + MANIFEST_PATH;
+      const text = publicationBlobs(root, env, [name]).get(name);
+      if (text) {
+        previous = JSON.parse(text) as ArchitectureManifest;
+        withdrawn = narrowedEntries(previous, manifest);
+      }
+    }
+    exceptions = publishedExceptionAdvice(root, env, base, tip, manifest, paths, removed, detached, previous);
   } catch {
     exceptions = [
       'Boundary exception review unavailable. Compare the baseline and confirm unused records with the full architecture scan.',
     ];
   }
   if (parserUnavailable)
-    exceptions.unshift('Review named imports and removed exports manually. The syntax parser was unavailable.');
-  if (!additions.size && !kernel.size && !addedBindings.size && !removedExports.size && !deleted.size)
+    exceptions.unshift(
+      'Review named imports, removed exports and Kernel initializers manually. The syntax parser was unavailable.',
+    );
+  if (
+    !additions.size &&
+    !kernel.size &&
+    !addedBindings.size &&
+    !removedExports.size &&
+    !deleted.size &&
+    !withdrawn.size &&
+    !formerLeaves.size
+  )
     return { issues: [], outsideRoots: [], initializers: [], exceptions, incomplete: [...incomplete] };
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
     cwd: root,
@@ -2232,14 +2331,48 @@ export function reviewPublishedImports(
       );
     }
   }
-  if (removedExports.size || deleted.size) {
+  const visibilityChanges = new Set<ImportEdge>();
+  if (removedExports.size || deleted.size || withdrawn.size || formerLeaves.size) {
     try {
-      moved.push(...movedProviderAdvice(root, env, tip, removedExports, deleted, supplied, maxFiles, incomplete));
+      const edited = new Set(files);
+      const revisit = (file: string, edge: ImportEdge, scope: 'public' | 'composition' | 'initializer') => {
+        if (!isProductionPath(file, manifest)) return;
+        if (scope === 'initializer') {
+          // Edited callers already include all imports. Revisit only affected edges in unchanged callers.
+          if (!file.startsWith('services/kernel/src/') || edited.has(file)) return;
+          const edges = kernel.get(file) ?? [];
+          edges.push(edge);
+          kernel.set(file, edges);
+          return;
+        }
+        if (!previous) return;
+        if (scope === 'composition' && moduleForFile(file, previous)[0]?.kind !== 'composition root') return;
+        const edges = additions.get(file) ?? [];
+        if (edges.some((item) => stableEdge(item, '') === stableEdge(edge, ''))) return;
+        edges.push(edge);
+        additions.set(file, edges);
+        visibilityChanges.add(edge);
+      };
+      moved.push(
+        ...movedProviderAdvice(
+          root,
+          env,
+          tip,
+          removedExports,
+          deleted,
+          supplied,
+          maxFiles,
+          incomplete,
+          withdrawn,
+          formerLeaves,
+          revisit,
+        ),
+      );
     } catch {
       exceptions.unshift(
         Number.isFinite(maxFiles)
-          ? 'Check callers of removed files and exports with bun scripts/architecture.ts --imports ' + base + ' ' + tip
-          : 'Review callers of removed files and exports directly. The published caller list was unavailable.',
+          ? 'Check callers of changed providers with bun scripts/architecture.ts --imports ' + base + ' ' + tip
+          : 'Review callers of changed providers directly. The published caller list was unavailable.',
       );
     }
   }
@@ -2256,11 +2389,10 @@ export function reviewPublishedImports(
     () =>
       directImportReview(root, manifest, additions, tracked, {
         changedKernel: kernel,
+        visibilityChanges,
         preload(paths) {
-          for (let i = 0; i < paths.length; i += batchSize) {
-            const names = paths.slice(i, i + batchSize).map((path) => tip + ':' + path);
-            for (const [name, value] of publicationBlobs(root, env, names)) config.set(name, value);
-          }
+          for (const { blobs } of publishedSources(root, env, paths, [tip]))
+            for (const [name, value] of blobs) config.set(name, value);
         },
       }),
   );

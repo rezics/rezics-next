@@ -3,7 +3,7 @@ import type { Pool } from 'pg';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
-import { withScheduledRelay } from '../../src/events/scheduled-checkpoints.ts';
+import { withScheduledRelay } from '../../src/events/relay-context.ts';
 import { createSubjectIndexer } from '../../src/search/indexer.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';

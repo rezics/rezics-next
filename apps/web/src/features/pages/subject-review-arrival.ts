@@ -1,10 +1,14 @@
 import { useLocation } from '@tanstack/react-router';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { subjectVisitReturn } from './subject-visit-navigation';
 
+export function subjectReviewRequested(href: string, id: string, locale: string): boolean {
+  return href?.endsWith('#candidate-review') && href.startsWith(`/${locale}/subjects/${id}/`);
+}
+
 /** Only the Global Details reader owns this fragment. Keep the public Sources handoff through sign-in. */
-export function subjectReviewArrival(href: string, id: string, locale: string): string | undefined {
-  if (!href?.endsWith('#candidate-review') || !href.startsWith(`/${locale}/subjects/${id}/`)) return;
+export function subjectReviewArrival(href: string, id: string, locale: string) {
+  if (!subjectReviewRequested(href, id, locale)) return;
   const url = new URL(href, 'https://rezics.invalid');
   const parts = url.pathname.split('/');
   const params = url.searchParams;
@@ -22,22 +26,33 @@ export function subjectReviewArrival(href: string, id: string, locale: string): 
     return;
   const target = new URLSearchParams();
   const field = params.get('candidateField');
-  if (field && field.length <= 256) target.set('candidateField', field);
+  const initialProperty = field && field.length <= 256 ? field : undefined;
+  if (initialProperty) target.set('candidateField', initialProperty);
   const via = subjectVisitReturn(params.get('via'), locale);
-  if (via === url.pathname.replace(/\/details$/, '/sources#subject-sources-heading')) {
-    target.set('via', via);
+  const sourceReturn = via === url.pathname.replace(/\/details$/, '/sources#subject-sources-heading') ? via : undefined;
+  let correction: string | undefined;
+  if (sourceReturn) {
+    target.set('via', sourceReturn);
     const statement = params.get('sourceStatement');
-    if (target.has('candidateField') && statement && /^[0-9a-f-]{36}$/i.test(statement))
+    if (initialProperty && statement && /^[0-9a-f-]{36}$/i.test(statement)) {
       target.set('sourceStatement', statement);
+      const edit = new URLSearchParams({ property: initialProperty, statement, returnTo: 'sources' });
+      correction = `${url.pathname.replace(/\/details$/, '/edit')}?${edit}`;
+    }
   }
-  return `${url.pathname}${target.size ? `?${target}` : ''}${url.hash}`;
+  return {
+    href: `${url.pathname}${target.size ? `?${target}` : ''}${url.hash}`,
+    initialProperty,
+    sourceReturn,
+    correction,
+  };
 }
 
 /** Keep the one-shot intent outside the keyed reader. A new session alone must never reclaim focus. */
 export function useSubjectReviewArrival(id: string, locale: string) {
-  const location = useLocation();
-  const href = subjectReviewArrival(location.publicHref, id, locale);
-  const visit = href && JSON.stringify([location.state.__TSR_key, href]);
+  const { publicHref, state } = useLocation();
+  const arrival = useMemo(() => subjectReviewArrival(publicHref, id, locale), [publicHref, id, locale]);
+  const visit = arrival && JSON.stringify([state.__TSR_key, arrival.href]);
   const finished = useRef<string | undefined>(undefined);
   const [control, setControl] = useState<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -78,5 +93,5 @@ export function useSubjectReviewArrival(id: string, locale: string) {
       });
     return dispose;
   }, [control, visit]);
-  return href ? { href, setControl } : undefined;
+  return arrival ? { ...arrival, setControl } : undefined;
 }

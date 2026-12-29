@@ -4,9 +4,9 @@ import { optionalSemanticFailure } from './optional-semantic.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
-import type { Fact } from '../search/hits.ts';
 import { routeOf } from '../route/route.ts';
 import { nativeCopyListContext, type NativeCopyListContext } from '../semantic/adapters/index.ts';
+import type { CopyWorkListFact } from '../semantic/index.ts';
 import { withCopyReadConnection } from './copy-read-connection.ts';
 import { peekLibraryDomain } from './domain-binding.ts';
 type SubjectSummary = NonNullable<
@@ -14,14 +14,15 @@ type SubjectSummary = NonNullable<
 >;
 
 type IdentityMapping = Awaited<ReturnType<NativeCopyListContext['mappings']>>[number];
+type ListFacts = Record<string, CopyWorkListFact[]>;
 
 export const COPY_LIST_CONTEXT_MAX_ROWS = 100;
 export const COPY_LIST_CONTEXT_MAX_BYTES = 65_536;
 
 export type CopyListContextIdentity = Readonly<{ id: string; labels: Record<string, string> }>;
 export type CopyListContext =
-  | Readonly<{ state: 'available'; work: readonly CopyListContextIdentity[]; facts: Record<string, Fact[]> }>
-  | Readonly<{ state: 'unsupported'; facts: Record<string, Fact[]> }>
+  | Readonly<{ state: 'available'; work: readonly CopyListContextIdentity[]; facts: ListFacts }>
+  | Readonly<{ state: 'unsupported'; facts: ListFacts }>
   | Readonly<{ state: 'scope' | 'withheld' | 'missing' | 'unavailable' }>;
 
 export type CopyListContextDependencies = {
@@ -63,7 +64,7 @@ function sameMapping(left: IdentityMapping | undefined, right: IdentityMapping |
   return false;
 }
 
-function disclosedFacts(facts: Record<string, Fact[]>): Record<string, Fact[]> {
+function disclosedFacts(facts: ListFacts): ListFacts {
   // Semantic list presentation has not adopted a completeness-aware work/release
   // association result. Do not let a partial relation fact become an association.
   return Object.fromEntries(Object.entries(facts).filter(([property]) => property !== forbiddenAssociation));
@@ -110,7 +111,7 @@ async function attachCopyListContextWithinDeadline<T extends ContextCopy>(
   let after: IdentityMapping[] | null = null;
   let platforms = new Map<string, SubjectSummary | null>();
   let summaries = new Map<string, SubjectSummary | null>();
-  let facts = new Map<string, { id: string; facts: Record<string, Fact[]> } | null>();
+  let facts = new Map<string, { id: string; facts: ListFacts } | null>();
   let semanticUnavailable = false;
   let releaseBefore: { digest: string; head: number } | null = null;
 

@@ -116,13 +116,19 @@ test('a current signed-out observation preserves the localized document redirect
       subject: null,
       csrfToken: null,
     });
-    await expect(requireSignedIn({ context: { queryClient }, location: location() })).rejects.toMatchObject({
-      options: {
-        href: `/auth/sign-in?return_to=${encodeURIComponent('/fr/settings?from=account')}`,
-        statusCode: 302,
-        reloadDocument: true,
-      },
-    });
+    const settings = '/fr/settings?from=account';
+    const shortcuts = ['#contribution-progress', '#muted-discussions'];
+    for (const hash of ['#security', ...shortcuts, '#contribution-progress-other', '#muted-discussions-other']) {
+      const target = shortcuts.includes(hash) ? settings + hash : settings;
+      const access = requireSignedIn({ context: { queryClient }, location: location(settings + hash) });
+      await expect(access).rejects.toMatchObject({
+        options: {
+          href: `/auth/sign-in?return_to=${encodeURIComponent(target)}`,
+          statusCode: 302,
+          reloadDocument: true,
+        },
+      });
+    }
   } finally {
     queryClient.clear();
   }

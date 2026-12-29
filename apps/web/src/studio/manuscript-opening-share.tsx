@@ -10,6 +10,7 @@ import {
 import { Share2Icon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import * as v from 'valibot';
+import { bookIdLabel } from '../books/book-id-label';
 import { hostedOpeningHref } from '../books/reader/address';
 import { readWithin } from '../kernel/read-deadline';
 import { BookShareActions } from '../media/book-share-dialog';
@@ -20,7 +21,6 @@ import { readPublicOpeningTitle } from './hosted-release-reader-link-public';
 import { manuscriptInput } from './manuscript-contract';
 import { DiscoverySettings } from './manuscript-discovery-settings';
 import { manuscriptCopy } from './manuscript-editor-copy';
-import { titleCopy } from './manuscript-title-copy';
 
 type Props = {
   catalogueId: string;
@@ -96,7 +96,7 @@ function OpeningLink({ catalogueId, openingRevisionId, hasRelease, current, loca
             <div className="flex min-w-0 flex-wrap items-center gap-x-2">
               <span className="text-sm text-muted-foreground">{m.studio_books_published({}, { locale })}</span>
               <bdi className="text-lg font-semibold wrap-anywhere">{title}</bdi>
-              <ResourceIdentifier value={catalogueId} label={titleCopy[locale].bookId} locale={locale} />
+              <ResourceIdentifier value={catalogueId} label={bookIdLabel[locale]} locale={locale} />
             </div>
           ) : null}
           <DialogDescription ref={status} tabIndex={-1} className="text-sm" role="status">

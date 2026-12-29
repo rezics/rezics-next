@@ -16,7 +16,8 @@ import { pageText } from '../../pages/shared';
 import { RoutePage, type RoutePageData } from '../../pages/route';
 import { subjectPageMessages } from '../../pages/route-support';
 import { receiveZonePage } from '../../../zones/receive';
-import { ZoneComposedPage, ZonePageSurface } from '../../../zones/zone-shell';
+import { ZoneComposedPage } from '../../../zones/zone-shell';
+import { ZonePageSurface } from '../../../zones/zone-page-surface';
 import type { ZonePageResponse } from './model';
 import { previewSources } from './preview-sources';
 

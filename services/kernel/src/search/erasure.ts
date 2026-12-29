@@ -38,7 +38,7 @@ import { createSearchWriterGuard, readSearchWriterGenerationActions } from './wr
 import { settleTypeCollectionRankErasure } from './type-collection-rank-publication.ts';
 import { assertNativeGenerationActionsVisible, GenerationReconciliationMismatch } from './generations.ts';
 import { isAdmittedSearchPrefix } from './consumer-name.ts';
-import { subjectConsumer } from './runner.ts';
+import { subjectConsumer } from './consumer-name.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
 import { type HistoryBarrier } from '../history/contract/index.ts';
 import type { SearchNativePorts } from './native-ports.ts';

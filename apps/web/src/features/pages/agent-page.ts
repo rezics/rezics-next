@@ -6,7 +6,7 @@ import { locales, type Locale } from '../../paraglide/runtime.js';
 import { originalLanguage } from '../../subject/language';
 import { pageHead, type PagePaths } from '../../shell/head';
 import { shareCardImage } from '../../shell/share-card';
-import type { ShareCardProjection } from '../../media/share-card';
+import type { ShareCardProjection } from '../../media/share-card-projection';
 import type { AccountProfile } from './account-read';
 import { agentPath, pageProfile } from './agent';
 import { subjectRead } from './subject-read';

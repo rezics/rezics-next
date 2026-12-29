@@ -3,7 +3,7 @@ import { readNativeSpoilerLevel } from '@rezics/filter';
 import { ProblemError } from '../../http/problem-error.ts';
 import type { Actor } from '../../request/access.ts';
 import { routeOf } from '../../route/route.ts';
-import type { CopyWorkWorkContext, SubjectIntroduction } from '../../semantic/copy-work-reader-port.ts';
+import type { CopyWorkWorkContext, SubjectIntroduction } from '../../semantic/index.ts';
 import { FEED_PAGE_LIMIT, type FeedItem, type FeedWorkAuthor } from '../contract/index.ts';
 import { readFeedPostPhotos } from '../feed-post-photos.ts';
 import { feedIntroduction, readFeedProse } from '../feed-summary.ts';

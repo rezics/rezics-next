@@ -4,7 +4,8 @@ import { createPool } from '../../src/database/pool.ts';
 import { createSubjectIndex, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { readSearchWriterPhysicalTarget } from '../../src/search/identity-epoch-participant-physical.ts';
-import { startSearchIndexing, subjectConsumer } from '../../src/search/runner.ts';
+import { startSearchIndexing } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import type { IndexedSubject, SubjectSnapshot, SubjectSource } from '../../src/search/source.ts';
 
 const databaseUrl = process.env.DATABASE_URL;

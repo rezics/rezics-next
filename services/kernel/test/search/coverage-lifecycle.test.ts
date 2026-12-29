@@ -11,7 +11,7 @@ import {
 import { documentActions, bulkLines } from '../../src/search/document.ts';
 import { createSubjectIndex, subjectAlias, subjectGenerations, subjectIndexName } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { createCoverageFixture } from './coverage-fixture.ts';
 

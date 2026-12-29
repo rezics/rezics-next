@@ -176,10 +176,13 @@ test('a moved story identifies the still-cited path at publication without chang
   mkdirSync(join(f.work, 'services/kernel/db/access/migrations'), { recursive: true });
   mkdirSync(join(f.work, 'services/platform/db'), { recursive: true });
   f.commit(f.work, 'services/platform/db/shared.txt', shared);
+  const previous = 'services/kernel/db/access/migrations/20261025140000_local.sql';
+  writeFileSync(join(f.work, previous), '-- migrate:up\nselect 3;');
   writeFileSync(join(f.work, mainDump), '-- access schema');
-  git(f.work, 'add', mainDump);
+  git(f.work, 'add', mainDump, previous);
   f.commit(f.work, sql, '-- migrate:up\nselect 1;');
   git(f.work, 'push', 'origin', 'HEAD:dev');
+  git(f.work, 'mv', previous, previous.replace('20261025140000', '20261025120000'));
   f.commit(f.work, edited, shelf(2));
   f.commit(f.work, input, "export type Label = string; export const title = 'New books';");
   git(f.work, 'rm', mainDump);
@@ -214,6 +217,8 @@ test('a moved story identifies the still-cited path at publication without chang
   expect(result.message).toContain(
     `Review Main, Platform migration inputs at ${tip}. 1 edited in place (20261025100000).`,
   );
+  expect(result.message).toContain('same SQL under a new version (20261025140000 → 20261025120000)');
+  expect(result.message).toContain('earlier pre-release histories in Main, Platform, use separate empty databases');
   expect(result.message).toContain(
     'before reusing data. Recheck Auth and Main schema.sql changes against captured dumps.',
   );
@@ -304,13 +309,54 @@ test('publication reports new private imports, external code and omitted data un
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 
-test('published Kernel initializers and removed native bindings stay visible with a dirty local dependency', () => {
+test('a manifest-only restriction reaches unchanged callers without revoking composition access', () => {
   const f = fixture();
-  const dir = 'services/kernel/src';
-  mkdirSync(join(f.work, dir), { recursive: true });
+  const dir = 'apps/web/src';
+  const page = dir + '/page.ts';
+  const root = dir + '/root.ts';
+  const view = dir + '/peer/view.ts';
+  const bind = dir + '/peer/bind.ts';
+  const manifest = (restrict: boolean) =>
+    JSON.stringify({
+      version: 1,
+      sourceRoots: [{ path: dir, extensions: ['.ts'] }],
+      modules: [
+        { id: 'web', kind: 'adapter', paths: [page], publicEntries: [], allowedDependencies: ['peer'] },
+        { id: 'routes', kind: 'composition root', paths: [root], publicEntries: [], allowedDependencies: ['peer'] },
+        {
+          id: 'peer',
+          kind: 'adapter',
+          paths: [dir + '/peer/**'],
+          allowedDependencies: [],
+          publicEntries: restrict ? [] : [view],
+          compositionEntries: restrict ? [view] : [bind],
+        },
+      ],
+    });
+  mkdirSync(join(f.work, dir, 'peer'), { recursive: true });
   mkdirSync(join(f.work, 'docs/architecture'), { recursive: true });
+  writeFileSync(join(f.work, page), "import type { View } from './peer/view';");
+  writeFileSync(join(f.work, root), "import './peer/view';\nimport './peer/bind';");
+  writeFileSync(join(f.work, view), 'export type View = string;');
+  writeFileSync(join(f.work, bind), 'export const bind = true;');
+  git(f.work, 'add', dir);
+  f.commit(f.work, 'docs/architecture/modules.json', manifest(false));
+  git(f.work, 'push', 'origin', 'HEAD:dev');
+  f.commit(f.work, 'docs/architecture/modules.json', manifest(true));
+  const result = f.finish();
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain(page + ':1 — web -> peer via ' + view + ' (private entry)');
+  expect(result.message).toContain(root + ':2 — routes -> peer via ' + bind + ' (private entry)');
+  expect(result.message).not.toContain(root + ':1 —');
+});
+
+function kernelSources(f: ReturnType<typeof fixture>) {
+  const { work } = f;
+  const dir = 'services/kernel/src';
+  mkdirSync(join(work, dir), { recursive: true });
+  mkdirSync(join(work, 'docs/architecture'), { recursive: true });
   f.commit(
-    f.work,
+    work,
     'docs/architecture/modules.json',
     JSON.stringify({
       version: 1,
@@ -318,6 +364,39 @@ test('published Kernel initializers and removed native bindings stay visible wit
       modules: [{ id: 'kernel', kind: 'adapter', paths: [dir + '/**'], publicEntries: [], allowedDependencies: [] }],
     }),
   );
+  return dir;
+}
+
+test('a published Kernel provider loses its literal exemption for unchanged direct callers', () => {
+  const f = fixture();
+  const dir = kernelSources(f);
+  const leaf = dir + '/defaults.ts';
+  f.commit(f.work, leaf, 'export const cap = 4;');
+  f.commit(f.work, dir + '/prior.ts', 'export const count = Number("1");');
+  const base = f.commit(
+    f.work,
+    dir + '/unchanged.ts',
+    [
+      "import { cap } from './defaults';",
+      "import { count } from './prior';",
+      'export const existing = count;',
+      'export const ceiling = cap;',
+      'export function deferred() { return cap; }',
+    ].join('\n'),
+  );
+  git(f.work, 'push', 'origin', 'HEAD:dev');
+  git(f.root, 'merge', '--ff-only', base);
+  f.commit(f.work, leaf, 'export const cap = Number("4");');
+  const result = f.finish(branch, f.work);
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain('ceiling reads cap from ./defaults at load time');
+  expect(result.message).not.toContain('existing reads count');
+  expect(result.message).not.toContain('deferred reads cap');
+});
+
+test('published Kernel initializers and removed native bindings stay visible with a dirty local dependency', () => {
+  const f = fixture();
+  const dir = kernelSources(f);
   const provider = dir + '/provider.ts';
   const caller = dir + '/consumer.ts';
   const native = 'apps/web/tests/native/stack.tsx';

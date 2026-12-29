@@ -4,7 +4,7 @@ import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { subjectAlias, subjectIndexName, SUBJECT_SORT_FORMAT } from '../../src/search/indices.ts';
 import { compileKinds, CURRENT_METADATA_RETENTION, kindDigest } from '../../src/search/query.ts';
 import { createSearchService } from '../../src/search/service.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import freshness from '../../src/search/freshness.sql';
 import { createFakeSource } from './support/fake-source.ts';
 

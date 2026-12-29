@@ -2,7 +2,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { ArrowDown, ArrowRight } from 'lucide-react';
-import { SubjectShopEntry } from '../../economy/account-menu-link';
+import { SubjectShopEntry } from '../../economy/subject-shop-entry';
 import { m } from '../../paraglide/messages.js';
 import { searchFilterWithScope } from '../../search/advanced-scope';
 import { discoverySearchHref } from '../../search/search-params';

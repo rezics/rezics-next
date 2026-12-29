@@ -3,7 +3,7 @@ import { RoutePage, type RoutePageData } from '../../pages/route';
 import { subjectPageMessages } from '../../pages/route-support';
 import type { ZonePublic } from '../../../zones/appearance';
 import { isZoneProse, ZoneProse } from '../../../zones/zone-prose';
-import { ZonePageSurface } from '../../../zones/zone-shell';
+import { ZonePageSurface } from '../../../zones/zone-page-surface';
 import { zonePageTitle } from '../../../zones/zone-title';
 
 /** Render only local text blocks. Pages with source reads require an independent saved preview. */

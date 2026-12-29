@@ -9,7 +9,7 @@ import { subjectHref } from '../../subject/subject-href';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { authorHref, type ProfileAuthor } from './book-credits';
 import type { BookCredits } from './book-credits-read';
-import { PublicAccountState } from './view';
+import { PublicAccountState } from './state';
 
 const linkStyle =
   'inline-flex ui-control max-w-full items-center gap-2 text-sm font-medium wrap-anywhere hover:underline underline-offset-4';

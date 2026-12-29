@@ -1,6 +1,6 @@
 import type { Pool } from 'pg';
 import type { Access, Actor } from '../request/access.ts';
-import type { SearchServiceContract } from '../search/service-contract.ts';
+import type { SearchService } from '../search/service-scope.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { isNormalizedEditionIsbn, readIsbnEditions } from '../semantic/isbn-editions.ts';
 
@@ -10,7 +10,7 @@ type CatalogueDependencies = {
   pool: Pool;
   access: Access;
   routeKey: Uint8Array;
-  search?: Pick<SearchServiceContract, 'readEditionTitleCandidates'>;
+  search?: Pick<SearchService, 'readEditionTitleCandidates'>;
 };
 
 function normalizeIsbn(input: string | null): string | null {

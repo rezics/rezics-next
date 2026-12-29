@@ -7,7 +7,7 @@ import { createSubjectIndexer } from '../../src/search/indexer.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { createRatedSubjectSource } from '../../src/search/rated-source.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';

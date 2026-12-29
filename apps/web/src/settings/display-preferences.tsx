@@ -2,7 +2,7 @@ import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useId } from 'react';
-import { useFeedBrowsing, setFeedBrowsing } from '../features/feed/browsing';
+import { useFeedBrowsingChoice } from '../features/feed/browsing-choice';
 import {
   ContentSection,
   ContentSectionBody,
@@ -34,7 +34,7 @@ function DisplaySwitch({ option, label }: { option: AIDisplayOption; label: stri
 }
 
 export function DisplayPreferences() {
-  const browsing = useFeedBrowsing();
+  const { mode, choose } = useFeedBrowsingChoice();
   const { AppearanceControls } = useSettingsShell();
   return (
     <ContentSection>
@@ -56,10 +56,9 @@ export function DisplayPreferences() {
               className={choiceGroupClass}
               spacing={0}
               variant="outline"
-              value={[browsing]}
-              onValueChange={([value]) => {
-                if (value === 'continuous' || value === 'pages') setFeedBrowsing(value);
-              }}
+              value={[mode]}
+              disabled={!choose}
+              onValueChange={([value]) => choose?.(value)}
             >
               <ToggleGroupItem value="continuous" className={choiceItemClass}>
                 {m.feed_browsing_continuous()}

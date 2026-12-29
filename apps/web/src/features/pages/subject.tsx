@@ -116,7 +116,7 @@ import { BookPrivacyRatingContext } from '../../library/subject-entry-state-revi
 import { ReleaseRatings, editionRatingFacts, softwareRatingFacts } from './release-ratings';
 import { BookReviewCount, RatingsOnly } from './review-section';
 import { SubjectMoreActions } from './subject-reactions-view';
-import { catalogueCoverReport } from '../../moderation/cover-evidence';
+import { catalogueCoverReport } from './subject-cover-report';
 import {
   createContext,
   Fragment,
@@ -1999,7 +1999,7 @@ export function SubjectPage({
                         subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href
                       }
                       verification={verification}
-                      coverReport={catalogueCoverReport(read.subject, read.summary?.cover)}
+                      getCoverReport={() => catalogueCoverReport(read.subject, read.summary)}
                       extraEntries={entries}
                       triggerRef={triggerRef}
                     />
@@ -2203,7 +2203,7 @@ export function SubjectPage({
               id={read.subject.id}
               canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
               verification={verification}
-              coverReport={catalogueCoverReport(read.subject, read.summary?.cover)}
+              getCoverReport={() => catalogueCoverReport(read.subject, read.summary)}
             />
           ),
           summary: gameDescription?.text ? (

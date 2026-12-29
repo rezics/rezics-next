@@ -7,7 +7,7 @@ import { composeLibraryDomain } from './library.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
 import { createRatedSubjectSource } from '../search/rated-source.ts';
 import { createOpenSearch } from '../search/opensearch.ts';
-import { nativeSubjectProjection, runnerSearch, startPlacedSubjectRelays } from '../search/runner.ts';
+import { nativeSubjectProjection, runnerSearch, startPlacedSubjectRelays } from '../search/subject-projection.ts';
 import { receiveSubjectCommands } from '../search/subject-placement.ts';
 
 // The native source, guard, visibility receipt, verification and consumer

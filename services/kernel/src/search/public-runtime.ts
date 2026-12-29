@@ -49,7 +49,7 @@ import { retainNativePublicFilterMeaning } from './public-filter-meaning.ts';
 import { closeFencedBookLease, createPublicFilterCustody } from './public-filter-custody.ts';
 import { createRatedSubjectSource } from './rated-source.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
-import { subjectConsumer } from './runner.ts';
+import { subjectConsumer } from './consumer-name.ts';
 import type { PublicFilterConsumer, PublicFilterProjectionMeaning } from '../semantic/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { createPublicSuggestionOperations, type PublicSuggestionOperations } from './public-suggestion.ts';

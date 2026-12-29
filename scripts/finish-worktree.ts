@@ -123,32 +123,103 @@ export function publishedInstallerChanges(root: string, base: string, tip: strin
   return [...review];
 }
 
-// Use the published selector even if a concurrent owner has already changed it in the primary checkout.
-function reportMigrationChanges(root: string, tip: string, changes: [string, string][]) {
-  const selector = 'services/platform/db/shared.txt';
-  const stores = new Set<string>();
+const sharedSelector = 'services/platform/db/shared.txt';
+const migrationStore = (service: string) =>
+  service === 'kernel' ? 'Main' : service === 'platform' ? 'Platform' : 'Auth';
+const migrationPath = /^services\/(kernel|platform|auth)\/db\/((?:[^/]+\/)*migrations\/(\d+)_[^/]+\.sql)$/;
+
+// Read tree identities, never the SQL or a moving checkout. A shared input can leave Platform
+// while the same version and file remain selected by Main.
+function publishedMigrations(root: string, revision: string) {
+  const stores = {
+    Main: new Map<string, string>(),
+    Platform: new Map<string, string>(),
+    Auth: new Map<string, string>(),
+  };
+  const tree = git(
+    root,
+    '--no-lazy-fetch',
+    'ls-tree',
+    '-rz',
+    revision,
+    '--',
+    'services/kernel/db',
+    'services/auth/db',
+    'services/platform/db',
+  );
+  const rows = tree.split('\0');
+  const shared = new Set(
+    rows.some((row) => row.endsWith('\t' + sharedSelector))
+      ? parseSharedMigrations(git(root, '--no-lazy-fetch', 'show', revision + ':' + sharedSelector))
+      : [],
+  );
+  for (const row of rows) {
+    const tab = row.indexOf('\t');
+    const match = migrationPath.exec(row.slice(tab + 1));
+    if (!match) continue;
+    const identity = row.slice(0, tab);
+    const store = stores[migrationStore(match[1]!)];
+    const version = match[3]!;
+    if (store.has(version)) throw new Error('Duplicate published migration version ' + version);
+    store.set(version, identity);
+    if (store === stores.Main && shared.delete(match[2]!)) stores.Platform.set(version, identity);
+  }
+  if (shared.size) throw new Error('Missing published Platform migration input');
+  return stores;
+}
+
+function migrationDetail(versions: Set<string>, kind: string) {
+  if (!versions.size) return '';
+  const list = [...versions].sort().slice(0, 6).join(', ');
+  return ` ${versions.size} ${kind} (${list}${versions.size > 6 ? ', …' : ''}).`;
+}
+
+export function publishedMigrationAdvice(root: string, base: string, tip: string, changes: [string, string][]) {
   const dumps = new Set<string>();
-  const edited: string[] = [];
-  let shared: Set<string> | undefined;
-  for (const [status, file] of changes) {
+  const stores = new Set<string>();
+  for (const [, file] of changes) {
     // Main owns its expected dumps even when Platform shares the migration.
     if (file === 'services/auth/db/schema.sql') dumps.add('Auth');
     if (/^services\/kernel\/db\/(?:(?!migrations\/)[a-z][a-z0-9_]*\/)?schema\.sql$/.test(file)) dumps.add('Main');
-    if (file === selector) stores.add('Platform');
-    const match = /^services\/(kernel|platform|auth)\/db\/((?:[^/]+\/)*migrations\/(\d+)_[^/]+\.sql)$/.exec(file);
-    if (!match) continue;
-    if (status === 'M' || status === 'T') edited.push(match[3]!);
-    if (match[1] === 'kernel') {
-      stores.add('Main');
-      shared ??= new Set(parseSharedMigrations(git(root, 'show', tip + ':' + selector)));
-      if (shared.has(match[2]!)) stores.add('Platform');
-    } else stores.add(match[1] === 'auth' ? 'Auth' : 'Platform');
+    if (file === sharedSelector) stores.add('Platform');
+    const match = migrationPath.exec(file);
+    if (match) stores.add(migrationStore(match[1]!));
   }
   const advice: string[] = [];
+  const replaced = new Set<string>();
   if (stores.size) {
-    const detail = edited.length
-      ? ` ${edited.length} edited in place (${edited.slice(0, 6).join(', ')}${edited.length > 6 ? ', …' : ''}).`
-      : '';
+    const before = publishedMigrations(root, base);
+    const after = publishedMigrations(root, tip);
+    const edited = new Set<string>();
+    const added = new Set<string>();
+    const removed = new Set<string>();
+    const renumbered = new Set<string>();
+    for (const name of ['Main', 'Platform', 'Auth'] as const) {
+      const additions = new Map<string, string>();
+      for (const [version, identity] of after[name]) {
+        if (before[name].has(version)) continue;
+        stores.add(name);
+        added.add(version);
+        additions.set(identity, version);
+      }
+      for (const [version, identity] of before[name]) {
+        const current = after[name].get(version);
+        if (current === identity) continue;
+        stores.add(name);
+        replaced.add(name);
+        if (current !== undefined) edited.add(version);
+        else {
+          removed.add(version);
+          const next = additions.get(identity);
+          if (next) renumbered.add(version + ' → ' + next);
+        }
+      }
+    }
+    const detail =
+      migrationDetail(edited, 'edited in place') +
+      migrationDetail(removed, 'removed') +
+      migrationDetail(added, 'added') +
+      migrationDetail(renumbered, 'same SQL under a new version');
     advice.push(
       `Review ${[...stores].sort().join(', ')} migration inputs at ${tip}.${detail} ` +
         'Compare bun services/kernel/scripts/migration-versions.ts against the installation record before reusing data.',
@@ -158,7 +229,13 @@ function reportMigrationChanges(root: string, tip: string, changes: [string, str
     const revision = stores.size ? '' : ` at ${tip}`;
     advice.push(`Recheck ${[...dumps].sort().join(' and ')} schema.sql changes${revision} against captured dumps.`);
   }
-  if (advice.length) console.warn(advice.join(' '));
+  if (replaced.size) {
+    advice.push(
+      `For earlier pre-release histories in ${[...replaced].sort().join(', ')}, use separate empty databases. ` +
+        'Keep original stores and backups isolated. Never copy the old ledger.',
+    );
+  }
+  return advice;
 }
 
 /** Inspect only changed guides and their aggregate scopes at the published revision. */
@@ -648,7 +725,8 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
       console.warn('Could not locate acceptance references. Publication and retirement succeeded.');
     }
     try {
-      reportMigrationChanges(root, tip, migrations);
+      const notices = publishedMigrationAdvice(root, base, tip, migrations);
+      if (notices.length) console.warn(notices.join(' '));
     } catch {
       console.warn('Could not identify changed migration inputs. Publication and retirement succeeded.');
     }

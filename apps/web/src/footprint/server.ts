@@ -6,7 +6,7 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
 import { readSubjectSlotSession } from '../library/subject-slot';
 import type { SessionEnv } from '../session/client';
-import { footprintAddress, footprintScope } from './model';
+import { footprintAddress, footprintScope, type FootprintAddress } from './model';
 
 async function currentIdentity() {
   setResponseHeader('cache-control', 'private, no-store');
@@ -14,8 +14,22 @@ async function currentIdentity() {
   return identity.state === 'signed-in' ? identity : undefined;
 }
 
+function footprintRead(value: Record<string, unknown>): FootprintAddress & { runTimeline?: true } {
+  const address = footprintAddress(value ?? {});
+  // URL search values are strings or repeated strings. Only the Launcher preview sends this boolean.
+  if (value?.runTimeline !== true) return address;
+  if (
+    !address.targetId ||
+    !targetPattern.test(address.targetId) ||
+    address.cursor !== value.cursor ||
+    Object.keys(value).some((key) => key !== 'runTimeline' && key !== 'targetId' && key !== 'cursor')
+  )
+    throw new Error('Invalid run timeline');
+  return { targetId: address.targetId, cursor: address.cursor, runTimeline: true };
+}
+
 export const readFootprints = createServerFn({ method: 'GET' })
-  .validator((value: Record<string, unknown>) => footprintAddress(value ?? {}))
+  .validator(footprintRead)
   .handler(async ({ data }) => {
     const identity = await currentIdentity();
     if (!identity) return { kind: 'signed-out' as const };
@@ -26,6 +40,7 @@ export const readFootprints = createServerFn({ method: 'GET' })
         ...(data.progressSessionId ? { progressSessionId: data.progressSessionId } : {}),
       };
       const signal = getRequest().signal;
+      signal.throwIfAborted();
       const [page, totals, providers] = await Promise.all([
         client.footprints.get({
           query: {
@@ -36,14 +51,16 @@ export const readFootprints = createServerFn({ method: 'GET' })
           },
           fetch: { signal },
         }),
-        client.footprintTotals.get({
-          query: {
-            ...scope,
-            ...(data.fromDay && data.beforeDay ? { fromDay: data.fromDay, beforeDay: data.beforeDay } : {}),
-          },
-          fetch: { signal },
-        }),
-        data.targetId
+        data.runTimeline
+          ? null
+          : client.footprintTotals.get({
+              query: {
+                ...scope,
+                ...(data.fromDay && data.beforeDay ? { fromDay: data.fromDay, beforeDay: data.beforeDay } : {}),
+              },
+              fetch: { signal },
+            }),
+        !data.runTimeline && data.targetId
           ? client.footprintProviderTotals.get({
               query: { targetId: data.targetId, ...(data.providerCursor ? { cursor: data.providerCursor } : {}) },
               fetch: { signal },
@@ -56,7 +73,7 @@ export const readFootprints = createServerFn({ method: 'GET' })
         viewer: identity.subject,
         csrfToken: identity.csrfToken,
         page: page.data,
-        totals: totals.error ? null : (totals.data ?? null),
+        totals: !totals || totals.error ? null : (totals.data ?? null),
         providers: providers && !providers.error ? providers.data : null,
       };
     } catch {

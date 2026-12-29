@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 import { LiveAchievementNoticeProofPage } from '../features/achievement-live/notice-proof';
 import { LiveAchievementsPage } from '../features/achievement-live/pages';
-import { achievementNoticeProofSearch, isAchievementNoticeProofTarget } from '../features/achievements/contracts';
+import { achievementNoticeProofSearch, achievementNoticeProofTarget } from '../features/achievements/proof-address';
 import { m } from '../paraglide/messages.js';
 import { preparePrivatePage } from '../kernel/client';
 import { requireSignedIn } from '../session/guard';
@@ -32,5 +32,5 @@ function AchievementRoute() {
   }, [showingProof]);
 
   if (!showingProof) return <LiveAchievementsPage />;
-  return <LiveAchievementNoticeProofPage target={isAchievementNoticeProofTarget(search) ? search : null} />;
+  return <LiveAchievementNoticeProofPage target={achievementNoticeProofTarget(search)} />;
 }

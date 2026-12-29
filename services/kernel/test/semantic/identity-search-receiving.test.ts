@@ -517,7 +517,7 @@ import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectListingSource } from '../../src/library/listing-counts.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
-import { subjectConsumer } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 
 test('Search receiving uses exact native plan and held original provenance through accepted applied reconciled records while Library receiving remains distinct', async () => {

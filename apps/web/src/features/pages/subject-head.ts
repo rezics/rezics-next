@@ -7,7 +7,7 @@ import { originalLanguage } from '../../subject/language';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { pageHead, type PagePaths } from '../../shell/head';
 import { shareCardImage } from '../../shell/share-card';
-import type { ShareCardProjection } from '../../media/share-card';
+import type { ShareCardProjection } from '../../media/share-card-projection';
 import { subjectPageJsonLd, subjectDisplayLabel } from './subject-page-summary';
 import { subjectBody } from './subject-read';
 import type { SubjectPageData } from './page-model';

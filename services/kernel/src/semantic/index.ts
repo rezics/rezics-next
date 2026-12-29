@@ -97,6 +97,7 @@ export type {
   CopyWorkListPresentationVisit,
   CopyWorkListFact,
   CopyWorkWorkContext,
+  SubjectIntroduction,
 } from './copy-work-reader-port.ts';
 
 export { semanticRetention } from './retention.ts';

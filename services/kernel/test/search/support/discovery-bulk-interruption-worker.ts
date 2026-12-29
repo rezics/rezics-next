@@ -1,6 +1,6 @@
 import { installNativeHistoryPreload } from '../../../src/composition/preload.ts';
 import { createPool } from '../../../src/database/pool.ts';
-import { withScheduledRelay } from '../../../src/events/scheduled-checkpoints.ts';
+import { withScheduledRelay } from '../../../src/events/relay-context.ts';
 import { subjectListingSource } from '../../../src/library/listing-counts.ts';
 import { createDiscoveryProjection, nativeDiscoveryRegistry } from '../../../src/search/account-discovery.ts';
 import { discoveryGenerations } from '../../../src/search/generations.ts';

@@ -2,25 +2,14 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
-import { footprintAddress } from '../../footprint/model';
-import { readFootprints } from '../../footprint/server';
 import { FootprintPage } from '../../footprint/page';
-import { preparePrivatePage } from '../../kernel/client';
-import { requireSignedIn } from '../../session/guard';
+import { footprintRoute } from '../../footprint/route';
 import { useSession } from '../../session/query';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 
 export const Route = createFileRoute('/my/footprints')({
-  beforeLoad: async (context) => {
-    preparePrivatePage();
-    await requireSignedIn(context);
-  },
-  validateSearch: footprintAddress,
-  loaderDeps: ({ search }) => search,
-  loader: ({ deps }) => readFootprints({ data: deps }),
-  staleTime: 0,
-  gcTime: 0,
+  ...footprintRoute,
   head: ({ match }) =>
     pageHead({ title: m.footprint_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: FootprintRoute,

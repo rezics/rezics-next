@@ -19,7 +19,7 @@ import { AnonymousSessionContext } from '../../../session/query';
 import { FeatureSlotsProvider } from '../../../shell/feature-slots';
 import { defaultReader } from '../../../subject/reader';
 import { accountHref } from '../../../subject/subject-href';
-import { PublicAccountState } from '../view';
+import { PublicAccountState } from '../state';
 
 const PublicProfilePage = lazy(() => import('../page').then(({ PublicProfilePage }) => ({ default: PublicProfilePage })));
 

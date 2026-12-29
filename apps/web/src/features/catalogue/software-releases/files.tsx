@@ -4,20 +4,12 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import {
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-  type MouseEventHandler,
-} from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { useSession } from '../../../session/query';
 import { PageReadError } from '../../pages/page-read-failure';
-import { loadSubjectConnections } from '../../pages/subject-connections-query';
-import { createConnectionWindow, type ConnectionWindowResume } from '../../pages/subject-connections-window';
+import { useSubjectRelationWindow } from '../../pages/subject-relation-window';
+import type { ConnectionWindowResume } from '../../pages/subject-connections-window';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { isRecord } from '../../pages/shared';
 import { StatementReferenceGroups } from '../statement-reference-groups';
@@ -351,23 +343,19 @@ export function useFileWindow(
 ) {
   const [initialPage] = useState(start);
   const cursor = initialPage?.resume?.history[initialPage.resume.index]?.cursor;
-  const [visit] = useState(() =>
-    createConnectionWindow(
-      {
-        id: scope.id,
-        locale,
-        realm,
-        context: scope.context.id,
-        viewer,
-        release: scope.release,
-        subjectVersion: { release: scope.release, revision: scope.revision },
-        only: 'relations',
-      },
-      (data, signal) => loadSubjectConnections({ data, signal }),
-      initialPage?.resume,
-    ),
-  );
-  const snapshot = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
+  const { visit, snapshot, page, failure } = useSubjectRelationWindow(() => ({
+    address: {
+      id: scope.id,
+      locale,
+      realm,
+      context: scope.context.id,
+      viewer,
+      release: scope.release,
+      subjectVersion: { release: scope.release, revision: scope.revision },
+      only: 'relations',
+    },
+    resume: initialPage?.resume,
+  }));
   useEffect(() => {
     visit.activate();
     // Restore the bounded history, then refresh the chosen cursor without requiring its old contents.
@@ -376,9 +364,6 @@ export function useFileWindow(
   }, [visit, initialPage, cursor]);
   const busy = snapshot.pending.size > 0;
   const loaded = snapshot.visit && fileWindow(scope, snapshot.visit, realm, stream);
-  const page = snapshot.pages?.relations;
-  const current = snapshot.visit?.sections.relations?.section;
-  const failure = snapshot.failure ?? (current && !current.ok ? current.status : undefined);
   const initial = !snapshot.visit && !snapshot.failure && !busy;
   return { visit, snapshot, busy, loaded, page, failure, initial };
 }

@@ -11,7 +11,8 @@ import {
   SearchUnavailableError,
   type OpenSearch,
 } from '../../src/search/opensearch.ts';
-import { startSearchIndexing, subjectConsumer } from '../../src/search/runner.ts';
+import { startSearchIndexing } from '../../src/search/runner.ts';
+import { subjectConsumer } from '../../src/search/consumer-name.ts';
 import { subjectPartition, type IndexedSubject, type SubjectSource } from '../../src/search/source.ts';
 import { writeIndexActions } from '../../src/search/write-actions.ts';
 import {

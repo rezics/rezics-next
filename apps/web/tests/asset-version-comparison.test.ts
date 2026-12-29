@@ -84,7 +84,8 @@ test('unrelated, withdrawn, hidden and stale evidence cannot populate a comparis
 });
 
 test('the native comparison reader starts from either identity and refuses a changed source or a foreign selection', async () => {
-  const client = createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
+  const recorded = createStoryRecordedKernelFetch();
+  const client = createKernelClient('https://kernel.invalid', { fetch: recorded });
   const { id, revision, release, context } = lanternVersion;
   const input = { id, revision, release, context, locale: 'en' };
   const fromVersion = await readVersionComparison(client, input);
@@ -93,4 +94,23 @@ test('the native comparison reader starts from either identity and refuses a cha
   expect(fromParent?.selection.map((row) => row.id)).toEqual([older.id, id]);
   expect(await readVersionComparison(client, { ...input, revision: revision + 1 })).toBeNull();
   expect(await readVersionComparison(client, { ...input, selection: [id, gameId(403)] })).toBeNull();
+
+  for (const changeAt of [1, 2]) {
+    let checks = 0;
+    let bundles = 0;
+    const changed = createKernelClient('https://kernel.invalid', {
+      fetch: (async (request: RequestInfo | URL, init?: RequestInit) => {
+        const path = new URL(request instanceof Request ? request.url : String(request)).pathname;
+        if (path === '/v1/definitions/active') {
+          checks++;
+          if (checks === changeAt) return Response.json({ digest: 'sha256:' + 'f'.repeat(64) });
+        }
+        if (path.startsWith('/v1/definitions/releases/')) bundles++;
+        return recorded(request, init);
+      }) as typeof fetch,
+    });
+    expect(await readVersionComparison(changed, input)).toBeNull();
+    expect(checks).toBe(changeAt);
+    expect(bundles).toBe(changeAt - 1);
+  }
 });

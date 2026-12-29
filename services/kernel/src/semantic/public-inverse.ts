@@ -4,7 +4,7 @@ import { nativePolicyCatalogueForAccess } from '../access/policy-core.ts';
 import { snapshotReadActor, type Access, type Actor } from '../request/access.ts';
 import type { SessionComponent } from '../tokens/session.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
-import { inPublicStatementScope } from './statement-disclosure.ts';
+import { inPublicStatementScope } from './statement-reader.ts';
 
 type Dispatch = (request: Request) => Promise<Response>;
 type Selection = readonly { property: string; limit: number }[];

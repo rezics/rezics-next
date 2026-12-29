@@ -3,7 +3,7 @@ import { runCommand } from '../../src/command/command.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
 import { withQueryAccounting, type QueryAccounting } from '../../src/database/pool.ts';
 import { startRelays } from '../../src/events/relays.ts';
-import { withScheduledRelay } from '../../src/events/scheduled-checkpoints.ts';
+import { withScheduledRelay } from '../../src/events/relay-context.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createDiscoveryProjection, nativeDiscoveryRegistry } from '../../src/search/account-discovery.ts';
 import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-participant-events.ts';
