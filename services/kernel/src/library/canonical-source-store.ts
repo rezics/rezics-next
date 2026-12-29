@@ -7,6 +7,7 @@ import type { Pool } from 'pg';
 import type { ListingStamp } from './listing-freshness-contract.ts';
 import {
   CANONICAL_SOURCE_STATEMENTS,
+  assertCanonicalSourceBound,
   assertCanonicalSourceStatement,
   canonicalSourceGroupStatement,
   canonicalSourceOwnerFactBound,
@@ -1070,16 +1071,23 @@ export async function publishForeignIdentityCanonicalSource(pool: Pool, input: C
   if (!expected) return false;
   const jobRoute = routeOf(expected.job_id);
   if (jobRoute === null || partitionOf(jobRoute) === partitionOf(input.route)) return false;
-  const published = await withBoundedReadConnection(pool, l.deadline, (client) =>
-    query(client, l, statements.foreignServingPublishedJob, [
-      partitionOf(jobRoute),
-      expected.job_id,
-      expected.job_epoch,
-      expected.scope_digest,
-      expected.job_transaction_id,
-    ]),
-  );
-  if (published.length !== 1) return false;
+  const published = await withBoundedReadConnection(pool, l.deadline, async (client) => {
+    const point = statements.foreignServingPublishedJob;
+    const read = point.prepare({
+      home: partitionOf(jobRoute),
+      jobId: expected.job_id,
+      epoch: expected.job_epoch,
+      scopeDigest: expected.scope_digest,
+      transactionId: expected.job_transaction_id,
+    });
+    const cost = canonicalSourceWorkDimensions(assertCanonicalSourceBound(point.bound));
+    return l.bounded(
+      cost,
+      () => read(client, l.deadline),
+      (present) => ({ emptySeeks: present ? 0 : cost.emptySeeks, candidateKeys: 0 }),
+    );
+  });
+  if (!published) return false;
 
   return (
     (await mutate(pool, input, l, metadata, async (tx) => {
