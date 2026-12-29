@@ -1,7 +1,6 @@
 import { MAX_PAGE_READS } from '@rezics/composition';
-import { accessRoot } from '../access/derived-access.ts';
-import { nativePolicyCatalogueForAccess } from '../access/policy-core.ts';
 import { snapshotReadActor, type Access, type Actor } from '../request/access.ts';
+import { canGroupPublicInverseReads } from '../access/permission.ts';
 import type { SessionComponent } from '../tokens/session.ts';
 import { GLOBAL_SUBJECT_CONTEXT } from './contract/subject-values.ts';
 import { inPublicStatementScope } from './statement-reader.ts';
@@ -139,8 +138,7 @@ export function claimPublicInverseSet(
     properties.some((key) => key === 'schema:exampleOfWork' || !Object.hasOwn(definitions, key))
   )
     return;
-  const installed = access();
-  if (accessRoot(installed) !== installed || !nativePolicyCatalogueForAccess(installed)) return;
+  if (!canGroupPublicInverseReads(access())) return;
   claims.set(offer, offer.selection);
   return offer;
 }
