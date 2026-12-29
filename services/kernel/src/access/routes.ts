@@ -516,7 +516,7 @@ function editorPreferenceSchema(patch = false) {
 }
 
 function sidebarSettings() {
-  return memoizedValue(sidebarSettings, () => nullable(t.Unsafe<SidebarSettings>(sidebarSettingsSchema)));
+  return memoizedValue(sidebarSettings, () => nullable(t.Unsafe<SidebarSettings>(sidebarSettingsSchema())));
 }
 
 function preferences() {
