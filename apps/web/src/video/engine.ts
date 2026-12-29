@@ -106,8 +106,12 @@ export function connectStream(
   }
   function fail(reason: PlaybackFault) {
     if (disposed) return;
-    unload();
-    onError(reason);
+    // Read the current native track choices before load() clears them.
+    try {
+      onError(reason);
+    } finally {
+      unload();
+    }
   }
   function failed() {
     if (disposed) return;

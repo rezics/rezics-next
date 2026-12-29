@@ -1,8 +1,22 @@
 import { expect, test } from 'bun:test';
-import type { VideoPlayback, VideoResolution, VideoSource } from '@rezics/definitions/video';
+import type {
+  VideoPlayback,
+  VideoResolution,
+  VideoSource,
+  VideoTrack,
+  VideoWatchSource,
+} from '@rezics/definitions/video';
 import { playbackBase, videoPoster } from '../src/video/engine';
 import { momentReference, readVideoLink, videoHref } from '../src/video/links';
-import { equivalentStream, resolveVideo, resumePoint, type WatchChoice } from '../src/video/resolve';
+import {
+  equivalentStream,
+  matchingTracks,
+  resolveVideo,
+  resumePoint,
+  selectedTracks,
+  watchAction,
+  watchDestinations,
+} from '../src/video/resolve';
 
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const timelineId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
@@ -25,38 +39,40 @@ const stream: VideoSource = {
     { id: 2, kind: 'subtitle', language: 'fr', captions: true },
   ],
 };
-const delivery: VideoResolution = { sources: [stream], blocked: false, nextCursor: null };
-const youtube: WatchChoice = {
-  statement: '0192f3a0-6c1e-7b2a-9d4e-000000000011',
-  source: { provider: 'youtube', id: 'M7lc1UVf-VE' },
+const youtube: VideoWatchSource = {
+  statementId: '0192f3a0-6c1e-7b2a-9d4e-000000000011',
+  url: 'https://www.youtube.com/watch?v=M7lc1UVf-VE',
   official: true,
   timelineId,
 };
-const link: WatchChoice = {
-  statement: '0192f3a0-6c1e-7b2a-9d4e-000000000012',
-  source: { provider: 'external', href: 'https://studio.example/film' },
+const link: VideoWatchSource = {
+  statementId: '0192f3a0-6c1e-7b2a-9d4e-000000000012',
+  url: 'https://studio.example/film',
   audio: ['ja'],
   timelineId,
 };
-const destinations = [link, youtube];
+const delivery: VideoResolution = { sources: [stream], watch: [link, youtube], blocked: false, nextCursor: null };
 
 test('a withheld occurrence blocks every source while an admitted external-only work keeps its actions', () => {
-  const blocked = resolveVideo({ reference, delivery: { ...delivery, blocked: true }, destinations });
+  const blocked = resolveVideo({ reference, delivery: { ...delivery, blocked: true } });
   expect(blocked).toMatchObject({ restricted: true, local: false, options: [] });
-  const result = resolveVideo({ reference, delivery: { ...delivery, sources: [] }, destinations });
+  const result = resolveVideo({ reference, delivery: { ...delivery, sources: [] } });
   expect(result.selected).toMatchObject({ mode: 'youtube', href: 'https://www.youtube.com/watch?v=M7lc1UVf-VE' });
   expect(result.options.map(({ mode }) => mode)).toEqual(['youtube', 'link']);
   expect(result.local).toBe(true);
 });
 
 test('manual selection, fixed sources and explicit language requirements take precedence over ranking', () => {
-  const input = { reference, delivery, destinations };
+  const input = { reference, delivery };
   const normal = resolveVideo(input);
   expect(normal.selected?.mode).toBe('stream');
-  const preferred = resolveVideo({ ...input, destinations: [{ ...link, preferred: true }, youtube] });
+  const preferred = resolveVideo({
+    ...input,
+    delivery: { ...delivery, watch: [{ ...link, preferred: true }, youtube] },
+  });
   expect(preferred.selected?.mode).toBe('link');
   expect(resolveVideo({ ...input, manual: preferred.selected!.key }).selected?.mode).toBe('link');
-  const exact = resolveVideo({ ...input, requirements: { sourceId: youtube.statement } });
+  const exact = resolveVideo({ ...input, requirements: { sourceId: youtube.statementId } });
   expect(exact.options.map(({ mode }) => mode)).toEqual(['youtube']);
   const inaccessible = resolveVideo({ ...input, requirements: { audio: 'ja', captions: true } });
   expect(inaccessible.selected).toBeUndefined();
@@ -68,7 +84,7 @@ test('manual selection, fixed sources and explicit language requirements take pr
 });
 
 test('a time pin needs a matching seekable cut and a package pin cannot follow a replacement', () => {
-  const input = { reference: excerpt, delivery, destinations };
+  const input = { reference: excerpt, delivery };
   const timed = resolveVideo(input);
   expect(timed.options.map(({ mode }) => mode)).toEqual(['stream', 'youtube']);
   expect(resumePoint(excerpt, timed.options[1]!, { timelineId: recut, seconds: 9 })).toBe(8.42);
@@ -85,12 +101,42 @@ test('a time pin needs a matching seekable cut and a package pin cannot follow a
     { options: [], local: false, restricted: false },
   );
   const tooShort = { ...delivery, sources: [{ ...stream, durationMs: 9599 }] };
-  expect(resolveVideo({ ...input, delivery: tooShort, destinations: [] }).options).toEqual([]);
+  expect(resolveVideo({ ...input, delivery: { ...tooShort, watch: [] } }).options).toEqual([]);
 });
 
-test('conflicting claims on one provider ID restore neither edit or time', () => {
-  const alternatives = [youtube, { ...youtube, statement: link.statement, timelineId: recut }];
-  const input = { delivery: { ...delivery, sources: [] }, destinations: alternatives };
+test('a refused timed embed keeps the cited start on the checked link, with no private resume or implied end', () => {
+  const choice = resolveVideo({ reference: excerpt, delivery }).options.find((item) => item.mode === 'youtube');
+  if (!choice) throw new Error('Missing approved embed');
+  expect(resumePoint(excerpt, choice, { timelineId, seconds: 9 })).toBe(9);
+  expect(watchAction(excerpt, choice)).toEqual({ href: youtube.url + '&t=8s', seconds: 8, openEnded: true });
+  expect(watchAction({ subjectId, timelineId }, choice)).toEqual({ href: youtube.url, openEnded: false });
+  expect(watchAction({ ...excerpt, timelineId: recut }, choice).href).toBe(youtube.url);
+});
+
+test('source evidence stays on its original statement before language and source selection', () => {
+  const alternate = { ...youtube, statementId: link.statementId, audio: ['ja'], url: 'https://youtu.be/M7lc1UVf-VE' };
+  const watch = [youtube, alternate, { ...link, url: 'https://127.0.0.1/film' }];
+  expect(watchDestinations(watch).map(({ statement, audio }) => [statement, audio])).toEqual([
+    [youtube.statementId, undefined],
+    [link.statementId, ['ja']],
+  ]);
+  const choices = resolveVideo({
+    reference,
+    delivery: { ...delivery, sources: [], watch },
+    requirements: { audio: 'ja' },
+  });
+  expect(choices.options).toHaveLength(2);
+  expect(choices.selected).toMatchObject({ choice: { statement: link.statementId } });
+});
+
+test('conflicting claims on one provider ID restore neither edit nor time', () => {
+  const watch = [
+    youtube,
+    { ...youtube, url: 'https://youtu.be/M7lc1UVf-VE', statementId: link.statementId, timelineId: recut },
+  ];
+  expect(watchDestinations(watch).map((item) => item.timelineId)).toEqual([undefined, undefined]);
+  expect(youtube.timelineId).toBe(timelineId);
+  const input = { delivery: { ...delivery, sources: [], watch } };
   const follow = resolveVideo({ ...input, reference });
   expect(follow.options.length).toBe(1);
   expect(resumePoint(reference, follow.selected!, { timelineId, seconds: 17 })).toBe(0);
@@ -105,12 +151,48 @@ test('recovery excludes failed attempts, different edits, provider changes and m
     { ...stream, publicationId: 'no-captions', tracks: stream.tracks.slice(0, 1) },
     alternate,
   ];
-  const result = resolveVideo({ reference, delivery: { ...delivery, sources }, destinations });
+  const result = resolveVideo({ reference, delivery: { ...delivery, sources } });
   const selected = result.selected;
   if (selected?.mode !== 'stream') throw new Error('Missing primary stream');
   const next = equivalentStream(selected, result.options, new Set([selected.key]));
   expect(next).toMatchObject({ mode: 'stream', source: alternate });
   expect(equivalentStream(selected, result.options, new Set([selected.key, next!.key]))).toBeUndefined();
+});
+
+test('a live track selection follows language, label and caption kind across renumbering and preserves Off', () => {
+  const original: VideoTrack[] = [
+    { id: 1, kind: 'audio', language: 'ja', label: 'Commentary' },
+    { id: 2, kind: 'audio', language: 'ja', label: 'Original' },
+    { id: 3, kind: 'subtitle', language: 'fr', label: 'French', captions: true },
+  ];
+  const selected = { name: 'Original (2)', language: 'ja' };
+  const playback = {
+    tracks: original,
+    subtitles: [{ url: 't3-1.vtt', language: 'fr', label: 'French', captions: true }],
+  };
+  const live = selectedTracks(playback, selected, 0);
+  if (!live) throw new Error('Missing selected tracks');
+  const recoded = original.toReversed().map((track, index) => ({ ...track, id: index + 11 }));
+  expect(matchingTracks(recoded, live)).toMatchObject({ audio: { id: 12 }, subtitles: { id: 11 } });
+  expect(matchingTracks([...recoded, original[1]!], live)).toBeUndefined();
+  expect(
+    matchingTracks(
+      recoded.filter((track) => track.label !== 'Original'),
+      live,
+    ),
+  ).toBeUndefined();
+  const changed = recoded.map((track) => (track.kind === 'subtitle' ? { ...track, label: 'Other' } : track));
+  const alternate = { ...stream, tracks: changed, publicationId: 'same-language' };
+  const { options, selected: primary } = resolveVideo({
+    reference,
+    delivery: { ...delivery, watch: [], sources: [{ ...stream, tracks: original }, alternate] },
+  });
+  if (primary?.mode !== 'stream') throw new Error('Missing hosted stream');
+  expect(equivalentStream(primary, options, new Set(), live)).toBeUndefined();
+  const off = selectedTracks(playback, selected, -1);
+  expect(off).toMatchObject({ audio: { id: 2 }, subtitles: null });
+  expect(equivalentStream(primary, options, new Set(), off)).toMatchObject({ source: alternate });
+  expect(equivalentStream(primary, options, new Set(), selectedTracks(playback, undefined, 0))).toBeUndefined();
 });
 
 test('navigation keeps a source pin outside the wire reference and rejects malformed intervals', () => {

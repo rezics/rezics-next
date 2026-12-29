@@ -12,7 +12,7 @@ import { createContext, useLayoutEffect, useRef, useState, type ReactNode } from
 import { m } from '../paraglide/messages.js';
 import { videoClient } from './client';
 import { CopyLink } from '../media/copy-link';
-import type { VideoOption, VideoRequirements, WatchChoice } from './resolve';
+import { watchAction, type VideoOption, type VideoRequirements } from './resolve';
 import { videoTime } from './links';
 
 export type ViewProps = {
@@ -36,30 +36,8 @@ export type ViewProps = {
   | { occurrence?: never; post?: VideoPostOccurrence | undefined }
 );
 
-export type VideoReader = Pick<VideoClient, 'resolve' | 'begin'> & {
-  watch: (props: ViewProps, reader: string | null, signal: AbortSignal) => Promise<WatchChoice[] | null>;
-};
-
-export const VideoReaderContext = createContext<VideoReader>({
-  resolve: videoClient.resolve,
-  begin: videoClient.begin,
-  async watch({ reference, locale, context, spoilerLevel, embed, post }, expectedReader, signal) {
-    const { loadGalleryMember } = await import('../features/catalogue/subject-gallery/actions');
-    const result = await loadGalleryMember({
-      data: {
-        id: reference.subjectId,
-        type: 'rezics:VideoWork',
-        locale,
-        context,
-        expectedReader,
-        ...((post || embed) && { includeScreen: true }),
-        spoilerLevel: spoilerLevel === 1 || spoilerLevel === 2 ? spoilerLevel : 0,
-      },
-      signal,
-    });
-    return result?.kind === 'video' ? result.choices : null;
-  },
-});
+export type VideoReader = Pick<VideoClient, 'resolve' | 'begin'>;
+export const VideoReaderContext = createContext<VideoReader>(videoClient);
 
 export function playbackTarget({ reference, context, realm, occurrence, post, embed }: ViewProps): VideoTarget {
   return {
@@ -78,12 +56,14 @@ type Authorize = (option: External, signal: AbortSignal) => Promise<External | u
 /** A confirmed link is the only outbound navigation. A read, including its failure, never opens a provider. */
 function Outbound({
   option,
+  reference,
   ordinal,
   locale,
   primary,
   authorize,
 }: {
   option: External;
+  reference: VideoReference;
   ordinal: string;
   locale: string;
   primary: boolean;
@@ -125,24 +105,36 @@ function Outbound({
       if (!controller.signal.aborted) setState('failed');
     }
   }
-  if (state === 'ready')
+  if (state === 'ready') {
+    const destination = watchAction(reference, option);
     return (
-      <a
-        ref={link}
-        href={option.href}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={style}
-        onClick={() => window.setTimeout(() => setState('idle'), 0)}
-        onBlur={() => setState('idle')}
-      >
-        {option.mode === 'youtube'
-          ? m.subject_gallery_watch_youtube({}, o)
-          : m.subject_gallery_watch_source({ host: option.host }, o)}
-        {ordinal}
-        <ExternalLink aria-hidden className="size-4 shrink-0" />
-      </a>
+      <span className="grid min-w-0 gap-1">
+        <a
+          ref={link}
+          href={destination.href}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={style}
+          onClick={() => window.setTimeout(() => setState('idle'), 0)}
+          onAuxClick={() => window.setTimeout(() => setState('idle'), 0)}
+          onBlur={() => setState('idle')}
+        >
+          {option.mode === 'youtube'
+            ? m.subject_gallery_watch_youtube({}, o)
+            : m.subject_gallery_watch_source({ host: option.host }, o)}
+          {ordinal}
+          {destination.seconds !== undefined &&
+            ' · ' + m.video_player_approx({ time: videoTime(destination.seconds * 1000) }, o)}
+          <ExternalLink aria-hidden className="size-4 shrink-0" />
+        </a>
+        {destination.openEnded && (
+          <span className="text-sm text-muted-foreground" role="status">
+            {m.video_player_external_end({}, o)}
+          </span>
+        )}
+      </span>
     );
+  }
   return (
     <>
       <button
@@ -160,7 +152,7 @@ function Outbound({
       </button>
       {state === 'failed' && (
         <span role="status" className="text-sm">
-          {m.video_player_links_failed({}, o)}
+          {m.video_player_read_failed({}, o)}
         </span>
       )}
     </>
@@ -169,6 +161,7 @@ function Outbound({
 
 export function SourceAction({
   option,
+  reference,
   locale,
   active,
   primary,
@@ -182,7 +175,7 @@ export function SourceAction({
   posterRetry,
   pin,
   authorize,
-}: Pick<ViewProps, 'locale' | 'correction'> & {
+}: Pick<ViewProps, 'locale' | 'correction' | 'reference'> & {
   option: VideoOption;
   authorize: Authorize;
   active: boolean;
@@ -211,11 +204,7 @@ export function SourceAction({
     !active && audio && m.video_player_audio({}, o) + ' · ' + audio,
     !active && subtitles && m.video_player_subtitles({}, o) + ' · ' + subtitles,
     !active && different && m.video_player_other_cut({}, o),
-    !active &&
-      resume > 0 &&
-      (hosted
-        ? m.video_player_resume({ time: videoTime(Math.floor(resume * 1000)) }, o)
-        : m.video_player_approx({ time: videoTime(Math.floor(resume) * 1000) }, o)),
+    !active && hosted && resume > 0 && m.video_player_resume({ time: videoTime(Math.floor(resume * 1000)) }, o),
   ].filter(Boolean);
   const caption = (
     <>
@@ -223,6 +212,9 @@ export function SourceAction({
       {retry && m.subject_section_retry({}, o) + ' · '}
       {hosted ? m.video_player_play({}, o) : m.video_player_youtube({}, o)}
       {ordinal}
+      {option.mode === 'youtube' &&
+        resume > 0 &&
+        ' · ' + m.video_player_approx({ time: videoTime(Math.floor(resume) * 1000) }, o)}
     </>
   );
   return (
@@ -266,6 +258,7 @@ export function SourceAction({
           <Outbound
             key={JSON.stringify([option.choice.statement, option.timelineId, active])}
             option={option}
+            reference={reference}
             ordinal={ordinal}
             locale={locale}
             primary={option.mode === 'link' && primary}
