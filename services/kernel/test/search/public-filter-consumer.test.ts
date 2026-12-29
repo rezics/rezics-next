@@ -40,6 +40,7 @@ import {
   nativeProducer,
   statement,
 } from '../semantic/support/public-filter-source.ts';
+import { openPublicFilterCoveragePage } from '../../src/search/public-filter-coverage-page.ts';
 import { createPublicFilterConsumerFixture } from './support/public-filter-consumer.ts';
 
 const context = () => ({ deadline: deadlineFor(DEFAULT_REQUEST_DEADLINE_MS) });
@@ -920,6 +921,24 @@ test('native foreign repair visibility failure version race late registration an
 test('native irrelevant key narrowing never suppresses own-row or excluded negative and order protection', async () => {
   const n = await setup();
   const capturePit = (plan: PublicFilterConsumerCaptureInput) => capturedConsumer(n.f, n.consumer, plan);
+  // The standalone query releases its reference before returning. Recheck the
+  // exact execution while its finished page still owns the reference.
+  async function withPage(
+    queried: PublicFilterQueriedObservation,
+    read: (result: Awaited<ReturnType<typeof execute>>) => Promise<void>,
+  ) {
+    const page = openPublicFilterCoveragePage(n.operations, context());
+    try {
+      const result = await page.query(queried);
+      if (result.status !== 'queried') throw new Error('Missing native page');
+      await page.consume(result.execution, result.window.examined);
+      await page.finish();
+      expect((await status(n.operations, result.queried, result.execution)).blocking).toEqual([]);
+      await read(result);
+    } finally {
+      await page.dispose();
+    }
+  }
   // No relay runs in this fixture. Deliver the committed intervals without granting an ACK.
   async function deliver(subject: string) {
     for (let turn = 0; turn < 16; turn++) {
@@ -965,44 +984,50 @@ test('native irrelevant key narrowing never suppresses own-row or excluded negat
       text: undefined,
       filterDocument: { and: [{ type: { in: ['schema:Book'] } }, { not: language }] },
     });
-    const ownStart = await execute(n, own.queried);
-    const excludedStart = await execute(n, excluded.queried);
-    expect(ownStart.result.hits.map((hit) => hit.id)).toEqual([book]);
-    expect(excludedStart.result.hits).toEqual([]);
-    await n.f.post(`/v1/subjects/${book}/candidates/${credit}:hide`, { reason: 'Unrelated filter property' });
-    expect((await status(n.operations, excludedStart.queried, excludedStart.execution)).blocking).toEqual([]);
-    expect(
-      (await status(n.operations, ownStart.queried, ownStart.execution)).blocking.some(
-        (entry) => entry.scope === 'returned_subject',
-      ),
-    ).toBe(true);
-    await n.f.post(`/v1/subjects/${book}:hide`, { reason: 'Subject-wide reduction affects every query key' });
-    await deliver(book);
-    expect(
-      (await status(n.operations, excludedStart.queried, excludedStart.execution)).blocking.some(
-        (entry) => entry.scope === 'filter_or_order',
-      ),
-    ).toBe(true);
-    expect((await status(n.operations, ownStart.queried, ownStart.execution)).blocking.length).toBeGreaterThan(0);
+    await withPage(own.queried, async (ownStart) => {
+      await withPage(excluded.queried, async (excludedStart) => {
+        expect(ownStart.result.hits.map((hit) => hit.id)).toEqual([book]);
+        expect(excludedStart.result.hits).toEqual([]);
+        await n.f.post(`/v1/subjects/${book}/candidates/${credit}:hide`, { reason: 'Unrelated filter property' });
+        expect((await status(n.operations, excludedStart.queried, excludedStart.execution)).blocking).toEqual([]);
+        const ownHead = await head(n.source, home(book));
+        expect((await status(n.operations, ownStart.queried, ownStart.execution)).blocking).toContainEqual({
+          scope: 'returned_subject',
+          phase: 'changed',
+          head: ownHead,
+        });
+        await n.f.post(`/v1/subjects/${book}:hide`, { reason: 'Subject-wide reduction affects every query key' });
+        await deliver(book);
+        expect(
+          (await status(n.operations, excludedStart.queried, excludedStart.execution)).blocking.some(
+            (entry) => entry.scope === 'filter_or_order',
+          ),
+        ).toBe(true);
+        expect((await status(n.operations, ownStart.queried, ownStart.execution)).blocking.length).toBeGreaterThan(0);
+      });
+    });
 
     // Each Series is excluded solely by one selected statement. Its own row cannot protect an omitted hit.
     const marker = `series${randomUUID().replaceAll('-', '')}`;
-    const names = [];
-    for (const [property, field] of [
-      ['schema:name', 'labels'],
-      ['schema:alternateName', 'aliases'],
-    ] as const) {
+    const fields = [
+      { property: 'schema:name', field: 'labels' },
+      { property: 'schema:alternateName', field: 'aliases' },
+    ] as const;
+    type SelectedName = (typeof fields)[number] & { id: string; candidate: string };
+    const names: SelectedName[] = [];
+    for (const mapping of fields) {
+      const { property } = mapping;
       const created = await n.f.post('/v1/subjects', {
         type: 'schema:BookSeries',
         labels: { en: marker },
         statements: { [property]: [statement(property, { language: 'en', text: 'unpublished' })] },
       });
       const id = created.subject.id as string;
-      const { records } = await complete(n.f, n.source, id);
-      const candidate = records.find((row) => row.statement.property.id === property)!.candidate;
+      const candidate = created.subject.statements[property][0].id as string;
+      expect(candidate).toBeString();
       await index(id);
       expect((await liveDocument(n, id))._source.statements).toContain(`${property}=unpublished`);
-      names.push({ id, candidate, property, field });
+      names.push({ id, candidate, ...mapping });
     }
     const plan: PublicFilterConsumerCaptureInput = {
       filterDocument: { type: { in: ['schema:BookSeries'] } },
@@ -1010,44 +1035,45 @@ test('native irrelevant key narrowing never suppresses own-row or excluded negat
       sort: 'id',
       size: 20,
     };
-    async function search() {
-      const page = await execute(n, (await capturePit(plan)).queried);
-      expect((await status(n.operations, page.queried, page.execution)).blocking).toEqual([]);
-      return page;
-    }
-    let page = await search();
-    expect(page.result.hits).toEqual([]);
     const included: string[] = [];
-    for (const { id, candidate, property, field } of names) {
-      await n.f.post(`/v1/subjects/${id}/candidates/${candidate}:hide`, { reason: 'Remove selected name' });
-      const reduction = await head(n.source, home(id));
-      const keys = [
-        publicFilterCoverageKey({ kind: 'property', property }),
-        publicFilterCoverageKey({ kind: 'field', field }),
-        CATALOGUE_TEXT_SCOPE,
-      ];
-      const pending = await n.f.db.pool.query(
-        `SELECT FROM semantic.public_filter_privacy_pending
+    async function search(remove?: SelectedName) {
+      const captured = await capturePit(plan);
+      await withPage(captured.queried, async (page) => {
+        expect(page.result.hits.map((hit) => hit.id)).toEqual(included.sort());
+        if (!remove) return;
+        const { id, candidate, property, field } = remove;
+        await n.f.post(`/v1/subjects/${id}/candidates/${candidate}:hide`, { reason: 'Remove selected name' });
+        const reduction = await head(n.source, home(id));
+        const keys = [
+          publicFilterCoverageKey({ kind: 'property', property }),
+          publicFilterCoverageKey({ kind: 'field', field }),
+          CATALOGUE_TEXT_SCOPE,
+        ];
+        const pending = await n.f.db.pool.query(
+          `SELECT FROM semantic.public_filter_privacy_pending
          WHERE partition_no=$1 AND input_key=ANY($2::text[]) AND live AND owner_epoch=$3 AND through_position=$4`,
-        [reduction.partition, keys, reduction.epoch, reduction.position.toString()],
-      );
-      expect(pending.rowCount).toBe(keys.length);
-      const { queried, execution } = page;
-      expect(await n.operations.readStatus({ queried, execution }, context())).toMatchObject({
-        status: 'unavailable',
-        reason: 'source_pending',
+          [reduction.partition, keys, reduction.epoch, reduction.position.toString()],
+        );
+        expect(pending.rowCount).toBe(keys.length);
+        const { queried, execution } = page;
+        expect(await n.operations.readStatus({ queried, execution }, context())).toMatchObject({
+          status: 'unavailable',
+          reason: 'source_pending',
+        });
+        await deliver(id);
+        expect((await status(n.operations, queried, execution)).blocking).toContainEqual({
+          head: reduction,
+          phase: 'pending',
+          scope: 'filter_or_order',
+        });
       });
-      await deliver(id);
-      expect((await status(n.operations, queried, execution)).blocking).toContainEqual({
-        head: reduction,
-        phase: 'pending',
-        scope: 'filter_or_order',
-      });
-      await index(id);
-      page = await search();
-      included.push(id);
-      expect(page.result.hits.map((hit) => hit.id)).toEqual(included.sort());
     }
+    for (const entry of names) {
+      await search(entry);
+      await index(entry.id);
+      included.push(entry.id);
+    }
+    await search();
   } finally {
     await n.close();
   }

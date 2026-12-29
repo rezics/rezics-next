@@ -131,6 +131,11 @@ array; a home may occur in both. Both arrays use current epochs/lossless positio
 prevents a complete irrelevance classification. Partial coverage, expired/lost start evidence, ownership movement
 or missing retained change history is unready/unavailable. A token never authorizes disclosure on its own.
 
+A separate status read of a finished private Subject PIT page still needs its live reference and
+exact children. If a returned Subject moved past its covered position after FINAL, report the current
+home head as a changed returned subject. Missing or inconsistent controls cannot supply that diagnosis.
+The status read cannot finish a page, waive an own-row check or extend a reference.
+
 Search records this actual start evidence before execution, comparing contiguous ACKs for that exact queried
 observation, then revalidates immediately before disclosure. Relevant pending/changed classification is part of the two coverage reads; separate keyed own-row work remains inside the whole page cost. Log paging is asynchronous repair work; it is NOT an uncharged
 per-query fallback that scans history after enumerating heads. All reads compose into the same page allowance. Changed relevant heads prepare/restart even if

@@ -449,6 +449,25 @@ binding AS MATERIALIZED (
           ))
     )
     SELECT EXISTS(SELECT 1 FROM admitted) AS admitted,
+      /* semantic.subject-status */
+      -- A finished private page already checked these exact rows at FINAL. Only
+      -- a newer same-epoch Subject position can explain a subsequent own-row block.
+      -- Return the current home head from the already charged controls.
+      CASE WHEN b.page_state='finished' AND b.start_deadline>$2 AND b.snapshot_kind='pit'
+        AND b.coverage_bootstrap=b.bootstrap AND b.coverage_registration=b.registration
+        AND b.book_withdrawals IS NULL AND NOT EXISTS(SELECT FROM admitted)
+        AND NOT EXISTS(SELECT FROM home_control WHERE source_epoch IS NULL OR source_position IS NULL
+          OR owner_epoch IS DISTINCT FROM source_epoch OR population_fenced IS NOT FALSE OR position IS NULL)
+        AND NOT EXISTS(SELECT FROM subject_control s JOIN home_control h USING(source_home)
+          WHERE s.subject_epoch IS DISTINCT FROM s.source_epoch OR s.position IS NULL OR s.position>h.position)
+        THEN (
+          SELECT jsonb_build_object('phase','changed','scope','returned_subject','source_home',s.source_home,
+            'source_epoch',s.source_epoch,'current_epoch',h.owner_epoch,'position',h.position::text,'population_fenced',false)
+          FROM subject_control s JOIN home_control h USING(source_home)
+          WHERE s.position>s.source_position ORDER BY s.source_home LIMIT 1
+        )
+      END AS moved_subject,
+      /* semantic.end-subject-status */
       coalesce((SELECT jsonb_agg(to_jsonb(c) ORDER BY c.page_ordinal) FROM children c),'[]'::jsonb) AS page_children,
       (SELECT count(*)::integer FROM home_control) AS own_homes,
       EXISTS (SELECT 1 FROM book_baseline_lookup) AS own_book_baseline_lookup,
