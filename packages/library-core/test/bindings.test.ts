@@ -137,6 +137,8 @@ test('a missing inherited component cannot hide a reviewed partial checkout or r
       { action: 'bind', ref: repository, location: root },
       { action: 'bind', ref: part, location: direct },
     );
+    const shelf = await service.shelf({ scope: 'local' });
+    expect(shelf.items.find(({ item }) => item.id === part.resourceId)?.preview).toEqual({ status: 'review' });
     expect(await service.resolve({ ref: part })).toMatchObject({ status: 'ready', location: direct });
     expect(await service.resolve({ ref: part, bindingId: inherited!.id! })).toEqual({ status: 'missing' });
     const projected = folder(await directory(join(root.path, 'apps/mobile')));
@@ -150,6 +152,21 @@ test('a missing inherited component cannot hide a reviewed partial checkout or r
     await rename(root.path, root.path + '-moved');
     await directory(root.path);
     expect(await service.resolve({ ref: part })).toEqual({ status: 'ambiguous' });
+  }));
+
+test('a multi-target preview identifies direct links without selecting a copy or exposing locations', () =>
+  withLibrary(async ({ service, resources, add, files }) => {
+    const web = add('folder', 'Web');
+    const project = resources.get(web.resourceId)!;
+    const kernel = { id: randomUUID(), kind: 'folder' as const, name: 'Kernel' };
+    project.targets.push(kernel);
+    const folder = await directory(join(files, 'web'));
+    await change(service, { action: 'bind', ref: web, location: { kind: 'folder', path: folder } });
+    const summary = async () => (await service.shelf({ scope: 'local', resourceId: web.resourceId })).items[0]?.preview;
+    expect(await summary()).toEqual({ status: 'targets', linked: [web.targetId] });
+    project.targets[0]!.kind = 'file';
+    project.revision++;
+    expect(await summary()).toEqual({ status: 'targets', linked: [] });
   }));
 
 test('a folder finds the nearest checkout immediately and resumes other repositories at the same root and above it', () =>
@@ -335,8 +352,9 @@ test('discovery resumes in a wide directory, skips private and linked files and 
   }));
 
 test('a late choice remains selectable and a concurrent preference change invalidates old reviews and pages', () =>
-  withLibrary(async ({ service, files, add }) => {
+  withLibrary(async ({ service, files, add, resources }) => {
     const ref = add('repository', 'Source');
+    const preview = async () => (await service.shelf({ scope: 'local' })).items[0]!.preview;
     const edits: BindingEdit[] = [];
     for (let i = 0; i < 26; i++) {
       const location = await checkout(join(files, 'tree-' + i));
@@ -347,6 +365,7 @@ test('a late choice remains selectable and a concurrent preference change invali
     const second = await service.list(ref, first.next!);
     expect((await service.list(ref, first.next!)).items).toEqual(second.items);
     const selected = second.items[0]!;
+    expect(await preview()).toEqual({ status: 'ambiguous' });
     expect(await service.resolve({ ref })).toEqual({ status: 'ambiguous' });
     for (const { location } of [first.items[0]!, selected]) {
       if (location.kind !== 'folder') throw new Error('Expected a checkout.');
@@ -362,6 +381,11 @@ test('a late choice remains selectable and a concurrent preference change invali
     expect(await service.resolve({ ref, bindingId: first.items[0]!.id })).toMatchObject({
       location: first.items[0]!.location,
     });
+    expect(await preview()).toEqual({ status: 'linked', bindingId: selected.id, location: selected.location });
+    const repository = resources.get(ref.resourceId)!;
+    repository.targets[0]!.url = 'https://example.test/relocated';
+    repository.revision++;
+    expect(await preview()).toEqual({ status: 'review' });
   }));
 
 test('partial replay retries failed worlds only, rechecks access and separates profiles from account authority', () =>

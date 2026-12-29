@@ -1,6 +1,7 @@
 import {
   isLibraryId,
   isLibraryQuery,
+  isLibraryShelfQuery,
   isLibraryRef,
   isLibraryScope,
   isLibraryWrite,
@@ -98,6 +99,9 @@ export function resourceRpc(resources: ResourceLibrary, pick: PickOpenPath) {
           break;
         case 'get':
           if (count === 2 && isLibraryScope(a) && isLibraryId(b)) return reader.get(a, b);
+          break;
+        case 'shelf':
+          if (count === 1 && isLibraryShelfQuery(a)) return session.shelf(a);
           break;
         case 'find':
           if (count === 1 && isLibraryQuery(a)) return reader.find(a);

@@ -1,13 +1,17 @@
 import {
   isLibraryId,
   isLibraryPage,
+  isLibraryShelfQuery,
+  libraryShelfPageSize,
   type BindingLocation,
   type BindingPage,
   type BindingSelection,
   type BindingView,
+  type LibraryShelfQuery,
   type LibraryRef,
   type LibraryResolution,
   type LibraryScope,
+  type LibraryShelfPage,
 } from '@rezics/library-contract';
 import { join } from 'node:path';
 import { belongs, Context, NeedsTarget } from './context.ts';
@@ -55,6 +59,32 @@ export class Lookup {
     const direct = store.forTarget(destination, after);
     if (!root) return direct;
     return direct.concat(store.forTarget(root, after)).sort((a, b) => (a.id < b.id ? -1 : 1));
+  }
+
+  async shelf(query: LibraryShelfQuery): Promise<LibraryShelfPage> {
+    if (!isLibraryShelfQuery(query)) throw new Unusable('incompatible');
+    const owner = this.context.owner(query.scope);
+    const { reader } = this.context.options;
+    const exact = 'resourceId' in query;
+    const limit = exact ? 1 : Math.min(query.limit ?? libraryShelfPageSize, libraryShelfPageSize);
+    // Explicit workspace members can fall outside the current page or come from another team.
+    const page = exact
+      ? await reader.get(query.scope, query.resourceId).then((item) => ({ items: item ? [item] : [], next: null }))
+      : await reader.find({ ...query, limit });
+    this.context.check();
+    if (!isLibraryPage(page) || page.items.length > limit) throw new Unusable('unavailable');
+
+    if (exact && page.items.length && page.items[0]?.id !== query.resourceId) throw new Unusable('unavailable');
+
+    // Only the authorized page can select binding rows. No per-card definition reads or device probes.
+    const items = page.items.map((item) => {
+      if (item.targets.length > 1)
+        return { item, preview: { status: 'targets' as const, linked: this.context.store.directLinks(owner, item) } };
+      const target = item.targets[0];
+      if (!target || target.kind === 'link' || target.kind === 'roblox') return { item };
+      return { item, preview: this.context.store.preview(owner, item.id, target) };
+    });
+    return { items, next: page.next };
   }
 
   async list(ref: LibraryRef, cursor?: string): Promise<BindingPage<BindingView>> {

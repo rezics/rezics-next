@@ -12,6 +12,8 @@ import type {
   LibraryWrite,
 } from './types.ts';
 
+export const libraryQueryLimit = 120;
+
 export const resourceKinds = [
   'project',
   'repository',
@@ -207,7 +209,7 @@ export function isLibraryQuery(value: unknown): value is LibraryQuery {
     (!('kind' in value) || contains(resourceKinds, value.kind)) &&
     (!('limit' in value) || (revision(value.limit) && value.limit <= 50)) &&
     (!('cursor' in value) || cursor(value.cursor)) &&
-    (!('query' in value) || value.query === '' || bounded(value.query, 120))
+    (!('query' in value) || value.query === '' || bounded(value.query, libraryQueryLimit))
   );
 }
 export function isLibraryPage(value: unknown): value is LibraryPage {

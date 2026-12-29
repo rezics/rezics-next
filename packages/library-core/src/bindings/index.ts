@@ -1,4 +1,4 @@
-import type { BindingService } from '@rezics/library-contract';
+import type { BindingService, LibraryDesktopApi } from '@rezics/library-contract';
 import { Context, NeedsTarget, type BindingOptions } from './context.ts';
 import { Discovery } from './discovery.ts';
 import { locationStatus, Unusable } from './locations.ts';
@@ -17,12 +17,13 @@ async function run<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-export function createBindings(options: BindingOptions): BindingService {
+export function createBindings(options: BindingOptions): BindingService & Pick<LibraryDesktopApi, 'shelf'> {
   const context = new Context({ ...options });
   const lookup = new Lookup(context);
   const discovery = new Discovery(context);
   const reviews = new Reviews(context);
   return {
+    shelf: (query) => lookup.shelf(query),
     list: (ref, cursor) => run(() => lookup.list(ref, cursor)),
     identify: (scope, location, cursor) => run(() => lookup.identify(scope, location, cursor)),
     discover: (ref, root, cursor) => run(() => discovery.discover(ref, root, cursor)),
