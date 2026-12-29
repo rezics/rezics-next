@@ -12,7 +12,14 @@ import { isActiveKnowledgeAccount } from '../access-port.ts';
 import { canReadVideoTarget, requireVideo } from './authority.ts';
 import { epoch, getSubmission, query, read } from './database.ts';
 import { destination } from './locator.ts';
-import { address, targetPoint, rightsCurrent, visibleTracks, type Handle } from './playback-selection.ts';
+import {
+  address,
+  targetPoint,
+  rightsCurrent,
+  rightsUnexpired,
+  visibleTracks,
+  type Handle,
+} from './playback-selection.ts';
 import { canReadVideoPost } from './posts.ts';
 import {
   missing,
@@ -126,7 +133,7 @@ async function admitted<T>(
       (kind === 'master' && (s.owner_id !== actor.accountId || !s.draft.rights.retainMaster))
     )
       missing();
-    if (s.draft.rights.endsAt && Date.parse(s.draft.rights.endsAt) <= now) missing();
+    if (!rightsUnexpired(s, now)) missing();
     return fn(db, { s, handle: { ...base, kind: intent.kind, digest: s.digest } });
   });
 }

@@ -26,6 +26,7 @@ import {
   type Submission,
   type VideoDependencies,
 } from './model.ts';
+import { rightsUnexpired } from './playback-selection.ts';
 import { isOpen, releasesFor, releaseValue } from './publication.ts';
 import list from './list.sql';
 import parties from './decision-parties.sql';
@@ -77,7 +78,7 @@ function available(s: Entry, actor: AccountActor, grants: Grants, open: boolean,
   if (own && grants.has('video:upload')) {
     const mayRetain = !s.draft.rights.retainMaster || grants.has('video:master');
     if (s.expires_at && s.expires_at.getTime() > now) {
-      actions.push('edit');
+      if (mayRetain || !s.plan) actions.push('edit');
       if (mayRetain && s.state === 'draft') actions.push('start');
       if (mayRetain && s.state === 'uploading') {
         actions.push('upload');
@@ -90,18 +91,14 @@ function available(s: Entry, actor: AccountActor, grants: Grants, open: boolean,
   }
   if (s.state === 'ready') {
     if (!s.suspended && !s.work_suspended) {
-      if (own && grants.has('video:master') && s.plan?.tracks.some((t) => t.kind === 'master')) actions.push('master');
+      const unexpired = rightsUnexpired(s, now);
+      if (unexpired && own && grants.has('video:master') && s.plan?.tracks.some((t) => t.kind === 'master'))
+        actions.push('master');
       if (grants.has('video:review')) {
-        actions.push('preview');
+        if (unexpired) actions.push('preview');
         if (independent && (s.review === 'pending' || s.review === 'appealed')) actions.push('review');
       }
-      if (
-        independent &&
-        grants.has('video:publish') &&
-        s.review === 'approved' &&
-        (!s.draft.rights.endsAt || Date.parse(s.draft.rights.endsAt) > now)
-      )
-        actions.push('publish');
+      if (independent && grants.has('video:publish') && s.review === 'approved' && unexpired) actions.push('publish');
     }
     if (grants.has('video:publish') && open) actions.push('withdraw');
     if (grants.has('video:moderate')) actions.push('moderate');
@@ -226,7 +223,7 @@ export async function readVideoSubmission(deps: VideoDependencies, actor: Accoun
   });
 }
 
-function listPage(actor: AccountActor, input: VideoRequest['list']) {
+function listPage(actor: AccountActor, input: VideoRequest['list'], ids?: string[]) {
   const filter =
     input.queue === 'mine'
       ? sql`${list.$owner_id}=${actor.accountId}::uuid`
@@ -236,7 +233,9 @@ function listPage(actor: AccountActor, input: VideoRequest['list']) {
   const selected = input.subjectId
     ? where`${filter} AND ${list.$subject_id}=${input.subjectId}::uuid`
     : where`${filter}`;
-  return list.extend(selected, orderBy`${list.$id} DESC`, limit(13));
+  const order = orderBy`${list.$id} DESC`;
+  if (ids) return list.extend(selected, where`${list.$id}=ANY(${ids}::uuid[])`, order, limit(12));
+  return list.extend(selected, order, limit(13));
 }
 
 export async function listVideos(
@@ -272,7 +271,7 @@ export async function listVideos(
     // Re-read this exact bounded page after checking potentially remote catalogue authority.
     // An erasure or changed draft during those reads cannot leak the old snapshot.
     const current = (
-      await query<Custody>(db)(listPage(actor, input), {
+      await query<Custody>(db)(listPage(actor, input, [...disclosed.keys()]), {
         before_id: boundary?.before ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
       })
     ).rows;

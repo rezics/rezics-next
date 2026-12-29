@@ -12,7 +12,7 @@ import type { CommandTransaction } from '../../command/command.ts';
 import { ProblemError } from '../../http/problem-error.ts';
 import { activeContentActors } from '../access-port.ts';
 import { canReadVideoTarget, canVideo, readVideoTarget, requireVideo, showVideoPosters } from './authority.ts';
-import { epoch, query, read, readDirectory } from './database.ts';
+import { epoch, query, read, readDirectory, requireServingHomes } from './database.ts';
 import { continuation, destination } from './locator.ts';
 import { missing, type Policy, type Release, type Submission, type VideoDependencies } from './model.ts';
 import { address, targetPoint, rightsCurrent, visibleTracks } from './playback-selection.ts';
@@ -53,8 +53,10 @@ function targetScope(target: VideoRequest['resolve']) {
     target.post?.nodeId,
   ]);
 }
-function choicesFor(target: VideoTarget) {
+function choicesFor(target: VideoTarget, ids?: string[]) {
   const order = orderBy`${choices.$featured} DESC,${choices.$id} DESC`;
+  // An immutable publication ID already identifies the selected cut and package.
+  if (ids) return choices.extend(where`${choices.$id}=ANY(${ids}::uuid[])`, order, limit(12));
   const { sourceId, timelineId, packageRevisionId } = target.reference;
   if (sourceId) return choices.extend(where`${choices.$id}=${sourceId}::uuid`, order, limit(1));
   if (packageRevisionId)
@@ -158,21 +160,30 @@ async function resolvePage(
     if (current.generation !== generation || before.generation !== generation)
       throw new ProblemError('partition_unavailable');
     if (current.work_suspended || current.work_revision !== before.work_revision) return empty(true);
-    const fresh = (
-      await query<Release>(db)(choicesFor(input), {
-        subject,
-        context: input.context,
-        realm: input.realmId ?? zero,
-        featured: boundary?.featured ?? true,
-        before_id: boundary?.id ?? first,
-      })
-    ).rows;
-    const eligible = fresh
-      .slice(0, 12)
-      .filter((p) => permitted.has(p.audience) && releaseState(p, deps.clock().getTime()) === 'active');
+    // Keep this window fixed. A withdrawal during the audience checks must
+    // not consume a later release for an audience we never examined.
+    const keys = scanned.filter((p) => permitted.has(p.audience)).map((p) => p.id);
+    const fresh = keys.length
+      ? (
+          await query<Release>(db)(choicesFor(input, keys), {
+            subject,
+            context: input.context,
+            realm: input.realmId ?? zero,
+            featured: boundary?.featured ?? true,
+            before_id: boundary?.id ?? first,
+          })
+        ).rows
+      : [];
+    const eligible = fresh.filter(
+      (p) => permitted.has(p.audience) && releaseState(p, deps.clock().getTime()) === 'active',
+    );
     const ids = [...new Set(eligible.map((p) => p.package_id))];
     const loaded = ids.length ? (await query<Candidate>(db)(candidates, { ids })).rows : [];
     const packages = new Map(loaded.map((s) => [s.id, s]));
+    await requireServingHomes(
+      db,
+      ids.filter((id) => !packages.has(id)),
+    );
     const controls = loaded.length ? await readDirectory(db, loaded) : undefined;
     const people = [...new Set(loaded.flatMap((s) => (s.owner_id ? [s.owner_id] : [])))];
     const owners = people.length ? await activeContentActors(db, people) : new Set<string>();
@@ -215,13 +226,13 @@ async function resolvePage(
       });
       if (mode !== 'full') break;
     }
-    const last = fresh[11];
+    const last = scanned.at(-1);
     return {
       sources,
       watch,
       blocked: false,
       nextCursor:
-        fresh.length > 12 && last
+        records.length > 12 && last
           ? continuation(deps, actor, scope, { featured: last.featured, id: last.id, epoch: generation })
           : null,
     };

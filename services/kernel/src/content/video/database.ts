@@ -4,9 +4,10 @@ import type { CommandTransaction } from '../../command/command.ts';
 import { nativeQueryValues } from '../../database/native-source-query.ts';
 import { withReadTransaction } from '../../access/read-snapshot.ts';
 import { jsonArrayParameter } from '../../database/json.ts';
-import { readPartition } from '../../partition/partition.ts';
+import { readPartition, readPartitions } from '../../partition/partition.ts';
+import { ProblemError } from '../../http/problem-error.ts';
 import { partitionOf } from '../../route/route.ts';
-import { missing, route, unavailable, type Policy, type Submission } from './model.ts';
+import { missing, route, type Policy, type Submission } from './model.ts';
 import submission from './submission.sql';
 import lock from './lock.sql';
 import directory from './directory.sql';
@@ -22,9 +23,24 @@ export function query<R extends Record<string, unknown>>(db: CommandTransaction)
 export function read<T>(pool: Pool, deadline: number, fn: (db: CommandTransaction) => Promise<T>) {
   return withReadTransaction(pool, fn, deadline);
 }
+function unavailable(): never {
+  throw new ProblemError('partition_unavailable');
+}
+
+/** An absent custody row is conclusive only on a serving home. Resolve up to
+ * twelve omitted packages together on the same snapshot as the candidates. */
+export async function requireServingHomes(db: CommandTransaction, ids: readonly string[]) {
+  if (ids.length > 12) throw new RangeError('Too many package lookups');
+  if (!ids.length) return;
+  const homes = new Set(ids.map((id) => partitionOf(route(id))));
+  const found = await readPartitions(db, [...homes]);
+  if (found.length !== homes.size || found.some((home) => home.writeState !== 'active' || home.movedTo !== null))
+    unavailable();
+}
+
 export async function epoch(db: CommandTransaction, id: string) {
   const home = await readPartition(db, partitionOf(route(id)));
-  if (!home || home.writeState !== 'active') unavailable();
+  if (!home || home.writeState !== 'active' || home.movedTo !== null) unavailable();
   return home.epoch;
 }
 export async function videoCoverage(db: CommandTransaction) {
@@ -79,7 +95,11 @@ export async function selectedSubmissions(
 /** Background jobs and account erasure need custody alone, even during a move. */
 export async function getCustody(db: CommandTransaction, id: string, forUpdate = false): Promise<Submission> {
   const statement = forUpdate ? lock : submission;
-  const row = (await query<Custody>(db)(statement, { id, route: route(id) })).rows[0] ?? missing();
+  const row = (await query<Custody>(db)(statement, { id, route: route(id) })).rows[0];
+  if (!row) {
+    if (!forUpdate) await epoch(db, id);
+    missing();
+  }
   return { ...row, suspended: false };
 }
 

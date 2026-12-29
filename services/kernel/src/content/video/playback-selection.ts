@@ -9,11 +9,14 @@ export type Handle = { packageId: string; workRevision: number; workEpoch: numbe
   | { kind: 'preview' | 'master'; digest: string }
 );
 
+/** Review and recovery may precede a release. Expiry ends all access to media. */
+export function rightsUnexpired(s: Pick<Submission, 'draft'>, now: number) {
+  const { endsAt } = s.draft.rights;
+  return !endsAt || Date.parse(endsAt) > now;
+}
 export function rightsCurrent(s: Pick<Submission, 'draft'>, now: number) {
-  const rights = s.draft.rights;
-  return (
-    (!rights.startsAt || Date.parse(rights.startsAt) <= now) && (!rights.endsAt || Date.parse(rights.endsAt) > now)
-  );
+  const { startsAt } = s.draft.rights;
+  return (!startsAt || Date.parse(startsAt) <= now) && rightsUnexpired(s, now);
 }
 export function visibleTracks(s: Pick<Submission, 'plan'>) {
   return s.plan!.tracks.filter((track) => track.kind !== 'master');

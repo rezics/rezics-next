@@ -303,7 +303,7 @@ async function validateSelection(
   if (cmd.op === 'cancel' || cmd.op === 'erase' || cmd.op === 'withdraw' || cmd.op === 'moderate') return true;
   const draft = cmd.op === 'create' ? cmd.input : cmd.op === 'edit' ? cmd.input.draft : prior?.draft;
   if (!draft || !draft.rights) return false;
-  if (draft.rights.retainMaster && actions[cmd.op] === 'video:upload')
+  if (cmd.op !== 'appeal' && draft.rights.retainMaster && actions[cmd.op] === 'video:upload')
     await requireVideo(deps, actor, 'video:master', deadline, time);
   if ((cmd.op === 'create' || cmd.op === 'edit') && draft.timelineId)
     return admitsCut(deps, actor, draft, prior, deadline, time);
