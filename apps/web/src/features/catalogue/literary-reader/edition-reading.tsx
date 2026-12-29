@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useImperativeHandle, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { BookOpen, ChevronDown } from 'lucide-react';
@@ -19,8 +19,7 @@ export function EditionReadingOptions({
   choice,
   titleId,
   infoId,
-  open,
-  toggle,
+  ref,
   next,
   ...reading
 }: Omit<Reading, 'edition'> & {
@@ -28,18 +27,22 @@ export function EditionReadingOptions({
   choice: ReactNode;
   titleId: string;
   infoId: string;
-  open: boolean;
-  toggle(): void;
+  ref: Ref<() => void>;
   next: (() => void) | undefined;
 }) {
+  const [open, setOpen] = useState(false);
   const [attempt, retry] = useState(0);
   const trigger = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const button = trigger.current;
-    if (!open || !button || document.activeElement === button) return;
-    button.focus({ preventScroll: true });
-    button.scrollIntoView({ block: 'center' });
-  }, [open]);
+  // Check next edition moves focus even when this row is already open.
+  useImperativeHandle(
+    ref,
+    () => () => {
+      setOpen(true);
+      trigger.current?.focus({ preventScroll: true });
+      trigger.current?.scrollIntoView({ block: 'center' });
+    },
+    [],
+  );
   const panel = titleId + '-reading';
   const row = titleId + ' ' + infoId;
   const details = panel + '-identity';
@@ -53,7 +56,7 @@ export function EditionReadingOptions({
         aria-expanded={open}
         aria-controls={panel}
         aria-describedby={row}
-        onClick={toggle}
+        onClick={() => setOpen(!open)}
       >
         {m.literary_edition_reading({}, { locale: reading.locale })}
         <ChevronDown aria-hidden="true" className={open ? 'rotate-180' : undefined} />
