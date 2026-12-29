@@ -24,7 +24,6 @@ import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { ResourceReader } from '../resource/reader.ts';
 import { COLLECTION_CAPABILITIES, COLLECTION_TYPE, languageRanges } from '@rezics/definitions';
-import { FactSchema } from '../search/http/routes.ts';
 import { CoverSummarySchema, SubjectSummarySchema } from '../semantic/contract/index.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
@@ -47,7 +46,16 @@ import { collectionPresentation } from './collection-presentation.ts';
 import { collectionBulkRoutes } from './collection-bulk-routes.ts';
 import { listSitemapCollections } from './sitemap.ts';
 import { builtinCollectionId } from './builtin-identity.ts';
-import { basicQuery, curatorFields, embedded, fullMembers, fullView, subjectFields, viewQuery } from './views.ts';
+import {
+  basicQuery,
+  curatorFields,
+  embedded,
+  fullMembers,
+  fullView,
+  listFactsSchema,
+  subjectFields,
+  viewQuery,
+} from './views.ts';
 import { assertMemberPageCurrent } from './member-viewer-currentness.ts';
 import { withCollectionRetentionDeclaration } from './collection-retention-bounds.ts';
 
@@ -277,7 +285,7 @@ function occurrenceSchemas() {
   );
   const sharedMemberSchema = embedded(memberSchema, {
     subject: t.Optional(SubjectSummarySchema),
-    facts: t.Optional(t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 })),
+    facts: t.Optional(listFactsSchema()),
   });
   return { memberSchema, sharedMemberSchema };
 }
@@ -727,7 +735,7 @@ function memberView(value: CollectionMember) {
 }
 
 type MembersHttpSubject = Static<typeof SubjectSummarySchema> | { id: string; type: string; label: string } | null;
-type MembersHttpFacts = Record<string, Static<typeof FactSchema>[]>;
+type MembersHttpFacts = Static<ReturnType<typeof listFactsSchema>>;
 type MembersHttpMember =
   | Readonly<{
       kind: 'dynamic';
@@ -1669,18 +1677,14 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
                   t.Union([
                     embedded(memberSchema, {
                       ...subjectFields(),
-                      facts: t.Optional(
-                        t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 }),
-                      ),
+                      facts: t.Optional(listFactsSchema()),
                     }),
                     t.Object(
                       {
                         kind: t.Literal('dynamic'),
                         subjectId: id,
                         ...subjectFields(),
-                        facts: t.Optional(
-                          t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 }),
-                        ),
+                        facts: t.Optional(listFactsSchema()),
                       },
                       closed,
                     ),

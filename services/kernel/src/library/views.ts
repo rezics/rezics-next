@@ -4,7 +4,7 @@ import type { TObject, TProperties } from 'typebox';
 import type { Actor } from '../request/access.ts';
 import { deadlineFor } from '../request/deadline.ts';
 import { ContributionAttributionSchema, type ContributionAttribution } from '../access/contract/index.ts';
-import { SubjectSummarySchema, type SubjectSummary } from '../semantic/contract/index.ts';
+import { ListFactSchema, SubjectSummarySchema, type SubjectSummary } from '../semantic/contract/summaries.ts';
 import type { LibraryEmbedding, LibraryTargetSummary, FollowingRealmProjection } from './contract/index.ts';
 import type { LibraryPresentationDependencies } from './adapters/presentation.ts';
 import { requireLibraryPresentation } from './domain-binding.ts';
@@ -25,6 +25,11 @@ const accountSchema = t.Union([
   t.Object({ id: t.String(), handle: nullableText, displayName: nullableText }, { additionalProperties: false }),
   t.Null(),
 ]);
+export function listFactsSchema() {
+  return memoizedValue(listFactsSchema, () =>
+    t.Record(t.String(), t.Array(ListFactSchema, { maxItems: 3 }), { maxProperties: 4 }),
+  );
+}
 export function subjectFields() {
   return memoizedValue(subjectFields, () => ({ subject: t.Optional(summarySchema()) }));
 }

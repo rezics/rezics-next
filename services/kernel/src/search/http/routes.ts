@@ -9,7 +9,6 @@ import { knowledgeDiscoveryRoutes } from '../http.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { memoizedValue } from '../../memoized.ts';
 import { TextDiagnosticSchema } from './text-diagnostic.ts';
-export { FactSchema } from './catalogue.ts';
 import { searchResponse, type SearchHttpResponse } from './catalogue.ts';
 import { releaseGroupsResponse, releaseChildrenResponse, releaseResponse } from './releases.ts';
 import { facetPreviewProblem, facetSchemas, selectFacetPreview, type FacetPreviewResponse } from './facets.ts';

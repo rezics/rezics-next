@@ -17,7 +17,7 @@ import {
   summaryAuthorization,
   type SubjectSummary,
 } from '../../semantic/summaries.ts';
-import { CoverSummarySchema, SubjectSummarySchema } from '../../semantic/contract/summaries.ts';
+import { CoverSummarySchema, ListFactSchema, SubjectSummarySchema } from '../../semantic/contract/summaries.ts';
 import { activeRelease, boundedActiveRelease } from '../../semantic/definitions.ts';
 import { deadlineFor, withRequestDeadline } from '../../request/deadline.ts';
 import { ProblemError } from '../../http/problem-error.ts';
@@ -36,23 +36,6 @@ export const geographicMatch = t.Object(
   { versionId: t.String({ format: 'uuid' }), distanceMeters: t.Optional(t.Number({ minimum: 0 })) },
   object,
 );
-export const FactSchema = t.Union([
-  t.Object(
-    { kind: t.Literal('item'), id: t.String({ format: 'uuid' }), labels: t.Record(t.String(), t.String()) },
-    object,
-  ),
-  t.Object(
-    {
-      kind: t.Literal('time'),
-      year: t.Integer(),
-      month: t.Optional(t.Integer({ minimum: 1, maximum: 12 })),
-      day: t.Optional(t.Integer({ minimum: 1, maximum: 31 })),
-    },
-    object,
-  ),
-  t.Object({ kind: t.Literal('quantity'), amount: t.String({ maxLength: 127 }), unit: t.String() }, object),
-  t.Object({ kind: t.Literal('code'), value: t.String() }, object),
-]);
 const publicLabel = t.Object({ value: t.String(), language: t.String() }, object);
 const nullableLabel = t.Union([publicLabel, t.Null()]);
 function publicImage() {
@@ -115,7 +98,7 @@ export function searchHit() {
         matchEvidence: MatchEvidenceSchema,
         geo: t.Optional(geographicMatch),
         descriptions: t.Optional(t.Record(t.String(), t.String())),
-        facts: t.Optional(t.Record(t.String(), t.Array(FactSchema))),
+        facts: t.Optional(t.Record(t.String(), t.Array(ListFactSchema))),
         figure: t.Ref('PublicFigure'),
       },
       object,
