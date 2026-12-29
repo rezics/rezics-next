@@ -9,7 +9,7 @@ import { routeOf } from '../route/route.ts';
 import type { ContextRecord } from './context.ts';
 import { currentRelationFacts, currentRelationKey } from './current-relations.ts';
 import { activeRelease, layeredRelease, readRelease } from './definition-release-read.ts';
-import { readCandidateDisclosure } from './disclosure.ts';
+import { readCandidateDisclosure, readDisclosedSlotIds } from './disclosure.ts';
 import { FencePending, withoutFencedEntries } from './fences.ts';
 import { readReleasedIdentityMappingsInSnapshot } from './identity-adapters/identity-epoch-read.ts';
 import type { FactRow, Value } from './item.ts';
@@ -217,17 +217,22 @@ async function readWatch(
     ];
   });
   const watch: VideoSelection['watch'] = [];
-  for (const entry of await withoutFencedEntries(client, routeKey, entries, MAX_PROVENANCE_BYTES)) {
+  const visible = await withoutFencedEntries(client, routeKey, entries, MAX_PROVENANCE_BYTES);
+  const disclosed = await readDisclosedSlotIds(
+    client,
+    subject,
+    visible.map((entry) => entry.candidate_id),
+  );
+  for (const entry of visible) {
+    if (!disclosed.has(entry.candidate_id)) continue;
     const original = await recorded(entry.release);
     if (!original || !admitsWatch(original, type)) continue;
-    const candidate = entry.candidate_id;
-    if ((await readCandidateDisclosure(client, { subject, candidate }))?.disclosed)
-      watch.push({
-        statementId: candidate,
-        url: entry.url,
-        ...(entry.preferred ? { preferred: true } : {}),
-        ...watchDetails(entry.qualifiers, current, original),
-      });
+    watch.push({
+      statementId: entry.candidate_id,
+      url: entry.url,
+      ...(entry.preferred ? { preferred: true } : {}),
+      ...watchDetails(entry.qualifiers, current, original),
+    });
   }
   return watch;
 }
