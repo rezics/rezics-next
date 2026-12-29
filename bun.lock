@@ -186,6 +186,8 @@
         "@rezics/distribution": "workspace:*",
         "@rezics/launcher-contract": "workspace:*",
         "@rezics/launcher-core": "workspace:*",
+        "@rezics/library-contract": "workspace:*",
+        "@rezics/library-core": "workspace:*",
         "@rezics/ui": "workspace:*",
         "@storybook/addon-a11y": "11.1.0",
         "@storybook/addon-docs": "11.1.0",
@@ -344,6 +346,7 @@
         "@rezics/filter": "workspace:*",
         "@rezics/geo-contract": "workspace:*",
         "@rezics/launcher-contract": "workspace:*",
+        "@rezics/library-contract": "workspace:*",
         "@rezics/money": "workspace:*",
         "@rezics/narrata": "workspace:*",
         "@rezics/openings": "workspace:*",
@@ -481,6 +484,7 @@
         "@rezics/filter": "workspace:*",
         "@rezics/geo-contract": "workspace:*",
         "@rezics/launcher-contract": "workspace:*",
+        "@rezics/library-contract": "workspace:*",
         "@rezics/openings": "workspace:*",
         "@rezics/operations": "workspace:*",
         "@rezics/progress": "workspace:*",
@@ -660,6 +664,18 @@
         "@types/semver": "7.8.0",
         "@types/yauzl": "3.4.0",
         "@types/yazl": "3.3.1",
+      },
+    },
+    "packages/library-contract": {
+      "name": "@rezics/library-contract",
+    },
+    "packages/library-core": {
+      "name": "@rezics/library-core",
+      "dependencies": {
+        "@rezics/library-contract": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/node": "26.6.12",
       },
     },
     "packages/money": {
@@ -869,6 +885,7 @@
         "@rezics/geo": "workspace:*",
         "@rezics/geo-contract": "workspace:*",
         "@rezics/launcher-contract": "workspace:*",
+        "@rezics/library-contract": "workspace:*",
         "@rezics/money": "workspace:*",
         "@rezics/narrata": "workspace:*",
         "@rezics/openings": "workspace:*",
@@ -1933,11 +1950,15 @@
 
     "@rezics/kernel": ["@rezics/kernel@workspace:services/kernel"],
 
-    "@rezics/library": ["@rezics/library@workspace:apps/library"],
-
     "@rezics/launcher-contract": ["@rezics/launcher-contract@workspace:packages/launcher-contract"],
 
     "@rezics/launcher-core": ["@rezics/launcher-core@workspace:packages/launcher-core"],
+
+    "@rezics/library": ["@rezics/library@workspace:apps/library"],
+
+    "@rezics/library-contract": ["@rezics/library-contract@workspace:packages/library-contract"],
+
+    "@rezics/library-core": ["@rezics/library-core@workspace:packages/library-core"],
 
     "@rezics/local-editor": ["@rezics/local-editor@workspace:apps/local-editor"],
 

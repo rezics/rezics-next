@@ -1,0 +1,18 @@
+{
+  "name": "@rezics/library-core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@rezics/library-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12"
+  },
+  "scripts": {
+    "check": "oxfmt --check . && bun check --no-script -p tsconfig.json && bun test",
+    "typecheck": "bun check --no-script -p tsconfig.json"
+  }
+}
