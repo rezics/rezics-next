@@ -155,12 +155,20 @@ async function operate(p: Profile, action: Operation, name: Target | undefined, 
   if (action === 'plan') return;
   const fallback =
     prior && supportsPlatform(prior) && !rollback
-      ? prepare(deployment, prior, join(dir, 'fallback'), archived(p, prior), state.current)
+      ? prepare(
+          deployment,
+          prior,
+          join(dir, 'fallback'),
+          // A verified redownload can replace a lost copy of these exact bytes.
+          prior.digest === next.digest ? archive : archived(p, prior),
+          state.current,
+        )
       : undefined;
   if (fallback) fallback.pull();
   ready.pull();
   if (!rollback && 'worker' in targets[name]) renameSync(archive, archived(p, next));
-  const note = (result: string) =>
+  const selected = installation(next, ready);
+  const note = (result: string, to = selected) =>
     appendFileSync(
       join(p.root, 'history.jsonl'),
       JSON.stringify({
@@ -169,7 +177,7 @@ async function operate(p: Profile, action: Operation, name: Target | undefined, 
         result,
         configRevision: p.configRevision,
         from: prior,
-        to: next,
+        to,
       }) + '\n',
     );
   function installation(candidate: Candidate, prepared: typeof ready) {
@@ -183,7 +191,6 @@ async function operate(p: Profile, action: Operation, name: Target | undefined, 
     else delete result.bindingId;
     return result;
   }
-  const selected = installation(next, ready);
   state.pending[name] = selected;
   save(file, state);
   note('starting');
@@ -194,13 +201,16 @@ async function operate(p: Profile, action: Operation, name: Target | undefined, 
     note('failed');
     if (fallback && prior) {
       console.error('Restoring the previous compatible artifact for ' + name);
-      fallback.activate();
+      // Even an identical Worker archive gets a new binding. Keep the failed change pending
+      // until verification, but record the exact fallback before the provider can accept it.
       const restored = installation(prior, fallback);
+      note('restoring', restored);
+      fallback.activate();
       await verify(p, restored, 30);
       state.current[name] = restored;
       delete state.pending[name];
       save(file, state);
-      note('restored');
+      note('restored', restored);
     }
     throw error;
   }
