@@ -8,8 +8,7 @@ import { browserObservation } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
 import { PageHeading } from '../shell/page-heading';
 import { AssetOffers } from '../economy/library-offers';
-import { assetShelfTypes, isAssetShelf, type AssetShelfType } from './asset-shelf';
-import { assetShelfHref } from './asset-shelf-links';
+import { assetShelfHref, assetShelfTypes, isAssetShelf, type AssetShelfType } from './asset-shelf';
 import { readAssetShelf } from './asset-shelf-read';
 import { rowRatio, SubjectIdentity } from './subject-row';
 import { TeamAssetEntry } from './team-asset-entry';
@@ -72,13 +71,11 @@ export function AssetLibrary({ locale, type }: { locale: string; type?: string |
             ))}
             <a
               className={simpleLink}
-              href={discoverySearchHref(locale, {
-                query: '',
-                type: isAssetShelf(type) ? type : undefined,
-                sort: undefined,
-                cursor: undefined,
-                facets: type ? {} : { type: [...assetShelfTypes] },
-              })}
+              href={
+                isAssetShelf(type)
+                  ? discoverySearchHref(locale, { query: '', type, sort: undefined, cursor: undefined, facets: {} })
+                  : '/' + locale + '/assets'
+              }
             >
               {m.library_browse()}
             </a>
@@ -174,15 +171,17 @@ function PersonalAssets({
           {data.subjects.map((subject) => (
             <li key={subject.id} className="min-w-0 border-b py-3">
               <SubjectIdentity subject={subject} ratio={ratio}>
-                {isAssetShelf(subject.type) && <span>{names[subject.type]()}</span>}
-                <Exposure operation="copy.list">
-                  <a
-                    className={simpleLink}
-                    href={'/' + locale + '/library/copies?subjectId=' + encodeURIComponent(subject.id)}
-                  >
-                    {m.library_subject_your_copies()}
-                  </a>
-                </Exposure>
+                <span className="inline-flex flex-wrap gap-x-3 gap-y-1">
+                  {isAssetShelf(subject.type) && <span>{names[subject.type]()}</span>}
+                  <Exposure operation="copy.list">
+                    <a
+                      className={simpleLink}
+                      href={'/' + locale + '/library/copies?subjectId=' + encodeURIComponent(subject.id)}
+                    >
+                      {m.library_subject_your_copies()}
+                    </a>
+                  </Exposure>
+                </span>
               </SubjectIdentity>
             </li>
           ))}

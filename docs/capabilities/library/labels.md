@@ -74,6 +74,13 @@ ordinary labels. The purpose is part of the create command's idempotent input.
 The [wish list control](../../../apps/web/src/library/wish-list.tsx) resolves the current label under the reader's
 private session. Creation and assignment are separate choices. Opening the resulting label uses the normal
 assignment shelf. Subject controls use the same assignment, removal review and Undo as any other personal label.
+On a creative asset, asset version, package or release, the Subject offers this action directly.
+When that exact Subject already has labels, one private purpose lookup can identify a saved wish
+before opening the control. It never scans the owner's label pages. The assignment belongs to that
+Subject ID across every Zone. Wishing for a GLB version leaves its sibling formats and parent asset
+unchanged. A wish appears in the [asset library](copies.md#personal-asset-library) and grants no access
+to files or licenses. Removing a wish can leave another reason for Everything membership, such as a Copy.
+
 Deleting the label removes it from lookup. Restore must still satisfy both live name and live purpose uniqueness.
 A concurrent replacement stays independent and receives none of the old assignments.
 
