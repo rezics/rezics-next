@@ -95,6 +95,9 @@ export const OWNED_PHASES = [
   'reading_feedback',
   'reading_match',
   'reading_day',
+  'resource_target',
+  'resource',
+  'resource_head',
 ] as const;
 function childQueries(): {
   units: typeof units;
@@ -647,7 +650,9 @@ export async function purgeOwnedGraphPage(
           kind === 'passage_notebook_import' ||
           kind === 'yearly_completion_goals' ||
           kind === 'collection_reading_choice' ||
-          kind === 'reading_match'
+          kind === 'reading_match' ||
+          kind === 'resource' ||
+          kind === 'resource_target'
         )
           hasMore = removed >= 100;
         if (kind === 'fic' || kind === 'reading_day') {

@@ -15,6 +15,9 @@ export const PERSONAL_QUESTION_OPERATION_MARKERS = Object.freeze([
 /** The Library controls that require an exact, scoped operation in GET /v1/platform/exposure. */
 export const LIBRARY_OPERATION_MARKERS = Object.freeze([
   ...PERSONAL_QUESTION_OPERATION_MARKERS,
+  'library_resource.list',
+  'library_resource.get',
+  'library_resource.put',
   'library_entry.delete',
   'library_entry.restore',
   'library_entry_state_history.list',

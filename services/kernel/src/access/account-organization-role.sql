@@ -1,4 +1,4 @@
-SELECT m.role
+SELECT m.role, m.row_key::text AS "membershipKey", upper_inf(m.valid) AS "openEnded"
 FROM access.organization_member m
 JOIN access.account a ON a.route = m.route AND a.account_id = m.organization_id
 WHERE m.route = :route AND m.organization_id = :organization_id

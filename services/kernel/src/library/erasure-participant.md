@@ -21,6 +21,17 @@ The appended `geo_subscription` fact phase removes saved areas and radius center
 Access fence prevents new native subscription commands after account deletion. The phase receipt and outbox event
 record only the counts and last opaque subscription ID used as a cursor.
 
+## Portable resources
+
+The owner may be an actor or an organization. Its account fence blocks new writes and replays.
+The owner graph removes [target keys](erasure-owned-resource-target.sql), then
+[records and tombstones](erasure-owned-resource.sql), then the [generation](erasure-owned-resource-head.sql).
+Removing a member leaves the organization's records intact. Every write associates its receipt
+and change event with the verified actor and the resource owner before commit.
+[History](../history/adapters/library-resource-consumers.ts) checks those associations and
+the erasure barrier independently of owner graph cleanup. Other Library producers retain
+their own coverage requirements.
+
 ## Members preparation
 
 Both modes use the same [A5 phases](erasure-owned-graph.ts) and [native probe](erasure-probe.sql).

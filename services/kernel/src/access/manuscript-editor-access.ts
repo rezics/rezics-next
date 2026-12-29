@@ -20,7 +20,7 @@ import memberAccount from './management-membership-source-account.sql';
 import standing from './management-membership-source-actor.sql';
 import membership from './management-membership-source.sql';
 import lock from './manuscript-editor-lock.sql';
-import lockMember from './manuscript-editor-member.sql';
+import lockMember from './account-organization-role-lock.sql';
 import purge from './manuscript-editor-purge.sql';
 import roles from './manuscript-editor-roles.sql';
 import { requireResourceCommand } from './resource-denials.ts';

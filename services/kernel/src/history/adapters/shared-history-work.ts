@@ -13,6 +13,7 @@ import {
 } from '../../access/shared-history-context.ts';
 import { registerZoneHistoryConsumers } from './zone-consumers.ts';
 import { registerLibraryBulkReceiptConsumer } from './composition.ts';
+import { registerLibraryResourceConsumers } from './library-resource-consumers.ts';
 import {
   registerFavoriteHistoryConsumers,
   registerKnowledgeMemoHistoryConsumers,
@@ -36,6 +37,7 @@ export const sharedHistoryWorkModule: WorkModule = {
     if (!history || !context.addNativeEffects) throw new Error('Shared history requires native work composition');
     registerZoneHistoryConsumers({ history });
     registerLibraryBulkReceiptConsumer({ history });
+    registerLibraryResourceConsumers(history);
     registerWatchHistoryConsumers({ history });
     registerFavoriteHistoryConsumers(history);
     registerKnowledgeMemoHistoryConsumers(history);

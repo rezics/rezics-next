@@ -387,6 +387,7 @@ export const EVENT_CLASSIFICATIONS = Object.freeze({
   'com.rezics.library.collection.member.changed.v1': personal('owner'),
   'com.rezics.library.reading-day.changed.v1': personal('owner'),
   'com.rezics.library.reading-match.changed.v1': personal('owner'),
+  'com.rezics.library.resource.changed.v1': personal('owner'),
   'com.rezics.library.yearly-goal.changed.v1': personal('owner'),
   'com.rezics.library.reading-feedback.changed.v1': personal('owner'),
   'com.rezics.library.reading-totals.changed.v1': personal('owner'),

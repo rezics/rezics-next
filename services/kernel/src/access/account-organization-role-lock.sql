@@ -1,4 +1,4 @@
--- Only the exact current tenure can satisfy a previously reviewed edit.
+-- Only the current tenure can authorize a command, even if its time predates a revocation.
 -- Native leave closes or deletes this row and rejoining creates a new row key.
 SELECT m.role, m.row_key::text AS "membershipKey"
 FROM access.organization_member m

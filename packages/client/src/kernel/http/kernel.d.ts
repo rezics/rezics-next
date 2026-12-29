@@ -1564,6 +1564,61 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
           };
         };
+        "library-resources": {
+          "get": { // library_resource.list
+            body: unknown;
+            headers: unknown;
+            params: { accountId: string; };
+            query: { scope: string; query?: string; kind?: 'asset' | 'book' | 'game' | 'other' | 'project' | 'repository' | 'software'; repositoryId?: string; cursor?: string; limit?: number; };
+            response: {
+              200: { items: { kind: 'asset' | 'book' | 'game' | 'other' | 'project' | 'repository' | 'software'; name: string; description?: string; subjectId?: string; tags?: string[]; targets: { id: string; name: string; kind: 'file' | 'folder' | 'game' | 'link' | 'minecraft' | 'repository' | 'roblox' | 'tool' | 'world'; repositoryId?: string; relativePath?: string; url?: string; }[]; id: string; revision: number; }[]; next: string | null; };
+              400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+              401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+              403: ProblemDocument<'platform_closed'> | ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'>;
+              409: ProblemDocument<'stale_cursor'>;
+              500: ProblemDocument<'internal_error'>;
+              503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+            };
+            error: never;
+          };
+          ":id": {
+            "get": { // library_resource.get
+              body: unknown;
+              headers: unknown;
+              params: { accountId: string; id: string; };
+              query: { scope: string; };
+              response: {
+                200: { resource: { kind: 'asset' | 'book' | 'game' | 'other' | 'project' | 'repository' | 'software'; name: string; description?: string; subjectId?: string; tags?: string[]; targets: { id: string; name: string; kind: 'file' | 'folder' | 'game' | 'link' | 'minecraft' | 'repository' | 'roblox' | 'tool' | 'world'; repositoryId?: string; relativePath?: string; url?: string; }[]; id: string; revision: number; } | null; };
+                400: ProblemDocument<'invalid_request'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'platform_closed'> | ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+              };
+              error: never;
+            };
+            "put": { // library_resource.put
+              body: { scope: string; expectedRevision: number; draft: { kind: 'asset' | 'book' | 'game' | 'other' | 'project' | 'repository' | 'software'; name: string; description?: string; subjectId?: string; tags?: string[]; targets: { id: string; name: string; kind: 'file' | 'folder' | 'game' | 'link' | 'minecraft' | 'repository' | 'roblox' | 'tool' | 'world'; repositoryId?: string; relativePath?: string; url?: string; }[]; } | null; };
+              headers: { "idempotency-key": string; };
+              params: { accountId: string; id: string; };
+              query: unknown;
+              response: {
+                200: { id: string; revision: number; };
+                400: ProblemDocument<'invalid_request'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'platform_closed'> | ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'>;
+                409: ProblemDocument<'conflict'>;
+                410: ProblemDocument<'command_result_erased'>;
+                413: ProblemDocument<'content_too_large'>;
+                422: ProblemDocument<'idempotency_conflict'>;
+                429: ProblemDocument<'rate_limited'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+              };
+              error: never;
+            };
+          };
+        };
         "libraryRecords": {
           "get": { // account.library_records
             body: unknown;
