@@ -7,7 +7,7 @@ import { RecordedRating, ReviewedSubjectLink } from '../threads/review-attributi
 import { QUESTION as STANDARD_QUESTION_ID } from '../ratings/question-ids';
 import { localizedLabel } from './results';
 import { RealmEntryAvatar } from './realm-entry/presentation';
-import { RealmListingStatus } from '../community/realm-discovery/listing-status';
+import { RealmListingStatus } from '../community/realm-discovery';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Cover } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';

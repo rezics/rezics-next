@@ -58,7 +58,7 @@ function followValidator() {
   return memoizedValue(followValidator, () => Compile(RealmEntryFollowSchema));
 }
 function presentationValidator() {
-  return memoizedValue(presentationValidator, () => Compile(RealmEntryPresentationSchema));
+  return memoizedValue(presentationValidator, () => Compile(RealmEntryPresentationSchema()));
 }
 
 export async function observeSearchRealmEntries(input: {

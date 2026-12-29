@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import { mintReadTime, type AuthoritativeTime } from '../command/command.ts';
@@ -19,20 +20,24 @@ import {
 import { realmViewerEligibility } from './realm-read.ts';
 import type { RealmDependencies } from './realm.ts';
 
-export const RealmPreviewSchema = t.Object(
-  {
-    realmId: t.String({ format: 'uuid' }),
-    address: t.Union([t.String({ minLength: 1, maxLength: 64 }), t.Null()]),
-    title: t.String({ minLength: 1, maxLength: 1024 }),
-    publicDescription: RealmPublicDescriptionSchema,
-    visibility: RealmVisibilitySchema,
-    discoverability: t.Union([t.Literal('listed'), t.Literal('unlisted')]),
-    joinPolicy: RealmJoinPolicySchema,
-  },
-  { additionalProperties: false },
-);
+export function RealmPreviewSchema() {
+  return memoizedValue(RealmPreviewSchema, () =>
+    t.Object(
+      {
+        realmId: t.String({ format: 'uuid' }),
+        address: t.Union([t.String({ minLength: 1, maxLength: 64 }), t.Null()]),
+        title: t.String({ minLength: 1, maxLength: 1024 }),
+        publicDescription: RealmPublicDescriptionSchema,
+        visibility: RealmVisibilitySchema,
+        discoverability: t.Union([t.Literal('listed'), t.Literal('unlisted')]),
+        joinPolicy: RealmJoinPolicySchema,
+      },
+      { additionalProperties: false },
+    ),
+  );
+}
 
-type RealmPreview = Static<typeof RealmPreviewSchema>;
+type RealmPreview = Static<ReturnType<typeof RealmPreviewSchema>>;
 type Key = Readonly<{ route: number; id: string }>;
 type Surface = 'directory' | 'rank' | { reader: Actor };
 type PreviewSource = {

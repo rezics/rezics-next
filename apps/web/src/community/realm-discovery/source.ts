@@ -41,6 +41,12 @@ const image = v.strictObject({
   ),
 }) satisfies v.GenericSchema<RealmPresentationImage>;
 
+/** Search and the directory receive the same fields about a listed Realm. */
+export const realmListingFields = {
+  visibility: realmPolicyFields.visibility,
+  joinPolicy: realmPolicyFields.joinPolicy,
+};
+
 const page = v.strictObject({
   realms: v.pipe(
     v.array(
@@ -56,8 +62,7 @@ const page = v.strictObject({
             v.string(),
             v.check((value) => Array.from(value).length <= 160),
           ),
-          visibility: realmPolicyFields.visibility,
-          joinPolicy: realmPolicyFields.joinPolicy,
+          ...realmListingFields,
           avatar: v.nullable(image),
         }),
         v.check(

@@ -1,3 +1,4 @@
+import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import type { Static } from 'typebox';
 import { RealmJoinPolicySchema } from './realm-policy.ts';
@@ -33,36 +34,44 @@ const identity = t.Object(
   },
   closed,
 );
-export const admissionPageSchema = t.Object(
-  {
-    realmId: id,
-    title: t.String({ minLength: 1, maxLength: 1024 }),
-    joinPolicy: RealmJoinPolicySchema,
-    items: t.Array(
-      t.Object({ ...entry, state: t.Literal('pending'), identity: t.Union([identity, t.Null()]) }, closed),
-      { maxItems: 20 },
+export function admissionPageSchema() {
+  return memoizedValue(admissionPageSchema, () =>
+    t.Object(
+      {
+        realmId: id,
+        title: t.String({ minLength: 1, maxLength: 1024 }),
+        joinPolicy: RealmJoinPolicySchema,
+        items: t.Array(
+          t.Object({ ...entry, state: t.Literal('pending'), identity: t.Union([identity, t.Null()]) }, closed),
+          { maxItems: 20 },
+        ),
+        next: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
+      },
+      closed,
     ),
-    next: t.Union([t.String({ maxLength: 4096 }), t.Null()]),
-  },
-  closed,
-);
-export const ownAdmissionSchema = t.Object(
-  {
-    realmId: id,
-    title: t.String({ minLength: 1, maxLength: 1024 }),
-    joinPolicy: RealmJoinPolicySchema,
-    member: t.Boolean(),
-    settlement: t.Union([
-      t.Literal('none'),
-      t.Literal('processing'),
-      t.Literal('joined'),
-      t.Literal('ended'),
-      t.Literal('failed'),
-    ]),
-    entry: t.Union([admission, t.Null()]),
-  },
-  closed,
-);
+  );
+}
+export function ownAdmissionSchema() {
+  return memoizedValue(ownAdmissionSchema, () =>
+    t.Object(
+      {
+        realmId: id,
+        title: t.String({ minLength: 1, maxLength: 1024 }),
+        joinPolicy: RealmJoinPolicySchema,
+        member: t.Boolean(),
+        settlement: t.Union([
+          t.Literal('none'),
+          t.Literal('processing'),
+          t.Literal('joined'),
+          t.Literal('ended'),
+          t.Literal('failed'),
+        ]),
+        entry: t.Union([admission, t.Null()]),
+      },
+      closed,
+    ),
+  );
+}
 
 export const ownAdmissionInput = t.Union([
   t.Object({ action: t.Literal('request'), message: t.Optional(message) }, closed),
@@ -80,8 +89,8 @@ export const admissionReceiptSchema = t.Object(
   closed,
 );
 
-export type OwnAdmission = Static<typeof ownAdmissionSchema>;
-export type AdmissionPage = Static<typeof admissionPageSchema>;
+export type OwnAdmission = Static<ReturnType<typeof ownAdmissionSchema>>;
+export type AdmissionPage = Static<ReturnType<typeof admissionPageSchema>>;
 export type AdmissionEntry = Static<typeof admission>;
 export type OwnAdmissionInput = Static<typeof ownAdmissionInput>;
 export type ManageAdmissionInput = Static<typeof manageAdmissionInput>;
