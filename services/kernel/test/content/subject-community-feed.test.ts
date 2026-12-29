@@ -93,7 +93,11 @@ async function searchReplies(
 test('Subject community merges direct and Realm activity and keeps each reading club’s answers separate', async () => {
   const world = await realmBoardWorld();
   try {
-    const subjectId = await world.subject('schema:Book');
+    const { subject } = await world.checked('POST', '/v1/subjects', {
+      type: 'schema:Book',
+      labels: { en: 'Night train', de: 'Nachtzug' },
+    });
+    const subjectId = subject.id as string;
     const { realm: club } = await world.checked('POST', '/v1/realms', {
       title: 'A second reading group',
       visibility: 'public',
@@ -172,14 +176,19 @@ test('Subject community merges direct and Realm activity and keeps each reading 
 
     // Both older contributions now have newer replies. The mixed feed still uses first publication.
     const expected = [inherited, newer, question, review, discussion].map((item) => item.thread.id);
-    const first = await world.checked('GET', `${feed}?limit=3`, undefined, 200);
+    const first = await world.checked('GET', `${feed}?limit=3`, undefined, 200, {
+      headers: { 'accept-language': 'de' },
+    });
     expect(ids(first.entries)).toEqual(expected.slice(0, 3));
     expect(first.entries[0]).toMatchObject({
       kind: 'discussion',
       source: 'realm',
       thread: { subjectIds: [] },
       activity: { replyStatus: 'no-replies' },
-      context: { subject: { id: subjectId }, place: { id: realmId, kind: 'realm' } },
+      context: {
+        subject: { id: subjectId, label: { language: 'de', value: 'Nachtzug' } },
+        place: { id: realmId, kind: 'realm' },
+      },
     });
     expect(first.entries[1]).toMatchObject({
       kind: 'question',
@@ -189,9 +198,15 @@ test('Subject community merges direct and Realm activity and keeps each reading 
     });
     expect(first.next).toBeString();
     const cursor = encodeURIComponent(first.next);
-    const second = await world.checked('GET', `${feed}?limit=3&sort=newest&cursor=${cursor}`, undefined, 200);
+    const second = await world.checked('GET', `${feed}?limit=3&sort=newest&cursor=${cursor}`, undefined, 200, {
+      headers: { 'accept-language': 'en' },
+    });
     expect(ids(second.entries)).toEqual(expected.slice(3));
     expect(second.entries).toMatchObject([{ source: 'direct' }, { source: 'both' }]);
+    expect(second.entries[0]).toMatchObject({
+      kind: 'review',
+      context: { subject: { id: subjectId, label: { language: 'en', value: 'Night train' } } },
+    });
     expect(second.entries[0]).not.toHaveProperty('activity');
     expect(second.entries[1].activity).toMatchObject({
       replyStatus: 'unaccepted',

@@ -212,23 +212,34 @@ test('an empty Global first page proves the same range on the later Subject cut 
 test('native Subject lists preserve readable Realm identity and withhold changed required observations', async () => {
   const world = await createReactionRelayBase();
   try {
+    const { subject } = await world.command<{ subject: { id: string } }>('POST', '/v1/subjects', {
+      type: 'schema:Book',
+      labels: { en: 'Night train', de: 'Nachtzug', ja: '夜行列車' },
+      aliases: { ko: ['야간 열차'] },
+      statements: {
+        'schema:inLanguage': [{ property: { id: 'schema:inLanguage' }, value: { type: 'value', content: 'ja' } }],
+      },
+    });
     const pool = world.system.database.pool;
     const deps = { clock: () => new Date(), pool, access: world.system.access, tokens: world.system.tokenKeys };
     const context = { actor: { kind: 'anonymous' as const }, deadline: Date.now() + 60_000 };
     const realmId = world.mainTarget.realmId;
-    const path = `/v1/subjects/${world.conceptId}/threads?place=${realmId}&kind=discussion`;
-    const listed = await world.call('GET', path);
+    const path = `/v1/subjects/${subject.id}/threads?place=${realmId}&kind=discussion`;
+    const listed = await world.call('GET', path, { headers: { 'accept-language': 'en;q=0.2, de-AT' } });
     expect(listed.response.status, listed.text).toBe(200);
     expect(listed.value?.context).toMatchObject({
-      subject: { id: world.conceptId, label: { language: 'en', value: expect.stringContaining('concept') } },
+      subject: { id: subject.id, label: { language: 'de', value: 'Nachtzug' } },
       place: { kind: 'realm', id: realmId, title: expect.stringContaining('public'), visibility: 'public' },
       kind: 'discussion',
     });
-    const slow = await prepareSubjectThreadContext(deps, world.conceptId, realmId, 'discussion', context);
+    const vary = listed.response.headers.get('vary')?.toLowerCase().split(/,\s*/);
+    expect(vary).toContain('accept-language');
+    expect(vary).toContain('authorization');
+    const slow = await prepareSubjectThreadContext(deps, subject.id, realmId, 'discussion', context);
     await Bun.sleep(ACCESS_EVIDENCE_TTL_MS + 25);
     expect(await slow.finish()).toEqual(slow.initial);
 
-    const selected = await prepareSubjectThreadContext(deps, world.conceptId, realmId, 'discussion', context);
+    const selected = await prepareSubjectThreadContext(deps, subject.id, realmId, 'discussion', context);
     const current = await world.call('GET', `/v1/realms/${realmId}`);
     await world.command(
       'PATCH',
@@ -237,8 +248,12 @@ test('native Subject lists preserve readable Realm identity and withhold changed
       { headers: { 'if-match': JSON.stringify(current.value?.realm.headRevisionId) }, expectedStatus: 200 },
     );
     await expect(selected.finish()).rejects.toMatchObject({ code: 'dependency_unavailable' });
-    const retry = await world.call('GET', path);
+    const retry = await world.call('GET', path, { headers: { 'accept-language': 'ko' } });
     expect(retry.response.status, retry.text).toBe(200);
+    expect(retry.value?.context.subject).toMatchObject({
+      id: subject.id,
+      label: { language: 'ja', value: '夜行列車' },
+    });
     expect(retry.value?.context.place.title).toBe('Changed current place');
 
     const protectedTarget = await world.createRealmTarget('Protected selected place', 'protected');
@@ -248,16 +263,18 @@ test('native Subject lists preserve readable Realm identity and withhold changed
     expect(denied.value).not.toHaveProperty('threads');
     const owner = await world.call('GET', protectedPath, { bearer: world.author.bearer });
     expect(owner.response.status, owner.text).toBe(200);
+    expect(owner.response.headers.get('cache-control')).toBe('private, no-store');
+    expect(owner.value?.context.subject.label).toEqual(retry.value?.context.subject.label);
     expect(owner.value?.context.place).toMatchObject({
       kind: 'realm',
       id: protectedTarget.realmId,
       visibility: 'protected',
     });
 
-    const beforeHide = await prepareSubjectThreadContext(deps, world.conceptId, realmId, 'review', context);
+    const beforeHide = await prepareSubjectThreadContext(deps, subject.id, realmId, 'review', context);
     await pool.query(
       "UPDATE semantic.subject SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2",
-      [routeOf(world.conceptId), world.conceptId],
+      [routeOf(subject.id), subject.id],
     );
     await expect(beforeHide.finish()).rejects.toMatchObject({ name: 'ContentNotFoundError' });
     const hidden = await world.call('GET', path);
