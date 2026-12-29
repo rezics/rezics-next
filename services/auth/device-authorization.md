@@ -33,7 +33,8 @@ Named devices can request `library_resource:read` to find and open [portable res
 and `library_resource:write` to create, edit or retire them. A shelf or Launcher settings grant provides
 neither permission. The unnamed CLI can request only shelf and progress reads. Register the full ceiling
 before accepting requests. Existing approvals retain their reviewed subset. The [Website client](website.md#registration-and-key-rotation)
-receives the two actions through the mounted catalogue. Kernel rechecks the account and team access
+receives the two actions through the mounted catalogue. Kernel checks
+[`gate:personal_library` and current authority](../kernel/src/library/cost-personal.md#portable-resources)
 on each request, including continuation and replay.
 
 A named Library device can separately request `account:read` for on-demand team discovery. This is

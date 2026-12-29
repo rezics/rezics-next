@@ -6,7 +6,7 @@ Combine caller and transaction terms for loans, entries, Copies, progress and re
 
 ## Portable resources
 
-Website and Launcher use [the same routes](resource-routes.ts) under
+Website and the Library desktop use [the same routes](resource-routes.ts) under
 `/v1/accounts/{accountId}/library-resources`. The account in the path is always the signed-in actor.
 Require the personal Library gate, an undelegated first-party client and the `library_resource:read`
 or `library_resource:write` scope for the operation. Personal records belong to the actor.

@@ -59,7 +59,7 @@ async function resources(accountId: string, clientId: string = WEBSITE_CLIENT_ID
   return client.accounts({ accountId })['library-resources'];
 }
 
-test('Website and Launcher share revisions but cannot overwrite, replay a different edit or resurrect a record', async () => {
+test('Web and desktop share revisions but cannot overwrite, replay a different edit or resurrect a record', async () => {
   const accountId = await account(0x6d10);
   const id = uuid();
   const web = (await resources(accountId))({ id });

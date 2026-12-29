@@ -12,6 +12,9 @@ mock both use the local Library. Choose **Device access** in the mock session fo
 Closing the window leaves the host in the tray. Choose **Open REZICS Library** to return or
 **Quit REZICS Library** to exit.
 
+For a connected development profile, use the [local stack instructions](../../docs/development/local-stack.md)
+to register the Library client and select the matching issuer, account grants and resource permissions.
+
 Start in **Library → Resources**. Choose **Find by → Folder** and pick a checkout.
 If the folder is new, use **New resource** to name a project. Save the definition, then
 review the offered folder to link it. Revisit the folder to find the project. To share

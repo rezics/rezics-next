@@ -2,6 +2,10 @@
 
 ## Outcome
 
+People and teams can name a project or game once and open the same destination on a
+different device. Each person can link only the part they have. The shared resource
+keeps its identity when a local checkout moves or an installation is removed.
+
 A reader can finish one translation, lend a copy and add the same work twice to a reading list
 with different notes. They can clear **Finished** without losing the loan, other personal facts
 or either placement. They decide which individual records or selections to publish.
@@ -74,6 +78,9 @@ separate from the current Library acceptance criteria.
 
 ## Ownership
 
+- The desktop team owns the [portable contract](../../packages/library-contract/README.md),
+  [device resolution](../../packages/library-core/README.md), [host](../../apps/library/README.md)
+  and [Launcher](launcher.md) execution. A local binding never changes an online definition.
 - Commerce owns [native Library](../../services/kernel/src/library/README.md) and
   [Library pages](../../apps/web/src/library/README.md), including diagnosis and receipt of
   [pin mutations](../capabilities/library/pins.md). Accounts aligns website scopes. Pin and Collection-list
