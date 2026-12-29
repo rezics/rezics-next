@@ -684,24 +684,24 @@ async function worker() {
       { name: 'authored', phase: 'authored', probes: 12 + 50 * 6 + 100 },
       { name: 'manuscripts', phase: 'manuscripts', probes: 24 + 25 + 100 },
       { name: 'knowledge', phase: 'knowledge', probes: 24 + 100 * 8 },
-      { name: 'video', phase: 'video', probes: 24 + 4 + 3 * 12 + 7 },
+      { name: 'video', phase: 'video', probes: 24 + 4 + 3 * 12 + 9 },
       { name: 'uploads-media', phase: 'uploads', probes: 12 + 50 * 8 },
     ];
-    if (mode === 'empty') sequence.push({ name: 'uploads-fields-delivery', phase: 'uploads', probes: 24 + 50 * 8 + 7 });
+    if (mode === 'empty') sequence.push({ name: 'uploads-fields-delivery', phase: 'uploads', probes: 24 + 50 * 8 + 9 });
     else
       sequence.push(
         { name: 'pending-collection-delay', phase: 'uploads', delayed: true, probes: 12 + 50 * 8 },
         { name: 'registered-collection-settlement', probes: 16 * 2 + 100 * 8 },
         { name: 'settled-uploads-media', phase: 'uploads', probes: 12 + 50 * 8 },
-        { name: 'settled-uploads-fields-delivery', phase: 'uploads', probes: 24 + 50 * 8 + 7 },
+        { name: 'settled-uploads-fields-delivery', phase: 'uploads', probes: 24 + 50 * 8 + 9 },
       );
     sequence.push(
       { name: 'reactions-reports', phase: 'reactions', probes: 12 + 50 * 8 },
       { name: 'poll-ballots', phase: 'poll-ballots', probes: 12 + 50 * 8 },
       { name: 'moderation', phase: 'moderation', probes: 12 + 50 * 8 },
       { name: 'notices', phase: 'notices', probes: 12 + 100 * 8 },
-      { name: 'proof-media', phase: 'proof', probes: 12 + 6 + 50 * 8 + 7 },
-      { name: 'proof-fields-acknowledge', phase: 'proof', probes: 24 + 50 * 8 + 7 },
+      { name: 'proof-media', phase: 'proof', probes: 12 + 6 + 50 * 8 + 9 },
+      { name: 'proof-fields-acknowledge', phase: 'proof', probes: 24 + 50 * 8 + 9 },
       { name: 'tombstone-replay', probes: 12 },
     );
     if (mode === 'contributions') sequence.push({ name: 'retention-expiry', probes: 12 + 50 * 8 });

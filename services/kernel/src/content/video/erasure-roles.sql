@@ -1,10 +1,19 @@
--- Distinct account-leading indexes avoid scanning a large package or a full
--- audit history. A missing revision denotes the current reviewer on a submission.
-(SELECT id AS package_id,NULL::integer AS revision FROM content.video_submission
- WHERE reviewed_by=:account::uuid ORDER BY id LIMIT 12)
+-- Drain package roles first. Only an empty package page opens the two
+-- work-decision ranges, so one step never exceeds 36 raw role keys.
+WITH packages AS MATERIALIZED (
+  (SELECT id,NULL::integer AS revision FROM content.video_submission
+   WHERE reviewed_by=:account::uuid ORDER BY id LIMIT 12)
+  UNION ALL
+  (SELECT package_id,revision FROM content.video_decision
+   WHERE actor_id=:account ORDER BY package_id,revision LIMIT 12)
+  UNION ALL
+  (SELECT package_id,revision FROM content.video_decision
+   WHERE principal_id=:account ORDER BY package_id,revision LIMIT 12)
+)
+SELECT id,revision,false AS work FROM packages
 UNION ALL
-(SELECT package_id,revision FROM content.video_decision
- WHERE actor_id=:account ORDER BY package_id,revision LIMIT 12)
+(SELECT id,NULL::integer,true FROM content.video_work_decision
+ WHERE actor_id=:account AND NOT EXISTS (SELECT 1 FROM packages) ORDER BY id LIMIT 12)
 UNION ALL
-(SELECT package_id,revision FROM content.video_decision
- WHERE principal_id=:account ORDER BY package_id,revision LIMIT 12);
+(SELECT id,NULL::integer,true FROM content.video_work_decision
+ WHERE principal_id=:account AND NOT EXISTS (SELECT 1 FROM packages) ORDER BY id LIMIT 12);
