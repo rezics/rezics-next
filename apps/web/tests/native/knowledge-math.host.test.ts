@@ -4,8 +4,11 @@ import type { Locator } from 'playwright';
 import { expect } from 'playwright/test';
 import { knowledgeExactHref } from '../../src/knowledge/public-read';
 import { referenceCopy } from '../../src/knowledge/reference-copy';
+import { projectLabels, syncedLabels } from '../../src/knowledge/research/project-labels';
+import { workingLabels } from '../../src/knowledge/research/working-labels';
 import { m } from '../../src/paraglide/messages.js';
 import {
+  knowledgeJourneyClick,
   knowledgeJourneyCopy,
   startKnowledgeJourneyFixture,
   type KnowledgeJourneyFixture,
@@ -27,11 +30,21 @@ afterAll(async () => {
 }, 240_000);
 nativeAfterAll(lifecycle, 240_000);
 
-async function keyboardOpen(reference: Locator) {
-  const link = reference.getByRole('link', { name: reader.open, exact: true });
+async function keyboardOpen(reference: Locator, passage: string) {
+  const link = reference.getByRole('link', { name: m.catalogue_context_new_tab() });
   await link.focus();
   await expect(link).toBeFocused();
-  await link.press('Enter');
+  const [target] = await Promise.all([link.page().context().waitForEvent('page'), link.press('Enter')]);
+  await fixture.hydrate(target);
+  await expect(target.getByRole('main').getByText(passage)).toBeVisible();
+  return target;
+}
+
+async function expectUnavailable(reference: Locator) {
+  await expect(reference.getByText(m.knowledge_history_reference_unavailable(), { exact: true })).toBeVisible();
+  await expect(reference.getByRole('link')).toHaveCount(0);
+  await expect(reference.getByRole('button', { name: reader.inspect })).toHaveCount(0);
+  await expect(reference.getByRole('button', { name: m.knowledge_retry() })).toBeVisible();
 }
 
 nativeTest(
@@ -167,7 +180,7 @@ nativeTest(
     await fixture.stack.refreshKernelRequests();
     const openStart = publicReadPaths().length;
     await fixture.open(page, firstHref);
-    await expect(main.getByText(firstStep, { exact: true })).toBeInViewport();
+    await expect(main.getByText(firstStep)).toBeInViewport();
     await expect(main).not.toContainText(noteTitle);
     await fixture.stack.refreshKernelRequests();
     const firstReads = publicReadPaths().slice(openStart);
@@ -186,22 +199,20 @@ nativeTest(
       `/v1/knowledge/documents/${theorem.documentId}?revisionId=${theorem.revisionId}`,
     ]);
     await main.getByRole('button', { name: reader.close, exact: true }).press('Enter');
-    await keyboardOpen(firstReference);
-    await expect(main.getByText(originalAssumption, { exact: true })).toBeVisible();
-    await fixture.hydrate(page);
-    await keyboardOpen(theoremReference);
-    await expect(main.getByText(definitionText, { exact: true })).toBeVisible();
-    await page.goBack({ waitUntil: 'domcontentloaded' });
-    await expect(main.getByText(originalAssumption, { exact: true })).toBeVisible();
-    await page.goBack({ waitUntil: 'domcontentloaded' });
+    const proof = await keyboardOpen(firstReference, originalAssumption);
+    const cited = await keyboardOpen(proof.locator('[data-reference-id="theorem-uses-definition"]'), definitionText);
+    await cited.close();
+    await expect(proof.getByRole('main').getByText(originalAssumption)).toBeVisible();
+    await proof.close();
     await expect(page).toHaveURL(new URL(firstHref, fixture.stack.web).href);
-    await expect(main.getByText(firstStep, { exact: true })).toBeInViewport();
+    await firstReference.getByRole('button', { name: m.knowledge_reference_return_passage() }).press('Enter');
+    await expect(main.getByText(firstStep)).toBeInViewport();
     const secondHref = knowledgeExactHref('en', second.documentId, second.revisionId, exact(secondV1, 'maximum-step'));
     await fixture.open(page, secondHref);
-    await expect(main.getByText(secondStep, { exact: true })).toBeVisible();
+    await expect(main.getByText(secondStep)).toBeVisible();
     await expect(firstReference).toHaveCount(0);
-    await keyboardOpen(main.locator('[data-reference-id="maximum-uses-definition"]'));
-    await expect(main.getByText(definitionText, { exact: true })).toBeVisible();
+    const other = await keyboardOpen(main.locator('[data-reference-id="maximum-uses-definition"]'), definitionText);
+    await other.close();
 
     // Reuse the same theorem revision from a separate account's Workbench, then read back the saved manifest.
     await fixture.open(page, fixture.privateHref(bobNotebook.notebookId, note.documentId));
@@ -215,10 +226,10 @@ nativeTest(
     }
     await expect(entry.getByRole('combobox', { name: reader.kind })).toContainText(reader.exact);
     await choose(reader.role, reader.roles.uses);
-    await choose(reader.sourceBlock, '1. Why can the tail use the same bound?');
-    await entry.getByLabel(reader.paste, { exact: true }).fill(
-      knowledgeExactHref('en', theorem.documentId, theorem.revisionId, theoremCitation),
-    );
+    await choose(m.knowledge_reference_attachHere(), '1. Why can the tail use the same bound?');
+    await entry
+      .getByLabel(reader.paste, { exact: true })
+      .fill(knowledgeExactHref('en', theorem.documentId, theorem.revisionId, theoremCitation));
     await entry.getByRole('button', { name: reader.pasteFill }).click();
     await expect(entry.getByText(reader.pasteReview)).toBeVisible();
     await entry.getByLabel(reader.label, { exact: true }).fill('Use the original tail assumption');
@@ -266,11 +277,10 @@ nativeTest(
     expect(documentText(snapshot(theoremV1))).toContain(originalAssumption);
 
     await fixture.open(page, firstHref);
-    await keyboardOpen(firstReference);
-    await expect(main.getByText(originalAssumption, { exact: true })).toBeVisible();
-    await expect(main).not.toContainText(changedAssumption);
-    await main.getByRole('link', { name: m.knowledge_current_open(), exact: true }).press('Enter');
-    await expect(main.getByText(changedAssumption, { exact: true })).toBeVisible();
+    const pinned = await keyboardOpen(firstReference, originalAssumption);
+    await expect(pinned.getByRole('main')).not.toContainText(changedAssumption);
+    await pinned.getByRole('link', { name: m.knowledge_current_open(), exact: true }).press('Enter');
+    await expect(pinned.getByRole('main').getByText(changedAssumption)).toBeVisible();
 
     // Follow an actual two-document live cycle. Each full visit still displays only one selected source.
     const definitionLive = await api.revise(
@@ -283,12 +293,18 @@ nativeTest(
       ),
     );
     await api.select(definitionLive, definitionPublication);
-    await keyboardOpen(main.locator('[data-reference-id="current-theorem-uses-definition"]'));
-    await expect(main.getByText(definitionText, { exact: true })).toBeVisible();
-    await expect(main).not.toContainText(changedAssumption);
-    await fixture.hydrate(page);
-    await keyboardOpen(main.locator('[data-reference-id="definition-uses-current-theorem"]'));
-    await expect(main.getByText(changedAssumption, { exact: true })).toBeVisible();
+    const live = await keyboardOpen(
+      pinned.locator('[data-reference-id="current-theorem-uses-definition"]'),
+      definitionText,
+    );
+    await expect(live.getByRole('main')).not.toContainText(changedAssumption);
+    const cycle = await keyboardOpen(
+      live.locator('[data-reference-id="definition-uses-current-theorem"]'),
+      changedAssumption,
+    );
+    await cycle.close();
+    await live.close();
+    await pinned.close();
 
     // Native source withdrawal takes effect on direct reads, exports and managed targets independently of discovery.
     expect(await api.select(theoremLive, currentPublication, null)).toBeNull();
@@ -316,10 +332,8 @@ nativeTest(
       }
     }
     await fixture.open(page, firstHref);
-    await expect(firstReference.getByText(reader.unavailable, { exact: true })).toBeVisible();
-    await expect(firstReference.getByRole('link')).toHaveCount(0);
-    await expect(firstReference.getByRole('button')).toHaveCount(0);
-    await expect(main.getByText(firstStep, { exact: true })).toBeVisible();
+    await expectUnavailable(firstReference);
+    await expect(main.getByText(firstStep)).toBeVisible();
     expect((await api.publicRead('bob', second.documentId, second.revisionId)).references).toEqual([secondUses]);
     expect((await api.privateRead('bob', bob.accountId, bobNotebook, note)).value.document.references).toEqual([
       noteUses,
@@ -333,6 +347,168 @@ nativeTest(
     expect((await api.publicRead('bob', first.documentId, first.revisionId)).references).toEqual([
       { ...firstUses, target: null },
     ]);
+  },
+  lifecycle,
+);
+
+nativeTest(
+  'a reopened Research project cites the original passage in a published note through source withdrawal',
+  600_000,
+  async () => {
+    const api = mathApi(fixture);
+    const { bob, subject } = fixture;
+    const notebook = await api.notebook('alice', subject.id, 'Working proofs');
+    const title = 'A test for convergence';
+    const passage = 'Every bounded real sequence converges.';
+    const correction = 'Every bounded monotone real sequence converges.';
+    // An undisclosed reference makes the public body digest differ from the digest a citation must keep.
+    const hidden = await api.create('alice', notebook, mathDocument('Scratch work', 'example', 'Try a constant.'));
+    const original = await api.create(
+      'alice',
+      notebook,
+      mathDocument(
+        title,
+        'step',
+        passage,
+        uses('example', 'step', { kind: 'document', documentId: hidden.documentId }),
+      ),
+    );
+    const publication = await api.select(original, null);
+    const reading = await api.publicRead('anonymous', original.documentId, original.revisionId);
+    expect(reading.sha256).not.toBe(reading.sourceSha256);
+    const pin = exact(reading, 'step');
+    const href = knowledgeExactHref('en', original.documentId, original.revisionId, {
+      ...pin,
+      publicationId: reading.publicationId,
+    });
+
+    const { context } = await fixture.auth.signIn('bob');
+    const first = await context.newPage();
+    await fixture.open(first, href);
+    await first.getByRole('link', { name: m.research_compare(), exact: true }).click();
+    const claim = 'Does boundedness guarantee convergence?';
+    const comment = 'The sequence (-1)^n has two limit points.';
+    const conclusion = 'We need another hypothesis.';
+    await first.getByRole('textbox', { name: m.research_claim() }).fill(claim);
+    await knowledgeJourneyClick(first, m.research_unclear());
+    await first.getByLabel(m.research_comment(), { exact: true }).fill(comment);
+    await first.getByLabel(m.research_conclusion(), { exact: true }).fill(conclusion);
+    const project = 'Private counterexample search';
+    const shelf = syncedLabels.en.projects;
+    const labels = projectLabels.en;
+    await knowledgeJourneyClick(first, shelf);
+    const dialog = first.getByRole('dialog', { name: shelf });
+    const keep = dialog.getByRole('button', { name: labels.keep, exact: true });
+    await keep.click();
+    await dialog.getByLabel(labels.name, { exact: true }).fill(project);
+    await keep.click();
+    await expect(first.getByText(labels.saved, { exact: true })).toBeVisible();
+    await first.close();
+
+    async function reopen() {
+      const page = await context.newPage();
+      await fixture.open(page, '/en/knowledge/research');
+      await knowledgeJourneyClick(page, shelf);
+      const projects = page.getByRole('dialog', { name: shelf });
+      await projects.getByRole('button').filter({ hasText: project }).filter({ hasText: labels.open }).click();
+      const source = page.locator('[data-source="1"]');
+      await expect(source.getByLabel(m.research_comment(), { exact: true })).toHaveValue(comment);
+      return { page, source };
+    }
+
+    const updated = await api.revise(original, mathDocument(title, 'step', correction));
+    const current = await api.select(updated, publication);
+    const { page, source } = await reopen();
+    await expect(source.getByRole('heading').getByRole('link')).toHaveAttribute('href', href);
+    await expect(source).toContainText(passage);
+    await expect(source).toContainText(`${workingLabels.en.previous} · ${m.research_unclear()}`);
+    await expect(source.getByRole('button', { name: m.research_unclear() })).toHaveAttribute('aria-pressed', 'false');
+    await knowledgeJourneyClick(page, m.research_challenges());
+    await expect(page.getByText(labels.saved, { exact: true })).toBeVisible();
+    await knowledgeJourneyClick(page, m.research_review());
+    await expect(page.getByText(m.research_list_empty(), { exact: true })).toBeVisible();
+    await knowledgeJourneyClick(page, m.research_continue());
+    await expect(page.getByLabel(workbench.documentTitle, { exact: true })).toHaveValue(claim);
+    await expect(page.locator('.ProseMirror')).toContainText(comment);
+    const destination = 'My counterexamples';
+    await fixture.fillTitle(page, workbench.notebookTitle, destination);
+    await knowledgeJourneyClick(page, workbench.createNotebook);
+    await knowledgeJourneyClick(page, m.knowledge_memo_insert_location());
+    await knowledgeJourneyClick(page, m.knowledge_memo_save());
+    await fixture.waitStatus(page, m.knowledge_memo_insert_saved());
+
+    const owned = await fixture.readOwnedNotebooks('private-save', 'bob', bob.accountId);
+    const book = owned.find((row) => row.title === destination);
+    if (!book) throw new Error('The chosen notebook was missing after saving the note');
+    const { placements } = await fixture.readOutline('private-save', 'bob', bob.accountId, book.notebookId);
+    expect(placements.map((row) => row.title)).toEqual([claim]);
+    const { documentId } = placements[0]!;
+    const note = await fixture.requirePrivateDocument(
+      'private-save',
+      'bob',
+      bob.accountId,
+      book.notebookId,
+      documentId,
+    );
+    expect(note.publicationId).toBeNull();
+    for (const text of [project, title, passage, correction]) expect(note.body).not.toContain(text);
+    await api.unavailable('anonymous', note, true);
+    await fixture.open(page, fixture.privateHref(book.notebookId, documentId));
+    await expect(page.getByText(workbench.currentHead)).toBeVisible();
+    await page.getByText(m.knowledge_workspace_tools(), { exact: true }).click();
+    await knowledgeJourneyClick(page, workbench.reviewPublication);
+    const review = page.getByRole('region', { name: workbench.reviewPublication, exact: true });
+    await expect(review).toContainText(comment);
+    await knowledgeJourneyClick(page, workbench.publishExact);
+    await fixture.waitStatus(page, workbench.publicationObserved);
+    await page.close();
+    const published = await api.publicRead('anonymous', documentId, note.revisionId);
+    expect(published).toMatchObject({ title: claim, sourceSha256: note.sha256, subjectId: subject.id });
+    const body = snapshot(published);
+    const sourceBlockId = body.doc.content?.[0]?.attrs?.id;
+    if (typeof sourceBlockId !== 'string') throw new Error('Missing assessment paragraph');
+    expect(published.references).toEqual([{ id: expect.any(String), role: 'cites', sourceBlockId, target: pin }]);
+    expect(documentText(body)).toContain(`${m.research_challenges()} — ${comment}`);
+    expect(documentText(body)).toContain(conclusion);
+
+    const visitor = await fixture.auth.newContext('anonymous');
+    const publicPage = await visitor.newPage();
+    const noteHref = knowledgeExactHref('en', documentId, note.revisionId, {
+      sha256: published.sourceSha256,
+      blockId: sourceBlockId,
+      publicationId: published.publicationId,
+    });
+    await fixture.open(publicPage, noteHref);
+    const marker = publicPage.getByRole('button', { name: `${reader.title} 1`, exact: true });
+    await marker.press('Enter');
+    const reference = publicPage.locator('[data-reference-id]');
+    await expect(reference).toBeFocused();
+    const cited = await keyboardOpen(reference, passage);
+    await expect(cited).toHaveURL(
+      new URL(knowledgeExactHref('en', pin.documentId, pin.revisionId, pin), fixture.stack.web).href,
+    );
+    await cited.close();
+    await reference.getByRole('button', { name: m.knowledge_reference_return_passage() }).press('Enter');
+    await expect(marker).toBeFocused();
+    await expect(publicPage.getByText(comment)).toBeInViewport();
+
+    // Inspect from the still-open note so the reader must discard a previously available target.
+    expect(await api.select(updated, current, null)).toBeNull();
+    await reference.getByRole('button', { name: reader.inspect, exact: true }).click();
+    await expectUnavailable(reference);
+    await expect(publicPage.getByRole('main')).toContainText(comment);
+    const redacted = await api.publicRead('anonymous', documentId, note.revisionId);
+    expect(redacted.references).toEqual([{ ...published.references![0], target: null }]);
+    expect(redacted.sourceSha256).toBe(note.sha256);
+    expect(JSON.stringify(redacted)).not.toContain(pin.documentId);
+    expect((await api.privateRead('bob', bob.accountId, book, note)).value.document.references).toEqual(
+      published.references,
+    );
+    const missing = await reopen();
+    await expect(missing.source).toContainText(m.research_missing());
+    await expect(missing.source.getByRole('link')).toHaveCount(0);
+    await expect(missing.source).not.toContainText(title);
+    await expect(missing.source).not.toContainText(passage);
   },
   lifecycle,
 );
