@@ -45,17 +45,21 @@ export const SignedOut: Story = {
   parameters: { admitted: [...defaultStoryAdmissions, 'search'] },
   play: async (context) => {
     await pageReady(context);
-    const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-tools"]')!;
-    await userEvent.click(menu.querySelector('summary')!);
-    const published = await within(menu).findByText(m.knowledge_discovery_empty(), {
+    const published = await within(context.canvasElement).findByText(m.knowledge_discovery_empty(), {
       selector: '[data-slot="subject-knowledge"][data-discovery-state="empty-terminal"] [role="status"]',
     });
+    const menu = published.closest<HTMLElement>('[data-slot="subject-tools"]')!;
+    await userEvent.click(menu.querySelector('summary')!);
     await expect(published).toBeVisible();
     await expect(menu).not.toHaveTextContent(m.library_rich_entry_source_retired());
     await expect(menu).not.toHaveTextContent(m.library_rich_entry_signed_out());
     const quotations = within(menu).getByRole('link', { name: m.quotation_title() });
     const url = new URL(quotations.getAttribute('href')!, window.location.origin);
-    await expect(url.searchParams.get('returnTo')).toBe('/' + getLocale() + path);
+    const { id, labels } = subjectRecording.subject;
+    const locale = getLocale();
+    await expect(url.searchParams.get('returnTo')).toBe(
+      subjectViewHref({ id, label: labels[locale] }, locale, 'relations'),
+    );
   },
   render: () => <PageStory visitor="Signed Out" path={path} prepareFixture={prepareGuestRelationsDiscovery} />,
 };
