@@ -11,9 +11,14 @@ the dedicated Web origin, sync service and Account pairing.
 Install Node.js and Bun, then run `bun install --frozen-lockfile` at the repository root.
 The extension build and the Cargo build script render the [Vault mark](../../packages/ui/brand/vault.svg)
 into the platform icon formats. Generated icons stay outside Git.
-Install Rust with Cargo and run `rustup target add wasm32-unknown-unknown`. The first frontend build
-compiles the Rust module and installs the matching wasm-bindgen CLI under the core package's temporary
-directory. Run these commands in `apps/vault`.
+
+Install Rust with Cargo and run `rustup target add wasm32-unknown-unknown`.
+The [Vault build](../../packages/vault/core/wasm.ts) installs the wasm-bindgen CLI locally on a cache miss.
+It checks the CLI version against [Cargo.toml](../../packages/vault/core/Cargo.toml) before compiling the Rust module.
+For a disconnected build, cache the dependencies and stage the trusted host executable at
+`packages/vault/core/.temp/bindgen/<version>/bin/wasm-bindgen` (`.exe` on Windows).
+
+Run these commands in `apps/vault`.
 
 | Host               | Command                                                                                | Result                                                                             |
 | ------------------ | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
