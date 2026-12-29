@@ -108,7 +108,7 @@ import {
   isIncludedByRoot,
   isRootCandidate,
 } from './architecture-map.ts';
-const BASELINE_PATH = 'docs/architecture/boundary-baseline.json';
+export const BASELINE_PATH = 'docs/architecture/boundary-baseline.json';
 const CACHE_PATH = '.temp/architecture/graph.json';
 const KINDS = new Set<ModuleKind>([
   'contract',
@@ -1848,27 +1848,43 @@ export function sourceImportReview(root: string, manifest: ArchitectureManifest,
   };
 }
 
-// A complete graph is still required to retire an exception. This advisory only
-// identifies private-entry records whose exact import or declared exposure changed.
+// Compare additions against the previous published baseline. Retiring an old entry
+// still requires a complete graph, even when its import appears to be gone.
 function publishedExceptionAdvice(
   root: string,
   env: NodeJS.ProcessEnv,
   base: string,
   tip: string,
   manifest: ArchitectureManifest,
-  manifestChanged: boolean,
+  paths: readonly string[],
   removed: readonly string[],
   detached: Map<string, Set<string>>,
 ): string[] {
-  if (!manifestChanged && !removed.length && !detached.size) return [];
+  const manifestChanged = paths.includes(MANIFEST_PATH);
+  const baselineChanged = paths.includes(BASELINE_PATH);
+  if (removed.includes(BASELINE_PATH)) return [`Review removed boundary baseline ${BASELINE_PATH}.`];
+  if (!manifestChanged && !baselineChanged && !removed.length && !detached.size) return [];
   const name = tip + ':' + BASELINE_PATH;
   const previous = base + ':' + MANIFEST_PATH;
-  const blobs = publicationBlobs(root, env, manifestChanged ? [name, previous] : [name]);
+  const priorBaseline = base + ':' + BASELINE_PATH;
+  const names = [name];
+  if (manifestChanged) names.push(previous);
+  if (baselineChanged) names.push(priorBaseline);
+  const blobs = publicationBlobs(root, env, names);
   const text = blobs.get(name);
-  if (!text) return [];
+  if (text === undefined && !baselineChanged) return [];
+  if (!text) throw new Error('Missing published boundary baseline.');
   const baseline: BoundaryBaseline = JSON.parse(text);
   const deleted = new Set(removed);
   const notices: string[] = [];
+  if (baselineChanged) {
+    const issues = validateBaseline(baseline);
+    if (issues.length) return issues.map((issue) => 'Review ' + BASELINE_PATH + ' — ' + issue);
+    const prior = blobs.get(priorBaseline);
+    const before: BoundaryBaseline = prior === undefined ? { version: 1, modules: {} } : JSON.parse(prior);
+    for (const issue of compareBaselineEntries(before, baseline)) notices.push('Review ' + issue);
+    if (!manifestChanged && !removed.length && !detached.size) return notices;
+  }
   // Index only declared paths. Resolving all callers against all modules would turn
   // one manifest edit into a repository scan.
   function visibility(map: ArchitectureManifest) {
@@ -1900,7 +1916,7 @@ function publishedExceptionAdvice(
         detached.get(file)?.has(edge.slice(0, split + 4)) ||
         (wasVisible && nowVisible && nowVisible(id, target) && !wasVisible(id, target))
       )
-        notices.push(`${file} — ${edge}`);
+        notices.push(`Review a possibly obsolete private-entry exception in ${BASELINE_PATH} for ${file} — ${edge}`);
     }
   }
   return notices;
@@ -2183,19 +2199,10 @@ export function reviewPublishedImports(
   }
   let exceptions: string[];
   try {
-    exceptions = publishedExceptionAdvice(
-      root,
-      env,
-      base,
-      tip,
-      manifest,
-      paths.includes(MANIFEST_PATH),
-      removed,
-      detached,
-    ).map((record) => 'Review a possibly obsolete private-entry exception in ' + BASELINE_PATH + ' for ' + record);
+    exceptions = publishedExceptionAdvice(root, env, base, tip, manifest, paths, removed, detached);
   } catch {
     exceptions = [
-      'Private-entry exception review unavailable. Confirm unused records with the full architecture scan.',
+      'Boundary exception review unavailable. Compare the baseline and confirm unused records with the full architecture scan.',
     ];
   }
   if (parserUnavailable)
@@ -2347,6 +2354,18 @@ export function baselineRegressions(
   before: AuditResult,
   after: AuditResult,
 ): string[] {
+  return compareBaselineEntries(
+    previous,
+    current,
+    (key) => before.unusedBaseline.has(key) && !after.unusedBaseline.has(key),
+  );
+}
+
+function compareBaselineEntries(
+  previous: BoundaryBaseline,
+  current: BoundaryBaseline,
+  restored?: (key: string) => boolean,
+): string[] {
   const existing = baselineKeys(previous);
   const errors: string[] = [];
   for (const [id, group] of Object.entries(current.modules)) {
@@ -2354,8 +2373,7 @@ export function baselineRegressions(
       const key = `${id}\n${baselineKey(violation)}`;
       const subject = `${violation.file}: ${violation.edge} [${id}]`;
       if (!existing.has(key)) errors.push(`rule 8: boundary baseline may only shrink; added ${subject}`);
-      else if (before.unusedBaseline.has(key) && !after.unusedBaseline.has(key))
-        errors.push(`rule 8: restored a resolved boundary violation: ${subject}`);
+      else if (restored?.(key)) errors.push(`rule 8: restored a resolved boundary violation: ${subject}`);
     }
   }
   return errors.sort();

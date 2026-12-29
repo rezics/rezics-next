@@ -51,6 +51,10 @@ value imports inside a root that omits their file type. Register shipped inputs 
 including [Search mappings](../../services/kernel/db/search/indices/subjects.json). Keep tools and fixtures excluded.
 This advice does not count as an import violation.
 
+On each baseline edit, closeout compares the exact module, rule, source and edge at both
+revisions. It reports added exceptions even when an equal number were removed. Detecting
+a restored import under an unchanged exception still needs the captured-base comparison.
+
 Closeout also flags private-entry exceptions still recorded at the published tip after a
 caller, target or import occurrence disappears, or an exact entry becomes available to the caller.
 The notice never edits the baseline. Confirm the retired entries with the full
@@ -92,7 +96,7 @@ Use [the checker](../../scripts/architecture.ts) for a specific dependency inves
 | --- | --- |
 | `bun scripts/architecture.ts --map services/kernel/src/benchmarks apps/web/src/benchmarks` | Show matching owners, public entries and dependencies for repository-relative paths. Include all owner rows and the neighboring modules if they fit |
 | `bun scripts/architecture.ts --map` | Compact module map, capped at 6,800 characters. Consult the manifest for omitted entries |
-| `bun scripts/architecture.ts --imports <base-sha> <tip-sha>` | Review new imports, lost files and exports, and stale private-entry exceptions |
+| `bun scripts/architecture.ts --imports <base-sha> <tip-sha>` | Review imports, lost files and exports, and new or stale exceptions |
 | `bun scripts/architecture.ts` | Check the manifest, production graph and baseline, then refresh the cache |
 | `bun scripts/architecture.ts --changed <files...>` | Recheck the listed edges against the cached graph |
 | `bun scripts/architecture.ts --changed <base>` | Report new violations, added exceptions and reactivated exceptions since a Git revision |
