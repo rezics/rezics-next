@@ -309,6 +309,47 @@ test('publication reports new private imports, external code and omitted data un
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 
+test('a manifest-only restriction reaches unchanged callers without revoking composition access', () => {
+  const f = fixture();
+  const dir = 'apps/web/src';
+  const page = dir + '/page.ts';
+  const root = dir + '/root.ts';
+  const view = dir + '/peer/view.ts';
+  const bind = dir + '/peer/bind.ts';
+  const manifest = (restrict: boolean) =>
+    JSON.stringify({
+      version: 1,
+      sourceRoots: [{ path: dir, extensions: ['.ts'] }],
+      modules: [
+        { id: 'web', kind: 'adapter', paths: [page], publicEntries: [], allowedDependencies: ['peer'] },
+        { id: 'routes', kind: 'composition root', paths: [root], publicEntries: [], allowedDependencies: ['peer'] },
+        {
+          id: 'peer',
+          kind: 'adapter',
+          paths: [dir + '/peer/**'],
+          allowedDependencies: [],
+          publicEntries: restrict ? [] : [view],
+          compositionEntries: restrict ? [view] : [bind],
+        },
+      ],
+    });
+  mkdirSync(join(f.work, dir, 'peer'), { recursive: true });
+  mkdirSync(join(f.work, 'docs/architecture'), { recursive: true });
+  writeFileSync(join(f.work, page), "import type { View } from './peer/view';");
+  writeFileSync(join(f.work, root), "import './peer/view';\nimport './peer/bind';");
+  writeFileSync(join(f.work, view), 'export type View = string;');
+  writeFileSync(join(f.work, bind), 'export const bind = true;');
+  git(f.work, 'add', dir);
+  f.commit(f.work, 'docs/architecture/modules.json', manifest(false));
+  git(f.work, 'push', 'origin', 'HEAD:dev');
+  f.commit(f.work, 'docs/architecture/modules.json', manifest(true));
+  const result = f.finish();
+  expect(result.status, result.message).toBe(0);
+  expect(result.message).toContain(page + ':1 — web -> peer via ' + view + ' (private entry)');
+  expect(result.message).toContain(root + ':2 — routes -> peer via ' + bind + ' (private entry)');
+  expect(result.message).not.toContain(root + ':1 —');
+});
+
 test('published Kernel initializers and removed native bindings stay visible with a dirty local dependency', () => {
   const f = fixture();
   const dir = 'services/kernel/src';

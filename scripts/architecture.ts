@@ -1739,6 +1739,7 @@ function directImportReview(
   options: {
     baseline?: BoundaryBaseline;
     changedKernel?: Map<string, ImportEdge[]>;
+    visibilityChanges?: ReadonlySet<ImportEdge>;
     preload?: (paths: string[]) => void;
   } = {},
 ) {
@@ -1782,6 +1783,8 @@ function directImportReview(
         const open: string[] = [];
         // An exception for one rule does not cover a second problem on the same import.
         for (const [rule, reason] of problems) {
+          // The import already existed. Only its entry permission changed.
+          if (options.visibilityChanges?.has(edge) && rule !== 'rule 2') continue;
           const detail = reason ?? 'private entry';
           const key = dependencyEdge(edge, target, reason);
           if (recorded?.has(`${source.id}\n${baselineKey({ rule, file, edge: key })}`))
@@ -1859,16 +1862,15 @@ function publishedExceptionAdvice(
   paths: readonly string[],
   removed: readonly string[],
   detached: Map<string, Set<string>>,
+  previous?: ArchitectureManifest,
 ): string[] {
   const manifestChanged = paths.includes(MANIFEST_PATH);
   const baselineChanged = paths.includes(BASELINE_PATH);
   if (removed.includes(BASELINE_PATH)) return [`Review removed boundary baseline ${BASELINE_PATH}.`];
   if (!manifestChanged && !baselineChanged && !removed.length && !detached.size) return [];
   const name = tip + ':' + BASELINE_PATH;
-  const previous = base + ':' + MANIFEST_PATH;
   const priorBaseline = base + ':' + BASELINE_PATH;
   const names = [name];
-  if (manifestChanged) names.push(previous);
   if (baselineChanged) names.push(priorBaseline);
   const blobs = publicationBlobs(root, env, names);
   const text = blobs.get(name);
@@ -1901,9 +1903,8 @@ function publishedExceptionAdvice(
       );
     };
   }
-  const prior = blobs.get(previous);
-  const wasVisible = prior && visibility(JSON.parse(prior));
-  const nowVisible = prior && visibility(manifest);
+  const wasVisible = previous && visibility(previous);
+  const nowVisible = previous && visibility(manifest);
   for (const [id, group] of Object.entries(baseline.modules)) {
     for (const { rule, file, edge } of group.violations) {
       if (rule !== 'rule 2') continue;
@@ -2087,6 +2088,21 @@ function addedBindingAdvice(
   return [...notices].sort();
 }
 
+// Only exact entries can be checked by following local literals. A public entry
+// restricted to composition still needs its application callers reviewed.
+function narrowedEntries(previous: ArchitectureManifest, current: ArchitectureManifest) {
+  const visible = new Set(current.modules.flatMap((module) => module.publicEntries));
+  const composition = new Set(current.modules.flatMap((module) => module.compositionEntries ?? []));
+  const lost = new Map<string, 'public' | 'composition'>();
+  for (const module of previous.modules) {
+    for (const path of module.compositionEntries ?? [])
+      if (!visible.has(path) && !composition.has(path)) lost.set(path, 'composition');
+    for (const path of module.publicEntries)
+      if (!visible.has(path) && CODE_EXTENSIONS.has(extname(path)) && !path.includes('*')) lost.set(path, 'public');
+  }
+  return lost;
+}
+
 // A moved export can leave an unchanged caller outside production roots.
 // Read only literal candidates in the published tree, including native fixtures.
 function movedProviderAdvice(
@@ -2098,14 +2114,16 @@ function movedProviderAdvice(
   tracked: KnownFiles,
   maxFiles: number,
   incomplete: Set<string>,
+  withdrawn: ReadonlyMap<string, 'public' | 'composition'>,
+  revisit: (file: string, edge: ImportEdge, scope: 'public' | 'composition') => void,
 ) {
-  const providers = new Set([...removed.keys(), ...deleted]);
+  const providers = new Set([...removed.keys(), ...deleted, ...withdrawn.keys()]);
   const selected = callerCandidates(root, env, providers, tracked, maxFiles, tip, deleted);
   const notices = new Set<string>();
   for (let i = 0; i < selected.length; i += 64) {
     for (const [key, text] of publicationBlobs(root, env, selected.slice(i, i + 64))) {
       const file = key.slice(tip.length + 1);
-      if (deleted.size) {
+      if (deleted.size || withdrawn.size) {
         const { imports, errors } = collectImports(text, file);
         if (errors.length) {
           incomplete.add(file);
@@ -2113,7 +2131,10 @@ function movedProviderAdvice(
         }
         for (const edge of imports) {
           const provider = relativeProvider(root, file, edge.specifier, tracked, deleted);
-          if (provider && deleted.has(provider))
+          if (!provider) continue;
+          const scope = withdrawn.get(provider);
+          if (scope && !deleted.has(provider)) revisit(file, edge, scope);
+          if (deleted.has(provider))
             notices.add(file + ':' + edge.line + ' — ' + edge.specifier + ' still points to deleted ' + provider);
         }
       }
@@ -2198,8 +2219,18 @@ export function reviewPublishedImports(
     }
   }
   let exceptions: string[];
+  let previous: ArchitectureManifest | undefined;
+  let withdrawn = new Map<string, 'public' | 'composition'>();
   try {
-    exceptions = publishedExceptionAdvice(root, env, base, tip, manifest, paths, removed, detached);
+    if (paths.includes(MANIFEST_PATH)) {
+      const name = base + ':' + MANIFEST_PATH;
+      const text = publicationBlobs(root, env, [name]).get(name);
+      if (text) {
+        previous = JSON.parse(text) as ArchitectureManifest;
+        withdrawn = narrowedEntries(previous, manifest);
+      }
+    }
+    exceptions = publishedExceptionAdvice(root, env, base, tip, manifest, paths, removed, detached, previous);
   } catch {
     exceptions = [
       'Boundary exception review unavailable. Compare the baseline and confirm unused records with the full architecture scan.',
@@ -2207,7 +2238,14 @@ export function reviewPublishedImports(
   }
   if (parserUnavailable)
     exceptions.unshift('Review named imports and removed exports manually. The syntax parser was unavailable.');
-  if (!additions.size && !kernel.size && !addedBindings.size && !removedExports.size && !deleted.size)
+  if (
+    !additions.size &&
+    !kernel.size &&
+    !addedBindings.size &&
+    !removedExports.size &&
+    !deleted.size &&
+    !withdrawn.size
+  )
     return { issues: [], outsideRoots: [], initializers: [], exceptions, incomplete: [...incomplete] };
   const tree = spawnSync('git', ['--no-replace-objects', 'ls-tree', '-r', '--name-only', '-z', tip], {
     cwd: root,
@@ -2232,14 +2270,40 @@ export function reviewPublishedImports(
       );
     }
   }
-  if (removedExports.size || deleted.size) {
+  const visibilityChanges = new Set<ImportEdge>();
+  if (removedExports.size || deleted.size || withdrawn.size) {
     try {
-      moved.push(...movedProviderAdvice(root, env, tip, removedExports, deleted, supplied, maxFiles, incomplete));
+      const revisit = (file: string, edge: ImportEdge, scope: 'public' | 'composition') => {
+        if (!previous || !isProductionPath(file, manifest)) return;
+        if (scope === 'composition' && moduleForFile(file, previous)[0]?.kind !== 'composition root') return;
+        const edges = additions.get(file) ?? [];
+        if (edges.some((item) => stableEdge(item, '') === stableEdge(edge, ''))) return;
+        edges.push(edge);
+        additions.set(file, edges);
+        visibilityChanges.add(edge);
+      };
+      moved.push(
+        ...movedProviderAdvice(
+          root,
+          env,
+          tip,
+          removedExports,
+          deleted,
+          supplied,
+          maxFiles,
+          incomplete,
+          withdrawn,
+          revisit,
+        ),
+      );
     } catch {
       exceptions.unshift(
         Number.isFinite(maxFiles)
-          ? 'Check callers of removed files and exports with bun scripts/architecture.ts --imports ' + base + ' ' + tip
-          : 'Review callers of removed files and exports directly. The published caller list was unavailable.',
+          ? 'Check callers of removed files, exports and entries with bun scripts/architecture.ts --imports ' +
+              base +
+              ' ' +
+              tip
+          : 'Review callers of removed files, exports and entries directly. The published caller list was unavailable.',
       );
     }
   }
@@ -2256,6 +2320,7 @@ export function reviewPublishedImports(
     () =>
       directImportReview(root, manifest, additions, tracked, {
         changedKernel: kernel,
+        visibilityChanges,
         preload(paths) {
           for (let i = 0; i < paths.length; i += batchSize) {
             const names = paths.slice(i, i + batchSize).map((path) => tip + ':' + path);

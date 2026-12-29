@@ -46,6 +46,9 @@ edited production sources with the previous Origin tip. It reports newly written
 entries and forbidden dependencies, including type imports. Follow the source line with
 `bun run guide --path <target>` for the owning contract. Advice uses the published source paths,
 aliases and package exports, even when the primary checkout has local edits.
+Withdrawing an exact source entry also rechecks its relative callers, even if neither file changed.
+Restricting an entry to composition preserves eligible roots. Review package aliases and wildcards with
+the captured-base comparison.
 Check whether newly imported code outside the roots ships. The same advice covers JSON and SQL
 value imports inside a root that omits their file type. Register shipped inputs under the owner,
 including [Search mappings](../../services/kernel/db/search/indices/subjects.json). Keep tools and fixtures excluded.
