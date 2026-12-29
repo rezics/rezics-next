@@ -28,6 +28,12 @@ const names = new Map<string, () => string>([
   ['search_advanced', m.exposure_group_search_advanced],
   ['selling', m.exposure_group_selling],
   ['subject_identity', m.exposure_group_subject_identity],
+  ['video_view', m.exposure_group_video_view],
+  ['video_upload', m.exposure_group_video_upload],
+  ['video_master', m.exposure_group_video_master],
+  ['video_review', m.exposure_group_video_review],
+  ['video_publish', m.exposure_group_video_publish],
+  ['video_moderate', m.exposure_group_video_moderate],
 ]);
 
 export function exposureGroupLabel(group: string) {

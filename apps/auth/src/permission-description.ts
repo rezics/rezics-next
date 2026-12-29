@@ -1,5 +1,45 @@
 import { m } from './paraglide/messages.js';
 
+// Keep grant administration distinct from the corresponding video operation.
+const videoPermissions = [
+  [
+    'video:view',
+    'gate:video_view',
+    m.auth_permission_description_video_view,
+    m.auth_permission_description_video_view_detail,
+  ],
+  [
+    'video:upload',
+    'gate:video_upload',
+    m.auth_permission_description_video_upload,
+    m.auth_permission_description_video_upload_detail,
+  ],
+  [
+    'video:master',
+    'gate:video_master',
+    m.auth_permission_description_video_master,
+    m.auth_permission_description_video_master_detail,
+  ],
+  [
+    'video:review',
+    'gate:video_review',
+    m.auth_permission_description_video_review,
+    m.auth_permission_description_video_review_detail,
+  ],
+  [
+    'video:publish',
+    'gate:video_publish',
+    m.auth_permission_description_video_publish,
+    m.auth_permission_description_video_publish_detail,
+  ],
+  [
+    'video:moderate',
+    'gate:video_moderate',
+    m.auth_permission_description_video_moderate,
+    m.auth_permission_description_video_moderate_detail,
+  ],
+] as const;
+
 /** Presentation only: exact native scopes, never registration or grant authority.
  * Protocol scopes: services/auth/src/website-provider.ts and website.ts.
  * Actions: semantic/http/subjects.ts and access/README.md in services/kernel/src.
@@ -7,6 +47,14 @@ import { m } from './paraglide/messages.js';
  * Unknown tokens (including familiar prefixes) deliberately keep the fallback.
  */
 export function permissionDescription(scope: string): { label: string; detail: string; unknown?: true } {
+  for (const [action, gate, label, detail] of videoPermissions) {
+    if (scope === action) return { label: label(), detail: detail() };
+    if (scope === gate)
+      return {
+        label: m.auth_permission_description_video_gate({ permission: label() }),
+        detail: m.auth_permission_description_video_gate_detail(),
+      };
+  }
   switch (scope) {
     case 'openid':
       return { label: m.auth_consent_scope_openid(), detail: m.auth_permission_description_openid_detail() };

@@ -51,6 +51,7 @@ export {
   isReservedHandle,
 } from './handle.ts';
 export { RealmClaimDeniedError } from './realm-claim.ts';
+export { VIDEO_EXPOSURE_GROUPS, type VideoAuthorityAction } from './video.ts';
 export type {
   AccessApplication,
   AccessApplicationPorts,
