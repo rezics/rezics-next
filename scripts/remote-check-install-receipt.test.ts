@@ -265,13 +265,14 @@ assert len(functions)==len(names)
 clock=[0.0]
 def sleep(elapsed): clock[0]+=elapsed
 observations=iter([
-    (True,False,{'ioFull':11,'memoryFull':0}),
-    (True,False,{'ioFull':0,'memoryFull':2}),
-    (True,False,{'ioFull':11,'memoryFull':2}),
-    (True,False,{'ioFull':2,'memoryFull':0}),
-    (True,False,{'ioFull':0.1,'memoryFull':0}),
-    (True,False,None),
-    (False,False,{'ioFull':0.1,'memoryFull':0}),
+    ('paused',False,{'ioFull':11,'memoryFull':0}),
+    ('paused',False,{'ioFull':0,'memoryFull':2}),
+    ('paused',False,{'ioFull':11,'memoryFull':2}),
+    ('paused',False,{'ioFull':2,'memoryFull':0}),
+    ('paused',False,{'ioFull':0.1,'memoryFull':0}),
+    ('state-lock',False,None),
+    ('unavailable',False,None),
+    ('clear',False,{'ioFull':0.1,'memoryFull':0}),
 ])
 ns={'Path':Path,'json':json,'time':SimpleNamespace(monotonic=lambda:clock[0],sleep=sleep),
     'os':SimpleNamespace(environ={'REMOTE_CHECK_PREPARATION_DEADLINE':'30',
@@ -285,14 +286,14 @@ ns['preparation_progress'](Path(sys.argv[1]),'artifact-restore')
 ns['preparation_io_gate']()
 phases=ns['preparation_phase_seconds']()
 assert ns['PREPARATION_IO_PHASE']=='artifact-restore'
-assert ns['PREPARATION_IO_NEXT']==3.25
+assert ns['PREPARATION_IO_NEXT']==3.75
 summary=ns['dependency_phase_summary']
 hit={'host':'b','cache':'hit','phaseSeconds':phases,'installerSeconds':None}
-assert summary(hit).endswith('(cache hit) pressure 3.000 s, locks 0.000 s, processing 0.000 s (Bun install skipped)')
+assert summary(hit).endswith('(cache hit) pressure 3.500 s, locks 0.000 s, processing 0.000 s (Bun install skipped)')
 miss={**phases,'preparation-io-lock':1.5,'source-cache-lock':0.375,'native-cache-lock':0.125,
       'frozen-install':2.0,'postinstall-inventory':1.25}
 assert summary({'host':'b','cache':'miss','phaseSeconds':miss,'installerSeconds':1.75}).endswith(
-    '(cache miss) pressure 3.000 s, locks 2.000 s, processing 3.250 s (includes Bun install 1.750 s)')
+    '(cache miss) pressure 3.500 s, locks 2.000 s, processing 3.250 s (includes Bun install 1.750 s)')
 print(json.dumps(phases))
 `;
   const measured = spawnSync('python3', ['-c', program, root], {
@@ -310,8 +311,9 @@ print(json.dumps(phases))
     'host-pressure-wait-recovery-band': 0.5,
     'host-pressure-wait-healthy-dwell': 0.5,
     'host-pressure-wait-state-lock': 0.5,
+    'host-pressure-wait-unavailable': 0.5,
   });
-  expect(Object.values(phases).reduce((sum: number, value) => sum + Number(value), 0)).toBe(3);
+  expect(Object.values(phases).reduce((sum: number, value) => sum + Number(value), 0)).toBe(3.5);
   expect(phases).not.toHaveProperty('host-pressure-wait');
   expect(phases).not.toHaveProperty('host-pressure-wait-recovery-hold');
   expect(phases).not.toHaveProperty('cache-io-pressure-wait');

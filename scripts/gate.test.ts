@@ -78,7 +78,7 @@ if (script.includes('REMOTE_CHECK_RETURNS')) {
   console.log('PROCESSORS 32');
   console.log('SLICE_PROCESSORS 18');
   console.log('LOAD 0');
-  console.log('PRESSURE_PAUSED 0');
+  console.log('HOST_PRESSURE clear');
   console.log('AVAILABLE 32000000000');
   console.log('TMP_BYTES 16000000000');
   console.log('TMP_INODES 1000000');

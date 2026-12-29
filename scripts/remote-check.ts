@@ -1452,7 +1452,7 @@ async function withSshControl<T>(workspace: string, work: () => Promise<T>): Pro
 
 /** Reports the resources the next check would share with, falling back to host memory when the slice is unreadable. */
 function probeScript(host: Host): string {
-  const pressureProbe = `${checkHostPressureProgram}\nimport sys\npaused, _, _ = update_host_pressure(sys.argv[1])\nprint(int(paused))`;
+  const pressureProbe = `${checkHostPressureProgram}\nimport sys\nprint(update_host_pressure(sys.argv[1])[0])`;
   return `set -eu
 mkdir -p ${ROOT}/slots
 marker_open_live() {
@@ -1518,9 +1518,8 @@ else
   [ -n "$available" ] || exit 1
   printf 'MEMORY_CURRENT -\\nMEMORY_MAX -\\nMEMORY_HEADROOM %s\\nMEMORY_RECLAIMABLE 0\\n' "$available"
 fi
-pressure_paused=$(python3 -c ${quote(pressureProbe)} ${ROOT}/slots) || exit 1
-case "$pressure_paused" in 0|1) ;; *) exit 1 ;; esac
-printf 'PRESSURE_PAUSED %s\\n' "$pressure_paused"
+host_pressure=$(python3 -c ${quote(pressureProbe)} ${ROOT}/slots) || exit 1
+printf 'HOST_PRESSURE %s\\n' "$host_pressure"
 printf 'AVAILABLE %s\\nTMP_BYTES %s\\nTMP_INODES %s\\nDISK_FREE %s\\n' "\${available:--}" "\${tmp_bytes:--}" "\${tmp_inodes:--}" "\${disk_bytes:--}"
 slice_processors=
 set -- $cpu_max
@@ -2281,7 +2280,7 @@ case "$slice_cgroup" in
       if [ "$effective_max" -gt 0 ] && [ "$effective_max" -lt "$memory_max_bytes" ]; then memory_max_bytes=$effective_max; fi ;;
     esac ;;
 esac
-if ! python3 -c ${quote(checkHostPressureProgram + '\nimport sys\nraise SystemExit(75 if update_host_pressure(sys.argv[1])[0] else 0)')} ${ROOT}/slots; then exit ${SLOT_BUSY}; fi
+if ! python3 -c ${quote(checkHostPressureProgram + '\nimport sys\nraise SystemExit(0 if update_host_pressure(sys.argv[1])[0] == "clear" else 75)')} ${ROOT}/slots; then exit ${SLOT_BUSY}; fi
 if [ "$((memory_reserved + ${count} * ${memoryReservationBytes}))" -gt "$memory_max_bytes" ]; then exit ${SLOT_BUSY}; fi
 live_run_slots=0
 for run in ${ROOT}/runs/*; do
@@ -2738,9 +2737,9 @@ PREPARATION_PHASE_SECONDS = {}
 PREPARATION_PRESSURE_SECONDS = {}
 
 
-def record_preparation_pressure_wait(evidence, elapsed):
+def record_preparation_pressure_wait(admission, evidence, elapsed):
     # Account each interval once, separating pressure in the recovery band from healthy dwell.
-    reason = 'state-lock' if evidence is None else pressure_band(evidence['memoryFull'], evidence['ioFull'])
+    reason = pressure_band(evidence['memoryFull'], evidence['ioFull']) if admission == 'paused' else admission
     phase = 'host-pressure-wait-' + reason
     PREPARATION_PRESSURE_SECONDS[phase] = PREPARATION_PRESSURE_SECONDS.get(phase, 0) + elapsed
 
@@ -2756,8 +2755,8 @@ def preparation_io_gate():
     phase = PREPARATION_IO_PHASE
     waited = False
     slots = Path(os.environ['REMOTE_CHECK_PREPARATION_CACHE']).parent / 'slots'
-    paused, _, evidence = update_host_pressure(slots)
-    while paused:
+    admission, _, evidence = update_host_pressure(slots)
+    while admission != 'clear':
         if not waited:
             preparation_progress(PREPARATION_IO_ROOT, 'host-pressure-wait')
             waited = True
@@ -2766,9 +2765,9 @@ def preparation_io_gate():
             raise RuntimeError('absolute preparation deadline exceeded during host pressure wait')
         interval_started = time.monotonic()
         time.sleep(min(0.5, remaining))
-        previous_evidence = evidence
-        paused, _, evidence = update_host_pressure(slots)
-        record_preparation_pressure_wait(previous_evidence, time.monotonic() - interval_started)
+        previous_admission, previous_evidence = admission, evidence
+        admission, _, evidence = update_host_pressure(slots)
+        record_preparation_pressure_wait(previous_admission, previous_evidence, time.monotonic() - interval_started)
     PREPARATION_IO_NEXT = time.monotonic() + 0.25
     if waited and phase is not None:
         preparation_progress(PREPARATION_IO_ROOT, phase)
@@ -4021,7 +4020,7 @@ def maintain(cache, service=False):
         MAINTENANCE_STATUS.update(windowStartedAt=time.time(), pid=os.getpid(),
                                   deletedBytes=0, deletedNodes=0, admittedBytes=0,
                                   measurementValid=False, memoryHighWaterBytes=memory_high_water_bytes())
-        if service and update_host_pressure(cache.parent / 'slots')[0]:
+        if service and update_host_pressure(cache.parent / 'slots')[0] != 'clear':
             maintenance_report(cache, force=True, state='deferred', phase=MAINTENANCE_WORK['phase'],
                                error=None, measurementValid=False)
             save_work_state(cache)
@@ -6357,11 +6356,23 @@ export function checkWaitRecorder(file = process.env.GOAL_CHECK_WAIT_FILE): Chec
   };
 }
 
+const pressureBlocks = {
+  paused: 'host pressure paused',
+  'state-lock': 'host pressure state lock busy',
+  unavailable: 'host pressure observation unavailable',
+} as const;
+
+type HostSkip = { reason: string; pressure?: keyof typeof pressureBlocks };
+
+function isHostPressure(value: string | null): value is HostProbe['pressure'] {
+  return value === 'clear' || (value !== null && Object.hasOwn(pressureBlocks, value));
+}
+
 type HostProbe = {
   processors: number;
   sliceProcessors: number;
   load: number;
-  pressurePaused: boolean;
+  pressure: 'clear' | keyof typeof pressureBlocks;
   availableMemory: number;
   tmpBytes: number;
   tmpInodes: number;
@@ -6542,8 +6553,7 @@ function parseProbe(output: string): HostProbe | null {
   const processorValue = value('PROCESSORS');
   const sliceProcessorValue = value('SLICE_PROCESSORS');
   const loadValue = value('LOAD');
-  const pressurePausedValue = value('PRESSURE_PAUSED');
-  const pressurePaused = pressurePausedValue === '1';
+  const pressure = value('HOST_PRESSURE');
   const availableValue = value('AVAILABLE');
   const tmpBytesValue = value('TMP_BYTES');
   const tmpInodesValue = value('TMP_INODES');
@@ -6589,7 +6599,8 @@ function parseProbe(output: string): HostProbe | null {
     processorValue === null ||
     sliceProcessorValue === null ||
     loadValue === null ||
-    (pressurePausedValue !== '0' && pressurePausedValue !== '1') ||
+    output.match(/^HOST_PRESSURE\b/gm)?.length !== 1 ||
+    !isHostPressure(pressure) ||
     availableValue === null ||
     tmpBytesValue === null ||
     tmpInodesValue === null ||
@@ -6653,7 +6664,7 @@ function parseProbe(output: string): HostProbe | null {
     processors,
     sliceProcessors,
     load,
-    pressurePaused,
+    pressure,
     availableMemory,
     tmpBytes,
     tmpInodes,
@@ -7013,7 +7024,7 @@ async function rankedHosts(
   gate: boolean,
   preferUngated = false,
   multiWaiterId?: string,
-  loggedSkips: Map<string, string> = new Map(),
+  loggedSkips: Map<string, HostSkip> = new Map(),
   loggedSkipLines: Set<string> = new Set(),
   memoryReservationBytes = CHECK_SLOT_MEMORY_BYTES,
   priority: 'landing' | 'critical' | undefined = undefined,
@@ -7032,22 +7043,28 @@ async function rankedHosts(
       ),
     })),
   );
-  const skipped: Array<{ host: Host; probe: HostProbe }> = [];
+  // A second probe after reclaim replaces every decision from the first round.
+  loggedSkips.clear();
+  const skip = (host: Host, reason: string, pressure?: keyof typeof pressureBlocks) => {
+    loggedSkips.set(host.name, pressure ? { reason, pressure } : { reason });
+    const key = JSON.stringify([host.name, pressure]);
+    if (loggedSkipLines.has(key)) return;
+    console.error(`remote-check: skipped ${reason}`);
+    loggedSkipLines.add(key);
+  };
   for (const entry of probes) {
     const probe = entry.result.probe;
     if (probe === null) {
-      const reason = `${entry.host.name}: ${entry.result.error ?? 'no probe response'}`;
-      loggedSkips.set(entry.host.name, reason);
-      if (!loggedSkipLines.has(entry.host.name)) {
-        console.error(`remote-check: skipped ${reason}`);
-        loggedSkipLines.add(entry.host.name);
-      }
+      skip(entry.host, `${entry.host.name}: ${entry.result.error ?? 'no probe response'}`);
+      continue;
+    }
+    if (probe.pressure !== 'clear') {
+      skip(entry.host, `${entry.host.name}: ${pressureBlocks[probe.pressure]}`, probe.pressure);
       continue;
     }
     const limit = probe.sliceProcessors * CHECK_HOST_MAX_LOAD_PER_PROCESSOR;
-    const reason = probe.pressurePaused
-      ? `${entry.host.name}: host pressure paused`
-      : probe.load > limit
+    const reason =
+      probe.load > limit
         ? `${entry.host.name}: load ${probe.load} exceeds limit ${limit}`
         : probe.availableMemory < CHECK_HOST_MIN_AVAILABLE_BYTES
           ? `${entry.host.name}: MemAvailable ${probe.availableMemory} bytes is under ${CHECK_HOST_MIN_AVAILABLE_BYTES} bytes`
@@ -7058,18 +7075,12 @@ async function rankedHosts(
               : probe.tmpInodes < CHECK_HOST_MIN_TMP_INODES
                 ? `${entry.host.name}: /tmp ${probe.tmpInodes} free inodes is under ${CHECK_HOST_MIN_TMP_INODES} required inodes`
                 : undefined;
-    if (!reason) continue;
-    skipped.push({ host: entry.host, probe });
-    loggedSkips.set(entry.host.name, reason);
-    if (!loggedSkipLines.has(entry.host.name)) {
-      console.error(`remote-check: skipped ${reason}`);
-      loggedSkipLines.add(entry.host.name);
-    }
+    if (reason) skip(entry.host, reason);
   }
   if (signal.aborted) throw new Aborted();
   const ranked = probes
     .filter((entry): entry is { host: Host; result: { probe: HostProbe } } => entry.result.probe !== null)
-    .filter(({ host }) => !skipped.some(({ host: skippedHost }) => skippedHost.name === host.name))
+    .filter(({ host }) => !loggedSkips.has(host.name))
     .map(({ host, result }) =>
       rankHost(
         host,
@@ -7396,13 +7407,15 @@ async function acquire(
   const wait = checkWaitRecorder();
   wait.begin();
   let acquiredHost: string | undefined;
-  const skippedHosts = new Map<string, string>();
+  const skippedHosts = new Map<string, HostSkip>();
   const loggedSkipLines = new Set<string>();
   let waitingHosts: RankedHost[] = [];
   let waitingConfiguration = placementConfig(hosts);
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let reclaim = true;
+  let retriedPressureLock = false;
   const printWaiting = (): void => {
+    const pressureBlock = placement && skippedHosts.get(placement.name)?.pressure;
     const state = waitingHosts.length
       ? waitingHosts
           .map(
@@ -7410,12 +7423,17 @@ async function acquire(
               `${host.name} ${freeSlots}/${slotLimit} free, disk ${diskFree} bytes free, memory ${memoryReserved / 2 ** 30} GiB reserved + ${(slots * memoryReservationBytes) / 2 ** 30} GiB requested of ${memoryMaximum / 2 ** 30} GiB, ${memoryReclaimable / 2 ** 30} GiB reclaimable file cache`,
           )
           .join(', ')
-      : 'no responding hosts';
-    const reasons = [...skippedHosts.values()];
+      : pressureBlock
+        ? 'no eligible hosts'
+        : 'no responding hosts';
+    const reasons = [...skippedHosts.values()].map(({ reason }) => reason);
     const reservationGiB = (slots * memoryReservationBytes) / 2 ** 30;
     const pinnedPlacement = placement ? `; pinned placement ${placement.name}` : '';
+    const waitingFor = pressureBlock
+      ? 'waiting for pressure admission'
+      : 'every check slot is busy; waiting for a free one';
     console.error(
-      `remote-check: every check slot is busy; waiting for a free one (${state}); configured ${waitingConfiguration}; priority ${priorityClass}${pinnedPlacement}; reservation ${reservationGiB} GiB${reasons.length ? `; skipped ${reasons.join('; ')}` : ''}`,
+      `remote-check: ${waitingFor} (${state}); configured ${waitingConfiguration}; priority ${priorityClass}${pinnedPlacement}; reservation ${reservationGiB} GiB${reasons.length ? `; skipped ${reasons.join('; ')}` : ''}`,
     );
   };
   const announceWait = (ranked: RankedHost[]): void => {
@@ -7448,7 +7466,6 @@ async function acquire(
         console.error(`remote-check: rehoming before command start from ${placement.name}; placement removed`);
         return null;
       }
-      const currentSkippedHosts = new Map<string, string>();
       const allRanked = await rankedHosts(
         currentHosts,
         signal,
@@ -7457,7 +7474,7 @@ async function acquire(
         gate,
         slots === 1,
         multiWaiterId,
-        currentSkippedHosts,
+        skippedHosts,
         loggedSkipLines,
         memoryReservationBytes,
         priority,
@@ -7467,11 +7484,7 @@ async function acquire(
         reclaim,
       );
       reclaim = false;
-      skippedHosts.clear();
-      for (const [hostName, reason] of currentSkippedHosts) skippedHosts.set(hostName, reason);
-      const pressurePausedPlacement = Boolean(
-        placement && currentSkippedHosts.get(placement.name) === `${placement.name}: host pressure paused`,
-      );
+      const pressureBlock = placement && skippedHosts.get(placement.name)?.pressure;
       const ranked = placement
         ? allRanked.filter(
             ({ host }) =>
@@ -7499,9 +7512,13 @@ async function acquire(
         return null;
       };
       const pinnedTarget = ranked[0];
-      if (placement && pressurePausedPlacement && alternatives.length > 0)
-        return rehomeBeforeCommand(alternatives[0]!, 'host pressure paused');
-      if (placement && ranked.length === 0 && !pressurePausedPlacement) return null;
+      if (pressureBlock === 'state-lock' && uploadedDirectory && !marker && !landingMarker && !retriedPressureLock) {
+        // The pinned host stays excluded. Use one normal poll before discarding the upload.
+        retriedPressureLock = true;
+      } else if (pressureBlock && alternatives.length > 0) {
+        return rehomeBeforeCommand(alternatives[0]!, pressureBlocks[pressureBlock]);
+      }
+      if (placement && ranked.length === 0 && !pressureBlock) return null;
       if (placement && ranked.length > 0) {
         const target = pinnedTarget!;
         const shortRun = priority === undefined && isShortRun(slots, estimateMs, gate);
