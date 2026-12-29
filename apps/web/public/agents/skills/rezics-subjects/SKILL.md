@@ -91,6 +91,24 @@ up to three values per requested property. Check `freshness` before concluding a
 If the index is preparing, follow the retry advice with the same input. On
 `search_restart_required`, restart the affected query from its first page.
 
+### Search inside one Collection
+
+Use `subject_search` in one MCP session or persistent SDK host for the same reader. Replace
+the placeholder with the Collection UUID. Use `and` to add criteria to this required condition.
+
+```json
+{ "filter": { "collection": { "id": "<collection UUID>" } }, "sort": "name", "language": "en", "limit": 20 }
+```
+
+- A page gives `items`. Pass `nextCursor` as `cursor` with the other arguments unchanged.
+  Stop at null. Keep these cursors private to the visit.
+- With `preparing: true`, wait at least `retryAfterSeconds` (possibly zero) before checking
+  the **same page** once with the returned `cursor`. Stop by making no further calls.
+- An error alone gives no evidence of progress. For a manual retry, honor any delay and
+  pass `error.retryCursor` as `cursor` when supplied. Stop on denial. Keep the Collection filter.
+- For a new reader, changed criteria, expired position or restart instruction, open a fresh
+  search without a cursor. Start in a persistent host if a single CLI call cannot serve the order.
+
 ### Explain a recorded change
 
 Call `subject_history` with `subjectId`. Each `items` row gives the revision and change kind.

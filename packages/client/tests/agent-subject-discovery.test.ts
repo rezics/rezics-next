@@ -1,5 +1,7 @@
-import { expect, test } from 'bun:test';
-import { rezicsAgent } from '../src/agent/index.ts';
+import { expect, setSystemTime, test } from 'bun:test';
+import { PROBLEMS, PROBLEM_TYPE_BASE } from '@rezics/operations/problem';
+import { AgentError, rezicsAgent, type RezicsAgentOptions } from '../src/agent/index.ts';
+import { json } from './recording-client.ts';
 
 const origin = 'https://kernel.test';
 const tag = '0193cb00-0001-7000-8000-000000000001';
@@ -80,6 +82,8 @@ test('an unknown tag is selectable after continuing a scoped facet query with it
     facets: [{ property, size: 1, cursor }],
   });
   expect(await requests[2]!.json()).toMatchObject({ filter: selection });
+  expect(requests[1]!.headers.has('Search-Visit')).toBeFalse();
+  expect(requests[2]!.headers.get('Search-Visit')).toMatch(/^[0-9a-f]{64}$/);
   await expect(agent.call('subject_facets', { ...query, cursor })).rejects.toThrow('Restart the same query');
   await expect(
     agent.call('subject_facets', { ...query, filter: { or: [type, { realm: { id: part } }] } }),
@@ -124,6 +128,7 @@ test('a filter-only search keeps qualifiers, requested facts and empty page cont
   };
   expect(await requests[0]!.json()).toEqual(body);
   expect(await requests[1]!.json()).toEqual({ ...body, cursor: 'more' });
+  expect(requests[1]!.headers.has('Search-Visit')).toBeFalse();
   for (const extra of [
     { filter: { and: [...filter.and, { unexpected: true }] } },
     { filter: { and: [...filter.and, { not: { owner: { presence: true } } }] } },
@@ -131,6 +136,197 @@ test('a filter-only search keeps qualifiers, requested facts and empty page cont
   ])
     await expect(agent.call('subject_search', { text: 'Wheel', ...extra })).rejects.toThrow();
   expect(requests).toHaveLength(2);
+});
+
+const collectionQuery = { filter: { collection: { id: part } }, language: 'en', sort: 'name', limit: 20 };
+
+function refusal(code: 'index_not_ready' | 'not_found' | 'unsupported_query', headers: Record<string, string> = {}) {
+  return json(
+    PROBLEMS[code].status,
+    {
+      ...PROBLEMS[code],
+      code,
+      type: PROBLEM_TYPE_BASE + code,
+      effect_status: 'not_applicable',
+      request_id: 'search',
+    },
+    headers,
+  );
+}
+
+function preparing(delay = '0', marker = 'visitor', cache = 'private, no-store') {
+  return refusal('index_not_ready', { 'search-preparation': marker, 'cache-control': cache, 'retry-after': delay });
+}
+
+function collectionHost(replies: (Response | null)[], options: RezicsAgentOptions = {}) {
+  const sent: Request[] = [];
+  const agent = rezicsAgent({
+    origin,
+    topics: ['subjects'],
+    ...options,
+    fetch: (async (input, init) => {
+      sent.push(new Request(input, init));
+      const reply = replies.shift();
+      if (!reply) throw new Error('Lost response');
+      return reply;
+    }) as typeof fetch,
+  });
+  const read = (extra: object = {}) => agent.call('subject_search', { ...collectionQuery, ...extra });
+  return { sent, read };
+}
+
+test('identical Collection openings retain separate visits through preparation and the exact next window', async () => {
+  const { sent, read } = collectionHost([
+    preparing(),
+    preparing(),
+    json(200, { subjects: [], next: 'native' }),
+    preparing(),
+    json(200, { subjects: [{ id: tag }], next: null }),
+    refusal('not_found'),
+  ]);
+  const first = (await read()) as { cursor: string };
+  const other = (await read()) as { cursor: string };
+  expect(first).toMatchObject({ preparing: true, mode: 'visitor', retryAfterSeconds: 0 });
+  expect(first.cursor).not.toBe(other.cursor);
+  const a = sent[0]!.headers.get('Search-Visit')!;
+  const b = sent[1]!.headers.get('Search-Visit')!;
+  expect(a).toMatch(/^[0-9a-f]{64}$/);
+  expect(b).not.toBe(a);
+  expect(JSON.stringify(first)).not.toContain(a);
+  const account = collectionHost([], { accountId: tag, token: 'test-only' });
+  await expect(account.read({ cursor: first.cursor })).rejects.toThrow('Restart');
+  expect(account.sent).toHaveLength(0);
+  for (const change of [
+    { limit: 1 },
+    { sort: 'rating' },
+    { filter: { collection: { id: tag } } },
+    { cursor: 'native' },
+  ])
+    await expect(read({ cursor: first.cursor, ...change })).rejects.toThrow('Restart');
+  const page = (await read({ cursor: first.cursor })) as { nextCursor: string };
+  expect(page.nextCursor).not.toBe('native');
+  expect(page.nextCursor).not.toBe(first.cursor);
+  await expect(read({ cursor: first.cursor })).rejects.toThrow('Restart');
+  const next = { cursor: page.nextCursor };
+  expect(await read(next)).toEqual({ ...next, preparing: true, mode: 'visitor', retryAfterSeconds: 0 });
+  expect(await read(next)).toMatchObject({ items: [{ id: tag }], nextCursor: null });
+  await expect(read(next)).rejects.toThrow('Restart');
+  await expect(read({ cursor: other.cursor })).rejects.toThrow('not_found');
+  await expect(read({ cursor: other.cursor })).rejects.toThrow('Restart');
+  expect(sent.map((request) => request.headers.get('Search-Visit'))).toEqual([a, b, a, a, a, b]);
+  const opening = {
+    filter: collectionQuery.filter,
+    languages: ['en'],
+    sort: 'name',
+    limit: 20,
+    descriptions: true,
+    emptyRecovery: false,
+  };
+  const continued = { ...opening, cursor: 'native' };
+  expect(await Promise.all(sent.map((request) => request.json()))).toEqual([
+    opening,
+    opening,
+    opening,
+    continued,
+    continued,
+    opening,
+  ]);
+});
+
+test('a lost or unmarked reply permits only a manual retry of the same visit and minimum waits survive rotation', async () => {
+  let credentials = 0;
+  const { sent, read } = collectionHost(
+    [
+      null,
+      refusal('index_not_ready'),
+      preparing('0', 'visitor', 'public, no-store'),
+      preparing('2'),
+      preparing('1', 'collection'),
+      preparing('1', 'collection'),
+    ],
+    { accountId: tag, token: async () => 'test-' + ++credentials },
+  );
+  const now = Date.now();
+  setSystemTime(new Date(now));
+  try {
+    let cursor: string | undefined;
+    for (const code of ['transport', 'index_not_ready', 'index_not_ready']) {
+      const error = await read(cursor ? { cursor } : {}).catch((error) => error);
+      expect(error).toBeInstanceOf(AgentError);
+      const details = JSON.parse(JSON.stringify(error));
+      expect(details).toMatchObject({ code, next: 'retry_same_request', retryCursor: expect.any(String) });
+      if (cursor) expect(details.retryCursor).toBe(cursor);
+      cursor = details.retryCursor;
+    }
+    expect(await read({ cursor })).toMatchObject({ preparing: true, mode: 'visitor', retryAfterSeconds: 2, cursor });
+    setSystemTime(new Date(now + 1000));
+    await expect(read({ cursor })).rejects.toThrow('Wait');
+    setSystemTime(new Date(now + 3000));
+    await expect(read({ cursor })).rejects.toThrow('Restart');
+    expect(sent.map((r) => r.headers.get('authorization'))).toEqual([1, 2, 3, 4, 5].map((n) => 'Bearer test-' + n));
+    expect(new Set(sent.map((r) => r.headers.get('Search-Visit'))).size).toBe(1);
+    const owner = (await read()) as { cursor: string };
+    expect(owner).toMatchObject({ preparing: true, mode: 'owner', retryAfterSeconds: 1 });
+    setSystemTime(new Date(now + 304000));
+    await expect(read({ cursor: owner.cursor })).rejects.toThrow('Restart');
+    expect(sent).toHaveLength(6);
+  } finally {
+    setSystemTime();
+  }
+});
+
+test('a pending position retains the submitted properties and rejects an overlapping retry', async () => {
+  const waiting = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<string>();
+  let calls = 0;
+  const { sent, read } = collectionHost(
+    [json(200, { subjects: [{ id: tag }], next: 'after' }), json(200, { subjects: [], next: null })],
+    {
+      accountId: tag,
+      token: async () => {
+        if (++calls !== 2) return 'first';
+        waiting.resolve();
+        return release.promise;
+      },
+    },
+  );
+  const properties = ['schema:keywords'];
+  const opening = read({ properties });
+  properties[0] = 'schema:datePublished';
+  const { nextCursor: cursor } = (await opening) as { nextCursor: string };
+  expect(await sent[0]!.json()).toMatchObject({ properties: ['schema:keywords'] });
+  await expect(read({ properties, cursor })).rejects.toThrow('Restart');
+  const same = { properties: ['schema:keywords'], cursor };
+  const pending = read(same);
+  await waiting.promise;
+  try {
+    await expect(read(same)).rejects.toThrow('already being read');
+    expect(calls).toBe(2);
+  } finally {
+    release.resolve('refreshed');
+  }
+  expect(await pending).toMatchObject({ nextCursor: null });
+  expect(await sent[1]!.json()).toMatchObject({ cursor: 'after', properties: ['schema:keywords'] });
+});
+
+test('a single-call host retains native direct paging and directs ordered visits to a persistent host', async () => {
+  const { sent, read } = collectionHost(
+    [
+      json(200, { subjects: [], next: 'direct' }),
+      json(200, { subjects: [], next: null }),
+      refusal('unsupported_query'),
+    ],
+    { subjectSearchLifetime: 'call' },
+  );
+  expect(await read()).toMatchObject({ nextCursor: 'direct' });
+  expect(await read({ cursor: 'direct' })).toMatchObject({ nextCursor: null });
+  expect(await sent[1]!.json()).toMatchObject({ cursor: 'direct' });
+  await expect(read()).rejects.toThrow('MCP');
+  expect(sent).toHaveLength(3);
+  expect(sent.every((request) => !request.headers.has('Search-Visit'))).toBeTrue();
+  const unbound = collectionHost([refusal('unsupported_query')], { token: async () => 'test-only' });
+  await expect(unbound.read()).rejects.toThrow('fixed reader');
+  expect(unbound.sent[0]!.headers.has('Search-Visit')).toBeFalse();
 });
 
 test('each Subject workflow names installed operations and discovery links only host-enabled tools', async () => {

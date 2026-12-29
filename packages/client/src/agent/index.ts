@@ -45,6 +45,8 @@ export interface RezicsAgentOptions extends AgentOptions {
   topics?: readonly (typeof agentTopics)[number][];
   /** Permit the selected Library host to receive a private export under a write grant. */
   allowLibraryExport?: boolean;
+  /** A single-call host cannot retain private Collection search positions between invocations. */
+  subjectSearchLifetime?: 'session' | 'call';
 }
 
 /** One per-host dispatcher feeds CLI and MCP. The tools listed here are the only callable names. */
@@ -92,7 +94,13 @@ export function rezicsAgent(options: RezicsAgentOptions = {}) {
     if (enabled('api')) tools.push(...catalogueTools(context));
     if (options.topics?.includes('reading'))
       tools.push(...readingTools(context, !!(options.token || options.accountId)));
-    if (enabled('subjects')) tools.push(...subjectTools(context, options.topics?.includes('library') === true));
+    if (enabled('subjects')) {
+      // A token provider may refresh credentials for one fixed reader. Never sample it to identify a visit.
+      const direct =
+        options.subjectSearchLifetime === 'call' || (typeof options.token === 'function' && !options.accountId);
+      const mode = direct ? 'direct' : options.token ? 'account' : 'guest';
+      tools.push(...subjectTools(context, options.topics?.includes('library') === true, mode));
+    }
     if (enabled('benchmarks')) tools.push(...benchmarkTools(context));
     if (options.topics?.includes('openings'))
       tools.push(...openingTools(context, options.origin, options.openingSelection));

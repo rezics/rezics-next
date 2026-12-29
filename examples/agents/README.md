@@ -107,6 +107,15 @@ jq -n --arg subjectId "$SUBJECT" --argjson revision "$REVISION" '{subjectId,revi
   bun examples/agents/cli.ts subject_revision
 ```
 
+## Search inside one Collection
+
+For [ordered Collection results](../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#search-inside-one-collection)
+enable `subjects` and use `subject_search` through `bun examples/agents/cli.ts mcp` or one
+[`rezicsAgent` instance](../../packages/client/README.md#collection-search-visits). Keep the
+same reader and session from the first call through preparation and Next. A single JSON CLI
+invocation can still read direct pages and pass their native cursors between calls. If that
+read cannot serve the order, start again in the persistent host with the full original filter.
+
 ## Pick a book with a personal agent
 
 Use the [Reading guide](../../apps/web/public/agents/skills/rezics-reading/SKILL.md) from a trusted
