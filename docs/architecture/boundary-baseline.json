@@ -1724,18 +1724,8 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-community-interactions.tsx",
-          "edge": "type import \"../../report/turnstile\" #1 => apps/web/src/report/turnstile.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-community-preview.tsx",
           "edge": "value import \"../feed/card-attribution\" #1 => apps/web/src/features/feed/card-attribution.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-community.ts",
-          "edge": "type import \"../../threads/reaction-request\" #1 => apps/web/src/threads/reaction-request.ts"
         },
         {
           "rule": "rule 2",
@@ -1826,21 +1816,6 @@
           "rule": "rule 2",
           "file": "apps/web/src/features/pages/subject-queries.ts",
           "edge": "value import \"../../media/share-card-page\" #1 => apps/web/src/media/share-card-page.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-reactions-view.tsx",
-          "edge": "type import \"../../report/turnstile\" #1 => apps/web/src/report/turnstile.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject-reactions.ts",
-          "edge": "value import \"../../threads/reaction-request\" #1 => apps/web/src/threads/reaction-request.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/features/pages/subject.tsx",
-          "edge": "type import \"../../report/turnstile\" #1 => apps/web/src/report/turnstile.tsx"
         },
         {
           "rule": "rule 2",
