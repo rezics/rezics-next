@@ -2842,6 +2842,21 @@ ALTER TABLE core.identity_history_original ALTER COLUMN ordinal ADD GENERATED AL
 
 
 --
+-- Name: local_history_work; Type: TABLE; Schema: core; Owner: -
+--
+
+CREATE TABLE core.local_history_work (
+    job_id uuid NOT NULL,
+    locator bytea NOT NULL,
+    next_attempt timestamp with time zone DEFAULT now() NOT NULL,
+    receiver text NOT NULL,
+    selected_original_id uuid,
+    partition_epoch integer,
+    CONSTRAINT local_history_work_shape CHECK ((((receiver = 'semantic-link'::text) AND (selected_original_id IS NULL) AND (partition_epoch IS NULL) AND (octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text))) OR ((receiver = 'library-resource'::text) AND (selected_original_id IS NOT NULL) AND (partition_epoch IS NOT NULL) AND (partition_epoch > 0) AND (((octet_length(locator) = 59) AND (substr(locator, 1, 2) = decode('0101'::text, 'hex'::text)) AND (get_byte(locator, 4) = 1) AND (substr(locator, 22, 4) = decode('00000fa4'::text, 'hex'::text))) OR ((octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text)))))))
+);
+
+
+--
 -- Name: operational_work_episode; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -3327,18 +3342,6 @@ CREATE TABLE core.relay_checkpoint_reset (
 
 
 --
--- Name: semantic_link_history_work; Type: TABLE; Schema: core; Owner: -
---
-
-CREATE TABLE core.semantic_link_history_work (
-    job_id uuid NOT NULL,
-    locator bytea NOT NULL,
-    next_attempt timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT semantic_link_history_work_locator_check CHECK ((octet_length(locator) = 14))
-);
-
-
---
 -- Name: subject_retention_domain; Type: TABLE; Schema: core; Owner: -
 --
 
@@ -3712,6 +3715,14 @@ ALTER TABLE ONLY core.identity_history_original
 
 
 --
+-- Name: local_history_work local_history_work_pkey; Type: CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.local_history_work
+    ADD CONSTRAINT local_history_work_pkey PRIMARY KEY (job_id, locator);
+
+
+--
 -- Name: operational_work_episode operational_work_episode_pkey; Type: CONSTRAINT; Schema: core; Owner: -
 --
 
@@ -3901,14 +3912,6 @@ ALTER TABLE ONLY core.record_history_source_set
 
 ALTER TABLE ONLY core.relay_checkpoint_reset
     ADD CONSTRAINT relay_checkpoint_reset_pkey PRIMARY KEY (singleton);
-
-
---
--- Name: semantic_link_history_work semantic_link_history_work_pkey; Type: CONSTRAINT; Schema: core; Owner: -
---
-
-ALTER TABLE ONLY core.semantic_link_history_work
-    ADD CONSTRAINT semantic_link_history_work_pkey PRIMARY KEY (job_id, locator);
 
 
 --
@@ -4132,6 +4135,13 @@ CREATE INDEX identity_history_original_job ON core.identity_history_original USI
 
 
 --
+-- Name: local_history_work_due; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX local_history_work_due ON core.local_history_work USING btree (receiver, next_attempt, job_id, locator);
+
+
+--
 -- Name: operational_work_mapping_position; Type: INDEX; Schema: core; Owner: -
 --
 
@@ -4227,13 +4237,6 @@ CREATE INDEX record_history_source_set_copy_unpositioned ON core.record_history_
 --
 
 CREATE INDEX relay_head_change ON core.partition USING btree (relay_head_xid, partition_no) WHERE (relay_head_xid IS NOT NULL);
-
-
---
--- Name: semantic_link_history_work_due; Type: INDEX; Schema: core; Owner: -
---
-
-CREATE INDEX semantic_link_history_work_due ON core.semantic_link_history_work USING btree (next_attempt, job_id, locator);
 
 
 --
@@ -5478,6 +5481,22 @@ ALTER TABLE ONLY core.identity_history_allocation
 
 
 --
+-- Name: local_history_work local_history_work_job_id_fkey; Type: FK CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.local_history_work
+    ADD CONSTRAINT local_history_work_job_id_fkey FOREIGN KEY (job_id) REFERENCES core.preference_history_job(job_id);
+
+
+--
+-- Name: local_history_work local_history_work_selected_original_id_fkey; Type: FK CONSTRAINT; Schema: core; Owner: -
+--
+
+ALTER TABLE ONLY core.local_history_work
+    ADD CONSTRAINT local_history_work_selected_original_id_fkey FOREIGN KEY (selected_original_id) REFERENCES core.identity_history_allocation(original_id);
+
+
+--
 -- Name: operational_work_episode operational_work_episode_partition_no_custody_id_fkey; Type: FK CONSTRAINT; Schema: core; Owner: -
 --
 
@@ -5627,14 +5646,6 @@ ALTER TABLE ONLY core.record_history_source_set_copy
 
 ALTER TABLE ONLY core.record_history_source_set
     ADD CONSTRAINT record_history_source_set_source_partition_fkey FOREIGN KEY (source_partition) REFERENCES core.partition(partition_no);
-
-
---
--- Name: semantic_link_history_work semantic_link_history_work_job_id_fkey; Type: FK CONSTRAINT; Schema: core; Owner: -
---
-
-ALTER TABLE ONLY core.semantic_link_history_work
-    ADD CONSTRAINT semantic_link_history_work_job_id_fkey FOREIGN KEY (job_id) REFERENCES core.preference_history_job(job_id);
 
 
 --

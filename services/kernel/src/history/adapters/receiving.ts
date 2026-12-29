@@ -317,7 +317,7 @@ async function receivingSourceKind(
   return null;
 }
 
-function scopeDigest(artifact: HistoryArtifact): Buffer {
+export function scopeDigest(artifact: HistoryArtifact): Buffer {
   validateLocator(artifact.locator.artifactType, artifact.locator);
   validateScope(artifact.locator.artifactType, {
     artifactType: artifact.locator.artifactType,

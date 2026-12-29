@@ -122,6 +122,7 @@ export type ProgressCommandSqlCatalog = Readonly<{
   noEffectFence: string;
   timeRead: string;
   partitionRead: string;
+  recordHistory: SessionWork;
 }>;
 
 export type ProgressOperationCatalog = Readonly<{
@@ -276,6 +277,7 @@ export function emptyProgressOperationCatalog(): ProgressOperationCatalog {
       noEffectFence: '',
       timeRead: '',
       partitionRead: '',
+      recordHistory: zero,
     },
     shelf: {
       plan() {

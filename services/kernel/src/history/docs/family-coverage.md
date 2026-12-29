@@ -61,15 +61,24 @@ identity SDK branch requires genuine additional Source/History and Library parti
 private caller. Their absence refuses only the affected child dispatch. It cannot enter the configured independent
 `withAgentIdentityHistoryUnit` under a new reservation or fund a child from spent local controls.
 
-## Retire a delivered Link copy
+## Retire a selected local copy
 
-When the selected scan reaches a same-home `LINKS_CHANGED` slot, it writes the exact locator
-to `core.semantic_link_history_work` in the cursor transaction. An earlier unsupported
-artifact keeps its pending locator and records a home coverage gap while the scan advances.
-A due relation unit uses its own local allowance and one bounded transaction to verify the
-erasure barrier, retire the outbox payload and insert the exact receiving proof. A gap rolls
-back effects to the copy savepoint and reschedules the same indexed key. A remaining key
-blocks the home proof. Source and Library allocations are independent of this native work.
+The [selected scan](../adapters/shared-history.ts) records one exact local obligation in
+`core.local_history_work` with its cursor progress. A receiver and binary locator distinguish
+the two supported paths. Earlier unsupported copies keep their own pending associations and
+coverage gaps. Either kind of outstanding work blocks the home proof. Only the last local
+disposition may wake a job waiting on that specific gap. Other gaps keep their own redrive.
+
+[Shared History](../adapters/shared-history-work.ts) probes one indexed due prefix per receiver,
+alternates when both have work and attempts at most one local copy per poll. Both paths look at
+up to eight scheduling keys and lock one job. A missed lock or failed attempt leaves durable work.
+The selected original still runs independently. Neither path spends a Source or Library child grant.
+
+### Semantic Link
+
+For a same-home `LINKS_CHANGED` event the [Link worker](../adapters/semantic-link-history-work.ts)
+uses its own allowance and one transaction to verify the erasure barrier, retire the payload and
+insert the receiving proof. A gap rolls back to the copy savepoint and reschedules that key.
 
 For a Link slot, History requires exactly the registered Semantic locator receipt. A direct
 delivery must complete from coordinates. A birth companion can transfer only to slot zero
@@ -78,6 +87,43 @@ locator must have completed with a closed barrier. In both cases the original de
 have a completed native cursor. Extra consumers, an unfinished relation publication or a
 lagging Links or Effects checkpoint still prevent minimization. Canonical announcements
 consume the native population counter and receive no Link payload.
+
+### Personal Library resource
+
+One personal save creates two independent selections. Each original advances past exactly one
+`library.resource.put` account receipt (4004) or `com.rezics.library.resource.changed.v1` event.
+Only the personal owner, actor and principal on the account home qualify, with the existing optional
+acting-human role. The [owner declarations](../adapters/library-resource-consumers.ts) include the
+selected receiver version in the registry digest. A new generation revisits older positions one job
+at a time. A new selection refreshes an existing slot under lock. Replaying an unfinished admitted
+original remains forbidden even after a registry reset.
+
+The [handoff](../adapters/library-resource-history-stage.sql) saves the original ID and active home
+epoch in the same transaction as the recorded successor. An already minimized association with its
+current barrier, epoch and role digest needs no new slot. The [worker](../adapters/library-resource-history-work.ts)
+leases one key for ten seconds and releases that connection. A single native maintenance command
+then [locks the same key and job](../adapters/library-resource-history-lock.sql) and checks the paid,
+entered original, earlier scan key and exact recorded successor. Later selections can move the job
+cursor while this key waits. The registry generation, barrier, active epoch, seal and source must
+still match. An epoch change can reopen a pending scan. A stale ticket cannot consume a replacement.
+
+The command locks the complete one-account role union and refuses independent identity custody.
+It verifies the exact tokenized receipt or the original single-event slot, Effects checkpoint and
+absence of other consumers. Subject retention still gates payload removal. The native minimizer,
+receiving proof, current verification, exact slot deletion, conditional wake and empty
+`com.rezics.history.minimized.v1` marker commit together. A gap aborts the command. A lost commit
+reply leaves either that committed disposition or a retryable slot. This proves only this copy.
+
+The [local selection allowance](../../access/core/original-work.ts) adds eight native rows, eight
+points, three statements, 4,096 bytes and eight empty seeks per attempt, including slot and proof
+probes, both foreign keys and progress invalidation. Up to three attempts are prepaid. Each separate
+five-second due attempt prepays 4,028 rows, 4,027 points, 1,175 statements, 209,920 bytes and 1,443
+empty seeks before checkout. This includes the lease, one command and its rollback, three bounded
+role reads, two custody checks, physical retention, [watch, locator and receiving invalidations](../adapters/agent-identity-inventory-work.ts)
+and retirement. No collection candidates, identity metadata sweep, witnesses or engine requests
+are admitted. An unsuccessful attempt consumes the full reservation.
+
+## Durable Source inspection
 
 In `durable.ts`, the eight-table physical inspection's complete 148/8/12/11888 bound (including its controls and
 rollback slot) is reserved before checkout whenever it runs inside a Source frame. The mapping-only reservation is

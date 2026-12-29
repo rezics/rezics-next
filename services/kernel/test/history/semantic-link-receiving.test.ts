@@ -135,8 +135,8 @@ test('default account History stages an exact relation behind a pending receipt 
       (
         await f.db.admin.query(
           `SELECT work.next_attempt > now() AS waiting, job.scan_locator
-       FROM core.preference_history_job job JOIN core.semantic_link_history_work work USING(job_id)
-       WHERE job.account_route=$1 AND job.account_id=$2 AND work.locator=$3`,
+       FROM core.preference_history_job job JOIN core.local_history_work work USING(job_id)
+       WHERE job.account_route=$1 AND job.account_id=$2 AND work.receiver='semantic-link' AND work.locator=$3`,
           [route, author.accountId, encoded],
         )
       ).rows[0];
