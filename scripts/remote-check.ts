@@ -7236,6 +7236,8 @@ async function selectPlacement(
               : ordinaryCapacity >= requestedSlots,
         );
         if (viable.length > 0) {
+          const selectionSeconds = (performance.now() - waitStarted) / 1000;
+          console.error(`remote-check: upload target selection ${selectionSeconds.toFixed(3)} s`);
           const untried = viable.filter(({ host }) => !transportFailedHosts.has(host.name));
           const preferred = untried.length > 0 ? untried : viable;
           const immediatelyStartable = preferred.filter(({ freeSlots }) => freeSlots >= requestedSlots);

@@ -5875,6 +5875,8 @@ test('a remote run reports wait, transfer, setup and command durations', async (
   const { env, events } = scenario({ b: { available: 20e9, slots: 2 } });
   const result = await remote(env, workspace(), ['true']);
   expect(result.code).toBe(0);
+  expect(result.stderr.match(/^remote-check: upload target selection \d+\.\d{3} s$/gm)).toHaveLength(1);
+  expect(result.stderr.indexOf('upload target selection')).toBeLessThan(result.stderr.indexOf('remote-check: rsync '));
   for (const phase of ['slot wait', 'rsync', 'runtime and dependency setup', 'command']) {
     expect(result.stderr).toMatch(new RegExp(`remote-check: ${phase} \\d+(?:\\.\\d+)? s on b`));
   }
