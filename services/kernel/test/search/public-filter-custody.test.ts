@@ -123,7 +123,7 @@ async function append(
   return execution;
 }
 
-test('ordinary PIT retention preserves the committed reader after a lost COMMIT reply', async () => {
+async function checkOrdinaryPitCommit(fault: 'before' | 'after' | 'deadline') {
   const f = await setup(undefined, 0);
   const covered = cut();
   const trace = observeSql(pool);
@@ -146,18 +146,36 @@ test('ordinary PIT retention preserves the committed reader after a lost COMMIT 
     },
   };
   try {
-    trace.armFault({ match: { statement: 'COMMIT' }, boundary: 'after', error: new Error('Lost retention COMMIT') });
+    const commit = { statement: 'COMMIT' };
+    if (fault === 'deadline') trace.hold(commit, 'after');
+    else trace.armFault({ match: commit, boundary: fault, error: new Error('Lost retention COMMIT') });
     const result = await registry.openPit(
       { registration: f.registration, covered, keepAliveMs: 60_000 },
       observed,
-      context(),
+      fault === 'deadline' ? { deadline: Date.now() + 2_000 } : context(),
     );
+    // Release any late reply before recovering through the independent native owner.
+    await trace.close();
     expect(result.status).toBe('unavailable');
+    expect('reason' in result && result.reason).toBe(fault === 'deadline' ? 'deadline' : 'owner_unavailable');
+    // A transport failure also spends the attempted rollback on the retired checkout.
+    expect(new Set(trace.records.map((record) => record.connectionId)).size).toBe(1);
+    expect(trace.records.length).toBe(7);
+    expect(result.cost).toMatchObject({ statements: fault === 'deadline' ? 7 : 8, engineRequests: 3 });
     const recovered = await readGenerationPublicationCustody(pool, f.consumer, 0, context(), undefined, {
       bootstrap: covered,
       snapshot: 'pit',
     });
-    const q = 'queried' in recovered ? recovered.queried : null;
+    if (!('queried' in recovered)) throw new Error('Missing original registration');
+    const q = recovered.queried;
+    if (fault === 'before') {
+      // Only the injector knows COMMIT never reached PostgreSQL. The opener must
+      // treat the lost reply exactly as it treats a successful but unseen commit.
+      if (!opened || q !== null) throw new Error('Expected one unretained physical PIT');
+      expect(deleted).toBe(0);
+      await observed.request('DELETE', '/_search/point_in_time', { pit_id: [opened] });
+      return;
+    }
     if (q?.snapshot.kind !== 'pit') throw new Error('Missing committed observation');
     try {
       expect(q.snapshot.pit === opened).toBe(true);
@@ -187,7 +205,23 @@ test('ordinary PIT retention preserves the committed reader after a lost COMMIT 
     await trace.close();
     await registry.closeObservation(f.queried, search, context());
   }
-}, 120_000);
+}
+
+test(
+  'ordinary PIT retention preserves the committed reader after a lost COMMIT reply',
+  () => checkOrdinaryPitCommit('after'),
+  120_000,
+);
+test(
+  'ordinary PIT retention treats a transport failure before COMMIT reaches PostgreSQL as uncertain',
+  () => checkOrdinaryPitCommit('before'),
+  120_000,
+);
+test(
+  'ordinary PIT retention cannot delete a reader when COMMIT outlives the deadline',
+  () => checkOrdinaryPitCommit('deadline'),
+  120_000,
+);
 
 test('a lost opening can recover only its unique expired unclaimed receipt at this exact cut', async () => {
   const f = await setup(undefined, 0);
