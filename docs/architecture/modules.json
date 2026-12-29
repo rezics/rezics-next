@@ -1148,7 +1148,8 @@
         "services/kernel/src/community/realm-read.ts",
         "services/kernel/src/community/publication-reads.ts",
         "services/kernel/src/community/realm-visibility-epoch.ts",
-        "services/kernel/src/community/check-in-publication.ts"
+        "services/kernel/src/community/check-in-publication.ts",
+        "services/kernel/src/community/discovery-qualification.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -4061,7 +4062,8 @@
         "apps/web/src/features/catalogue/literary-return.ts",
         "apps/web/src/features/catalogue/value-explanation-href.ts",
         "apps/web/src/features/catalogue/work-parts-entry.tsx",
-        "apps/web/src/zones/zone-identity.ts"
+        "apps/web/src/zones/zone-identity.ts",
+        "apps/web/src/features/catalogue/character-profile-entry.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
