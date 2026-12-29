@@ -1,4 +1,4 @@
-import { inspectStudioDetails } from './studio-details.ts';
+import { inspectStudioDetails, studioDraftSaved } from './studio-details.ts';
 import { expect, setDefaultTimeout } from 'bun:test';
 import type { Locator, Page, Response as PlaywrightResponse } from 'playwright';
 import { documentText, fromPlainText, serializeDocument } from '@rezics/document';
@@ -566,7 +566,7 @@ async function saveChapterDraft(
   expect(await save.isEnabled(), 'the changed exact draft can be saved after its image upload').toBe(true);
   const changed = performance.now();
   await save.click();
-  await page.getByText(/^Saved privately ·/).waitFor({ timeout: 60_000 });
+  await studioDraftSaved(page, draft.title).waitFor({ state: 'visible', timeout: 60_000 });
   const acknowledged = authorTiming(includeCover ? 'save draft with cover' : 'save draft', changed);
 
   const post = await readNativePost(author, draft.postId);

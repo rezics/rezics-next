@@ -9,6 +9,7 @@ import { nativeKernelClient, readNativePost } from './hosted-book-journey-fixtur
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { createPublishAttachmentWorkPlace } from './publish-attachment-reply-fixture.ts';
 import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack.ts';
+import { studioDraftSaved } from './studio-details.ts';
 import { expectStudioController, stageStudioUpdate, type StudioGeneration } from './studio-offline-update-fixture.ts';
 
 const lifecycle = new NativeTestLifecycle('native Studio device draft');
@@ -506,7 +507,7 @@ nativeTest(
       await studioTitle(remote).fill(remoteTitle);
       await addText(remote, remoteSuffix);
       await remote.getByRole('button', { name: 'Save draft', exact: true }).click();
-      await expectPage(remote.getByText(/^Saved privately ·/u)).toBeVisible();
+      await expectPage(studioDraftSaved(remote, remoteTitle)).toBeVisible();
       const head = await readNativePost(writer, postId);
       expect(head.revisionId).not.toBe(original.revisionId);
       expect(documentText(head.body)).toBe(baseText + remoteSuffix);
