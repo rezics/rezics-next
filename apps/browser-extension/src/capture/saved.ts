@@ -229,7 +229,10 @@ export type ClipCursor = [time: string, id: string, start?: number];
 
 function snippet(text: string, term: string, size = 126) {
   const at = term ? text.toLowerCase().indexOf(term) : -1;
-  const start = Math.max(0, at - 38);
+  if (text.length <= size) return text;
+  const first = Math.max(0, at - Math.min(38, Math.max(0, size - term.length)));
+  const boundary = first ? text.slice(first, at).search(/\s\S/u) : -1;
+  const start = first + boundary + 1;
   const end = start + size;
   return (start ? '…' : '') + text.slice(start, end) + (text.length > end ? '…' : '');
 }
@@ -307,7 +310,12 @@ export function matchingEntries(item: SavedClip, term: string, filters: ClipFilt
     ].some((value) => value.toLowerCase().includes(term))
   ) {
     const host = item.url ? new URL(item.url).host : '';
-    const body = item.quote?.exact ?? (filters.later || !item.url ? item.markdown : '');
+    // A local article can match inside its saved text. Show that passage without quoting a private annotation.
+    const showBody =
+      filters.later ||
+      !item.url ||
+      (term && !item.quote && item.mode !== 'citation' && item.markdown.toLowerCase().includes(term));
+    const body = item.quote?.exact ?? (showBody ? item.markdown : '');
     const queuePreview = filters.later && !term;
     const place = item.reading;
     const parts = place && (place.part || place.start !== undefined) ? readingParts(savedText(item)) : undefined;

@@ -21,6 +21,7 @@ import { ReadingAction, ReadingFilters, ReadingNotice, readingChange, type Readi
 import { inbox, stateNames } from './inbox-labels';
 import { PassageInput } from './reader';
 import { useCapture } from './services';
+import { clipDates, clipTime } from './clip-time';
 
 const labels = { selection: 'Passage', article: 'Article', citation: 'Citation', template: 'Template' };
 const kinds = [
@@ -28,7 +29,15 @@ const kinds = [
   ...Object.entries(labels).map(([value, label]) => ({ value, label })),
 ];
 
-export function ClipSummary({ item }: { item: Entry }) {
+export function ClipSummary({
+  item,
+  date = clipDates([item])[0]!,
+  later = false,
+}: {
+  item: Entry;
+  date?: ReturnType<typeof clipDates>[number];
+  later?: boolean;
+}) {
   return (
     <span className="clip-summary min-w-0">
       <strong dir="auto">{item.title.trim() || 'Untitled clip'}</strong>
@@ -39,11 +48,15 @@ export function ClipSummary({ item }: { item: Entry }) {
       )}
       {item.originalTitle && <small dir="auto">Originally “{item.originalTitle}”</small>}
       <small>
-        {item.site} · {labels[item.mode]} · {new Date(item.captured).toLocaleDateString()}
+        {item.site} · {labels[item.mode]} · {later && item.reading && `${inbox.queued} `}
+        <time dateTime={date.at} title={clipTime(date.at)}>
+          {date.when}
+        </time>
+        {date.reference && <bdi className="ms-1 font-mono">{date.reference}</bdi>}
         {item.reading && (
           <span className="clip-later">
             {' · '}
-            {!item.address && 'Read later · '}
+            {!later && !item.address && 'Read later · '}
             {stateNames[progress(item.reading)]}
             {item.resume && ' · ' + item.resume}
           </span>
@@ -155,6 +168,7 @@ export function Saved({
   const filtered = !!(filters.mode || filters.annotated || filters.tag?.trim());
   const canClear = (later || highlights) && (query || filtered || filters.progress || filters.singlePart);
   const entries = result?.entries ?? [];
+  const dates = clipDates(entries, later);
   // If the action moved this copy out of the filter, continue at the gap it left.
   const currentIndex = entries.findIndex((entry) => entry.id === anchor?.id);
   const slot = currentIndex >= 0 ? currentIndex : Math.min(anchor?.index ?? 0, Math.max(0, entries.length - 1));
@@ -526,7 +540,7 @@ export function Saved({
                     ref={search}
                     type="search"
                     aria-label={highlights ? 'Search highlights and notes' : 'Search saved clips'}
-                    placeholder={highlights ? 'Highlights or notes' : 'Search clips'}
+                    placeholder={highlights ? 'Highlights or notes' : 'Words, title or tag'}
                     maxLength={4096}
                     value={query}
                     onChange={(e) => filter(filters, e.currentTarget.value)}
@@ -819,12 +833,15 @@ export function Saved({
                             select(item);
                           }}
                         >
-                          <ClipSummary item={item} />
+                          <ClipSummary item={item} date={dates[index]} later={later} />
                           {!later && !item.canQueue && <ArrowRight aria-hidden />}
                         </Button>
                         {(later || item.canQueue) && (
                           <ReadingAction
                             item={item}
+                            context={[item.site, dates[index]?.when, dates[index]?.reference]
+                              .filter(Boolean)
+                              .join(' · ')}
                             disabled={!!opening || loading || !!error}
                             change={(reading) => void updatePlace(item, index, reading)}
                           />
