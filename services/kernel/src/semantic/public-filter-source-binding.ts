@@ -5200,6 +5200,7 @@ export function createNativePublicFilterSourceBinding(
           : await open(db));
       const inserted = cut.row.bootstrap;
       let keyPageAdvanced = false;
+      let requireCursorAdvance = false;
       let committed: Awaited<ReturnType<typeof loadBootstrap>> | undefined;
       let readingCommitted = false;
       if (cut.row.state === 'capturing') {
@@ -5216,6 +5217,14 @@ export function createNativePublicFilterSourceBinding(
         const compilerKeys = baseline.accounts ? [...keys, PUBLIC_FILTER_ACCOUNT_DOMAIN].sort() : keys;
         const grouped = ports.access.newAccountEnrollment;
         const registrationPage = !baseline.accounts && !catalogue;
+        const resumed =
+          registrationPage &&
+          existing?.row.coverage_generation != null &&
+          existing.row.coverage_publication === null &&
+          existing.row.publication_job === null
+            ? grouped
+            : undefined;
+        requireCursorAdvance = resumed !== undefined;
         if (cut.row.account_after !== cut.row.coverage_after) throw new BindingError('owner_unavailable');
         try {
           if (cut.row.coverage_generation === null) await beginPublicFilterCoverageBaseline(db, baseline, deadline);
@@ -5238,10 +5247,49 @@ export function createNativePublicFilterSourceBinding(
           };
           const enrollment = (partition: number) =>
             ports.access.enrollAccountHome(db, { partition, ...nativeInput }, { deadline });
+          const originalPrefix = (start: number, count: number) =>
+            readPublicFilterRegistrationReceiptPrefix(
+              db,
+              { ...baseline, keys: compilerKeys },
+              { start, end: start + count },
+              deadline,
+            );
           let failure: PromiseRejectedResult | undefined;
           while (receipts.length < page.homes) {
             const start = cut.row.account_after + receipts.length;
             const remaining = page.homes - receipts.length;
+            if (resumed) {
+              // In addition to the shared estimate, fund the exact group markers.
+              // Access 14 + 2k, verification 3, adoption 16 per home + 3, reload 5.
+              const fullHomes = Math.floor((offer.inputBudget - 8) / (33 + 2 * compilerKeys.length));
+              const count = compilerKeys.length <= page.keyLimit ? Math.min(remaining, fullHomes) : 0;
+              let staged: AccountDiscoveryEnrollment | undefined;
+              if (count > 0) {
+                // One transaction even for the last home. Never spend a second group
+                // or a wave of singles after a short prefix or a refused probe.
+                const partitions = Array.from({ length: count }, (_, i) => start + i);
+                const result = await resumed.enroll(
+                  db,
+                  { ...nativeInput, accounts: false, partitions },
+                  { deadline },
+                  'registration-prefix',
+                );
+                if (result && 'staged' in result) staged = result.staged;
+                else receipts.push(...(result ?? (await originalPrefix(start, count))));
+              } else {
+                // A wide closure may already have committed its last key slice.
+                // Verify that original first, otherwise fund only one more slice.
+                receipts.push(...(await originalPrefix(start, 1)));
+                if (!receipts.length) staged = await enrollment(start);
+              }
+              if (staged) {
+                // Access committed real work. A completed home still needs independent
+                // verification and locked adoption on the next repair of this job.
+                requireCursorAdvance = false;
+                keyPageAdvanced = !staged.complete;
+              }
+              break;
+            }
             const count = Math.min(remaining, grouped?.groupSize ?? 3);
             const partitions = Array.from({ length: count }, (_, i) => start + i);
             if (grouped && count > 1 && compilerKeys.length <= page.keyLimit) {
@@ -5255,12 +5303,7 @@ export function createNativePublicFilterSourceBinding(
               if (registrationPage) {
                 // A lost registration commit can leave this page's exact original
                 // receipts in Access. Resume only their contiguous pinned prefix.
-                const original = await readPublicFilterRegistrationReceiptPrefix(
-                  db,
-                  { ...baseline, keys: compilerKeys },
-                  { start, end: start + count },
-                  deadline,
-                );
+                const original = await originalPrefix(start, count);
                 if (original.length) {
                   receipts.push(...original);
                   break;
@@ -5314,6 +5357,8 @@ export function createNativePublicFilterSourceBinding(
         }
       }
       const begun = committed ?? (await loadBootstrap('0:' + inserted, db, resolved.definition));
+      if (requireCursorAdvance && begun.row.state === 'capturing' && begun.row.coverage_after <= cut.row.coverage_after)
+        throw new BindingError('owner_unavailable');
       if (begun.row.state === 'capturing')
         return {
           status: 'preparing' as const,

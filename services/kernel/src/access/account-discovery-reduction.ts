@@ -1,4 +1,4 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { createHash } from 'node:crypto';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { readPartitions } from '../partition/partition.ts';
@@ -131,6 +131,16 @@ function enrollmentReceipt(
     .digest('hex');
 }
 
+type HomeEnrollmentInput = EnrollmentInput & Readonly<{ partition: number; accounts: boolean }>;
+
+type LockedEnrollmentOwner = Readonly<{
+  epoch: number;
+  position: string;
+  revision: string;
+  claimRevision: string;
+  sourcePosition: string;
+}>;
+
 /** Enrol one bounded page of the immutable compiler closure in its writer home.
  * Account writers and enrollment take population -> Source head -> enrollment.
  * No registration-home transaction is held across this operation. The original
@@ -139,18 +149,14 @@ function enrollmentReceipt(
  */
 export async function enrollAccountDiscoveryHome(
   pool: Pool,
-  input: EnrollmentInput &
-    Readonly<{
-      partition: number;
-      accounts: boolean;
-    }>,
+  input: HomeEnrollmentInput,
   context: Readonly<{ deadline: number }>,
 ): Promise<AccountDiscoveryEnrollment> {
   if (!Number.isInteger(input.partition) || input.partition < 0 || input.partition > 4095)
     throw new RangeError('Enrollment requires an exact native home');
   if (!Number.isInteger(input.keyLimit) || input.keyLimit < 1 || input.keyLimit > 450)
     throw new RangeError('Enrollment requires a funded compiler-key page');
-  const { ordered: keys, digest: keyDigest } = enrollmentKeys(input.keys);
+  const compiler = enrollmentKeys(input.keys);
   const creationConsumer = publicFilterCreationConsumer(input.bootstrap);
   const { withConnection, discardConnection } = await import('../database/pool.ts');
   return withRequestDeadline(context.deadline, () =>
@@ -194,205 +200,14 @@ export async function enrollAccountDiscoveryHome(
         const { revision, claim_revision: claimRevision, source_position: sourcePosition } = owner;
         if (revision === null || claimRevision === null || sourcePosition === null)
           throw new CommandUnavailableError('contention', input.partition);
-        const { enqueue_revision: enqueueRevision, original } = (
-          await client.query<{
-            enqueue_revision: string;
-            original: {
-              owner_epoch: number;
-              source_position: string;
-              native_revision: string | null;
-              native_claim_revision: string | null;
-              key_after: string | null;
-              complete: boolean;
-              registration_partition: number;
-              registration: string;
-              read_definition: string;
-              creation_position: string | null;
-              native_enqueue_revision: string | null;
-              key_digest: string | null;
-              receipt: string | null;
-              creation_consumer: string | null;
-            } | null;
-          }>(
-            `/* semantic.native-keyed:2:2 */
-             SELECT coalesce((
-               SELECT enqueue_revision::text FROM semantic.public_filter_privacy_pending
-               WHERE partition_no=$1 AND input_key='["domain","accounts"]'
-             ),'0') AS enqueue_revision, (
-               SELECT row_to_json(retained) FROM (
-                 SELECT owner_epoch,source_position::text,native_revision::text,native_claim_revision::text,
-                   key_after,complete,registration_partition,registration,read_definition::text,
-                   creation_position::text,native_enqueue_revision::text,key_digest,receipt,creation_consumer
-                 FROM semantic.public_filter_home_enrollment
-                 WHERE (partition_no,bootstrap)=($1,$2) FOR UPDATE
-               ) retained
-             ) AS original`,
-            [input.partition, input.bootstrap],
-          )
-        ).rows[0]!;
-        if (
-          original &&
-          (original.owner_epoch !== owner.epoch ||
-            original.registration_partition !== input.registration.partition ||
-            original.registration !== input.registration.id ||
-            original.read_definition !== input.readDefinition ||
-            original.key_digest !== keyDigest ||
-            original.creation_consumer !== creationConsumer ||
-            (original.complete &&
-              (original.receipt === null ||
-                original.creation_position === null ||
-                original.native_enqueue_revision === null)) ||
-            (original.native_revision !== null) !== input.accounts)
-        )
-          throw new CommandUnavailableError('contention', input.partition);
-        // Install the pin before admitting the original baseline, under the same
-        // native writer locks. A legacy sealed row without this pin cannot be
-        // repaired by installing one later: its earlier log may already be gone.
-        // An inserted pin is held by this transaction. Only a retained pin needs a locking read.
-        type Pin = { epoch: number | null; position: string };
-        const createdPin = original?.complete
-          ? undefined
-          : (
-              await client.query<Pin>(
-                `/* semantic.native-keyed:2:2 */
-             INSERT INTO core.consumer_checkpoint(partition_no,consumer)
-             VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING epoch,position::text`,
-                [input.partition, creationConsumer],
-              )
-            ).rows[0];
-        const pin =
-          createdPin ??
-          (
-            await client.query<Pin>(
-              `/* semantic.native-keyed:1:1 */
-             SELECT epoch,position::text FROM core.consumer_checkpoint
-         WHERE (partition_no,consumer)=($1,$2) FOR SHARE`,
-              [input.partition, creationConsumer],
-            )
-          ).rows[0];
-        if (
-          !pin ||
-          (pin.epoch !== null && pin.epoch !== owner.epoch) ||
-          BigInt(pin.position) > BigInt(original?.creation_position ?? owner.position)
-        )
-          throw new CommandUnavailableError('contention', input.partition);
-        // Count the key edge and its enrollment FK for each admitted key. The
-        // remaining turn budget covers the compiler closure and native controls.
-        const keyAfter = original?.key_after ?? null;
-        let low = 0,
-          high = keys.length;
-        while (low < high) {
-          const middle = (low + high) >>> 1;
-          if (keyAfter !== null && Buffer.compare(Buffer.from(keys[middle]!), Buffer.from(keyAfter)) <= 0)
-            low = middle + 1;
-          else high = middle;
-        }
-        const admitted = keys.slice(low, low + input.keyLimit);
-        const complete = low + admitted.length === keys.length;
-        const receipt =
-          original?.receipt ??
-          (complete
-            ? enrollmentReceipt(
-                input,
-                input.partition,
-                owner.epoch,
-                { source: sourcePosition, creation: owner.position, enqueue: enqueueRevision },
-                { account: input.accounts ? revision : null, claim: input.accounts ? claimRevision : null },
-                keyDigest,
-              )
-            : null);
-        if (!original?.complete) {
-          // The writer locks serialize enrollment for this home. Install a new
-          // home with its final page state before inserting its compiler edges.
-          if (!original) {
-            const inserted = await client.query(
-              `/* semantic.native-keyed:5:5 */
-               INSERT INTO semantic.public_filter_home_enrollment
-                 (partition_no,bootstrap,registration_partition,registration,read_definition,owner_epoch,
-                  source_position,native_revision,native_claim_revision,key_digest,creation_consumer,
-                  key_after,complete,creation_position,native_enqueue_revision,receipt)
-               SELECT $1,$2,$3,$4,$5::text::uuid,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16
-               WHERE $5::text::uuid::text=$5::text
-               ON CONFLICT (partition_no,bootstrap) DO NOTHING`,
-              [
-                input.partition,
-                input.bootstrap,
-                input.registration.partition,
-                input.registration.id,
-                input.readDefinition,
-                owner.epoch,
-                sourcePosition,
-                input.accounts ? revision : null,
-                input.accounts ? claimRevision : null,
-                keyDigest,
-                creationConsumer,
-                admitted.at(-1) ?? keyAfter,
-                complete,
-                complete ? owner.position : null,
-                complete ? enqueueRevision : null,
-                receipt,
-              ],
-            );
-            if (inserted.rowCount !== 1) throw new CommandUnavailableError('contention', input.partition);
-          }
-          // Allocate under the Source lock shared with fanout window capture, then use
-          // exactly that generation for each new edge, irrespective of key order.
-          const generation = await client.query(
-            `/* semantic.native-keyed:${1 + 2 * admitted.length}:${1 + 2 * admitted.length}:${admitted.length} */
-             WITH generation AS (
-               UPDATE semantic.public_filter_privacy_head SET enrollment_generation=enrollment_generation+1
-               WHERE partition_no=$1 RETURNING enrollment_generation
-             ), edges AS (
-               INSERT INTO semantic.public_filter_individual_key_enrollment
-                 (partition_no,input_key,registration_partition,registration,bootstrap,enrollment_generation)
-               SELECT $1,k,$2,$3,$4,generation.enrollment_generation FROM generation CROSS JOIN unnest($5::text[]) k
-               ON CONFLICT DO NOTHING
-             )
-             SELECT enrollment_generation FROM generation`,
-            [input.partition, input.registration.partition, input.registration.id, input.bootstrap, admitted],
-          );
-          if (generation.rowCount !== 1) throw new CommandUnavailableError('fenced', input.partition);
-          if (original) {
-            const advanced = await client.query(
-              `/* semantic.native-keyed:1:1 */
-             UPDATE semantic.public_filter_home_enrollment SET key_after=$3,complete=$4,
-             source_position=CASE WHEN $4 THEN $5::bigint ELSE source_position END,
-             native_revision=CASE WHEN $4 THEN $6::bigint ELSE native_revision END,
-             native_claim_revision=CASE WHEN $4 THEN $7::bigint ELSE native_claim_revision END,
-             creation_position=CASE WHEN $4 THEN $8::bigint ELSE creation_position END,
-             native_enqueue_revision=CASE WHEN $4 THEN $9::bigint ELSE native_enqueue_revision END,
-             receipt=$10
-           WHERE (partition_no,bootstrap)=($1,$2) AND NOT complete`,
-              [
-                input.partition,
-                input.bootstrap,
-                admitted.at(-1) ?? keyAfter,
-                complete,
-                sourcePosition,
-                input.accounts ? revision : null,
-                input.accounts ? claimRevision : null,
-                owner.position,
-                enqueueRevision,
-                receipt,
-              ],
-            );
-            if (advanced.rowCount !== 1) throw new CommandUnavailableError('contention', input.partition);
-          }
-        }
-        requireAccessDeadline(context.deadline);
-        await client.query('COMMIT');
-        return Object.freeze({
-          partition: input.partition,
-          epoch: owner.epoch,
-          revision: BigInt(original?.complete ? (original.native_revision ?? revision) : revision),
-          claimRevision: BigInt(original?.complete ? (original.native_claim_revision ?? claimRevision) : claimRevision),
-          sourcePosition: BigInt(original?.complete ? original.source_position : sourcePosition),
-          creationPosition: BigInt(original?.complete ? original.creation_position! : owner.position),
-          enqueueRevision: BigInt(original?.complete ? original.native_enqueue_revision! : enqueueRevision),
-          keyDigest,
-          receipt,
-          complete: original?.complete || complete,
-        });
+        return await commitLockedEnrollment(
+          client,
+          input,
+          { epoch: owner.epoch, position: owner.position, revision, claimRevision, sourcePosition },
+          compiler,
+          creationConsumer,
+          context.deadline,
+        );
       } catch (error) {
         try {
           await client.query('ROLLBACK');
@@ -405,18 +220,247 @@ export async function enrollAccountDiscoveryHome(
   );
 }
 
+// Both callers hold Core, Account and Source in that order. Reread the
+// original and pending work under those locks before validating the pin.
+async function commitLockedEnrollment(
+  client: PoolClient,
+  input: HomeEnrollmentInput,
+  owner: LockedEnrollmentOwner,
+  { ordered: keys, digest: keyDigest }: ReturnType<typeof enrollmentKeys>,
+  creationConsumer: string,
+  deadline: number,
+): Promise<AccountDiscoveryEnrollment> {
+  const { revision, claimRevision, sourcePosition } = owner;
+  const { enqueue_revision: enqueueRevision, original } = (
+    await client.query<{
+      enqueue_revision: string;
+      original: {
+        owner_epoch: number;
+        source_position: string;
+        native_revision: string | null;
+        native_claim_revision: string | null;
+        key_after: string | null;
+        complete: boolean;
+        registration_partition: number;
+        registration: string;
+        read_definition: string;
+        creation_position: string | null;
+        native_enqueue_revision: string | null;
+        key_digest: string | null;
+        receipt: string | null;
+        creation_consumer: string | null;
+      } | null;
+    }>(
+      `/* semantic.native-keyed:2:2 */
+             SELECT coalesce((
+               SELECT enqueue_revision::text FROM semantic.public_filter_privacy_pending
+               WHERE partition_no=$1 AND input_key='["domain","accounts"]'
+             ),'0') AS enqueue_revision, (
+               SELECT row_to_json(retained) FROM (
+                 SELECT owner_epoch,source_position::text,native_revision::text,native_claim_revision::text,
+                   key_after,complete,registration_partition,registration,read_definition::text,
+                   creation_position::text,native_enqueue_revision::text,key_digest,receipt,creation_consumer
+                 FROM semantic.public_filter_home_enrollment
+                 WHERE (partition_no,bootstrap)=($1,$2) FOR UPDATE
+               ) retained
+             ) AS original`,
+      [input.partition, input.bootstrap],
+    )
+  ).rows[0]!;
+  if (
+    original &&
+    (original.owner_epoch !== owner.epoch ||
+      original.registration_partition !== input.registration.partition ||
+      original.registration !== input.registration.id ||
+      original.read_definition !== input.readDefinition ||
+      original.key_digest !== keyDigest ||
+      original.creation_consumer !== creationConsumer ||
+      (original.complete &&
+        (original.receipt === null ||
+          original.creation_position === null ||
+          original.native_enqueue_revision === null)) ||
+      (original.native_revision !== null) !== input.accounts)
+  )
+    throw new CommandUnavailableError('contention', input.partition);
+  // Install the pin before admitting the original baseline, under the same
+  // native writer locks. A legacy sealed row without this pin cannot be
+  // repaired by installing one later: its earlier log may already be gone.
+  // An inserted pin is held by this transaction. Only a retained pin needs a locking read.
+  type Pin = { epoch: number | null; position: string };
+  const createdPin = original?.complete
+    ? undefined
+    : (
+        await client.query<Pin>(
+          `/* semantic.native-keyed:2:2 */
+             INSERT INTO core.consumer_checkpoint(partition_no,consumer)
+             VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING epoch,position::text`,
+          [input.partition, creationConsumer],
+        )
+      ).rows[0];
+  const pin =
+    createdPin ??
+    (
+      await client.query<Pin>(
+        `/* semantic.native-keyed:1:1 */
+             SELECT epoch,position::text FROM core.consumer_checkpoint
+         WHERE (partition_no,consumer)=($1,$2) FOR SHARE`,
+        [input.partition, creationConsumer],
+      )
+    ).rows[0];
+  if (
+    !pin ||
+    (pin.epoch !== null && pin.epoch !== owner.epoch) ||
+    BigInt(pin.position) > BigInt(original?.creation_position ?? owner.position)
+  )
+    throw new CommandUnavailableError('contention', input.partition);
+  // Count the key edge and its enrollment FK for each admitted key. The
+  // remaining turn budget covers the compiler closure and native controls.
+  const keyAfter = original?.key_after ?? null;
+  let low = 0,
+    high = keys.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (keyAfter !== null && Buffer.compare(Buffer.from(keys[middle]!), Buffer.from(keyAfter)) <= 0) low = middle + 1;
+    else high = middle;
+  }
+  const admitted = keys.slice(low, low + input.keyLimit);
+  const complete = low + admitted.length === keys.length;
+  const receipt =
+    original?.receipt ??
+    (complete
+      ? enrollmentReceipt(
+          input,
+          input.partition,
+          owner.epoch,
+          { source: sourcePosition, creation: owner.position, enqueue: enqueueRevision },
+          { account: input.accounts ? revision : null, claim: input.accounts ? claimRevision : null },
+          keyDigest,
+        )
+      : null);
+  if (!original?.complete) {
+    // The writer locks serialize enrollment for this home. Install a new
+    // home with its final page state before inserting its compiler edges.
+    if (!original) {
+      const inserted = await client.query(
+        `/* semantic.native-keyed:5:5 */
+               INSERT INTO semantic.public_filter_home_enrollment
+                 (partition_no,bootstrap,registration_partition,registration,read_definition,owner_epoch,
+                  source_position,native_revision,native_claim_revision,key_digest,creation_consumer,
+                  key_after,complete,creation_position,native_enqueue_revision,receipt)
+               SELECT $1,$2,$3,$4,$5::text::uuid,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16
+               WHERE $5::text::uuid::text=$5::text
+               ON CONFLICT (partition_no,bootstrap) DO NOTHING`,
+        [
+          input.partition,
+          input.bootstrap,
+          input.registration.partition,
+          input.registration.id,
+          input.readDefinition,
+          owner.epoch,
+          sourcePosition,
+          input.accounts ? revision : null,
+          input.accounts ? claimRevision : null,
+          keyDigest,
+          creationConsumer,
+          admitted.at(-1) ?? keyAfter,
+          complete,
+          complete ? owner.position : null,
+          complete ? enqueueRevision : null,
+          receipt,
+        ],
+      );
+      if (inserted.rowCount !== 1) throw new CommandUnavailableError('contention', input.partition);
+    }
+    // Allocate under the Source lock shared with fanout window capture, then use
+    // exactly that generation for each new edge, irrespective of key order.
+    const generation = await client.query(
+      `/* semantic.native-keyed:${1 + 2 * admitted.length}:${1 + 2 * admitted.length}:${admitted.length} */
+             WITH generation AS (
+               UPDATE semantic.public_filter_privacy_head SET enrollment_generation=enrollment_generation+1
+               WHERE partition_no=$1 RETURNING enrollment_generation
+             ), edges AS (
+               INSERT INTO semantic.public_filter_individual_key_enrollment
+                 (partition_no,input_key,registration_partition,registration,bootstrap,enrollment_generation)
+               SELECT $1,k,$2,$3,$4,generation.enrollment_generation FROM generation CROSS JOIN unnest($5::text[]) k
+               ON CONFLICT DO NOTHING
+             )
+             SELECT enrollment_generation FROM generation`,
+      [input.partition, input.registration.partition, input.registration.id, input.bootstrap, admitted],
+    );
+    if (generation.rowCount !== 1) throw new CommandUnavailableError('fenced', input.partition);
+    if (original) {
+      const advanced = await client.query(
+        `/* semantic.native-keyed:1:1 */
+             UPDATE semantic.public_filter_home_enrollment SET key_after=$3,complete=$4,
+             source_position=CASE WHEN $4 THEN $5::bigint ELSE source_position END,
+             native_revision=CASE WHEN $4 THEN $6::bigint ELSE native_revision END,
+             native_claim_revision=CASE WHEN $4 THEN $7::bigint ELSE native_claim_revision END,
+             creation_position=CASE WHEN $4 THEN $8::bigint ELSE creation_position END,
+             native_enqueue_revision=CASE WHEN $4 THEN $9::bigint ELSE native_enqueue_revision END,
+             receipt=$10
+           WHERE (partition_no,bootstrap)=($1,$2) AND NOT complete`,
+        [
+          input.partition,
+          input.bootstrap,
+          admitted.at(-1) ?? keyAfter,
+          complete,
+          sourcePosition,
+          input.accounts ? revision : null,
+          input.accounts ? claimRevision : null,
+          owner.position,
+          enqueueRevision,
+          receipt,
+        ],
+      );
+      if (advanced.rowCount !== 1) throw new CommandUnavailableError('contention', input.partition);
+    }
+  }
+  requireAccessDeadline(deadline);
+  await client.query('COMMIT');
+  return Object.freeze({
+    partition: input.partition,
+    epoch: owner.epoch,
+    revision: BigInt(original?.complete ? (original.native_revision ?? revision) : revision),
+    claimRevision: BigInt(original?.complete ? (original.native_claim_revision ?? claimRevision) : claimRevision),
+    sourcePosition: BigInt(original?.complete ? original.source_position : sourcePosition),
+    creationPosition: BigInt(original?.complete ? original.creation_position! : owner.position),
+    enqueueRevision: BigInt(original?.complete ? original.native_enqueue_revision! : enqueueRevision),
+    keyDigest,
+    receipt,
+    complete: original?.complete || complete,
+  });
+}
+
 export const accountDiscoveryEnrollmentGroupSize = 16;
 export const accountDiscoveryEnrollmentProbeInputs = 8;
 
-/** Enroll complete new homes under their native writer locks. Existing
- * pins or receipts leave the group untouched for the retained single-home path.
+type EnrollmentGroup = EnrollmentInput & Readonly<{ partitions: readonly number[]; accounts?: boolean }>;
+type EnrollmentPrefix = readonly AccountDiscoveryEnrollment[] | null;
+type StagedHome = Readonly<{ staged: AccountDiscoveryEnrollment }>;
+
+/** Ordinary registration can stop at the first blocked home. If that is
+ * the head, finish its retained key work separately from receiver adoption.
  */
+export function enrollNewAccountDiscoveryHomes(
+  pool: Pool,
+  input: EnrollmentGroup & { accounts: false },
+  context: Readonly<{ deadline: number }>,
+  mode: 'registration-prefix',
+): Promise<EnrollmentPrefix | StagedHome>;
+/** The default group stays all-or-none, including on a retained pin. */
+export function enrollNewAccountDiscoveryHomes(
+  pool: Pool,
+  input: EnrollmentGroup,
+  context: Readonly<{ deadline: number }>,
+): Promise<EnrollmentPrefix>;
 export async function enrollNewAccountDiscoveryHomes(
   pool: Pool,
-  input: EnrollmentInput & Readonly<{ partitions: readonly number[]; accounts?: boolean }>,
+  input: EnrollmentGroup,
   context: Readonly<{ deadline: number }>,
-): Promise<readonly AccountDiscoveryEnrollment[] | null> {
+  mode?: 'registration-prefix',
+): Promise<EnrollmentPrefix | StagedHome> {
   const accounts = input.accounts ?? true;
+  const prefix = mode === 'registration-prefix' && !accounts;
   const partitions = [...input.partitions];
   if (
     partitions.length < 1 ||
@@ -427,7 +471,8 @@ export async function enrollNewAccountDiscoveryHomes(
     )
   )
     throw new RangeError('Enrollment requires a bounded contiguous native home group');
-  const { ordered: keys, digest: keyDigest } = enrollmentKeys(input.keys);
+  const compiler = enrollmentKeys(input.keys);
+  const { ordered: keys, digest: keyDigest } = compiler;
   if (
     !Number.isInteger(input.keyLimit) ||
     input.keyLimit < 1 ||
@@ -446,7 +491,7 @@ export async function enrollNewAccountDiscoveryHomes(
         await client.query(
           `SET LOCAL statement_timeout = '${Math.max(1, Math.floor(context.deadline - Date.now()))}ms'`,
         );
-        const count = partitions.length;
+        const offered = partitions.length;
         // Keep the same Core -> Account -> Source lock order as each native
         // writer. Each lock class acquires homes in ascending partition order.
         const owners = await client.query<{
@@ -458,7 +503,7 @@ export async function enrollNewAccountDiscoveryHomes(
           source: string | null;
           state: string;
         }>(
-          `/* semantic.native-keyed:${3 * count}:${3 * count} */
+          `/* semantic.native-keyed:${3 * offered}:${3 * offered} */
            WITH owner AS MATERIALIZED (
              SELECT partition_no,epoch,position,write_state FROM core.partition
              WHERE partition_no=ANY($1::integer[]) ORDER BY partition_no FOR SHARE
@@ -478,31 +523,41 @@ export async function enrollNewAccountDiscoveryHomes(
            ORDER BY owner.partition_no`,
           [partitions],
         );
-        if (
-          owners.rows.length !== count ||
-          owners.rows.some(
-            ({ state, account, claim, source }) =>
-              state !== 'active' || account === null || claim === null || source === null,
-          )
-        ) {
+        const blocked = partitions.findIndex((partition, index) => {
+          const owner = owners.rows[index];
+          return (
+            owner?.partition !== partition ||
+            owner.state !== 'active' ||
+            owner.account === null ||
+            owner.claim === null ||
+            owner.source === null
+          );
+        });
+        if (blocked === 0 || (!prefix && blocked >= 0) || owners.rows.length > offered) {
           await client.query('ROLLBACK');
           return null;
         }
-        // Read carries in a fresh snapshot after taking the writer locks. A
-        // retained pin or receipt leaves the whole group to the single-home path.
-        // Limit each lookup so PostgreSQL keeps the carry reads as per-home probes.
-        const carries = await client.query<{ partition: number; enqueue: string; pinned: boolean }>(
-          `/* semantic.native-keyed:${5 * count}:${5 * count}:${count} */
+        const active = blocked < 0 ? partitions : partitions.slice(0, blocked);
+        // Take a fresh snapshot after locking the writers. Limit the pin INSERT
+        // itself to the free prefix, so a later retained home cannot leave stray pins.
+        const carries = await client.query<{
+          partition: number;
+          enqueue: string;
+          pinned: boolean;
+          retained: boolean;
+          complete: boolean | null;
+        }>(
+          `/* semantic.native-keyed:${5 * active.length}:${5 * active.length}:${active.length} */
            WITH carries AS MATERIALIZED (
              SELECT h.partition,coalesce(p.enqueue_revision::text,'0') AS enqueue,
-               (e.bootstrap IS NOT NULL OR c.consumer IS NOT NULL) AS retained
+               (e.bootstrap IS NOT NULL OR c.consumer IS NOT NULL) AS retained,e.complete
              FROM unnest($1::integer[]) h(partition)
              LEFT JOIN LATERAL (
                SELECT enqueue_revision FROM semantic.public_filter_privacy_pending
                WHERE (partition_no,input_key)=(h.partition,'["domain","accounts"]') LIMIT 1
              ) p ON true
              LEFT JOIN LATERAL (
-               SELECT bootstrap FROM semantic.public_filter_home_enrollment
+               SELECT bootstrap,complete FROM semantic.public_filter_home_enrollment
                WHERE (partition_no,bootstrap)=(h.partition,$2) LIMIT 1
              ) e ON true
              LEFT JOIN LATERAL (
@@ -511,29 +566,64 @@ export async function enrollNewAccountDiscoveryHomes(
              ) c ON true
            ), pins AS (
              INSERT INTO core.consumer_checkpoint(partition_no,consumer)
-             SELECT partition,$3 FROM carries WHERE NOT EXISTS (SELECT 1 FROM carries WHERE retained)
+             SELECT partition,$3 FROM carries
+             WHERE partition < coalesce((
+               SELECT min(CASE WHEN $4::boolean THEN partition ELSE 0 END) FROM carries WHERE retained
+             ),4096)
              ORDER BY partition ON CONFLICT DO NOTHING RETURNING partition_no
            )
-           SELECT c.partition,c.enqueue,p.partition_no IS NOT NULL AS pinned
+           SELECT c.partition,c.enqueue,c.retained,c.complete,p.partition_no IS NOT NULL AS pinned
            FROM carries c LEFT JOIN pins p ON p.partition_no=c.partition ORDER BY c.partition`,
-          [partitions, input.bootstrap, creationConsumer],
+          [active, input.bootstrap, creationConsumer, prefix],
         );
-        if (carries.rows.length !== count || carries.rows.some((row) => !row.pinned)) {
+        const retained = carries.rows.findIndex((row) => row.retained);
+        const count = retained < 0 ? active.length : prefix ? retained : 0;
+        if (
+          carries.rows.length !== active.length ||
+          carries.rows.some((row, index) => {
+            const expectedPin = index < count;
+            return row.partition !== active[index] || row.pinned !== expectedPin;
+          })
+        ) {
           await client.query('ROLLBACK');
           return null;
         }
-        const rows = owners.rows.map(({ partition, epoch, creation, account, claim, source }, index) => {
-          const enqueue = carries.rows[index]!.enqueue;
-          const receipt = enrollmentReceipt(
-            input,
-            partition,
-            epoch,
-            { source: source!, creation, enqueue },
-            { account: accounts ? account : null, claim: accounts ? claim : null },
-            keyDigest,
-          );
-          return { partition, epoch, creation, account: account!, claim: claim!, source: source!, enqueue, receipt };
-        });
+        if (count === 0) {
+          if (prefix && !carries.rows[0]!.complete) {
+            const head = owners.rows[0]!;
+            const staged = await commitLockedEnrollment(
+              client,
+              { ...input, partition: head.partition, accounts: false },
+              {
+                epoch: head.epoch,
+                position: head.creation,
+                revision: head.account!,
+                claimRevision: head.claim!,
+                sourcePosition: head.source!,
+              },
+              compiler,
+              creationConsumer,
+              context.deadline,
+            );
+            return { staged };
+          }
+          await client.query('ROLLBACK');
+          return null;
+        }
+        const rows = owners.rows
+          .slice(0, count)
+          .map(({ partition, epoch, creation, account, claim, source }, index) => {
+            const enqueue = carries.rows[index]!.enqueue;
+            const receipt = enrollmentReceipt(
+              input,
+              partition,
+              epoch,
+              { source: source!, creation, enqueue },
+              { account: accounts ? account : null, claim: accounts ? claim : null },
+              keyDigest,
+            );
+            return { partition, epoch, creation, account: account!, claim: claim!, source: source!, enqueue, receipt };
+          });
         const enrollmentInputs = count * (6 + 2 * keys.length);
         // The held Source heads allocate one distinct generation per home. A missing
         // receipt rolls back every allocation, pin and membership in the group.
@@ -575,7 +665,7 @@ export async function enrollNewAccountDiscoveryHomes(
             keys.at(-1) ?? null,
             accounts,
             keys,
-            partitions,
+            active.slice(0, count),
           ],
         );
         if (enrolled.rowCount !== count) throw new CommandUnavailableError('contention', partitions[0]!);
