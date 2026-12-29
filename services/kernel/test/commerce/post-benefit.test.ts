@@ -90,10 +90,32 @@ async function readPost(bearer: string | null, postId: string, revisionId: strin
   return requestAs(bearer)('GET', `/v1/posts/${postId}/revisions/${revisionId}`);
 }
 
+async function reviewedOfferRevision(
+  created: { id: string; contentPost: unknown; contentEdition: unknown },
+  buyerBearer: string,
+) {
+  const response = await requestAs(buyerBearer)('GET', `/v1/offers/${created.id}`);
+  expect(response.status).toBe(200);
+  const result: unknown = await response.json();
+  if (!result || typeof result !== 'object' || !('offer' in result)) throw new Error('Missing public offer');
+  const { offer } = result;
+  if (!offer || typeof offer !== 'object' || !('revision' in offer)) throw new Error('Missing public offer revision');
+  const { revision } = offer;
+  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1)
+    throw new Error('Invalid public offer revision');
+  expect(offer).toMatchObject({
+    id: created.id,
+    state: 'active',
+    contentPost: created.contentPost,
+    contentEdition: created.contentEdition,
+  });
+  return revision;
+}
+
 async function buy(offerId: string, revision: number, buyerBearer: string, orderKey = randomUUID()) {
   const deadline = Date.now() + TEST_REQUEST_DEADLINE_MS;
   const buyer = await native.access.authenticate(buyerBearer, { pool: native.database.pool, deadline });
-  return checkout(
+  const order = await checkout(
     {
       pool: native.database.pool,
       commands,
@@ -106,6 +128,9 @@ async function buy(offerId: string, revision: number, buyerBearer: string, order
     revision,
     orderKey,
   );
+  expect(order.offerId).toBe(offerId);
+  expect(order.offerRevision).toBe(revision);
+  return order;
 }
 
 // Post sales require publication. Withhold each revision from public reads so
@@ -207,7 +232,6 @@ test('one Post purchase covers eligible history and future revisions while fixed
   const postOfferResult = await json<{
     offer: {
       id: string;
-      revision: number;
       contentPost: CapturedContentPost;
       contentEdition: null;
     };
@@ -292,9 +316,10 @@ test('one Post purchase covers eligible history and future revisions while fixed
     releaseOperationalTime(time);
   }
 
+  const postOfferRevision = await reviewedOfferRevision(postOffer, buyer.bearer);
   const postOrderKey = randomUUID();
-  const postOrder = await buy(postOffer.id, postOffer.revision, buyer.bearer, postOrderKey);
-  const replay = await buy(postOffer.id, postOffer.revision, buyer.bearer, postOrderKey);
+  const postOrder = await buy(postOffer.id, postOfferRevision, buyer.bearer, postOrderKey);
+  const replay = await buy(postOffer.id, postOfferRevision, buyer.bearer, postOrderKey);
   expect(replay.id).toBe(postOrder.id);
   expect(replay.contentPost).toEqual(postOffer.contentPost);
   expect(replay.contentEdition).toBeNull();
@@ -305,7 +330,6 @@ test('one Post purchase covers eligible history and future revisions while fixed
   const fixedOfferResult = await json<{
     offer: {
       id: string;
-      revision: number;
       contentPost: null;
       contentEdition: { benefit: { resource: { id: string }; version: { revisionId: string; sha256: string } } };
     };
@@ -336,7 +360,8 @@ test('one Post purchase covers eligible history and future revisions while fixed
   expect(
     (await requestAs(buyer.bearer)('GET', `/v1/contentEditions/${authored.contentEditionId}/revision`)).status,
   ).toBe(404);
-  const fixedOrder = await buy(fixedOffer.id, fixedOffer.revision, buyer.bearer);
+  const fixedOfferRevision = await reviewedOfferRevision(fixedOffer, buyer.bearer);
+  const fixedOrder = await buy(fixedOffer.id, fixedOfferRevision, buyer.bearer);
   fake.pay(fixedOrder.checkoutSessionId!);
   await refreshCheckout(commands, fixedOrder, stripe, randomUUID());
 
