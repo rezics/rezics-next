@@ -102,17 +102,21 @@ function draftFor(subjectId: string): VideoDraft {
   };
 }
 
+type EncodeOptions = { delayed?: VerificationJob['phase']; retainMaster?: boolean };
+
 // The native HTTP host has no upload backend. Resume a caller-created draft
 // at the stored inspection or playlist checkpoint, preserving its chosen cut.
-async function queueEncode(native: Publication, id: string, seconds: number, delayed?: VerificationJob['phase']) {
+async function queueEncode(native: Publication, id: string, seconds: number, { delayed, retainMaster }: EncodeOptions) {
   const track = { id: 1, kind: 'video', width: 640, height: 360 } as const;
-  const plan = { durationMs: seconds * 1000, tracks: [track] } satisfies VideoPlan;
+  const tracks = retainMaster ? [track, { id: 2, kind: 'master' } as const] : [track];
+  const plan = { durationMs: seconds * 1000, tracks } satisfies VideoPlan;
+  const counts = tracks.map(({ id }) => ({ trackId: id, count: 1 }));
   const hash = createHash('sha256').update(id).digest('hex');
   const job: VerificationJob =
     delayed === 'verify'
       ? {
           phase: 'verify',
-          progress: { hash, state: startVideoVerification(plan, [{ trackId: 1, count: 1 }]), index: -1, track: 0 },
+          progress: { hash, state: startVideoVerification(plan, counts), index: -1, track: 0 },
         }
       : {
           phase: 'playlists',
@@ -127,12 +131,21 @@ async function queueEncode(native: Publication, id: string, seconds: number, del
           },
         };
   const { pool, system } = native;
+  const parts = tracks.length + 1;
   await pool.query(
-    `UPDATE content.video_submission SET state='verifying',plan=$3,counts='[{"trackId":1,"count":1}]',
-       revision=revision+2,expires_at=NULL,reserved_parts=2,confirmed_parts=2,verified_parts=$4,
-       reserved_bytes=5000,confirmed_bytes=5000
+    `UPDATE content.video_submission SET state='verifying',plan=$3,counts=$4,
+       revision=revision+2,expires_at=NULL,reserved_parts=$5,confirmed_parts=$5,verified_parts=$6,
+       reserved_bytes=$7,confirmed_bytes=$7
      WHERE id=$1 AND owner_id=$2 AND state='draft'`,
-    [id, system.actors.other.actor.accountId, plan, job.phase === 'verify' ? 0 : 2],
+    [
+      id,
+      system.actors.other.actor.accountId,
+      plan,
+      JSON.stringify(counts),
+      parts,
+      job.phase === 'verify' ? 0 : parts,
+      retainMaster ? 5100 : 5000,
+    ],
   );
   await pool.query(
     `INSERT INTO content.video_part(package_id,part_index,track_id,name,byte_count,sha256,etag,duration)
@@ -140,6 +153,12 @@ async function queueEncode(native: Publication, id: string, seconds: number, del
             ($1,1,1,'t1-1.m4s',4000,repeat('b',64),'object',$2)`,
     [id, job.phase === 'verify' ? null : seconds],
   );
+  if (retainMaster)
+    await pool.query(
+      `INSERT INTO content.video_part(package_id,part_index,track_id,name,byte_count,sha256,etag)
+       VALUES ($1,1,2,'t2-1.bin',100,repeat('c',64),'original')`,
+      [id],
+    );
   await pool.query(
     `UPDATE content.video_job SET phase=$2,available_at=now()+$3::interval,progress=$4
      WHERE package_id=$1 AND phase='expire'`,
@@ -171,15 +190,19 @@ async function studio(native: Publication) {
   await grantAccountActions(system.kernel, grantor, global, owner.accountId, ['gate:video_upload', 'video:upload']);
   const video = <K extends keyof VideoOperationRequest>(op: K, input: VideoOperationRequest[K], status = 200) =>
     native.command('/v1/videos/' + op, input, status);
-  const upload = async <K extends 'create' | 'edit' | 'read'>(op: K, input: VideoOperationRequest[K], status = 200) => {
+  const upload = async <K extends 'create' | 'edit' | 'read' | 'master' | 'playback-admission'>(
+    op: K,
+    input: VideoOperationRequest[K],
+    status = 200,
+  ) => {
     const result = await native.call('POST', '/v1/videos/' + op, input, { other: true });
     expect(result.status, JSON.stringify(result.value)).toBe(status);
     return result.value;
   };
   const packages = new Set<string>();
-  async function queue(id: string, seconds: number, delayed?: VerificationJob['phase']) {
+  async function queue(id: string, seconds: number, options: EncodeOptions = {}) {
     packages.add(id);
-    await queueEncode(native, id, seconds, delayed);
+    await queueEncode(native, id, seconds, options);
   }
   async function finish() {
     await runVideoWorkPage(pool, storage, () => new Date());
@@ -221,8 +244,8 @@ test('work restoration requires a new handle and uploader erasure leaves only th
     const { id: later } = await upload('create', draft);
     const { id: uninspected } = await upload('create', draft);
     await queue(id, 4);
-    await queue(later, 4, 'playlists');
-    await queue(uninspected, 4, 'verify');
+    await queue(later, 4, { delayed: 'playlists' });
+    await queue(uninspected, 4, { delayed: 'verify' });
     await finish();
     const approved = await review(id);
     const release = await video('publish', {
@@ -307,6 +330,79 @@ test('work restoration requires a new handle and uploader erasure leaves only th
     expect(examined).toBe(2);
     expect(reads).toEqual([]);
     expect((await storage.list(videoPrefix(later))).objects).toEqual([]);
+  } finally {
+    try {
+      await client?.cleanup();
+    } finally {
+      await native.close();
+    }
+  }
+}, 180_000);
+
+test('package restoration keeps expired history and requires fresh preview and master locations', async () => {
+  const native = await postPublicationFixture();
+  let client: Awaited<ReturnType<typeof studio>> | undefined;
+  try {
+    client = await studio(native);
+    const { owner, video, upload, queue, finish, review } = client;
+    const { system } = native;
+    await grantAccountActions(
+      system.kernel,
+      nativeOperator(system),
+      { id: context, route: 0 },
+      owner.accountId,
+      ['gate:video_master', 'video:master'],
+    );
+    const { id: subjectId } = await trailer(native);
+    const draft = draftFor(subjectId);
+    const { id } = await upload('create', { ...draft, rights: { ...draft.rights, retainMaster: true } });
+    await queue(id, 4, { retainMaster: true });
+    await finish();
+    const approved = await review(id);
+    const exact = { id, digest: approved.digest };
+    const scope = { ...exact, subjectId, context, audience: 'public', featured: true } as const;
+    const now = Date.now();
+    await system.clock.setCommandTime(new Date(now).toISOString());
+    const endsAt = new Date(now + 10_000).toISOString();
+    const first = await video('publish', { ...scope, revision: approved.revision, endsAt });
+    const [expired] = first.publications;
+    await system.clock.setCommandTime(endsAt);
+    await video(
+      'withdraw',
+      {
+        id,
+        subjectId,
+        revision: first.revision,
+        publicationId: expired.id,
+        publicationRevision: expired.revision,
+        reason: 'The window ended before confirmation',
+      },
+      412,
+    );
+    const active = await video('publish', { ...scope, revision: first.revision });
+    const preview = async () => {
+      const { manifestUrl } = await video('preview', exact);
+      return { handle: manifestUrl.split('/').at(-2), name: 'master.m3u8' };
+    };
+    const original = async () => {
+      const { baseUrl, trackId } = await upload('master', exact);
+      return { handle: baseUrl.split('/').at(-2), name: 't' + trackId + '-1.bin' };
+    };
+    const screen = await preview();
+    const source = await original();
+    await video('playback-admission', screen);
+    await upload('playback-admission', source);
+    await video('playback-admission', { ...screen, name: source.name }, 404);
+
+    const hold = { id, subjectId, reason: 'Check original distribution rights' };
+    const stopped = await video('moderate', { ...hold, revision: active.revision, suspended: true });
+    const restored = await video('moderate', { ...hold, revision: stopped.revision, suspended: false });
+    expect(restored.publications).toContainEqual({ ...expired, state: 'expired' });
+    expect(restored.publications).toContainEqual(expect.objectContaining({ state: 'withdrawn' }));
+    await video('playback-admission', screen, 404);
+    await upload('playback-admission', source, 404);
+    await video('playback-admission', await preview());
+    await upload('playback-admission', await original());
   } finally {
     try {
       await client?.cleanup();
