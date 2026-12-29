@@ -76,7 +76,7 @@ import { installDefinitionPoint } from './permission-point.ts';
 import { authoritativeTimeValue, releaseOperationalTime, type AuthoritativeTime } from '../command/command.ts';
 import { currentOperationalResources, hasLiveOperationalTransaction } from '../command/operational.ts';
 import timeRead from './permission-time.sql';
-import { deadlineClient, within } from './deadline.ts';
+import { deadlineClient, deadlinePool, within } from './deadline.ts';
 import { readNativeAccessTime } from './native-time.ts';
 import { createAuthenticator, type AuthenticationConfig } from './authenticate.ts';
 import { installDurableIdentityBridge } from './durable-identity.ts';
@@ -248,7 +248,7 @@ export function createAccess(config: AccessConfig): Access {
         ...(context.time ? { time: context.time } : {}),
         // Bounded permission reads carry this deadline on their native transport.
         // Keep the exact pool identity when the executor lends its pretransaction session.
-        pool: hasPretransactionReadSession(pool) ? pool : (deadlineClient(pool, deadline) as typeof pool),
+        pool: hasPretransactionReadSession(pool) ? pool : deadlinePool(pool, deadline),
         deadline,
       };
       if (actor.kind === 'anonymous' && !attempt && !page && !nativeTime && !context.work)
@@ -701,7 +701,7 @@ export function createAccess(config: AccessConfig): Access {
         context: {
           ...(context.work ? { work: context.work } : {}),
           ...(context.time ? { time: context.time } : {}),
-          pool: deadlineClient(context.pool, deadline) as typeof context.pool,
+          pool: deadlinePool(context.pool, deadline),
           deadline,
         },
       });
@@ -909,7 +909,7 @@ export function createAccess(config: AccessConfig): Access {
       ...(config.clock ? { clock: config.clock } : {}),
     });
     const gateContext = {
-      pool: deadlineClient(context.pool, context.deadline) as typeof context.pool,
+      pool: deadlinePool(context.pool, context.deadline),
       deadline: context.deadline,
     };
 

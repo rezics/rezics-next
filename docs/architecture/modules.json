@@ -2948,7 +2948,10 @@
         "apps/web/src/search/public-result-window.tsx",
         "apps/web/src/search/result-empty-state.tsx",
         "apps/web/src/search/search-retry-focus.ts",
-        "apps/web/src/features/pages/agent-actions.ts"
+        "apps/web/src/features/pages/agent-actions.ts",
+        "apps/web/src/features/pages/agent.tsx",
+        "apps/web/src/features/pages/agent-queries.ts",
+        "apps/web/src/features/pages/agent-reader.tsx"
       ],
       "publicEntries": [
         "apps/web/src/features/pages/connect-choices.server.ts",
@@ -2960,6 +2963,7 @@
         "apps/web/src/features/pages/subject-discussion-view.tsx",
         "apps/web/src/features/pages/showcase-people/presentation.tsx",
         "apps/web/src/features/pages/subject-visit-navigation.ts",
+        "apps/web/src/features/pages/zone-subject-actions.tsx",
         "apps/web/src/features/pages/subject-slots.tsx",
         "apps/web/src/search/search.tsx",
         "apps/web/src/search/search-params.ts",
@@ -3148,7 +3152,8 @@
         "apps/web/src/features/pages/type-list-page.tsx",
         "apps/web/src/features/pages/type-list-query.ts",
         "apps/web/src/search/character-person-search.tsx",
-        "apps/web/src/search/realm-author-search.tsx"
+        "apps/web/src/search/realm-author-search.tsx",
+        "apps/web/src/features/pages/agent-page.ts"
       ],
       "allowedDependencies": [
         "index-analytics",
@@ -3282,7 +3287,10 @@
         "apps/web/src/accounts/**",
         "apps/web/src/account-verification/**",
         "apps/web/src/staff/accounts/**",
-        "apps/web/src/features/pages/agent-actions.ts"
+        "apps/web/src/features/pages/agent-actions.ts",
+        "apps/web/src/features/pages/agent.tsx",
+        "apps/web/src/features/pages/agent-queries.ts",
+        "apps/web/src/features/pages/agent-reader.tsx"
       ],
       "publicEntries": [
         "apps/web/src/accounts/account-picker.tsx",
@@ -3307,7 +3315,6 @@
         "apps/web/src/accounts/preview/read.ts",
         "apps/web/src/accounts/public-profile/contribution-windows/author-navigation.tsx",
         "apps/web/src/accounts/public-profile/state.tsx",
-        "apps/web/src/features/pages/agent-actions.ts",
         "apps/web/src/account-verification/public-claims.tsx"
       ],
       "allowedDependencies": [
@@ -3362,7 +3369,8 @@
         "apps/web/src/accounts/public-profile/reader-presentation/published-profile.tsx",
         "apps/web/src/accounts/public-profile/view-selection.ts",
         "apps/web/src/accounts/publishing/settings.tsx",
-        "apps/web/src/accounts/staff-navigation/links.tsx"
+        "apps/web/src/accounts/staff-navigation/links.tsx",
+        "apps/web/src/accounts/public-profile/route-load.ts"
       ]
     },
     {

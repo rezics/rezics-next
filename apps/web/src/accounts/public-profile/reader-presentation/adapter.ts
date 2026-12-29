@@ -1,19 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
-import { useAgentReaderResult, useAgentReaderScope, type AgentReaderPath } from '../../../features/pages/agent-reader';
+import {
+  useAgentReaderResult,
+  useAgentReaderScope,
+  type AgentReaderPath,
+  type ReaderFailure,
+} from '../../../features/pages/agent-reader';
 import { agentReaderQuery } from '../../../features/pages/agent-queries';
 import { useSession } from '../../../session/query';
 import type { Reader } from '../../../subject/reader';
 
-export type ProfileReadingState =
-  | 'conservative'
-  | 'loading'
-  | 'ready'
-  | 'unavailable'
-  | 'rejected'
-  | 'signed-out'
-  | 'closed'
-  | 'preparing'
-  | 'retired';
+export type ProfileReadingState = 'conservative' | 'loading' | 'ready' | ReaderFailure;
 export type ProfileReading = {
   state: ProfileReadingState;
   reader: Reader;

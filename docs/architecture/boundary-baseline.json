@@ -926,21 +926,6 @@
           "edge": "value import \"../../../features/feed/card-presentation\" #1 => apps/web/src/features/feed/card-presentation.tsx"
         },
         {
-          "rule": "rule 2",
-          "file": "apps/web/src/accounts/public-profile/page-read.ts",
-          "edge": "value import \"../../features/pages/agent\" #1 => apps/web/src/features/pages/agent.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/accounts/public-profile/reader-presentation/adapter.ts",
-          "edge": "value import \"../../../features/pages/agent-queries\" #1 => apps/web/src/features/pages/agent-queries.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/accounts/public-profile/reader-presentation/adapter.ts",
-          "edge": "value import \"../../../features/pages/agent-reader\" #1 => apps/web/src/features/pages/agent-reader.tsx"
-        },
-        {
           "rule": "rule 3",
           "file": "<module:web-accounts>",
           "edge": "web-accounts => web-app (module dependency cycle)"
@@ -1096,37 +1081,7 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
-          "edge": "value import \"../features/pages/agent-page\" #1 => apps/web/src/features/pages/agent-page.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
-          "edge": "value import \"../features/pages/agent-queries\" #1 => apps/web/src/features/pages/agent-queries.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
-          "edge": "value import \"../features/pages/agent\" #1 => apps/web/src/features/pages/agent.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}_.$view.tsx",
           "edge": "value import \"../media/share-card-page\" #1 => apps/web/src/media/share-card-page.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}.tsx",
-          "edge": "value import \"../features/pages/agent-page\" #1 => apps/web/src/features/pages/agent-page.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}.tsx",
-          "edge": "value import \"../features/pages/agent-queries\" #1 => apps/web/src/features/pages/agent-queries.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/routes/@{$handle}.tsx",
-          "edge": "value import \"../features/pages/agent\" #1 => apps/web/src/features/pages/agent.tsx"
         },
         {
           "rule": "rule 2",
@@ -2031,22 +1986,7 @@
         {
           "rule": "rule 2",
           "file": "apps/web/src/zones/zone-shell.tsx",
-          "edge": "type import \"../features/pages/subject-reactions\" #1 => apps/web/src/features/pages/subject-reactions.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/zones/zone-shell.tsx",
           "edge": "value import \"../features/pages/subject-frame\" #1 => apps/web/src/features/pages/subject-frame.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/zones/zone-shell.tsx",
-          "edge": "value import \"../features/pages/subject-reaction-reader\" #1 => apps/web/src/features/pages/subject-reaction-reader.tsx"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/web/src/zones/zone-shell.tsx",
-          "edge": "value import \"../features/pages/subject-reactions-view\" #1 => apps/web/src/features/pages/subject-reactions-view.tsx"
         },
         {
           "rule": "rule 2",

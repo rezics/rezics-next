@@ -19,6 +19,7 @@ export type AcceptanceReference = {
   via?: string;
   walks?: string[];
   stories?: { name: string; line: number }[];
+  outcomes?: { line: number; outcome: string; viewer: string; storyCells: string[] }[];
 };
 
 type Snapshot = { commit: string; env: NodeJS.ProcessEnv };
@@ -151,6 +152,7 @@ export function acceptanceReferences(
   records ??= grepReferences(root, [...patterns], snapshot);
 
   const hits = new Map<string, AcceptanceReference>();
+  const routes = [...wanted].some((file) => file.startsWith('apps/web/src/routes/'));
   // Native map labels identify shared walks. The same host may also register
   // unrelated cases (e.g. CI-QA) with their own test helpers.
   const scriptHosts = new Map<AcceptanceReference, string[]>();
@@ -160,6 +162,12 @@ export function acceptanceReferences(
     if (!name || !number || !text) continue;
     const inventory = snapshot ? name.slice(snapshot.commit.length + 1) : name;
     const row = new Map<string, Set<string>>();
+    // Use the exact route cell, including router punctuation such as @{$handle}.
+    const route =
+      routes && inventory.startsWith('apps/web/.storybook/coverage/') && text.startsWith('| apps/web/src/routes/')
+        ? text.split('|', 2)[1]?.trim()
+        : undefined;
+    if (route && wanted.has(route)) row.set(route, new Set());
     for (const match of text.matchAll(
       /(?<![\w./-])((?:\.\.?\/)*(?:apps|packages|services|specs|scripts|tools)\/[\w@.$/\[\]-]+\.(?:[cm]?[jt]sx?|sql))(?![\w/-]|\.\w)(?:#([\w$]+)(?![\w$-]))?/g,
     )) {
@@ -174,6 +182,15 @@ export function acceptanceReferences(
       const key = source + '\0' + inventory;
       const hit: AcceptanceReference = hits.get(key) ?? { source, inventory, line: Number(number), rows: 0 };
       hit.rows++;
+      if (source === route) {
+        // Keep viewport columns and explicit gaps separate from exports declared by the source itself.
+        const [, outcome, viewer, ...storyCells] = text
+          .split('|')
+          .slice(1, -1)
+          .map((cell) => cell.trim());
+        if (outcome && viewer && storyCells.length)
+          (hit.outcomes ??= []).push({ line: Number(number), outcome, viewer, storyCells });
+      }
       if ((inventory === webWalk || inventory === nativeMap) && source.endsWith('.host.test.ts') && hit.rows === 1) {
         const ids = linkedWalks(inventory, text);
         if (ids) {
@@ -396,6 +413,18 @@ export function publishedAcceptanceAdvice(
   }
   const other: string[] = [];
   for (const [source, refs] of changed) {
+    const page = refs.find((ref) => ref.outcomes);
+    if (page) {
+      const count = refs.reduce((total, ref) => total + (ref.outcomes?.length ?? 0), 0);
+      if (count > 1) {
+        const first = page.outcomes![0]!;
+        const path = source.replaceAll("'", "'\\''");
+        other.push(
+          `Review ${page.inventory}:${first.line} — ${count} mapped route outcomes. Compare before reuse. bun run guide --path '${path}' --all`,
+        );
+        continue;
+      }
+    }
     const journey = refs.find((ref) => ref.inventory === nativeMap);
     const walk = refs.find((ref) => ref.walks);
     const {
