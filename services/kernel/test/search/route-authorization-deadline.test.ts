@@ -435,7 +435,17 @@ test('the mounted anonymous Book result closes both gates and current subject ac
       expect(trace).toEqual([]);
     }
   }
+  // A catalogue cursor excludes this request from rank sharing. Both Book
+  // gates still precede the Discovery field error.
+  openingClosed = 'search_advanced';
+  const wrongCursor = { kindCursor: 'retained' };
+  const closed = await request(wrongCursor);
+  expect(closed.status).toBe(403);
+  expect(await closed.json()).toMatchObject({ code: 'platform_closed' });
   openingClosed = undefined;
+  const invalid = await request(wrongCursor);
+  expect(invalid.status).toBe(400);
+  expect(await invalid.json()).toMatchObject({ code: 'invalid_request' });
 
   next = null;
   completeNativeClose = true;

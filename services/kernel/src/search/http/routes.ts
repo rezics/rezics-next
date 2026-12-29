@@ -236,8 +236,9 @@ export function searchRoutes<App>(
   const { catalogue: catalogueResponses, execute: executeCatalogueSearch } = createRouteCatalogue({ pool, routeKey });
   const { fill } = catalogueResponses;
   type BookGroupOpening = true | Awaited<ReturnType<typeof observeAnonymousBookSearchOpening>>;
+  type MixedPreparation = { needsAdvanced: boolean; check: AccessCheck };
   const bookRankOpenings = createStockBookRankOpenings<
-    { needsAdvanced: boolean; check: AccessCheck },
+    MixedPreparation,
     DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage,
     BookGroupOpening
   >(
@@ -264,10 +265,11 @@ export function searchRoutes<App>(
   );
   type MixedPage = DiscoveryHttpPage | DiscoveryKindDirectoryHttpPage;
   type PendingBookPage = { page: DiscoveryHttpPage; publish(): boolean; reopen(): Promise<MixedPage> };
-  const publicBookReads = createPublicBookReads<
-    { needsAdvanced: boolean; check: AccessCheck },
-    PendingBookPage | undefined
-  >(pool, clock, advancedSearchGroups);
+  const publicBookReads = createPublicBookReads<MixedPreparation, PendingBookPage | undefined>(
+    pool,
+    clock,
+    advancedSearchGroups,
+  );
 
   const trending = createTrendingSearchesService({ pool, clock });
   const mounted = knowledgeDiscoveryRoutes(app, {
@@ -456,7 +458,11 @@ export function searchRoutes<App>(
           if (owner)
             return observeGuestCollectionSearchOpening({ pool, deadline: job.deadline }, owner, actor, phase, clock);
         }
-        async function admitOpening(groupsOpened?: true, openBook: () => Promise<void> = openSearchGroups) {
+        async function admitOpening(
+          groupsOpened?: true,
+          openBook: () => Promise<void> = openSearchGroups,
+          bookView?: boolean,
+        ) {
           if (body.geo !== undefined || geoClusters !== undefined) {
             set.headers['cache-control'] = 'private, no-store';
             await admitGroup({
@@ -502,7 +508,7 @@ export function searchRoutes<App>(
             geoClusters === undefined &&
             body.population === undefined &&
             !body.kindPage?.metadataOnly &&
-            isBookViewRequest({ ...body, representation: 'discovery-v1' });
+            (bookView ?? isBookViewRequest({ ...body, representation: 'discovery-v1' }));
           if (bookOpening) {
             if (!groupsOpened) await openBook();
           } else if (!publicBook) await admitSearchGroup(actor, job, 'search');
@@ -665,39 +671,6 @@ export function searchRoutes<App>(
             },
           });
         }
-        async function prepareMixed(
-          permit: AdmissionYield,
-          groupOpening?: BookGroupOpening,
-          deferCheck?: DeferBookOpeningCheck,
-        ) {
-          const accessContext = { pool, deadline: job.deadline };
-          let eligibility = typeof groupOpening === 'function' ? groupOpening(actor, accessContext) : undefined;
-          const { needsAdvanced } = await admitOpening(
-            groupOpening ? true : undefined,
-            includeEligibility
-              ? async () => {
-                  const opening = await observeAnonymousBookSearchOpening(
-                    accessContext,
-                    advancedSearchGroups,
-                    clock(),
-                  );
-                  eligibility = opening(actor, accessContext);
-                }
-              : undefined,
-          );
-          const check = await prepare(permit, eligibility);
-          const verify = async (client?: Parameters<AccessCheck>[0]) => {
-            const allowed = client
-              ? await check(client)
-              : await withBoundedReadConnection(pool, job.deadline, (resourceClient) => check(resourceClient), {
-                  deadlineError: () => new ProblemError('deadline_exceeded'),
-                });
-            if (!allowed) throw new ProblemError('forbidden');
-          };
-          if (deferCheck && canShareBookGlobalRead(check)) deferCheck(verify);
-          else await verify();
-          return { needsAdvanced, check };
-        }
         function detailCredit(page: Pick<DiscoveryHttpPage, 'hits'>, cursor: string) {
           const originals = page.hits.flatMap(({ key }) =>
             key.owner === 'semantic' && key.kind === 'schema:Book' ? [key.id] : [],
@@ -707,7 +680,7 @@ export function searchRoutes<App>(
         }
         async function readMixed(
           permit: AdmissionYield,
-          { needsAdvanced, check }: Awaited<ReturnType<typeof prepareMixed>>,
+          { needsAdvanced, check }: MixedPreparation,
           stock?: StockBookRankOpening,
           rankRequest?: string,
           issue?: BookIssue,
@@ -849,15 +822,9 @@ export function searchRoutes<App>(
         }
         function mixed(shareStockRank = false): Promise<MixedPage | PendingBookPage> {
           set.headers['cache-control'] = 'private, no-store';
-          let rankRequest: string | undefined;
-          const individual = (credited: boolean) =>
-            admission.run(
-              'normal',
-              job,
-              async (permit) => readMixed(permit, await prepareMixed(permit), undefined, rankRequest),
-              credited ? 'continuation' : 'entry',
-            );
-          if (
+          // Reuse the shape across reentry. If rank selection skips this check,
+          // admission still classifies the request before choosing the gates.
+          const bookView =
             shareStockRank &&
             discovery &&
             actor.kind === 'anonymous' &&
@@ -866,9 +833,52 @@ export function searchRoutes<App>(
             body.population === undefined &&
             body.kindCursor === undefined &&
             body.kindPage?.cursor === undefined &&
-            !body.kindPage?.metadataOnly &&
-            isBookViewRequest({ ...nativeBody, representation: 'discovery-v1' })
+            !body.kindPage?.metadataOnly
+              ? isBookViewRequest({ ...nativeBody, representation: 'discovery-v1' })
+              : undefined;
+          async function prepareMixed(
+            permit: AdmissionYield,
+            groupOpening?: BookGroupOpening,
+            deferCheck?: DeferBookOpeningCheck,
           ) {
+            const accessContext = { pool, deadline: job.deadline };
+            let eligibility = typeof groupOpening === 'function' ? groupOpening(actor, accessContext) : undefined;
+            const { needsAdvanced } = await admitOpening(
+              groupOpening ? true : undefined,
+              includeEligibility
+                ? async () => {
+                    const opening = await observeAnonymousBookSearchOpening(
+                      accessContext,
+                      advancedSearchGroups,
+                      clock(),
+                    );
+                    eligibility = opening(actor, accessContext);
+                  }
+                : undefined,
+              bookView,
+            );
+            const check = await prepare(permit, eligibility);
+            const verify = async (client?: Parameters<AccessCheck>[0]) => {
+              const allowed = client
+                ? await check(client)
+                : await withBoundedReadConnection(pool, job.deadline, (resourceClient) => check(resourceClient), {
+                    deadlineError: () => new ProblemError('deadline_exceeded'),
+                  });
+              if (!allowed) throw new ProblemError('forbidden');
+            };
+            if (deferCheck && canShareBookGlobalRead(check)) deferCheck(verify);
+            else await verify();
+            return { needsAdvanced, check };
+          }
+          let rankRequest: string | undefined;
+          const individual = (credited: boolean) =>
+            admission.run(
+              'normal',
+              job,
+              async (permit) => readMixed(permit, await prepareMixed(permit), undefined, rankRequest),
+              credited ? 'continuation' : 'entry',
+            );
+          if (bookView) {
             rankRequest = canonicalize({ ...nativeBody, cursor: undefined });
             if (!rankRequest) return individual(false);
             const request = rankRequest;
