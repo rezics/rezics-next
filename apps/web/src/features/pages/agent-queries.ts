@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { AccountView } from '../../accounts/public-profile/page-read';
 import { personalRead, publicRead } from '../../kernel/query';
 import { defaultReader } from '../../subject/reader';
+import type { AccountView } from './account-profile-reading';
 import { readAgentReader, type AgentReaderResult } from './agent-reader-read';
 import type { ReaderFailure } from './agent-reader';
 import { readAgentPage } from './agent-actions';

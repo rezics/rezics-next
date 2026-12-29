@@ -1,5 +1,5 @@
 import type { SearchScope } from './types';
-import type { SuggestionResult } from '../suggestions';
+import type { SuggestionResult } from './suggestion-page';
 import type { SuggestionFailure } from '../typeahead';
 
 export type SuggestionState = 'idle' | 'loading' | 'ready' | 'empty' | SuggestionFailure;

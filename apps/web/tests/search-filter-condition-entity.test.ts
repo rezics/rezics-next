@@ -8,7 +8,8 @@ import {
   conditionEntityPicker,
   type ConditionEntityContext,
 } from '../src/search/condition-entity';
-import { suggestionResponse, type SuggestionResult } from '../src/search/suggestions';
+import { suggestionResponse } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 
 const first = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 const second = '0192f3a0-6c1e-7b2a-9d4e-000000000002';

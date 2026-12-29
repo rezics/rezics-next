@@ -7,7 +7,7 @@ import {
   type HeaderSuggestionLoader,
 } from '../src/search/header-search/suggestions';
 import type { SearchScope } from '../src/search/header-search/types';
-import type { SuggestionResult } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 
 const id = (index: number) => `00000000-0000-7000-8000-${String(index).padStart(12, '0')}`;
 const first = '123e4567-e89b-12d3-a456-426614174000';

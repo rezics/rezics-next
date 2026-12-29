@@ -1,5 +1,4 @@
 import { jsonParameter } from '../database/json.ts';
-import { communityReportReadCheck, communityReportTargetFacts } from '../community/report-targets.ts';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { deadlineClient, notificationAllowed, resourceAuthorization } from './access-port.ts';
@@ -26,8 +25,14 @@ import { globalContextAnchor } from '../semantic/context.ts';
 import { admitWorkEventEnvelope } from './core/index.ts';
 import { CONTENT_EVENTS } from './events.ts';
 import { lockReportNoticeRecipient, withWritableNoticeRoute, writeNotices } from './notices.ts';
-import type { ReportDependencies, ReportTarget } from './reports.ts';
-import { accountReportHumanReviewer, reporterAccountIsCurrent, ReportUnavailableError } from './reports.ts';
+import {
+  accountReportHumanReviewer,
+  prepareReportRealmRead,
+  reporterAccountIsCurrent,
+  ReportUnavailableError,
+  type ReportDependencies,
+  type ReportTarget,
+} from './reports.ts';
 import type { RequestContext } from './model.ts';
 import claimNotice from './claim-report-outcome-notice.sql';
 import read from './read-report-outcome.sql';
@@ -119,11 +124,14 @@ export async function reportModeratorAuthorization(
   context: RequestContext,
 ) {
   const targetRoute = routeOf(reference.target_id)!;
-  const nativeTarget =
-    reference.target_kind === 'realm' ? ({ kind: reference.target_kind, id: reference.target_id } as const) : null;
-  const nativeRead = nativeTarget
-    ? await communityReportReadCheck(deps, nativeTarget, { actor, deadline: context.deadline })
-    : null;
+  const realmRead =
+    reference.target_kind === 'realm'
+      ? await prepareReportRealmRead(
+          deps,
+          { kind: reference.target_kind, id: reference.target_id },
+          { actor, deadline: context.deadline },
+        )
+      : null;
   return resourceAuthorization({
     access: deps.access,
     actor,
@@ -144,12 +152,7 @@ export async function reportModeratorAuthorization(
               resource: { route: targetRoute, id: reference.target_id },
               async validate(client) {
                 const partition = await readPartition(client, partitionOf(targetRoute));
-                return (
-                  !!partition &&
-                  partition.writeState !== 'moved' &&
-                  (!nativeTarget ||
-                    (!!(await communityReportTargetFacts(client, nativeTarget)) && (await nativeRead!(client))))
-                );
+                return !!partition && partition.writeState !== 'moved' && (!realmRead || (await realmRead(client)));
               },
             },
     context: { pool: deps.pool, partition: partitionOf(route), deadline: context.deadline },

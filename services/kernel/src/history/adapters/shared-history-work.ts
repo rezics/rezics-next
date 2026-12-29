@@ -24,6 +24,7 @@ import {
 import { registerCommunityPollHistoryConsumers } from './community-poll-consumers.ts';
 import { registerManuscriptEditorHistoryConsumers } from './manuscript-editor-consumers.ts';
 import { registerSemanticLinkHistoryConsumer } from './semantic-link-consumer.ts';
+import { advanceDueLibraryResourceHistory } from './library-resource-history-work.ts';
 import { advanceDueSemanticLinkHistory } from './semantic-link-history-work.ts';
 import { searchObservationSource } from './handles.ts';
 import { type HistoryReceivingContext } from '../contract/index.ts';
@@ -131,6 +132,7 @@ export const sharedHistoryWorkModule: WorkModule = {
       );
       const generation = registration.rows[0]!.generation;
       let contextHome = -1;
+      let preferResource = true;
       // Only scheduling information stays in memory. Every pending occurrence remains in its native index on restart.
       const contextCursors = new Map<number, ContextRoleOccurrence>();
       const contextRetryAt = new Map<number, number>();
@@ -156,7 +158,12 @@ export const sharedHistoryWorkModule: WorkModule = {
         }
 
         // Reopen one dependency-pending job per unit when the actual registry changes.
-        const { rows } = await context.pool.query<{ reopened: boolean; record_due: boolean; link_due: boolean }>(
+        const { rows } = await context.pool.query<{
+          reopened: boolean;
+          record_due: boolean;
+          link_due: boolean;
+          resource_due: boolean;
+        }>(
           `WITH reopened AS (UPDATE core.preference_history_job SET phase='scan',scan_partition=0,verify_partition=0,
                scan_type=NULL,scan_locator=NULL,gap=NULL,registry_digest=$1,registry_generation=$2,next_run=now()
                WHERE job_id=(SELECT job_id FROM core.preference_history_job
@@ -164,11 +171,18 @@ export const sharedHistoryWorkModule: WorkModule = {
                  FOR UPDATE SKIP LOCKED) RETURNING 1)
                SELECT EXISTS (SELECT FROM reopened) AS reopened,
                  EXISTS (SELECT FROM core.record_history_purge WHERE next_run <= now()) AS record_due,
-                 EXISTS (SELECT FROM core.semantic_link_history_work WHERE next_attempt <= now()) AS link_due`,
+                 EXISTS (SELECT FROM core.local_history_work WHERE receiver='semantic-link' AND next_attempt <= now()) AS link_due,
+                 EXISTS (SELECT FROM core.local_history_work WHERE receiver='library-resource' AND next_attempt <= now()) AS resource_due`,
           [digest, generation],
         );
         if (rows[0]!.record_due) await advanceOutstandingRecordHistory(context.pool, context.clock);
-        const linkAdvanced = rows[0]!.link_due && (await advanceDueSemanticLinkHistory(context.pool, history));
+        // One local attempt per unit. An unavailable receiver cannot monopolize the other lane.
+        const { resource_due, link_due } = rows[0]!;
+        const resource = resource_due && (!link_due || preferResource);
+        if (resource_due || link_due) preferResource = !resource;
+        const localAdvanced = resource
+          ? await advanceDueLibraryResourceHistory(context.pool, history, context.clock)
+          : link_due && (await advanceDueSemanticLinkHistory(context.pool, history));
         const selected = await advanceSelectedHistoryOriginal({
           pool: context.pool,
           client: context.client,
@@ -176,7 +190,7 @@ export const sharedHistoryWorkModule: WorkModule = {
           env: context.env,
           clock: context.clock,
         });
-        return contextAdvanced || rows[0]!.reopened || rows[0]!.record_due || linkAdvanced || selected !== null;
+        return contextAdvanced || rows[0]!.reopened || rows[0]!.record_due || localAdvanced || selected !== null;
       }, 'shared_history_retry');
     });
   },

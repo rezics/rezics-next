@@ -5,7 +5,8 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
 import { relationLabels } from '../../subject/definitions';
-import { loadPublicAccountJourney, type AccountView } from '../../accounts/public-profile/page-read';
+import { loadPublicAccountJourney } from '../../accounts/public-profile/page-read';
+import type { AccountView } from './account-profile-reading';
 import { pageRelationProperties } from './subject-page-summary';
 
 /** The page read of one agent, with the tab bar the overview's previews decide. */

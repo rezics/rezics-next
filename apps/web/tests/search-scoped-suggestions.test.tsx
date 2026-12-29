@@ -1,7 +1,8 @@
 import { afterEach, expect, test } from 'bun:test';
 import { loadGlobalHeaderSuggestions, loadScopedHeaderSuggestions } from '../src/search/header-search/suggestions';
 import { searchFormFields } from '../src/search/search-params';
-import { suggestionResponse, type SuggestionResult } from '../src/search/suggestions';
+import { suggestionResponse } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 
 const realm = '018f0000-0000-7000-8000-00a000000001';
 const filter = JSON.stringify({

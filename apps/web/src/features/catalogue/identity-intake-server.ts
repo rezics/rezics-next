@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../../session/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import { problemResponse } from '../../media/kernel';
-import { readSubjectSuggestions, type SuggestQuery } from '../../search/suggestions';
+import type { readSubjectSuggestions } from '../../search/subject-suggestions';
 import type { DescriptorRead } from './type-directory-client';
 import {
   allowedCreateAuthority,
@@ -27,7 +27,7 @@ export type IdentityIntakeRuntime = {
   viewerCredential(request: Request): string | null;
   readTypeDescriptor(typeId: string, locale: string): Promise<DescriptorRead>;
   readSuggestions(
-    query: SuggestQuery,
+    query: Parameters<typeof readSubjectSuggestions>[1],
     credential: string | null,
     signal: AbortSignal,
     locale: string,
@@ -44,7 +44,7 @@ async function defaultRuntime(): Promise<IdentityIntakeRuntime> {
   const session = await import('../../session/request');
   const csrf = await import('../../session/csrf');
   const directory = await import('./type-directory-client');
-  const search = await import('../../search/suggestions');
+  const search = await import('../../search/subject-suggestions');
   const kernel = await import('../../kernel/client');
   return {
     prepareSession: session.prepareSession,

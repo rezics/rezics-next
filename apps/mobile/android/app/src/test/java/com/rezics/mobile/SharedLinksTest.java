@@ -53,6 +53,22 @@ public final class SharedLinksTest {
     }
 
     @Test
+    public void restoresTheSelectedLayoutOnlyOnReplayOfTheSameCollectionLink() {
+        String launch = enabled.hostedPath(PUBLIC_ORIGIN + COLLECTION);
+        String grid = COLLECTION + "?layout=grid";
+        String saved = enabled.retryPath(ORIGIN + grid, null);
+        String list = COLLECTION + "?layout=list";
+
+        assertEquals(grid, enabled.restoreCollectionLayout(launch, launch, saved));
+        assertEquals(COLLECTION, enabled.restoreCollectionLayout(grid, grid, COLLECTION));
+        assertEquals(list, enabled.restoreCollectionLayout(list, launch, saved));
+        assertEquals(launch, enabled.restoreCollectionLayout(launch, launch, grid.replace(COLLECTION_V7, COLLECTION_V8)));
+        assertEquals(launch, enabled.restoreCollectionLayout(launch, launch, grid.replace("/es/", "/fr/")));
+        assertEquals(launch, enabled.restoreCollectionLayout(launch, launch, grid + "&layout=list"));
+        assertEquals(SUBJECT, enabled.restoreCollectionLayout(SUBJECT, SUBJECT, SUBJECT + "?realm=" + REALM_ID));
+    }
+
+    @Test
     public void defaultsSharedLinksOffAndKeepsTheBookPathAvailable() {
         for (MobileLinks disabled : new MobileLinks[] { new MobileLinks(ORIGIN), new MobileLinks(ORIGIN, false) }) {
             assertNull(disabled.sharedPath(ORIGIN + SUBJECT_WITH_REALM));

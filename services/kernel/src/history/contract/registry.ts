@@ -15,6 +15,8 @@ export type HistoryOwner = Readonly<{
   name: string;
   artifactType: HistoryArtifactType;
   version: 1;
+  /** A change to the installed selected receiver must revisit previously skipped copies. */
+  selectedReceiver?: 'library-resource/v1';
   /** Reads exact native consumer obligations in the source transaction. Never a workflow-status test. */
   readiness(
     tx: HistoryTransaction,
@@ -147,7 +149,9 @@ export class HistoryRegistry {
       .update(
         JSON.stringify({
           owners: [...this.owners.values()]
-            .map(({ name, artifactType, version }) => [artifactType, name, version])
+            .map(({ name, artifactType, version, selectedReceiver }) =>
+              selectedReceiver ? [artifactType, name, version, selectedReceiver] : [artifactType, name, version],
+            )
             .sort(),
           coverage: [...this.coverage].map(([family, types]) => [family, [...types].sort()]).sort(),
           families: this.familyDefinitions(),

@@ -1,8 +1,11 @@
 import type { CoverSummary } from '@rezics/ui/cover';
-import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
+import { planReads, platformRegistry, type CompositionDocument, type View } from '@rezics/composition';
 import { isRecord } from './shared';
 import { pageContext, type SubjectPageData } from './page-model';
 import type { CollectionWindowReading } from './account-profile-port';
+
+/** Realms is a public account view supplied separately from the native composition. */
+export type AccountView = View | 'realms';
 
 /** The public profile `GET /v1/accounts?handle=` returns for one active account. */
 export type AccountProfile = {

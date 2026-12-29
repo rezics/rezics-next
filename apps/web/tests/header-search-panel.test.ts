@@ -16,7 +16,7 @@ import {
   readHeaderSuggestions,
 } from '../src/search/header-search/suggestions';
 import type { SearchScope } from '../src/search/header-search/types';
-import type { SuggestionResult } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 import { searchFormFields } from '../src/search/search-params';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';

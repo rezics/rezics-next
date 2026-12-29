@@ -69,6 +69,7 @@ import operationCancel from './lifecycle-handle-cancel.sql';
 import operationComplete from './lifecycle-handle-complete.sql';
 import transitionChange from './lifecycle-handle-transition-change.sql';
 import transitionRelease from './lifecycle-handle-transition-release.sql';
+import registrationClaim from './lifecycle-registration-claim.sql';
 import expiryInsert from './lifecycle-registration-expiry.sql';
 import expiryRead from './lifecycle-registration-expiry-read.sql';
 import registrationRelease from './lifecycle-registration-release.sql';
@@ -114,6 +115,10 @@ export const LIFECYCLE_ACTIONS: ActionCatalogue = new Map([
 const ACTOR_ACTIONS = ['account:update', 'account:delete'];
 const ORGANIZATION_ACTIONS = [...ACTOR_ACTIONS, 'organization:membership', 'account:manage', 'access:grant'];
 const ID_NAMESPACE = '9e068400-e1f4-8ba0-925e-098dec304890';
+const handleReservationId = (transactionId: string, route: number) =>
+  derivedId(ID_NAMESPACE, `${transactionId}:handle`, route);
+const fenceReceiptId = (transactionId: string, route: number) =>
+  derivedId(ID_NAMESPACE, `${transactionId}:fence`, route);
 
 function requireAllowed(value: unknown): asserts value {
   if (!value) throw new LifecycleDeniedError();
@@ -401,7 +406,7 @@ async function fence(
   transactionId: string,
 ): Promise<LifecycleFenceReceipt> {
   const route = accountRoute(account.accountId);
-  const receiptId = derivedId(ID_NAMESPACE, `${transactionId}:fence`, route);
+  const receiptId = fenceReceiptId(transactionId, route);
   const kind = tombstone ? 'tombstone' : 'fence';
   const priorOperatorAccountId = tombstone ? account.operatorAccountId : null;
   const rows = await fenceStatement.run(tx, {
@@ -755,31 +760,41 @@ export function createLifecycleInternals(
               Date.parse(account.expiresAt) <= Date.parse(authoritativeTimeValue(currentCommand(tx).time)),
           );
           const receipt = await fence(tx, account, true, transactionId);
-          await expiryInsert.run(tx, {
+          const expiry = await expiryInsert.run(tx, {
             route,
             account_id: input.accountId,
             reservation_id: input.reservationId,
             handle: input.handle,
             transaction_id: transactionId,
           });
+          requireAllowed(affected(expiry));
           return receipt;
         },
       );
     },
     async releaseExpiredRegistrationHandle(input: LifecycleCommand & { handle: string; reservationId: string }) {
       input = { ...input, handle: normalizeLookupHandle(input.handle) };
-      const proof = await withConnection(pool, (client) =>
-        expiryRead.run(client, {
-          route: accountRoute(input.accountId),
-          account_id: input.accountId,
-          reservation_id: input.reservationId,
-        }),
-      );
       const route = handleRoute(input.handle);
+      const ownerRoute = accountRoute(input.accountId);
+      const proof =
+        routeOf(input.reservationId) === route && input.reservationId[14] === '8'
+          ? await withConnection(pool, (client) =>
+              expiryRead.run(client, {
+                route: ownerRoute,
+                account_id: input.accountId,
+                reservation_id: input.reservationId,
+              }),
+            )
+          : null;
       return execute(
         { route, id: input.handle, kind: 'registration-handle-released', key: input.key, input },
         async (tx) => {
-          requireAllowed(proof?.handle === input.handle);
+          // Only the committed expiry of this signup can authorize retirement.
+          // Receipt replay precedes this body. Every new key must spend the same
+          // handle-home slot, even if another claim already owns the spelling.
+          requireAllowed(
+            proof?.handle === input.handle && proof.receiptId === fenceReceiptId(proof.transactionId, ownerRoute),
+          );
           requireAllowed(
             affected(
               await registrationRelease.run(tx, {
@@ -862,7 +877,7 @@ export function createLifecycleInternals(
         async (tx, transactionId) => {
           const at = authoritativeTimeValue(currentCommand(tx).time);
           const expiresAt = new Date(Date.parse(at) + REGISTRATION_TTL_MS).toISOString();
-          const reservationId = derivedId(ID_NAMESPACE, `${transactionId}:handle`, route);
+          const reservationId = handleReservationId(transactionId, route);
           requireAllowed(
             affected(
               await handleReserve.run(tx, {
@@ -890,8 +905,9 @@ export function createLifecycleInternals(
       input = { ...input };
       const handle = normalized(input.handle);
       const route = accountRoute(input.accountId);
+      const claimRoute = handleRoute(handle);
       const claim = await withConnection(pool, (client) =>
-        handleRead.run(client, { route: handleRoute(handle), handle }),
+        registrationClaim.run(client, { route: claimRoute, handle }),
       );
       return execute(
         {
@@ -902,14 +918,17 @@ export function createLifecycleInternals(
           input: { handle, reservationId: input.reservationId },
         },
         async (tx, transactionId) => {
+          // Verify issuance while the pending claim still carries the reserve
+          // transaction. Its exact reservation and deadline follow the account.
           requireAllowed(
-            claim?.state === 'pending' &&
-              claim.accountId === input.accountId &&
+            claim?.accountId === input.accountId &&
               claim.reservationId === input.reservationId &&
+              claim.transactionId &&
+              handleReservationId(claim.transactionId, claimRoute) === input.reservationId &&
               claim.expiresAt &&
               Date.parse(claim.expiresAt) > Date.parse(authoritativeTimeValue(currentCommand(tx).time)),
           );
-          await accountCreate.run(tx, {
+          const pending = await accountCreate.run(tx, {
             route,
             account_id: input.accountId,
             kind: 'actor',
@@ -919,6 +938,7 @@ export function createLifecycleInternals(
             expires_at: claim.expiresAt,
             transaction_id: transactionId,
           });
+          requireAllowed(affected(pending));
           await grants(tx, input.accountId, input.accountId, '', transactionId, ACTOR_ACTIONS);
           return {
             accountId: input.accountId,
@@ -1436,7 +1456,7 @@ export function createLifecycleInternals(
           const receipt = await authBarrier.run(tx, {
             route,
             account_id: input.accountId,
-            receipt_id: derivedId(ID_NAMESPACE, `${transactionId}:fence`, route),
+            receipt_id: fenceReceiptId(transactionId, route),
             transaction_id: transactionId,
             expected_floor: String(input.expectedMinimumAuthnEpoch),
             purpose: input.purpose,

@@ -6,7 +6,7 @@ import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { kernelClient } from '../../kernel/client';
 import { coverOf, coverSubject } from '../../media/summary';
 import { MediaProblem } from '../../media/kernel';
-import { suggestSubjects } from '../../search/suggestions';
+import { suggestSubjects } from '../../search/subject-suggestions';
 import { hitCalendarDate } from '../../search/release-search-date';
 import { validSuggestionText } from '../../search/contracts/suggestion-prefix';
 import { locales } from '../../paraglide/runtime.js';

@@ -7,11 +7,10 @@ import { originalLanguage } from '../../subject/language';
 import { pageHead, type PagePaths } from '../../shell/head';
 import { shareCardImage } from '../../shell/share-card';
 import type { ShareCardProjection } from '../../media/share-card-projection';
-import type { AccountProfile } from './account-read';
+import type { AccountProfile, AccountView } from './account-profile-reading';
 import { agentPath, pageProfile } from './agent';
 import { subjectRead } from './subject-read';
 import type { SubjectPageData } from './page-model';
-import type { AccountView } from '../../accounts/public-profile/page-read';
 import { isRecord, pageText, webUrl } from './shared';
 
 export type AgentPage = SubjectPageData & { account: NonNullable<SubjectPageData['account']> };

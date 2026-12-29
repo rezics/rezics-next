@@ -6,7 +6,7 @@ import type { BrowserSession } from '../src/session/browser-state';
 import type { HeaderSuggestionLoader } from '../src/search/header-search/suggestions';
 import type { HeaderSearchProps } from '../src/search/header-search/header-search';
 import type { SearchScope } from '../src/search/header-search/types';
-import type { SuggestionResult } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);

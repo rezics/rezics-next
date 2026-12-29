@@ -5,7 +5,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient, requestLocale } from '../../kernel/client';
 import type { SessionEnv } from '../../session/client';
-import { cookie, SESSION_COOKIE } from '../../session/cookies';
+import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import {
   isTermsCommand,
@@ -21,7 +21,7 @@ import { patchSubjectTerms, readSubjectTerms, readTermsPageAuthority } from './s
 function currentViewer(request: Request, stale: boolean): TermsViewerState {
   if (stale) return 'signed-out';
   if (viewerCredential(request)) return 'signed-in';
-  if (cookie(request, SESSION_COOKIE) === undefined) return 'signed-out';
+  if (!carriesSession(request)) return 'signed-out';
   return 'unavailable';
 }
 

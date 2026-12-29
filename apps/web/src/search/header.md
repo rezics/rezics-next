@@ -142,7 +142,7 @@ action and a way to leave the resource.
 
 ## Admit suggestions and retry
 
-Validate each [native suggestion page](suggestions.ts) in full before adding labels or limiting
+Validate each [native suggestion page](subject-suggestions.ts) in full before adding labels or limiting
 the header to eight matches. Bind it to text, locale, full scope value, loader and session
 observation including subject and CSRF changes. Equivalent scopes preserve it. Hide prior rows
 during render on replacement and discard late responses. An unsettled session retires the read.

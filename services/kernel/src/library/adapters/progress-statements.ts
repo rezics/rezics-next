@@ -3,7 +3,8 @@
 import { RELEASE_LIMITS } from '@rezics/definitions';
 import { accessAccountStatements } from '../../access/adapters/account-statements.ts';
 import { semanticProgressIdentityStatements } from '../../semantic/adapters/progress-identity-statements.ts';
-import type { Bound } from '@rezics/bounds';
+import { repeatBound, sumBounds, type Bound } from '@rezics/bounds';
+import { OPERATIONAL_WORK_COST } from '../../history/core/operational-work-budget.ts';
 import type {
   ProgressOperationCatalog,
   ProgressShelfStatement,
@@ -104,6 +105,7 @@ export function createProgressOperationCatalog(): ProgressOperationCatalog {
   });
   const access = accessAccountStatements();
   const semantic = semanticProgressIdentityStatements();
+  const history = OPERATIONAL_WORK_COST();
   return Object.freeze({
     releaseBytes: RELEASE_LIMITS.bytes,
     session: Object.freeze({
@@ -149,6 +151,9 @@ export function createProgressOperationCatalog(): ProgressOperationCatalog {
       noEffectFence: sqlOf(noEffectFence),
       timeRead: sqlOf(timeRead),
       partitionRead: sqlOf(partitionRead),
+      // Owner and at most one distinct principal. Each is guarded before lookup and declaration,
+      // then associated with the receipt and the single event, including History's nested triggers.
+      recordHistory: Object.freeze(sessionWorkOf(repeatBound(sumBounds(history.seal, history.locator), 2 * 2))),
     }),
     shelf: Object.freeze({
       plan(statement: ProgressShelfStatement, values: readonly unknown[], valueBytes: number): SessionWork {

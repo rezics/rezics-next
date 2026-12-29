@@ -4,10 +4,11 @@ import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import type { KernelClient } from '@rezics/client';
 import { MediaProblem } from '../src/media/kernel';
-import { suggestionResponse, readSubjectSuggestions } from '../src/search/suggestions';
+import { suggestionResponse } from '../src/search/suggestions';
+import { readSubjectSuggestions } from '../src/search/subject-suggestions';
 import { loadGlobalHeaderSuggestions, type HeaderSuggestionLoader } from '../src/search/header-search/suggestions';
 import { parseRetryAfterDeadline } from '../src/kernel/retry-after';
-import type { SuggestionResult } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('@tanstack/react-start', () => start);

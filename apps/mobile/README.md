@@ -149,6 +149,9 @@ External Web navigation with a user gesture opens outside the WebView. If Androi
 Subject or Collection link whose route details are outside the native profile, Android opens the original URL in an
 external HTTPS handler.
 
+If Android recreates the activity and repeats the launch link, the app restores the selected layout when the
+saved address is a supported link to the same Collection in the same language. A new link keeps its own layout.
+
 ## System-browser sign-in
 
 The existing Web sign-in link for a frozen Book opens in a system-browser Custom Tab. The app sends the current safe reader

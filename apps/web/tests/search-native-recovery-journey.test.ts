@@ -23,7 +23,7 @@ import {
 } from '../src/search/search-scope-restart';
 import { reduceRealmDiscovery } from '../src/search/realm-discovery-loader';
 import { suggestionFailure } from '../src/search/typeahead';
-import { readSubjectSuggestions } from '../src/search/suggestions';
+import { readSubjectSuggestions } from '../src/search/subject-suggestions';
 import { requestLanguages } from '../src/kernel/languages';
 import type { SearchPageData } from '../src/search/search';
 

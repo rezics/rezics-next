@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { SuggestionResult } from '../suggestions';
+import type { SuggestionResult } from './suggestion-page';
 import type { HeaderSuggestionLoader } from './suggestions';
 import type { SearchParams } from '../search-params';
 
