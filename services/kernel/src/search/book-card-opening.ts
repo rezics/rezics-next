@@ -9,7 +9,7 @@ import type {
   CopyWorkListPresentationResult,
   CopyWorkListPresentationVisit,
 } from '../semantic/index.ts';
-import { openingBookTermMembership } from '../semantic/search-candidate-page.ts';
+import { openingBookTermMembership } from '../semantic/book-term-opening.ts';
 import type { BookPageSummaries, SubjectSummary } from '../semantic/summaries.ts';
 import { createSemanticCopyWorkEvidencePort } from './composition.ts';
 import type { DiscoveryPage, DiscoveryUnionHit } from './discovery.ts';
