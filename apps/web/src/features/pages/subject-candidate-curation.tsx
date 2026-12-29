@@ -1,3 +1,4 @@
+import { useCallback, useLayoutEffect, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { candidateSession, useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { useQueryClient } from '@tanstack/react-query';
@@ -10,7 +11,7 @@ import { sessionQuery, useSession } from '../../session/query';
 import { useSubjectReviewArrival } from './subject-review-arrival';
 
 type SubjectAddress = { id: string; locale: string };
-type Arrival = NonNullable<ReturnType<typeof useSubjectReviewArrival>>;
+type Arrival = NonNullable<ReturnType<typeof useSubjectReviewArrival>['arrival']>;
 
 function ReviewSessionRetry({ locale, arrival }: { locale: string; arrival: Arrival }) {
   const client = useQueryClient();
@@ -35,9 +36,23 @@ function ReviewSessionRetry({ locale, arrival }: { locale: string; arrival: Arri
 }
 
 /** The subject's private curation region shares the existing prepared BFF transport. */
-function SubjectCandidateCurationLive({ id, locale, arrival }: SubjectAddress & { arrival: Arrival }) {
+function SubjectCandidateCurationLive({
+  id,
+  locale,
+  arrival: requested,
+  onContributionPendingChange,
+  onClose,
+}: SubjectAddress & {
+  arrival: Arrival | undefined;
+  onContributionPendingChange: (pending: boolean) => void;
+  onClose: () => void;
+}) {
   const { state } = useSession();
-  if (state === 'unknown') return null;
+  // Only the session generation that received the original entry can continue it at another anchor.
+  const [initial] = useState(requested);
+  useLayoutEffect(() => onClose, [onClose]);
+  const arrival = requested ?? (state === 'signed-in' ? initial : undefined);
+  if (!arrival || state === 'unknown') return null;
   const { initialProperty, sourceReturn, correction } = arrival;
   const source = sourceReturn
     ? { returnHref: sourceReturn, returnLabel: m.subject_sources({}, { locale: locale as never }) }
@@ -54,6 +69,8 @@ function SubjectCandidateCurationLive({ id, locale, arrival }: SubjectAddress & 
           key={`${id}:${locale}:${initialProperty ?? ''}`}
           entryRef={arrival.setControl}
           initialProperty={initialProperty}
+          onClose={onClose}
+          onContributionPendingChange={onContributionPendingChange}
           {...source}
           id={id}
           locale={locale}
@@ -88,6 +105,28 @@ function SubjectCandidateCurationLive({ id, locale, arrival }: SubjectAddress & 
 const SessionCuration = candidateSession(SubjectCandidateCurationLive);
 
 export function SubjectCandidateCuration({ id, locale }: SubjectAddress) {
-  const arrival = useSubjectReviewArrival(id, locale);
-  return arrival ? <SessionCuration id={id} locale={locale} arrival={arrival} /> : null;
+  const { address, arrival } = useSubjectReviewArrival(id, locale);
+  const [submission, setSubmission] = useState<{ address: string; pending: boolean }>();
+  const onClose = useCallback(() => setSubmission(undefined), []);
+  const onContributionPendingChange = useCallback(
+    (pending: boolean) => {
+      setSubmission((current) => (pending ? { address, pending } : current && { ...current, pending }));
+    },
+    [address],
+  );
+  // An unresolved contribution can outlive the entry fragment. Keep its result and focus target
+  // until Close or re-entry. A settled review still follows ordinary anchors on the next visit.
+  const retained = submission && submission.address === address && (submission.pending || !arrival);
+  if (submission && !retained) setSubmission(undefined);
+  if (!arrival && !retained) return null;
+  return (
+    <SessionCuration
+      key={address}
+      id={id}
+      locale={locale}
+      arrival={arrival}
+      onContributionPendingChange={onContributionPendingChange}
+      onClose={onClose}
+    />
+  );
 }

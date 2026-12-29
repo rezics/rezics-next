@@ -169,6 +169,7 @@ function CandidateReviewLive({
   locale,
   transport,
   lifecycle,
+  onContributionPendingChange,
   onRepair,
   entryRef,
   reviewTrigger,
@@ -189,6 +190,7 @@ function CandidateReviewLive({
   locale: string;
   transport: CandidateTransport;
   lifecycle?: CandidateLifecycle;
+  onContributionPendingChange?: (pending: boolean) => void;
   onRepair?: CandidateRepair | undefined;
   entryRef?: Ref<HTMLButtonElement> | undefined;
   reviewTrigger?: HTMLButtonElement;
@@ -217,11 +219,17 @@ function CandidateReviewLive({
   // Queued controls check the holder immediately, even before the disabled state renders.
   const contribution = useRef<ContributionActivity>(null);
   const [activity, setActivity] = useState<'sending' | 'retry' | null>(null);
-  const reportContribution = useCallback((next: ContributionActivity) => {
-    if (next === contribution.current) return;
-    contribution.current = next;
-    setActivity(typeof next === 'function' ? 'retry' : next);
-  }, []);
+  const reportContribution = useCallback(
+    (next: ContributionActivity) => {
+      if (next === contribution.current) return;
+      const wasPending = contribution.current !== null;
+      const pending = next !== null;
+      contribution.current = next;
+      setActivity(typeof next === 'function' ? 'retry' : next);
+      if (wasPending !== pending) onContributionPendingChange?.(pending);
+    },
+    [onContributionPendingChange],
+  );
   const [confirmation, setConfirmation] = useState<CandidateCommand['operation'] | null>(null);
   const [drafts, setDrafts] = useState<Record<string, CandidateDraft>>({});
   const [modes, setModes] = useState<Record<string, 'inherit' | 'replace' | 'suppress'>>({});
