@@ -19,8 +19,7 @@ export {
 } from './problem-error.ts';
 import { commandTimingSnapshot } from '../command/timing.ts';
 import { postHistoryTimingSnapshot } from '../request/post-history-timing.ts';
-import { isImportCatalogueWalk } from '../semantic/import-catalogue-link-trace.ts';
-export { isImportCatalogueWalk } from '../semantic/import-catalogue-link-trace.ts';
+import { isImportCatalogueWalk } from '../imports/catalogue-walk.ts';
 import type { WalkCommitCause, WalkPostgresFailure } from '@rezics/definitions/bulk';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { issuePointers, type RawIssue } from '@rezics/definitions/validate';

@@ -89,7 +89,8 @@ import { readRevisionDetail } from '../revision-detail.ts';
 import { createApp } from '../../http/app.ts';
 import { customMethod, defineRateLimit } from '../../http/route-metadata.ts';
 import { HistoryReceiptTooLargeError } from '../../history/contract/errors.ts';
-import { isImportCatalogueWalk, ProblemError, problemSchema } from '../../http/problem.ts';
+import { ProblemError, problemSchema } from '../../http/problem.ts';
+import { isImportCatalogueWalk } from '../../imports/catalogue-walk.ts';
 import {
   IDEMPOTENCY_HEADER,
   actionCatalogue,
