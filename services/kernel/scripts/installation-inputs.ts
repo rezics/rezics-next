@@ -1,3 +1,12 @@
+// The Auth host selects the workflow schema, launches DBOS, then installs its own triggers.
+export const authWorkflowStartupInputs = [
+  'services/auth/src/host.ts',
+  'services/auth/src/maintenance.ts',
+  'services/auth/src/workflows.ts',
+  'services/auth/src/erasure-copy.ts',
+  'services/auth/src/adapters/request-retention.ts',
+] as const;
+
 /** Select DBOS and dbmate independently for Kernel and Auth from their frozen workspace manifests. */
 export function serviceInstallerSelection(
   repositoryManifest: string,

@@ -7,6 +7,7 @@ import { availableParallelism } from 'node:os';
 import { join, resolve } from 'node:path';
 import { migrateExisting } from '../../services/kernel/scripts/migrations.ts';
 import { rekeyEntries, reyloAnalysisCommand, writeReyloProject } from '../../services/kernel/scripts/reylo-project.ts';
+import { nativeInstallationInputs } from './native-installation.ts';
 
 const directory = resolve(import.meta.dir, 'analysis');
 const workspace = resolve(import.meta.dir, '../../services/kernel');
@@ -14,6 +15,7 @@ const image = readFileSync(join(import.meta.dir, 'database.yaml'), 'utf8').match
   /image: (postgres:[^\s]+@sha256:[a-f0-9]{64})/u,
 )?.[1];
 if (!image) throw Error('Expected a pinned database image');
+const inputs = nativeInstallationInputs();
 const name = 'rezics-analysis-' + randomUUID();
 const password = randomBytes(24).toString('base64url');
 const docker = (...args: string[]) =>
@@ -68,6 +70,7 @@ try {
   if ((await Promise.all(jobs)).some((status) => status !== 0)) throw Error('SQL analysis failed');
   rekeyEntries(join(directory, 'reylo/.cache/queries'), null);
   writeReyloProject(directory, '');
+  await Bun.write(join(directory, 'native-installation.json'), JSON.stringify(inputs) + '\n');
   console.log('Prepared offline SQL', files.length);
 } finally {
   docker('rm', '--force', '--volumes', name);

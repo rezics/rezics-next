@@ -13,7 +13,10 @@ import { fileRegistrations, MANIFEST_PATH, productionOwnership } from './archite
 import { reviewPublishedImports } from './architecture.ts';
 import { publishedAcceptanceAdvice } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
-import { serviceInstallerSelection } from '../services/kernel/scripts/installation-inputs.ts';
+import {
+  authWorkflowStartupInputs,
+  serviceInstallerSelection,
+} from '../services/kernel/scripts/installation-inputs.ts';
 import { parseSharedMigrations } from '../services/kernel/scripts/migration-versions.ts';
 
 const dev = 'refs/heads/dev';
@@ -89,7 +92,7 @@ function git(cwd: string, ...args: string[]): string {
   return result.stdout;
 }
 
-/** SQL versions omit the DBOS schema. Only the selected SDK patch affects that installation. */
+/** SQL versions omit the SDK's schema and the triggers Auth installs after launch. */
 export function publishedInstallerChanges(root: string, base: string, tip: string, files: Set<string>): string[] {
   const review = new Set<string>();
   if (files.has('services/kernel/scripts/migration-versions.ts')) review.add('Platform shared selection');
@@ -116,6 +119,7 @@ export function publishedInstallerChanges(root: string, base: string, tip: strin
     if (before.dbos !== after.dbos || before.patch !== after.patch || (after.patch && files.has(after.patch)))
       review.add(service === 'kernel' ? migration : 'Auth DBOS startup');
   }
+  if (authWorkflowStartupInputs.some((file) => files.has(file))) review.add('Auth DBOS startup');
   return [...review];
 }
 
@@ -158,10 +162,17 @@ function reportMigrationChanges(root: string, tip: string, changes: [string, str
 }
 
 /** Inspect only changed guides and their aggregate scopes at the published revision. */
-export async function publishedDocumentSizeIssues(root: string, tip: string, changes: [string, string][]) {
+export async function publishedDocumentIssues(root: string, tip: string, changes: [string, string][]) {
   if (!changes.length) return [];
   if (changes.length > 1024) throw new Error('Large document change');
-  const { BUDGETS_PATH, BASELINE_PATH, documentSizePolicy } = await import('./docs-check.ts');
+  const {
+    BUDGETS_PATH,
+    BASELINE_PATH,
+    documentSizePolicy,
+    researchStudy,
+    researchOwnerCandidates,
+    researchOwnerIssue,
+  } = await import('./docs-check.ts');
   function objects(args: string[], input = '') {
     const result = spawnSync('git', ['--no-replace-objects', '--no-lazy-fetch', '--literal-pathspecs', ...args], {
       cwd: root,
@@ -171,7 +182,7 @@ export async function publishedDocumentSizeIssues(root: string, tip: string, cha
       timeout: 2500,
       maxBuffer: 1024 * 1024,
     });
-    if (result.error || result.status !== 0) throw new Error('Cannot read published document sizes');
+    if (result.error || result.status !== 0) throw new Error('Cannot read published documents');
     return result.stdout.split('\0');
   }
 
@@ -219,7 +230,33 @@ export async function publishedDocumentSizeIssues(root: string, tip: string, cha
       sizes.set(row.slice(tab + 1), size);
     }
   }
-  return policy.review(sizes).violations.sort();
+  const issues = policy.review(sizes).violations;
+  const studies = changes.filter(([status, file]) => status !== 'D' && researchStudy(file)).map(([, file]) => file);
+  if (!studies.length) return issues.sort();
+
+  try {
+    // Read only changed studies and test candidate modes at the same tip, even after a concurrent publication.
+    const batch = (files: string[]) => files.map((file) => tip + ':' + file + '\0').join('');
+    const content = objects(['cat-file', '-Z', '--batch=%(objectmode)'], batch(studies));
+    if (content.length !== studies.length * 2 + 1) throw new Error('Unexpected study content');
+    const owners = studies.map((file, i) =>
+      regular(content[i * 2]!) ? researchOwnerCandidates(root, file, content[i * 2 + 1]!) : [],
+    );
+    const targets = [...new Set(owners.flat())];
+    const modes = targets.length ? objects(['cat-file', '-Z', '--batch-check=%(objectmode)'], batch(targets)) : [''];
+    if (modes.length !== targets.length + 1) throw new Error('Unexpected owner metadata');
+    const present = new Set(targets.filter((_, index) => regular(modes[index]!)));
+    for (const [index, file] of studies.entries()) {
+      const issue = researchOwnerIssue(
+        file,
+        owners[index]!.find((candidate) => present.has(candidate)),
+      );
+      if (issue) issues.push(issue);
+    }
+  } catch {
+    issues.push('Could not verify changed research owners at ' + tip + '. Check their Current contract links.');
+  }
+  return issues.sort();
 }
 
 function refTip(cwd: string, ref: string): string | undefined {
@@ -577,7 +614,7 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
     const edited: string[] = [];
     const sources: string[] = [];
     const migrations: [string, string][] = [];
-    const installerInputs = new Set<string>();
+    const changedFiles = new Set<string>();
     const documents: [string, string][] = [];
     try {
       const fields = git(
@@ -598,12 +635,7 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
         if (fields[i] === 'D') removed.push(file);
         else if (file === MANIFEST_PATH || /\.[cm]?[jt]sx?$/.test(file)) sources.push(file);
         if (file.startsWith('services/')) migrations.push([fields[i]!, file]);
-        if (
-          file === 'package.json' ||
-          file.startsWith('patches/') ||
-          /^services\/(kernel|auth)\/(package\.json|scripts\/)/.test(file)
-        )
-          installerInputs.add(file);
+        changedFiles.add(file);
         if (!file.startsWith('.temp/') && /(?:\.md|\.capabilities\.[^/]*)$/.test(file))
           documents.push([fields[i]!, file]);
       }
@@ -619,9 +651,9 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
     } catch {
       console.warn('Could not identify changed migration inputs. Publication and retirement succeeded.');
     }
-    if (installerInputs.size) {
+    if (changedFiles.size) {
       try {
-        const review = publishedInstallerChanges(root, base, tip, installerInputs);
+        const review = publishedInstallerChanges(root, base, tip, changedFiles);
         if (review.length)
           console.warn(
             `Review ${review.join(', ')} at ${tip} before reusing database evidence. SQL digests omit installer changes.`,
@@ -635,15 +667,15 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
     if (documents.length) {
       const review = `bun scripts/docs-check.ts --changed ${base}`;
       try {
-        const issues = await publishedDocumentSizeIssues(root, tip, documents);
+        const issues = await publishedDocumentIssues(root, tip, documents);
         for (const issue of issues.slice(0, 8))
           console.warn('Review ' + issue.slice(0, 320).replace(/[\x00-\x1f\x7f]/g, '?'));
         if (issues.length) {
           const more = issues.length > 8 ? String(issues.length - 8) + ' more findings. ' : '';
-          console.warn(more + 'Inspect document sizes at ' + tip + ' with ' + review);
+          console.warn(more + 'Inspect documents at ' + tip + ' with ' + review);
         }
       } catch {
-        console.warn(`Document size review unavailable. Publication and retirement succeeded. Inspect with ${review}`);
+        console.warn(`Document review unavailable. Publication and retirement succeeded. Inspect with ${review}`);
       }
     }
     if (added.length || removed.length || sources.length) {

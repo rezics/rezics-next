@@ -272,7 +272,7 @@ function decoded(value: string): string {
   }
 }
 
-function linkTarget(root: string, source: string, target: string): { file: string; anchor: string } | undefined {
+function linkCandidates(root: string, source: string, target: string) {
   if (isExternal(target)) return undefined;
   const hashAt = target.indexOf('#');
   const rawPath = (hashAt < 0 ? target : target.slice(0, hashAt)).split('?')[0];
@@ -285,25 +285,46 @@ function linkTarget(root: string, source: string, target: string): { file: strin
       ? path.resolve(root, siteRoot, `.${decoded(rawPath)}`)
       : path.resolve(path.dirname(sourcePath), decoded(rawPath));
   const relative = path.relative(root, resolved);
-  if (relative.startsWith('..') || path.isAbsolute(relative)) return { file: relative, anchor };
+  if (relative.startsWith('..') || path.isAbsolute(relative)) return { candidates: [], fallback: relative, anchor };
 
   const candidates = [resolved];
   if (!path.extname(resolved)) candidates.push(`${resolved}.md`);
   candidates.push(path.join(resolved, 'README.md'), path.join(resolved, 'index.md'));
-  for (const candidate of candidates) {
-    try {
-      const candidateStat = statSync(candidate);
-      if (candidateStat.isFile()) return { file: path.relative(root, candidate).split(path.sep).join('/'), anchor };
-      if (candidateStat.isDirectory()) continue;
-    } catch {
-      // Try the next conventional Markdown target.
-    }
-  }
-  return { file: path.relative(root, resolved).split(path.sep).join('/'), anchor };
+  const files = candidates.map((candidate) => path.relative(root, candidate).split(path.sep).join('/'));
+  return { candidates: files, fallback: files[0]!, anchor };
 }
 
-function statSync(file: string): { isFile(): boolean; isDirectory(): boolean } {
-  return fsLstatSync(file);
+function linkTarget(root: string, source: string, target: string): { file: string; anchor: string } | undefined {
+  const link = linkCandidates(root, source, target);
+  if (!link) return;
+  const file = link.candidates.find((candidate) => {
+    try {
+      return fsLstatSync(path.join(root, candidate)).isFile();
+    } catch {
+      return false;
+    }
+  });
+  return { file: file ?? link.fallback, anchor: link.anchor };
+}
+
+export function researchStudy(file: string) {
+  return file.startsWith('docs/research/') && file.endsWith('.md') && file !== 'docs/research/README.md';
+}
+
+/** Resolve the same Markdown links in the checkout and in a published Git tree. */
+export function researchOwnerCandidates(root: string, source: string, text: string) {
+  const target = researchContract(text);
+  return target ? (linkCandidates(root, source, target)?.candidates ?? []).filter((file) => !file.includes('\0')) : [];
+}
+
+export function researchOwnerIssue(file: string, owner: string | undefined) {
+  if (owner?.endsWith('.md') && !owner.startsWith('docs/research/')) return;
+  return safeLine(
+    'research-contract',
+    file,
+    'missing current owner',
+    'link [Current contract] below the title to a tracked owner outside research',
+  );
 }
 
 export function* localDocumentLinks(root: string, source: string, text: string) {
@@ -664,7 +685,7 @@ export async function runDocsCheck(
 
   const markdownMemory = new Map<string, ParsedMarkdown>();
   for (const file of allFiles) {
-    if (!file.startsWith('docs/research/') || !file.endsWith('.md') || file === 'docs/research/README.md') continue;
+    if (!researchStudy(file)) continue;
     if (!sizes.has(file)) {
       if (fsLstatSync(path.join(root, file), { throwIfNoEntry: false })?.isSymbolicLink())
         violations.push(
@@ -672,23 +693,10 @@ export async function runDocsCheck(
         );
       continue;
     }
-    const contract = researchContract(await readFile(path.join(root, file), 'utf8'));
-    const target = contract && linkTarget(root, file, contract);
-    if (
-      !target ||
-      target.file.startsWith('docs/research/') ||
-      !target.file.endsWith('.md') ||
-      !tracked.includes(target.file) ||
-      !sizes.has(target.file)
-    )
-      violations.push(
-        safeLine(
-          'research-contract',
-          file,
-          'missing current owner',
-          'link [Current contract] below the title to a tracked owner outside research',
-        ),
-      );
+    const candidates = researchOwnerCandidates(root, file, await readFile(path.join(root, file), 'utf8'));
+    const owner = candidates.find((candidate) => sizes.has(candidate));
+    const issue = researchOwnerIssue(file, owner && tracked.includes(owner) ? owner : undefined);
+    if (issue) violations.push(issue);
   }
 
   const allMarkdown = allFiles.filter((file) => liveMarkdown(file) && sizes.has(file));

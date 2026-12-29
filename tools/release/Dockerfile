@@ -16,14 +16,12 @@ RUN --network=none <<'SH'
 set -eu
 export BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
 test -s "$REYLO_CONFIG"
+bun --no-install tools/release/native-installation.ts
 bun --no-install services/auth/scripts/production.ts bindings >/dev/null
 cd services/kernel
 bun --no-install node_modules/.bin/dbmate --version
 bun --no-install node_modules/.bin/dbos --version
 bun --no-install -e '
-  import { accessSync, constants } from "node:fs";
-  import { platformSharedMigrations } from "./scripts/migration-versions.ts";
-  for (const file of platformSharedMigrations(".")) accessSync("db/" + file, constants.R_OK);
   await import("../auth/scripts/migrations.ts");
   await import("./scripts/migrations.ts");
   await import("./scripts/search.ts");
