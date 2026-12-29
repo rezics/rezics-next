@@ -237,6 +237,7 @@
       "path": "apps/library/src",
       "extensions": [".ts", ".tsx", ".js", ".jsx", ".mts", ".cts", ".mjs", ".cjs", ".css", ".json", ".svg"],
       "exclude": [
+        "**/*.fixture.*",
         "**/*.test.*",
         "**/*.spec.*",
         "**/*.stories.*",
