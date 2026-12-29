@@ -804,6 +804,12 @@ export type {
   OriginalLifecycleResultPort,
 } from './native-lifecycle-results.ts';
 export type { NativeSessionRevocationBinding, NativeSessionRevocationResultPort } from './native-session-revocation.ts';
+export type {
+  SecurityAdvice,
+  SecurityPageEnvelope,
+  SecurityPagePasskey,
+  SecurityPageSession,
+} from './security-page.ts';
 export {
   securityResponseLimits,
   securityScopeLimit,

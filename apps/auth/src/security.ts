@@ -4,6 +4,8 @@ import {
   securityFixedResponseByteBudgets,
   type CredentialEffectErrorResponse,
   type NamedDevice,
+  type SecurityPageEnvelope,
+  type SecurityAdvice,
 } from '@rezics/auth-contract';
 import { readNativeAccountSessionAuthority } from './account-session';
 import { securityResponseLimits } from '@rezics/auth-contract';
@@ -11,13 +13,7 @@ import { privateAuthRead } from './private-auth-read';
 import { AUTH_POST_TIMEOUT_MS, authPost, failureMessage } from './api';
 import { readJsonBounded } from './private-auth-json';
 import { m } from './paraglide/messages.js';
-import {
-  issuerSecurityJsonRequest,
-  loadSecurityPage,
-  parseSecurityPasskeys,
-  type SecurityPageEnvelope,
-  type SecurityAdvice,
-} from './security-inventory';
+import { issuerSecurityJsonRequest, loadSecurityPage, parseSecurityPasskeys } from './security-inventory';
 import { performSecurityAction } from './security-reconciliation';
 import {
   classifyPasswordChangeReply,

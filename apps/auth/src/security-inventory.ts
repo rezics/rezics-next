@@ -8,13 +8,13 @@ import {
   isNamedDevice,
   CONSENT_REDUCTION_MAX_ERROR_BYTES,
   CONSENT_PAGE_MAX_SCOPES,
+  type SecurityPageEnvelope,
+  type SecurityAdvice,
 } from '@rezics/auth-contract';
 import { privateAuthRead } from './private-auth-read';
 import { readJsonBounded } from './private-auth-json';
 import { serverSecurityInventoryResponseByteBudget } from './security-response-config';
 import { readSecurityIssuerResponse } from './security-response-config';
-import type { SecurityPageEnvelope, SecurityAdvice } from '../../../services/auth/src/security-page';
-export type { SecurityPageEnvelope, SecurityAdvice } from '../../../services/auth/src/security-page';
 
 // Closed public DTOs from Auth's security inventory. Never keep native metadata.
 export type OwnedClient = { client_id: string; display_name: string | null; disabled: boolean; scopes: string[] };

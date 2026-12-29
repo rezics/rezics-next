@@ -4,7 +4,7 @@ import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { PasswordInput } from './password-input';
 import { useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { m } from './paraglide/messages.js';
-import type { SecurityAdvice } from './security-inventory';
+import type { SecurityAdvice } from '@rezics/auth-contract';
 import {
   passwordLengthValid,
   type PasswordChangeAttempt,

@@ -1,9 +1,5 @@
 export { signInPage } from '../../../services/auth/src/signin-page';
-import type {
-  SecurityPageEnvelope,
-  SecurityPageSession,
-  SecurityPagePasskey,
-} from '../../../services/auth/src/security-page';
+import type { SecurityPageEnvelope, SecurityPageSession, SecurityPagePasskey } from '@rezics/auth-contract';
 
 // Public native DTO fixture for issuer HTTP tests; no credential material.
 export function securityEnvelope(

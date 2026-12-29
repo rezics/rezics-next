@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { AuthButton as Button } from './button';
 import { m } from './paraglide/messages.js';
-import type { SecurityAdvice } from './security-inventory';
+import type { SecurityAdvice } from '@rezics/auth-contract';
 import type { PasswordChangeReturnHistory } from './password-change-return';
 
 type Props = {
