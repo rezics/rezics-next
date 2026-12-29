@@ -5,6 +5,7 @@ import { verifyPassword } from 'better-auth/crypto';
 import { exportJWK, generateKeyPair } from 'jose';
 import { testDatabase } from '../scripts/database.ts';
 import * as Auth from '../src/index.ts';
+import { insertPublicRegistrationStage, publicRegistrationStage } from './support/public-registration-stage.ts';
 
 let fixture: ReturnType<typeof testDatabase>;
 let database: Pool;
@@ -138,12 +139,11 @@ test('staging, ciphertext, user existence and legacy approval cannot mint produc
   approvals.set('legacy', { accountId: 'legacy' });
   const result = await service.internal.provisionPassword(input('legacy'));
   expect(result.provisioningEvidence).toBeUndefined();
-  await database.query(
-    `INSERT INTO auth_registration_stage
-    (registration_id,request_key,handle,account_id,reservation_id,request_digest,ciphertext)
-    VALUES ('stage','stage','stage','staged','reservation-stage',$1,$1)`,
-    [Buffer.from('ciphertext')],
-  );
+  await insertPublicRegistrationStage(database, {
+    ...publicRegistrationStage('stage', { accountId: 'staged' }),
+    reservation_id: 'reservation-stage',
+    ciphertext: Buffer.from('ciphertext'),
+  });
   const locator = {
     receiptKey: 'receipt-legacy',
     accountId: 'legacy',
