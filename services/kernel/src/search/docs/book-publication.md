@@ -331,6 +331,10 @@ actual area again on a larger population or after statistics change.
 For a published pair, the signed window's `publication` field carries the original
 UTC ranking time and public freshness state. Only anonymous complete PIT continuations
 accept it. An oversized locator skips publication and keeps its ordinary cursor.
+After current disclosure, the listener decodes just the requested page from the
+pair. Next takes its ranking time and freshness from that same window's publication.
+A warm First followed by a warm Next decodes two page objects in total, down
+from four. Each visitor still proves the complete set of originals.
 A receiving listener without the issuing listener's local credit
 must open the original retained execution, verify the selected physical identity
 and obtain current freshness and disclosure evidence. It returns the authenticated

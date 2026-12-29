@@ -81,6 +81,9 @@ const keyOf = (request: string) => createHash('sha256').update(request).digest('
 const identityOf = (rank: BookRankWindowCursor) =>
   rank.queried.snapshot.observation + '/' + rank.execution + '/' + rank.consumed;
 const limits = { maxEntries: 64, maxBytes: 4 * 1024 * 1024, maxEntryBytes: 192 * 1024, ttlMs: 5000 };
+// Compact JSON escapes line feeds. Separate the pages at the same three-byte
+// cost as a two-element array so each visitor can decode just one page.
+const pageBoundary = '\n,\n';
 
 function publicInputs(ids: readonly string[], positions: readonly string[], keyword: string) {
   const inputs = publicBookInputs(ids, positions, keyword);
@@ -275,7 +278,8 @@ export class PublicBookSessions {
         const latest = self.latest.get(key);
         const current = latest && self.sessions.get(latest);
         if (current && current.proof.openedAt.monotonic > prior.openedAt.monotonic) return;
-        const session = self.sessions.set(id, { ...prior, rank: closing }, '[' + entry.encoded + ',' + encoded + ']', {
+        const pair = entry.encoded + pageBoundary + encoded;
+        const session = self.sessions.set(id, { ...prior, rank: closing }, pair, {
           openedAtMs: prior.openedAt.wall,
         });
         if (!session) return;
@@ -509,14 +513,18 @@ export class PublicBookSessions {
       reply: async (): Promise<{ page: DiscoveryHttpPage; publish(): boolean } | undefined> => {
         if (refusal) throw refusal.error;
         if (!confirmed || !runtime.open() || !admitted() || Date.now() >= authorize.expires) return;
-        const pages = JSON.parse(entry.encoded) as [DiscoveryHttpPage, DiscoveryHttpPage];
-        const page = pages[opening ? 0 : 1];
-        // BM25 and the represented observation belong to the original
-        // complete cut, even when the closing Page Two was read later.
-        page.as_of = pages[0].as_of;
-        if (pages[0].freshness) page.freshness = pages[0].freshness;
-        else delete page.freshness;
+        const boundary = entry.encoded.indexOf(pageBoundary);
+        const publication = state.retained?.publication;
+        if (boundary < 0 || !publication) throw new Error('Incomplete published Book pair');
+        const page = JSON.parse(
+          opening ? entry.encoded.slice(0, boundary) : entry.encoded.slice(boundary + pageBoundary.length),
+        ) as DiscoveryHttpPage;
         if (opening) page.next = await encodeDiscoveryCursor(runtime.keys, binding, state, proof.issued);
+        else {
+          // The signed First observation owns the ranking time on both pages.
+          page.as_of = publication.as_of;
+          page.freshness = { state: publication.freshness.state };
+        }
         if (proof.moreKinds)
           page.kinds.next = await encodeSearchCursor(
             runtime.keys,
@@ -534,8 +542,9 @@ export class PublicBookSessions {
           );
         const current = () => admitted() && runtime.open() && owners.current() && Date.now() < authorize.expires;
         if (!current()) return;
+        page.bookDisclosureChecked = true;
         return {
-          page: { ...page, bookDisclosureChecked: true },
+          page,
           // Facets can take another permit after signing. Keep this exact
           // slot provisional until the route has encoded the entire reply.
           publish: () => {

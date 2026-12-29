@@ -1079,6 +1079,7 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
         olderNext.detail,
       ).toBe(true);
       expect(olderNext.body.as_of).toEqual(older.body.as_of);
+      expect(olderNext.body.freshness).toEqual(older.body.freshness);
       const pendingVisit = await send(1);
       expect(
         pendingVisit.serving.some(({ result }) => result === 'session_reused'),
