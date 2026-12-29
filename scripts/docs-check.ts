@@ -33,6 +33,14 @@ function splitGitPaths(value: string): string[] {
   return value.split('\0').filter(Boolean);
 }
 
+function addParentDirectories(file: string, directories: Set<string>) {
+  let directory = path.posix.dirname(file);
+  while (directory !== '.' && !directories.has(directory)) {
+    directories.add(directory);
+    directory = path.posix.dirname(directory);
+  }
+}
+
 function parseDiff(root: string, base: string): DiffEntry[] {
   const value = runGit(root, ['diff', '--name-status', '-z', '--find-renames', base, '--']);
   const parts = splitGitPaths(value);
@@ -770,10 +778,19 @@ export async function runDocsCheck(
     }
   }
 
+  const trackedDirectories = new Set<string>();
+  for (const file of tracked) if (sizes.has(file)) addParentDirectories(file, trackedDirectories);
   const linkSources = new Map<string, Set<string>>();
   const sourceSet = changedMode ? new Set(changedMarkdown) : new Set(allMarkdown);
   // A moved heading breaks incoming links even if the filename is unchanged.
   if (changedMode && diffPaths.size) {
+    // Git reports files. A directory link also breaks when it loses its last tracked file.
+    const parents = new Set<string>();
+    for (const { status, oldPath } of diff) {
+      if (/^[DRT]/.test(status)) addParentDirectories(oldPath, parents);
+    }
+    for (const directory of parents) if (!trackedDirectories.has(directory)) diffPaths.add(directory);
+
     for (const source of allMarkdown) {
       const parsed = await parsedMarkdown(root, source, markdownMemory, io.markdownStat);
       for (const link of parsed.links) {
@@ -813,12 +830,7 @@ export async function runDocsCheck(
       } catch {
         // Report below with a stable missing-target rule.
       }
-      if (
-        targetStat?.isDirectory() &&
-        !resolved.anchor &&
-        tracked.some((file) => file.startsWith(`${resolved.file}/`) && sizes.has(file))
-      )
-        continue;
+      if (targetStat?.isDirectory() && !resolved.anchor && trackedDirectories.has(resolved.file)) continue;
       if (!targetStat?.isFile() || targetStat.isSymbolicLink()) {
         violations.push(
           safeLine(
