@@ -41,8 +41,9 @@ returns to the repository. A project with three components appears once with thr
 Review all pages and detach or move those components before deleting the repository.
 
 Use **Resource actions** to edit, copy or delete the definition. A copy requires a different
-destination. Review each component in that destination or detach it. The copy preserves the
-resource ID and uses a create-only write. An existing or retired ID cannot be overwritten.
+destination. Choose a repository in that destination for each component or detach it.
+Saving from this device to your personal library keeps the resource and target IDs. Other
+copies receive new IDs. A copy cannot overwrite an existing or retired ID.
 Edits and deletions use the revision that opened the editor. Removing a link leaves files intact.
 
 ## Review this device

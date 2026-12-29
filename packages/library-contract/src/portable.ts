@@ -47,6 +47,23 @@ export function newLibraryId(): string {
   return time.slice(0, 8) + '-' + time.slice(8) + '-7' + id.slice(15);
 }
 
+/** Keep relative paths as draft hints. A destination repository must be chosen explicitly. */
+export function prepareLibraryCopy(
+  source: Pick<LibraryResource, 'id' | 'targets'>,
+  from: LibraryScope,
+  to: LibraryScope,
+) {
+  if (from === to) throw new Error('Choose another library.');
+  const promote = from === 'local' && to === 'personal';
+  return {
+    id: promote ? source.id : newLibraryId(),
+    targets: source.targets.map(({ repositoryId: _repository, ...target }) => ({
+      ...target,
+      id: promote ? target.id : newLibraryId(),
+    })),
+  };
+}
+
 export function isLibraryScope(value: unknown): value is LibraryScope {
   if (value === 'local' || value === 'personal') return true;
   if (typeof value !== 'string' || !value.startsWith('organization:')) return false;

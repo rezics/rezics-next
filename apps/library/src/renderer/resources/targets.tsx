@@ -109,6 +109,7 @@ export function TargetEditor({
   const web = kind === 'link' || kind === 'roblox' || kind === 'repository';
   const requiredUrl = kind === 'link' || kind === 'roblox';
   const linked = component && !!repositoryId;
+  const needsRepository = component && !repositoryId && !!path;
   const target: LibraryTarget = {
     id: initial.id,
     kind,
@@ -129,6 +130,7 @@ export function TargetEditor({
       />
     );
   function submit() {
+    if (needsRepository) return setProblem('Choose a repository here or detach this component.');
     if (linked && verified !== repositoryId) return setProblem('Check the repository before keeping this component.');
     if (!name.trim()) return setProblem('Name this target.');
     if (web && (requiredUrl || url.trim()) && !isLibraryUrl(url.trim(), kind === 'roblox')) {
@@ -194,6 +196,11 @@ export function TargetEditor({
         )}
         {component && (
           <>
+            {needsRepository && (
+              <p className="resource-warning">
+                Choose a repository in this library for <bdi>{path}</bdi> or detach the component.
+              </p>
+            )}
             {repositoryId && (
               <>
                 <RepositoryName api={api} scope={scope} id={repositoryId} verify={setVerified} />
@@ -214,8 +221,15 @@ export function TargetEditor({
                   <GitBranch />
                   {repositoryId ? 'Change repository' : 'Use a repository'}
                 </Button>
-                {repositoryId && (
-                  <Button variant="ghost" onClick={() => setRepositoryId(undefined)}>
+                {(repositoryId || needsRepository) && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setRepositoryId(undefined);
+                      setPath('');
+                      setVerified(undefined);
+                    }}
+                  >
                     Detach
                   </Button>
                 )}
@@ -237,7 +251,7 @@ export function TargetEditor({
         <Button variant="outline" onClick={cancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={linked && verified !== repositoryId}>
+        <Button type="submit" disabled={needsRepository || (linked && verified !== repositoryId)}>
           Keep target
         </Button>
       </DialogFooter>

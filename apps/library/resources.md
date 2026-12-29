@@ -130,7 +130,10 @@ with the current `expectedRevision` and a fresh `commandId`. For retirement, set
 null at the current revision. A write returns the ID and revision. Read back by ID. On
 `write-unconfirmed` or a lost response, reconcile by ID and replay only identical input with
 the original command ID. A conflicting definition needs another review. To share with a
-different scope, review the destination, references and selected content before creating there.
+different scope, review the source revision, destination, references and selected content
+before creating there. Preserve IDs only when saving from this device to the personal
+library. For team copies, request new resource and target IDs. Choose a repository in
+the destination for each component or remove both the repository and relative path.
 Local associations stay separate.
 
 ## Choose the local destination

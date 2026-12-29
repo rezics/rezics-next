@@ -19,10 +19,11 @@ from [release admission](../products/scope.md).
 Follow the [resource model](scale.md#resource-identity). Keep private records out of public
 search. A private annotation or source link cannot publish a Subject. A public correction
 cannot silently merge projects or installations. Use one portable definition format across
-local, personal and organization scopes. A local resource can be explicitly saved to an
-account under the same ID with collision checks. Copying to an organization requires an
-explicitly selected definition and destination. A reused UUID in another scope has no
-authority over a previous binding.
+local, personal and organization scopes. Saving an offline resource to the personal library
+preserves its resource and target IDs with collision checks. Other copies receive independent
+IDs. Recheck the source revision before copying. Choose a repository in the destination
+or detach each component. Never look up the source's repository ID in the destination by
+default. A reused UUID in another scope has no authority over a previous binding.
 
 The account or organization owns the portable definition. Resolve organization access for
 each read, command, continuation and replay. Drop inaccessible data and pending handles

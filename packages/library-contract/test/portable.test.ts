@@ -6,8 +6,32 @@ import {
   libraryLink,
   newLibraryId,
   parseLibraryLink,
+  prepareLibraryCopy,
   type LibraryRef,
 } from '../src/index.ts';
+
+test('private promotion preserves identities and a team copy needs independent targets and repository choices', () => {
+  const team = `organization:${newLibraryId()}` as const;
+  const target = {
+    id: newLibraryId(),
+    kind: 'folder' as const,
+    name: 'Web',
+    repositoryId: newLibraryId(),
+    relativePath: 'apps/web',
+  };
+  const source = { id: newLibraryId(), targets: [target] };
+  const personal = prepareLibraryCopy(source, 'local', 'personal');
+  expect(personal.id).toBe(source.id);
+  expect(personal.targets[0]?.id).toBe(target.id);
+  expect(isLibraryTarget(personal.targets[0])).toBe(false);
+  const copy = prepareLibraryCopy(source, 'personal', team);
+  expect(copy.id).not.toBe(source.id);
+  expect(copy.targets[0]?.id).not.toBe(target.id);
+  expect(copy.targets[0]).not.toHaveProperty('repositoryId');
+  expect(copy.targets[0]?.relativePath).toBe('apps/web');
+  expect(isLibraryTarget({ ...copy.targets[0], repositoryId: newLibraryId() })).toBe(true);
+  expect(() => prepareLibraryCopy(source, team, team)).toThrow();
+});
 
 test('a task link carries one exact destination and local identifiers stay out of Web URLs', () => {
   const resourceId = newLibraryId();

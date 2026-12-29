@@ -34,6 +34,12 @@ its current revision. Retire with a null draft. New instructions need new comman
 The reader can return an earlier receipt on replay. Read the current definition before
 attempting another change.
 
+Use `prepareLibraryCopy(source, from, to)` once when choosing a destination for a copy.
+It retains a component's relative path for review and drops its source repository reference.
+Select a destination repository or remove the path before submitting. Save the new definition
+with revision zero. Reuse its IDs and command on retry. Follow the
+[identity rules](../../docs/architecture/library.md#one-authority-per-fact) for offline promotion.
+
 Use `reader.find({ scope: command.scope, repositoryId })` to list resources that reference
 this repository. Keep following `next` even when a text filter returns an empty page.
 The result includes every matching component within each definition. A folder lookup

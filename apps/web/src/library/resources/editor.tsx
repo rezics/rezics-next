@@ -8,6 +8,7 @@ import {
   isLibraryRelativePath,
   isLibraryUrl,
   newLibraryId,
+  prepareLibraryCopy,
   resourceKinds,
   targetKinds,
   type LibraryDraft,
@@ -24,11 +25,6 @@ import { field, kindNames, link, muted, resourceHref } from './common';
 import type { Access } from './operations';
 import { TargetFields, type DraftTarget } from './target';
 import { UsedBy } from './used-by';
-
-function copiedTarget(target: LibraryTarget): DraftTarget {
-  const { repositoryId, ...rest } = target;
-  return { ...rest, id: newLibraryId(), ...(repositoryId ? { chooseAgain: true } : {}) };
-}
 
 function definition(form: FormData, kind: LibraryResourceKind, targets: DraftTarget[]): LibraryDraft | string {
   const text = (name: string) => String(form.get(name) ?? '').trim();
@@ -83,10 +79,13 @@ export function Editor({
   complete: (change: LibraryWrite) => void;
 }) {
   const initial = resource ?? source;
-  const [id] = useState(() => resource?.id ?? newLibraryId());
+  const [copy] = useState(() => source && prepareLibraryCopy(source, 'personal', scope));
+  const [id] = useState(() => resource?.id ?? copy?.id ?? newLibraryId());
   const [kind, changeKind] = useState<LibraryResourceKind>(initial?.kind ?? 'project');
   const [targets, changeTargets] = useState<DraftTarget[]>(() =>
-    source ? source.targets.map(copiedTarget) : (resource?.targets ?? []),
+    copy
+      ? copy.targets.map((target) => ({ ...target, chooseAgain: !!target.relativePath }))
+      : (resource?.targets ?? []),
   );
   const [targetKind, chooseKind] = useState<Exclude<LibraryTarget['kind'], 'repository'>>('folder');
   const [confirm, deleting] = useState(false);
@@ -120,6 +119,18 @@ export function Editor({
     active.current = controller;
     fail(undefined);
     wait(true);
+    if (source && !retry) {
+      const latest = await access
+        .send({ op: 'get', scope: 'personal', id: source.id }, controller.signal)
+        .catch(() => ({ op: 'failed', status: 503 }) as const);
+      if (!access.current() || controller.signal.aborted) return;
+      if (latest.op !== 'get' || latest.value?.revision !== source.revision) {
+        active.current = null;
+        wait(false);
+        fail(m.library_resource_conflict());
+        return;
+      }
+    }
     const result = await access
       .send({ op: 'save', change: write }, controller.signal)
       .catch(() => ({ op: 'failed', status: 503 }) as const);

@@ -1,6 +1,7 @@
 import {
   isLibraryDraft,
   newLibraryId,
+  prepareLibraryCopy,
   type LibraryDesktopApi,
   type LibraryDraft,
   type LibraryRef,
@@ -68,7 +69,10 @@ export function ResourceEditor({
       original?.targets ?? (request.mode === 'create' && request.locationKind ? [newTarget(request.locationKind)] : []),
   );
   const [editing, setEditing] = useState<LibraryTarget>();
-  const [unconfirmed, setUnconfirmed] = useState<string[]>([]);
+  const unconfirmed = targets
+    .filter((target) => target.relativePath && !target.repositoryId)
+    .map((target) => target.id);
+  const [copy, setCopy] = useState<{ id: string; ids: Map<string, string> }>();
   const [createdId] = useState(newLibraryId);
   const last = useRef<LibraryWrite | null>(null);
   const action = useAction();
@@ -85,7 +89,21 @@ export function ResourceEditor({
   function choose(next: LibraryScope, choice?: TeamChoice) {
     setTeam(choice);
     setScope(next);
-    setUnconfirmed(targets.filter((target) => target.repositoryId).map((target) => target.id));
+    if (from && original) {
+      const nextCopy = prepareLibraryCopy({ id: original.id, targets }, from, next);
+      // Keep editor keys stable across destination changes. Use only the final destination's IDs on save.
+      const ids = new Map<string, string>();
+      setTargets(
+        nextCopy.targets.map((target, index) => {
+          const key = targets[index]!.id;
+          ids.set(key, target.id);
+          return { ...target, id: key };
+        }),
+      );
+      setCopy({ id: nextCopy.id, ids });
+    } else {
+      setTargets(targets.map(({ repositoryId: _repository, ...target }) => target));
+    }
   }
   function changeKind(next: LibraryResourceKind) {
     setKind(next);
@@ -119,7 +137,9 @@ export function ResourceEditor({
         title={targets.includes(editing) ? 'Edit target' : 'Add a target'}
         description={
           <>
-            <bdi>{name || resourceNames[kind]}</bdi> · {scopeName(scope)}
+            <bdi>{name || resourceNames[kind]}</bdi>
+            <br />
+            <Source scope={scope} choice={team} />
           </>
         }
         close={() => setEditing(undefined)}
@@ -136,7 +156,6 @@ export function ResourceEditor({
                 ? targets.map((target) => (target.id === item.id ? item : target))
                 : [...targets, item],
             );
-            setUnconfirmed(unconfirmed.filter((id) => id !== item.id));
             setEditing(undefined);
           }}
         />
@@ -151,7 +170,7 @@ export function ResourceEditor({
     const draft: LibraryDraft = {
       kind,
       name: name.trim(),
-      targets,
+      targets: copy ? targets.map((target) => ({ ...target, id: copy.ids.get(target.id) ?? target.id })) : targets,
       ...(description && { description }),
       ...(subject.trim() && { subjectId: subject.trim() }),
       ...(labels.length && { tags: labels }),
@@ -172,7 +191,7 @@ export function ResourceEditor({
         );
     }
     const change = {
-      id: original?.id ?? createdId,
+      id: copy?.id ?? original?.id ?? createdId,
       scope: destination,
       expectedRevision: editingExisting && original ? original.revision : 0,
       draft: deleting ? null : draft,
@@ -337,7 +356,6 @@ export function ResourceEditor({
                         aria-label={'Remove ' + item.name}
                         onClick={() => {
                           setTargets(targets.filter((target) => target.id !== item.id));
-                          setUnconfirmed(unconfirmed.filter((id) => id !== item.id));
                         }}
                       >
                         <Trash2 />
