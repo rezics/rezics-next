@@ -45,7 +45,11 @@ import {
   type EmptyDiscussionRange,
   type SubjectThreadKey,
 } from './subject-thread-range.ts';
-import { prepareSubjectThreadContext, type SubjectThreadContext } from './subject-threads-context.ts';
+import {
+  prepareSubjectThreadContext,
+  type SubjectThreadContext,
+  type SubjectThreadReadContext,
+} from './subject-threads-context.ts';
 import {
   projectSubjectThreadCards,
   type SubjectThreadCardDependencies,
@@ -414,7 +418,7 @@ async function followedReviewers(dependencies: SubjectThreadDependencies, contex
 export async function listSubjectThreads(
   dependencies: SubjectThreadDependencies,
   subjectId: string,
-  context: ReadContext,
+  context: SubjectThreadReadContext,
   input: SubjectThreadPageInput,
 ): Promise<SubjectThreadPage> {
   const subjectRoute = routeOf(subjectId);
@@ -445,7 +449,14 @@ export async function listSubjectThreads(
     const decoded = decodeCursor(dependencies.tokens, scope, input.cursor, now);
     if (!decoded.ok) invalidCursor(!!reviewQuery || !!input.following);
   }
-  const pageContext = await prepareSubjectThreadContext(dependencies, subjectId, input.place, input.kind, context);
+  const pageContext = await prepareSubjectThreadContext(
+    dependencies,
+    subjectId,
+    input.place,
+    input.kind,
+    context,
+    context.languages ?? [],
+  );
   const entryPage = await prepareSubjectThreadEntry(dependencies, pageContext.initial, context);
   const questionId = reviewQuery?.stars === undefined ? reviewQuery?.ratingQuestionId : BOOK_REVIEW_QUESTION_ID;
   const question =

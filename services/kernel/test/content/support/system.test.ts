@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { AI_USAGE_REVIEW_CLIENTS } from '@rezics/auth-contract';
 import { decodeJwt } from 'jose';
 import { Pool } from 'pg';
 import { readAccount } from '../../../src/access/account-data.ts';
@@ -71,12 +72,15 @@ test('the isolated content system uses real ordinary and website identities thro
       ).toEqual(credential.actor);
     }
 
+    const reserved = new Set(['publishing_grant:claim', ...Object.keys(AI_USAGE_REVIEW_CLIENTS)]);
     for (const name of ['worker', 'otherWorker'] as const) {
       const credential = system.actors[name];
       expect(credential.actor.clientId).toBe(system.auth.websiteClient.id);
       expect(credential.actor.kind).toBe('account');
       expect(credential.actor.scopes).toContain('media:complete');
-      for (const scope of system.actions.keys()) expect(credential.actor.scopes).toContain(scope);
+      for (const scope of system.actions.keys())
+        if (!reserved.has(scope)) expect(credential.actor.scopes).toContain(scope);
+      for (const scope of reserved) expect(credential.actor.scopes).not.toContain(scope);
       expect(decodeJwt(credential.bearer)).toMatchObject({
         sub: credential.actor.accountId,
         client_id: system.auth.websiteClient.id,

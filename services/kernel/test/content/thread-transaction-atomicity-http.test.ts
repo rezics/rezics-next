@@ -556,7 +556,7 @@ async function nativeDenialsAndControl(): Promise<void> {
   const limited = await system.auth.issue({
     accountId: system.actors.author.actor.accountId,
     clientId: system.auth.websiteClient.id,
-    scopes: [...system.actions.keys()].filter((scope) => scope !== 'post:revise'),
+    scopes: system.actors.worker.actor.scopes.filter((scope) => scope !== 'post:revise'),
   });
   const limitedKey = randomUUID();
   const limitedBefore = await atomicSnapshot(reply.id, [], limitedKey);

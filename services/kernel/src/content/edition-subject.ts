@@ -1,7 +1,7 @@
 import { accessCheck } from './access-port.ts';
 import { partitionReadClients } from '../database/read-snapshot.ts';
 import { withReadTransaction } from '../semantic/read.ts';
-import { chooseLabel } from '../semantic/language.ts';
+import { chooseLabel } from '@rezics/definitions/language';
 import { loadRelated } from '../semantic/related-subject-read.ts';
 import type { EditionSubjectIdentity } from './edition-model.ts';
 import type { ReadContext } from './model.ts';

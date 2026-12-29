@@ -12,6 +12,7 @@ import {
   type AuthService,
   type AccountOperationAccess,
 } from '@rezics/auth';
+import { allowedWebsiteScope } from '@rezics/auth-contract';
 import { createHash, randomBytes } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { Pool } from 'pg';
@@ -400,7 +401,8 @@ async function createNativeContentSystemWithOptions(
     const websiteKeyPair = await generateKeyPair('ES256', { extractable: true });
     const websiteKeyId = `${namespace}_website`;
     const websiteCallback = `${issuer}/native-content/callback`;
-    const websiteScopes = [...new Set(['openid', 'offline_access', ...actions.keys()])].sort();
+    // This fixture registers only mounted Kernel actions on its Website client.
+    const websiteScopes = ['openid', 'offline_access', ...[...actions.keys()].filter(allowedWebsiteScope).sort()];
     await nativeAuth.internal.registerWebsiteClient({
       publicJwks: {
         keys: [{ ...(await exportJWK(websiteKeyPair.publicKey)), kid: websiteKeyId, alg: 'ES256', use: 'sig' }],

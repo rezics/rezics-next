@@ -4,7 +4,7 @@ import type { Pool } from 'pg';
 import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createSubjectThreadEffect } from '../../src/content/subject-thread-index.ts';
 import { SESSION_HEADER } from '../../src/http/request.ts';
-import readRelated from '../../src/semantic/read-related.sql';
+import readLabelChoices from '../../src/semantic/read-label-choices.sql';
 import { decodeSession } from '../../src/tokens/session.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { ACCESS_EVIDENCE_TTL_MS } from '../../src/access/evidence-deadline.ts';
@@ -54,7 +54,11 @@ test('an empty Global first page proves the same range on the later Subject cut 
   const observer = observeSql(pool);
   let pending: ReturnType<typeof world.call> | undefined;
   try {
-    const boardId = await readPublicationPolicy(pool, { placeId: GLOBAL_CONTEXT, kind: 'discussion' }, Date.now() + 5_000);
+    const boardId = await readPublicationPolicy(
+      pool,
+      { placeId: GLOBAL_CONTEXT, kind: 'discussion' },
+      Date.now() + 5_000,
+    );
     if (!boardId) throw new Error('Global policy missing');
     // A repair on the Board home can legitimately invalidate the independent entry.
     const subjectId = [world.conceptId, world.schemeId].find(
@@ -64,9 +68,14 @@ test('an empty Global first page proves the same range on the later Subject cut 
     const route = routeOf(subjectId)!;
     const path = `/v1/subjects/${subjectId}/threads?place=${GLOBAL_CONTEXT}&kind=discussion&limit=1`;
     const rebuild = () => subjectPagePublicationFor(world.system.kernel).requestRebuild({ route, id: subjectId });
-    const during = async (target: string, change: () => Promise<void>, bearer?: string) => {
+    const during = async (
+      target: string,
+      change: () => Promise<void>,
+      bearer?: string,
+      statement = pageSubjectThreads.sql,
+    ) => {
       const mark = observer.records.length;
-      const gate = observer.hold({ statement: pageSubjectThreads.sql }, 'after');
+      const gate = observer.hold({ statement }, 'after');
       const response = world.call('GET', target, bearer ? { bearer } : {});
       pending = response;
       try {
@@ -112,9 +121,13 @@ test('an empty Global first page proves the same range on the later Subject cut 
     expect(session).toContainEqual({ ...current, position: BigInt(current.position) });
     expect(ranges).toHaveLength(2);
     expect(ranges[1]!.parameters).toEqual(ranges[0]!.parameters);
+    const choices = records.filter((r) => r.statement === readLabelChoices.sql);
+    expect(choices).toHaveLength(2);
+    expect(choices[1]!.parameters).toEqual(choices[0]!.parameters);
+    expect(records.indexOf(choices[0]!)).toBeLessThan(records.indexOf(ranges[0]!));
     const connection = records.filter((r) => r.connectionId === ranges[1]!.connectionId);
     const second = connection.indexOf(ranges[1]!);
-    expect(connection[second - 1]?.statement).toBe(readRelated.sql);
+    expect(connection[second - 1]).toBe(choices[1]!);
     expect(connection[second + 1]?.statement).toBe('COMMIT');
 
     const signed = await during(path, rebuild, world.author.bearer);
@@ -167,38 +180,58 @@ test('an empty Global first page proves the same range on the later Subject cut 
       { bearer: grantor.bearer, expectedStatus: 201 },
     );
 
-    const opening = async () => {
+    const opening = async (visibility: 'draft' | 'published') => {
       const created = await world.command('POST', '/v1/threads', {
-        title: 'Unpublished discussion',
+        title: 'Discussion on the Global board',
         subjectId,
         placeId: GLOBAL_CONTEXT,
-        visibility: 'draft',
+        visibility,
         licence: 'MIT',
-        body: fromPlainText('Unpublished opening'),
+        body: fromPlainText('Opening contribution'),
       });
       expect(created.thread).toMatchObject({
         authorId: world.author.accountId,
         placeId: GLOBAL_CONTEXT,
         boardId,
         kind: 'discussion',
-        visibility: 'draft',
+        visibility,
         subjectIds: [subjectId],
-        firstPost: { visibility: 'draft' },
+        firstPost: { visibility },
       });
-      return created.thread.firstPost.id as string;
+      return { threadId: created.thread.id as string, postId: created.thread.firstPost.id as string };
     };
-    const firstPost = await opening();
+    const draft = await opening('draft');
     // Even a newly indexed key the viewer cannot see invalidates the empty cut.
-    rejected(await during(path, () => projectOpening(pool, firstPost)), 2);
+    rejected(await during(path, () => projectOpening(pool, draft.postId)), 2);
     // The next request starts with a concealed key. It must never use the empty exception.
     rejected(await during(path, rebuild), 1);
-    for (let n = 1; n < 4; n++) await projectOpening(pool, await opening());
+    // Draft keys prevent the empty shortcut but never enter the published activity order.
+    const concealed = await world.call('GET', path);
+    expect(concealed.response.status, concealed.text).toBe(200);
+    expect(concealed.value).toMatchObject({ threads: [], next: null });
+    // Leave two published upper bounds behind after withdrawal. At limit one the
+    // first concealed result still needs a sealed continuation to visit the other.
+    for (let n = 0; n < 2; n++) {
+      const { threadId, postId } = await opening('published');
+      await projectOpening(pool, postId);
+      await pool.query(
+        "UPDATE content.thread SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2",
+        [routeOf(threadId)!, threadId],
+      );
+    }
+    const mark = observer.records.length;
     const full = await world.call('GET', path);
     expect(full.response.status, full.text).toBe(200);
     expect(full.value!.threads).toEqual([]);
     expect(full.value!.next).toBeString();
     const continued = `${path}&cursor=${encodeURIComponent(full.value!.next)}`;
-    rejected(await during(continued, rebuild), 1);
+    // The continuation seeks in the activity index. Only the first Global page
+    // also examines the raw Subject range for the empty-discussion exception.
+    const activity = observer.records
+      .slice(mark)
+      .find(({ statement }) => statement.includes('content.subject_thread') && statement.includes('upper_at'));
+    if (!activity) throw new Error('Missing activity seek');
+    rejected(await during(continued, rebuild, undefined, activity.statement), 0);
     const retry = await world.call('GET', continued);
     expect(retry.response.status, retry.text).toBe(200);
     expect(retry.value).toMatchObject({ threads: [], next: null });
@@ -212,23 +245,37 @@ test('an empty Global first page proves the same range on the later Subject cut 
 test('native Subject lists preserve readable Realm identity and withhold changed required observations', async () => {
   const world = await createReactionRelayBase();
   try {
+    const { subject } = await world.command<{ subject: { id: string } }>('POST', '/v1/subjects', {
+      type: 'schema:Book',
+      labels: { en: 'Night train', de: 'Nachtzug', ja: '夜行列車' },
+      aliases: { ko: ['야간 열차'] },
+      statements: {
+        'schema:inLanguage': [{ property: { id: 'schema:inLanguage' }, value: { type: 'value', content: 'ja' } }],
+      },
+    });
     const pool = world.system.database.pool;
     const deps = { clock: () => new Date(), pool, access: world.system.access, tokens: world.system.tokenKeys };
     const context = { actor: { kind: 'anonymous' as const }, deadline: Date.now() + 60_000 };
     const realmId = world.mainTarget.realmId;
-    const path = `/v1/subjects/${world.conceptId}/threads?place=${realmId}&kind=discussion`;
-    const listed = await world.call('GET', path);
+    const path = `/v1/subjects/${subject.id}/threads?place=${realmId}&kind=discussion`;
+    const listed = await world.call('GET', path, { headers: { 'accept-language': 'en;q=0.2, de-AT' } });
     expect(listed.response.status, listed.text).toBe(200);
     expect(listed.value?.context).toMatchObject({
-      subject: { id: world.conceptId, label: { language: 'en', value: expect.stringContaining('concept') } },
+      subject: { id: subject.id, label: { language: 'de', value: 'Nachtzug' } },
       place: { kind: 'realm', id: realmId, title: expect.stringContaining('public'), visibility: 'public' },
       kind: 'discussion',
     });
-    const slow = await prepareSubjectThreadContext(deps, world.conceptId, realmId, 'discussion', context);
+    const vary = listed.response.headers.get('vary')?.toLowerCase().split(/,\s*/);
+    expect(vary).toContain('accept-language');
+    expect(vary).toContain('authorization');
+    const languages = ['de-AT'];
+    const slow = await prepareSubjectThreadContext(deps, subject.id, realmId, 'discussion', context, languages);
+    expect(slow.initial.subject.label).toEqual(listed.value?.context.subject.label);
+    languages[0] = 'ko';
     await Bun.sleep(ACCESS_EVIDENCE_TTL_MS + 25);
     expect(await slow.finish()).toEqual(slow.initial);
 
-    const selected = await prepareSubjectThreadContext(deps, world.conceptId, realmId, 'discussion', context);
+    const selected = await prepareSubjectThreadContext(deps, subject.id, realmId, 'discussion', context, languages);
     const current = await world.call('GET', `/v1/realms/${realmId}`);
     await world.command(
       'PATCH',
@@ -237,8 +284,12 @@ test('native Subject lists preserve readable Realm identity and withhold changed
       { headers: { 'if-match': JSON.stringify(current.value?.realm.headRevisionId) }, expectedStatus: 200 },
     );
     await expect(selected.finish()).rejects.toMatchObject({ code: 'dependency_unavailable' });
-    const retry = await world.call('GET', path);
+    const retry = await world.call('GET', path, { headers: { 'accept-language': 'ko' } });
     expect(retry.response.status, retry.text).toBe(200);
+    expect(retry.value?.context.subject).toMatchObject({
+      id: subject.id,
+      label: { language: 'ja', value: '夜行列車' },
+    });
     expect(retry.value?.context.place.title).toBe('Changed current place');
 
     const protectedTarget = await world.createRealmTarget('Protected selected place', 'protected');
@@ -248,16 +299,19 @@ test('native Subject lists preserve readable Realm identity and withhold changed
     expect(denied.value).not.toHaveProperty('threads');
     const owner = await world.call('GET', protectedPath, { bearer: world.author.bearer });
     expect(owner.response.status, owner.text).toBe(200);
+    expect(owner.response.headers.get('cache-control')).toBe('private, no-store');
+    expect(owner.value?.context.subject.label).toEqual(retry.value?.context.subject.label);
     expect(owner.value?.context.place).toMatchObject({
       kind: 'realm',
       id: protectedTarget.realmId,
       visibility: 'protected',
     });
 
-    const beforeHide = await prepareSubjectThreadContext(deps, world.conceptId, realmId, 'review', context);
+    const beforeHide = await prepareSubjectThreadContext(deps, subject.id, realmId, 'review', context, []);
+    expect(beforeHide.initial.subject.label).toEqual(retry.value?.context.subject.label);
     await pool.query(
       "UPDATE semantic.subject SET visibility='taken_down',security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2",
-      [routeOf(world.conceptId), world.conceptId],
+      [routeOf(subject.id), subject.id],
     );
     await expect(beforeHide.finish()).rejects.toMatchObject({ name: 'ContentNotFoundError' });
     const hidden = await world.call('GET', path);

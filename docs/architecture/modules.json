@@ -1657,7 +1657,8 @@
         "services/kernel/src/semantic/identity-pending-library-work.ts",
         "services/kernel/src/semantic/identity-subject-directory.ts",
         "services/kernel/src/semantic/public-page-reader.ts",
-        "services/kernel/src/semantic/identity-subject-scope.ts"
+        "services/kernel/src/semantic/identity-subject-scope.ts",
+        "services/kernel/src/semantic/adopted-contribution-evidence.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -3986,7 +3987,8 @@
         "apps/web/src/zones/page-choice.ts",
         "apps/web/src/features/catalogue/catalogue-file-sources.tsx",
         "apps/web/src/features/catalogue/screen-episode-reader/season-contents.ts",
-        "apps/web/src/features/catalogue/own-contribution.ts"
+        "apps/web/src/features/catalogue/own-contribution.ts",
+        "apps/web/src/features/catalogue/quotation/entry.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",

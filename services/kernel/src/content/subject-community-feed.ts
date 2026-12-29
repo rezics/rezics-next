@@ -25,6 +25,7 @@ import {
   prepareSubjectThreadContext,
   subjectThreadPlace,
   type SubjectThreadContext,
+  type SubjectThreadReadContext,
 } from './subject-threads-context.ts';
 import { selectSubjectThreadConversationActivity } from './subject-threads-conversation-activity.ts';
 import type { SubjectThreadDependencies } from './subject-threads.ts';
@@ -278,7 +279,7 @@ LIMIT (SELECT page_limit FROM input)`.compile();
 export async function listSubjectCommunity(
   dependencies: SubjectThreadDependencies,
   subjectId: string,
-  context: ReadContext,
+  context: SubjectThreadReadContext,
   request: SearchSourceInput<SubjectCommunityRequest>,
   includeActivity = true,
 ) {
@@ -295,6 +296,7 @@ export async function listSubjectCommunity(
     GLOBAL_CONTEXT,
     'discussion',
     context,
+    input.kind === 'quotation' ? undefined : context.languages,
   );
   const entryPage = await prepareSubjectThreadEntry(dependencies, subjectContext.initial, context);
   const realms =

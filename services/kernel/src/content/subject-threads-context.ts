@@ -11,11 +11,13 @@ import { SubjectRedirectError } from '../semantic/merges.ts';
 import { currentReadSnapshot, withReadTransaction } from '../semantic/read.ts';
 import { readSubjectReference } from '../semantic/references.ts';
 import { partitionReadClientObservation } from '../database/read-snapshot.ts';
-import { loadRelated } from '../semantic/related-subject-read.ts';
-import { chooseLabel } from '../semantic/language.ts';
+import { loadRelated, loadRelatedLabelChoice, type RelatedState } from '../semantic/related-subject-read.ts';
+import { chooseLabel } from '@rezics/definitions/language';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { PAGE_LIMIT, SCAN_FACTOR, readCandidateRange, type EmptyDiscussionRange } from './subject-thread-range.ts';
 import { ContentNotFoundError, type ContentReadDependencies } from './reads.ts';
+
+export type SubjectThreadReadContext = ReadContext & { readonly languages?: readonly string[] };
 
 export type SubjectThreadContext = Readonly<{
   subject: Readonly<{
@@ -115,6 +117,7 @@ export async function prepareSubjectThreadContext(
   placeId: string,
   kind: SubjectThreadContext['kind'],
   context: ReadContext,
+  displayLanguages?: readonly string[],
 ): Promise<
   Readonly<{
     initial: SubjectThreadContext;
@@ -125,6 +128,9 @@ export async function prepareSubjectThreadContext(
   const route = routeOf(subjectId);
   if (route === null || routeOf(placeId) === null) throw new ContentNotFoundError();
   requireAccessDeadline(context.deadline);
+  // Both observations use the same request preferences. Authority-only readers
+  // omit them and need no original-language lookup.
+  const languages = displayLanguages?.slice();
   // Selection and confirmation each need their own fresh Subject evidence.
   // The page may outlive an Access preparation while its cards are composed.
   async function subject(empty?: EmptyCheck): Promise<SubjectObservation & { confirmed: AnchoredPosition | null }> {
@@ -145,12 +151,14 @@ export async function prepareSubjectThreadContext(
           // Read the label on the exact authorized Subject snapshot, with the
           // same partition, redirect and visibility fences as edition labels.
           const { client: home, partition } = await partitionReadClientObservation(client, reference.component.partition);
-          const current = (await loadRelated(home, [subjectId])).get(subjectId);
+          const current: (RelatedState & { original?: string | null }) | undefined = languages
+            ? await loadRelatedLabelChoice(home, subjectId)
+            : (await loadRelated(home, [subjectId])).get(subjectId);
           if (!current || current.redirect !== null || current.visibility !== 'visible')
             throw new ContentNotFoundError();
           const value = {
             id: reference.id,
-            label: chooseLabel(current.labels, []),
+            label: chooseLabel(current.labels, languages ?? [], current.original),
             source: {
               partition: reference.component.partition,
               epoch: reference.component.epoch,
