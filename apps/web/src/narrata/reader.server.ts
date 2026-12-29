@@ -5,7 +5,7 @@ import { bookLanguagePreferenceSchema } from '../books/reader/address';
 import { createHostedCatalogueApi, hostedId } from '../books/reader/native-api';
 import { hasKernelOrigin, kernelClient } from '../kernel/client';
 import { isLocale } from '../paraglide/runtime';
-import { boundedBytes, rawJson } from '../security/bounded-body';
+import { readBoundedJson } from '../security/bounded-body';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { languageCursor, narrataApiPrefix, saveRequest, ReaderFailure } from './contract';
@@ -86,7 +86,7 @@ async function read(request: Request, env: Partial<SessionEnv>) {
     if (!accountId) return refused(401);
     let raw: unknown;
     try {
-      raw = rawJson(await boundedBytes(request, 1024));
+      raw = await readBoundedJson(request, 1024);
     } catch (error) {
       return refused(error instanceof RangeError ? 413 : 400);
     }
@@ -144,7 +144,7 @@ async function read(request: Request, env: Partial<SessionEnv>) {
     if (write) {
       let raw: unknown;
       try {
-        raw = rawJson(await boundedBytes(request, saveLimits.trialBytes + 1024));
+        raw = await readBoundedJson(request, saveLimits.trialBytes + 1024);
       } catch (error) {
         return refused(error instanceof RangeError ? 413 : 400);
       }
