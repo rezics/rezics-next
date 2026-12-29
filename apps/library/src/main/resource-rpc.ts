@@ -90,6 +90,9 @@ export function resourceRpc(resources: ResourceLibrary, pick: PickOpenPath) {
 
     async function execute() {
       switch (command) {
+        case 'teams':
+          if (count <= 1 && continuation(a)) return session.teams(a);
+          break;
         case 'get':
           if (count === 2 && isLibraryScope(a) && isLibraryId(b)) return reader.get(a, b);
           break;

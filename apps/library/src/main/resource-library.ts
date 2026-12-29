@@ -3,6 +3,7 @@ import {
   type BindingLocation,
   type BindingSelection,
   type BindingService,
+  type LibraryDesktopApi,
   type LibraryOpen,
   type LibraryReader,
   type LibraryRef,
@@ -14,12 +15,13 @@ import { randomUUID } from 'node:crypto';
 import { installedIdentity, resourceChoices, type InstalledResources } from './resource-choices';
 
 type Account = { accountId: string; signal: AbortSignal };
+type ResourceCloud = LibraryReader & Pick<LibraryDesktopApi, 'teams'>;
 export type OpenDestination = Extract<BindingLocation, { path: string }> | { kind: 'url'; url: string };
 export type OpenReview = { ref: LibraryRef; name: string; target: string; destination: OpenDestination };
 
 export type ResourcePorts = {
   currentAccount(): Account | undefined;
-  cloud(accountId: string, signal: AbortSignal): LibraryReader;
+  cloud(accountId: string, signal: AbortSignal): ResourceCloud;
   review(request: OpenReview): Promise<boolean>;
   dispatch(destination: OpenDestination): Promise<void>;
 };
@@ -29,9 +31,10 @@ type ResourceSession = {
   accountId: string | null;
   epoch: string;
   reader: LibraryReader;
+  teams: LibraryDesktopApi['teams'];
   bindings: BindingService;
   choices: ReturnType<typeof resourceChoices>;
-  open(selection: BindingSelection): Promise<LibraryOpen>;
+  open(selection: BindingSelection, assertCurrent?: () => void): Promise<LibraryOpen>;
 };
 
 function sameDestination(previous: Ready, current: Ready) {
@@ -59,7 +62,7 @@ function desktopOpen(
   bindings: BindingService,
   check: () => void,
 ) {
-  return async (selection: BindingSelection): Promise<LibraryOpen> => {
+  return async (selection: BindingSelection, assertCurrent?: () => void): Promise<LibraryOpen> => {
     if (!ports) return { status: 'unavailable' };
     try {
       const { scope, resourceId, revision, targetId } = selection.ref;
@@ -75,6 +78,7 @@ function desktopOpen(
       const pinned = { ...selection, ref };
       const ready = await bindings.resolve(pinned);
       check();
+      assertCurrent?.();
       if (ready.status !== 'ready') return { status: ready.status === 'unavailable' ? 'unavailable' : 'changed' };
       const destination = ready.location;
       if ('instanceId' in destination) return { status: 'inspect', location: destination };
@@ -89,10 +93,12 @@ function desktopOpen(
       if (!(await ports.review({ ref, name: resource.name, target: target.name, destination })))
         return { status: 'cancelled' };
       check();
+      assertCurrent?.();
       const current = await bindings.resolve(pinned);
       check();
       if (Date.now() >= deadline || current.status !== 'ready' || !sameDestination(ready, current))
         return { status: 'changed' };
+      assertCurrent?.();
       await ports.dispatch(destination);
       return { status: 'opened' };
     } catch {
@@ -137,7 +143,7 @@ export function createResourceLibrary(dataDir: string, core: InstalledResources,
     const epoch = randomUUID();
     const accountId = account?.accountId ?? null;
     const availability = ports;
-    let online: LibraryReader | undefined;
+    let online: ResourceCloud | undefined;
 
     function check() {
       refresh();
@@ -145,14 +151,14 @@ export function createResourceLibrary(dataDir: string, core: InstalledResources,
         throw new Error('The Library session changed. Review this action again.');
     }
 
+    function cloud() {
+      check();
+      if (!availability || !accountId) throw new Error('Connect your device to use this Library.');
+      return (online ??= availability.cloud(accountId, cancel.signal));
+    }
     async function use<T>(scope: LibraryScope, run: (reader: LibraryReader) => Promise<T>) {
       check();
-      if (scope !== 'local' && (!availability || !accountId))
-        throw new Error('Connect your device to use this Library.');
-      const source =
-        scope === 'local'
-          ? (local ??= createLocalLibrary(dataDir))
-          : (online ??= availability!.cloud(accountId!, cancel.signal));
+      const source = scope === 'local' ? (local ??= createLocalLibrary(dataDir)) : cloud();
       const result = await run(source);
       check();
       return result;
@@ -173,6 +179,11 @@ export function createResourceLibrary(dataDir: string, core: InstalledResources,
       accountId,
       reader,
       bindings,
+      async teams(cursor) {
+        const page = await cloud().teams(cursor);
+        check();
+        return page;
+      },
       choices: resourceChoices(core, check),
       open: desktopOpen(availability, reader, bindings, check),
     };

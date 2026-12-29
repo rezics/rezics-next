@@ -1,6 +1,8 @@
 import { manualModDesktop } from './manual-mods';
 import { searchPublicGames, searchPublicPlatforms } from './library-source-reader';
 import { cloudRpc } from './cloud-rpc';
+import { resourceDesktop } from './resource-desktop';
+import { resourceRpc } from './resource-rpc';
 import {
   bundledPluginManifests,
   parseInstallSource,
@@ -72,7 +74,8 @@ export function createDesktopRpc(
     overlay,
     tasks,
     importVisualNovels,
-  }: Pick<LauncherHost, 'core' | 'links' | 'overlay' | 'tasks' | 'importVisualNovels'>,
+    resources,
+  }: Pick<LauncherHost, 'core' | 'links' | 'overlay' | 'tasks' | 'importVisualNovels' | 'resources'>,
   getWindow: () => BrowserWindow | null,
   shelfOptions: DeviceOptions,
 ) {
@@ -134,8 +137,11 @@ export function createDesktopRpc(
   }
 
   const device = createRezicsDevice(shelfOptions);
+  resources.connect(resourceDesktop(device, shelfOptions, getWindow));
+  const library = resourceRpc(resources, pick);
   const shelf = createRezicsShelf(shelfOptions, () => core.listInstances(), undefined, device);
   device.subscribe(() => {
+    resources.refresh();
     void shelf.abandonRendererRequests();
     const contents = getWindow()?.webContents;
     if (contents && !contents.isDestroyed()) contents.send(rezicsDeviceChannel);
@@ -212,6 +218,7 @@ export function createDesktopRpc(
       return searchPublicPlatforms(shelfOptions, text, platformSearch.signal, cursor);
     },
     runCloudCommand: cloud.runCloudCommand,
+    resourceCall: library.resourceCall,
     ...device.handlers,
     ...shelf.handlers,
     ...gameImport.handlers,
@@ -456,6 +463,8 @@ export function createDesktopRpc(
     handlers: Object.fromEntries(commands) as DesktopRpcHandlers,
     abandonRendererRequests() {
       selected.clear();
+      library.reset();
+      resources.reset();
       local.abandonRendererRequests();
       toolRequest++;
       core.creativeTools.clear();
