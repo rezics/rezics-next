@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { bookBindingStep, bookCostShare } from '../request/book-binding-steps.ts';
 import { MAX_PAGE_READS } from '@rezics/composition';
 import { isDeepStrictEqual } from 'node:util';
-import { bookPreparationTiming } from '../search/book-preparation-timing.ts';
+import { bookAckAdvanced, bookRepairStepRefusal } from '../search/book-source-observation.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import {
@@ -5700,7 +5700,7 @@ export function createNativePublicFilterSourceBinding(
         cost.frontierWrites++;
         if (!(await advancePublicFilterRepairAckFrontier(db, chain, seal.terminal, seal.home, after.length)))
           throw new BindingError('owner_unavailable');
-        bookPreparationTiming?.mark('ackAdvanced', seal.home + after.length);
+        bookAckAdvanced?.(seal.home + after.length);
         // The next turn funds the original population-start and publication-fence proofs.
         if (publicationCost || seal.home + after.length < 4096)
           return { ...fail('owner_unavailable', cost), advanced: true as const };
@@ -5885,7 +5885,7 @@ export function createNativePublicFilterSourceBinding(
     async readRepairStep(request, context) {
       const input = structuredClone(request),
         deadline = context.deadline;
-      const observer = bookPreparationTiming;
+      const reportRefusal = bookRepairStepRefusal;
       const pending = run({ deadline }, async (cost, db) => {
         if (
           !input.bootstrap.startsWith('0:') ||
@@ -6459,7 +6459,7 @@ export function createNativePublicFilterSourceBinding(
           });
         return result;
       });
-      if (!observer) return pending;
+      if (!reportRefusal) return pending;
       const identity = {
         observation: input.queried.snapshot.observation,
         execution: input.execution,
@@ -6468,11 +6468,11 @@ export function createNativePublicFilterSourceBinding(
       return pending.then(
         (result) => {
           if (result.status !== 'verified')
-            observer.repairStepRefusal({ ...identity, status: result.status, reason: result.reason });
+            reportRefusal({ ...identity, status: result.status, reason: result.reason });
           return result;
         },
         (error) => {
-          observer.repairStepRefusal({ ...identity, status: 'exception' });
+          reportRefusal({ ...identity, status: 'exception' });
           throw error;
         },
       );
