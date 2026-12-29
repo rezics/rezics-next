@@ -1759,6 +1759,17 @@ ALTER TABLE core.identity_history_original ALTER COLUMN ordinal ADD GENERATED AL
     CACHE 1
 );
 
+CREATE TABLE core.local_history_work (
+    job_id uuid NOT NULL,
+    locator bytea NOT NULL,
+    next_attempt timestamp with time zone DEFAULT now() NOT NULL,
+    receiver text NOT NULL,
+    selected_original_id uuid,
+    partition_epoch integer,
+    CONSTRAINT local_history_work_shape CHECK ((((receiver = 'semantic-link'::text) AND (selected_original_id IS NULL) AND (partition_epoch IS NULL) AND (octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text))) OR ((receiver = 'library-resource'::text) AND (selected_original_id IS NOT NULL) AND (partition_epoch IS NOT NULL) AND (partition_epoch > 0) AND (((octet_length(locator) = 59) AND (substr(locator, 1, 2) = decode('0101'::text, 'hex'::text)) AND (get_byte(locator, 4) = 1) AND (substr(locator, 22, 4) = decode('00000fa4'::text, 'hex'::text))) OR ((octet_length(locator) = 14) AND (substr(locator, 1, 2) = decode('0102'::text, 'hex'::text))))))),
+    CONSTRAINT local_history_work_pkey PRIMARY KEY (job_id, locator)
+);
+
 CREATE TABLE core.operational_work_episode (
     partition_no integer NOT NULL,
     route integer NOT NULL,
@@ -2152,14 +2163,6 @@ CREATE TABLE core.relay_checkpoint_reset (
     CONSTRAINT relay_checkpoint_reset_pkey PRIMARY KEY (singleton)
 );
 
-CREATE TABLE core.semantic_link_history_work (
-    job_id uuid NOT NULL,
-    locator bytea NOT NULL,
-    next_attempt timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT semantic_link_history_work_locator_check CHECK ((octet_length(locator) = 14)),
-    CONSTRAINT semantic_link_history_work_pkey PRIMARY KEY (job_id, locator)
-);
-
 CREATE TABLE editorial.write_basis (
     partition_no integer NOT NULL,
     transaction_id uuid NOT NULL,
@@ -2213,6 +2216,8 @@ CREATE INDEX history_work_source ON core.history_work (source_partition, work_id
 
 CREATE INDEX identity_history_original_job ON core.identity_history_original (job_id, ordinal DESC);
 
+CREATE INDEX local_history_work_due ON core.local_history_work (receiver, next_attempt, job_id, locator);
+
 CREATE UNIQUE INDEX operational_work_mapping_position ON core.operational_work_mapping (partition_no, source_partition, source_position) WHERE (source_domain = 'operational-work/v1'::text);
 
 CREATE UNIQUE INDEX operational_work_original_position ON core.operational_work_original (partition_no, source_position) WHERE (source_domain = 'operational-work/v1'::text);
@@ -2240,8 +2245,6 @@ CREATE INDEX record_history_source_set_copy_pending ON core.record_history_sourc
 CREATE INDEX record_history_source_set_copy_unpositioned ON core.record_history_source_set_copy (source_partition, original_transaction, set_incarnation) WHERE (original_position IS NULL);
 
 CREATE INDEX relay_head_change ON core.partition (relay_head_xid, partition_no) WHERE (relay_head_xid IS NOT NULL);
-
-CREATE INDEX semantic_link_history_work_due ON core.semantic_link_history_work (next_attempt, job_id, locator);
 
 CREATE INDEX staff_audit_action ON core.receipt (command_kind, created_at DESC, transaction_id DESC, partition_no DESC) WHERE ((principal_kind = 'account'::text) AND (payload_state = 'present'::text) AND (core.staff_audit_target(command_kind, response) IS NOT NULL));
 
@@ -2627,6 +2630,16 @@ ALTER TABLE core.identity_history_allocation
     FOREIGN KEY (original_id)
     REFERENCES core.identity_history_original(original_id);
 
+ALTER TABLE core.local_history_work
+    ADD CONSTRAINT local_history_work_job_id_fkey
+    FOREIGN KEY (job_id)
+    REFERENCES core.preference_history_job(job_id);
+
+ALTER TABLE core.local_history_work
+    ADD CONSTRAINT local_history_work_selected_original_id_fkey
+    FOREIGN KEY (selected_original_id)
+    REFERENCES core.identity_history_allocation(original_id);
+
 ALTER TABLE core.operational_work_episode
     ADD CONSTRAINT operational_work_episode_partition_no_custody_id_fkey
     FOREIGN KEY (partition_no, custody_id)
@@ -2716,11 +2729,6 @@ ALTER TABLE core.record_history_source_set
     ADD CONSTRAINT record_history_source_set_source_partition_fkey
     FOREIGN KEY (source_partition)
     REFERENCES core.partition(partition_no);
-
-ALTER TABLE core.semantic_link_history_work
-    ADD CONSTRAINT semantic_link_history_work_job_id_fkey
-    FOREIGN KEY (job_id)
-    REFERENCES core.preference_history_job(job_id);
 
 ALTER TABLE editorial.write_basis
     ADD CONSTRAINT write_basis_partition_no_fkey

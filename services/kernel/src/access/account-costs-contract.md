@@ -86,9 +86,13 @@ logarithmic buffers.
 
 ## Handle reserve/change/resolve/expire
 
-- Touches: `lifecycle-handle-*.sql`: reserve upserts, claim/redirect update, resolve reads one `handle_claim`; expiry deletes only an expired ordinary pending claim and preserves former-handle claims. Rename publication changes one new claim, one former claim and the account row; the deletion handle step changes only the current claim. Each is a constant number of point statements independent of rename history. Grow U/A, fixing spelling, account and reservation.
-- Bound: Constant rows/statements, blocks `L(U)` plus `L(A)` for claim; registration, claiming, account activation and redirect are separate commits, not a cross-partition transaction.
-- Growth check: `test/access/growth-commands.test.ts`: `Handle reserve/change/resolve/expire stays within its bound as A grows`; [`test/access/growth-handle-retirement.test.ts`](../../test/access/growth-handle-retirement.test.ts) covers forwarding, rename and deletion at [256, 1024, 4096] with a warm-up.
+- `lifecycle-handle-*.sql` uses point claims. Ordinary expiry preserves held and former names. Rename changes two
+  claims and the account in separate commits. Signup binds the issued claim before pending creation. Expiry fences
+  the account and records its proof. [Release](lifecycle-registration-release.sql) checks that proof and consumes
+  one reservation on the handle partition, preserving any successor.
+- Constant rows and statements per step. Logarithmic blocks in claims, accounts, receipts and retired reservations.
+- [Forwarding and deletion](../../test/access/growth-handle-retirement.test.ts) and
+  [registration release](../../test/access/growth-revocation-lifecycle.test.ts) have separate growth workloads.
 
 ## Account update, coordination and fences
 

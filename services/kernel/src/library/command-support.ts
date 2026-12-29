@@ -26,6 +26,12 @@ import {
   type PrincipalCommandIdentity,
 } from '../command/command.ts';
 import type { KernelClock } from '../clock.ts';
+import { ACCOUNT_ROLE_BITS, unionHistoryScope } from '../history/contract/index.ts';
+import {
+  commandHistoryIdentityAccounts,
+  declareCommandHistory,
+  guardHistoryAccounts,
+} from '../history/application/records.ts';
 import type { Partition } from '../partition/partition.ts';
 import { accessCommandAuthorization, type Access, type AccountActor, type Actor } from '../request/access.ts';
 import { deadlineFor, withRequestDeadline } from '../request/deadline.ts';
@@ -264,6 +270,10 @@ export function createLibraryCommandRunner(config: {
       : undefined;
     // Capture original command identity before any permission preparation awaits.
     const commandInput = followPlan?.original.input ?? plan?.original.input ?? request.input;
+    const progressOwner =
+      request.kind === 'progress_session.record'
+        ? [{ accountRoute: route, accountId: owner.accountId, roles: ACCOUNT_ROLE_BITS.owner }]
+        : undefined;
     const native = config.access
       ? await libraryCommandAuthorization(
           config.access,
@@ -323,14 +333,17 @@ export function createLibraryCommandRunner(config: {
             !owner.scopes.includes(request.action)
           )
             throw new GrantDeniedError();
-          if (receiptOnly) {
-            if (native && (await native.authorize(tx, attempt, evidence)) !== 'execute') throw new GrantDeniedError();
-            await authorizePrepared?.(tx, attempt);
-            return 'receipt-only';
-          }
-          await authorizePrepared?.(tx, attempt);
+          if (!receiptOnly) await authorizePrepared?.(tx, attempt);
           if (native && (await native.authorize(tx, attempt, evidence)) !== 'execute') throw new GrantDeniedError();
-          return 'execute';
+          if (receiptOnly) await authorizePrepared?.(tx, attempt);
+          if (progressOwner) {
+            // Exact replays return before the fresh body. Hold every verified identity through that read.
+            const identities = commandHistoryIdentityAccounts(tx);
+            if (!identities.length) throw new GrantDeniedError();
+            const scope = unionHistoryScope('command-receipt/v1', progressOwner, identities);
+            await guardHistoryAccounts(tx, attempt.partition, scope.accounts);
+          }
+          return receiptOnly ? 'receipt-only' : 'execute';
         } finally {
           reservation?.settle();
         }
@@ -354,6 +367,12 @@ export function createLibraryCommandRunner(config: {
             authorization,
           },
           async (tx, command) => {
+            // The shelf gate itself can initialize rows. History adds this attempt's verified identity roles.
+            if (progressOwner)
+              await declareCommandHistory(tx, request.kind, {
+                response: { artifactType: 'command-receipt/v1', accounts: progressOwner },
+                events: [{ artifactType: 'outbox-event/v1', accounts: progressOwner }],
+              });
             const enter = () => enterShelfWrite(tx, { route, accountId: owner.accountId });
             if (plan) await consumeSessionWork('shelf-gate', sessionShelfWork(route, owner.accountId, false), enter);
             else if (followPlan)

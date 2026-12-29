@@ -891,6 +891,11 @@ export function createProgressOperationBounds(catalog: ProgressOperationCatalog)
         1 + Math.ceil(durationMs / 25),
       ),
       sessionBytesWork(size(retained) + 3 * responseBytes),
+      // History validates the serialized result and ID-only event. Include the four guard SQL texts
+      // separately from their bounded parameters and the locator statements in the native catalog.
+      ...(kind === 'record'
+        ? [boundOf(catalog.command.recordHistory), sessionBytesWork(responseBytes + 512 + 4 * 512)]
+        : []),
     );
     return Object.freeze({
       kind,

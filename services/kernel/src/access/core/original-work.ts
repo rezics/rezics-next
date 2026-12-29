@@ -129,6 +129,8 @@ export const HISTORY_SELECTED_LOCAL_CONTROL = Object.freeze({
   classify: originalControlWork(1, 1, 1, 128, 1),
   repeatDurableCursor: originalControlWork(1, 1, 1, 128, 1),
   localArtifactProgress: originalControlWork(2, 2, 2, 256),
+  // One personal role, optional exact proof and one slot including both FK checks.
+  resourceHistoryHandoff: originalControlWork(8, 8, 3, 4096, 8),
   linkHistoryHandoff: originalControlWork(3, 3, 1, 256, 2),
   linkHistoryProgressCheck: originalControlWork(2, 2, 1, 128, 1),
   unavailableHome: originalControlWork(2, 2, 2, 0),

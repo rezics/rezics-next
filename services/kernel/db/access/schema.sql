@@ -2914,6 +2914,18 @@ END; $$;
 
 
 --
+-- Name: registration_retirement_immutable(); Type: FUNCTION; Schema: access; Owner: -
+--
+
+CREATE FUNCTION access.registration_retirement_immutable() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Registration retirement is permanent' USING ERRCODE = '23514';
+END $$;
+
+
+--
 -- Name: replace_resource_denial_source(); Type: FUNCTION; Schema: access; Owner: -
 --
 
@@ -4338,6 +4350,18 @@ CREATE TABLE access.lifecycle_registration_expiry (
 
 
 --
+-- Name: lifecycle_registration_retirement; Type: TABLE; Schema: access; Owner: -
+--
+
+CREATE TABLE access.lifecycle_registration_retirement (
+    route integer NOT NULL,
+    reservation_id uuid NOT NULL,
+    CONSTRAINT lifecycle_registration_retirement_route CHECK ((route = ((get_byte(uuid_send(reservation_id), 10) * 256) + get_byte(uuid_send(reservation_id), 11)))),
+    CONSTRAINT lifecycle_registration_retirement_version CHECK ((NOT (uuid_extract_version(reservation_id) IS DISTINCT FROM 8)))
+);
+
+
+--
 -- Name: live_copy_bootstrap; Type: TABLE; Schema: access; Owner: -
 --
 
@@ -5671,6 +5695,14 @@ ALTER TABLE ONLY access.lifecycle_membership_slot
 
 ALTER TABLE ONLY access.lifecycle_registration_expiry
     ADD CONSTRAINT lifecycle_registration_expiry_pkey PRIMARY KEY (route, account_id, reservation_id);
+
+
+--
+-- Name: lifecycle_registration_retirement lifecycle_registration_retirement_pkey; Type: CONSTRAINT; Schema: access; Owner: -
+--
+
+ALTER TABLE ONLY access.lifecycle_registration_retirement
+    ADD CONSTRAINT lifecycle_registration_retirement_pkey PRIMARY KEY (route, reservation_id);
 
 
 --
@@ -7801,6 +7833,13 @@ CREATE TRIGGER realm_erasure_succession_custody BEFORE DELETE OR UPDATE ON acces
 --
 
 CREATE TRIGGER realm_membership_transition_guard BEFORE DELETE OR UPDATE ON access.realm_membership_transition FOR EACH ROW EXECUTE FUNCTION access.guard_realm_membership_transition();
+
+
+--
+-- Name: lifecycle_registration_retirement registration_retirement_immutable; Type: TRIGGER; Schema: access; Owner: -
+--
+
+CREATE TRIGGER registration_retirement_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON access.lifecycle_registration_retirement FOR EACH STATEMENT EXECUTE FUNCTION access.registration_retirement_immutable();
 
 
 --
