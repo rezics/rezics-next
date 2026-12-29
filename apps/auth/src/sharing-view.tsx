@@ -19,12 +19,24 @@ import './sharing-view.css';
 const login = '/login?return_to=%2Fsharing';
 const claimIcons = { profile: UserRound, email: Mail, reading_status: BookOpen };
 
+function sharingExpiryFormat(locale: string) {
+  return new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZoneName: 'shortOffset',
+  });
+}
+
 export function Sharing({ transport }: { transport?: SharingTransport }) {
   const locale = useInterfaceLocale();
   const t = sharingMessages(locale);
   const session = useSharing(transport);
   const { view, heading, review, reload, previous, next } = session;
-  const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
+  const time = sharingExpiryFormat(locale);
   const restricted = view.kind === 'signedOut' || view.kind === 'denied';
   return (
     <AuthPage heading={t.heading} headingRef={heading} headingTabIndex={-1}>
@@ -149,7 +161,7 @@ export function SelectedAppSharing({
   const session = useSharing(undefined, { account_id: account.accountId, client_id: clientId }, operation);
   const { view, heading, review, reload, cancel } = session;
   const grant = view.kind === 'ready' ? view.grants[0] : null;
-  const time = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
+  const time = sharingExpiryFormat(locale);
   useLayoutEffect(() => {
     if (view.kind === 'signedOut') onSessionEnded?.();
   }, [view.kind, onSessionEnded]);
