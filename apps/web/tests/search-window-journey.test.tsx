@@ -1,7 +1,11 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { act, Suspense } from 'react';
+import { act, Suspense, type ComponentType } from 'react';
+import { planReads, platformRegistry } from '@rezics/composition';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
+import { createIsomorphicFn } from '../.storybook/react-start';
+import type { SubjectPageData } from '../src/features/pages/page-model';
+import { literaryGrainExample, literaryIds } from '../src/stories/support/literary-reader-examples';
 import type { SearchPageData } from '../src/search/search';
 import type { BookSearchPresentation } from '../src/search/search-query-contract';
 import type { MatchEvidence } from '../src/search/match-evidence';
@@ -21,6 +25,22 @@ let emptyBook = false;
 let delayBookPresentation = false;
 const presentations: (() => void)[] = [];
 const bookTag = '01a1a000-0000-7000-8000-000000000821';
+const series = literaryGrainExample();
+const seriesHit = {
+  key: { owner: 'semantic', kind: series.work.type, route: 0, id: series.work.id },
+  matchEvidence: { state: 'unavailable' },
+  summary: {
+    kind: 'subject',
+    value: {
+      id: series.work.id,
+      type: series.work.type,
+      types: [series.work.type],
+      label: { value: series.work.labels.en!, language: 'en' },
+      creativeWork: true,
+      cover: null,
+    },
+  },
+} satisfies (typeof discoveryExample.hits)[number];
 const facetReads: {
   data: { query: string; facets: RequestedFacet[]; conditions: { facetValues: Record<string, string[]> } };
   signal: AbortSignal;
@@ -70,6 +90,7 @@ mock.module('../src/search/search-query-options', () => ({
                   status,
                   data: {
                     ...discoveryExample,
+                    ...(params.type === 'schema:BookSeries' && { hits: [seriesHit] }),
                     ...(checkedBook ? { bookDisclosureChecked: true } : {}),
                     ...(delayBookPresentation && {
                       hits: discoveryExample.hits
@@ -156,6 +177,8 @@ const restoreDomGlobals = installDomGlobals({
   Element: window.Element,
   HTMLElement: window.HTMLElement,
   Node: window.Node,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
   scrollTo: window.scrollTo,
@@ -165,6 +188,9 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
 const { createBrowserHistory, createRootRouteWithContext, createRoute, createRouter, Outlet, RouterProvider } =
   await import('@tanstack/react-router');
+// Bun skips Start's client transform. The server session is unknown and cannot own a Search return.
+const start = await import('@tanstack/react-start');
+mock.module('@tanstack/react-start', () => ({ ...start, createIsomorphicFn }));
 const { discoverySearchHref, searchLoaderDeps } = await import('../src/search/search-params');
 const presenters = await import('../src/search/search');
 const { SearchPage } = presenters;
@@ -207,7 +233,7 @@ async function click(action: string) {
 async function show(
   search = '/en/search?q=Mira',
   onWindowReplace?: () => void,
-  overview?: { pendingMinMs: number | undefined; read: (id: string) => Promise<string> },
+  overview?: { pendingMinMs?: number | undefined; read?: (id: string) => Promise<string>; component?: ComponentType },
 ) {
   reads.length = 0;
   window.history.replaceState({}, '', search);
@@ -233,13 +259,15 @@ async function show(
     getParentRoute: () => parent,
     path: '/subjects/$id/$slug',
     ...(overview?.pendingMinMs === undefined ? {} : { pendingMinMs: overview.pendingMinMs }),
-    ...(overview ? { pendingComponent: () => <p role="status">Loading the Book overview</p> } : {}),
-    loader: ({ params }) => overview?.read(params.id),
-    component: () => {
-      const { id } = destination.useParams();
-      const title = destination.useLoaderData();
-      return <p>{title ?? `Native subject ${id}`}</p>;
-    },
+    ...(overview?.read ? { pendingComponent: () => <p role="status">Loading the Book overview</p> } : {}),
+    loader: ({ params }) => overview?.read?.(params.id),
+    component:
+      overview?.component ??
+      (() => {
+        const { id } = destination.useParams();
+        const title = destination.useLoaderData();
+        return <p>{title ?? `Native subject ${id}`}</p>;
+      }),
   });
   router = createRouter({
     routeTree: parent.addChildren([home, results, destination]),
@@ -252,7 +280,7 @@ async function show(
       output: ({ url }) => (url.pathname.startsWith('/subjects/') ? localizeUrl(url) : url),
     },
     defaultPendingMs: 0,
-    defaultPendingMinMs: overview ? 500 : 0,
+    defaultPendingMinMs: overview?.read ? 500 : 0,
     defaultViewTransition: false,
   });
   if (onWindowReplace)
@@ -439,6 +467,7 @@ test('the checked Book search page links the exact hit and pages before Definiti
 afterAll(() => {
   window.happyDOM.abort();
   restoreDomGlobals();
+  mock.restore();
 });
 
 test('persisting a ready Search window keeps the browser entry without notifying the router', async () => {
@@ -503,6 +532,125 @@ test('Back to a refreshed filtered Book page restores the row, its viewport posi
   await finish(200, '2026-11-07T00:00:02Z');
   expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Page 1');
   expect(reads).toHaveLength(4);
+});
+
+test('a Series membership reuses its browser entry so one Back restores the filtered Search title', async () => {
+  const { useLocation } = await import('@tanstack/react-router');
+  const { defaultReader } = await import('../src/subject/reader');
+  const { SubjectLink } = await import('../src/features/pages/route-support');
+  const { subjectVisitReturn } = await import('../src/features/pages/subject-visit-navigation');
+  const { SeriesMembershipProvider } = await import('../src/features/pages/series-membership');
+  const { LiterarySeriesPreview, useSeriesReturn } =
+    await import('../src/features/catalogue/literary-reader/series-preview');
+  const { work, context, definitions, digest, directions, related, windows } = series;
+  const members = windows[0]!;
+  const documentPlan = {
+    root: { props: {} },
+    content: [
+      { type: 'SubjectHeader', props: { id: 'identity' } },
+      {
+        type: 'SubjectList',
+        props: { id: members.node, title: { en: 'Works' }, property: members.property, limit: members.limit },
+      },
+    ],
+  };
+  const { nodes } = planReads(platformRegistry, documentPlan, { subject: work.id, context });
+  const page: SubjectPageData = {
+    subject: work.id,
+    context,
+    profile: 'fixture',
+    template: { scope: 'type', key: work.type },
+    document: documentPlan,
+    catalogue: { type: work.type, state: 'released', definitions, digest, directions },
+    reads: {
+      [nodes.identity!]: { status: 200, body: { subject: work, related } },
+      [nodes[members.node]!]: { status: 200, body: { links: members.rows, next: members.next } },
+    },
+  };
+  function Overview() {
+    const location = useLocation();
+    const back = useSeriesReturn();
+    if (location.pathname.includes(literaryIds.member)) {
+      const via = subjectVisitReturn(new URLSearchParams(location.searchStr).get('via'), 'en');
+      return (
+        <a href={via} onClick={back}>
+          Back to the series
+        </a>
+      );
+    }
+    return (
+      <SeriesMembershipProvider page={page} locale="en" reader={defaultReader}>
+        <LiterarySeriesPreview page={page} locale="en" reader={defaultReader} link={SubjectLink} />
+      </SeriesMembershipProvider>
+    );
+  }
+  const address = '/en/search?q=Harbour&type=schema%3ABookSeries&language=en';
+  await show(address, undefined, { component: Overview });
+  const entry = () => [router.state.location.publicHref, router.state.location.state.__TSR_key];
+  const origin = entry();
+  const result = () => host.querySelector<HTMLAnchorElement>(`a[data-slot="list-row-link"][href*="${work.id}"]`)!;
+  result().focus();
+  await act(async () => result().click());
+  const opened = entry();
+  const volume = host.querySelector<HTMLAnchorElement>(
+    '[data-slot="literary-series-preview"] a[data-slot="cover-card-title"]',
+  )!;
+  const href = volume.getAttribute('href')!;
+  expect(href).toContain(`/subjects/${literaryIds.member}/`);
+  const via = new URL(volume.href).searchParams.get('via');
+  expect(via).toContain('#literary-reader');
+
+  async function activate(link: HTMLAnchorElement, ctrlKey = false) {
+    // Observe after React. Suppress only happy-dom's document load, never navigate on behalf of a link.
+    let handled: boolean | undefined;
+    host.addEventListener(
+      'click',
+      (event) => {
+        handled = event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
+    await act(async () => {
+      link.dispatchEvent(
+        new window.MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          detail: 1,
+          ctrlKey,
+        }) as unknown as MouseEvent,
+      );
+      await window.happyDOM.whenAsyncComplete();
+    });
+    return handled;
+  }
+  expect(await activate(volume, true)).toBe(false);
+  expect(entry()).toEqual(opened);
+  expect(await activate(volume)).toBe(true);
+  expect(router.state.location.publicHref).toBe(href);
+  expect(reads).toHaveLength(1);
+  const back = host.querySelector<HTMLAnchorElement>('a')!;
+  expect(back.getAttribute('href')).toBe(via);
+  expect(await activate(back, true)).toBe(false);
+  expect(await activate(back)).toBe(true);
+  expect(entry()).toEqual(opened);
+  await act(async () => {
+    router.history.back();
+    await window.happyDOM.whenAsyncComplete();
+  });
+  expect(entry()).toEqual(origin);
+  expect(reads).toHaveLength(2);
+  await finish();
+  expect(document.activeElement).toBe(result());
+
+  // Opening the same public URL from Search has a previous entry but no paired Series.
+  await act(async () => {
+    await router.navigate({ href });
+  });
+  const direct = host.querySelector<HTMLAnchorElement>('a')!;
+  expect(direct.getAttribute('href')).toBe(via);
+  expect(await activate(direct)).toBe(false);
+  expect(router.state.location.publicHref).toBe(href);
 });
 
 test.each([undefined, crypto.randomUUID()])(

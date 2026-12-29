@@ -13,6 +13,7 @@ import {
   assertAppliedSearch,
   assertPrivateBookState,
   assertSearchAddress,
+  assertSeriesSearchReturn,
   assertShelfPage,
   bookCatalogueStage as stage,
   bookShelfActions,
@@ -618,6 +619,7 @@ async function runBookCatalogueJourney(): Promise<void> {
       identity: { id: subject.id, type: subject.type },
       response: queryResponse.status(),
     });
+    if (type === 'schema:BookSeries') await assertSeriesSearchReturn(browsePage, subjects);
     if (type !== 'schema:Book') {
       const { shelf } = await openReaderShelf(browsePage, subject);
       await shelf.goBack({ waitUntil: 'domcontentloaded' });

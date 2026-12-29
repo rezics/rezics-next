@@ -1,7 +1,12 @@
 import { expect } from 'bun:test';
 import { expect as browserExpect } from 'playwright/test';
 import type { Locator, Page } from 'playwright';
-import type { BookCatalogueIdentity, BookCatalogueType, NativeState } from './book-catalogue-journey-fixture.ts';
+import type {
+  BookCatalogueIdentity,
+  BookCatalogueJourneyFixture,
+  BookCatalogueType,
+  NativeState,
+} from './book-catalogue-journey-fixture.ts';
 
 export const searchResultsSelector = '[data-search-page] [data-search-results]';
 export const searchResultLinkSelector = 'a:is([data-slot="list-row-link"], [data-slot="cover-card-title"])[href]';
@@ -96,6 +101,75 @@ export async function followBookLink(page: Page, link: Locator, label: string): 
   await link.click();
   await page.waitForURL(destination.href, { waitUntil: 'domcontentloaded' });
   await pageReady(page, label);
+}
+
+/** A copied Series address can focus the same volume. Only the original entry preserves Back to Search. */
+export async function assertSeriesSearchReturn(
+  page: Page,
+  { series, book, namesake }: BookCatalogueJourneyFixture['subjects'],
+) {
+  const result = exactSearchLink(page, series.id).and(page.locator('a[data-slot="list-row-link"]'));
+  const volume = (id: string) =>
+    page.locator(
+      `[data-slot="literary-series-preview"] [role="listitem"] a[data-slot="cover-card-title"][href^="${subjectPathPrefix(id)}"]`,
+    );
+  const original = await page.evaluateHandle(() => document);
+  const entry = async (step: string) => {
+    const same = await page.evaluate((source) => source === document, original).catch(() => false);
+    expect(same, `${step} keeps the filtered Search document`).toBe(true);
+    const visit = await page.evaluate(() => ({
+      url: location.href,
+      key: history.state?.__TSR_key,
+      index: history.state?.__TSR_index,
+    }));
+    expect(visit.key).toBeTruthy();
+    expect(Number.isSafeInteger(visit.index)).toBe(true);
+    return visit;
+  };
+  const open = async (link: Locator, step: string) => {
+    await browserExpect(link).toBeVisible();
+    const origin = await entry(step);
+    const href = await link.getAttribute('href');
+    const top = await link.evaluate((title) => {
+      title.scrollIntoView({ block: 'center', behavior: 'instant' });
+      return title.getBoundingClientRect().top;
+    });
+    await followBookLink(page, link, step);
+    const next = await entry(step);
+    expect(next.index).toBe(origin.index + 1);
+    expect(next.key !== origin.key, `${step} has its own history entry`).toBe(true);
+    return async () => {
+      await browserExpect(page).toHaveURL(origin.url);
+      const restored = await entry(`Return from ${step}`);
+      expect(restored.key === origin.key, `Return from ${step} restores its opener`).toBe(true);
+      expect(restored.index).toBe(origin.index);
+      await browserExpect(link).toHaveAttribute('href', href!);
+      await browserExpect(link).toBeFocused();
+      await browserExpect
+        .poll(async () => Math.abs((await link.evaluate((title) => title.getBoundingClientRect().top)) - top))
+        .toBeLessThan(2);
+    };
+  };
+  try {
+    const searchRestored = await open(result, 'ranked Series');
+    // Both membership titles are identical. Only the selected Work's link names its statement and target.
+    await browserExpect(volume(namesake.id)).toHaveText(namesake.label);
+    const seriesRestored = await open(volume(book.id), 'Series Work');
+    const via = new URL(page.url()).searchParams.get('via');
+    expect(via).toBeTruthy();
+    const fallback = new URL(via!, page.url());
+    expect(fallback.pathname.startsWith(subjectPathPrefix(series.id))).toBe(true);
+    expect(fallback.searchParams.get('focus')?.endsWith(`:${book.id}`)).toBe(true);
+    const back = page.getByRole('link', { name: 'Back to the series', exact: true });
+    await browserExpect(back).toHaveAttribute('href', via!);
+    await back.click();
+    await seriesRestored();
+    await page.goBack({ waitUntil: 'domcontentloaded' });
+    await searchRestored();
+    bookCatalogueStage('Series membership returned to filtered Search', { sameDocument: true, restoredEntries: 2 });
+  } finally {
+    await original.dispose();
+  }
 }
 
 /** Follow the installed Books, Search and bibliography controls to the Work that owns the Reader visit. */

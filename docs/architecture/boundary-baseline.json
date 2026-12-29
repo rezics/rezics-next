@@ -2487,11 +2487,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/features/catalogue/literary-reader/sections.tsx",
-          "edge": "value import \"../../pages/cover-list\" #1 => apps/web/src/features/pages/cover-list.tsx"
-        },
-        {
-          "rule": "rule 2",
           "file": "apps/web/src/features/catalogue/manga-profile-session.tsx",
           "edge": "value import \"../pages/curate-actions\" #1 => apps/web/src/features/pages/curate-actions.ts"
         },

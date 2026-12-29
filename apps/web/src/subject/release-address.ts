@@ -1,0 +1,53 @@
+import { notFound } from '@tanstack/react-router';
+import { releaseSearch, releaseVisitFromHash } from '../features/catalogue/release-fidelity/navigation';
+import { subjectVisitReturn } from '../features/pages/subject-visit-navigation';
+import { launcherReleaseRef, type LauncherReleaseRef } from '../open-source-market/project-release-data';
+import { getLocale } from '../paraglide/runtime';
+
+export function subjectReleaseSearch(input: Record<string, unknown>) {
+  try {
+    const { launcherPackage, launcherRelease, ...reader } = input;
+    const launcher = launcherReleaseRef(launcherPackage, launcherRelease);
+    if ((launcherPackage !== undefined || launcherRelease !== undefined) && !launcher) throw notFound();
+    const selected = releaseSearch(reader);
+    const via = subjectVisitReturn(input.via, getLocale());
+    if (input.via !== undefined && !via) throw notFound();
+    return {
+      ...selected,
+      via,
+      launcherPackage: launcher?.packageId,
+      launcherRelease: launcher?.releaseId,
+    };
+  } catch {
+    throw notFound();
+  }
+}
+
+/** A direct server request must pass its own checks even when the route has already parsed the address. */
+export function canonicalReleaseInput(input: {
+  id: string;
+  slug: string;
+  locale: string;
+  search: string;
+  hash: string;
+  context: string;
+  realm?: string;
+  launcher?: LauncherReleaseRef;
+}) {
+  if (
+    !input ||
+    typeof input.id !== 'string' ||
+    input.id.length > 128 ||
+    typeof input.slug !== 'string' ||
+    input.slug.length > 768 ||
+    typeof input.locale !== 'string' ||
+    typeof input.search !== 'string' ||
+    input.search.length > 32768
+  )
+    throw notFound();
+  if (input.hash && !releaseVisitFromHash(input.hash)) throw notFound();
+  if (input.launcher !== undefined && !launcherReleaseRef(input.launcher?.packageId, input.launcher?.releaseId))
+    throw notFound();
+  releaseSearch({ context: input.context, realm: input.realm });
+  return input;
+}
