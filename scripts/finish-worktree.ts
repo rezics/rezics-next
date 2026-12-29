@@ -10,7 +10,7 @@ import {
   type DirectoryLease,
 } from './directory-lease.ts';
 import { fileRegistrations, MANIFEST_PATH, productionOwnership } from './architecture-map.ts';
-import { reviewPublishedImports } from './architecture.ts';
+import { BASELINE_PATH as BOUNDARY_BASELINE_PATH, reviewPublishedImports } from './architecture.ts';
 import { publishedAcceptanceAdvice } from './acceptance-references.ts';
 import { prepareCheckGitCacheForWorktreeRemoval } from './check-git.ts';
 import {
@@ -633,7 +633,8 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
         if (fields[i] === 'M') edited.push(file);
         if (fields[i] === 'A') added.push(file);
         if (fields[i] === 'D') removed.push(file);
-        else if (file === MANIFEST_PATH || /\.[cm]?[jt]sx?$/.test(file)) sources.push(file);
+        else if (file === MANIFEST_PATH || file === BOUNDARY_BASELINE_PATH || /\.[cm]?[jt]sx?$/.test(file))
+          sources.push(file);
         if (file.startsWith('services/')) migrations.push([fields[i]!, file]);
         changedFiles.add(file);
         if (!file.startsWith('.temp/') && /(?:\.md|\.capabilities\.[^/]*)$/.test(file))
