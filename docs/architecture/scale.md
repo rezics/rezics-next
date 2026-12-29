@@ -486,6 +486,10 @@ These ordered readers can seek a bounded prefix of a single native index across 
   reads up to 21 active caption keys. Validate placement on each page and bind the generation
   to the cursor. Check current Realm disclosure and hydrate admitted definitions by exact key
   on the same snapshot. Each question and its Realm share a home.
+- [Video appearances in Posts](../../services/kernel/src/content/video/posts.md) read up to
+  13 candidate keys for an admitted work. Bind the placement generation to the sealed cursor
+  and recheck coverage at close. Resolve each Post through its own current disclosure before
+  returning any citation. Standalone placement checks use the Post home directly.
 
 These exceptions are read-only. Keep business joins and all mutations local to their owning home.
 Charge all participating rows, controls, proofs and failed attempts, including empty seeks.
