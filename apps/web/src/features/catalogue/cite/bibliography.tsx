@@ -55,6 +55,7 @@ export function Bibliography({
   const heading = chapters ? m.cite_draft_pool({}, o) : m.cite_bibliography({}, o);
   const order = orderOf(rows, chapters);
   const ids = rows.map((row) => row.id);
+  const sources = rows.flatMap(({ video }) => (video?.sourceId ? [video.sourceId] : []));
   return (
     <section className="grid min-w-0 content-start gap-3" aria-label={heading}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -101,7 +102,7 @@ export function Bibliography({
       <ol className="divide-y border-t">
         {rows.map((row, index) => {
           const { source } = row;
-          const location = passageLocation(row);
+          const location = passageLocation(row, sources);
           const uses = order.filter((i) => i === index).length;
           const label = source?.title || shortenIdentifier(row.id, ids);
           return (

@@ -8,10 +8,12 @@ export function momentReference(
   { subjectId, timelineId }: { subjectId: string; timelineId: string },
   startMs?: number,
   packageRevisionId?: string,
+  sourceId?: string,
 ): VideoReference {
   return {
     subjectId,
     timelineId,
+    ...(sourceId && { sourceId }),
     ...(packageRevisionId && { packageRevisionId }),
     ...(startMs !== undefined && { startMs }),
   };
@@ -19,7 +21,7 @@ export function momentReference(
 
 export function videoParameters(reference: VideoReference) {
   const parameters = new URLSearchParams();
-  for (const key of ['timelineId', 'packageRevisionId', 'startMs', 'endMs'] as const) {
+  for (const key of ['timelineId', 'packageRevisionId', 'startMs', 'endMs', 'sourceId'] as const) {
     const value = reference[key];
     if (value !== undefined) parameters.set(key, String(value));
   }
@@ -29,11 +31,11 @@ export function videoParameters(reference: VideoReference) {
 /** A navigation target never includes the playback handle or a private Library position. */
 export function videoHref(baseHref: string, reference: VideoReference, sourceId?: string) {
   const parameters = videoParameters(reference);
-  if (sourceId) parameters.set('sourceId', sourceId);
+  if (sourceId && !reference.sourceId) parameters.set('sourceId', sourceId);
   return baseHref.split('#', 1)[0] + (parameters.size ? '#video?' + parameters : '');
 }
 
-/** A broken time link is not permission to follow a newer edit. Keep source selection out of the wire reference. */
+/** Keep the navigation choice separate so the player can distinguish a source from a cut. */
 export function readVideoLink(
   subjectId: string,
   hash: string,

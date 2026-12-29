@@ -10,18 +10,15 @@ import { getLocale } from '../paraglide/runtime.js';
 import { browserSessionOwner } from '../reader/lifetime/index';
 import { lookupSubjectPreviews } from '../subject/preview-lookup';
 import { subjectHref } from '../subject/subject-href';
-import { videoHref } from './links';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { videoHref, videoParameters } from './links';
 import { videoSource } from './passage';
 
 const Player = lazy(() => import('./view').then(({ VideoView }) => ({ default: VideoView })));
 
 export function citeVideoHref(locale: string, reference: VideoReference) {
-  const { subjectId, ...pin } = reference;
-  const query = new URLSearchParams({ source: subjectId });
-  for (const key of ['timelineId', 'packageRevisionId', 'startMs', 'endMs'] as const) {
-    const value = pin[key];
-    if (value !== undefined) query.set(key, String(value));
-  }
+  const query = new URLSearchParams({ source: reference.subjectId });
+  for (const [key, value] of videoParameters(reference)) query.set(key, value);
   return `/${locale}/cite?${query}`;
 }
 
@@ -108,7 +105,12 @@ export function VideoCitation({ reference, locale = getLocale(), post }: Citatio
     browserSessionOwner.getServerSnapshot,
   );
   const open = visit !== undefined && visit === owner.revision;
-  const time = videoInterval(reference);
+  const time = [
+    videoInterval(reference),
+    reference.sourceId && m.video_player_fixed({}, o) + ' ' + shortenIdentifier(reference.sourceId),
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const name = m.document_video_open({}, o);
   const back = m.document_video_return({}, o);
   return (

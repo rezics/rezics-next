@@ -64,10 +64,11 @@ export function renderCitation(
 /** Always number the full list, including passages outside a sentence selection. */
 export function inlineMarkers(rows: readonly Pick<Row, 'id' | 'location' | 'video'>[]) {
   const numbers = new Map<string, number>();
+  const sources = rows.flatMap(({ video }) => (video?.sourceId ? [video.sourceId] : []));
   return rows.map(({ id, location, video }) => {
     const number = numbers.get(id) ?? numbers.size + 1;
     numbers.set(id, number);
-    const pinpoint = passageLocation({ location: line(location), video });
+    const pinpoint = passageLocation({ location: line(location), video }, sources);
     return { number, location: pinpoint, text: pinpoint ? `[${number}, ${pinpoint}]` : `[${number}]` };
   });
 }

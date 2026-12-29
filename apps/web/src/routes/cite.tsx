@@ -22,7 +22,7 @@ const instant = v.exactOptional(
   ),
 );
 const address = v.pipe(
-  v.strictObject({ source: id, timelineId: id, packageRevisionId: id, startMs: instant, endMs: instant }),
+  v.strictObject({ source: id, sourceId: id, timelineId: id, packageRevisionId: id, startMs: instant, endMs: instant }),
   v.check(({ source, ...pin }) => !Object.keys(pin).length || validPin({ subjectId: source, ...pin })),
 );
 export const Route = createFileRoute('/cite')({
@@ -42,7 +42,7 @@ function CiteRoute() {
   const locale = getLocale();
   const product = productName('cite', locale);
   const { source, ...pin } = Route.useSearch();
-  const video = source && pin.timelineId ? { subjectId: source, ...pin } : undefined;
+  const video = source && (pin.timelineId || pin.sourceId) ? { subjectId: source, ...pin } : undefined;
   if (session.state === 'unknown') return <p role="status">{m.candidate_loading()}</p>;
   if (session.state === 'unavailable' || (session.state === 'signed-in' && !session.subject))
     return (

@@ -22,13 +22,9 @@ import { lookupSubjectPreviews } from '../subject/preview-lookup';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
 import { passageReference, savedPassage, videoSource, videoTypes, type Passage } from './passage';
 import { PassageFields } from './passage-fields';
+import { hasVideoFragment, pastedVideoLink, videoLinkChoice, type VideoChoice } from './pasted-link';
 
 type Change = Omit<DocumentVideoOccurrence, 'id'>;
-const search = Object.assign((text: string, signal: AbortSignal) => searchSubjectChoices(text, signal, videoTypes), {
-  canSearchAll: searchSubjectChoices.canSearchAll,
-  page: (text: string, signal: AbortSignal, cursor?: string) =>
-    searchSubjectChoices.page(text, signal, cursor, videoTypes),
-});
 
 function VideoForm({
   original,
@@ -44,6 +40,7 @@ function VideoForm({
   close: () => void;
 }) {
   const [work, select] = useState<EntityPickerSubject>();
+  const [validation, setValidation] = useState<string>();
   const id = original?.reference.subjectId ?? work?.id;
   const [caption, setCaption] = useState(original?.caption ?? '');
   const [conceal, setConceal] = useState(original?.conceal ?? false);
@@ -115,15 +112,33 @@ function VideoForm({
           ) : (
             <>
               <EntityPicker
-                search={search}
+                validationMessage={validation}
+                canSearchAll={(text) => !hasVideoFragment(text) && searchSubjectChoices.canSearchAll(text)}
+                searchPage={(text, signal, cursor) => searchSubjectChoices.page(text, signal, cursor, videoTypes)}
+                search={async (text, signal) => {
+                  setValidation(undefined);
+                  const link = pastedVideoLink(text);
+                  if (link === undefined) return searchSubjectChoices(text, signal, videoTypes);
+                  if (link === null) {
+                    setValidation(m.document_video_link_invalid());
+                    return [];
+                  }
+                  const { subjectId } = link;
+                  const record = (await lookupSubjectPreviews([subjectId], signal)).get(subjectId);
+                  signal.throwIfAborted();
+                  const choice = videoLinkChoice(record && { ...record, typeLabel: record.typeLabel ?? '' }, link);
+                  if (choice) return [choice];
+                  setValidation(m.document_video_unavailable());
+                  return [];
+                }}
                 src={coverSrc}
                 label={m.document_video_find()}
                 placeholder={m.document_video_find()}
                 value={work ? [work] : []}
                 inlineResults
-                onValueChange={([choice]) => {
+                onValueChange={([choice]: VideoChoice[]) => {
                   select(choice);
-                  setPin(undefined);
+                  setPin(choice?.video && savedPassage(choice.video));
                   fail('');
                 }}
               />
@@ -211,6 +226,12 @@ function VideoEdit({ video, controls, title }: EditProps & { title?: string | nu
         <bdi dir="ltr" className="tabular-nums">
           {videoInterval(video.reference)}
         </bdi>
+        {video.reference.sourceId && (
+          <span>
+            {m.video_player_fixed()} ·{' '}
+            <bdi className="font-mono text-xs">{shortenIdentifier(video.reference.sourceId)}</bdi>
+          </span>
+        )}
         {video.conceal && <span>{m.editor_behavior_spoiler()}</span>}
         {controls.editable && (
           <Button
