@@ -1,4 +1,12 @@
-import type { Locator } from 'playwright';
+import type { Locator, Page } from 'playwright';
+
+/** The writer shows a relative save time beside its status. The preview has a separate timestamp. */
+export function studioDraftSaved(page: Page, title: string) {
+  return page
+    .getByRole('group', { name: title, exact: true })
+    .getByRole('status')
+    .filter({ hasText: /^Draft saved privately\.\s/u, has: page.locator('time[datetime]') });
+}
 
 /** Inspect the exact operands in the same dialog an author opens. */
 export async function inspectStudioDetails(scope: Locator, values: string[], label = 'Exact document version') {
