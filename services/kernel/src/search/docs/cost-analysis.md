@@ -34,7 +34,7 @@ can request the [complete first revision](../../semantic/book-index-opening.ts)
 for the sealed keys. The one-statement opening requires an active home,
 a visible, security-zero Book at revision one, ready selection, direct
 creation without imported provenance, the verified base release and
-[absence of the public Rating](../../rating/public-rating-source.ts). Read
+[absence of any standard Global figure row](../../rating/search-index-figures.ts). Read
 at most nine ordered fact keys, term rows and active selections per original.
 Only one through eight original assertions, each at most 8 KiB as JSON text,
 qualify. The ninth means that the short reader cannot prove completeness.
