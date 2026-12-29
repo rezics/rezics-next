@@ -3,7 +3,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import type { Pool } from 'pg';
 import { acknowledgeErasure, readErasureStatus, resolveRetention } from './access-port.ts';
 import { noEffect, runCommand } from '../command/command.ts';
-import { withConnection } from '../database/pool.ts';
+import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
 import type { Effect, NativeEffect } from '../events/effects.ts';
@@ -29,6 +29,7 @@ import { eraseAccountNoticesPage, type NoticeErasureCursor } from './notices.ts'
 import { eraseBoardSlowModeAccountPage } from './board-slow.ts';
 import { erasePublicationShadowAccountPage } from './publication-frequency-shadow-erasure.ts';
 import { markAccountErasureFound } from './account-erasure-progress.ts';
+import { eraseVideoAccountPage, videoErasureComplete } from './video/erasure.ts';
 import { advanceKnowledgeAccountErasure, isKnowledgeAccountErasureCursor } from './knowledge-account-erasure.ts';
 
 const workflow = 'content.account-erasure.step';
@@ -41,6 +42,7 @@ type Phase =
   | 'authored'
   | 'manuscripts'
   | 'knowledge'
+  | 'video'
   | 'uploads'
   | 'reactions'
   | 'poll-ballots'
@@ -287,6 +289,9 @@ async function step(
   let retentionAt: string | null = null;
   let finished = false;
 
+  const videoReady = () =>
+    withBoundedReadConnection(pool, deadlineFor(5_000), (client) => videoErasureComplete(client, accountId));
+
   if (currentPhase === 'favorites') {
     const page = await eraseAccountFavoritesPage(pool, accountId);
     found = page.removed;
@@ -389,7 +394,12 @@ async function step(
     nextCursor = page.next;
     pendingNow = page.pending === true;
     if (pendingNow) delayMs = 60_000;
-    else if (page.next === null) nextPhase = 'uploads';
+    else if (page.next === null) nextPhase = 'video';
+  } else if (currentPhase === 'video') {
+    const page = await eraseVideoAccountPage(pool, accountId, expectedStep);
+    pendingNow = page.pending;
+    if (pendingNow) delayMs = 60_000;
+    else if (!page.more) nextPhase = 'uploads';
   } else if (currentPhase === 'uploads') {
     const page = await eraseAccountUploadsPage(
       { pool, storage },
@@ -411,6 +421,11 @@ async function step(
         nextCursor = null;
         pendingNow = false;
         delayMs = 600_000;
+      } else if (!(await videoReady())) {
+        nextPhase = 'video';
+        nextCursor = null;
+        pendingNow = true;
+        delayMs = 60_000;
       } else {
         nextPhase = 'reactions';
         nextCursor = null;
@@ -467,8 +482,13 @@ async function step(
     }
   } else if (currentPhase === 'proof') {
     const shadowPending = await assertContentErasureProofReady(pool, accountId, progress.erased_at);
-    const proof = shadowPending ? null : await assertFinalProof(pool, storage, accountId, progress.cursor);
-    if (proof?.done) {
+    const videoPending = !(await videoReady());
+    const proof =
+      shadowPending || videoPending ? null : await assertFinalProof(pool, storage, accountId, progress.cursor);
+    if (videoPending) {
+      pendingNow = true;
+      delayMs = 60_000;
+    } else if (proof?.done) {
       if (await assertContentErasureProofReady(pool, accountId, progress.erased_at))
         throw new Error('Content erasure proof found an open publication shadow locator');
       const latest = await readProgress(pool, accountId);
