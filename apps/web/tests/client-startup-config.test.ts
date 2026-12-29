@@ -277,7 +277,7 @@ const routeSplitOptions = {
 
 const lazyViews: [file: string, view: string, blockingReads?: string[]][] = [
   ['index', '/routes/-home'],
-  ['books', '/books/catalogue/route.tsx', ['loadSiteZone', 'loadBookCatalogue']],
+  ['books', '/books/catalogue/route.tsx', ['loadBookCatalogue']],
   ['drafts', '/threads/index.ts'],
   ['editions/new', '/content-editions/edition-create-route'],
   ['editions/index', '/content-editions/creator-editions-route'],
@@ -329,6 +329,10 @@ test('Books, Settings, Collection and Offer keep blocking reads while views and 
               assert.ok(!reference.code.includes('?tsr-split=loader'), file + ': the object loader stays in the route');
               assert.match(reference.code, /staleReloadMode:\\s*["']blocking["']/, file + ': blocking reload');
               for (const read of blockingReads) assert.ok(reference.code.includes(read), file + ': retains ' + read);
+            }
+            if (file === 'books') {
+              assert.ok(reference.dynamicDeps.includes('/src/books/catalogue/server.ts'));
+              assert.ok(!reference.code.includes('loadSiteZone'), 'Books resolves its host inside the catalogue read');
             }
             if (file === 'settings') {
               assert.ok(

@@ -23,6 +23,10 @@ type RailItem = RailRow & {
 
 const focus =
   'rounded-md hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
+const disclosureButton = cn(
+  'flex min-h-8 w-6 shrink-0 items-center justify-center max-sm:size-11 pointer-coarse:size-11',
+  focus,
+);
 
 function rowContent({ icon, label, count, thumbnail, detail, trailing }: RailItem) {
   return (
@@ -88,6 +92,8 @@ export function LibraryRailGroup(
     expanded?: boolean;
     onExpandedChange?: (expanded: boolean) => void;
     disclosureLabel?: string;
+    /** Keep a compact preview over the list. A group with extra row actions always uses a popover. */
+    membersInPopover?: boolean;
     children?: ReactNode;
   },
 ) {
@@ -122,17 +128,12 @@ export function LibraryRailGroup(
     />
   );
   const body = rowContent(props);
-  if (onExpandedChange && (render || props.actions)) {
+  if (onExpandedChange && (props.actions || props.membersInPopover)) {
     const trigger = (
       <PopoverTrigger
         id={id}
         aria-label={toggle?.['aria-label']}
-        className={cn(
-          render
-            ? 'flex min-h-8 w-6 shrink-0 items-center justify-center max-sm:size-11 pointer-coarse:size-11'
-            : 'flex items-center ps-1',
-          focus,
-        )}
+        className={render ? disclosureButton : cn('flex items-center ps-1', focus)}
       >
         {arrow}
         {!render && body}
@@ -175,7 +176,17 @@ export function LibraryRailGroup(
   }
   return (
     <section data-slot="library-rail-group" className={cn('min-w-0 font-medium', props.className)}>
-      <Row current={props.current} actions={props.actions}>
+      <Row
+        current={props.current}
+        actions={props.actions}
+        disclosure={
+          render && toggle && (
+            <button {...toggle} className={disclosureButton}>
+              {arrow}
+            </button>
+          )
+        }
+      >
         {render ? (
           render(body)
         ) : toggle ? (

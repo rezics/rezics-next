@@ -18,7 +18,7 @@ import {
   passageScenario,
   preparePassageDirectory,
 } from '../../../kernel/fake/library-passage-directory';
-import { libraryShortcuts, privateCollectionHref } from '../navigation';
+import { libraryShortcuts, phoneLibrary, privateCollectionHref } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -333,7 +333,15 @@ export const OpenEarlierPassage: Story = {
     const label = m.book_reader_bookmarks();
     const button = (name: string | RegExp) => canvas.findByRole('button', { name });
     const jump = () => button(m.library_passage_open());
-    await userEvent.click(await canvas.findByRole('link', { name: label }));
+    let shortcuts = canvas;
+    if (phoneLibrary()) {
+      const name = m.library_shelf_organize();
+      await userEvent.click(await button(name));
+      const sheet = await within(context.canvasElement.ownerDocument.body).findByRole('dialog', { name });
+      await waitFor(() => expect(sheet).toBeVisible());
+      shortcuts = within(sheet);
+    }
+    await userEvent.click(await shortcuts.findByRole('link', { name: label }));
     await userEvent.click(await button(`${m.library_window_number({ page: 2 })} · ${label}`));
     const names = () => canvas.findAllByRole('button', { name: /^The key/ });
     const [first, second] = await names();
@@ -348,10 +356,23 @@ export const OpenEarlierPassage: Story = {
     await waitFor(() => expect(context.canvasElement.ownerDocument.activeElement).toHaveTextContent(markedParagraph));
     expect(fixture.reads).toBe(3);
     expect(new Set(fixture.bodies)).toEqual(new Set([fixture.savedRelease]));
-    await userEvent.click(await canvas.findByRole('link', { name: m.library_passage_back() }));
-    const returned = (await names())[1]!;
-    await waitFor(() => expect(returned).toHaveFocus());
+    const returnToBookmark = async () => {
+      await userEvent.click(await canvas.findByRole('link', { name: m.library_passage_back() }));
+      const bookmark = (await names())[1]!;
+      await waitFor(() => expect(bookmark).toHaveFocus());
+      return bookmark;
+    };
+    const original = await returnToBookmark();
     const count = fixture.bodies.length;
+    await userEvent.click(original);
+    const reopen = await jump();
+    // Library rechecks the bookmark successfully, then Reader loses access to the chapter.
+    fixture.metadataBeforeWithdrawal = 1;
+    await userEvent.click(reopen);
+    await expect(await canvas.findByText(m.book_reader_denied())).toBeVisible();
+    expect(canvas.queryByText(markedParagraph)).toBeNull();
+    const returned = await returnToBookmark();
+    delete fixture.metadataBeforeWithdrawal;
     await userEvent.click(returned);
     const open = await jump();
     fixture.withdrawn = true;

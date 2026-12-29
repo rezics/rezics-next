@@ -50,10 +50,10 @@ The sidebar can group by collection or game type, or show a single alphabetical 
 view and extension layouts are saved per workspace. **All** and other mixed libraries share the workspace
 search and layout across sections. Open a collection there to use its game controls.
 
-Select a collection name to open its games. Use the arrow beside the name to browse its members
-without changing the shelf. Opening one group closes the previous preview. In a narrow window,
-**Library sidebar** opens this same list. Opening a destination closes the sidebar. Use **Ctrl+F**
-to focus search, including when the sidebar is closed.
+Select a collection name to open its games on the shelf. Use its arrow to show or hide games
+directly below the name in the sidebar. Expanding a group collapses the previous one and leaves
+the shelf unchanged. In a narrow window, **Library sidebar** opens this same list. Opening a
+destination closes the sidebar. Use **Ctrl+F** to focus search even when the sidebar is closed.
 
 Collection counts, cover mosaics and reading shortcuts show games in the current workspace.
 Editing a collection, its filters or its cover changes it across workspaces. **Add existing instances**

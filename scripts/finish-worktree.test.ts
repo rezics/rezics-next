@@ -234,10 +234,15 @@ test('a moved story identifies the still-cited path at publication without chang
   expect(result.message).not.toContain(inventory + ':2');
   expect(result.message).toContain(inventory + ':4 — 2 cited files');
   expect(result.message).toContain(`bun run guide --path '${input}' --all`);
+  expect(result.message).toContain(`Review Main, Platform migration inputs at ${tip}.`);
   expect(result.message).toContain(
-    `Review Main, Platform migration inputs at ${tip}. 1 edited in place (20261025100000).`,
+    'Main — 1 edited in place (20261025100000). 1 removed (20261025140000). 1 added (20261025120000). ' +
+      '1 same SQL under a new version (20261025140000 → 20261025120000).',
   );
-  expect(result.message).toContain('same SQL under a new version (20261025140000 → 20261025120000)');
+  expect(result.message).toContain(
+    'Platform — 1 edited in place (20261025100000). ' +
+      'Recheck each affected store’s evidence for fresh installs, restored copies and same-edition replay.',
+  );
   expect(result.message).toContain('earlier pre-release histories in Main, Platform, use separate empty databases');
   expect(result.message).toContain(
     'before reusing data. Recheck Auth and Main schema.sql changes against captured dumps.',

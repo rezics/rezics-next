@@ -1,11 +1,12 @@
 import { queryOptions, type QueryClient } from '@tanstack/react-query';
-import { createServerFn } from '@tanstack/react-start';
+import { createServerFn, type CustomFetch } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { workspaceAdmission } from '../session/reader';
 import { personalRead, publicRead } from '../kernel/query';
 import { kernelClient } from '../kernel/client';
 import { requestLanguages } from '../kernel/languages';
 import { readWithin } from '../kernel/read-deadline';
+import { parseRetryAfterDeadline } from '../kernel/retry-after';
 import { readRelease } from '../subject/definitions';
 import { readScopedSearchReader } from './search-reader';
 import { searchRequiresCurrentReader } from './scoped-search-lifetime';
@@ -61,8 +62,10 @@ function readSearch({
   locale,
   signal,
   visitHeaders,
+  fetchPage,
 }: {
   visitHeaders: Record<string, string> | undefined;
+  fetchPage: CustomFetch;
   data: Omit<SearchRequestParams, 'locale'>;
   locale: string;
   signal?: AbortSignal;
@@ -70,7 +73,10 @@ function readSearch({
   return readWithin(
     (requestSignal) => {
       const input = { data: { ...data, locale }, signal: requestSignal };
-      return visitHeaders ? readCollectionVisit({ ...input, headers: visitHeaders }) : readSearchWithLocale(input);
+      if (visitHeaders) return readCollectionVisit({ ...input, headers: visitHeaders });
+      return typeof window === 'undefined'
+        ? readSearchWithLocale(input)
+        : readSearchWithLocale({ ...input, fetch: fetchPage });
     },
     signal,
     searchReadTimeout,
@@ -128,11 +134,18 @@ export async function readSearchResults(
     if (admission.read() !== origin) retired.abort();
   });
   const signal = AbortSignal.any([querySignal, retired.signal]);
+  let retryAt: number | undefined;
   try {
     const nonce = params.resourceScope?.kind === 'collection' && !presentation.panel ? visit?.() : undefined;
     // Resolve CSRF for this browser POST at dispatch. Web obtains the Kernel credential separately.
     const page = await readSearch({
       visitHeaders: nonce ? { ...admission?.headers(origin?.subject ?? null), 'Search-Visit': nonce } : undefined,
+      // Web can refuse the GET before dispatch. Start's transport error drops the response headers.
+      async fetchPage(input, init) {
+        const response = await fetch(input, init);
+        if (response.status === 429) retryAt = parseRetryAfterDeadline(response.headers.get('retry-after'), Date.now());
+        return response;
+      },
       locale,
       signal,
       data: {
@@ -166,7 +179,9 @@ export async function readSearchResults(
     if (querySignal.aborted) throw error;
     if (retired.signal.aborted) return searchApplication.unavailablePage(params);
     if (error instanceof Error && error.name === 'AbortError') throw error;
-    return searchApplication.unavailablePage(params);
+    const page = searchApplication.unavailablePage(params);
+    if (retryAt !== undefined) page.recovery = { status: 'unavailable', retryAt };
+    return page;
   } finally {
     stop?.();
   }

@@ -557,14 +557,17 @@ const readSubjectFrame = createServerFn({ method: 'GET', strict: false })
     return typeFrame(data.type, data.locale);
   });
 
+function validRelationLocale(locale: unknown): locale is string {
+  return typeof locale === 'string' && locale.length <= 35;
+}
+
 const readSubjectRelations = createServerFn({ method: 'GET', strict: false })
   .validator((input: unknown) => {
     const value = input && typeof input === 'object' ? (input as Record<string, unknown>) : {};
     if (
       !Array.isArray(value.properties) ||
       value.properties.some((item) => typeof item !== 'string' || item.length > 128) ||
-      typeof value.locale !== 'string' ||
-      value.locale.length > 35
+      !validRelationLocale(value.locale)
     )
       throw notFound();
     return { properties: value.properties as string[], locale: value.locale };
@@ -1012,7 +1015,10 @@ export const subjectRelationsQuery = (properties: string[], locale: string) =>
   queryOptions({
     ...publicRead,
     queryKey: ['subject-relations', properties, locale] as const,
-    queryFn: () => readSubjectRelations({ data: { properties, locale } }),
+    queryFn: (): ReturnType<typeof readSubjectRelations> =>
+      Array.isArray(properties) && properties.length === 0 && validRelationLocale(locale)
+        ? Promise.resolve({})
+        : readSubjectRelations({ data: { properties, locale } }),
   });
 
 export const subjectLinksQuery = (id: string, locale: string, property?: string, cursor?: string) =>

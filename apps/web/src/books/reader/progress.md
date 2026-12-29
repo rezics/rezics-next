@@ -32,7 +32,9 @@ position stays in memory for that navigation. An inaccessible bookmark can still
 [Account bookmarks in Library](../../library/activity/README.md#account-bookmarks) also finds a passage without
 first opening its release. Share the exact pair and bookmark ID resolver with Tools. Recheck the reader
 before and after chapter admission. Only a matching live chapter can consume the incoming block focus.
-A failed or offline visit cancels it. The chapter URL alone opens no private position.
+A failed or offline visit cancels it. If Reader loses access after Library checks the bookmark,
+**Back to account bookmarks** still returns to the same list page for that live visit, even without a
+Subject. Retry cannot replay the jump. The chapter URL alone opens no private position.
 
 The device list stores an explicitly supplied name and exact zero-offset block address in one
 bounded browser bucket per account and catalogue. It retains up to 32 bookmarks across available

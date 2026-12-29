@@ -92,13 +92,16 @@ const frameCalls: { type: string; locale: string }[] = [];
 let frameEntered: Deferred<void> | undefined;
 mock.module('../src/subject/definitions', () => ({
   ...definitions,
+  relationLabels: async (properties: string[], locale: string) =>
+    Object.fromEntries(properties.map((key) => [key, { label: locale, group: 'other', symmetric: false }])),
   typeFrame: async (type: string, locale: string) => {
     frameCalls.push({ type, locale });
     frameEntered?.resolve();
     return { label: 'Livre', schemaOrgType: 'https://schema.org/Book' };
   },
 }));
-const { subjectPageQuery, subjectViewPagesQuery } = await import('../src/features/pages/subject-queries');
+const { subjectPageQuery, subjectRelationsQuery, subjectViewPagesQuery } =
+  await import('../src/features/pages/subject-queries');
 const { readPageAuthors } = await import('../src/identity/read');
 const { readTermsPageAuthority } = await import('../src/features/catalogue/subject-terms-request');
 const subjectId = recording.subject;
@@ -212,6 +215,31 @@ test('an exact remaining observer retains shared work and a fresh return gets a 
   await succeeded.promise;
   expect(freshObserver.getCurrentResult().data).toMatchObject({ kind: 'page', page: { subject: subjectId } });
   leaveFresh();
+});
+
+test('empty Subject relations settle locally and later properties load in page order', async () => {
+  installClient();
+  const client = queryClient();
+  const empty = subjectRelationsQuery([], 'fr');
+  const observer = new QueryObserver(client, empty);
+  const leave = observer.subscribe(() => {});
+  try {
+    expect(await client.ensureQueryData(empty)).toEqual({});
+    expect(serverCalls).toHaveLength(0);
+    const properties = ['schema:creator', 'schema:author'];
+    const populated = subjectRelationsQuery(properties, 'fr');
+    observer.setOptions(populated);
+    const labels = await client.ensureQueryData(populated);
+    expect(Object.keys(labels)).toEqual(properties);
+    expect(labels['schema:author']?.label).toBe('fr');
+    expect(serverCalls).toHaveLength(1);
+    await expect(client.fetchQuery(subjectRelationsQuery([], 'x'.repeat(36)))).rejects.toMatchObject({
+      isNotFound: true,
+    });
+  } finally {
+    leave();
+    client.clear();
+  }
 });
 
 test('the admitted overview transports localized type metadata in the same server response', async () => {

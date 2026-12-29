@@ -320,7 +320,8 @@ export function hostedBookNavigationForRouter(
 }
 
 export type HostedBookVisitViewProps = {
-  savedExit?: SavedChapterExit | PassageExit | undefined;
+  savedExit?: SavedChapterExit | undefined;
+  resolvePassageExit?: ((viewer: string) => PassageExit | undefined) | undefined;
   visit: HostedBookVisit;
   responseVersion?: number;
   chapterDownloads?: ReactNode;
@@ -394,7 +395,8 @@ function useAdmittedVisit(
 /** One production visit, using the retained native source and document reader. No body cache in the router. */
 export function HostedBookVisitView({
   visit: prepared,
-  savedExit,
+  savedExit: chapterExit,
+  resolvePassageExit,
   chapterDownloads,
   responseVersion,
   locale,
@@ -410,7 +412,8 @@ export function HostedBookVisitView({
   const client = useContext(QueryClientContext);
   const session = readerSessionSource(client);
   const visit = useAdmittedVisit(prepared, session, reload, responseVersion);
-  // A failed public chapter lookup can omit returnViewer. Only offer Back in that case.
+  const openingGeneration = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
+  // A failed chapter without a Subject has no returnViewer. Only the live passage origin can offer Back.
   const failedReader =
     visit.state === 'not-found' ||
     visit.state === 'unavailable' ||
@@ -418,10 +421,10 @@ export function HostedBookVisitView({
     (visit.state === 'changed' && visit !== retiredVisit)
       ? session.read()
       : undefined;
-  const memo = reportPassage(
-    useRouter({ warn: false }),
-    hostedBookSessionSubject(visit) ?? (failedReader?.state === 'signed-in' ? failedReader.subject : undefined),
-  );
+  const visitViewer = hostedBookSessionSubject(visit);
+  const returnViewer = visitViewer ?? (failedReader?.state === 'signed-in' ? failedReader.subject : undefined);
+  const memo = reportPassage(useRouter({ warn: false }), returnViewer);
+  const savedExit = chapterExit ?? (returnViewer ? resolvePassageExit?.(returnViewer) : undefined);
   const passageOwner =
     visit.state === 'ready' && visit.admission.viewer.kind === 'session'
       ? JSON.stringify([visit.admission.publication.id, locale, visit.admission.viewer.subject, session.snapshot()])
@@ -727,9 +730,8 @@ export function HostedBookVisitView({
       <span className={exitLabel}>{workExitLabel}</span>
     </a>
   ) : null;
-  const openingGeneration = session.snapshot();
   const libraryReturnLink =
-    savedExit && hostedBookSessionSubject(visit) ? (
+    savedExit && (savedExit.preview === 'passages' ? returnViewer : visitViewer) ? (
       <a
         className={linkClass}
         href={localizeHref(

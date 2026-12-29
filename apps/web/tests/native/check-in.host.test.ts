@@ -104,7 +104,8 @@ function realmPicker(page: Page) {
 
 async function selectedRealm(page: Page, { realmId, name }: (typeof realms)[number]) {
   await browserExpect(page).toHaveURL(`${stack.web}/en/check-in?realm=${realmId}`);
-  await browserExpect(realmPicker(page)).toHaveText(name);
+  // The trigger's full text includes the decorative icon.
+  await browserExpect(realmPicker(page).locator('[data-slot="select-value"]:visible')).toHaveText(name);
   const panel = page.getByRole('region', { name, exact: true });
   await browserExpect(panel.getByRole('link', { name, exact: true })).toHaveAttribute('href', `/en/realms/${realmId}`);
   return panel;

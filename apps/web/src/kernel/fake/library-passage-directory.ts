@@ -117,6 +117,7 @@ const groups = books.map((book, i) => {
 type Scenario = {
   savedRelease: string;
   withdrawn?: boolean;
+  metadataBeforeWithdrawal?: number;
   translationWithdrawn?: boolean;
   movedBookmark?: boolean;
   removed?: boolean;
@@ -169,7 +170,11 @@ function catalogue({ entry, book, resolve, occurrenceId, base }: (typeof groups)
         return { status: 200, ...identity, items: earlier ? [occurrence] : [occurrence, added], nextCursor: null };
       }
       if (match[2] === 'navigation') return { status: 200, ...identity, items: [], nextCursor: null };
-      if (match[2] === 'metadata') return { status: 200, ...identity, occurrence };
+      if (match[2] === 'metadata') {
+        if (active.metadataBeforeWithdrawal === 0) return { status: 403, code: 'denied' };
+        if (active.metadataBeforeWithdrawal !== undefined) active.metadataBeforeWithdrawal--;
+        return { status: 200, ...identity, occurrence };
+      }
       if (match[2] === 'languages')
         return {
           status: 200,
