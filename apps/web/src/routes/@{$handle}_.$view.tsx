@@ -1,14 +1,11 @@
-import { readAgentPage } from '../features/pages/agent-actions';
 import { PublicRealmsRoute } from '../accounts/public-profile/realm-windows/route';
 import { PublicAccountState } from '../accounts/public-profile/state';
-import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import { env } from 'cloudflare:workers';
 import { agentPageHead, agentPagePaths, agentPathView, agentViewAvailable } from '../features/pages/agent-page';
-import { canonicalRedirect, keepSearch } from '../subject/subject-href';
-import { agentPath } from '../features/pages/agent';
-import { agentViewQuery } from '../features/pages/agent-queries';
+import { accountHref, canonicalRedirect, keepSearch } from '../subject/subject-href';
+import { loadPublicProfile } from '../accounts/public-profile/route-load';
 import { usePublicProfileVisit } from '../accounts/public-profile/collection-windows/return';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
 import { AccountCollectionWindowsScope, useAccountCollectionWindows } from '../accounts/public-profile/page-binding';
@@ -34,27 +31,6 @@ const publicOrigin = createIsomorphicFn()
     validatePublicOrigin(new URL(document.querySelector<HTMLLinkElement>('link[rel="canonical"]')!.href).origin),
   );
 
-const viewLabel = {
-  realms: () => m.public_account_realms(),
-  overview: () => m.subject_overview(),
-  gallery: () => m.subject_gallery(),
-  requirements: () => m.subject_requirements(),
-  releases: () => m.subject_releases(),
-  editions: () => m.subject_editions(),
-  contents: () => m.subject_contents(),
-  characters: () => m.subject_characters(),
-  appearances: () => m.subject_appearances(),
-  credits: () => m.subject_credits(),
-  works: () => m.subject_works(),
-  relations: () => m.subject_relations(),
-  posts: () => m.subject_posts(),
-  reviews: () => m.subject_reviews(),
-  discussion: () => m.subject_discussion(),
-  lists: () => m.subject_lists(),
-  collections: () => m.subject_collections(),
-  details: () => m.subject_details(),
-};
-
 export const Route = createFileRoute('/@{$handle}_/$view')({
   staticData: { publicCache: true, readingWindowSearch: /^(cursor|order|q|activity|searchCursor)$/ },
   gcTime: 0,
@@ -70,7 +46,6 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
     ...(search.activity === undefined ? {} : { activity: search.activity }),
     ...(search.searchCursor === undefined ? {} : { searchCursor: search.searchCursor }),
   }),
-  // Realms replaces its native loader page; other named views keep their existing query cache.
   loader: async ({ params, deps: suppliedDeps, location, context }) => {
     const deps = suppliedDeps as AccountViewSearch;
     const view = agentPathView(params.view);
@@ -80,14 +55,7 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
     const search = view === 'realms' ? address.search : location.searchStr;
     const hash = view === 'realms' ? address.hash : location.hash;
     const cursor = accountViewCursor(view, search, deps.cursor);
-    const query = agentViewQuery(params.handle, locale, view, cursor, search);
-    const page =
-      view === 'realms'
-        ? await readAgentPage({ data: { handle: params.handle, locale, view, cursor, search } })
-        : await context.queryClient.fetchQuery({ ...query, staleTime: 0 }).catch((error: unknown) => {
-            context.queryClient.removeQueries({ queryKey: query.queryKey });
-            throw error;
-          });
+    const page = await loadPublicProfile(context.queryClient, { handle: params.handle, locale, view, cursor, search });
     if (page.kind === 'redirect') {
       if (typeof window !== 'undefined' && (view === 'posts' || view === 'reviews' || view === 'discussion'))
         retireContributionWindow(window);
@@ -99,12 +67,12 @@ export const Route = createFileRoute('/@{$handle}_/$view')({
     }
     if (page.kind === 'state') return { ...page, querySearch: location.searchStr, address: location.publicHref };
     if (view !== 'realms' && !agentViewAvailable(page.tabs, view) && !page.overview.views?.includes(view))
-      throw redirect(canonicalRedirect(agentPath(locale, page.handle), search, hash, 302));
+      throw redirect(canonicalRedirect(accountHref(locale, page.handle), search, hash, 302));
     const canonicalAccount = page.page.account;
     const canonicalHandle = canonicalAccount?.handle;
     if (!canonicalAccount || !canonicalHandle) throw notFound();
     if (canonicalHandle !== params.handle) {
-      const target = canonicalRedirect(agentPath(locale, canonicalHandle, view), search, hash, 308);
+      const target = canonicalRedirect(accountHref(locale, canonicalHandle, view), search, hash, 308);
       if (typeof window !== 'undefined' && (view === 'posts' || view === 'reviews' || view === 'discussion'))
         forwardContributionWindow({
           owner: { accountId: canonicalAccount.id, view, locale, published: true, oldest: deps.order === 'oldest' },
@@ -163,14 +131,13 @@ function NamedAccountViewRoute({
   const address = new URL(loaded.address, 'https://rezics.invalid');
   const searchStr = loaded.querySearch;
   const cursor = accountViewCursor(view, searchStr, suppliedCursor);
-  const query = agentViewQuery(handle, locale, view, cursor, searchStr);
-  const { data, dataUpdatedAt } = useSuspenseQuery({
-    ...query,
-    ...(view === 'collections'
-      ? { refetchOnMount: false, refetchOnWindowFocus: false, refetchOnReconnect: false }
-      : {}),
+  const { data, dataUpdatedAt, queryKey, withdrawal, reading } = usePublicProfileVisit({
+    handle,
+    locale,
+    view,
+    cursor,
+    search: searchStr,
   });
-  const { withdrawal, reading } = usePublicProfileVisit({ queryKey: query.queryKey, data, handle, locale, view });
   const windows = useAccountCollectionWindows({
     ...(!withdrawal && data.kind === 'page' ? { page: data.page } : {}),
     failure: data.kind === 'state' ? data.state : undefined,
@@ -194,13 +161,15 @@ function NamedAccountViewRoute({
   }
   if (data.kind === 'state')
     return <PublicAccountState page state={data.state} retry={windows?.retry ?? (() => void router.invalidate())} />;
+  const base = accountHref(locale, handle);
+  const labels = viewTabLabels();
   return (
     <AccountCollectionWindowsScope value={windows}>
       <PublicProfilePage
         key={cursor ?? 'first'}
         profile={publicAccountProfileBinding}
         page={data.page}
-        sourceQueryKey={query.queryKey}
+        sourceQueryKey={queryKey}
         verification={data.verification}
         cursor={data.cursor ?? null}
         locale={locale}
@@ -223,12 +192,12 @@ function NamedAccountViewRoute({
         view={view}
         tabs={data.tabs}
         overviewViews={data.overview.views}
-        tabLabels={viewTabLabels()}
-        base={`/${encodeURIComponent(locale)}/@${encodeURIComponent(handle)}`}
+        tabLabels={labels}
+        base={base}
         heading={{
           title: data.title,
-          label: viewLabel[view](),
-          href: `/${encodeURIComponent(locale)}/@${encodeURIComponent(handle)}`,
+          label: labels.names[view],
+          href: base,
         }}
         publicRealms={data.publicRealms}
         renderJsonLd={false}

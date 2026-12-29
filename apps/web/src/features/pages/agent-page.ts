@@ -4,11 +4,11 @@ import { validVariant } from '../../media/cover-src';
 import { projectCoverMetadata, type PublicCardImage } from '../../media/cover-metadata';
 import { locales, type Locale } from '../../paraglide/runtime.js';
 import { originalLanguage } from '../../subject/language';
+import { accountHref } from '../../subject/subject-href';
 import { pageHead, type PagePaths } from '../../shell/head';
 import { shareCardImage } from '../../shell/share-card';
 import type { ShareCardProjection } from '../../media/share-card-projection';
-import type { AccountProfile, AccountView } from './account-profile-reading';
-import { agentPath, pageProfile } from './agent';
+import { pageProfile, type AccountProfile, type AccountView } from './account-profile-reading';
 import { subjectRead } from './subject-read';
 import type { SubjectPageData } from './page-model';
 import { isRecord, pageText, webUrl } from './shared';
@@ -32,7 +32,7 @@ export function agentViewAvailable(tabs: readonly { view: string }[], view: Acco
 /** Every locale points to the matching agent page or matching view. */
 export function agentPagePaths(handle: string, view?: AccountView): PagePaths {
   return Object.fromEntries(
-    locales.map((locale) => [locale, agentPath(locale, handle, view).slice(`/${locale}`.length)]),
+    locales.map((locale) => [locale, accountHref(locale, handle, view).slice(`/${locale}`.length)]),
   ) as PagePaths;
 }
 
@@ -157,7 +157,7 @@ export function agentPageHead(
     '@type': profile?.kind === 'organization' ? 'Organization' : profile?.automated ? 'SoftwareApplication' : 'Person',
     name,
     alternateName: handle,
-    url: `${origin.replace(/\/+$/, '')}/${locale}${agentPath(locale, handle).slice(`/${locale}`.length)}`,
+    url: `${origin.replace(/\/+$/, '')}/${locale}${accountHref(locale, handle).slice(`/${locale}`.length)}`,
     ...(description ? { description } : {}),
     ...(entityImage ? { image: entityImage } : {}),
     ...(publishedLinks ? { sameAs: publishedLinks } : {}),
