@@ -666,6 +666,37 @@ describe('architecture boundaries', () => {
     expect(later.exceptions).toEqual([]);
   });
 
+  test('a story can claim an existing API when its component changes or its meta gains a tag', () => {
+    const { root, commit } = publicationFixture();
+    const asset = 'apps/library/src/sources/asset.stories.tsx';
+    const home = 'apps/library/src/home.stories.tsx';
+    const other = 'apps/library/src/other.stories.tsx';
+    const scenario = (component: string) =>
+      `import { ${component} as App } from '../main';
+       const meta = { component: App, tags: ['api-owner'] } satisfies Meta;
+       export default meta;`;
+    const visit = "import { LibraryApp } from './main'; export default { component: LibraryApp";
+    const unchanged = "const Shelf = () => null; export default { component: Shelf, tags: ['api-owner'] };";
+    put(root, 'apps/library/src/main.tsx', 'export const LibraryApp = () => null, LauncherApp = () => null;');
+    put(root, asset, scenario('LauncherApp'));
+    put(root, home, visit + ' };');
+    put(root, other, unchanged);
+    const base = commit();
+    put(root, asset, scenario('LibraryApp'));
+    put(root, home, visit + ", tags: ['api-owner'] };");
+    put(root, other, unchanged + ' export const NewVisit = {};');
+    const tip = commit();
+    const current = manifest([]);
+    const advice = sourceImportReview(root, current, asset)?.storyApiOwner;
+    expect(advice).toContain('LibraryApp');
+    put(root, asset, 'export default {};');
+    const review = reviewPublishedImports(root, current, [asset, home, other], base, tip, process.env);
+    expect(review.issues).toEqual([]);
+    expect(review.exceptions).toContain(advice!);
+    expect(review.exceptions.join('\n')).toContain(home);
+    expect(review.exceptions.join('\n')).not.toContain(other);
+  });
+
   test('prints a compact map', () => {
     const current = manifest([
       {
