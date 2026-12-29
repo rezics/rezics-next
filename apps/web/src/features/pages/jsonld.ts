@@ -10,7 +10,7 @@ import {
 } from '@rezics/document';
 import { spoilerLevel, webUrl, type Stmt } from './shared.tsx';
 import { statementDocument } from './documents.ts';
-import { publicCardImage } from '../../media/public-card';
+import { projectCoverMetadata } from '../../media/cover-metadata';
 import { originalLanguage } from '../../subject/language.ts';
 import { subjectHref } from '../../subject/subject-href';
 import { timePresentation } from '../../subject/time-presentation';
@@ -297,7 +297,7 @@ export function subjectJsonLd({
   if (name !== undefined) entries.push(['name', name]);
   if (description !== undefined) entries.push(['description', description]);
   if (aliases !== undefined) entries.push(['alternateName', [...aliases]]);
-  const image = publicCardImage(summary?.cover, label);
+  const image = projectCoverMetadata(summary?.cover, { alt: label })?.image;
   if (image)
     entries.push([
       'image',
