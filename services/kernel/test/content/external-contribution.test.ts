@@ -92,6 +92,7 @@ test('a verified Telegram sender can take exactly the enrolled public revision a
         authorization.searchParams.get('code_challenge')
       )
         return new Response(null, { status: 400 });
+      if (body.get('code') === 'oversize') return Response.json({ unexpected: 'x'.repeat(70_000) });
       const token = await new SignJWT({ id: sender })
         .setProtectedHeader({ alg: 'RS256', kid: 'fixture' })
         .setSubject(String(sender + 1))
@@ -106,6 +107,7 @@ test('a verified Telegram sender can take exactly the enrolled public revision a
       const link = (state: string, code: string) => f.call('POST', root + '/telegram', { state, code });
       expect((await link(state + 'x', 'verified')).status).toBe(403);
       expect(exchanges).toBe(0);
+      expect((await link(state, 'oversize')).status).toBe(503);
       expect((await link(state, 'wrong-client')).status).toBe(403);
       expect((await link(state, 'verified')).value).toEqual({ linked: true });
     } finally {

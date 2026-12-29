@@ -1,13 +1,42 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, customFetch, jwtVerify } from 'jose';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccountActor } from '../request/access.ts';
 import { derivedId, routeOf } from '../route/route.ts';
 import { GrantDeniedError } from './resource-access-errors.ts';
 
 const issuer = 'https://oauth.telegram.org';
-const keys = createRemoteJWKSet(new URL('/.well-known/jwks.json', issuer), { timeoutDuration: 1500 });
+const keys = createRemoteJWKSet(new URL('/.well-known/jwks.json', issuer), {
+  timeoutDuration: 1500,
+  [customFetch]: providerResponse,
+});
 const age = 600_000;
+
+// Bound actual decoded bytes before either the token parser or JOSE reads JSON.
+// Neither a missing content length nor compression permits an unbounded allocation.
+async function providerResponse(url: string, init: RequestInit): Promise<Response> {
+  const response = await fetch(url, { ...init, credentials: 'omit', redirect: 'error', cache: 'no-store' });
+  if (response.status !== 200 || !response.body) {
+    void response.body?.cancel().catch(() => {});
+    if (response.status >= 400 && response.status < 500 && response.status !== 429) throw new GrantDeniedError();
+    throw new ProblemError('dependency_unavailable');
+  }
+  const bytes = new Uint8Array(64 * 1024);
+  const reader = response.body.getReader();
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.byteLength > bytes.length - size) throw new ProblemError('dependency_unavailable');
+      bytes.set(value, size);
+      size += value.byteLength;
+    }
+    return new Response(bytes.subarray(0, size), { headers: { 'content-type': 'application/json' } });
+  } finally {
+    void reader.cancel().catch(() => {});
+  }
+}
 
 export function telegramProvider() {
   const clientId = process.env.TELEGRAM_LOGIN_CLIENT_ID;
@@ -110,12 +139,11 @@ export async function verifyTelegramLink(
   )
     throw new GrantDeniedError();
   try {
-    const response = await fetch(issuer + '/token', {
+    const remaining = Math.floor(deadline - Date.now());
+    if (remaining < 1) throw new ProblemError('deadline_exceeded');
+    const response = await providerResponse(issuer + '/token', {
       method: 'POST',
-      credentials: 'omit',
-      redirect: 'error',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(Math.max(1, Math.min(2000, Math.floor(deadline - Date.now())))),
+      signal: AbortSignal.timeout(Math.min(2000, remaining)),
       headers: { authorization: 'Basic ' + Buffer.from(provider.clientId + ':' + provider.secret).toString('base64') },
       body: new URLSearchParams({
         grant_type: 'authorization_code',
@@ -124,11 +152,6 @@ export async function verifyTelegramLink(
         code_verifier: mac(provider, 'verifier', state),
       }),
     });
-    if (!response.ok) {
-      await response.body?.cancel();
-      if (response.status >= 500 || response.status === 429) throw new ProblemError('dependency_unavailable');
-      throw new GrantDeniedError();
-    }
     const token = ((await response.json()) as { id_token?: unknown }).id_token;
     if (typeof token !== 'string' || token.length > 16384) throw new GrantDeniedError();
     const { payload } = await jwtVerify(token, keys, {
