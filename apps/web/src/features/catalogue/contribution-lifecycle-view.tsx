@@ -102,7 +102,8 @@ function ContributionLifecycleLive({
   const operation = pending.current?.operation ?? (current ? availableOperation(current) : null);
   // Only a current restore operation can offer the author a recovery handoff.
   const recoverable = state === 'deleted' && !busy && !failure && !pending.current && operation === 'restore';
-  const restoring = restoreOnly && pending.current?.operation === 'restore';
+  // An unconfirmed change may already have invalidated the last observation.
+  const unsettled = pending.current !== null;
   const withdrawalSummary = restoreOnly && state === 'deleted' && !current?.selected;
   // Captured controls must consult the latest observation, including a retired confirmation.
   const controls = useRef({ operation, confirmation });
@@ -291,7 +292,7 @@ function ContributionLifecycleLive({
             {m.contribution_loading({}, o)}
           </p>
         )}
-        {!restoring && state !== 'active' && (
+        {!unsettled && state !== 'active' && (
           <p
             ref={failure ? undefined : resultFocus.boundaryRef}
             tabIndex={-1}
@@ -305,7 +306,7 @@ function ContributionLifecycleLive({
                 : m.contribution_restored({}, o)}
           </p>
         )}
-        {current && !restoring && !withdrawalSummary && (
+        {current && !unsettled && !withdrawalSummary && (
           <div data-content-item-slot="state" className="grid min-w-0 gap-4 sm:grid-cols-2">
             <ContentItemHeading level={3} className="min-w-0 text-sm font-medium leading-relaxed">
               {current.subject === 'available'
@@ -331,7 +332,7 @@ function ContributionLifecycleLive({
             )}
           </div>
         )}
-        {restoreOnly && !restoring && recoveryLinks}
+        {restoreOnly && !unsettled && recoveryLinks}
         <div data-content-item-slot="actions" className="flex min-w-0 flex-col gap-3">
           {recoverable && (
             <p className="text-sm leading-relaxed text-muted-foreground">{m.contribution_window({}, o)}</p>
