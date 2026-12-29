@@ -68,6 +68,7 @@ export const COMMAND_HISTORY_KINDS = Object.freeze({
   'library.collection.publish-selected': 4002,
   'library.collection.publication.activate': 4003,
   'library.resource.put': 4004,
+  'progress_session.record': 4005,
   'community.realm.claim-withdraw': 5001,
   'access.private_file.change': 6101,
 });

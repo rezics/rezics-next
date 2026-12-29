@@ -166,6 +166,16 @@ bounded by the native 20000-key cap, with no history scan; this adds one indexed
 - Growth check: the native journey above measures all actual statements at 64/512/4096 background rows, with
   constant rows/statements and logarithmic indexed blocks.
 
+Each `progress_session.record` attempt also pays for [History](../command/docs/history.md).
+The owner is the authenticated actor. Access can also identify one distinct principal.
+For `k` distinct accounts, replay holds `k` local account seals. A fresh attempt checks those seals again
+before shelf initialization and writes two locator statements for `2k` role rows. This adds `2k + 2`
+direct statements, constant rows and logarithmic index work. The [catalog](adapters/progress-statements.ts)
+reserves four [seal and locator terms](../history/core/operational-work-budget.ts) per attempt, including
+nested triggers. The [plan](core/progress-operations.ts) also charges four guard SQL texts, each within
+512 bytes, and serialization of the full session result and one ID-only event. Archive recovery and list
+imports pay the same costs for each record command, including an interrupted command's replay.
+
 ## Independent scalar measures
 
 `POST /v1/progressSessions` retains its existing `mode`, `unit` and optional `total` primary fields and accepts up to
