@@ -1,17 +1,17 @@
+import { datedChoices } from '../dated-choices';
 import { useId } from 'react';
 import { FileText } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import { draftChoices } from '../threads/own-drafts/choices';
 import type { StudioDocument } from './contract';
 import './studio-navigation.css';
 
 /** The editor, its switch confirmation and the sidebar use the same admitted page. */
 export function studioDraftChoices(documents: readonly StudioDocument[], locale: Locale) {
   const options = { locale };
-  return draftChoices(documents, locale, (document) => {
+  return datedChoices(documents, locale, (document) => {
     const title =
       document.title.trim() ||
       (document.openable === false
@@ -31,7 +31,7 @@ export function studioDraftChoices(documents: readonly StudioDocument[], locale:
       id: document.postId,
       title,
       context: [status, document.destination?.label].filter(Boolean).join(' · '),
-      savedAt: document.updatedAt,
+      at: document.updatedAt,
     };
   });
 }

@@ -20,6 +20,12 @@ can retry only the read. Later typing and the losing side of a conflict remain l
 writer explicitly resolves them. Changing owner, session, CSRF token, locale or memo admission
 retires the private visit.
 
+On a narrow Notes workspace, choose **Tools** for group tags, device copies,
+import and export, or help. Templates and Connect remain by the editor.
+In Recent, open a memo to see its exact capture time. Keep calendar dates for
+similar excerpts, date filters, imports and Journal. Trash shows the restore
+deadline with the time zone beside each choice.
+
 The [timeline and history](memo-list.tsx) replace one 20-row page and retain at most eight prior
 cursors. Row 21 takes a second explicit request. Selecting a memo or revision checks one exact
 body and resolves up to 16 currently disclosed links together. Hidden slots remain removable by

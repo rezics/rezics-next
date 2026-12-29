@@ -14272,6 +14272,7 @@
   "notes_workspace_tag_error": "Use up to 12 different tags, each 48 characters or fewer.",
   "notes_workspace_tags": "Tags",
   "notes_workspace_through": "Through",
+  "notes_workspace_tools": "Tools",
   "notes_workspace_unpin": "Unpin",
   "offer_acquisition_pending": "An existing payment for this benefit is still in progress or unresolved. No new order was placed.",
   "offer_already_owned": "You have already purchased this benefit. No new order was placed.",

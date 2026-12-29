@@ -1,3 +1,4 @@
+import { datedChoices } from '../dated-choices';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
 import {
@@ -24,7 +25,7 @@ import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { productName } from '../shell/product-navigation';
 import type { OwnDraftPageData } from '../threads';
-import { draftChoices, draftDestination, DraftSaveTime, draftTitle } from '../threads/own-drafts/choices';
+import { draftDestination, DraftSaveTime, draftTitle } from '../threads/own-drafts/choices';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { browserSessionOwner } from '../session/browser-state';
 import { resumableDrafts } from './creator-drafts';
@@ -145,11 +146,11 @@ export function CreatorDrafts({
 }) {
   const locale = getLocale();
   const drafts = resumableDrafts(page);
-  const shown = draftChoices(overview ? drafts.slice(0, 1) : drafts, locale, (entry) => ({
+  const shown = datedChoices(overview ? drafts.slice(0, 1) : drafts, locale, (entry) => ({
     id: entry.id,
     title: draftTitle(entry, locale),
     context: draftDestination(entry, locale),
-    savedAt: entry.savedAt,
+    at: entry.savedAt,
   }));
   const router = useRouter();
   const section = useRef<HTMLElement>(null);

@@ -14272,6 +14272,7 @@
   "notes_workspace_tag_error": "태그는 중복 없이 12개까지, 각각 48자 이내로 입력하세요.",
   "notes_workspace_tags": "태그",
   "notes_workspace_through": "작성 종료일",
+  "notes_workspace_tools": "도구",
   "notes_workspace_unpin": "고정 해제",
   "offer_acquisition_pending": "이 혜택에 대해 결제가 진행 중이거나 결과가 확인되지 않은 주문이 있습니다. 새 주문은 생성되지 않았습니다.",
   "offer_already_owned": "이 혜택은 이미 구매했습니다. 새 주문은 생성되지 않았습니다.",

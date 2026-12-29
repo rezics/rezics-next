@@ -14272,6 +14272,7 @@
   "notes_workspace_tag_error": "タグは重複なしで12個まで、各48文字以内で入力してください。",
   "notes_workspace_tags": "タグ",
   "notes_workspace_through": "作成日（終了）",
+  "notes_workspace_tools": "ツール",
   "notes_workspace_unpin": "固定を解除",
   "offer_acquisition_pending": "この特典には、支払い処理中または結果が未確定の注文があります。新しい注文は作成されていません。",
   "offer_already_owned": "この特典はすでに購入しています。新しい注文は作成されていません。",

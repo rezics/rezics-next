@@ -1,3 +1,4 @@
+import { datedChoices } from '../../dated-choices';
 import { useRouter } from '@tanstack/react-router';
 import { browserSessionOwner } from '../../session/browser-state';
 import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
@@ -22,7 +23,7 @@ import { threadLocation } from '../thread-href';
 import { OwnDraftEditor } from './editor';
 import { OwnDraftBodyPreview, OwnDraftCurrentPost } from './body-preview';
 import { DraftFinder, matchingDrafts } from './finder';
-import { draftChoices, draftDestination, DraftSaveTime, draftTitle } from './choices';
+import { draftDestination, DraftSaveTime, draftTitle } from './choices';
 import {
   admittedOwnDraftAction,
   documentForInspection,
@@ -161,7 +162,7 @@ function DraftQueueRow({
   onStudio,
   accountId,
 }: {
-  choice: ReturnType<typeof draftChoices<OwnDraftEntry>>[number];
+  choice: ReturnType<typeof datedChoices<OwnDraftEntry>>[number];
   locale: OwnDraftLocale;
   coordinate: OwnDraftCoordinate;
   openerId: string;
@@ -1152,11 +1153,11 @@ function BoundOwnDraftsPage({
 
   const inventory = page?.state === 'ready' || page?.state === 'preparing' ? page : null;
   const rows = inventory ? matchingDrafts(inventory.index.rows, inventory.query, locale) : [];
-  const choices = draftChoices(rows, locale, (entry) => ({
+  const choices = datedChoices(rows, locale, (entry) => ({
     id: entry.id,
     title: draftTitle(entry, locale),
     context: [kindLabel(entry, locale), documentKindLabel(entry, locale), draftDestination(entry, locale)].join(' · '),
-    savedAt: entry.savedAt,
+    at: entry.savedAt,
   }));
   if (selection) {
     const withdrawn = selection.state === 'stale' || selection.state === 'concealed';
