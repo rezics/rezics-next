@@ -694,6 +694,7 @@
       "postgresPaths": ["services/kernel/src/access/**"],
       "compositionEntries": [
         "services/kernel/src/access/account-viewer-actions.ts",
+        "services/kernel/src/access/adapters/content-purchases.ts",
         "services/kernel/src/access/adapters/shelf-title.ts",
         "services/kernel/src/access/erasure-status-route.ts",
         "services/kernel/src/access/gates/declaration.ts",
@@ -854,6 +855,7 @@
         "services/kernel/src/commerce/catalogue.ts",
         "services/kernel/src/commerce/config.ts",
         "services/kernel/src/commerce/financial-evidence.ts",
+        "services/kernel/src/commerce/native-content-purchase.ts",
         "services/kernel/src/commerce/work-module.ts"
       ],
       "allowedDependencies": [
@@ -1676,7 +1678,8 @@
         "services/kernel/src/semantic/account-erasure-source-progress.ts",
         "services/kernel/src/semantic/book-term-opening.ts",
         "services/kernel/src/semantic/definition-activation-read.ts",
-        "services/kernel/src/semantic/imported-source-fence.ts"
+        "services/kernel/src/semantic/imported-source-fence.ts",
+        "services/kernel/src/semantic/discovery-write-preparation.ts"
       ],
       "allowedDependencies": [
         "bounds",

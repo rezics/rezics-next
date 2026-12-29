@@ -124,11 +124,6 @@
         },
         {
           "rule": "rule 2",
-          "file": "services/kernel/src/commerce/content-edition-buyer-fact.ts",
-          "edge": "value import \"../access/authenticated-benefit.ts\" #1 => services/kernel/src/access/authenticated-benefit.ts"
-        },
-        {
-          "rule": "rule 2",
           "file": "services/kernel/src/commerce/creator-sales-work.ts",
           "edge": "value import \"../access/live-copy-erasure.ts\" #1 => services/kernel/src/access/live-copy-erasure.ts"
         },
