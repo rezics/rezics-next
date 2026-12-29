@@ -3,6 +3,8 @@ import {
   bookFeedFilter,
   documentRead,
   isBookList,
+  isAssetList,
+  assetFacetCost,
   PageReadLimitError,
   planReads,
   platformRegistry,
@@ -30,6 +32,8 @@ import { ProblemError, PROBLEMS } from '../http/problem.ts';
 import { createBuiltinRuntime } from '../library/builtin-runtime.ts';
 import { presentationApplication } from '../presentation/page-application.ts';
 import { PageReadBudget, PageReadError, preparePageRead, readPage, type PageRead } from '../presentation/reads.ts';
+import { assetEvidenceBudget, openAssetProjection } from '../search/asset-list-evidence.ts';
+import { prepareAssetDiscovery } from './asset-discovery.ts';
 import { observeComposedSlot, uniqueCanonicalRows } from '../search/index.ts';
 import type { Actor } from '../request/access.ts';
 import { validateHitOptions } from '../search/hits.ts';
@@ -101,8 +105,10 @@ function configuredPage(saved: SelectedZonePage['document'], selection: ZonePage
     for (const read of Object.values(plan.reads)) if (read.kind === 'bookFeed') discovery.add(read.source);
     const catalogue =
       works ?? lists.find(({ props }) => props.paged === true) ?? lists.find(({ props }) => discovery.has(props.id));
-    if (selection && !catalogue && !Object.keys(selection.tabs ?? {}).length) return invalidSelection();
-    return { document, plan, catalogue, works, statistic: zoneStatisticSource(nodes, plan) };
+    const asset = nodes.filter((node) => Object.hasOwn(plan.nodes, node.props.id)).find(isAssetList);
+    if (selection && !catalogue && !selection.asset && !Object.keys(selection.tabs ?? {}).length)
+      return invalidSelection();
+    return { document, plan, catalogue, works, asset, statistic: zoneStatisticSource(nodes, plan) };
   } catch (error) {
     if (error instanceof ListSelectionError) return invalidSelection(error.field);
     if (error instanceof PageReadLimitError) return invalidSelection();
@@ -362,7 +368,7 @@ async function composeZonePage(
   const reads = requireZoneResourceRuntime(dependencies).reads;
   const selected = await reads.page(input.actor, input.id, route, input.deadline, expectedRevision, selection);
   const configured = configuredPage(selected.document, selection);
-  const { catalogue } = configured;
+  const { catalogue, asset } = configured;
   let { document, plan } = configured;
   const dependent = document === null || plan === null || Object.keys(plan.reads).length > 0;
   if (dependent || geoClusters)
@@ -457,6 +463,7 @@ async function composeZonePage(
           .filter((read) => read.kind === 'search' || (read.kind === 'bookFeed' && read.order === 'topRatedCompleted'))
           .map(readCost)
       : [128],
+    asset ? assetEvidenceBudget : undefined,
   );
   const base = { actor: input.actor, at: selected.time, deadline: input.deadline, sources: selected.sources, work };
   const observed = new Map<string, { status: number; body: unknown }>();
@@ -482,11 +489,18 @@ async function composeZonePage(
     basis: zoneDigest({
       sources: selected.sources,
       profile: active.digest,
-      ...(catalogue ? { document } : {}),
+      ...(catalogue || asset ? { document } : {}),
     }),
-    ...(catalogue ? { unusable: 'stale' } : {}),
+    ...(catalogue || asset ? { unusable: 'stale' } : {}),
     ...(cursor ? { cursor } : {}),
   });
+  const opening = asset
+    ? await openAssetProjection({
+        pool: dependencies.pool,
+        deadline: input.deadline,
+        releaseDigest: selected.sources.releaseDigest,
+      })
+    : undefined;
   const position: ZonePagePosition = structuredClone(preparation.position);
   if ('subject' in input.body.target) {
     work.select('target', 'id', 1);
@@ -550,6 +564,7 @@ async function composeZonePage(
   if (route === null && outstanding.some(zoneBookRead)) throw new ProblemError('unsupported_query');
   try {
     if (catalogue) budget.charge(BOOK_CLASSIFICATION_LIMIT);
+    if (asset) budget.charge(assetFacetCost(asset.props.discovery));
     budget.admit(
       outstanding.length,
       outstanding.reduce((sum, read) => sum + readCost(read), 0),
@@ -615,7 +630,7 @@ async function composeZonePage(
       continue;
     }
     const membership = preparedMembership;
-    if (catalogue && descriptor.kind === 'search') {
+    if ((catalogue || asset) && descriptor.kind === 'search') {
       // Collection-backed search may use the current definition. Never mix it with the Zone's pinned release.
       for (const { basis } of membership.streams)
         if (
@@ -629,12 +644,12 @@ async function composeZonePage(
     if (preparation.replay) {
       const replay = preparation.replay;
       if (replay.key !== key || replay.position.basis !== membership.basis)
-        return catalogue ? zoneCursorFailure('stale') : zoneUnavailable();
+        return catalogue || asset ? zoneCursorFailure('stale') : zoneUnavailable();
       prepared.push({ key, membership, position: replay.position, kind: descriptor.kind });
       continue;
     }
     const saved = position.reads[key];
-    if (catalogue && saved && saved.basis !== membership.basis) return zoneCursorFailure('stale');
+    if ((catalogue || asset) && saved && saved.basis !== membership.basis) return zoneCursorFailure('stale');
     const before = saved?.basis === membership.basis ? saved : initialUnionPosition(membership.basis);
     const step = await advanceZoneUnion(
       membership,
@@ -654,6 +669,33 @@ async function composeZonePage(
       };
     }
     prepared.push({ key, membership, position: step.position, kind: descriptor.kind });
+  }
+  let discovery: Extract<Awaited<ReturnType<typeof prepareAssetDiscovery>>, { status: 200 }> | undefined;
+  if (asset) {
+    const list = prepared[0];
+    if (!opening || !list || list.key !== plan.nodes[asset.props.id]) return zoneUnavailable();
+    const answer = await prepareAssetDiscovery(dependencies, {
+      ...base,
+      list: asset,
+      selection: selection?.asset,
+      roots: list.position,
+      position,
+      opening,
+      languages,
+      replay: !!preparation.replay,
+      fresh: !cursor,
+    });
+    if (answer.status === 202) {
+      if (preparation.replay) return zoneCursorFailure('stale');
+      return {
+        status: 202,
+        value: { next: await preparation.progress(position) },
+        component: selected.component,
+        components,
+      };
+    }
+    discovery = answer;
+    components.push(...discovery.components);
   }
   let classifications: ZonePageResponse['classifications'];
   let classificationScan: PreparedBookClassifications | undefined;
@@ -697,7 +739,7 @@ async function composeZonePage(
     if (await revalidateZoneUnion(read.membership, read.position)) return true;
     // Only a native negative removes a row. A pending seek can also change the digest.
     if (preparation.replay) {
-      if (catalogue && read.position.rows.length < count) return zoneCursorFailure('stale');
+      if ((catalogue || asset) && read.position.rows.length < count) return zoneCursorFailure('stale');
       return zoneUnavailable();
     }
     if (zoneDigest(read.position) === prior) return zoneUnavailable();
@@ -710,7 +752,8 @@ async function composeZonePage(
   const observation = editions.size
     ? await readSubjectSummaryObservation(summaryDependencies, ids, { ...display, exactSubjectCurrentness: true })
     : undefined;
-  const summaries = observation?.summaries ?? (await readSubjectSummaries(summaryDependencies, ids, display));
+  const summaries =
+    discovery?.summaries ?? observation?.summaries ?? (await readSubjectSummaries(summaryDependencies, ids, display));
   for (const read of prepared) {
     const descriptor = plan.reads[read.key]!;
     const edition = editions.get(read.key);
@@ -746,6 +789,7 @@ async function composeZonePage(
     for (const row of read.position.rows) {
       const summary = summaries.get(row.id);
       if (!summary) return zoneUnavailable();
+      if (discovery && !discovery.matches.has(row.id)) continue;
       mapped.push({
         id: row.id,
         type: summary.type,
@@ -938,6 +982,25 @@ async function composeZonePage(
       };
     }
   }
+  if (discovery) {
+    await admitGroup({
+      pool: dependencies.pool,
+      access: () => dependencies.access,
+      actor: input.actor,
+      group: 'zone_sources',
+      clientAction: input.clientAction,
+      deadline: input.deadline,
+      clock: dependencies.clock,
+    });
+    if (!(await discovery.confirm())) {
+      return {
+        status: 202,
+        value: { next: await preparation.progress(position) },
+        component: selected.component,
+        components,
+      };
+    }
+  }
   // Only complete native observations can certify a slot. Retained windows carry no count.
   const statisticKey = configured.statistic?.key;
   let exactCount: number | undefined;
@@ -994,6 +1057,15 @@ async function composeZonePage(
         ...result,
         body: {
           ...result.body,
+          ...(discovery
+            ? {
+                assetFacets: discovery.facets,
+                subjects: (result.body as { subjects: { id: string }[] }).subjects.map((row) => ({
+                  ...row,
+                  asset: discovery!.matches.get(row.id)!,
+                })),
+              }
+            : {}),
           next: read.position.exhausted ? null : continuation,
           ...(count === undefined ? {} : { zoneStatistic: { count, relation: 'exact' } }),
           ...(bookContinuation && read.kind === 'search' && plan.nodes[bookContinuation.node] === read.key

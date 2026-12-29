@@ -1,5 +1,13 @@
+import { readAssetFacets, readAssetMatch } from './asset-list-admission';
 import type { SubjectSummary } from '../../media/summary';
-import { typeListGeoMatch, typeListSearchOptions, type TypeListGeoMatch } from '@rezics/composition';
+import {
+  isAssetList,
+  typeListGeoMatch,
+  typeListSearchOptions,
+  type TypeListGeoMatch,
+  type AssetFacets,
+  type AssetMatch,
+} from '@rezics/composition';
 import { isRecord } from './reading-values';
 import { listSummaryForId, nativeId, nativeLabels, nativeType, positiveInteger } from './list-summary-admission';
 import { catalogueRowContext, type CatalogueRowContext } from './catalogue-list-context/model';
@@ -12,8 +20,10 @@ export type NativeTypeListPage = {
     summary: SubjectSummary;
     catalogue: CatalogueRowContext;
     geo?: TypeListGeoMatch;
+    asset?: AssetMatch;
   }[];
   next: string | null;
+  assetFacets?: AssetFacets;
 };
 
 export function nativeSummary(value: unknown, id: string, type: string): value is Exclude<SubjectSummary, null> {
@@ -85,6 +95,17 @@ export function nativeTypeListPage(
   )
     return undefined;
 
+  const list = { type: 'TypeList', props: configuration };
+  const discovery = isAssetList(list) ? list.props.discovery : undefined;
+  if (configuration.discovery !== undefined && !discovery) return;
+  const assetFacets = discovery ? readAssetFacets(body.assetFacets) : undefined;
+  if (
+    discovery &&
+    (!assetFacets ||
+      (assetFacets.total !== undefined && assetFacets.total < body.subjects.length) ||
+      assetFacets.categories.some(({ id }) => !discovery.categories.some((choice) => choice.id === id)))
+  )
+    return;
   const seen = new Set<string>();
   const subjects: NativeTypeListPage['subjects'] = [];
   for (const row of body.subjects) {
@@ -100,6 +121,9 @@ export function nativeTypeListPage(
       return undefined;
     const geo = plan.geographic ? typeListGeoMatch(row.geo) : undefined;
     if (plan.geographic && !geo) return;
+    const asset = discovery ? readAssetMatch(row.asset) : undefined;
+    if (discovery && (!asset || row.type !== 'rezics:CreativeAsset' || !row.summary || asset.version?.id === row.id))
+      return;
     const identity = row.id.toLowerCase();
     if (seen.has(identity)) continue;
     seen.add(identity);
@@ -109,6 +133,7 @@ export function nativeTypeListPage(
       labels: row.labels,
       summary: row.summary,
       ...(geo ? { geo } : {}),
+      ...(asset ? { asset } : {}),
       catalogue: catalogueRowContext({
         id: row.id,
         facts: row.facts,
@@ -117,5 +142,5 @@ export function nativeTypeListPage(
       }),
     });
   }
-  return { subjects, next: body.next };
+  return { subjects, next: body.next, ...(assetFacets ? { assetFacets } : {}) };
 }

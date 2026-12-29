@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { assetSelection, isAssetList, type AssetSelection } from './asset-discovery.ts';
 import { FilterError, type FilterDocument } from '@rezics/filter';
 import type { BookFeedProps } from './book-feed-component.ts';
 import { parseConfiguredPageFilter, typeListFilter } from './filter.ts';
@@ -36,7 +37,7 @@ export type BookFilter = {
   concept: string;
 };
 
-export type ListSelection = { tabs?: Record<string, string>; filters?: BookFilter[] };
+export type ListSelection = { tabs?: Record<string, string>; filters?: BookFilter[]; asset?: AssetSelection };
 
 export class ListSelectionError extends TypeError {
   constructor(readonly field: 'selection' | 'tabs' | 'filters') {
@@ -74,10 +75,15 @@ export function isBookList(node: unknown): node is BookTypeList {
 
 /** Close the request wire before resolving IDs against the current route. */
 export function parseListSelection(value: unknown): ListSelection {
-  if (!record(value) || Object.keys(value).some((key) => key !== 'tabs' && key !== 'filters'))
+  if (!record(value) || Object.keys(value).some((key) => key !== 'tabs' && key !== 'filters' && key !== 'asset'))
     throw new ListSelectionError('selection');
 
   const result: ListSelection = {};
+  if (Object.hasOwn(value, 'asset')) {
+    const asset = assetSelection(value.asset);
+    if (!asset) throw new ListSelectionError('selection');
+    result.asset = asset;
+  }
   if (Object.hasOwn(value, 'tabs')) {
     if (!record(value.tabs)) throw new ListSelectionError('tabs');
     const entries = Object.entries(value.tabs);
@@ -135,7 +141,8 @@ function refine(node: BookTypeList, filters: BookFilter[]): void {
 
 /** Resolve a request against a validated page. Keep the declarations for rendering and release admission. */
 export function selectListPage(document: CompositionDocument, selection: unknown = {}): CompositionDocument {
-  const { tabs, filters } = parseListSelection(selection);
+  const { tabs, filters, asset } = parseListSelection(selection);
+  let resolvedAsset = !asset;
   const groups = new Map(Object.entries(tabs ?? {}));
   const refinements = new Map<string, BookFilter[]>();
   for (const filter of filters ?? []) {
@@ -156,6 +163,15 @@ export function selectListPage(document: CompositionDocument, selection: unknown
       node.props.active = active;
       groups.delete(id);
     }
+    if (asset && asset.node === id) {
+      if (
+        !isAssetList(node) ||
+        (asset.category && !node.props.discovery.categories.some((entry) => entry.id === asset.category))
+      )
+        throw new ListSelectionError('selection');
+      if (asset.sort) node.props.sort = asset.sort;
+      resolvedAsset = true;
+    }
     const operands = refinements.get(id);
     if (operands) {
       if (!isBookList(node)) throw new ListSelectionError('filters');
@@ -163,6 +179,7 @@ export function selectListPage(document: CompositionDocument, selection: unknown
       refinements.delete(id);
     }
   }
+  if (!resolvedAsset) throw new ListSelectionError('selection');
   if (groups.size) throw new ListSelectionError('tabs');
   if (refinements.size) throw new ListSelectionError('filters');
   return selected;

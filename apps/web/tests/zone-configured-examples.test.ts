@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import { planReads, platformRegistry, validateDocumentFilters, validateZoneConfiguration } from '@rezics/composition';
 import { bundledRelease } from '@rezics/definitions/bundled';
+import { assetZoneId } from '../src/kernel/fixtures/asset-examples';
+import { assetSubject } from '../src/kernel/fixtures/asset-detail';
+import { nativeTypeListPage } from '../src/features/pages/type-list-page-admission';
 import { examples, platformDiscovery, readExample } from '../src/kernel/fake/configured-zone-examples';
 import {
   courierId,
@@ -110,6 +113,39 @@ function rows(zone: string, route = '', selection?: ZonePageRequest['selection']
     (body as { subjects: { id: string }[] }).subjects.map((entry) => entry.id),
   );
 }
+
+test('the configured catalogue returns the exact selected export and keeps version scope in Subject navigation', () => {
+  const asset = {
+    node: 'assets',
+    category: 'props',
+    channel: assetSubject(411),
+    formats: ['GLB'],
+    licenses: ['CC BY 4.0'],
+  };
+  const page = receiveZonePage(readExample(assetZoneId, { target: { route: '' }, selection: { asset } }))!;
+  const plan = planReads(platformRegistry, page.document, { subject: null });
+  const key = plan.nodes.assets!;
+  const result = nativeTypeListPage(plan.reads[key], page.reads[key]!.body, page.document.content[0]!.props)!;
+  expect(result.assetFacets?.total).toBe(1);
+  expect(result.subjects).toMatchObject([
+    {
+      id: assetSubject(1),
+      asset: {
+        version: { id: assetSubject(101) },
+        file: { id: assetSubject(601) },
+        format: 'GLB',
+        compatibleWith: { id: asset.channel },
+        authors: [{ id: assetSubject(401) }],
+      },
+    },
+  ]);
+  const subject = result.subjects[0]!.asset!.version!.id;
+  expect(receiveZonePage(readExample(assetZoneId, { target: { subject } }))?.subject).toBe(subject);
+  expect(rows(assetZoneId, '', { asset: { ...asset, formats: ['FBX'] } })).toEqual([]);
+  expect(rows(assetZoneId, '', { asset: { ...asset, formats: ['FBX'], channel: assetSubject(416) } })).toEqual([
+    assetSubject(1),
+  ]);
+});
 
 test('a saved Game feed reopens only its selected native list while a character switch keeps sibling lists', () => {
   const route = 'titles';

@@ -84,6 +84,32 @@ yield 200. Unready or impossible/no-progress work yields standard 503 with Retry
 An admitted source-free direct target is concealed 404. The separate mounted Collection GET is a finite summary
 list, not the Zone's UUID Subject union.
 
+## Asset discovery
+
+The [configured TypeList contract](../../../../packages/composition/reads.md#asset-discovery)
+uses the normal Zone route, selection, native sort and list cursor. `membership.ts` intersects the
+saved-source union with the explicit asset type and original list predicate. The version query
+uses that same Zone union and a single `rezics:versionOfAsset` predicate for the current root IDs.
+Mounted collections retain their independent membership checks. Only admitted roots, versions
+and public facts participate. Creators, tools and files require exact readable Subject summaries.
+
+`asset-discovery.ts` takes at most 12 roots and one window of 12 versions per turn. A version
+criterion can require more work. The retained frontier carries the next native seek and at most
+one matching version locator per root. A sparse empty root window advances with 202 while more
+roots remain. The issued page keeps at most 24 version locators for a fresh replay. Reopen both
+memberships and recheck the Zone, release, generation, exact facts and both summary observations
+before disclosure. Only an unmounted initial read that exhausts both streams can certify counts.
+On other pages an absent choice says nothing about later windows.
+
+`search/asset-list-evidence.ts` takes a fixed allowance up front. Each of the opening and closing
+projections has at most 256 subject/property ranges, 32 selected facts per range and 256 facts
+in total. Each range reads one extra key to detect overflow. Root and version fields share one
+indexed batch. A second batch reads formats only on admitted MediaObjects. Current public
+statement selection and provenance use the same bounded native reader as Book classifications.
+A limit overrun or missing readiness yields the normal unavailable response. The reservation
+covers both passes and leaves the source-stream allowance unchanged. The common 128-slot page
+budget includes the authored category count and five menus of 12 choices besides the list rows.
+
 ## Mounted Collection summary list
 
 The cursor uses the default list profile and binds method, Zone, viewer and limit. Its locator is the last

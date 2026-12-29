@@ -1,5 +1,7 @@
 import {
   ListSelectionError,
+  isAssetList,
+  walkStructuralContent,
   parsePublicPageFilter,
   pickText,
   planReads,
@@ -17,6 +19,7 @@ import { catalogueIndexZoneConfiguration } from '../fixtures/configured-zones/ca
 import { seriesSpecialZoneConfiguration } from '../fixtures/configured-zones/series-special';
 import { topicEncyclopediaConfiguration } from '../fixtures/configured-zones/topic-encyclopedia';
 import { series } from '../fixtures/configured-zones/rainfall-station';
+import { exampleAssetDiscovery } from './example-asset-discovery';
 import { examplePersonalAssets } from './example-personal-assets';
 import { catalogueResults, platformSearch } from './platform-search';
 import { isRecord, languageList } from './languages';
@@ -35,7 +38,13 @@ import {
   stores,
   type CatalogueEntry,
 } from '../fixtures/zone-catalogue';
-import { exampleSubjectPage, exampleSubjectRead, matches, searchHit } from '../fixtures/zone-catalogue-read';
+import {
+  exampleVersionLinks,
+  exampleSubjectPage,
+  exampleSubjectRead,
+  matches,
+  searchHit,
+} from '../fixtures/zone-catalogue-read';
 import {
   platformSubjectId,
   platformZoneId,
@@ -188,6 +197,24 @@ export function readExample(id: string, input: ZonePageRequest, request?: Reques
         if (sort === 'collections') return (b.collections ?? 0) - (a.collections ?? 0);
         return pickText(a.labels, locale).text.localeCompare(pickText(b.labels, locale).text, locale);
       });
+    const source = [...walkStructuralContent(platformRegistry, document.content)].find(
+      (node) => plan.nodes[node.props.id] === key && isAssetList(node),
+    );
+    if (source && isAssetList(source)) {
+      reads[key] = {
+        status: 200,
+        body: exampleAssetDiscovery(
+          entries,
+          members,
+          source.props.discovery,
+          input.selection?.asset,
+          locale,
+          limit,
+          cursor,
+        ),
+      };
+      continue;
+    }
     // The sample has one continued window. Filtering starts a fresh, independently ordered list.
     const continued = id === assetZoneId && cursor === 'assets-page-two';
     const offset = continued ? limit : 0;
@@ -232,6 +259,11 @@ export const platformDiscovery = searches.discover;
 
 export const routes: FakeRoute[] = [
   ...searches.routes,
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/(0193cb00-0003-7000-8000-\d{12})\/links$/,
+    story: ({ match, request }) => exampleVersionLinks(match?.[1] ?? '', request),
+  },
   {
     method: 'POST',
     path: '/v1/subjects:search',

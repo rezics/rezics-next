@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { assetFacetCost, isAssetList } from './asset-discovery.ts';
 import { relatedWorkDirectory } from './related-works.ts';
 import canonicalize from 'canonicalize';
 import type { PageDocumentRead } from './documents.ts';
@@ -150,6 +151,10 @@ export function singleCreditStream(document: CompositionDocument): boolean {
 
 type Candidate = { cost: number; positions: Set<string> };
 
+function nativeList(read: PageRead) {
+  return read.kind === 'search' || read.kind === 'members' || read.kind === 'bookFeed' || read.kind === 'bookEditorial';
+}
+
 /**
  * Each distinct read needs one position, either a fixed node or one group that offers it.
  * These matchable sets form a transversal matroid. Adding reads in descending cost order,
@@ -161,6 +166,8 @@ export function allPlansFit(registry: CompositionRegistry, document: Composition
   const directory = singleCreditStream(document) || !!relatedWorkDirectory(document);
   const groups = new Map<string, string>();
   const candidates = new Map<string, Candidate>();
+  const lists = new Set<string>();
+  let discovery = false;
   for (const node of walkStructuralContent(registry, document.content)) {
     if (node.type === 'ListTabs') {
       for (const child of node.props.children as CompositionNode[]) groups.set(child.props.id, node.props.id);
@@ -169,11 +176,18 @@ export function allPlansFit(registry: CompositionRegistry, document: Composition
     const read = components.get(node.type)!.read?.(node.props, page);
     if (!read) continue;
     const key = canonicalize(read)!;
-    const candidate = candidates.get(key) ?? { cost: readCost(read), positions: new Set<string>() };
-    candidate.positions.add(directory ? document.content[0]!.props.id : (groups.get(node.props.id) ?? node.props.id));
+    const position = directory ? document.content[0]!.props.id : (groups.get(node.props.id) ?? node.props.id);
+    if (nativeList(read)) lists.add(position);
+    const cost = isAssetList(node) ? assetFacetCost(node.props.discovery) : 0;
+    if (cost) discovery = true;
+    const candidate = candidates.get(key) ?? { cost: 0, positions: new Set<string>() };
+    candidate.cost = Math.max(candidate.cost, readCost(read) + cost);
+    candidate.positions.add(position);
     candidates.set(key, candidate);
   }
 
+  // Sibling tab choices are exclusive. Distinct native list positions can run together.
+  if (discovery && lists.size > 1) return false;
   const matches = new Map<string, Candidate>();
   function place(candidate: Candidate, visited: Set<string>): boolean {
     for (const position of candidate.positions) {
@@ -191,7 +205,7 @@ export function allPlansFit(registry: CompositionRegistry, document: Composition
   for (const candidate of [...candidates.values()].sort((a, b) => b.cost - a.cost)) {
     if (!place(candidate, new Set())) continue;
     cost += candidate.cost;
-    if (matches.size > MAX_PAGE_READS || cost > MAX_PAGE_COST) return false;
+    if (matches.size + Number(discovery) > MAX_PAGE_READS || cost > MAX_PAGE_COST) return false;
   }
   return true;
 }
@@ -207,6 +221,8 @@ export function planReads(
   const reads: Record<string, PageRead> = {};
   const nodes = new Map<string, string>();
   let continued = false;
+  let discovery = false;
+  let lists = 0;
   let cost = 0;
   const selected =
     singleCreditStream(document) || relatedWorkDirectory(document)
@@ -234,12 +250,18 @@ export function planReads(
       continued = true;
     }
     if (read === undefined || read === null) continue;
+    if (nativeList(read)) lists++;
+    if (isAssetList(node)) {
+      discovery = true;
+      cost += assetFacetCost(node.props.discovery);
+    }
+    if (discovery && lists > 1) throw new PageReadLimitError();
     const canonical = canonicalize(read)!;
     let key = keys.get(canonical);
     if (key === undefined) {
       // A cursor or a refinement can split two reads that were identical at publication.
       cost += readCost(read);
-      if (keys.size === MAX_PAGE_READS || cost > MAX_PAGE_COST) throw new PageReadLimitError();
+      if (keys.size + Number(discovery) >= MAX_PAGE_READS || cost > MAX_PAGE_COST) throw new PageReadLimitError();
       key = `r${keys.size}`;
       keys.set(canonical, key);
       reads[key] = read;

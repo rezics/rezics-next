@@ -56,6 +56,42 @@ and `concept` UUIDs. The list retains its
 configured type, predicate and ordering. All refinements combine with AND. The caller must still enforce the
 current definition release and source access. See [Books discovery](../../docs/capabilities/catalogue/book-discovery-queries.md#a-bounded-native-page).
 
+### Asset discovery
+
+A configured Zone can give one active, paged `rezics:CreativeAsset` TypeList a
+`discovery: { kind: "asset", categories }` property. The list uses native `name` or `collections`
+order and returns up to 12 assets. It is the only native list on that page. Each of up to 48
+categories has an `id`, localized `title` and optional `parent`. A path has at most four levels.
+A category matches any of its specified `kinds` and any of its specified `subtypes`. An omitted
+condition is unrestricted. A category also contains the matches of its descendants. A group
+without a condition needs children.
+
+`selection.asset.node` chooses that active list. All other fields are optional.
+
+| Field | Selection |
+| --- | --- |
+| `query` | Up to 80 characters matched as a case-insensitive NFKC substring of the current asset title, description or visible creator name |
+| `category` | One category ID in this list |
+| `author` | One visible creator Subject ID |
+| `channel` | One supported tool Subject ID |
+| `compatibleWith` | One target `id` with an optional exact `versionConstraint` on that statement |
+| `formats`, `licenses` | Up to eight distinct values each, at most 120 characters per value |
+| `sort` | Native `name` or `collections` order |
+
+Dimensions combine with AND, choices within each array with OR. One admitted version must
+satisfy every tool, compatibility, format and license condition. An admitted file on that
+version may supply the format. The license is the version's declared name. It grants no access.
+The original list predicate, native Zone sources and their current authorization still apply.
+
+The ordinary `reads[key].body.subjects` contains one row per canonical asset. Its `asset` field
+identifies the visible authors and, when available, the exact matching version, file and facts.
+`body.assetFacets` groups `categories`, `channels`, `compatibility`, `formats`, `licenses` and
+`authors`. Each menu applies the other dimensions and counts each asset once per choice.
+Only a complete population supplies `total` and bucket `count`. Uncounted choices are positive
+evidence on the current window. The native page reserves each authored category and up to
+12 entries per other menu. `truncated` identifies clipped menus, with selected choices first.
+See the [native evidence and continuation contract](../../services/kernel/src/zones/README.md#asset-discovery).
+
 ### Read and output limits
 
 The planner enforces 16 distinct reads and 128 output slots per page, including account reads. A null subject

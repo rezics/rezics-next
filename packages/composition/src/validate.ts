@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import canonicalize from 'canonicalize';
 import { FilterError } from '@rezics/filter';
+import { isAssetList } from './asset-discovery.ts';
 import { isListTab, MAX_LIST_GROUPS } from './list-selection.ts';
 import { validateBookEditorial } from './book-editorial.ts';
 import { validateBookFeedSources } from './book-feed.ts';
@@ -300,6 +301,8 @@ function validateProps(
     }
     if (property !== geoTypeListProp) walkSchema(property, props[key], join(pointer, key), add);
   }
+  if (component.type === 'TypeList' && props.discovery !== undefined && !isAssetList({ type: component.type, props }))
+    add(join(pointer, 'discovery'), 'invalid');
   if (component.type === 'BookEditorial') validateBookEditorial(props, pointer, add, page.editorialDays);
   if (component.type === 'BookFeed') page.hasBookFeeds = true;
   if (component.type === 'ListTabs' && Array.isArray(props.children)) {

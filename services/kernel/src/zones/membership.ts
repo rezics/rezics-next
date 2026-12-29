@@ -199,26 +199,30 @@ export function ZoneWork() {
   return memoizedValue(ZoneWork, () => ZoneWorkLedger);
 }
 export type ZoneWork = InstanceType<ReturnType<typeof ZoneWork>>;
-export function zoneWork(deadline: number, orderedSlots: readonly number[] = []) {
+export function zoneWork(deadline: number, orderedSlots: readonly number[] = [], projection?: WorkDimensions) {
   // NAME/COUNT use their own direct-plan operation class, rather than the structural UUID ceiling.
   const candidates = orderedSlots.length
     ? Math.min(816, orderedSlots.reduce((sum, size) => sum + Math.min(600, 6 * size + 3), 0) + 256)
     : 256;
-  const ledger = new (ZoneWork())(
-    createZoneCollectionWork(
-      scopeAllowance(candidates, crypto.randomUUID(), {
-        candidateKeys: candidates,
-        nativeRows: 65536,
-        identityMetadataRows: 16384,
-        emptySeeks: 256,
-        nativePoints: orderedSlots.length ? 6784 : 4096,
-        witnessKeys: 8192,
-        statements: 8192,
-        bytes: 4 * 1024 * 1024,
-      }),
-      deadline,
-    ),
-  );
+  const limit: WorkDimensions = {
+    candidateKeys: candidates,
+    nativeRows: 65536,
+    identityMetadataRows: 16384,
+    emptySeeks: 256,
+    nativePoints: orderedSlots.length ? 6784 : 4096,
+    witnessKeys: 8192,
+    statements: 8192,
+    bytes: 4 * 1024 * 1024,
+  };
+  // Reserve any bounded companion projection up front. Its allowance cannot enlarge a source stream.
+  const budget = projection
+    ? (Object.fromEntries(
+        scopeWorkAxes.map((axis) => [axis, limit[axis] + projection[axis]]),
+      ) as unknown as WorkDimensions)
+    : limit;
+  const host = createZoneCollectionWork(scopeAllowance(candidates, crypto.randomUUID(), budget), deadline);
+  if (projection) host.consume({ reservationId: host.initial.reservationId, used: projection });
+  const ledger = new (ZoneWork())(host);
   ledger.select('target', 'id', 1);
   return ledger;
 }
@@ -271,6 +275,26 @@ export function bookListScopeFilter(scopes: readonly string[], filter: FilterDoc
     return null;
   const sources = scopes.map((saved) => ({ saved }));
   return { and: [...clauses, sources.length === 1 ? sources[0]! : { or: sources }] };
+}
+
+/** Keep the operand type outside the saved union. A Package source cannot invalidate the
+ * versionOfAsset predicate of a sibling Asset source, or admit its own unrelated rows.
+ */
+export function assetListScopeFilter(scopes: readonly string[], filter: FilterDocument): FilterDocument | null {
+  if (!scopes.length) return null;
+  const clauses = 'and' in filter ? filter.and : [filter];
+  if (
+    !clauses.some(
+      (node) =>
+        'type' in node &&
+        node.type.in.length === 1 &&
+        ['rezics:CreativeAsset', 'rezics:AssetVersion', 'rezics:Package', 'rezics:PackageRelease'].includes(
+          node.type.in[0]!,
+        ),
+    )
+  )
+    return null;
+  return { and: [...clauses, { or: scopes.map((saved) => ({ saved })) }] };
 }
 
 /** Native owners retain every predicate, current Source, original and terminal check. This adapter
@@ -412,8 +436,11 @@ export async function createZoneMembership(
       },
     };
   }
-  const books = input.filter && bookListScopeFilter(input.sources.scopes, input.filter);
-  if (books) streams.push(scopeStream(await prepareScope(books, input.sources.releaseDigest)));
+  const catalogue =
+    input.filter &&
+    (bookListScopeFilter(input.sources.scopes, input.filter) ??
+      assetListScopeFilter(input.sources.scopes, input.filter));
+  if (catalogue) streams.push(scopeStream(await prepareScope(catalogue, input.sources.releaseDigest)));
   else
     for (const saved of input.sources.scopes) {
       const filter: FilterDocument = input.filter ? { and: [{ saved }, input.filter] } : { saved };
