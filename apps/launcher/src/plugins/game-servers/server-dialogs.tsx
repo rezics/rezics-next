@@ -19,10 +19,9 @@ import {
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Copy, Play, Radio } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useState, type ComponentType } from 'react';
 import { Failure, useAction } from '../../renderer/actions';
 import { ConfirmAction } from '../../renderer/confirm-action';
-import { InstallationPicker } from '../../renderer/installation-picker';
 
 export type Draft = { id?: string; server?: GameServerEntry; revision: string };
 export function ServerEditor({
@@ -154,18 +153,24 @@ export type Review = {
   lastStatus: MinecraftStatus | undefined;
   report(status: MinecraftStatus | undefined): void;
 };
+
+export type ServerInstallationProps = {
+  instances: readonly Instance[];
+  sessionActive: boolean;
+  InstallationPicker: ComponentType<{ games: Instance[]; choose(id: string): void }>;
+};
+
 export function ServerReview({
   api,
   review,
   instances,
   sessionActive,
+  InstallationPicker,
   close,
   launched,
-}: {
+}: ServerInstallationProps & {
   api: GameServerApi;
   review: Review;
-  instances: readonly Instance[];
-  sessionActive: boolean;
   close(): void;
   launched(message: string): void;
 }) {

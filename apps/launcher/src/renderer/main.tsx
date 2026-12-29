@@ -65,6 +65,7 @@ import { ArchivedInstances } from './archived-instances';
 import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
 import { GameIcon, installationMetadata, instanceMetadata } from './library/shelf/installed-games';
+import { InstallationPicker } from './installation-picker';
 import { GameAtlasPanel } from './game-atlas';
 import { GameArt } from './library/shelf/library-covers';
 import { CloudWorkspace } from './cloud-workspace';
@@ -670,6 +671,7 @@ function Launcher({ account }: { account: ReactNode }) {
             instances={instances}
             preferred={view.preferred}
             sessionActive={!!session}
+            InstallationPicker={InstallationPicker}
             extensions={() => support()}
           />
         ) : view.type === 'collections' ? (

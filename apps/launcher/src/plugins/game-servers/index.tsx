@@ -1,11 +1,11 @@
-import { gameServersPlugin, type Instance, type ServerLibrary } from '@rezics/launcher-contract';
+import { gameServersPlugin, type ServerLibrary } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { Plus, RefreshCw } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Failure, Pending, useRemote } from '../../renderer/actions';
 import { ConfirmAction } from '../../renderer/confirm-action';
-import { ServerEditor, ServerReview, type Draft, type Review } from './server-dialogs';
+import { ServerEditor, ServerReview, type Draft, type Review, type ServerInstallationProps } from './server-dialogs';
 import { ExtensionLists, LocalList, RezicsServers, type Api, type RowActions } from './server-lists';
 import './servers.css';
 
@@ -14,12 +14,11 @@ function ServerBrowser({
   instances,
   preferred,
   sessionActive,
+  InstallationPicker,
   extensions,
-}: {
+}: ServerInstallationProps & {
   api: Api;
-  instances: readonly Instance[];
   preferred: string | undefined;
-  sessionActive: boolean;
   extensions(): void;
 }) {
   const local = useRemote(useCallback(() => api.readGameServers(), [api]));
@@ -139,6 +138,7 @@ function ServerBrowser({
           api={api}
           instances={instances}
           sessionActive={sessionActive}
+          InstallationPicker={InstallationPicker}
           review={{ ...review, preferred: review.preferred ?? preferred }}
           close={() => view(undefined)}
           launched={(message) => {
