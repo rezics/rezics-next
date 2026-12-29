@@ -121,7 +121,7 @@ test('Subject benefit entry into the actual offer/checkout/owned benefit journey
     expect(await checkout.json()).toEqual({ checkoutUrl: 'https://checkout.stripe.com/c/pay/example' });
     const creation = calls.find((call) => call.method === 'POST')!;
     expect(await creation.json()).toEqual({ offerId: offer.id, expectedOfferRevision: 7 });
-    expect(creation.headers.get('idempotency-key')).toBe(offer.idempotencyKey);
+    expect(creation.headers.get('idempotency-key')).toBe(`"${offer.idempotencyKey}"`);
     request = currentRequest();
     const order = await loadOrderPage(paid.order.id, 'en');
     expect(renderToString(createElement(OrderPage, { order }))).toContain(`/en/entitlements/${mappedEntitlement.id}`);

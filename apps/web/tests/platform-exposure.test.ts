@@ -87,7 +87,7 @@ test('Manage existing platform exposure data through native open and close actio
     const write = native.calls.find((call) => call.path.endsWith(`:${action}`))!;
     expect(write.method).toBe('POST');
     expect(write.body).toEqual({});
-    expect(write.headers.get('idempotency-key')).toBe(key);
+    expect(write.headers.get('idempotency-key')).toBe(`"${key}"`);
     expect(native.calls.every((call) => call.headers.get('authorization') === 'Bearer viewer')).toBe(true);
     expect(native.calls.filter((call) => call.path === '/v1/platform/exposure/management')).toHaveLength(2);
     expect(native.calls.some((call) => call.path === '/v1/openapi.json')).toBe(true);
@@ -160,8 +160,8 @@ test('lost response preserves one frozen operation; replay and denial never crea
   const writes = native.calls.filter((call) => call.path.endsWith(':open'));
   expect(writes).toHaveLength(2);
   expect(writes.map((call) => [call.path, call.headers.get('idempotency-key'), call.body])).toEqual([
-    ['/v1/platform/exposure/collections:open', key, {}],
-    ['/v1/platform/exposure/collections:open', key, {}],
+    ['/v1/platform/exposure/collections:open', `"${key}"`, {}],
+    ['/v1/platform/exposure/collections:open', `"${key}"`, {}],
   ]);
   native.revoke();
   expect((await send())?.status).toBe('uncertain');

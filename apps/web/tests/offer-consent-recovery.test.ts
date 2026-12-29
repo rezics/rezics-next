@@ -49,7 +49,7 @@ test('uncertain creation resolves to the authoritative order or hosted Checkout 
         expect(calls).toHaveLength(2);
         for (const call of calls) {
           expect(call.headers.get('authorization')).toBe('Bearer current-buyer');
-          expect(call.headers.get('idempotency-key')).toBe(intent.idempotencyKey);
+          expect(call.headers.get('idempotency-key')).toBe(`"${intent.idempotencyKey}"`);
           expect(await call.json()).toEqual({ offerId: intent.offerId, expectedOfferRevision: 7 });
         }
       }

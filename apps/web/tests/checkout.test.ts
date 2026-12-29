@@ -302,7 +302,7 @@ const starts = () => calls.filter((call) => call.method === 'POST' && call.path 
 const reads = (n: number) => calls.filter((call) => call.method === 'GET' && call.path === `/v1/orders/${id(n)}`);
 const buy = (page: Page) => page.getByRole('button', { name: /^buy$/i });
 const retry = (page: Page) => page.getByRole('button', { name: /retry|try again/i });
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const quotedUuid = /^"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"$/i;
 async function eventually(check: () => boolean) {
   const deadline = Date.now() + 15_000;
   while (!check() && Date.now() < deadline) await Bun.sleep(50);
@@ -353,8 +353,8 @@ test(
       expect(starts()).toHaveLength(1);
       expect(starts()[0]).toMatchObject({ authorization: `Bearer ${auth.access}`, body: { offerId: id(1) } });
       expect(starts()[0]!.body).toEqual({ offerId: id(1), expectedOfferRevision: offer.offer.revision });
-      expect(starts()[0]!.key).toMatch(uuid);
-      expect(html).toContain(starts()[0]!.key!);
+      expect(starts()[0]!.key).toMatch(quotedUuid);
+      expect(html).toContain(`data-idempotency-key=${starts()[0]!.key}`);
       expect(posts).toHaveLength(1);
       expect(new URL(posts[0]!.url).origin).toBe(await site());
       expect(posts[0]!.csrf).toBe(csrf!);
@@ -452,7 +452,7 @@ test(
         if (n === 4) {
           await page.waitForURL(`${await site()}/en/orders/${id(20)}`);
           expect(starts()).toHaveLength(1);
-          expect(html).toContain(starts()[0]!.key!);
+          expect(html).toContain(`data-idempotency-key=${starts()[0]!.key}`);
           expect(starts()[0]).toMatchObject({ body: { offerId: id(4) }, authorization: `Bearer ${auth.access}` });
           expect(await retry(page).count()).toBe(0);
           expect(tokens).toEqual([csrf!]);
@@ -462,8 +462,8 @@ test(
         expect(new URL(page.url()).origin).toBe(await site());
         expect(starts()).toHaveLength(1);
         const key = starts()[0]!.key;
-        expect(key).toMatch(uuid);
-        expect(html).toContain(key!);
+        expect(key).toMatch(quotedUuid);
+        expect(html).toContain(`data-idempotency-key=${key}`);
         await retry(page).click();
         await eventually(() => starts().length === 2);
         expect(starts()).toHaveLength(2);

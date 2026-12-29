@@ -189,8 +189,8 @@ test('uncertain creation reuses its key and an unselected adoption stays pending
   expect(await fixture.transport.creation.submit(command)).toMatchObject({ ok: false, reason: 'unavailable' });
   expect(await fixture.transport.creation.submit(command)).toMatchObject({ ok: true, id: storyArcCreatedId });
   expect(fixture.creation.calls.filter((call) => call.method === 'POST').map((call) => call.key)).toEqual([
-    command.key,
-    command.key,
+    `"${command.key}"`,
+    `"${command.key}"`,
   ]);
   const pending = storyArcProfileFixture('pending');
   const slot = { property: storyArcProperty, target: storyArcProfileId };

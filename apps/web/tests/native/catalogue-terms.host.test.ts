@@ -164,7 +164,7 @@ describe('native catalogue terms', () => {
     });
     expect(patch).toBeDefined();
     expect(patch?.ifMatch).toBe(`"${original.subject.revision}"`);
-    expect(patch?.idempotencyKey).toBe(saved.key);
+    expect(patch?.idempotencyKey).toBe(`"${saved.key}"`);
     expect(JSON.parse(patch?.body ?? 'null')).toEqual(saved.patch);
     expect(reread).toBeDefined();
     expect(reread?.session).toBeTruthy();

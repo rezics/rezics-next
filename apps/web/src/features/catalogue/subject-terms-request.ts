@@ -157,7 +157,7 @@ export async function patchSubjectTerms(
     const requestHeaders = {
       authorization,
       'if-match': command.etag,
-      'idempotency-key': command.key,
+      'idempotency-key': JSON.stringify(command.key),
       ...(command.session ? { 'rezics-session-token': command.session } : {}),
     };
     const result = await client.subjects({ id: command.id }).terms.patch(command.patch, {

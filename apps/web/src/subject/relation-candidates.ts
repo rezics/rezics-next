@@ -326,7 +326,7 @@ export async function proposeRelation(
     const result = await client.subjects({ id: input.id }).candidates.post(
       { statement },
       {
-        headers: { authorization, 'idempotency-key': input.key } as { 'idempotency-key': string },
+        headers: { authorization, 'idempotency-key': JSON.stringify(input.key) } as { 'idempotency-key': string },
       },
     );
     const session = new Headers(result.headers).get('rezics-session-token');
@@ -373,7 +373,7 @@ export async function confirmRelation(
         .candidates({ candidate: input.candidate })
         .$reject.post(
           { context: input.context ?? input.slot.context ?? candidateContext, expected_head: input.head },
-          { headers: { authorization, 'idempotency-key': input.key } as { 'idempotency-key': string } },
+          { headers: { authorization, 'idempotency-key': JSON.stringify(input.key) } as { 'idempotency-key': string } },
         );
       if (result.status !== 200 || !result.data) return candidateFailure(result.status);
       let publicRead: SubjectRead | null = null;

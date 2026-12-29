@@ -419,7 +419,7 @@ export async function selectCandidate(
     const options = {
       headers: {
         authorization,
-        'idempotency-key': input.key,
+        'idempotency-key': JSON.stringify(input.key),
         ...(input.session ? { 'rezics-session-token': input.session } : {}),
       } as { 'idempotency-key': string },
     };

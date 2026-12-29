@@ -121,7 +121,7 @@ export async function changeContribution(
     const options = {
       headers: {
         authorization,
-        'idempotency-key': command.key,
+        'idempotency-key': JSON.stringify(command.key),
         ...(command.session ? { 'rezics-session-token': command.session } : {}),
       },
     };

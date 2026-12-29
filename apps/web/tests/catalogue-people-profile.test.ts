@@ -51,7 +51,7 @@ test('Person and organization catalogue editor uses actual released metadata nat
       },
     });
     const write = fixture.calls.find((call) => call.path === '/v1/subjects' && call.method === 'POST');
-    expect(write).toMatchObject({ body: item, key: command.key, authorization: 'Bearer fixture' });
+    expect(write).toMatchObject({ body: item, key: `"${command.key}"`, authorization: 'Bearer fixture' });
     expect(Object.keys(write!.body as object).sort()).toEqual([
       'aliases',
       'descriptions',
