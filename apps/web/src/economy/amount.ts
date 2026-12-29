@@ -1,28 +1,54 @@
 import { isPositiveUnits } from './address';
 
+// Keep only the last locale and precision. Never retain an amount or draft.
+let last: ReturnType<typeof amountFormats> | undefined;
+
+function amountFormats(locale: string) {
+  const whole = new Intl.NumberFormat(locale);
+  const parts = whole.formatToParts(10000.1);
+  let tail: { scale: number; denominator: bigint; digits: Intl.NumberFormat } | undefined;
+  return {
+    locale,
+    whole,
+    decimal: parts.find((part) => part.type === 'decimal')?.value ?? '.',
+    group: parts.find((part) => part.type === 'group')?.value,
+    fraction(scale: number) {
+      if (!tail || tail.scale !== scale) {
+        tail = {
+          scale,
+          denominator: 10n ** BigInt(scale),
+          digits: new Intl.NumberFormat(locale, { minimumIntegerDigits: scale, useGrouping: false }),
+        };
+      }
+      return tail;
+    },
+  };
+}
+
+function formatsFor(locale: string) {
+  if (!last || last.locale !== locale) last = amountFormats(locale);
+  return last;
+}
+
 /** Format ledger minor units without a floating-point round trip, including the pending balance. */
 export function formatEconomyAmount(locale: string, units: string, scale = 0): string {
   const signed = BigInt(units);
-  const formatter = new Intl.NumberFormat(locale);
-  if (scale === 0) return formatter.format(signed);
-  const denominator = 10n ** BigInt(scale);
+  const formats = formatsFor(locale);
+  if (scale === 0) return formats.whole.format(signed);
+  const { denominator, digits } = formats.fraction(scale);
   const absolute = signed < 0n ? -signed : signed;
   const whole = absolute / denominator;
-  const fraction = new Intl.NumberFormat(locale, {
-    minimumIntegerDigits: scale,
-    useGrouping: false,
-  }).format(absolute % denominator);
-  const decimal = formatter.formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
-  const parts = formatter.formatToParts(signed < 0n ? (whole === 0n ? -0 : -whole) : whole);
+  const fraction = digits.format(absolute % denominator);
+  const parts = formats.whole.formatToParts(signed < 0n ? (whole === 0n ? -0 : -whole) : whole);
   const lastNumber = parts.findLastIndex((part) => part.type === 'integer');
-  return parts.map((part, index) => (index === lastNumber ? part.value + decimal + fraction : part.value)).join('');
+  return parts
+    .map((part, index) => (index === lastNumber ? part.value + formats.decimal + fraction : part.value))
+    .join('');
 }
 
 // Accept the same decimal separator the reader sees. Never round, truncate or interpret grouping.
 export function parseEconomyAmount(locale: string, value: string, scale: number) {
-  const separator =
-    new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
-  const [whole, fraction, extra] = value.trim().split(separator);
+  const [whole, fraction, extra] = value.trim().split(formatsFor(locale).decimal);
   if (
     !whole ||
     !/^[0-9]+$/.test(whole) ||
@@ -36,7 +62,7 @@ export function parseEconomyAmount(locale: string, value: string, scale: number)
 
 /** A decimal draft uses the locale separator and no groups. */
 export function economyAmountInput(locale: string, units: string, scale: number) {
-  const group = new Intl.NumberFormat(locale).formatToParts(10000).find((part) => part.type === 'group')?.value;
+  const { group } = formatsFor(locale);
   const amount = formatEconomyAmount(locale, units, scale);
   return group ? amount.replaceAll(group, '') : amount;
 }
