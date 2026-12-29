@@ -3,11 +3,12 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { publicationBlobs, resolveSpecifier } from './architecture.ts';
 import { readMessages } from './format.ts';
-import { valueExports } from './module-values.ts';
+import { syntaxParser, valueExports } from './module-values.ts';
 
 // Read the existing briefs, journey links and page tables. A source reference identifies a
 // review location. Only an execution receipt can show that the scenario passed.
 const nativeMap = 'docs/development/native-journey-map.md';
+const webWalk = 'docs/areas/web/walk-evidence.md';
 const inventories = ['docs/areas/*.md', nativeMap, 'apps/web/.storybook/coverage/*.md'];
 
 export type AcceptanceReference = {
@@ -16,11 +17,21 @@ export type AcceptanceReference = {
   line: number;
   rows: number;
   via?: string;
+  walks?: string[];
   stories?: { name: string; line: number }[];
 };
 
 type Snapshot = { commit: string; env: NodeJS.ProcessEnv };
 const caseFile = /\.(?:test\.[cm]?[jt]sx?|stories\.tsx)$/;
+
+// The selection column and the Book/Knowledge link suffix name the hosted journeys.
+// An example command elsewhere on the page can select just one sibling.
+function linkedWalks(text: string) {
+  if (text.indexOf('.host.test.ts') !== text.lastIndexOf('.host.test.ts')) return;
+  const selection = text.startsWith('|') ? text.split('|', 2)[1]?.trim() : text.match(/\((W\d{2})\)\.\*\*\s*$/)?.[1];
+  const ids = selection?.split(/,\s*| and /);
+  return ids?.every((id) => /^W\d{2}$/.test(id)) ? ids : undefined;
+}
 
 function grepReferences(
   root: string,
@@ -149,6 +160,10 @@ export function acceptanceReferences(
       const key = source + '\0' + inventory;
       const hit: AcceptanceReference = hits.get(key) ?? { source, inventory, line: Number(number), rows: 0 };
       hit.rows++;
+      if (inventory === webWalk && source.endsWith('.host.test.ts') && hit.rows === 1) {
+        const ids = linkedWalks(text);
+        if (ids) hit.walks = ids;
+      }
       for (const name of stories) (hit.stories ??= []).push({ name, line: Number(number) });
       hits.set(key, hit);
     }
@@ -209,6 +224,27 @@ function retiredLabels(root: string, base: string, snapshot: Snapshot, edited: r
   return [...advice.values()];
 }
 
+// Match by literal journey ID so moving a call keeps its identity. Compare the whole
+// call, including its title. Identical calls can still depend on changed setup.
+function walkCalls(file: string, text: string | undefined) {
+  if (!text) return;
+  const parsed = syntaxParser().parseSync(file, text);
+  if (parsed.errors.length) return;
+  const calls = new Map<string, string>();
+  for (const node of parsed.program.body) {
+    if (node.type !== 'ExpressionStatement' || node.expression.type !== 'CallExpression') continue;
+    const call = node.expression;
+    if (call.callee.type !== 'Identifier' || call.callee.name !== 'nativeTest') continue;
+    const title = call.arguments[0];
+    if (title?.type !== 'Literal' || typeof title.value !== 'string') continue;
+    const id = title.value.match(/^(W\d{2})\b/)?.[1];
+    if (!id) continue;
+    if (calls.has(id)) return;
+    calls.set(id, text.slice(call.start, call.end));
+  }
+  return calls;
+}
+
 /** A changed case warrants comparing receipts, never an automatic rerun. */
 export function publishedAcceptanceAdvice(
   root: string,
@@ -230,9 +266,37 @@ export function publishedAcceptanceAdvice(
   const changed = Map.groupBy(references, ({ source }) => source);
   const priority: string[] = [];
   for (const file of removed) {
-    for (const { inventory, line, via } of changed.get(file) ?? [])
-      priority.push(`Review ${inventory}:${line} — ${via ? via + ' references' : 'still cites'} removed ${file}`);
+    for (const { inventory, line, via, walks } of changed.get(file) ?? []) {
+      const selection = walks ? ' (' + walks.join(', ') + ')' : '';
+      priority.push(
+        `Review ${inventory}:${line} — ${via ? via + ' references' : 'still cites'} removed ${file}${selection}`,
+      );
+    }
     changed.delete(file);
+  }
+
+  // Only a directly edited, shared host needs both blobs. An imported fixture
+  // or an unlabelled suite inherits the whole inventory row for review.
+  const walkEdits: string[] = [];
+  const suites = references.filter((ref) => !ref.via && ref.walks && ref.walks.length > 1 && changed.has(ref.source));
+  if (suites.length && suites.length <= 64) {
+    try {
+      const paths = suites.flatMap(({ source }) => [base + ':' + source, tip + ':' + source]);
+      const blobs = publicationBlobs(root, env, paths);
+      for (const { source, inventory, line, walks } of suites) {
+        const before = walkCalls(source, blobs.get(base + ':' + source));
+        const after = walkCalls(source, blobs.get(tip + ':' + source));
+        if (!walks || !before || !after || !walks.every((id) => before.has(id) && after.has(id))) continue;
+        const edits = walks.filter((id) => before.get(id) !== after.get(id));
+        const reason = edits.length
+          ? `Compare edits to ${edits.join(', ')} and check shared inputs before reuse.`
+          : `Calls for ${walks.join(', ')} unchanged. Check imports, setup and order before reuse.`;
+        walkEdits.push(`Review ${inventory}:${line} — ${source} changed. ${reason}`);
+        changed.delete(source);
+      }
+    } catch {
+      // Keep file-level advice when exact call comparison is unavailable.
+    }
   }
 
   // One bounded object read for both revisions. Keep file-level advice if a
@@ -280,13 +344,21 @@ export function publishedAcceptanceAdvice(
   const other: string[] = [];
   for (const [source, refs] of changed) {
     const journey = refs.find((ref) => ref.inventory === nativeMap);
-    const { inventory, line, stories: names } = journey ?? refs.find((ref) => !ref.via && ref.stories) ?? refs[0]!;
+    const walk = refs.find((ref) => ref.walks);
+    const {
+      inventory,
+      line,
+      stories: names,
+    } = journey ?? walk ?? refs.find((ref) => !ref.via && ref.stories) ?? refs[0]!;
     const notices = journey ? priority : other;
     const callers = [...new Set(refs.flatMap(({ via }) => (via ? [via] : [])))];
     if (callers.length > 1) {
       const sample = callers
         .slice(0, 3)
-        .map((file) => posix.basename(file))
+        .map((file) => {
+          const ids = refs.find((ref) => ref.via === file && ref.walks)?.walks;
+          return posix.basename(file) + (ids ? ' ' + ids.join('/') : '');
+        })
         .join(', ');
       const path = source.replaceAll("'", "'\\''");
       notices.push(
@@ -294,12 +366,15 @@ export function publishedAcceptanceAdvice(
       );
       continue;
     }
+    const selection = walk?.walks?.join(', ');
     const message = callers.length
-      ? `${source} changed. Check ${callers[0]} before reusing evidence.`
-      : names && names.length > 1
-        ? `story input changed. Before reusing evidence, find its cases with bun run guide --path '${source}' --all`
-        : `${source} changed. Compare affected observations before reusing evidence.`;
+      ? `${source} changed. Check ${selection ? selection + ' in ' : ''}${callers[0]} before reusing evidence.`
+      : selection
+        ? `${source} changed. Compare ${selection} and shared inputs before reuse.`
+        : names && names.length > 1
+          ? `story input changed. Before reusing evidence, find its cases with bun run guide --path '${source}' --all`
+          : `${source} changed. Compare affected observations before reusing evidence.`;
     notices.push(`Review ${inventory}:${line} — ${message}`);
   }
-  return [...priority, ...storyEdits, ...labels, ...other];
+  return [...priority, ...storyEdits, ...walkEdits, ...labels, ...other];
 }

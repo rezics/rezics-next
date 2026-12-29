@@ -720,11 +720,12 @@ async function finishWorktree(name: string, retirementOnly: boolean) {
           documents.push([fields[i]!, file]);
       }
       const notices = publishedAcceptanceAdvice(root, env, base, tip, removed, edited);
+      if (notices.length) console.warn(`Acceptance references for ${base}..${tip}`);
       for (const notice of notices.slice(0, 8)) console.warn(notice.slice(0, 320).replace(/[\x00-\x1f\x7f]/g, '?'));
       if (notices.length > 8)
         console.warn(`${notices.length - 8} more references. Use bun run guide --path <file> --all.`);
     } catch {
-      console.warn('Could not locate acceptance references. Publication and retirement succeeded.');
+      console.warn(`Could not locate acceptance references for ${base}..${tip}. Publication and retirement succeeded.`);
     }
     try {
       const notices = publishedMigrationAdvice(root, base, tip, migrations);
