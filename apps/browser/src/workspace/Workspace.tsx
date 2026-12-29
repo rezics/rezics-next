@@ -4,6 +4,7 @@ import { browserUpdates } from '../updates';
 import { PlatformBar, platformSearchClass, phoneTabClass, shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { ListRow } from '@rezics/ui/list-row';
+import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
 import enginePin from '../../../../browser/chromium.pin?raw';
@@ -324,6 +325,8 @@ function SpaceView({
     </Button>
   );
 
+  const returning = tabs.tabs.length > 0 || notes.length > 0 || space.items.length > 0 || !!space.layouts?.length;
+  const recent = section === 'Home' && tabs.tabs.length > 5;
   const resources = section === 'Home' && (
     <>
       <section>
@@ -331,7 +334,28 @@ function SpaceView({
           space={space}
           edit={edit}
           run={run}
-          actions={<SiteBatch space={space} tabs={tabs.allTabs} mode="open" />}
+          actions={
+            <>
+              {returning && (
+                <Menu
+                  title="Add to workspace"
+                  trigger={
+                    <Button variant="ghost" className="ui-control max-sm:px-1" aria-label="Add to workspace">
+                      <Plus />
+                      <span className="max-sm:sr-only">Add</span>
+                    </Button>
+                  }
+                  entries={shortcuts.map(({ title, icon: Icon, action }) => ({
+                    type: 'item',
+                    label: title,
+                    icon: <Icon />,
+                    onSelect: action,
+                  }))}
+                />
+              )}
+              <SiteBatch space={space} tabs={tabs.allTabs} mode="open" />
+            </>
+          }
         />
       </section>
       {space.following?.map((source) => (
@@ -432,7 +456,7 @@ function SpaceView({
             })}
           </nav>
 
-          {section === 'Home' && <div className="actions shortcuts">{shortcuts.map(quickButton)}</div>}
+          {section === 'Home' && !returning && <div className="actions shortcuts">{shortcuts.map(quickButton)}</div>}
         </div>
 
         {section === 'Home' && waiting > 0 && (
@@ -446,39 +470,37 @@ function SpaceView({
             <div className="desk-column">
               <section>
                 <div className="section-head">
-                  <h2>Open tabs</h2>
-                  <SiteBatch space={space} tabs={tabs.tabs} mode="save" />
+                  <h2>{recent ? 'Recent tabs' : 'Open tabs'}</h2>
+                  <div className="actions">
+                    {recent && (
+                      <Button
+                        variant="ghost"
+                        className="ui-control max-sm:px-1"
+                        aria-label={`Show all ${tabs.tabs.length} tabs`}
+                        onClick={(event) => {
+                          setSection('Tabs');
+                          if (event.detail === 0)
+                            requestAnimationFrame(() => document.getElementById('filter-open-tabs')?.focus());
+                        }}
+                      >
+                        All {tabs.tabs.length} <ArrowUpRight />
+                      </Button>
+                    )}
+                    <SiteBatch space={space} tabs={tabs.tabs} mode="save" />
+                  </div>
                 </div>
                 <Tabs
+                  key={section}
+                  home={section === 'Home'}
                   space={space}
                   spaces={spaces}
                   split={setSplit}
                   ask={(source) => setSection({ question: '', source })}
-                  state={
-                    section === 'Home'
-                      ? {
-                          ...tabs,
-                          tabs:
-                            tabs.tabs.length > 5
-                              ? tabs.tabs.toSorted((a, b) => b.lastAccessed - a.lastAccessed).slice(0, 5)
-                              : tabs.tabs,
-                        }
-                      : tabs
-                  }
+                  state={tabs}
                   run={run}
                   addSite={(url, name) => edit({ kind: 'site', url, name })}
                 />
-                {section === 'Home' && tabs.tabs.length > 5 && (
-                  <Button variant="ghost" className="ui-control" onClick={() => setSection('Tabs')}>
-                    Show all {tabs.tabs.length} tabs <ArrowUpRight />
-                  </Button>
-                )}
               </section>
-              {mobile && resources}
-              {section === 'Home' && <Layouts space={space} tabs={tabs.tabs} />}
-              {section === 'Home' && shelf.personal && (
-                <SiteSets key={shelf.personal.owner} space={space} personal={shelf.personal} />
-              )}
               {section === 'Home' && notes.length > 0 && (
                 <section>
                   <div className="section-head">
@@ -503,6 +525,11 @@ function SpaceView({
                     ))}
                   </ul>
                 </section>
+              )}
+              {mobile && resources}
+              {section === 'Home' && <Layouts space={space} tabs={tabs.tabs} />}
+              {section === 'Home' && shelf.personal && (
+                <SiteSets key={shelf.personal.owner} space={space} personal={shelf.personal} />
               )}
             </div>
             {!mobile && resources && <div className="desk-column">{resources}</div>}

@@ -27,11 +27,15 @@ changes the gallery search only.
 
 ## When the selected revision changes
 
-If the revision changes while **Open Atlas** has keyboard focus in the active game,
+If the saved view changes while **Open Atlas** has keyboard focus in the active game,
 Launcher moves focus to **Game links**. In Overlay, focus returns to the game title.
 Both show a short notice. Press **Tab** to choose again, check the revision on the
 button and press **Enter** to open it. If the shortcut was removed, choose another
 link or save a new shortcut on the game's **Atlas** tab.
+
+Try saving a second marker on the same map at revision 8 while **Open Atlas · r8** has focus.
+The button still says **r8**. The notice explains that the view changed. **Enter** should do
+nothing until you choose again. An unrelated panel update keeps the current choice.
 
 ## What stays on this device
 
@@ -46,7 +50,9 @@ for discovery, and rejects credentials, fragments, unknown or duplicate fields a
 revision. Select a sheet before copying a marker or layer selection.
 
 The host checks the active installation and the saved selection before opening the browser. Overlay
-gets the destination ID and a revision label. It can request that ID only for the live session.
+gets the destination ID, a revision label and a number valid within the live game session. The number
+changes with the saved shortcut. Both clients send it back to retire queued requests for an earlier
+view. The address and the local file version stay with Launcher.
 Launcher resolves the address again from local storage. A damaged link cannot block game startup.
 Replace or forget an invalid link on the Atlas tab. If the link changed elsewhere, reload it before
 editing again.

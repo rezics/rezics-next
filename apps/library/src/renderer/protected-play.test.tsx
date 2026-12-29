@@ -19,7 +19,9 @@ test('one protected run starts offline, discloses LAN, and consumes the review o
         throw new Error('Enable Windows Sandbox first.');
       }),
     };
-    await act(async () => root.render(<ProtectedPlay api={api} instanceId="game-orbit" disabled={false} />));
+    await act(async () =>
+      root.render(<ProtectedPlay api={api} instanceId="game-orbit" name="Orbit · Steam · 54321" disabled={false} />),
+    );
     const network = () => window.document.querySelector<import('happy-dom').HTMLElement>('[role="switch"]')!;
     await click('Protected play');
     expect(network().getAttribute('aria-checked')).toBe('false');
@@ -51,8 +53,11 @@ test('Cancel discards the pending request before any ticket arrives', () =>
       discardProtectedGame: mock(async (_requestId: string) => {}),
       launchProtectedGame: mock(async () => true),
     };
-    await act(async () => root.render(<ProtectedPlay api={api} instanceId="game-orbit" disabled={false} />));
+    await act(async () =>
+      root.render(<ProtectedPlay api={api} instanceId="game-orbit" name="Orbit · Steam · 54321" disabled={false} />),
+    );
     await click('Protected play');
+    expect(text()).toContain('Orbit · Steam · 54321');
     expect(text()).toContain('Checking the game and its saves');
     const requestId = api.reviewProtectedGame.mock.calls[0]![1];
     await click('Cancel');
@@ -78,14 +83,18 @@ test('active protected play keeps manual Windows directions and a visible Linux 
       lifetime: 'confirm' as const,
       protection: { platform: 'win32' as const, executable: 'play.exe', network: true },
     };
-    await act(async () => root.render(<LifetimeStatus session={session} api={api} />));
+    await act(async () => root.render(<LifetimeStatus session={session} name={session.title} api={api} />));
     expect(text()).toContain('including LAN');
     expect(text()).toContain('C:\\Saves');
     await click('Sandbox is closed');
     expect(api.confirmGameClosed).toHaveBeenCalledWith('sandbox');
     await act(async () =>
       root.render(
-        <LifetimeStatus session={{ ...session, protection: { platform: 'linux', failed: true } }} api={api} />,
+        <LifetimeStatus
+          session={{ ...session, protection: { platform: 'linux', failed: true } }}
+          name={session.title}
+          api={api}
+        />,
       ),
     );
     expect(text()).toContain('exited with an error');

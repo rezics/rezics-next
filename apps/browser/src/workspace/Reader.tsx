@@ -18,6 +18,7 @@ import { Answer, AnswerNote } from './Answer';
 import { openNote, saveNote } from './note-library';
 import { Drafts, type Source } from './ReaderDrafts';
 import { ReaderPage } from './ReaderPage';
+import { returnToTab } from './tabMembership';
 
 function reference(tab?: chrome.tabs.Tab): Source {
   return tab?.id != null && tab.url && readableTab(tab) ? { id: tab.id, url: tab.url } : undefined;
@@ -378,7 +379,7 @@ export function Reader({
                 variant="ghost"
                 className="ui-touch-target"
                 aria-label={'View page ' + (index + 1)}
-                onClick={() => void chrome.tabs.update(tab.id!, { active: true })}
+                onClick={() => void returnToTab(space.id, tab).catch((error) => fail(errorText(error)))}
               >
                 <ArrowUpRight />
               </Button>

@@ -36,6 +36,19 @@ in Web with and without a compact Zone header when changing its slots.
 
 ## Compact workspace controls
 
+On a fresh workspace, pin a site or open a file from Home. Once there is work to resume, open
+**Add** by **Saved resources** for those actions. The narrow view puts recent notes directly
+after the open tabs. Open [a hundred tabs](https://storybook.rezics.com/browser/?path=/story/workspace-new-tab--hundred-tabs),
+choose **All 100** and filter for *Bridge count*. Two tabs share a title and visible path.
+Their numbers are positions in the window. Choose tab 95, return and check that the same
+filter remains. **Save tabs** opens a separate review across the workspace, starting with
+nothing selected.
+
+Keep query strings and fragments out of these labels. Search, the side panel and the tab list
+use the same [tab labels](src/workspace/Tabs.tsx) and [return check](src/workspace/tabMembership.ts).
+If the tab moves to another window or workspace, closes or navigates, choose again. Keyboard
+selection follows the tab through a reorder. A number on screen never identifies the target.
+
 When two tabs share a title, the address can be the only way to choose one. Below 34rem,
 put **Last active** or **Sleeping** under the address. Keeping the desktop status column
 at 320 CSS pixels can leave just 109 pixels for both title and address. Keep the pin and

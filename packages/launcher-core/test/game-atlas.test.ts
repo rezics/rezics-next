@@ -62,10 +62,12 @@ test.skipIf(process.platform === 'win32')(
     const session = await launcher.launch(id, 'handoff');
     try {
       expect(session.lifetime).toBe('job');
-      expect(session.destinations.some((item) => item.id === 'atlas')).toBe(true);
-      await launcher.openDestination(session.sessionId, 'atlas');
+      const selection = session.destinations.find((item) => item.id === 'atlas')!.selection;
+      await launcher.openDestination(session.sessionId, 'atlas', selection);
       await launcher.setGameAtlas(id, saved.version, null);
-      await expect(launcher.openDestination(session.sessionId, 'atlas')).rejects.toThrow('no longer available');
+      await expect(launcher.openDestination(session.sessionId, 'atlas', selection)).rejects.toThrow(
+        'no longer available',
+      );
     } finally {
       await writeFile(observer + '.release', '');
       await launcher.waitForGameWork();
@@ -135,30 +137,55 @@ test('strict reader links reject redirects, account data, ambiguous parameters a
 });
 
 test.skipIf(process.platform === 'win32')(
-  'Overlay opens by session ID only and follows edits and removal during play',
+  'a queued Atlas command cannot follow a replacement marker at the same revision',
   async () => {
     const { launcher, install, opened, dataDir } = await fixture();
     const { id } = await install('live');
     const saved = await launcher.setGameAtlas(id, null, pinned);
     const session = await launcher.launch(id);
-    const command = { v: 1, type: 'open-destination', sessionId: session.sessionId, destination: 'atlas' } as const;
+    const selection = session.destinations.find((d) => d.id === 'atlas')!.selection;
+    const command = {
+      v: 1,
+      type: 'open-destination',
+      sessionId: session.sessionId,
+      destination: 'atlas',
+      selection,
+    } as const;
+    const current = async () => (await launcher.currentSession())!.destinations.find((d) => d.id === 'atlas')!;
+    const otherGate = pinned.replace('Gate%2F1', 'Gate%2F2');
     try {
-      expect(session.destinations.some((d) => d.id === 'atlas')).toBe(true);
       expect(JSON.stringify(session)).not.toContain('castle');
+      expect(JSON.stringify(session)).not.toContain(saved.version!);
       expect(parseOverlayOutput(JSON.stringify({ ...command, href: 'https://example.invalid/' }))).toEqual(command);
-      await launcher.openDestination(session.sessionId, 'atlas');
-      const next = await launcher.setGameAtlas(id, saved.version, reader + '?revision=9');
+      await launcher.openDestination(session.sessionId, 'atlas', selection);
+      const moved = await launcher.setGameAtlas(id, saved.version, otherGate);
+      const changed = await current();
+      expect(changed.label).toBe('Open Atlas · r7');
+      await expect(launcher.openDestination(session.sessionId, 'atlas', selection)).rejects.toThrow(
+        'no longer available',
+      );
+      await expect(launcher.openDestination(session.sessionId, 'atlas')).rejects.toThrow('no longer available');
+      await launcher.setGameAtlas(id, moved.version, otherGate);
+      await launcher.openDestination(session.sessionId, 'atlas', changed.selection);
+      const next = await launcher.setGameAtlas(id, moved.version, reader + '?revision=9');
       await expect(launcher.openGameAtlas(id, saved.version!)).rejects.toThrow('changed');
       await expect(launcher.setGameAtlas(id, saved.version, null)).rejects.toThrow('changed');
-      await launcher.openDestination(session.sessionId, 'atlas');
+      const latest = await current();
+      await launcher.openDestination(session.sessionId, 'atlas', latest.selection);
       await launcher.setGameAtlas(id, next.version, null);
-      await expect(launcher.openDestination(session.sessionId, 'atlas')).rejects.toThrow('no longer available');
+      await expect(launcher.openDestination(session.sessionId, 'atlas', latest.selection)).rejects.toThrow(
+        'no longer available',
+      );
       await launcher.setGameAtlas(id, null, pinned);
+      const restored = await current();
+      await expect(launcher.openDestination(session.sessionId, 'atlas', selection)).rejects.toThrow(
+        'no longer available',
+      );
       await writeFile(
         join(dataDir, 'instances', id, 'atlas.json'),
         JSON.stringify({ instanceId: 'another', href: pinned }),
       );
-      await expect(launcher.openDestination(session.sessionId, 'atlas')).rejects.toThrow('changed');
+      await expect(launcher.openDestination(session.sessionId, 'atlas', restored.selection)).rejects.toThrow('changed');
       const broken = await launcher.readGameAtlas(id);
       expect(broken.link).toBeNull();
       await launcher.setGameAtlas(id, broken.version, pinned);
@@ -166,7 +193,9 @@ test.skipIf(process.platform === 'win32')(
       await launcher.stopGame(session.sessionId);
       await launcher.waitForGameWork();
     }
-    await expect(launcher.openDestination(session.sessionId, 'atlas')).rejects.toThrow('no longer available');
-    expect(opened).toEqual([pinned, reader + '?revision=9']);
+    await expect(launcher.openDestination(session.sessionId, 'atlas', selection)).rejects.toThrow(
+      'no longer available',
+    );
+    expect(opened).toEqual([pinned, otherGate, reader + '?revision=9']);
   },
 );
