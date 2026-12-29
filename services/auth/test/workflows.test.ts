@@ -647,6 +647,24 @@ test('failed launch keeps the first error through cleanup failure and a later ho
   expect(opened.accountId).toBe('workflow-account-lifecycle-failed-launch');
 }, 60_000);
 
+test('a failed SDK launch releases its already initialized executor', async () => {
+  await workflows.close();
+  const launch = DBOS.launch;
+  DBOS.launch = async (input) => {
+    await launch.call(DBOS, input);
+    expect(DBOS.isInitialized()).toBe(true);
+    throw new Error('injected failure after executor initialization');
+  };
+  try {
+    const failing = createAccountWorkflows(options);
+    await expect(failing.start()).rejects.toThrow('injected failure after executor initialization');
+    expect(DBOS.isInitialized()).toBe(false);
+  } finally {
+    DBOS.launch = launch;
+    if (DBOS.isInitialized()) await DBOS.shutdown({ deregister: true });
+  }
+}, 60_000);
+
 test('a second host does not shut down a healthy owner', async () => {
   await restart();
   const other = createAccountWorkflows(options);

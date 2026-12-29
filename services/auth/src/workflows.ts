@@ -278,7 +278,7 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
     };
   }
   let started = false;
-  let launched = false;
+  let ownsLaunch = false;
   let starting: Promise<void> | undefined;
   let closing: Promise<void> | undefined;
   let closed = false;
@@ -1645,8 +1645,8 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
           if (owner !== token) return;
           // Registration mutates the process registry before launch. With no running executor,
           // shutdown can still deregister our partial definitions after a failed start.
-          if (!launched && DBOS.isInitialized()) return;
-          launched = false;
+          if (!ownsLaunch && DBOS.isInitialized()) return;
+          ownsLaunch = false;
           await DBOS.shutdown({ deregister: true });
         }
       } finally {
@@ -1667,6 +1667,7 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       register();
       await options.registerWorkflows?.();
       if (closed) throw new Error('Auth workflow host is stopped');
+      if (DBOS.isInitialized()) throw new Error('Another Auth workflow host owns DBOS in this process');
       DBOS.setConfig({
         name: AUTH_WORKFLOW_APPLICATION,
         systemDatabaseUrl: options.systemDatabaseUrl,
@@ -1678,8 +1679,9 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
         logLevel: 'warn',
         logger: authWorkflowLogger,
       });
+      // The SDK can reject after initializing its executor but before launch finishes.
+      ownsLaunch = true;
       await DBOS.launch();
-      launched = true;
       if (closed) throw new Error('Auth workflow host is stopped');
       if (sameDatabase) {
         await installCopyRecorder(database);
