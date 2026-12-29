@@ -31,6 +31,28 @@ function accountReadCount(requests: readonly NativeKernelRequest[]): number {
   return requests.filter((request) => new URL(request.url, 'http://kernel.test').pathname === '/v1/accounts').length;
 }
 
+const discussionPath = (id: string) => `/v1/publication-places/${id}/threads`;
+
+function expectGuestDiscussionPage(requests: readonly NativeKernelRequest[], realmId: string, cursor: string | null) {
+  // A correct final row can conceal a second read of the previous window. Keep opaque cursors out of failures.
+  const pages = requests.flatMap((request) => {
+    const url = new URL(request.url, 'http://kernel.test');
+    if (url.pathname !== discussionPath(realmId)) return [];
+    const cursors = url.searchParams.getAll('cursor');
+    return [
+      {
+        selected: cursor === null ? cursors.length === 0 : cursors.length === 1 && cursors[0] === cursor,
+        guest: !request.authorization && !request.fixtureRequest,
+        status: request.responseStatus,
+      },
+    ];
+  });
+  expect({ pages, authorBatches: accountReadCount(requests) }).toEqual({
+    pages: [{ selected: true, guest: true, status: 200 }],
+    authorBatches: 1,
+  });
+}
+
 // Thread detail includes authors in the reading page, with at most one read per credential mode.
 function expectReadingPage(requests: readonly NativeKernelRequest[], id: string, signedIn: boolean) {
   const reads = requests.filter(
@@ -583,7 +605,7 @@ nativeTest(
     await anonymousPage.getByRole('link', { name: fixture.publicThreads.at(-1)!.title, exact: true }).waitFor();
     const firstRenderedIds = await threadIdsOnPage(anonymousPage);
     expect(firstRenderedIds).toEqual(nativeThreadIds.slice(0, 20));
-    expect(accountReadCount((await requestsNow()).slice(pageRequests))).toBe(1);
+    expectGuestDiscussionPage((await requestsNow()).slice(pageRequests), fixture.publicRealmId, null);
     await mkdir(join(import.meta.dir, '../../../../.temp'), { recursive: true });
     await anonymousPage.screenshot({
       path: join(import.meta.dir, '../../../../.temp/native-discussion-public-realm.png'),
@@ -607,13 +629,14 @@ nativeTest(
     const nextPage = new URL((await next.getAttribute('href'))!, stack.web);
     expect(nextPage.origin).toBe(new URL(stack.web).origin);
     expect(nextPage.pathname).toBe(`/en/realms/${fixture.publicRealmId}/discussions`);
-    expect(nextPage.searchParams.get('cursor')).toBeTruthy();
+    const nextCursor = nextPage.searchParams.get('cursor');
+    expect(nextCursor).toBeTruthy();
     await next.click();
     await anonymousPage.waitForURL(nextPage.href);
     const placeReturn = nextPage.pathname + nextPage.search;
     await anonymousPage.getByRole('link', { name: fixture.publicThreads[0]!.title, exact: true }).waitFor();
     expect(await threadIdsOnPage(anonymousPage)).toEqual(nativeThreadIds.slice(20));
-    expect(accountReadCount((await requestsNow()).slice(pageRequests))).toBe(1);
+    expectGuestDiscussionPage((await requestsNow()).slice(pageRequests), fixture.publicRealmId, nextCursor);
     expect(await anonymousPage.getByRole('link', { name: 'Next page', exact: true }).count()).toBe(0);
 
     // The reading page supplies both authors together.
@@ -728,7 +751,6 @@ nativeTest(
 
     // The discussion list loads after hydration. Both concealed and missing places have the same refusal.
     const unknownRealm = newId(routeOf(fixture.banRealmId)!);
-    const discussionPath = (id: string) => `/v1/publication-places/${id}/threads`;
     const discussionUrl = (id: string) => `${stack!.web}/en/realms/${id}/discussions`;
     for (const [page, persona] of [
       [anonymousPage, undefined],
