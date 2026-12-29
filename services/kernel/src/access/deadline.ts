@@ -1,4 +1,4 @@
-import type { QueryConfig } from 'pg';
+import type { Pool, QueryConfig } from 'pg';
 import { boundedReadCoversDeadline } from '../database/bounded-read-lifetime.ts';
 import type { AccessClient } from '../request/access.ts';
 import { bindBookGlobalPeerRead } from './global-read-preparation.ts';
@@ -75,4 +75,23 @@ export function deadlineClient(client: AccessClient, deadline: number): AccessCl
   if (origin) readClients.set(bounded, origin);
   bindBookGlobalPeerRead(client, bounded);
   return bounded;
+}
+
+const poolCheckouts = new WeakMap<Pool, { owner: Pool; connect: Pool['connect'] }>();
+
+/** pg-pool retains the connect receiver through release and idle removal. Keep the
+ * owner's current checkout instrumentation and both callback and promise forms. */
+export function deadlinePool(owner: Pool, deadline: number): Pool {
+  const bounded = deadlineClient(owner, deadline) as Pool;
+  if (typeof owner.connect !== 'function') return bounded;
+  const connect = ((...args: unknown[]) => Reflect.apply(owner.connect, owner, args)) as Pool['connect'];
+  bounded.connect = connect;
+  poolCheckouts.set(bounded, { owner, connect });
+  return bounded;
+}
+
+/** A copied or replaced checkout cannot borrow the original pool's observation. */
+export function hasDeadlinePoolCheckout(candidate: Pool, owner: Pool): boolean {
+  const checkout = poolCheckouts.get(candidate);
+  return checkout?.owner === owner && checkout.connect === candidate.connect;
 }
