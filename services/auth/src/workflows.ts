@@ -78,7 +78,7 @@ import { sanitizedClientIp, verifyTurnstile, type TurnstileConfiguration } from 
 import type { Pool } from 'pg';
 import type { AuthService } from './index.ts';
 import { isRefusal } from './native-proof-minimization.ts';
-import { recordRegistrationActivation, type NativeConsumerRuntime } from './erasure-consumers.ts';
+import { expireDueAutomation, recordRegistrationActivation, type NativeConsumerRuntime } from './erasure-consumers.ts';
 import { readRegistrationPage, REGISTRATION_EMAIL_MAX_LENGTH } from './registration-page.ts';
 
 type Command = { accountId: string; key: string };
@@ -577,11 +577,34 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       }
     });
     const pending = step('pending-account', async (claim: Reservation, id: string, request?: AccountOperation) => {
-      const result = await access.createPending({ ...claim, key: await authorizedKey(request, 'pending-account') });
-      await database.query(
-        'UPDATE auth_registration_stage SET reservation_id=$2, expires_at=$3 WHERE registration_id=$1 AND (reservation_id IS NULL OR reservation_id=$2)',
-        [id, claim.reservationId, claim.expiresAt],
-      );
+      const key = await authorizedKey(request, 'pending-account');
+      if (request?.kind === 'automated') {
+        // Access can commit before its reply or pending reference reaches Auth.
+        // Save the reserved locator first. Only Access can prove the account exists.
+        const bound = await database.query(
+          `UPDATE auth_registration_stage SET reservation_id=$2,expires_at=$3
+           WHERE registration_id=$1 AND account_id=$4 AND handle=$5 AND consumer_workflow_id=$6
+             AND erasure_operator_id=$7 AND operator_reservation_id IS NOT NULL
+             AND completed_at IS NULL AND expired_at IS NULL
+             AND (reservation_id IS NULL OR reservation_id=$2) AND (expires_at IS NULL OR expires_at=$3)`,
+          [
+            id,
+            claim.reservationId,
+            claim.expiresAt,
+            claim.accountId,
+            claim.handle,
+            required(DBOS.workflowID),
+            request.operatorAccountId,
+          ],
+        );
+        if (bound.rowCount !== 1) throw new Error('Native pending binding conflict');
+      }
+      const result = await access.createPending({ ...claim, key });
+      if (request?.kind !== 'automated')
+        await database.query(
+          'UPDATE auth_registration_stage SET reservation_id=$2, expires_at=$3 WHERE registration_id=$1 AND (reservation_id IS NULL OR reservation_id=$2)',
+          [id, claim.reservationId, claim.expiresAt],
+        );
       return result.value;
     });
     const isExpired = step('registration-expired', async (id: string) => {
@@ -742,13 +765,15 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       return (await acceptErasure(accountId, request, operationKey)) ?? (await recoverErasure(accountId));
     };
     const expired = step('registration-terminal', async (id: string) => {
+      // An automation still owes its operator release and the child erasure.
+      // Keep it on the due index until the native consumer has the actual results.
       await database.query(
-        'UPDATE auth_registration_stage SET expired_at=$2,ciphertext=NULL WHERE registration_id=$1 AND completed_at IS NULL',
+        `UPDATE auth_registration_stage SET ciphertext=NULL,
+           expired_at=CASE WHEN creation_binding IS NULL AND erasure_operator_id IS NULL THEN $2 ELSE expired_at END
+         WHERE registration_id=$1 AND completed_at IS NULL`,
         [id, now()],
       );
     });
-    // startAccountErasure admits pending-registration cleanup only after the stage is terminal and the
-    // handle release is recorded. Erasing first made later registration failures report erase-auth-owner 503.
     const finishExpiredRegistration = async (claim: Reservation, id: string, accountId: string) => {
       await expire(claim);
       await release(claim);
@@ -967,11 +992,22 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
             key: await authorizedKey(request, 'reserve-operator'),
           })
         ).value;
-        if (request.kind === 'automated')
-          await database.query(
-            'UPDATE auth_registration_stage SET operator_reservation_id=$2 WHERE registration_id=$1 AND (operator_reservation_id IS NULL OR operator_reservation_id=$2)',
-            [request.registrationId, held.reservationId],
+        if (request.kind === 'automated') {
+          const bound = await database.query(
+            `UPDATE auth_registration_stage SET operator_reservation_id=$2
+             WHERE registration_id=$1 AND account_id=$3 AND erasure_operator_id=$4 AND consumer_workflow_id=$5
+               AND completed_at IS NULL AND expired_at IS NULL
+               AND (operator_reservation_id IS NULL OR operator_reservation_id=$2)`,
+            [
+              request.registrationId,
+              held.reservationId,
+              held.subjectAccountId,
+              held.operatorAccountId,
+              required(DBOS.workflowID),
+            ],
           );
+          if (bound.rowCount !== 1) throw new Error('Native operator reservation binding conflict');
+        }
         return held;
       },
     );
@@ -1794,20 +1830,35 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       let afterId = '';
       while (true) {
         const rows = (
-          await database.query<Stage & { due_expires_at: string }>(
-            'SELECT registration_id,request_key,handle,account_id,reservation_id,expires_at,completed_at,expired_at,expires_at::text AS due_expires_at FROM auth_registration_stage WHERE completed_at IS NULL AND expired_at IS NULL AND expires_at<=$1 AND (expires_at,registration_id)>($2::timestamptz,$3) ORDER BY expires_at,registration_id LIMIT 64',
+          await database.query<Stage & { due_expires_at: string; automated: boolean }>(
+            `SELECT registration_id,request_key,handle,account_id,reservation_id,expires_at,completed_at,expired_at,
+               expires_at::text AS due_expires_at,(creation_binding IS NOT NULL OR erasure_operator_id IS NOT NULL) AS automated
+             FROM auth_registration_stage
+             WHERE completed_at IS NULL AND expired_at IS NULL AND expires_at<=$1
+               AND (expires_at,registration_id)>($2::timestamptz,$3)
+             ORDER BY expires_at,registration_id LIMIT 64`,
             [now(), afterExpiry, afterId],
           )
         ).rows;
         for (const row of rows) {
           const automated = (
             await database.query<{ workflow_id: string }>(
-              "SELECT workflow_id FROM auth_workflow_request WHERE request->>'kind'='automated' AND request->>'registrationId'=$1",
+              "SELECT workflow_id FROM auth_workflow_request WHERE request->>'kind'='automated' AND request->>'registrationId'=$1 LIMIT 2",
               [row.registration_id],
             )
-          ).rows[0];
-          if (automated) {
-            await resumeRequest(automated.workflow_id);
+          ).rows;
+          if (row.automated || automated.length) {
+            active();
+            // Never route an absent or ambiguous automation through the
+            // public registration workflow. Its original witness stays due.
+            if (row.automated && automated.length === 1)
+              await expireDueAutomation(
+                database,
+                nativeConsumers,
+                row.registration_id,
+                automated[0]!.workflow_id,
+                row.due_expires_at,
+              );
             continue;
           }
           const ref = reference(row);

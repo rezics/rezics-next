@@ -145,8 +145,16 @@ Failed start clears partial registrations through the SDK shutdown API when no
 executor is running. Only the generation that initiated launch may stop its
 executor, including when launch rejects after initialization. Isolated
 system-store hosts still persist `auth_workflow_request` on the Auth database so
-resume can read the original operation; they still have no copy custody. Expired
-registration terminals the stage and records handle release before `erase-auth-owner` so the owner can identify pending-registration cleanup. Native operations require the original creation context, actor roles and approval bindings. `authorizeOperation`
+resume can read the original operation. They still have no copy custody.
+A public registration records expiry and handle release before `erase-auth-owner`.
+After approval, automation saves the handle reservation and deadline before
+dispatching `createPending`. A lost reply still leaves an indexed due stage.
+The reservation alone proves neither account creation nor expiry. The running
+workflow clears ciphertext on expiry but keeps that stage due until the native
+consumer proves release and the subject's erasure obligation is accepted.
+Access proves pending-registration cleanup with a deleted, fenced account and Auth
+checks its incomplete stage. Native operations require the original creation context,
+actor roles and approval bindings. `authorizeOperation`
 receives the host-bound `operationKey` on that same operation; the shared contract
 carries the optional key so native bindings keep one port type. Kernel durable
 approvals use that same host operation type: revoke and transfer-acceptance carry
@@ -206,8 +214,14 @@ or keys. Ordinary `createAuthService` callers never start DBOS.
 
 `createAccountWorkflows` remains available for explicitly composed hosts and
 isolated fixtures, including a separate native system database. The application
-calls `expireDueRegistrations` when advancing its authoritative clock; that method
-sends durable expiry messages to existing account workflows.
+calls `expireDueRegistrations` when advancing its authoritative clock. Public
+registrations receive durable expiry messages. For an interrupted automation,
+the sweep checks its exact current request and reservation and uses only the
+[native release commands](erasure.md). Access decides when the reservation is due.
+A stale approval cannot authorize resume, provisioning or activation. The sweep
+records expiry and clears the staged credential only after release and acceptance
+of the subject's erasure obligation. Interrupted delivery retries the same keys.
+An independently fenced creator or operator keeps its existing erasure consumer.
 
 ## Journal only the required references
 
