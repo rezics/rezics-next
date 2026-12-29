@@ -282,7 +282,6 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
   let starting: Promise<void> | undefined;
   let closing: Promise<void> | undefined;
   let closed = false;
-  let registered = false;
   let releasing: Promise<void> | undefined;
   let lifecycle = Promise.resolve();
   const enqueue = <T>(work: () => Promise<T>) => {
@@ -1403,7 +1402,6 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
       },
       { name: 'accounts.operation' },
     );
-    registered = true;
   }
   // Why a registration workflow stopped before its event. A durable failure keeps its public status and gains this
   // process's first actual failure as its cause; a workflow that stalled without failing keeps its stated status.
@@ -1645,15 +1643,14 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
           copyClient = undefined;
           copyWriter = undefined;
           if (owner !== token) return;
-          if (!launched) return;
+          // Registration mutates the process registry before launch. With no running executor,
+          // shutdown can still deregister our partial definitions after a failed start.
+          if (!launched && DBOS.isInitialized()) return;
           launched = false;
           await DBOS.shutdown({ deregister: true });
         }
       } finally {
-        if (owner === token) {
-          owner = undefined;
-          registered = false;
-        }
+        if (owner === token) owner = undefined;
         releasing = undefined;
       }
     })());
@@ -1663,15 +1660,12 @@ export function createAccountWorkflows<Context = WorkflowContext>(options: Accou
   };
   const launch = async () => {
     if (closed) throw new Error('Auth workflow host is stopped');
-    if (owner && owner !== token) throw new Error('Another Auth workflow host owns DBOS in this process');
     if (started && owner === token) return;
+    if (owner || DBOS.isInitialized()) throw new Error('Another Auth workflow host owns DBOS in this process');
     owner = token;
     try {
-      if (closed) throw new Error('Auth workflow host is stopped');
-      if (!registered) {
-        register();
-        await options.registerWorkflows?.();
-      }
+      register();
+      await options.registerWorkflows?.();
       if (closed) throw new Error('Auth workflow host is stopped');
       DBOS.setConfig({
         name: AUTH_WORKFLOW_APPLICATION,

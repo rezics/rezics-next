@@ -619,8 +619,11 @@ test('native copy registrations publish pending events across close/relaunch and
 test('failed launch keeps the first error through cleanup failure and a later host recovers', async () => {
   await workflows.close();
   const shutdown = DBOS.shutdown.bind(DBOS);
+  let clearedBeforeLaunch = false;
   DBOS.shutdown = (async (config) => {
+    const beforeLaunch = !DBOS.isInitialized();
     await shutdown(config);
+    clearedBeforeLaunch = beforeLaunch && config?.deregister === true;
     throw new Error('cleanup failed');
   }) as typeof DBOS.shutdown;
   try {
@@ -634,6 +637,7 @@ test('failed launch keeps the first error through cleanup failure and a later ho
   } finally {
     DBOS.shutdown = shutdown;
   }
+  expect(clearedBeforeLaunch).toBe(true);
   workflows = createAccountWorkflows(options);
   await workflows.start();
   const opened = await workflows.beginRegistration({
@@ -656,22 +660,22 @@ test('a second host does not shut down a healthy owner', async () => {
 
 test('close during launch settles that generation before a sequential host starts', async () => {
   await workflows.close();
-  let releaseLaunch = () => {};
-  const gate = new Promise<void>((resolve) => {
-    releaseLaunch = resolve;
-  });
+  const registering = Promise.withResolvers<void>();
+  const gate = Promise.withResolvers<void>();
   const launching = createAccountWorkflows({
     ...options,
-    registerWorkflows: () => gate,
+    registerWorkflows: () => {
+      registering.resolve();
+      return gate.promise;
+    },
   });
   const start = launching.start();
+  await Promise.race([registering.promise, start]);
   const closed = launching.close();
-  releaseLaunch();
-  await closed;
-  await expect(start).rejects.toThrow('Auth workflow host is stopped');
+  gate.resolve();
+  await Promise.all([closed, expect(start).rejects.toThrow('Auth workflow host is stopped')]);
   workflows = createAccountWorkflows(options);
   await workflows.start();
-  await start.catch(() => {});
   const opened = await workflows.beginRegistration({
     key: 'lifecycle-close-during-launch',
     handle: 'Lifecycle_Close',
