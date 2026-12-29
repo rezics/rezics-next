@@ -78,7 +78,7 @@ test('a legitimate deleted creator keeps a pending registration secret-free unti
       key: randomUUID(),
     },
   );
-  const interrupt = async (actor: Person, operatorAccountId: string) => {
+  const interrupt = async (actor: Person, operatorAccountId: string, cut: 'pending' | 'provisioning') => {
     const key = randomUUID();
     const operation = {
       kind: 'automated' as const,
@@ -89,12 +89,24 @@ test('a legitimate deleted creator keeps a pending registration secret-free unti
       authorization: 'approval-request',
     };
     const approval = await f.approvals.approve(actor.bearer, { operationKey: key, operation }, f.context());
-    const provision = f.bindings.workflowPorts.provisioningReference;
-    let source: { accountId: string; reservationId: string } | undefined;
-    f.bindings.workflowPorts.provisioningReference = async (input) => {
-      source = input;
-      throw new Error('Lost registration caller before provisioning');
-    };
+    const ports = f.bindings.workflowPorts;
+    const port = cut === 'pending' ? 'createPending' : 'provisioningReference';
+    const original = Object.getOwnPropertyDescriptor(ports, port);
+    if (!original) throw new Error('Native registration port missing');
+    let source: { accountId: string; reservationId: string; expiresAt?: string } | undefined;
+    if (cut === 'pending') {
+      const createPending = ports.createPending;
+      ports.createPending = async (claim) => {
+        const { value } = await createPending(claim);
+        source = { accountId: value.accountId, reservationId: value.registrationId, expiresAt: value.expiresAt };
+        throw new Error('Lost committed pending reply');
+      };
+    } else {
+      ports.provisioningReference = async (input) => {
+        source = input;
+        throw new Error('Lost registration caller before provisioning');
+      };
+    }
     const input = {
       key,
       handle: operation.handle,
@@ -105,7 +117,7 @@ test('a legitimate deleted creator keeps a pending registration secret-free unti
     try {
       await expect(f.host.workflows.createAutomated(input)).rejects.toThrow();
     } finally {
-      f.bindings.workflowPorts.provisioningReference = provision;
+      Object.defineProperty(ports, port, original);
     }
     expect(source).toBeDefined();
     const stage = (
@@ -115,17 +127,21 @@ test('a legitimate deleted creator keeps a pending registration secret-free unti
       )
     ).rows[0]!;
     expect(stage.operator_reservation_id).toBeString();
+    if (cut === 'pending') {
+      expect(stage.expires_at).toBeInstanceOf(Date);
+      expect(stage.expires_at.toISOString()).toBe(source!.expiresAt);
+    }
     return { input, stage };
   };
   // Both living-owner deadlines precede the deleted creator's real reservation,
   // so one wait exercises the native erasure and the ordinary due sweep.
   const living = await f.person('pending-owner');
   livingOperator = living.accountId;
-  for (let i = 0; i < 2; i++) {
-    const { input, stage } = await interrupt(living, livingOperator);
+  for (const cut of ['pending', 'provisioning'] as const) {
+    const { input, stage } = await interrupt(living, livingOperator, cut);
     interrupted.push({ key: input.key, stage });
   }
-  ({ input: expiredInput, stage: expiredStage } = await interrupt(creator, operatorId));
+  ({ input: expiredInput, stage: expiredStage } = await interrupt(creator, operatorId, 'provisioning'));
   // Observe actual original command outputs transiently; no persisted audit or
   // replacement result supplies the post-retirement replay oracle.
   const ports = f.bindings.workflowPorts;
