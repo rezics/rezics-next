@@ -18,7 +18,8 @@ import { savedQueryReturnTo as savedQueryDirectoryReturn } from '../../library/c
 import { realmCatalogueReturnHref } from '../../search/realm-catalogue-handoff';
 import { PAGE_GLOBAL_CONTEXT, isView, parseSubjectReviewQuery } from '@rezics/composition';
 import { copiesAddress } from '../../library/copies-query';
-import { zoneVisitReturn as parseZoneVisitReturn } from '../../zones/visit';
+import { parseZoneVisit, zoneSubjectVisitReturn, zoneVisitReturn as parseZoneVisitReturn } from '../../zones/visit';
+import { readVideoLink } from '../../video/links';
 import { releaseVisitReturn as parseReleaseVisitReturn } from '../catalogue/release-fidelity/navigation';
 import { creditReturn as parseCreditReturn } from '../catalogue/credit-inspection/navigation';
 import {
@@ -35,6 +36,14 @@ import { parseGraphPublicVisit, subjectDestination } from './graph-browser/publi
 import { subjectReturnPathAllowed } from './subject-return-path';
 
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const galleryFragment = new RegExp('^#media-' + uuid + '$', 'i');
+
+/** A return can repeat an authored link. It never reads a player or a private Library position. */
+function mediaFragment(subject: string, view: string | undefined, hash: string) {
+  if (!view && hash.startsWith('#video?')) return readVideoLink(subject, hash) !== null;
+  return (!view || view === 'gallery') && galleryFragment.test(hash);
+}
+
 const musicContextDestination = new RegExp(
   `^/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)/subjects/${uuid}/[^/?#]+/music-context$`,
 );
@@ -777,7 +786,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
   if (/[\\\u0000-\u001f\u007f]/u.test(value)) return;
   const realmReading = realmReadingReturn(value, locale);
   if (realmReading) return realmReading;
-  const zoneReading = parseZoneVisitReturn(value, locale);
+  const zoneReading = zoneVisitReturn(value, locale);
   if (zoneReading) return zoneReading;
   const catalogueReturn = realmCatalogueReturnHref(value, locale);
   if (catalogueReturn) return catalogueReturn;
@@ -1090,11 +1099,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       !(subject && !subject[2] && organizationHistoryVisitReturn(fragment)) &&
       fragment !== '#connections' &&
       fragment !== '#subject-heading' &&
-      !(
-        subject &&
-        (!subject[2] || subject[2] === 'gallery') &&
-        new RegExp('^#media-' + uuid + '$', 'i').test(fragment)
-      ) &&
+      !(subject && mediaFragment(url.pathname.split('/')[3]!, subject[2], fragment)) &&
       !(fullView && node !== null && fragment === `#${node}`) &&
       !(subject && !subject[2] && fragment === '#supplied-names') &&
       !(
@@ -1269,7 +1274,16 @@ export function connectionReturnHref(
 }
 
 export function zoneVisitReturn(value: unknown, locale?: string): string | undefined {
-  return parseZoneVisitReturn(value, locale);
+  if (typeof value !== 'string' || value.length > returnAddressCap) return;
+  const separator = value.indexOf('#');
+  if (separator < 0) return parseZoneVisitReturn(value, locale);
+  const base = value.slice(0, separator);
+  const fragment = value.slice(separator);
+  const zone = parseZoneVisit(base.split('?', 1)[0]!, locale);
+  if (zone?.target.kind !== 'subject' || !mediaFragment(zone.target.subject, zone.target.view, fragment)) return;
+  // Retain at most one list from this Zone. The Zone shell checks current navigation again on arrival.
+  const accepted = zoneSubjectVisitReturn(base, zone.target.subject, zone.locale);
+  return accepted && accepted + fragment;
 }
 
 /** Keep the actual public view of this Subject. A previous inbound visit is never the origin of a new hop. */
@@ -1280,6 +1294,10 @@ export function subjectReadingOrigin(current: string, fallback: string, locale: 
   const admitted = subjectVisitReturn(current, locale);
   if (admitted) {
     const source = new URL(admitted, expected);
+    if (!identity[2] && source.hash.startsWith('#video?') && !expected.searchParams.has('realm')) {
+      const zone = parseZoneVisit(source.pathname, locale);
+      if (zone?.target.kind === 'subject' && zone.target.subject === expected.pathname.split('/')[3]) return admitted;
+    }
     const actual = subjectDestination.exec(source.pathname);
     if (
       actual &&

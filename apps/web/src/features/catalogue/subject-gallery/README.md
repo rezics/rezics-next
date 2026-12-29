@@ -14,6 +14,8 @@ and position, then review the proposal. **Edit placement** reopens the exact tar
 part key for comparison. A selected candidate can have normal or preferred rank. Keep a repeated
 appearance distinct with its own part key. Follow the title to read the Video work independently.
 A return from the work or editing keeps the appearance in `#media-<statement>`.
+From a Zone overview or Gallery, following the work title also keeps one list in that Zone.
+The Zone checks that the list is still in its navigation before offering the way back.
 
 **Open in Studio** opens separate intake and review for the selected work. Studio checks each
 operation independently. Releasing media and adding a placement are separate editorial choices.
@@ -52,6 +54,8 @@ equivalent with the same cut, duration and tracks. A provider change always need
 They survive a verified re-encode of the same cut. An explicit package pin retains that revision.
 An interval has an exclusive end. A missing pin leaves a separate choice to see current versions.
 A source link also selects the publication or cited statement. Scope returns use the selected Realm.
+Following a song or scene from a linked passage preserves its public cut and interval on return.
+The link takes no position from the player or Library.
 Only Global visits offer public Cite. Standalone hosted visits outside excerpts can deliberately
 save or resume through Library. Gallery, local, review and provider playback create no Library entry.
 
