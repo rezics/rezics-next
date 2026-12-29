@@ -14,6 +14,7 @@ import {
   rmSync,
   statSync,
   writeFileSync,
+  writeSync,
 } from 'node:fs';
 import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1399,11 +1400,32 @@ async function main(): Promise<void> {
     env = { ...process.env, DATABASE_URL: url, KERNEL_DATABASE_CONTAINER: container };
   });
 
-  await withCommandPhase('migrations', () => {
+  // A lifetime stop can precede the remote shell's phase summary. Report actual boundaries while work runs.
+  async function observeSql<T>(phase: string, work: () => T | Promise<T>): Promise<T> {
+    if (!process.env.REZICS_CHECK_PHASES) return work();
+    const report = (edge: 'start' | 'end') => {
+      try {
+        const elapsedMs = Math.round(performance.now() - runStarted);
+        writeSync(2, `Kernel check SQL phase=${phase} edge=${edge} runElapsedMs=${elapsedMs}\n`);
+      } catch {
+        // A closed diagnostic stream cannot change the result of the phase.
+      }
+    };
+    report('start');
+    try {
+      return await work();
+    } finally {
+      report('end');
+    }
+  }
+  const sqlCommandPhase = <T>(phase: string, work: () => T | Promise<T>) =>
+    withCommandPhase(phase, () => observeSql(phase, work));
+
+  await sqlCommandPhase('migrations', () => {
     migrate(url);
   });
   let dumps: Record<string, string> = {};
-  await withCommandPhase('sql-schema', async () => {
+  await sqlCommandPhase('sql-schema', async () => {
     dumps = schemaDumps(url);
     await assertSchemaConsistency(dumps);
   });
@@ -1411,8 +1433,11 @@ async function main(): Promise<void> {
   // The host's warm analysis, shared with typecheck: an unchanged SQL file is not analysed, and the compiler and the tests
   // read every entry offline. A failed generation keeps this run's own analysis, so TypeScript reports the SQL errors.
   const analysisStarted = performance.now();
-  const analysis = await withCommandPhase('sql-analysis', () =>
-    prepareReyloAnalysisCache(env, { schemaDumps: () => dumps }),
+  const analysis = await sqlCommandPhase('sql-analysis', () =>
+    prepareReyloAnalysisCache(env, {
+      schemaDumps: () => dumps,
+      phase: (name, work) => observeSql(`sql-analysis-${name}`, work),
+    }),
   );
   analysisDispose = analysis.dispose;
   let reyloConfig: string;
