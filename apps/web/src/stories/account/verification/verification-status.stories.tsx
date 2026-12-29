@@ -1,3 +1,4 @@
+import { setFakeAgentClaims, setPublishedExample } from '../../../kernel/fake/verification';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -102,4 +103,60 @@ export const RetryProfile: Story = {
     await view.findByText(m.av_public_unavailable());
     await expect(view.queryByText(m.av_publication_pending())).toBeNull();
   },
+};
+
+export const PenNames: Story = {
+  beforeEach: () => {
+    const reset = selectVerificationStory('applicant');
+    setFakeAgentClaims(2);
+    return () => {
+      setFakeAgentClaims(0);
+      reset();
+    };
+  },
+  render: applicant,
+};
+export const LaterNamesake: Story = {
+  beforeEach: () => {
+    const reset = selectVerificationStory('applicant');
+    setFakeAgentClaims(25);
+    return () => {
+      setFakeAgentClaims(0);
+      reset();
+    };
+  },
+  render: applicant,
+};
+
+export const PublicByline: Story = {
+  beforeEach: () => {
+    const reset = selectVerificationStory('applicant');
+    setPublishedExample(accountId);
+    return () => {
+      setFakeAgentClaims(0);
+      reset();
+    };
+  },
+  render: () => <PageStory visitor="Signed Out" path="/@mira" />,
+};
+export const GovernanceLinks: Story = {
+  beforeEach: () => {
+    const reset = selectVerificationStory('verified');
+    setFakeAgentClaims(2);
+    return () => {
+      setFakeAgentClaims(0);
+      reset();
+    };
+  },
+};
+export const CatalogueClaim: Story = {
+  parameters: { admitted: ['search', 'agent_verification'] },
+  beforeEach: () => selectVerificationStory('applicant'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={accountId}
+      path={`/accounts/${accountId}/verification?claimSubject=${subjectId}`}
+    />
+  ),
 };

@@ -271,7 +271,13 @@ function ReviewerJourney({
   );
 }
 
-export function AccountVerificationJourney({ accountId }: { accountId: string }) {
+export function AccountVerificationJourney({
+  accountId,
+  initialSubject,
+}: {
+  accountId: string;
+  initialSubject?: string | undefined;
+}) {
   const { state, csrfToken, subject } = useSession();
   const viewerId = state === 'signed-in' ? (subject ?? null) : null;
   const query = useQuery({
@@ -288,7 +294,8 @@ export function AccountVerificationJourney({ accountId }: { accountId: string })
   });
   return (
     <AccountVerificationPageView
-      key={viewerId}
+      key={JSON.stringify([viewerId, csrfToken, accountId])}
+      initialSubject={initialSubject}
       accountId={accountId}
       page={
         !viewerId || (query.data && query.data.viewerId !== viewerId)

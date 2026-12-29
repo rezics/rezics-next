@@ -430,7 +430,7 @@ function SettingsSections({
     () => (verificationAccountId ? queryClient.getQueryState(verificationQueryKey(verificationAccountId)) : undefined),
     serverSessionRead,
   );
-  const showVerification = verificationAdmitted && verification?.error?.message !== 'rezics-platform-closed';
+  const acceptRequests = verificationAdmitted && verification?.error?.message !== 'rezics-platform-closed';
   const location = useLocation();
   const router = useRouter();
   const [selection, setSelection] = useState<SectionSelection | null>(null);
@@ -467,7 +467,7 @@ function SettingsSections({
     notifications: 'preferences' in page,
     collections: collectionsAdmitted,
     recordDefaults: 'preferences' in page,
-    verification: showVerification,
+    verification: !!verificationAccountId,
     readingState: 'preferences' in page ? undefined : page.state,
   });
   // A fragment is never sent to the server. Wait for hydration before applying it to the shared HTML.
@@ -699,7 +699,7 @@ function SettingsSections({
     publishing: PublishingSettings && <PublishingSettings owner={owner} fragment={hash} />,
     verification: (
       <section id="verification" aria-label={m.settings_verification_heading()} className="scroll-mt-20" tabIndex={-1}>
-        <VerificationSection />
+        <VerificationSection admitted={acceptRequests} />
       </section>
     ),
     profile: (

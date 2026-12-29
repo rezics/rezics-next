@@ -766,6 +766,8 @@ test('Verification withdrawal uses the original explicit token and keeps its exa
       accountId: 'alice',
       accountKind: 'actor',
       requestedBy: 'alice',
+      relationship: 'self' as const,
+      visibility: 'public' as const,
       catalogueSubjectId: 'agent',
       statement: 'Evidence',
       links: [],
@@ -946,7 +948,7 @@ test('Signed-in Settings readers work without CSRF while native writes and retir
     await expect(
       verification.request('alice', { subject: 'agent', statement: '', links: [], idempotencyKey: 'no-token' }),
     ).rejects.toThrow('Settings viewer unavailable');
-    await expect(verification.withdraw('alice', { idempotencyKey: 'no-token' })).rejects.toThrow(
+    await expect(verification.withdraw('alice', { requestId: 'request', idempotencyKey: 'no-token' })).rejects.toThrow(
       'Settings viewer unavailable',
     );
     expect(writes).toEqual([]);
@@ -1134,7 +1136,7 @@ test('a fresh token owner can write only with its own explicit credential after 
       links: [],
       idempotencyKey: 'fresh-request',
     });
-    await verification.withdraw('alice', { idempotencyKey: 'fresh-withdraw' });
+    await verification.withdraw('alice', { requestId: 'request', idempotencyKey: 'fresh-withdraw' });
     expect(tokens).toEqual(Array(5).fill('fresh-explicit-token'));
     release();
     fresh.retire();

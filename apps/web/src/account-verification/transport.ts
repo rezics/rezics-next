@@ -19,6 +19,7 @@ export type Publication =
 export type AccountPage = {
   account: Identity | null;
   latest: ReadState<AgentVerificationRequest | null>;
+  canRequest?: boolean;
   publication: Publication;
   requestedType?: string | null;
   requestedLabel?: string | null;
@@ -28,6 +29,7 @@ export type AccountPage = {
 export type Operation = {
   action: 'approve' | 'reject' | 'withdraw' | 'release' | 'revoke';
   targetId: string;
+  requestId?: string;
   reason: string;
   key: string;
 };
@@ -37,6 +39,9 @@ export type OperationResult =
 
 const operationIds = [
   'account.read_verification_request',
+  'account.create_pen_name',
+  'account.list_agent_claims',
+  'verification_request.list_agent_claims',
   'account.request_verification',
   'account.withdraw_verification',
   'account.release_verification',
@@ -133,9 +138,9 @@ export async function readPending(
   }
 }
 
-async function readIdentities(
+export async function readIdentities(
   client: KernelClient,
-  authorization: string,
+  authorization: string | undefined,
   ids: string[],
   caller?: AbortSignal,
 ): Promise<Identity[]> {
@@ -143,8 +148,8 @@ async function readIdentities(
     const result = await withVerificationDeadline(
       (signal) =>
         client.accounts.get({
-          headers: { authorization },
-          fetch: { signal },
+          ...(authorization ? { headers: { authorization } } : {}),
+          fetch: { signal, cache: 'no-store', credentials: 'omit' },
           query: { ids: [...new Set(ids)].join(',') },
         }),
       caller,
@@ -184,7 +189,7 @@ export async function readLatest(
   authorization: string,
   accountId: string,
   caller?: AbortSignal,
-): Promise<ReadState<AgentVerificationRequest | null>> {
+): Promise<ReadState<AgentVerificationRequest | null> & { advice?: string[] }> {
   try {
     const result = await withVerificationDeadline(
       (signal) => client.accounts({ accountId }).verification.get({ headers: { authorization }, fetch: { signal } }),
@@ -193,7 +198,11 @@ export async function readLatest(
     if (result.data?.verificationRequest && result.data.verificationRequest.accountId !== accountId)
       return { state: 'unavailable' };
     return result.data && !result.error
-      ? { state: 'ready', value: result.data.verificationRequest }
+      ? {
+          state: 'ready',
+          value: result.data.verificationRequest,
+          advice: result.data.viewerActions.flatMap((item) => item.operations),
+        }
       : failure(result.status, result.error);
   } catch (error) {
     return caught(error);
@@ -277,12 +286,19 @@ export async function readAccount(
     reviewer,
     requestedType: requested?.type ?? null,
     requestedLabel: requested?.name ?? null,
-    operations: discovery.state === 'ready' ? discovery.value : [],
+    canRequest: latest.advice?.includes('account.request_verification') ?? false,
+    operations:
+      discovery.state === 'ready'
+        ? discovery.value.filter((id) => id !== 'account.withdraw_verification' || latest.advice?.includes(id))
+        : [],
   };
 }
 
 export function validOperation(value: unknown): value is Operation {
-  if (!record(value) || Object.keys(value).some((key) => !['action', 'targetId', 'reason', 'key'].includes(key)))
+  if (
+    !record(value) ||
+    Object.keys(value).some((key) => !['action', 'targetId', 'requestId', 'reason', 'key'].includes(key))
+  )
     return false;
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   return (
@@ -290,6 +306,9 @@ export function validOperation(value: unknown): value is Operation {
     ['approve', 'reject', 'withdraw', 'release', 'revoke'].includes(value.action) &&
     typeof value.targetId === 'string' &&
     uuid.test(value.targetId) &&
+    (value.action === 'withdraw'
+      ? typeof value.requestId === 'string' && uuid.test(value.requestId)
+      : value.requestId === undefined) &&
     typeof value.reason === 'string' &&
     Array.from(value.reason).length <= 500 &&
     (!['withdraw', 'release'].includes(value.action) || value.reason === '') &&
@@ -312,13 +331,13 @@ export async function performOperation(
     const request = client['verification-requests']({ requestId: targetId });
     const body = reason ? { reason } : {};
     const result = await withVerificationDeadline(async (signal) => {
-      const options = { headers: { authorization, 'idempotency-key': key }, fetch: { signal } };
+      const options = { headers: { authorization, 'idempotency-key': JSON.stringify(key) }, fetch: { signal } };
       return action === 'approve'
         ? request.$approve.post(body, options)
         : action === 'reject'
           ? request.$reject.post(body, options)
           : action === 'withdraw'
-            ? account.$withdrawVerification.post({}, options)
+            ? account.$withdrawVerification.post({ requestId: operation.requestId! }, options)
             : action === 'revoke'
               ? account.$revokeVerification.post(body, options)
               : account.$releaseVerification.post({}, options);

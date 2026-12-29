@@ -1,6 +1,8 @@
+import { ClaimApplication, ClaimManagement } from './claim-management';
+import { claimDescription } from '../settings/verification';
 import { ResourceIdentifier } from '../resource-identifier';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
 import { ApplicationEvidence, Evidence } from '../settings/verification-evidence';
 import { BadgeCheck, ChevronDown, ChevronLeft } from 'lucide-react';
 import { verificationHref, reviewHref } from './links';
@@ -326,6 +328,7 @@ function ReviewPageViewContent({
                               )}
                               <Badge variant="secondary">{requestState(request)}</Badge>
                             </ContentSectionTitle>
+                            <p className="text-sm">{claimDescription(request)}</p>
                             {subject ? (
                               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
                                 <span className="text-sm text-muted-foreground">
@@ -411,6 +414,7 @@ export function AccountVerificationPageView(props: Parameters<typeof AccountVeri
 }
 
 function AccountVerificationPageViewContent({
+  initialSubject,
   page,
   accountId,
   viewerId,
@@ -418,6 +422,7 @@ function AccountVerificationPageViewContent({
   refresh,
   canWrite = true,
 }: {
+  initialSubject?: string | undefined;
   page: ReadState<AccountPage> | { state: 'loading' };
   accountId: string;
   viewerId: string | null;
@@ -425,6 +430,9 @@ function AccountVerificationPageViewContent({
   refresh: () => void;
   canWrite?: boolean;
 }) {
+  const [applying, setApplying] = useState(!!initialSubject);
+  const [managing, setManaging] = useState(false);
+  const [editingClaim, setEditingClaim] = useState(false);
   const value = page.state === 'ready' ? page.value : null;
   const {
     account = null,
@@ -435,16 +443,18 @@ function AccountVerificationPageViewContent({
   } = value ?? {};
   const request = latest.state === 'ready' ? latest.value : null;
   const publicSubject = publication.state === 'verified' ? publication.subject : null;
-  const publishedSubject = publicSubject?.id === request?.catalogueSubjectId ? publicSubject : null;
+  const publishedSubject =
+    request?.relationship === 'self' && publicSubject?.id === request?.catalogueSubjectId ? publicSubject : null;
   const actions: Operation['action'][] = [];
   // These controls express native results, never a role name or an inferred public profile grant.
   if (request?.state === 'pending' && operations.includes('account.withdraw_verification')) actions.push('withdraw');
   if (publication.state === 'verified') {
-    if (latest.state === 'ready' && operations.includes('account.release_verification')) actions.push('release');
+    if (operations.includes('account.release_verification') && (viewerId === accountId || latest.state === 'ready'))
+      actions.push('release');
     if (reviewer && operations.includes('account.revoke_verification')) actions.push('revoke');
   }
   const requestedLabel = value?.requestedLabel ?? publishedSubject?.label;
-  const different = !!request && !!publicSubject && !publishedSubject;
+  const different = request?.relationship === 'self' && !!publicSubject && !publishedSubject;
   const publicKind = subjectKind(publicSubject?.type);
   const requestedKind = subjectKind(value?.requestedType) ?? subjectKind(publishedSubject?.type);
   const ambiguous =
@@ -463,14 +473,18 @@ function AccountVerificationPageViewContent({
   );
   if (page.state !== 'ready')
     return (
-      <Frame title={m.av_status_title()}>
+      <Frame title={m.agentclaim_title()}>
         <PageState state={page.state} retry={refresh} />
       </Frame>
     );
+  const reviewClaims =
+    reviewer && viewerId !== accountId && operations.includes('verification_request.list_agent_claims');
+  const editing = viewerId && applying && value?.canRequest;
+  const manageAvailable = viewerId && (reviewClaims || operations.includes('account.list_agent_claims'));
   const privateVisible = latest.state === 'ready' || reviewer;
   return (
     <VerificationDecisions operation={operation} authorized={authorized}>
-      <Frame title={m.av_status_title()}>
+      <Frame title={m.agentclaim_title()}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           {account ? (
             <h2 className="text-xl">
@@ -480,141 +494,199 @@ function AccountVerificationPageViewContent({
           ) : (
             <AccountReference account={null} />
           )}
-          <Button className={verificationButtonClass} type="button" variant="outline" onClick={refresh}>
-            {m.av_refresh()}
-          </Button>
+          {!editing && (
+            <Button className={verificationButtonClass} type="button" variant="outline" onClick={refresh}>
+              {m.av_refresh()}
+            </Button>
+          )}
         </div>
-        {privateVisible && (operation.result || operation.attempt) && (
-          <OperationFeedback
-            operation={operation}
-            disabled={!canWrite || !operation.command || !actions.includes(operation.command.action)}
+        {editing && viewerId ? (
+          <ClaimApplication
+            accountId={accountId}
+            initialSubject={initialSubject}
+            viewerId={viewerId}
+            selfVerified={!!publicSubject}
+            onClose={() => {
+              setApplying(false);
+              refresh();
+            }}
           />
-        )}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(21rem,100%),1fr))] items-start gap-6">
-          <ContentSection>
-            <ContentSectionHeader>
-              <ContentSectionTitle>
-                <h2>{m.av_public_identity()}</h2>
-              </ContentSectionTitle>
-            </ContentSectionHeader>
-            <ContentSectionBody className="space-y-3">
-              {publication.state === 'verified' ? (
-                <>
-                  <div className="flex flex-wrap items-center gap-x-2">
-                    <VerificationLink
-                      className={linkClass}
-                      href={
-                        subjectHref({ id: publication.subject.id, label: publication.subject.label }, getLocale()).href
-                      }
-                    >
-                      <BadgeCheck aria-hidden="true" className="me-1.5 size-4 shrink-0" />
-                      {m.av_verified({ subject: publication.subject.label })}
-                    </VerificationLink>
-                    {publicKind && <span className="text-sm text-muted-foreground">{publicKind}</span>}
-                  </div>
-                  {currentId}
-                  {different ? (
-                    <p role="status">{m.av_public_different()}</p>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">{m.av_not_endorsement()}</p>
-                  )}
-                </>
-              ) : (
-                <p role="status">
-                  {publication.state === 'unverified' ? m.av_not_verified() : m.av_public_unavailable()}
-                </p>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-2">
+              {viewerId && value?.canRequest && (
+                <Button
+                  className="ui-control"
+                  variant="outline"
+                  disabled={editingClaim}
+                  onClick={() => setApplying(true)}
+                >
+                  {m.settings_verification_submit()}
+                </Button>
               )}
-              {request?.state === 'approved' && publication.state === 'unverified' && (
-                <p role="status">{m.av_publication_pending()}</p>
+              {manageAvailable && (
+                <Button
+                  className="ui-control"
+                  variant={managing ? 'secondary' : 'outline'}
+                  disabled={editingClaim}
+                  aria-expanded={managing}
+                  onClick={() => setManaging(!managing)}
+                >
+                  {m.agentclaim_links()}
+                </Button>
               )}
-              {account?.handle && publication.state !== 'unavailable' && (
-                <VerificationLink className={linkClass} href={accountHref(getLocale(), account.handle)}>
-                  {m.rwprofileview_open()}
-                </VerificationLink>
-              )}
-            </ContentSectionBody>
-          </ContentSection>
-          <ContentSection>
-            <ContentSectionHeader>
-              <ContentSectionTitle className="flex flex-wrap items-center justify-between gap-2">
-                <h2>{m.av_application()}</h2>
-                {request && !detailedState && (
-                  <Badge variant="secondary" className="h-auto max-w-full whitespace-normal text-sm">
-                    {requestState(request)}
-                  </Badge>
-                )}
-              </ContentSectionTitle>
-            </ContentSectionHeader>
-            <ContentSectionBody className="space-y-2">
-              {latest.state !== 'ready' ? (
-                <PageState state={latest.state} />
-              ) : request ? (
-                <>
-                  {detailedState && <p role="status">{requestState(request)}</p>}
-                  <div className="flex flex-wrap items-center gap-x-2">
-                    <VerificationLink
-                      className={linkClass}
-                      href={
-                        subjectHref(
-                          { id: request.catalogueSubjectId, label: requestedLabel ?? request.catalogueSubjectId },
-                          getLocale(),
-                        ).href
-                      }
-                    >
-                      {requestedLabel ?? m.av_requested_subject()}
-                    </VerificationLink>
-                    {requestedKind && <span className="text-sm text-muted-foreground">{requestedKind}</span>}
-                    {(!requestedLabel || ambiguous) && (
-                      <ResourceIdentifier
-                        value={request.catalogueSubjectId}
-                        peers={ambiguous ? [publicSubject.id] : undefined}
-                      />
-                    )}
-                  </div>
-                  <RequestDetails request={request} />
-                  <ApplicationEvidence request={request} />
-                </>
-              ) : (
-                <p>{m.av_no_application()}</p>
-              )}
-              {latest.state === 'ready' && viewerId === accountId && (
-                <VerificationLink className={linkClass} href={`/${getLocale()}/settings`} hash="verification">
-                  {m.av_applicant_settings()}
-                </VerificationLink>
-              )}
-            </ContentSectionBody>
-          </ContentSection>
-        </div>
-        {actions.length > 0 && (
-          <ContentSection>
-            <ContentSectionBody>
-              <OperationForm
-                key={`${accountId}:${request?.id}:${publicSubject?.id}:${actions.join(',')}`}
-                draft={operation.command}
-                reconciled={operation.result?.state === 'accepted'}
-                actions={actions}
-                targetId={accountId}
-                publicIdentity={
-                  publication.state === 'verified' && (
-                    <div>
-                      <p>
-                        {m.av_public_identity()} · <bdi>{publication.subject.label}</bdi>
-                        {publicKind && ` · ${publicKind}`}
-                      </p>
-                      {currentId}
-                    </div>
-                  )
-                }
-                disabled={!canWrite || operation.busy || !!operation.attempt || operation.result?.state === 'accepted'}
-                onSubmit={(input) => void operation.run(input)}
+            </div>
+            {manageAvailable && viewerId && managing && (
+              <ClaimManagement
+                onEditing={setEditingClaim}
+                review={reviewClaims}
+                key={'links:' + accountId + reviewClaims}
+                accountId={accountId}
+                viewerId={viewerId}
+                operations={operations}
               />
-            </ContentSectionBody>
-          </ContentSection>
-        )}
-        {reviewer && (
-          <VerificationLink className={linkClass} href={reviewHref()}>
-            {m.av_review_title()}
-          </VerificationLink>
+            )}
+            {privateVisible && (operation.result || operation.attempt) && (
+              <OperationFeedback
+                operation={operation}
+                disabled={!canWrite || !operation.command || !actions.includes(operation.command.action)}
+              />
+            )}
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(21rem,100%),1fr))] items-start gap-6">
+              <ContentSection>
+                <ContentSectionHeader>
+                  <ContentSectionTitle>
+                    <h2>{m.av_public_identity()}</h2>
+                  </ContentSectionTitle>
+                </ContentSectionHeader>
+                <ContentSectionBody className="space-y-3">
+                  {publication.state === 'verified' ? (
+                    <>
+                      <div className="flex flex-wrap items-center gap-x-2">
+                        <VerificationLink
+                          className={linkClass}
+                          href={
+                            subjectHref({ id: publication.subject.id, label: publication.subject.label }, getLocale())
+                              .href
+                          }
+                        >
+                          <BadgeCheck aria-hidden="true" className="me-1.5 size-4 shrink-0" />
+                          {m.av_verified({ subject: publication.subject.label })}
+                        </VerificationLink>
+                        {publicKind && <span className="text-sm text-muted-foreground">{publicKind}</span>}
+                      </div>
+                      {currentId}
+                      {different ? (
+                        <p role="status">{m.av_public_different()}</p>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">{m.av_not_endorsement()}</p>
+                      )}
+                    </>
+                  ) : (
+                    <p role="status">
+                      {publication.state === 'unverified' ? m.av_not_verified() : m.av_public_unavailable()}
+                    </p>
+                  )}
+                  {request?.relationship === 'self' &&
+                    request.state === 'approved' &&
+                    publication.state === 'unverified' && <p role="status">{m.av_publication_pending()}</p>}
+                  {account?.handle && publication.state !== 'unavailable' && (
+                    <VerificationLink className={linkClass} href={accountHref(getLocale(), account.handle)}>
+                      {m.rwprofileview_open()}
+                    </VerificationLink>
+                  )}
+                </ContentSectionBody>
+              </ContentSection>
+              <ContentSection>
+                <ContentSectionHeader>
+                  <ContentSectionTitle className="flex flex-wrap items-center justify-between gap-2">
+                    <h2>{m.av_application()}</h2>
+                    {request && !detailedState && (
+                      <Badge variant="secondary" className="h-auto max-w-full whitespace-normal text-sm">
+                        {requestState(request)}
+                      </Badge>
+                    )}
+                  </ContentSectionTitle>
+                </ContentSectionHeader>
+                <ContentSectionBody className="space-y-2">
+                  {latest.state !== 'ready' ? (
+                    <PageState state={latest.state} />
+                  ) : request ? (
+                    <>
+                      {detailedState && <p role="status">{requestState(request)}</p>}
+                      <div className="flex flex-wrap items-center gap-x-2">
+                        <VerificationLink
+                          className={linkClass}
+                          href={
+                            subjectHref(
+                              { id: request.catalogueSubjectId, label: requestedLabel ?? request.catalogueSubjectId },
+                              getLocale(),
+                            ).href
+                          }
+                        >
+                          {requestedLabel ?? m.av_requested_subject()}
+                        </VerificationLink>
+                        {requestedKind && <span className="text-sm text-muted-foreground">{requestedKind}</span>}
+                        {(!requestedLabel || ambiguous) && (
+                          <ResourceIdentifier
+                            value={request.catalogueSubjectId}
+                            peers={ambiguous ? [publicSubject.id] : undefined}
+                          />
+                        )}
+                      </div>
+                      <p className="text-sm">{claimDescription(request)}</p>
+                      <RequestDetails request={request} />
+                      <ApplicationEvidence request={request} />
+                    </>
+                  ) : (
+                    <p>{m.av_no_application()}</p>
+                  )}
+                  {latest.state === 'ready' && viewerId === accountId && (
+                    <VerificationLink className={linkClass} href={`/${getLocale()}/settings`} hash="verification">
+                      {m.av_applicant_settings()}
+                    </VerificationLink>
+                  )}
+                </ContentSectionBody>
+              </ContentSection>
+            </div>
+            {actions.length > 0 && (
+              <ContentSection>
+                <ContentSectionBody>
+                  <OperationForm
+                    key={`${accountId}:${request?.id}:${publicSubject?.id}:${actions.join(',')}`}
+                    draft={operation.command}
+                    reconciled={operation.result?.state === 'accepted'}
+                    actions={actions}
+                    targetId={accountId}
+                    publicIdentity={
+                      publication.state === 'verified' && (
+                        <div>
+                          <p>
+                            {m.av_public_identity()} · <bdi>{publication.subject.label}</bdi>
+                            {publicKind && ` · ${publicKind}`}
+                          </p>
+                          {currentId}
+                        </div>
+                      )
+                    }
+                    disabled={
+                      !canWrite || operation.busy || !!operation.attempt || operation.result?.state === 'accepted'
+                    }
+                    onSubmit={(input) =>
+                      void operation.run(
+                        input.action === 'withdraw' && request ? { ...input, requestId: request.id } : input,
+                      )
+                    }
+                  />
+                </ContentSectionBody>
+              </ContentSection>
+            )}
+            {reviewer && (
+              <VerificationLink className={linkClass} href={reviewHref()}>
+                {m.av_review_title()}
+              </VerificationLink>
+            )}
+          </>
         )}
       </Frame>
     </VerificationDecisions>

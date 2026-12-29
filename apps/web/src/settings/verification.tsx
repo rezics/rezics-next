@@ -1,3 +1,5 @@
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import type { Relationship, ClaimVisibility } from './contract/verification';
 import { ResourceIdentifier, SupportReference } from '../resource-identifier';
 import { ChevronRight } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
@@ -28,12 +30,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from '@rezics/ui/shad
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import {
-  productionSettingsShellPort,
-  useSettingsOperation,
-  useSettingsSession,
-  useSettingsShell,
-} from './adapters/shell';
+import { productionSettingsShellPort, useSettingsSession, useSettingsShell } from './adapters/shell';
 import {
   unwrapVerificationRead,
   type AgentVerificationRequest,
@@ -78,6 +75,19 @@ import {
 const verificationActionClassName = 'ui-control w-full sm:w-auto';
 const verificationSummaryClassName = 'ui-control cursor-pointer content-center py-1';
 
+export function relationshipLabel(relationship: Relationship) {
+  return relationship === 'self'
+    ? m.agentclaim_self()
+    : relationship === 'pen_name'
+      ? m.agentclaim_pen()
+      : m.agentclaim_rep();
+}
+export function claimDescription(claim: { relationship: Relationship; visibility: ClaimVisibility }) {
+  return [
+    relationshipLabel(claim.relationship),
+    claim.visibility === 'private' ? m.settings_privacy_private() : m.settings_privacy_public(),
+  ].join(' · ');
+}
 function VerificationEvidence({ statement, links }: Pick<VerificationInput, 'statement' | 'links'>) {
   return (
     <div className="min-w-0 space-y-2 wrap-anywhere">
@@ -160,9 +170,11 @@ function CommandDetails({ failure }: { failure: VerificationFailure }) {
 }
 
 function VerificationState({
+  viewerId,
   verification,
   subjectTitle: suppliedTitle,
 }: {
+  viewerId?: string | undefined;
   verification: AgentVerificationRequest | null;
   subjectTitle: string | null;
 }) {
@@ -179,7 +191,7 @@ function VerificationState({
     void withVerificationDeadline(
       (signal) =>
         readVerificationSubjectTitle({
-          data: { accountId, subjectId },
+          data: { accountId, subjectId, viewerId },
           signal,
         }),
       request.signal,
@@ -190,7 +202,7 @@ function VerificationState({
       })
       .catch(() => {});
     return () => request.abort();
-  }, [accountId, ambient.timer, subjectId, locale, suppliedTitle, titleKey]);
+  }, [accountId, viewerId, ambient.timer, subjectId, locale, suppliedTitle, titleKey]);
   const subjectTitle = suppliedTitle ?? (hydrated?.key === titleKey ? hydrated.title : null);
   if (!verification) return null;
   const name = subjectName(subjectTitle, verification.catalogueSubjectId);
@@ -247,11 +259,33 @@ function VerificationState({
   return null;
 }
 
-export function VerificationSection() {
+export function VerificationSection({ admitted }: { admitted: boolean }) {
   const { state, csrfToken, subject } = useSettingsSession();
-  const admitted = useSettingsOperation('agent_verification.request');
-  if (!admitted || state !== 'signed-in' || !subject) return null;
-  return <ViewerVerification key={JSON.stringify([subject, csrfToken])} accountId={subject} csrfToken={csrfToken} />;
+
+  if (state !== 'signed-in' || !subject) return null;
+  return (
+    <>
+      <nav className="flex flex-wrap gap-x-6 text-sm font-medium underline underline-offset-4">
+        <a
+          className="ui-control inline-flex items-center"
+          href={`/${getLocale()}/accounts/${encodeURIComponent(subject)}/verification`}
+        >
+          {m.agentclaim_title()}
+        </a>
+        <a className="ui-control inline-flex items-center" href={`/${getLocale()}/external-identities`}>
+          {m.external_identities_title()}
+        </a>
+      </nav>
+      {admitted && (
+        <ViewerVerification
+          key={JSON.stringify([subject, csrfToken])}
+          accountId={subject}
+          viewerId={subject}
+          csrfToken={csrfToken}
+        />
+      )}
+    </>
+  );
 }
 
 /** Original credentials and a guarded query producer prevent late reads from entering another owner's cache. */
@@ -261,23 +295,29 @@ export function verificationRecoveryIO(
   ambient: SettingsAmbient,
   transport = {
     read: (accountId: string, signal?: AbortSignal) =>
-      readVerificationState({ data: { accountId }, ...(signal ? { signal } : {}) }).then((result) =>
-        unwrapVerificationRead<VerificationSnapshot>(result),
+      readVerificationState({ data: { accountId, viewerId: owner.subject }, ...(signal ? { signal } : {}) }).then(
+        (result) => unwrapVerificationRead<VerificationSnapshot>(result),
       ),
     request: (accountId: string, input: VerificationInput, token: string, signal?: AbortSignal) =>
       requestVerificationAction({
-        data: { ...input, accountId },
+        data: { ...input, accountId, viewerId: owner.subject },
         ...(signal ? { signal } : {}),
         headers: { 'X-CSRF-Token': token },
       }),
-    withdraw: (accountId: string, input: { idempotencyKey: string }, token: string, signal?: AbortSignal) =>
+    withdraw: (
+      accountId: string,
+      input: { idempotencyKey: string; requestId: string },
+      token: string,
+      signal?: AbortSignal,
+    ) =>
       withdrawVerificationAction({
-        data: { ...input, accountId },
+        data: { ...input, accountId, viewerId: owner.subject },
         ...(signal ? { signal } : {}),
         headers: { 'X-CSRF-Token': token },
       }),
   },
   isCurrent: () => boolean = owner.readCurrent,
+  target = owner.subject,
 ): VerificationRecoveryIO {
   const guard = async <T,>(dispatch: (token: string) => Promise<T>): Promise<T> => {
     if (!isCurrent()) throw new Error('Settings viewer unavailable');
@@ -291,7 +331,8 @@ export function verificationRecoveryIO(
     if (!isCurrent()) throw new Error('Settings viewer changed');
     return result;
   };
-  const key = verificationQueryKey(owner.subject);
+  const key =
+    target === owner.subject ? verificationQueryKey(target) : [...verificationQueryKey(target), owner.subject];
   const lifetime = new AbortController();
   const scope = (signal?: AbortSignal) => (signal ? AbortSignal.any([signal, lifetime.signal]) : lifetime.signal);
   // This subscription owns only the original query, and runs synchronously on retirement.
@@ -305,7 +346,7 @@ export function verificationRecoveryIO(
   return {
     read: (accountId, caller) =>
       readGuard(async () => {
-        if (accountId !== owner.subject) throw new Error('Verification account changed');
+        if (accountId !== target) throw new Error('Verification account changed');
         // A status read begun before this action cannot serve as its authoritative readback.
         await client.cancelQueries({ queryKey: key, exact: true });
         if (!isCurrent()) throw new Error('Settings viewer changed');
@@ -320,8 +361,8 @@ export function verificationRecoveryIO(
                 ambient.timer,
               );
               if (
-                result.accountId !== owner.subject ||
-                (result.verificationRequest && result.verificationRequest.accountId !== owner.subject)
+                result.accountId !== target ||
+                (result.verificationRequest && result.verificationRequest.accountId !== target)
               )
                 throw new Error('Verification account changed');
               return result;
@@ -332,7 +373,7 @@ export function verificationRecoveryIO(
       }),
     request: (accountId, input, caller) =>
       guard((token) => {
-        if (accountId !== owner.subject) throw new Error('Verification account changed');
+        if (accountId !== target) throw new Error('Verification account changed');
         return withVerificationDeadline(
           (signal) => transport.request(accountId, input, token, signal),
           scope(caller),
@@ -341,7 +382,7 @@ export function verificationRecoveryIO(
       }),
     withdraw: (accountId, input, caller) =>
       guard((token) => {
-        if (accountId !== owner.subject) throw new Error('Verification account changed');
+        if (accountId !== target) throw new Error('Verification account changed');
         return withVerificationDeadline(
           (signal) => transport.withdraw(accountId, input, token, signal),
           scope(caller),
@@ -351,16 +392,30 @@ export function verificationRecoveryIO(
   };
 }
 
-function ViewerVerification({ accountId, csrfToken }: { accountId: string; csrfToken: string | null }) {
+export function ViewerVerification({
+  accountId,
+  viewerId,
+  csrfToken,
+  initialSubject,
+  onDraft,
+  selfVerified = false,
+}: {
+  accountId: string;
+  viewerId: string;
+  csrfToken: string | null;
+  initialSubject?: string | undefined;
+  selfVerified?: boolean;
+  onDraft?: DraftObserver | undefined;
+}) {
   const queryClient = useQueryClient();
   const ambient = useSettingsAmbient();
-  const owner = useSettingsSessionOwner(csrfToken, accountId)!;
+  const owner = useSettingsSessionOwner(csrfToken, viewerId)!;
   const isCurrent = useSettingsLiveness(owner.readCurrent);
   const verification = useVerification();
   const [controller] = useState(() =>
     verification.application.recover(
       accountId,
-      verificationRecoveryIO(owner, queryClient, ambient, undefined, isCurrent),
+      verificationRecoveryIO(owner, queryClient, ambient, undefined, isCurrent, accountId),
       isCurrent,
       () => isCurrent() && owner.isCurrent(),
     ),
@@ -373,6 +428,11 @@ function ViewerVerification({ accountId, csrfToken }: { accountId: string; csrfT
   return (
     <VerificationCard
       controller={controller}
+      viewerId={viewerId}
+      organization={accountId !== viewerId}
+      initialSubject={initialSubject}
+      onDraft={onDraft}
+      selfVerified={selfVerified}
       csrfToken={csrfToken}
       publicIdentityLink={
         <Link
@@ -389,6 +449,7 @@ function ViewerVerification({ accountId, csrfToken }: { accountId: string; csrfT
   );
 }
 
+type DraftObserver = (state: { dirty: boolean; pending: boolean }) => void;
 type VerificationDraft = {
   selected: { id: string; title: string; type: string } | null;
   statement: string;
@@ -397,12 +458,22 @@ type VerificationDraft = {
 
 /** The production card and recovery stories use the same controller and controls. */
 export function VerificationCard({
+  viewerId,
   controller,
   csrfToken,
   initialDraft,
+  initialSubject,
+  onDraft,
+  organization = false,
+  selfVerified = false,
   publicIdentityLink,
 }: {
+  viewerId?: string | undefined;
   publicIdentityLink?: ReactNode;
+  onDraft?: DraftObserver | undefined;
+  initialSubject?: string | undefined;
+  organization?: boolean;
+  selfVerified?: boolean;
   controller: VerificationRecovery;
   csrfToken: string | null;
   initialDraft?: VerificationDraft | undefined;
@@ -411,6 +482,7 @@ export function VerificationCard({
   const id = useId();
   const [selected, setSelected] = useState<VerificationDraft['selected']>(initialDraft?.selected ?? null);
   const [statement, setStatement] = useState(initialDraft?.statement ?? '');
+  const [relationship, setRelationship] = useState<Relationship>(selfVerified ? 'representative' : 'self');
   const [links, setLinks] = useState<VerificationLinkRow[]>(() =>
     (initialDraft?.links ?? []).map((link, key) => ({ ...link, key })),
   );
@@ -426,6 +498,27 @@ export function VerificationCard({
   const [action, setAction] = useState<{ kind: 'request' | 'withdraw'; subject: string | null } | null>(null);
   const [acknowledged, setAcknowledged] = useState<Omit<VerificationInput, 'idempotencyKey'> | null>(null);
   const verificationCapability = useVerification();
+  const [lookup, setLookup] = useState<'pending' | 'unavailable' | 'done'>(initialSubject ? 'pending' : 'done');
+  useEffect(() => {
+    if (!initialSubject || lookup !== 'pending') return;
+    const cancel = new AbortController();
+    void verificationCapability
+      .search(initialSubject, cancel.signal)
+      .then((result) => {
+        if (cancel.signal.aborted) return;
+        const match = result.ok ? result.value.find((item) => item.id === initialSubject) : null;
+        if (match) {
+          setSelected(match);
+          if ((match.type === m.settings_verification_organization()) !== organization)
+            setRelationship('representative');
+          setLookup('done');
+        } else setLookup('unavailable');
+      })
+      .catch(() => {
+        if (!cancel.signal.aborted) setLookup('unavailable');
+      });
+    return () => cancel.abort();
+  }, [initialSubject, lookup, verificationCapability, organization]);
   const isCurrent = useSettingsReadCurrent(csrfToken, true);
   const pending = state.phase === 'sending' || state.phase === 'reading';
   const commandWaiting = usePreferenceRetry(state.failure, state.commandRetryAt);
@@ -549,10 +642,15 @@ export function VerificationCard({
   const populated = links.filter((link) => link.label || link.url);
   const draft = {
     subject: selected?.id ?? '',
+    relationship,
+    visibility: (relationship === 'self' ? 'public' : 'private') as ClaimVisibility,
     statement,
     links: populated.map(({ label, url }) => ({ label, url })),
   };
   const hasChanges = verificationNeedsNavigationDecision(state, draft, acknowledged);
+  useEffect(() => {
+    onDraft?.({ dirty: hasChanges, pending: !!state.attempt });
+  }, [onDraft, hasChanges, state.attempt]);
   useSettingsNavigationDraft(
     'verification',
     isCurrent() && hasChanges,
@@ -684,12 +782,13 @@ export function VerificationCard({
           ) : state.readStatus === 'success' && !verification ? (
             <p className={canRequest ? 'sr-only' : undefined}>{m.settings_verification_read_empty()}</p>
           ) : (
-            <VerificationState verification={verification} subjectTitle={subjectTitle} />
+            <VerificationState viewerId={viewerId} verification={verification} subjectTitle={subjectTitle} />
           )}
         </div>
         {verification && state.readStatus === 'success' ? (
           <>
-            {verification.state === 'approved' && publicIdentityLink}
+            {!onDraft && verification.state === 'approved' && publicIdentityLink}
+            <p className="text-sm">{claimDescription(verification)}</p>
             <ApplicationEvidence request={verification} />
           </>
         ) : null}
@@ -762,17 +861,59 @@ export function VerificationCard({
               </Alert>
             ) : null}
             <FieldGroup className="gap-4">
+              {lookup === 'unavailable' && (
+                <p role="alert">
+                  {m.av_subject_unavailable()}{' '}
+                  <Button type="button" variant="outline" onClick={() => setLookup('pending')}>
+                    {m.settings_retry()}
+                  </Button>
+                </p>
+              )}
+              {lookup === 'pending' && <p role="status">{m.av_loading()}</p>}
               <VerificationSubjectChooser
                 owner={verificationCapability.ownerKey(controller.accountId, csrfToken)}
                 selected={selected}
                 onSelect={(subject) => {
                   setSelected(subject);
+                  if (subject && (subject.type === m.settings_verification_organization()) !== organization)
+                    setRelationship('representative');
                   cancelFocusIntent();
                   setConfirmation(null);
                 }}
-                disabled={pending || !csrfToken}
+                disabled={lookup === 'pending' || pending || !csrfToken}
                 search={verificationCapability.search}
               />
+              <Field>
+                <FieldLabel htmlFor={`${id}-relationship`}>{m.agentclaim_relationship()}</FieldLabel>
+                <Select
+                  items={(['self', 'pen_name', 'representative'] as const).map((value) => ({
+                    label: relationshipLabel(value),
+                    value,
+                  }))}
+                  value={relationship}
+                  disabled={pending || !csrfToken}
+                  onValueChange={(value) => {
+                    if (value === 'self' || value === 'pen_name' || value === 'representative') setRelationship(value);
+                  }}
+                >
+                  <SelectTrigger id={`${id}-relationship`} className="ui-control w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {!selfVerified &&
+                      (!selected || (selected.type === m.settings_verification_organization()) === organization) && (
+                        <SelectItem value="self">{m.agentclaim_self()}</SelectItem>
+                      )}
+                    {!organization && selected?.type !== m.settings_verification_organization() && (
+                      <SelectItem value="pen_name">{m.agentclaim_pen()}</SelectItem>
+                    )}
+                    <SelectItem value="representative">{m.agentclaim_rep()}</SelectItem>
+                  </SelectContent>
+                </Select>
+                <FieldDescription>
+                  {relationship === 'self' ? m.agentclaim_self_help() : m.agentclaim_private_help()}
+                </FieldDescription>
+              </Field>
               <Field data-invalid={errors.has(`${id}-statement`)}>
                 <FieldLabel htmlFor={`${id}-statement`}>{m.settings_verification_statement()}</FieldLabel>
                 <Textarea
@@ -894,6 +1035,7 @@ export function VerificationCard({
                   <NativeDisclosureSummary className={verificationSummaryClassName}>
                     {m.settings_verification_original()}
                   </NativeDisclosureSummary>
+                  <p>{relationshipLabel(state.attempt.input.relationship ?? 'self')}</p>
                   <VerificationEvidence statement={state.attempt.input.statement} links={state.attempt.input.links} />
                 </details>
               ) : boundedDiagnosticId(state.attempt.requestId) ? (

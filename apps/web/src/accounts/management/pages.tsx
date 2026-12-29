@@ -156,6 +156,7 @@ function directoryIdentifiers(page: Inventory) {
 }
 
 function ManagementIdentityRow({
+  claimSubject,
   account,
   state,
   href,
@@ -167,6 +168,7 @@ function ManagementIdentityRow({
   directoryRow,
   peers,
 }: {
+  claimSubject?: string | undefined;
   peers?: readonly string[];
   account: Identity | null;
   state: string;
@@ -239,7 +241,16 @@ function ManagementIdentityRow({
       trailing={
         organizationId && <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground rtl:rotate-180" />
       }
-      actions={management && handle && <ProfileLink handle={handle} />}
+      actions={
+        management &&
+        (claimSubject && identity && href ? (
+          <a className={linkClass} href={verificationHref(identity.id, claimSubject)}>
+            {m.settings_verification_submit()}
+          </a>
+        ) : (
+          handle && <ProfileLink handle={handle} />
+        ))
+      }
     />
   );
 }
@@ -608,7 +619,7 @@ export function ManagedAccountsPage({
 }: {
   reviewer?: (() => boolean) | undefined;
   page: Page<Inventory>;
-  cursors?: Cursors;
+  cursors?: Cursors & { claimSubject?: string };
   retry: (event?: MouseEvent<HTMLElement>) => void;
   navigation?: WindowNavigation | undefined;
 }) {
@@ -640,6 +651,11 @@ export function ManagedAccountsPage({
         </Button>
       }
     >
+      {cursors.claimSubject && (
+        <p>
+          {m.agentclaim_choose()} · <ResourceIdentifier value={cursors.claimSubject} />
+        </p>
+      )}
       <div
         ref={navigation?.directory}
         className={cn(
@@ -685,9 +701,9 @@ export function ManagedAccountsPage({
               <Settings aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               {m.settings_heading()}
             </a>
-            <a className={identityLink} href={verificationHref(account.id)}>
+            <a className={identityLink} href={verificationHref(account.id, cursors.claimSubject)}>
               <BadgeCheck aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-              {m.av_my_verification()}
+              {cursors.claimSubject ? m.settings_verification_submit() : m.agentclaim_title()}
             </a>
           </div>
           {reviewer && (
@@ -751,6 +767,7 @@ export function ManagedAccountsPage({
                     <ManagementIdentityRow
                       key={account.id}
                       peers={peers}
+                      claimSubject={access?.state === 'admitted' ? cursors.claimSubject : undefined}
                       directoryRow={`organization-${index}`}
                       account={account}
                       management
@@ -1023,6 +1040,9 @@ function OrganizationManagement({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <a className={quietLink} href={verificationHref(account.id)}>
+            {m.av_status_title()}
+          </a>
           <a className={quietLink} href={managedAccountHref(`/${getLocale()}/settings`, account.id)}>
             <Settings aria-hidden="true" className="size-4 shrink-0" />
             {m.managed_options()}
