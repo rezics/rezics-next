@@ -1,8 +1,7 @@
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
-import type { SuggestionResult } from '../suggestions';
 import type { SearchScope } from './types';
 import { problem } from '../../media/kernel';
-import { parseSuggestionPage } from './suggestion-page';
+import { parseSuggestionPage, type SuggestionResult } from './suggestion-page';
 import { parseSearchResourceScope } from '../advanced-scope';
 
 export const HEADER_SUGGESTION_LIMIT = 8;

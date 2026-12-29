@@ -3,12 +3,12 @@ import { pickText } from '@rezics/composition';
 import type { FilterDocument } from '@rezics/filter';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { metaText } from '@rezics/ui/meta-line';
-import type { SuggestionResult } from '../../search/suggestions';
+import type { PickerPage } from '../../search/header-search/suggestion-page';
 import { coverOf, coverSubject } from '../../media/summary';
 import { canSearchAll, pickerSearch, readPickerResults, type PickerWindow } from '../../search/picker-suggestions';
 import { hitCalendarDate } from '../../search/release-search-date';
 
-function bookDetail(subject: SuggestionResult['subjects'][number], title: string) {
+function bookDetail(subject: PickerPage['subjects'][number], title: string) {
   if (subject.type !== 'schema:Book') return;
   const { workContext, summary } = subject;
   if (workContext?.status === 'available' && workContext.subjectId.toLowerCase() === subject.id.toLowerCase()) {

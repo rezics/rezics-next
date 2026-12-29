@@ -5,7 +5,7 @@ import { parseCatalogueSearchPage } from './discovery';
 import { parsePickerPage, type PickerPage } from './header-search/suggestion-page';
 import { pickerReadFailure, preparePickerRead, restartPicker } from './picker-admission';
 import { SEARCH_CURSOR_LIMIT } from './visited-pages';
-import type { SuggestQuery } from './suggestions';
+import type { SuggestQuery } from './suggestion-query';
 
 /** One native Search page for a name, independent of the suggestion prefix. */
 export async function readPickerMatches(

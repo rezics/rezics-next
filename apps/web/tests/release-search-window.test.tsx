@@ -17,8 +17,8 @@ mock.module('@tanstack/react-start', () => ({
 mock.module('@tanstack/react-start/server', () => start);
 const definitions = await import('../src/subject/definitions');
 mock.module('../src/subject/definitions', () => ({ ...definitions, refreshRelease: async () => bundledRelease }));
-const suggestions = await import('../src/search/suggestions');
-mock.module('../src/search/suggestions', () => ({
+const suggestions = await import('../src/search/subject-suggestions');
+mock.module('../src/search/subject-suggestions', () => ({
   ...suggestions,
   readSubjectSuggestions: async () => ({ subjects: [] }),
 }));

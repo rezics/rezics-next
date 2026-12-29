@@ -6,7 +6,7 @@ import { subjectHref } from '../src/subject/subject-href';
 import { HeaderSearchView } from '../src/search/header-search/header-search';
 import { initialHeaderSearchState, reduceHeaderSearchState } from '../src/search/header-search/state';
 import { loadGlobalHeaderSuggestions, readHeaderSuggestions } from '../src/search/header-search/suggestions';
-import type { SuggestionResult } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 import { suggestionErrorState } from '../src/search/typeahead';
 
 const id = (index: number) => `00000000-0000-7000-8000-${String(index).padStart(12, '0')}`;

@@ -32,7 +32,7 @@ import { coverOf, coverSubject } from '../../media/summary';
 import { subjectHref } from '../../subject/subject-href';
 import { localizedLabel, SubjectMeta } from '../results';
 import { hitCalendarDate } from '../release-search-date';
-import type { SuggestionResult } from '../suggestions';
+import type { SuggestionResult } from './suggestion-page';
 import { headerSearchAction, isLocalHeaderSearchHref, removesSearchChip } from './authority';
 import {
   isSearchResourceScope,

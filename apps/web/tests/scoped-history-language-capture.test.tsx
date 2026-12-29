@@ -4,7 +4,7 @@ import { act, createElement, type ReactNode } from 'react';
 import type { RecentEntry, RecentHistory } from '../src/search/recent-history';
 import type { SearchScope } from '../src/search/header-search/types';
 import type { HeaderSuggestionLoader } from '../src/search/header-search/suggestions';
-import type { SuggestionResult } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 
 const { Window } = await import('happy-dom');
 

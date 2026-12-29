@@ -4,7 +4,7 @@ import { act, useCallback } from 'react';
 import * as start from '../.storybook/react-start';
 import type { BrowserSession } from '../src/session/browser-state';
 import type { HeaderSuggestionLoader } from '../src/search/header-search/suggestions';
-import type { SuggestionResult } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);

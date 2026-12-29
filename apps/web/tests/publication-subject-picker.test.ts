@@ -11,7 +11,7 @@ import {
   type PublicationChange,
   type PublicationOutcome,
 } from '../src/community/publication-controls';
-import type { SuggestionResult } from '../src/search/suggestions';
+import type { SuggestionResult } from '../src/search/header-search/suggestion-page';
 import type { HeaderSuggestionLoader } from '../src/search/header-search/suggestions';
 
 const id = (n: number) => `01a1a000-0000-7000-8000-${String(n).padStart(12, '0')}`;

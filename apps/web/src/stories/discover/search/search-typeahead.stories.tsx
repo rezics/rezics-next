@@ -4,7 +4,7 @@ import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { searchResourceScopeName } from '../../../search/header-search/scope-chip';
 import { suggestionResponse } from '../../../search/suggestions';
 import searchRecording from '../../../kernel/recorded/search.json';
-import type { SuggestionResult } from '../../../search/suggestions';
+import type { SuggestionResult } from '../../../search/header-search/suggestion-page';
 import { problem } from '../../../media/kernel';
 import { m } from '../../../paraglide/messages.js';
 import { openStorySearch, searchStoryField } from './search-results-story';
