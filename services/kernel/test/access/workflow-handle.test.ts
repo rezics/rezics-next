@@ -3,6 +3,7 @@ import { createPool, withConnection } from '../../src/database/pool.ts';
 import { IdempotencyConflictError } from '../../src/command/command.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 import type { AccountActor } from '../../src/request/access.ts';
 import {
   createLifecycleCommands,
@@ -15,6 +16,7 @@ import {
 import { newId, routeOf } from '../../src/route/route.ts';
 
 const pool = createPool(process.env.DATABASE_URL!);
+configureTestReceiptKeys(pool);
 const reader = createPool(process.env.DATABASE_URL!);
 afterAll(async () => {
   await pool.end();
