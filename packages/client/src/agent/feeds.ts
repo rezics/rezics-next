@@ -208,7 +208,7 @@ const row = t.Object(
   },
   closed,
 );
-const previewRule = t.Partial(t.Omit(sidebarSettingsSchema.properties.feedTuning.items, ['id']), closed);
+const previewRule = t.Partial(t.Omit(sidebarSettingsSchema().properties.feedTuning.items, ['id']), closed);
 
 export function feedTools(context: AgentContext, personal: boolean) {
   return [

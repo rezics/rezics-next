@@ -58,18 +58,22 @@ export const studioFeatureGates = new Map([
   ['studio_book_import', 'thread:create'],
 ]);
 
-const videoScopes = new Map<string, string>(
-  Object.entries(VIDEO_EXPOSURE_GROUPS).map(([action, group]) => [group, action] as const),
-);
+function videoScopes() {
+  return memoizedValue(
+    videoScopes,
+    () =>
+      new Map<string, string>(Object.entries(VIDEO_EXPOSURE_GROUPS).map(([action, group]) => [group, action] as const)),
+  );
+}
 
 /** A video gate cannot borrow a different mounted operation's scope. */
 export function videoExposureScope(group: string): string | undefined {
-  return videoScopes.get(group);
+  return videoScopes().get(group);
 }
 
 /** Every represented account needs its own direct Global grant, including a delegating principal. */
 export function requiresIndividualExposureGrants(group: string): boolean {
-  return group === GEO_READ_GATE || group === GEO_IMPORT_GATE || group === GEO_MANAGE_GATE || videoScopes.has(group);
+  return group === GEO_READ_GATE || group === GEO_IMPORT_GATE || group === GEO_MANAGE_GATE || videoScopes().has(group);
 }
 
 /** Grant-only groups require the account's exact platform grant. */

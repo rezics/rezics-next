@@ -18,7 +18,7 @@ import { decodePreferencePage } from '../preference-page.ts';
 import { defaults } from '../feed-tuning.ts';
 import { AgentError, closed, command, id, result, tool, type AgentContext } from './runtime.ts';
 
-const fields = sidebarSettingsSchema.properties;
+const fields = sidebarSettingsSchema().properties;
 const expectedVersion = t.Integer({ minimum: 0, maximum: 2147483646 });
 const section = fields.sections.items.properties;
 const rule = fields.feedTuning.items;

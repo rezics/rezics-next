@@ -1,6 +1,7 @@
 import { BOOK_CHARACTER_BANDS } from '@rezics/filter';
 import { Type, type Static } from 'typebox';
 import { Value } from 'typebox/value';
+import { memoizedValue } from '../memoized.ts';
 
 const closed = { additionalProperties: false } as const;
 const key = Type.String({ minLength: 1, maxLength: 512, pattern: '^[^\\s\\u0000-\\u001f\\u007f]+$' });
@@ -108,64 +109,71 @@ const zoneList = Type.Object(
   closed,
 );
 const zoneFeed = Type.Object({ id: uuid, title, pinned: Type.Boolean(), zone: zoneList }, closed);
-const topicFeed = Type.Object(
-  {
-    id: uuid,
-    title,
-    pinned: Type.Boolean(),
-    terms: Type.Array(term, { maxItems: 2 }),
-    zone: Type.Optional(zoneList),
-    characterBands: Type.Optional(selection(BOOK_CHARACTER_BANDS)),
-  },
-  {
-    ...closed,
-    if: { required: ['characterBands'] },
-    then: { required: ['zone'] },
-    else: { properties: { terms: { minItems: 1 } } },
-  },
-);
 
-export const sidebarSettingsSchema = Type.Object(
-  {
-    sections: Type.Array(
-      Type.Object(
-        {
-          id: key,
-          title: Type.Optional(title),
-          visible: Type.Boolean(),
-          collapsed: Type.Boolean(),
-          limit: Type.Integer({ minimum: 0, maximum: 256 }),
-          items: keys,
-        },
-        closed,
+export function sidebarSettingsSchema() {
+  return memoizedValue(sidebarSettingsSchema, buildSidebarSettingsSchema);
+}
+
+function buildSidebarSettingsSchema() {
+  const topicFeed = Type.Object(
+    {
+      id: uuid,
+      title,
+      pinned: Type.Boolean(),
+      terms: Type.Array(term, { maxItems: 2 }),
+      zone: Type.Optional(zoneList),
+      characterBands: Type.Optional(selection(BOOK_CHARACTER_BANDS)),
+    },
+    {
+      ...closed,
+      if: { required: ['characterBands'] },
+      then: { required: ['zone'] },
+      else: { properties: { terms: { minItems: 1 } } },
+    },
+  );
+
+  return Type.Object(
+    {
+      sections: Type.Array(
+        Type.Object(
+          {
+            id: key,
+            title: Type.Optional(title),
+            visible: Type.Boolean(),
+            collapsed: Type.Boolean(),
+            limit: Type.Integer({ minimum: 0, maximum: 256 }),
+            items: keys,
+          },
+          closed,
+        ),
+        { maxItems: 72 },
       ),
-      { maxItems: 72 },
-    ),
-    favorites: keys,
-    hidden: keys,
-    directories: Type.Object({ zone: Type.Optional(uuid), realm: Type.Optional(uuid) }, closed),
-    feeds: Type.Optional(Type.Array(feed, { maxItems: 32 })),
-    feedMixes: Type.Optional(Type.Array(mix, { maxItems: 32 })),
-    interests: Type.Optional(Type.Array(term, { maxItems: 16 })),
-    hiddenBookInterests: Type.Optional(Type.Array(hiddenTerm, { maxItems: 16 })),
-    topicFeeds: Type.Optional(Type.Array(topicFeed, { maxItems: 32 })),
-    searchFeeds: Type.Optional(Type.Array(searchFeed, { maxItems: 32 })),
-    zoneFeeds: Type.Optional(Type.Array(zoneFeed, { maxItems: 32 })),
-    authorUpdates: Type.Optional(
-      Type.Array(Type.Object({ accountId: uuid, threadId: Type.Optional(uuid) }, closed), { maxItems: 16 }),
-    ),
-    bookShelfPins: Type.Optional(Type.Array(uuid, { maxItems: 2, uniqueItems: true })),
-    feedTabs: Type.Optional(Type.Array(feedId, { minItems: 1, maxItems: 42, uniqueItems: true })),
-    feedTuning: Type.Optional(Type.Array(tuning, { maxItems: 42 })),
-  },
-  {
-    ...closed,
-    description:
-      'Private sidebar layout and feeds. IDs are unique within each list. At most 48 KiB of compact UTF-8 JSON.',
-  },
-);
+      favorites: keys,
+      hidden: keys,
+      directories: Type.Object({ zone: Type.Optional(uuid), realm: Type.Optional(uuid) }, closed),
+      feeds: Type.Optional(Type.Array(feed, { maxItems: 32 })),
+      feedMixes: Type.Optional(Type.Array(mix, { maxItems: 32 })),
+      interests: Type.Optional(Type.Array(term, { maxItems: 16 })),
+      hiddenBookInterests: Type.Optional(Type.Array(hiddenTerm, { maxItems: 16 })),
+      topicFeeds: Type.Optional(Type.Array(topicFeed, { maxItems: 32 })),
+      searchFeeds: Type.Optional(Type.Array(searchFeed, { maxItems: 32 })),
+      zoneFeeds: Type.Optional(Type.Array(zoneFeed, { maxItems: 32 })),
+      authorUpdates: Type.Optional(
+        Type.Array(Type.Object({ accountId: uuid, threadId: Type.Optional(uuid) }, closed), { maxItems: 16 }),
+      ),
+      bookShelfPins: Type.Optional(Type.Array(uuid, { maxItems: 2, uniqueItems: true })),
+      feedTabs: Type.Optional(Type.Array(feedId, { minItems: 1, maxItems: 42, uniqueItems: true })),
+      feedTuning: Type.Optional(Type.Array(tuning, { maxItems: 42 })),
+    },
+    {
+      ...closed,
+      description:
+        'Private sidebar layout and feeds. IDs are unique within each list. At most 48 KiB of compact UTF-8 JSON.',
+    },
+  );
+}
 
-export type SidebarSettings = Static<typeof sidebarSettingsSchema>;
+export type SidebarSettings = Static<ReturnType<typeof sidebarSettingsSchema>>;
 
 function termKeys(terms: Static<typeof hiddenTerm>[]) {
   const keys = new Set<string>();
@@ -229,7 +237,7 @@ export function bookShelfSearch(query: string): BookShelfSearch | undefined {
 }
 
 export function isSidebarSettings(value: unknown): value is SidebarSettings {
-  if (!Value.Check(sidebarSettingsSchema, value)) return false;
+  if (!Value.Check(sidebarSettingsSchema(), value)) return false;
   const ids = new Set<string>();
   if (value.sections.filter((section) => !section.id.startsWith('feed:')).length > 32) return false;
   const validText = (text: string) => text.isWellFormed();
