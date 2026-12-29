@@ -33,7 +33,8 @@ const locale = Intl.DateTimeFormat().resolvedOptions().locale;
 const localCommands = {
   'agent-mcp': {
     input: 'none',
-    description: 'Serve player-reviewed local repairs, visual novel plans and read-only Overlay status over MCP stdio.',
+    description:
+      'Serve desktop-reviewed Library resources, repairs, visual novel plans and Overlay status over MCP stdio.',
   },
   'extension-init': {
     input: 'json-with-base',

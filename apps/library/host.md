@@ -5,6 +5,7 @@
 For the command catalogue run `bun run --cwd apps/library host --commands` from the repository root.
 Pick your task before opening a profile.
 
+- [Find a project and reopen a checkout](resources.md) from the trusted CLI or a desktop-reviewed assistant.
 - [Organize local games](games.md), link Subjects, start sessions and record Footprints.
 - [Review REZICS packages](packages.md) for open-source games and Overlay extensions.
 - [Manage Minecraft](minecraft.md) accounts, runtimes, mods, packs and worlds.
@@ -41,7 +42,8 @@ Run the host with `--commands` to read its versioned JSON command list. It inclu
 form, owning bundled plugin when applicable, and whether it requires a running host. Commands with
 `"stdin": "json"` accept `-` in place of the file path. Send one UTF-8 JSON value of up to 16 MiB.
 Relative paths in piped JSON resolve from the host command's working directory. For file input they resolve
-from the directory containing the JSON file. Both Library commands use a query file. Only `read-library` advertises
+from the directory containing the JSON file. Direct resource commands require absolute device paths.
+Both online shelf commands use a query file. Only `read-library` advertises
 `"stdin": "credential"`. `--help` prints the command names for terminal use. Both options work without a profile.
 
 ```sh

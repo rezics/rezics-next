@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { DesktopOverlayStatus } from '../shared/desktop';
 import { runAutomation, type AutomationRequest } from './automation-commands';
+import { createLibraryAutomation, type LibraryReview } from './automation-library';
+import { createResourceLibrary, type ResourcePorts } from './resource-library';
 import { visualNovels } from './plugins/visual-novel-automation';
 import { listenForAutomation } from './automation-transport';
 import { TaskHub } from './task-hub';
@@ -13,10 +15,12 @@ import { OverlayBridge } from './overlay-bridge';
 import { SessionLinks } from './session-links';
 
 export type LauncherHostOptions = LauncherOptions & {
+  resources?: ResourcePorts;
   overlayExecutable?: string | undefined;
   onOverlayStatus?: (status: DesktopOverlayStatus) => void;
   onOverlayPreferences?: (value: OverlayPreferences) => void;
   automation?: {
+    libraryReview?: LibraryReview;
     onInstalledChanged?: (archivedInstanceIds?: readonly string[]) => void;
     onSaveHistoryChanged?: (instanceId: string) => void;
     onModFolderChanged?: (instanceId: string) => void;
@@ -54,11 +58,13 @@ export async function createLauncherHost({
   onOverlayStatus,
   onOverlayPreferences,
   automation,
+  resources: ports,
   ...options
 }: LauncherHostOptions) {
   await mkdir(options.dataDir, { recursive: true });
   const dataDir = await realpath(options.dataDir);
   const ownership = new DatabaseSync(join(dataDir, 'host.sqlite'));
+  let closeResources: (() => void) | undefined;
   try {
     // SQLite releases the write lock if the process exits unexpectedly.
     ownership.exec('PRAGMA busy_timeout = 0; BEGIN IMMEDIATE');
@@ -70,6 +76,9 @@ export async function createLauncherHost({
         ? { gameObserver: overlayExecutable }
         : {}),
     });
+    const resources = createResourceLibrary(dataDir, core, ports);
+    closeResources = () => resources.close();
+    const library = createLibraryAutomation(resources, automation?.libraryReview);
     function notifyOverlay() {
       try {
         onOverlayStatus?.(links.desktopStatus(overlay.status()));
@@ -100,6 +109,7 @@ export async function createLauncherHost({
     let closing: Promise<void> | undefined;
     return {
       core,
+      resources,
       tasks,
       links,
       overlay,
@@ -118,7 +128,7 @@ export async function createLauncherHost({
         );
       }
       let work = runAutomation(
-        { core, overlay, importVisualNovels, requestTerminalQuit, quitPending },
+        { core, overlay, library, importVisualNovels, requestTerminalQuit, quitPending },
         request,
         signal,
       );
@@ -175,12 +185,20 @@ export async function createLauncherHost({
         try {
           await tasks.close();
         } finally {
-          ownership.close();
+          try {
+            resources.close();
+          } finally {
+            ownership.close();
+          }
         }
       }
     }
   } catch (error) {
-    ownership.close();
+    try {
+      closeResources?.();
+    } finally {
+      ownership.close();
+    }
     if (
       error &&
       typeof error === 'object' &&

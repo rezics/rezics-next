@@ -16,6 +16,7 @@ import type {
 import { automationError } from './automation-types';
 import { installationReview } from './installation-review';
 import { agentCommands } from './agent-commands';
+import { libraryCommands } from './automation-library-commands';
 import { catalogCommands } from './catalog-automation';
 import { workbenchCommands } from './workbench-automation';
 import type { OverlayBridge } from './overlay-bridge';
@@ -92,6 +93,7 @@ type AutomationCommand =
   | keyof typeof hostCommands
   | keyof typeof installationReview
   | keyof typeof agentCommands
+  | keyof typeof libraryCommands
   | keyof typeof catalogCommands
   | keyof typeof workbenchCommands
   | PluginCommand;
@@ -108,6 +110,7 @@ for (const [name, declaration] of Object.entries(hostCommands)) register(name, {
 for (const [name, { run, ...declaration }] of [
   ...Object.entries(installationReview),
   ...Object.entries(agentCommands),
+  ...Object.entries(libraryCommands),
   ...Object.entries(catalogCommands),
   ...Object.entries(workbenchCommands),
 ]) {
