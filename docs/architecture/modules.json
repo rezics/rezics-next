@@ -663,7 +663,8 @@
         "services/kernel/src/access/gates/achievement-admission.ts",
         "services/kernel/src/access/gates/contribution-admission.ts",
         "services/kernel/src/access/adapters/pin-statement-work.ts",
-        "services/kernel/src/access/gates/open-groups-bounds.ts"
+        "services/kernel/src/access/gates/open-groups-bounds.ts",
+        "services/kernel/src/access/moderation-access-candidates.ts"
       ],
       "allowedDependencies": [
         "access-policy",
@@ -1127,7 +1128,8 @@
         "services/kernel/src/community/realm-category-identity.ts",
         "services/kernel/src/community/realm-governance.ts",
         "services/kernel/src/community/realm-read.ts",
-        "services/kernel/src/community/publication-reads.ts"
+        "services/kernel/src/community/publication-reads.ts",
+        "services/kernel/src/community/realm-visibility-epoch.ts"
       ],
       "allowedDependencies": [
         "auth-contract",
@@ -1658,7 +1660,10 @@
         "services/kernel/src/semantic/identity-subject-directory.ts",
         "services/kernel/src/semantic/public-page-reader.ts",
         "services/kernel/src/semantic/identity-subject-scope.ts",
-        "services/kernel/src/semantic/adopted-contribution-evidence.ts"
+        "services/kernel/src/semantic/adopted-contribution-evidence.ts",
+        "services/kernel/src/semantic/identity-library-serving.ts",
+        "services/kernel/src/semantic/identity-pending-library-directory.ts",
+        "services/kernel/src/semantic/search-public-book-inputs.ts"
       ],
       "allowedDependencies": [
         "bounds",
@@ -3987,7 +3992,8 @@
         "apps/web/src/zones/page-choice.ts",
         "apps/web/src/features/catalogue/catalogue-file-sources.tsx",
         "apps/web/src/features/catalogue/screen-episode-reader/season-contents.ts",
-        "apps/web/src/features/catalogue/own-contribution.ts"
+        "apps/web/src/features/catalogue/own-contribution.ts",
+        "apps/web/src/features/catalogue/quotation/entry.ts"
       ],
       "compositionEntries": [
         "apps/web/src/features/catalogue/addon-profile-session.tsx",
@@ -4576,7 +4582,8 @@
         "apps/web/src/features/feed/browsing-choice.ts",
         "apps/web/src/kernel/direct-fetch.ts",
         "apps/web/src/books/book-id-label.ts",
-        "apps/web/src/economy/subject-shop-entry.tsx"
+        "apps/web/src/economy/subject-shop-entry.tsx",
+        "apps/web/src/report/rule-ref.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",

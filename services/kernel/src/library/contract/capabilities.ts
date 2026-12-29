@@ -1,6 +1,7 @@
 /** Library-owned ports. Foreign Access, Search, Semantic and Content implement these; Library never imports them. */
 
 import type { LibraryActor, LibraryAccountActor } from './actors.ts';
+import type { IdentityStatementKey } from './identity-admitted-directory-bounds.ts';
 import type {
   CanonicalCollectionCandidate,
   CanonicalSourceReceivingCost,
@@ -155,7 +156,7 @@ export interface ContentPublicationCapability {
 }
 
 export type IdentitySqlWork = Readonly<{
-  sql: string;
+  sql: string | IdentityStatementKey;
   nativeRows: number;
   nativePoints: number;
   identityMetadataRows: number;

@@ -16,6 +16,7 @@ import { digestLibraryIdentityValue, libraryIdentityCommand } from '../../src/li
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { resolveIdentityAdapterRuntime } from '../../src/semantic/identity-adapter-runtime.ts';
 import nativeCommit from '../../src/semantic/identity-epoch-store-insert-native-commit.sql';
+import { releasedLibraryDirectory } from '../../src/semantic/identity-pending-library-directory.ts';
 import { readIdentitySourceMaintenanceConfig } from '../../src/semantic/identity-source-maintenance-config.ts';
 import nativeOwnerFacts from '../../src/library/collection-source-native-facts.sql';
 import identityLabelOriginals from '../../src/library/identity-native-label-originals.sql';
@@ -158,6 +159,7 @@ test('a mixed-home directory closes two sentinel seeks without spending its none
     after: [libraryAdmittedDirectoryStep, inputDigest, '0', '2', '1', 'a'.repeat(64), 'b'.repeat(64)],
   };
   const dir = libraryAdmittedDirectorySQL;
+  const isEnd = (text: string) => text.startsWith('WITH released_eof AS (');
   const name = 'KERNEL_IDENTITY_SOURCE_MAINTENANCE_LIBRARY_IDENTITY_METADATA_ROWS';
 
   async function run(env: Record<string, string> = {}) {
@@ -174,7 +176,7 @@ test('a mixed-home directory closes two sentinel seeks without spending its none
           if (text === dir.checkpoint) rows = [{ frontier, proven: true }];
           if (text === dir.inputs) rows = inputs;
           if (text === dir.jobSeal) rows = [admission];
-          if (text === dir.releasedEOF) {
+          if (isEnd(text)) {
             const input = inputs.find((candidate) => candidate.generation === values[7])!;
             expect(values[15]).toBe(input.prearm_sequence);
             rows = [
@@ -211,14 +213,15 @@ test('a mixed-home directory closes two sentinel seeks without spending its none
       const { rows } = await tx.query(libraryIdentitySQL.nextReceiveScope, [home, job.jobId, '1']);
       return noEffect(rows[0]);
     });
-    return { result: advanceLibraryAdmittedDirectory(pool, job, work), sent, work, saved: () => saved };
+    return { result: advanceLibraryAdmittedDirectory(pool, job, work), sent, work, pool, saved: () => saved };
   }
 
   const full = await run();
   await expect(full.result).resolves.toBe('progress');
-  expect(full.sent.filter((text) => text === dir.releasedEOF)).toHaveLength(2);
+  const ends = full.sent.filter(isEnd);
+  expect(ends).toHaveLength(2);
+  expect(ends[0]).toBe(ends[1]);
   expect(full.sent.filter((text) => text === dir.copy)).toHaveLength(2);
-  expect(full.sent).not.toContain(dir.releasedPage);
   expect(full.saved()).toMatchObject({ segment: 2, after: expect.arrayContaining(['3', '1']) });
   expect(full.work.receipt().used).toMatchObject({ candidateKeys: 0, identityMetadataRows: 73 });
   expect(full.work.available('candidateKeys')).toBe(1);
@@ -227,9 +230,42 @@ test('a mixed-home directory closes two sentinel seeks without spending its none
   await expect(smaller.result).rejects.toMatchObject({ code: 'dependency_unavailable' });
   expect(smaller.sent).not.toContain(fence['~standard'].query.text);
 
-  expect(dir.releasedEOF).toContain(
-    'i.sequence=i.final_sequence AND page.original IS NULL AND v.source_receipt IS NULL',
-  );
-  const allocation = libraryIdentityNativeOperationFootprint(dir.releasedPage, Array(16).fill('1'));
-  expect(allocation).toMatchObject({ candidateKeys: 1, identityMetadataRows: 17 });
+  const end = ends[0]!;
+  expect(end).toContain('i.sequence=i.final_sequence AND page.original IS NULL AND v.source_receipt IS NULL');
+
+  // Capture the ordinary shape from the same reader on the recording client.
+  const closing = full.sent.length;
+  const client = await full.pool.connect();
+  try {
+    await releasedLibraryDirectory().read(client, job, home, {
+      input: inputs[0]!,
+      sequence: '1',
+      scopeDigest: admission.scope_digest,
+      jobTransactionId: admission.transaction_id,
+      seal,
+    });
+  } finally {
+    client.release();
+  }
+  const page = full.sent[closing]!;
+  expect(full.sent.slice(0, closing)).not.toContain(page);
+  const footprint = libraryIdentityNativeOperationFootprint;
+  const values = Array(16).fill('1');
+  for (const [sql, candidateKeys] of [
+    [page, 1],
+    [end, 0],
+  ] as const) {
+    const issued = `-- recorded\n${sql}`;
+    expect(footprint(issued, values)).toMatchObject({
+      candidateKeys,
+      identityMetadataRows: 17,
+      nativeRows: 17,
+      nativePoints: 15,
+      emptySeeks: 15,
+      statements: 1,
+      bytes: Buffer.byteLength(issued) + Buffer.byteLength(JSON.stringify(values)) + 640,
+    });
+  }
+  expect(footprint(end.replace('i.sequence=i.final_sequence', 'TRUE'), values)).toBeUndefined();
+  expect(footprint(page, values.slice(1))).toBeUndefined();
 });

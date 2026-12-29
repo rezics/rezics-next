@@ -1,7 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import { LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS } from './contract/identity-admitted-directory-bounds.ts';
 import page from './identity-admitted-directory-page.sql';
-import releasedPage from '../semantic/identity-epoch-pending-directory-page.sql';
 
 export const libraryAdmittedDirectoryStep = 'library-prearm-directory';
 
@@ -12,19 +11,6 @@ function directoryInputsSQL() {
     prearm_sequence::text,prearm_transaction_id::text,prearm_epoch,prearm_position::text
     FROM semantic.identity_epoch_input WHERE (partition_no,job_id)=($1,$2)
     ORDER BY terminal LIMIT ${LIBRARY_ADMITTED_DIRECTORY_MAX_INPUTS + 1}`,
-  );
-}
-
-function releasedEOFSQL() {
-  return memoizedValue(
-    releasedEOFSQL,
-    () => `WITH released_eof AS (
-    ${releasedPage.sql.replace(/;\s*$/, '')}
-    AND i.sequence=i.final_sequence AND page.original IS NULL AND v.source_receipt IS NULL
-  )
-  SELECT page_id,true AS empty,disposition_transaction_id,disposition_epoch,disposition_position,
-         NULL::jsonb AS source_receipt,digest
-  FROM released_eof`,
   );
 }
 
@@ -71,13 +57,6 @@ export const libraryAdmittedDirectorySQL = Object.freeze({
     FOR SHARE OF j,s,c,p`,
   get page() {
     return page.sql;
-  },
-  get releasedPage() {
-    return releasedPage.sql;
-  },
-  // Pin the terminal sentinel inside the native proof and keep its durable digest.
-  get releasedEOF() {
-    return releasedEOFSQL();
   },
   copy: `SELECT c.transaction_id::text AS copy_transaction_id
     FROM semantic.identity_epoch_prearm_custody c
