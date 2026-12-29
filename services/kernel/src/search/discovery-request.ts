@@ -31,24 +31,9 @@ export function bookCardOptions(
 ) {
   if (!descriptions || requested !== undefined) return;
   const properties = new Set<string>();
-  let directBook = false;
-  function visit(node: DiscoveryFilterDocument, direct = true) {
-    if ('and' in node) node.and.forEach((child) => visit(child, direct));
-    else if ('or' in node) node.or.forEach((child) => visit(child, false));
-    else if ('not' in node) visit(node.not, false);
-    else if (
-      direct &&
-      'type' in node &&
-      node.type.in.length === 1 &&
-      (node.type.in[0] === 'schema:Book' || node.type.in[0] === 'bf:Instance')
-    )
-      directBook = true;
-    else if ('statement' in node && 'range' in node.statement) properties.add(node.statement.property);
-  }
-  if (filter !== undefined) visit(parseDiscoveryFilter(filter));
-  // A stock opening has its own publication profile. Only ordinary, live, typed results opt in.
-  const choices =
-    directBook &&
+  const options: { bookChoices?: true } = {};
+  // Stock openings have their own publication profile. Only live unscoped searches can opt in.
+  const live =
     context &&
     !context.feedWindow &&
     !context.publishedHomeOrder &&
@@ -56,7 +41,22 @@ export function bookCardOptions(
     !context.bookStockRank &&
     !realmId &&
     !collectionDirectory;
-  return { bookCounts: [...properties], ...(choices && { bookChoices: true as const }) };
+  function visit(node: DiscoveryFilterDocument, direct = true) {
+    if ('and' in node) node.and.forEach((child) => visit(child, direct));
+    else if ('or' in node) node.or.forEach((child) => visit(child, false));
+    else if ('not' in node) visit(node.not, false);
+    else if (
+      live &&
+      direct &&
+      'type' in node &&
+      node.type.in.length === 1 &&
+      (node.type.in[0] === 'schema:Book' || node.type.in[0] === 'bf:Instance')
+    )
+      options.bookChoices = true;
+    else if ('statement' in node && 'range' in node.statement) properties.add(node.statement.property);
+  }
+  if (filter !== undefined) visit(parseDiscoveryFilter(filter));
+  return { bookCounts: [...properties], ...options };
 }
 
 /** Scope lives on the admitted reader, outside the retained engine filter. */
