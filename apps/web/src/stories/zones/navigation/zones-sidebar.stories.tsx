@@ -19,6 +19,7 @@ import type { ZonePageResponse, ZonePublic } from '../../../zones/appearance';
 import { zoneImageSrc } from '../../../zones/zone-identity';
 import { BOOK_CANDIDATE_ZONE_IDS, readBookCandidatePage } from '../../../kernel/fake/zone-candidates/book';
 import { PageStory } from '../../page';
+import { assetZoneId } from '../../../kernel/fixtures/asset-examples';
 import { prepareDirectoryZoneBindings } from '../directory/directory-bindings';
 
 const gamesIntroduction =
@@ -202,6 +203,36 @@ function prepareSiteEntries(reading: boolean) {
     release();
   };
 }
+
+function prepareAssets(id?: string) {
+  const releaseRequests = prepareStoryServerRequests();
+  const releaseDirectory = prepareZoneDirectoryStory();
+  const worker = env as { ASSETS_ZONE_ID?: string };
+  const previous = worker.ASSETS_ZONE_ID;
+  if (id === undefined) delete worker.ASSETS_ZONE_ID;
+  else worker.ASSETS_ZONE_ID = id;
+  return () => {
+    if (previous === undefined) delete worker.ASSETS_ZONE_ID;
+    else worker.ASSETS_ZONE_ID = previous;
+    releaseDirectory();
+    releaseRequests();
+  };
+}
+
+export const Assets: Story = {
+  name: 'Open the configured Assets Zone',
+  render: () => <PageStory visitor="Signed Out" path="/assets" prepareFixture={() => prepareAssets(assetZoneId)} />,
+};
+
+export const AssetSearch: Story = {
+  name: 'Find creative assets without a configured site',
+  render: () => <PageStory visitor="Signed Out" path="/assets" prepareFixture={() => prepareAssets()} />,
+};
+
+export const UnavailableAssets: Story = {
+  name: 'Unavailable Assets shortcut',
+  render: () => <PageStory visitor="Signed Out" path="/assets" prepareFixture={() => prepareAssets('')} />,
+};
 
 export const AuthoredHome: Story = {
   render: () => <PageStory visitor="Signed In" path="/books" prepareFixture={() => prepareSiteEntries(false)} />,

@@ -11,6 +11,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
+import { prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
 
 const meta = {
   title: 'Zones/Examples/Tidepool Games',
@@ -24,7 +25,14 @@ const meta = {
       },
     },
   },
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${platformZoneId}`} previewNewTabs />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      prepareFixture={prepareZoneDirectoryStory}
+      path={`/zones/${platformZoneId}`}
+      previewNewTabs
+    />
+  ),
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -44,7 +52,14 @@ export const Store: Story = {
 export const ListTabs: Story = {
   name: 'Compare both catalogue orders on one page',
   globals: { locale: 'en' },
-  render: () => <PageStory visitor="Signed Out" path={`/zones/${platformZoneId}/titles`} previewNewTabs />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      prepareFixture={prepareZoneDirectoryStory}
+      path={`/zones/${platformZoneId}/titles`}
+      previewNewTabs
+    />
+  ),
 };
 
 export const RankedReleases: Story = {

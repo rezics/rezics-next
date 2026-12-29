@@ -34,14 +34,17 @@ browser, current menu entry and share menu. A single level-one heading in the op
 can also supply this title. Ambiguous headings, conditional slots and interactive panels leave the
 path as the fallback. The name and heading come from this read. Navigation contains paths only.
 Use those paths to label other pages, keeping parent segments when a link stands on its own. Never
-fetch sibling documents to build a menu. The REZICS mark and platform navigation remain available.
+fetch sibling documents to build a menu. The [sidebar setting](configuration.md#give-a-catalogue-its-own-sidebar)
+puts that same tree in the workspace sidebar and the phone drawer. Leaving the site restores
+the platform sidebar. The REZICS mark stays available.
 
 Keep a prose guide, its section index and its page links in one reading column. On a brief Home
 introduction the masthead can carry the visible heading when its name and language match the authored
 heading exactly. Keep the heading in the document. With just one other page, place the link after
 the introduction. On longer sites, the [page links](../../../apps/web/src/zones/zone-page-navigation.tsx)
 follow the disclosed page order, even across menu groups. A named Home link requires a disclosed
-Home. List cursors, filters and reading positions stay with their own page.
+Home. In a sidebar catalogue, the list owns pagination. Use the sidebar to change pages.
+List cursors, filters and reading positions stay with their own page.
 
 The public **Copy link** action uses the localized primary address, even when the reader opened a
 retained alias. It belongs to the disclosed page and remains available if Home is withheld. A blocked
@@ -146,7 +149,7 @@ caller's authorization and merge the returned session observations. Recheck auth
 disclosure. Session and media requests use the [current viewer](../../../apps/web/src/zones/transport.ts).
 
 The shell contains only identity, revision, disclosed names and primary language, visibility,
-appearance, optional header settings and images, and ordered navigation. It cannot reveal an
+appearance, optional header, sidebar and image settings, and ordered navigation. It cannot reveal an
 owner, mount, saved scope, private count, source descriptor, original configuration or history.
 Catalogue slots named `collections` or `sources` retain their independently admitted facts.
 Metadata shows this same shell to an owner. The authorized

@@ -85,6 +85,8 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
         resource.zone.primaryLanguage = body.configuration.primaryLanguage;
         if (body.configuration.headerMode) resource.zone.headerMode = body.configuration.headerMode;
         else delete resource.zone.headerMode;
+        if (body.configuration.sidebar) resource.zone.sidebar = true;
+        else delete resource.zone.sidebar;
         resource.zone.revision = '1';
         return response({ zone: resource.zone }, 201);
       }
@@ -209,6 +211,8 @@ export function zoneEditorFixture(visibility: Visibility = 'private') {
           resource.zone.primaryLanguage = body.configuration.primaryLanguage;
           if (body.configuration.headerMode) resource.zone.headerMode = body.configuration.headerMode;
           else delete resource.zone.headerMode;
+          if (body.configuration.sidebar) resource.zone.sidebar = true;
+          else delete resource.zone.sidebar;
 
           resource.zone.navigation = body.configuration.pages.map((page: { route: string }) => ({ route: page.route }));
         } else resource.zone.visibility = body.visibility;

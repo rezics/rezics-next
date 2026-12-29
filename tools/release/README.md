@@ -249,11 +249,12 @@ can find a known book, open an available chapter and return to it from their Lib
 
 ### Optional Zone homes
 
-By default, `main-web.json` leaves [the four shortcuts](../../docs/capabilities/zones/README.md#public-directory) on their
+By default, `main-web.json` leaves [the Zone shortcuts](../../docs/capabilities/zones/README.md#public-directory) on their
 built-in destinations. To select published Zone homes, supply distinct native Zone UUID strings in any
-of `BOOKS_ZONE_ID`, `CATALOGUE_ZONE_ID`, `ZONES_DIRECTORY_ZONE_ID` and `REALMS_DIRECTORY_ZONE_ID`.
+of `BOOKS_ZONE_ID`, `ASSETS_ZONE_ID`, `CATALOGUE_ZONE_ID`, `ZONES_DIRECTORY_ZONE_ID` and `REALMS_DIRECTORY_ZONE_ID`.
 Use `GUEST_SIDEBAR_ZONE_IDS` for an ordered comma-separated list of up to nine extra homes within
-4,096 characters. Three shortcuts already occupy the twelve-place sidebar. Omit unused keys. Preparation
+4,096 characters. Three shortcuts already occupy the twelve-place sidebar.
+Selecting Assets leaves eight extra places. Omit unused keys. Preparation
 rejects blanks, invalid IDs, conflicting shortcuts and any list that would drop a requested row.
 Web still checks public Home availability on each visit. These settings add no hosts or grants.
 

@@ -9,7 +9,8 @@ import {
   type ZoneConfiguration,
 } from '@rezics/composition';
 import { copyStarter } from '../../features/zones/manage/starters';
-import { assetZoneId } from '../fixtures/asset-examples';
+import { assetShelfTypes } from '@rezics/client/distribution';
+import { assetZoneId, exampleAssets } from '../fixtures/asset-examples';
 import type { ZonePageRequest, ZonePublic } from '../../zones/appearance';
 import { lightNovelZoneConfiguration } from '../fixtures/configured-zones/light-novels';
 import { catalogueIndexZoneConfiguration } from '../fixtures/configured-zones/catalogue-index';
@@ -17,7 +18,8 @@ import { seriesSpecialZoneConfiguration } from '../fixtures/configured-zones/ser
 import { topicEncyclopediaConfiguration } from '../fixtures/configured-zones/topic-encyclopedia';
 import { series } from '../fixtures/configured-zones/rainfall-station';
 import { examplePersonalAssets } from './example-personal-assets';
-import { platformSearch } from './platform-search';
+import { catalogueResults, platformSearch } from './platform-search';
+import { isRecord, languageList } from './languages';
 import type { FakeRoute } from '../fake-modules';
 import {
   catalogue,
@@ -230,6 +232,33 @@ export const platformDiscovery = searches.discover;
 
 export const routes: FakeRoute[] = [
   ...searches.routes,
+  {
+    method: 'POST',
+    path: '/v1/subjects:search',
+    story: async ({ request }) => {
+      const input = await request.json();
+      if (
+        !isRecord(input) ||
+        input.representation !== 'discovery-v1' ||
+        input.text ||
+        input.scope ||
+        input.cursor ||
+        input.geo ||
+        input.sort ||
+        typeof input.limit !== 'number' ||
+        input.limit < assetShelfTypes.length ||
+        JSON.stringify(input.filter) !== JSON.stringify({ and: [{ type: { in: assetShelfTypes } }] })
+      )
+        return;
+      // A small public index contains one example of each type. Other searches keep their own fixtures.
+      const locale = languageList(input.languages)[0] ?? 'en';
+      const results = assetShelfTypes.map((type) => {
+        const entry = exampleAssets.find((asset) => asset.type === type)!;
+        return { labels: entry.labels, descriptions: entry.descriptions, summary: searchHit(entry, locale).summary };
+      });
+      return { status: 200, ...catalogueResults(results) };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/zones/' + assetZoneId,

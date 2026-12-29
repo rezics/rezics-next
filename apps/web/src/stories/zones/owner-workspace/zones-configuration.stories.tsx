@@ -131,18 +131,22 @@ function EditorStory({ mode = 'ready' }: { mode?: Mode }) {
 export const Configuration: Story = { render: () => <EditorStory /> };
 
 export const ConfigureHeaderMode: Story = {
-  name: 'Choose and save the Zone header mode',
+  name: 'Save the Zone sidebar and header behavior',
   render: () => <EditorStory />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await userEvent.click(await view.findByText(m.zone_editor_appearance(), { selector: 'summary' }));
     const mode = await view.findByRole('combobox', { name: m.zone_editor_header_mode() });
+    const sidebar = () => view.getByRole('checkbox', { name: m.zone_editor_sidebar() });
+    await expect(sidebar()).not.toBeChecked();
+    await userEvent.click(sidebar());
     await expectSelectValue(mode, 'replace');
     await chooseSelectValue(mode, 'auto-hide');
     await userEvent.click(view.getByRole('button', { name: m.zone_editor_save() }));
     await view.findByText(m.zone_editor_saved());
     await userEvent.click(view.getByRole('button', { name: m.zone_editor_refresh() }));
     await expectSelectValue(mode, 'auto-hide');
+    await expect(sidebar()).toBeChecked();
   },
 };
 
