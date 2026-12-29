@@ -1,22 +1,7 @@
-import type { KernelClient } from '@rezics/client';
+import type { AgentClaim, AgentClaimPage, KernelClient } from '@rezics/client';
 import { readWithin } from '../accounts/management/read-deadline';
 
-export type AgentClaim = {
-  id: string;
-  accountId: string;
-  subjectId: string;
-  label: string | null;
-  relationship: 'pen_name' | 'representative';
-  origin: 'created' | 'reviewed';
-  visibility: 'private' | 'public';
-  visibilityRevision: string;
-  usable: boolean;
-  createdAt: string;
-  viewerActions: { action: string; operations: string[] }[];
-};
-export type AgentClaimPage = { claims: AgentClaim[]; next: string | null };
-export type PublicClaim = Pick<AgentClaim, 'accountId' | 'subjectId' | 'relationship' | 'origin'> & { label: string };
-export type PublicClaimPage = { claims: PublicClaim[]; next: string | null };
+export type { AgentClaim, PublicAgentClaimPage as PublicClaimPage } from '@rezics/client';
 export const claimPageSize = 20;
 
 export class ClaimFailure extends Error {

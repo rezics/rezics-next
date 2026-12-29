@@ -135,6 +135,13 @@ The generator walks each mounted method, its request and success types, and the 
 Narrow `result.error.status`, then `result.error.value.code` for code-specific extensions.
 Import client types through the package exports.
 
+Use `client.accounts({ accountId })['agent-claims']` for [managed names](../../services/kernel/src/access/agent-verification-contract.md).
+Use `client['public-agent-claims']` for reader-facing links. The public type omits the grant ID
+and visibility revision. Recheck a private page after a visibility conflict. A public link cannot
+authorize a manuscript. The same account's `['external-identities']` exposes a separate
+[contribution review](../../services/kernel/src/content/composition-contract.md#claim-a-pre-registration-discussion-post).
+Keep each link generation private and stop paging when it changes.
+
 Read the signed-in owner's [account preferences](../../services/kernel/src/access/preferences-contract.md#viewer-preferences)
 with `client.accounts({ accountId }).preferences.get()`. Use `decodePreferencePage` to read the confirmed
 version and `sidebar` together. A null layout selects the site's defaults. The same `isSidebarSettings`
