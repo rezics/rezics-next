@@ -119,7 +119,22 @@ export type VideoPlayback = {
   subtitles: { url: string; language: string; label: string; captions: boolean }[];
   previews: { baseUrl: string; trackId: number; intervalMs: number; count: number }[];
 };
-export type VideoResolution = { sources: VideoSource[]; nextCursor: string | null; blocked: boolean };
+export type VideoWatchSource = {
+  statementId: string;
+  url: string;
+  preferred?: boolean;
+  official?: boolean;
+  edition?: string;
+  timelineId?: string;
+  audio?: string[];
+  subtitles?: string[];
+};
+export type VideoResolution = {
+  sources: VideoSource[];
+  watch: VideoWatchSource[];
+  nextCursor: string | null;
+  blocked: boolean;
+};
 export type VideoSubmissionState = 'draft' | 'uploading' | 'verifying' | 'failed' | 'ready' | 'cancelled' | 'erased';
 export type VideoReviewState = 'pending' | 'approved' | 'rejected' | 'appealed';
 export type VideoAction =
@@ -206,7 +221,7 @@ export type VideoRequest = {
   moderate: VideoChange & { subjectId: string; reason: string; suspended: boolean };
   appearances: { subjectId: string; cursor?: string };
   summaries: { targets: VideoTarget[] };
-  resolve: VideoTarget & { cursor?: string };
+  resolve: VideoTarget & { cursor?: string; spoilerLevel?: 0 | 1 | 2 };
   begin: VideoTarget & { publicationId: string; revision: number };
 };
 export type VideoResponse = {
