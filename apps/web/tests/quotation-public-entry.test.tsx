@@ -37,6 +37,7 @@ const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
 const { candidateContext } = await import('../src/subject/candidates');
 const { sessionQuery } = await import('../src/session/query');
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 const { SubjectFrame } = await import('../src/features/pages/subject-frame');
 const { SubjectExploreSlot } = await import('../src/features/pages/subject-slots');
 const { viewTabLabels } = await import('../src/features/pages/route-support');
@@ -48,18 +49,23 @@ afterAll(async () => {
   restoreDomGlobals();
 });
 
-function slot(props: { subjectType?: string; context?: string; realm?: string; returnTo?: string; label?: string }) {
+function renderSlot(
+  client: QueryClient,
+  props: { subjectType?: string; context?: string; realm?: string; returnTo?: string; label?: string },
+) {
   const host = document.createElement('div');
   host.innerHTML = renderToStaticMarkup(
-    <SubjectExploreSlot
-      subjectId={work}
-      subjectType={props.subjectType ?? 'schema:Book'}
-      label={props.label ?? 'The Harbor'}
-      locale="en"
-      {...(props.context === undefined ? {} : { context: props.context })}
-      {...(props.realm === undefined ? {} : { realm: props.realm })}
-      {...(props.returnTo === undefined ? {} : { returnTo: props.returnTo })}
-    />,
+    <QueryClientProvider client={client}>
+      <SubjectExploreSlot
+        subjectId={work}
+        subjectType={props.subjectType ?? 'schema:Book'}
+        label={props.label ?? 'The Harbor'}
+        locale="en"
+        {...(props.context === undefined ? {} : { context: props.context })}
+        {...(props.realm === undefined ? {} : { realm: props.realm })}
+        {...(props.returnTo === undefined ? {} : { returnTo: props.returnTo })}
+      />
+    </QueryClientProvider>,
   );
   return host;
 }
@@ -73,7 +79,13 @@ test('SubjectFrame carries its observed Context through the installed quotation 
   nativeReads.length = 0;
   const origin = `/en/subjects/${work}/the-harbor/relations?context=${contextB}`;
   const direct = `/en/subjects/${work}/the-harbor/relations?node=adaptations#adaptations`;
-  const rootRoute = createRootRoute({ component: Outlet });
+  const rootRoute = createRootRoute({
+    component: () => (
+      <PageVisitBinding>
+        <Outlet />
+      </PageVisitBinding>
+    ),
+  });
   const subject = (view: 'overview' | 'relations', frameContext: string, context?: string, returnTo?: string) => (
     <SubjectFrame
       frame={{ id: work, type: 'schema:Book', context: frameContext, title: { text: 'The Harbor' }, summary: null }}
@@ -107,6 +119,7 @@ test('SubjectFrame carries its observed Context through the installed quotation 
   });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', csrfToken: null });
+  const slot = renderSlot.bind(null, client);
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);
