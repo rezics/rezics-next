@@ -395,17 +395,20 @@ function transformNode(
   };
 }
 
-function listChoices(nodes: Pick<EditorNode, 'props'>[], locale: string) {
+function listChoices(nodes: CompositionDocument['content'], locale: string) {
   const options = presentationMessageOptions(locale);
-  const choices = nodes
-    .filter(({ props }) => props.id)
-    .map(({ props }) => {
-      const title = props.title as string | Record<string, string>;
-      const name = title && pickText(title, locale).text.trim();
-      const order = bookOrderLabels(locale)[props.order as keyof ReturnType<typeof bookOrderLabels>];
-      const sort = listOrderLabels(locale)[props.sort as keyof ReturnType<typeof listOrderLabels>];
-      return { value: props.id as string, label: name || order || sort || m.curation_type({}, options) };
-    });
+  let orders: ReturnType<typeof bookOrderLabels> | undefined;
+  let sorts: ReturnType<typeof listOrderLabels> | undefined;
+  const choices = nodes.map(({ props }) => {
+    const title = props.title as string | Record<string, string>;
+    const name = title && pickText(title, locale).text.trim();
+    const label =
+      name ||
+      (orders ??= bookOrderLabels(locale))[props.order as BookFeedRead['order']] ||
+      (sorts ??= listOrderLabels(locale))[props.sort as keyof ReturnType<typeof listOrderLabels>] ||
+      m.curation_type({}, options);
+    return { value: props.id, label };
+  });
   const peers = identityPeers(
     choices,
     (choice) => choice.value,
@@ -428,15 +431,23 @@ function independentLists(registry: CompositionRegistry, document: CompositionDo
 }
 
 /** The source must be an independent, non-geographic Work list on this page. */
+function bookSourceLists(registry: CompositionRegistry, document: CompositionDocument) {
+  return independentLists(registry, document).filter((node) => isBookList(node) && node.props.id);
+}
+
+export function bookSourceIds(registry: CompositionRegistry, document: CompositionDocument) {
+  return bookSourceLists(registry, document).map(({ props }) => props.id);
+}
+
 export function bookSources(registry: CompositionRegistry, document: CompositionDocument, locale: string) {
-  return listChoices(independentLists(registry, document).filter(isBookList), locale);
+  return listChoices(bookSourceLists(registry, document), locale);
 }
 
 export function listTabChoices(children: unknown, locale: string) {
   if (!Array.isArray(children)) return [];
   // Normalize Puck's type rows and cleared optional JSON fields just as Save does.
   const tabs = toComposition({ root: { props: {} }, content: children }).content.filter(isListTab);
-  return listChoices(tabs, locale);
+  return listChoices(tabs.filter(({ props }) => props.id), locale);
 }
 
 export function listOrderLabels(locale: string) {
@@ -571,7 +582,7 @@ export function editorConfig(
         config.defaultProps = {
           ...defaultProps,
           get source() {
-            return bookSources(registry, currentDocument(), locale)[0]?.value ?? '';
+            return bookSourceIds(registry, currentDocument())[0] ?? '';
           },
         };
       }
