@@ -1,5 +1,3 @@
-import { useEffect, useRef } from 'react';
-import { useRouter } from '@tanstack/react-router';
 import {
   PAGE_GLOBAL_CONTEXT,
   type RelatedWorkReason,
@@ -11,11 +9,12 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
-import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
-import { relatedBookVisit, useRelatedBookOpen } from '../catalogue/literary-reader/related-visit';
-import { literaryAddress } from '../catalogue/literary-reader/navigation';
-import { useLiteraryVisitLocation } from '../catalogue/literary-visit/location';
-import { literaryFocusId } from '../catalogue/literary-visit/navigation';
+import {
+  relatedBookDirectory,
+  relatedBookVisit,
+  useRelatedBookOpen,
+  useRelatedDirectoryReturn,
+} from '../catalogue/literary-reader/related-visit';
 import { nativePageMessage, PageReadState } from './page-read-state';
 import { OverviewHeading, OverviewSection, useOverview } from './overview-section';
 import { CoverList } from './cover-list';
@@ -23,9 +22,6 @@ import { usePanelAnchor, type Item } from './overview-context';
 import { isRecord } from './shared';
 import { subjectStreamHref } from './subject-streams';
 import { nativeSummary } from './type-list-page-admission';
-import { withSubjectVisitReturn } from './subject-visit-navigation';
-
-const directoryFocus = 'related:directory';
 
 function reason(value: unknown): value is RelatedWorkReason {
   return (
@@ -82,63 +78,23 @@ export function BookRelatedWorks({
   const state = useOverview(node);
   const id = usePanelAnchor(node);
   const open = useRelatedBookOpen(state?.value.cacheReader, directory ? 'book-directory' : 'book-relations');
-  const list = useRef<HTMLUListElement>(null);
-  const location = useLiteraryVisitLocation();
-  const router = useRouter({ warn: false });
   const context = state?.value.context?.id;
-  const cacheReader = state?.value.cacheReader ?? undefined;
   const section = state?.section;
-  useEffect(() => {
-    if (!directory || !list.current || id !== node) return;
-    const find = (key: string) => {
-      const item = document.getElementById(key);
-      return item && list.current?.contains(item)
-        ? (item.querySelector<HTMLAnchorElement>('a[href]') ?? undefined)
-        : undefined;
-    };
-    if (router && restoreHistoryReturnFocus(router, 'book-directory', list.current, cacheReader, find)) return;
-    if (
-      !location.invalid &&
-      location.focus?.startsWith('related:') &&
-      (!location.hasContext || location.context === context)
-    )
-      find(literaryFocusId(location.focus))?.focus();
-  }, [
-    directory,
-    id,
+  const list = useRelatedDirectoryReturn({
+    directory: id === node ? directory : undefined,
     node,
-    cacheReader,
+    reader: state?.value.cacheReader ?? undefined,
     context,
-    location.focus,
-    location.hasContext,
-    location.context,
-    location.invalid,
-    router,
-    section?.ok,
-  ]);
+    ready: section?.ok,
+  });
   if (!state?.value.subject) return null;
   const { value } = state;
   const options = { locale: value.locale as never };
   const title = m.work_franchise_title({}, options);
-  const headingId = directory ? id + '-title' : literaryFocusId(directoryFocus);
+  const preview = directory ? undefined : relatedBookDirectory(value, href);
+  const headingId = preview?.headingId ?? id + '-title';
+  const directoryHref = preview?.href;
   const Link = value.link;
-  const directoryHref =
-    !directory && href
-      ? withSubjectVisitReturn(
-          href,
-          literaryAddress({
-            id: state.value.subject,
-            label: value.subjectLabel ?? '',
-            view: 'overview',
-            locale: value.locale,
-            realm:
-              value.realm ?? (value.context?.population.kind === 'realm' ? value.context.population.id : undefined),
-            context: value.context,
-            focus: directoryFocus,
-          }),
-          value.locale,
-        )
-      : undefined;
   const body =
     section?.ok &&
     section.read.kind === 'relatedWorks' &&
