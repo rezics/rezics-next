@@ -7,7 +7,8 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
 1. **Branch from current local `dev`.** Confirm it includes the advertised Origin `dev` before starting.
    Give each assignment one owner, named branch and linked worktree.
    Shared writers need disjoint files and one integration writer. Track [temporary checkouts](#temporary-checkouts) with their parent task.
-2. **Review in the task worktree.** Review the handoff, relevant uncommitted work, local `dev` and live Origin.
+2. **Review in the task worktree.** Preserve [deliverables](#deliverables) before releasing the checkout.
+   Review the handoff, relevant uncommitted work, local `dev` and live Origin.
    Review the combined behavior even after a clean merge. Coordinate shared conflicts with affected owners.
 3. **Commit and hand off.** Follow [maximum efficiency mode](docs/development/delivery.md#maximum-efficiency-mode).
    Give the manager the revision and any unresolved conflicts. Release the worktree from writers and checks.
@@ -37,6 +38,27 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
 Use [development commands](docs/development/README.md#commands) for local setup and
 [check selection](docs/development/verification.md#check-selection-and-failures) for the affected boundary.
 Keep maintained release pointers and the read-only legacy references.
+
+## Deliverables
+
+When someone will reopen, import or update a result, give them a durable copy.
+Keep product decisions, [research evidence](docs/development/documentation.md#research)
+and public examples with their owners here. For a private report, demo, workbook or
+dataset, use the `deliverables` repository beside the **primary** checkout. From a linked
+worktree, locate the primary checkout with `git worktree list --porcelain`. Public builds,
+documentation and development must work without access to the private repository.
+
+1. Find the existing topic in the private catalogue. Follow its repository instructions.
+   Review the selected files for rights and disclosure, including embedded data and file
+   metadata. Exclude credentials, private infrastructure, recovery inputs and raw runs.
+2. Save the usable result, required editable inputs and reproduction steps together.
+   Identify the source revision and any missing dependencies. Update the catalogue and
+   verify the result outside the task workspace. Give the recipient the stable path.
+3. Before removing an original, confirm the saved copy is recoverable and check existing
+   links. If publication is blocked, keep a durable local copy and report what remains.
+
+Clean only released scratch. Preserve active work, local state, [check evidence](docs/development/checks/evidence.md#evidence-and-repair)
+and managed snapshots. Never bulk-upload or purge `.temp/`.
 
 ## Temporary checkouts
 
