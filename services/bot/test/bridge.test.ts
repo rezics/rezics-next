@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { Database } from 'bun:sqlite';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Commands } from '../src/commands.ts';
@@ -540,6 +541,29 @@ test('a guest-readable poll can be shared but never becomes a public auto-reply 
     expect(f.writes).toHaveLength(0);
   } finally {
     f.close();
+  }
+});
+
+test('enabling contributions on an incompatible queue refuses startup before changing the store', () => {
+  mkdirSync('.temp', { recursive: true });
+  const dir = mkdtempSync('.temp/bot-');
+  const file = dir + '/state.sqlite';
+  try {
+    const db = new Database(file, { create: true });
+    db.run("CREATE TABLE jobs(mode TEXT CHECK (mode='relay')); INSERT INTO jobs VALUES ('relay')");
+    db.close();
+    expect(() => new Store(file, { ...bot, contributionChats: new Set([group.id]) }, api)).toThrow(
+      'Unset BOT_CONTRIBUTION_CHATS',
+    );
+    const saved = new Database(file, { readonly: true });
+    try {
+      expect(saved.query('SELECT mode FROM jobs').all()).toEqual([{ mode: 'relay' }]);
+      expect(saved.query("SELECT name FROM sqlite_schema WHERE type='table'").all()).toEqual([{ name: 'jobs' }]);
+    } finally {
+      saved.close();
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

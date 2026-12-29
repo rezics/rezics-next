@@ -1,6 +1,15 @@
 import { messages } from './messages.ts';
 import { Database } from 'bun:sqlite';
-import { DAY, type Deployment, type Destination, type Room, type Schedule, type Source, type Target } from './model.ts';
+import {
+  ConfigurationError,
+  DAY,
+  type Deployment,
+  type Destination,
+  type Room,
+  type Schedule,
+  type Source,
+  type Target,
+} from './model.ts';
 
 type Param = string | number | null;
 export type Settings = { placeId: string; follow: number; merge: number; relay: number };
@@ -58,6 +67,7 @@ export type Watch = Room & {
   deliveryFailures: number;
 };
 
+const publisherConstraint = "CHECK ((mode IN ('relay','contribute')) = (grantId IS NULL))";
 const schema = `
   PRAGMA locking_mode = EXCLUSIVE;
   PRAGMA journal_mode = WAL;
@@ -97,7 +107,7 @@ const schema = `
     accountId TEXT NOT NULL, grantId TEXT, placeId TEXT NOT NULL,
     destination TEXT NOT NULL, text TEXT, body TEXT, first INTEGER, last INTEGER,
     firstDate INTEGER, lastDate INTEGER, created INTEGER, due INTEGER, failures INTEGER DEFAULT 0,
-    CHECK ((mode IN ('relay','contribute')) = (grantId IS NULL)),
+    ${publisherConstraint},
     FOREIGN KEY (grantId) REFERENCES bindings(grantId) ON DELETE CASCADE
   );
   CREATE INDEX IF NOT EXISTS due_jobs ON jobs (due);
@@ -133,6 +143,17 @@ export class Store {
 
   constructor(file: string, deployment: Deployment, kernel: string) {
     this.db = new Database(file, { create: true, strict: true });
+    // CREATE TABLE IF NOT EXISTS cannot change an installed queue's constraint.
+    // Refuse before modifying state, registering commands or consuming an update.
+    if (deployment.contributionChats?.size) {
+      const jobs = this.one<{ sql: string }>("SELECT sql FROM sqlite_schema WHERE type='table' AND name='jobs'");
+      if (jobs && !jobs.sql.includes(publisherConstraint)) {
+        this.db.close();
+        throw new ConfigurationError(
+          'This queue cannot accept contributions. Unset BOT_CONTRIBUTION_CHATS and restart with the existing store.',
+        );
+      }
+    }
     this.db.run(schema);
     const identity = JSON.stringify([deployment.profile.id, deployment.account, deployment.web, kernel]);
     if (this.get('deployment') && this.get('deployment') !== identity)

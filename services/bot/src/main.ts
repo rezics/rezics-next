@@ -5,13 +5,11 @@ import { localMergeModel } from './merge-model.ts';
 import { Commands } from './commands.ts';
 import { Delivery } from './delivery.ts';
 import { KernelApi } from './kernel.ts';
-import { RemoteError, resourceId, retryTime, type Update } from './model.ts';
+import { ConfigurationError, RemoteError, resourceId, retryTime, type Update } from './model.ts';
 import { Publisher } from './publishing.ts';
 import { Store } from './store.ts';
 import { scan } from './subscriptions.ts';
 import { TelegramApi } from './telegram.ts';
-
-class ConfigurationError extends Error {}
 
 function required(name: string) {
   const value = process.env[name]?.trim();

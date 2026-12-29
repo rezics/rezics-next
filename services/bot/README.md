@@ -106,7 +106,9 @@ The pre-release SQLite jobs table now permits explicit contributions. For instal
 the previous constraint, keep contributions disabled and drain pending work with the previous
 version before switching. Preserve the complete private store and replay state. Never reset
 an installed database or discard consent, pending jobs or offsets to enable this option.
-Enable contributions only on a compatible store.
+Enable contributions only on a compatible store. With the group list configured, the bot
+checks the installed queue before it changes state or consumes any updates. If it refuses
+the queue, unset `BOT_CONTRIBUTION_CHATS` and restart with the existing store.
 
 ## Publish as a group
 

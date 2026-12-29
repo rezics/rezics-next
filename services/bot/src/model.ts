@@ -95,6 +95,8 @@ export type Deployment = {
   mergeModel?: MergeModel;
 };
 
+export class ConfigurationError extends Error {}
+
 // Never copy arbitrary provider text, identifiers or request URLs into a log or chat.
 export class RemoteError extends Error {
   constructor(
