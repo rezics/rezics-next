@@ -51,7 +51,7 @@ async function render(
 
 // This is DOM/content coverage; actual layout at phone390 and desktop1280 remains in the populated stories.
 test('Subject credits preserve readable person role character and credited-as information and relation headings and continuations use recognizable labels', async () => {
-  const page = longCreditPage();
+  const page = longCreditPage(qualifiedRealm);
   const plan = planReads(platformRegistry, page.document as CompositionDocument, pageContext(page));
   const cast = page.reads[plan.nodes.cast!]!.body as {
     relations: { target: string; label: string; statement: Stmt; summary: { id: string; label: { value: string } } }[];
@@ -66,7 +66,6 @@ test('Subject credits preserve readable person role character and credited-as in
   unqualified.label = 'A performer whose complete name also needs enough room to wrap over several lines';
   unqualified.summary.label.value = unqualified.label;
   cast.relations.push(unqualified);
-  page.context = { id: qualifiedRealm, population: { kind: 'realm', id: qualifiedRealm, title: 'Cast community' } };
   for (const locale of locales) {
     const host = await render(page, locale);
     const section = host.querySelector('[data-node="cast"]')!;

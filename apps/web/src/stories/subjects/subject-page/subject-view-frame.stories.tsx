@@ -1,9 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { within } from 'storybook/test';
+import { defaultStoryAdmissions } from '../../../../.storybook/admissions';
 import { SubjectPage, type SubjectPageData } from '../../../features/pages/subject';
 import { subjectPageMessages, viewTabLabels } from '../../../features/pages/route-support';
 import { subjectTabs } from '../../../features/pages/views';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import recordedPage from '../../../kernel/recorded/subject-page.json';
+import { prepareGuestRelationsDiscovery } from '../../../kernel/fake/knowledge-subject-relations';
 import { continuationSubject } from '../../../kernel/fake/view-continuation';
 import { subjectHref } from '../../../subject/subject-href';
 import { AppShell } from '../../../shell/shell';
@@ -25,8 +29,20 @@ export const Details: Story = {
 
 export const Relations: Story = {
   name: 'Relations',
-  play: pageReady,
-  render: () => <PageStory visitor="Signed Out" path={`${pagePaths.subject}/relations`} />,
+  parameters: { admitted: [...defaultStoryAdmissions, 'search'] },
+  play: async (context) => {
+    await pageReady(context);
+    await within(context.canvasElement).findByText(m.knowledge_discovery_empty(), {
+      selector: '[data-slot="subject-knowledge"][data-discovery-state="empty-terminal"] [role="status"]',
+    });
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={`${pagePaths.subject}/relations`}
+      prepareFixture={prepareGuestRelationsDiscovery}
+    />
+  ),
 };
 
 export const LargeData: Story = {

@@ -94,13 +94,14 @@ async function reader() {
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host);
+  const origin = (lifetime: string) => ({ lifetime, isCurrent: () => active, refreshEntry: async () => true });
   let props: Props = {
     subject: { id: entry.subjectId, label: 'Book' },
     session: { state: 'signed-in', subject: 'A', csrfToken: 'session-csrf' },
     admitted: true,
     returnTo: '/en/subjects/subject-1/book',
     entryGuard: guard,
-    origin: { lifetime: 'original', isCurrent: () => active, refreshEntry: async () => true },
+    origin: origin('original'),
     transport,
   };
   const render = async (changes: Partial<Props> = {}) => {
@@ -170,6 +171,7 @@ async function reader() {
     writes,
     sources,
     client,
+    origin,
     setLatest: (value: PersonalEntry) => {
       latest = value;
     },
@@ -439,7 +441,7 @@ test('origin: diary decision and focus, independent source editing and retiremen
       await pause();
     });
     expect(r.writes).toHaveLength(0);
-    await r.render({ origin: { lifetime: 'visit-2', isCurrent: () => true, refreshEntry: async () => true } });
+    await r.render({ origin: r.origin('visit-2') });
     expect(r.note().value).toBe(entry.note!);
     await r.change(r.rank(), '2');
     await r.click(m.library_annotation_review());
@@ -452,12 +454,16 @@ test('origin: diary decision and focus, independent source editing and retiremen
     expect(r.rank().value).toBe('7');
     for (const changes of [
       { admitted: false },
-      { session: { state: 'signed-out' as const } },
+      { session: { state: 'signed-out' as const, csrfToken: null, subject: null } },
       { subject: { id: 'other', label: 'Other' } },
     ]) {
       await r.change(r.note(), 'PRIVATE RETIRED DRAFT');
+      if ('session' in changes || 'admitted' in changes) r.setActive(false);
       await r.render(changes);
       expect(r.host.textContent).not.toContain('PRIVATE RETIRED DRAFT');
+      if ('session' in changes) expect(r.host.textContent).toContain(m.library_rich_entry_signed_out());
+      if ('admitted' in changes) expect(r.host.textContent).toContain(m.library_rich_entry_unavailable());
+      r.setActive(true);
       await r.render({
         admitted: true,
         subject: { id: entry.subjectId, label: 'Book' },
@@ -467,9 +473,13 @@ test('origin: diary decision and focus, independent source editing and retiremen
     }
     await r.change(r.note(), 'ABA draft');
     r.setActive(false);
-    await r.render({ origin: { lifetime: 'original-aba', isCurrent: () => false, refreshEntry: async () => true } });
+    await r.render();
+    expect(r.host.textContent).toContain(m.library_rich_entry_source_retired());
+    expect(r.host.querySelector('textarea')).toBeNull();
     r.setActive(true);
-    await r.render({ origin: { lifetime: 'visit-3', isCurrent: () => true, refreshEntry: async () => true } });
+    await r.render();
+    expect(r.host.textContent).toContain(m.library_rich_entry_source_retired());
+    await r.render({ origin: r.origin('visit-3') });
     expect(r.note().value).toBe(entry.note!);
     await r.change(r.rank(), '2');
     await r.click(m.library_annotation_review());

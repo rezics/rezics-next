@@ -728,6 +728,12 @@ function PrivateEntryReview({
       </p>
     );
   }
+  if (session.state === 'signed-out') {
+    return <p className="mt-4 text-sm text-muted-foreground">{m.library_rich_entry_signed_out()}</p>;
+  }
+  if (!enabled) {
+    return <p className="mt-4 text-sm text-muted-foreground">{m.library_rich_entry_unavailable()}</p>;
+  }
   if (!origin.isCurrent() || retired.current) {
     retired.current = true;
     return (
@@ -735,12 +741,6 @@ function PrivateEntryReview({
         {m.library_rich_entry_source_retired()}
       </p>
     );
-  }
-  if (session.state === 'signed-out') {
-    return <p className="mt-4 text-sm text-muted-foreground">{m.library_rich_entry_signed_out()}</p>;
-  }
-  if (!enabled) {
-    return <p className="mt-4 text-sm text-muted-foreground">{m.library_rich_entry_unavailable()}</p>;
   }
   if (query.isPending) {
     return (

@@ -7689,8 +7689,7 @@ async function boundedTextChild(
   host: Host,
   step: string,
   retryable = true,
-): Promise<[number, string]> {
-  let output = '';
+): Promise<{ code: number; stdout: string; stderr: string }> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let expired = false;
   let expire!: () => void;
@@ -7704,8 +7703,10 @@ async function boundedTextChild(
       expire();
     }, noProgressMs);
   };
-  const read = async (stream: typeof child.stdout): Promise<void> => {
-    if (!(stream instanceof ReadableStream)) return;
+  // Both pipes report progress, but only stdout carries the remote protocol.
+  const read = async (stream: typeof child.stdout): Promise<string> => {
+    if (!(stream instanceof ReadableStream)) return '';
+    let output = '';
     const reader = stream.getReader();
     const decoder = new TextDecoder();
     while (true) {
@@ -7714,11 +7715,11 @@ async function boundedTextChild(
       output += decoder.decode(value, { stream: true });
       arm();
     }
-    output += decoder.decode();
+    return output + decoder.decode();
   };
   arm();
   const completion = Promise.all([finished(child, signal), read(child.stdout), read(child.stderr)]).then(
-    ([code]) => code,
+    ([code, stdout, stderr]) => ({ code, stdout, stderr }),
   );
   try {
     const result = await Promise.race([completion, timedOut.then(() => null)]);
@@ -7728,7 +7729,7 @@ async function boundedTextChild(
       if (signal.aborted) throw new Aborted();
       throw new RemoteTransportError(host.name, step, REMOTE_TRANSPORT_FAILURE, retryable);
     }
-    return [result, output];
+    return result;
   } finally {
     clearTimeout(timer);
     if (expired && !child.killed) await stopAndReap(child);
@@ -8180,7 +8181,7 @@ async function copyReturns(
     { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' },
   );
   const transferLimit = transferTimeout(options);
-  const [probed, output] = await boundedTextChild(probe, signal, transferLimit, host, 'returns probe', false);
+  const { code: probed, stdout } = await boundedTextChild(probe, signal, transferLimit, host, 'returns probe', false);
   if (signal.aborted) throw new Aborted();
   if (probed !== 0) throw new RemoteTransportError(host.name, 'returns probe', probed, false);
   const present: string[] = [];
@@ -8188,7 +8189,7 @@ async function copyReturns(
   const seen = new Set<string>();
   let manifest: RemoteReturnedArtifact[] | undefined;
   let remoteZstd = false;
-  for (const line of output.split('\n')) {
+  for (const line of stdout.split('\n')) {
     if (/^(UNSAFE |OVERSIZE |OVERSIZE_RETURN_SET$)/.test(line)) {
       throw new Error(`remote-check: refused returned output from ${host.name}: ${line}`);
     }
@@ -8697,15 +8698,12 @@ async function cleanupPreparedRun(prepared: PreparedRun, unacknowledgedLease = f
         ],
         { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', env: process.env },
       );
-      const [cleaned, output] = await boundedTextChild(
-        cleanup,
-        new AbortController().signal,
-        60_000,
-        prepared.host,
-        'run cleanup',
-        false,
-      );
-      if (cleaned !== 0 || output.trim() !== `CLEANED ${prepared.id}`) {
+      const {
+        code: cleaned,
+        stdout,
+        stderr,
+      } = await boundedTextChild(cleanup, new AbortController().signal, 60_000, prepared.host, 'run cleanup', false);
+      if (cleaned !== 0 || stdout.trim() !== `CLEANED ${prepared.id}`) {
         throw new RemoteTransportError(
           prepared.host.name,
           'run cleanup verification',
@@ -8713,7 +8711,7 @@ async function cleanupPreparedRun(prepared: PreparedRun, unacknowledgedLease = f
           false,
           cleaned === 0
             ? 'expected run cleanup acknowledgement was missing'
-            : sshExitDetail(prepared.host, cleaned, output),
+            : sshExitDetail(prepared.host, cleaned, stderr),
         );
       }
       return {
@@ -8750,7 +8748,7 @@ async function stopPreparedRun(prepared: PreparedRun): Promise<void> {
         ],
         { stdin: 'ignore', stdout: 'pipe', stderr: 'pipe', env: process.env },
       );
-      const [code, output] = await boundedTextChild(
+      const { code, stdout } = await boundedTextChild(
         child,
         new AbortController().signal,
         30_000,
@@ -8758,7 +8756,7 @@ async function stopPreparedRun(prepared: PreparedRun): Promise<void> {
         'original run stop',
         false,
       );
-      if (code !== 0 || output.trim() !== 'STOPPED')
+      if (code !== 0 || stdout.trim() !== 'STOPPED')
         throw new RemoteTransportError(
           prepared.host.name,
           'original run stop verification',
@@ -8782,7 +8780,7 @@ file=${quote(`${ROOT}/receipts/${prepared.id}/run-lifetime-status.json`)}
 [ -r "$file" ] || file=${quote(`${prepared.directory}/run-lifetime-status.json`)}
 if [ -r "$file" ]; then printf '%s' ${quote(RUN_LIFETIME_FAILURE_MARKER)}; head -c 4096 "$file"; printf '\\n'; fi`;
   const result = await boundedSsh(prepared.host, prepared.connectionId, script, 'run lifetime receipt', 5_000);
-  const receipt = result.code === 0 ? parseRunLifetimeFailure(result.output) : null;
+  const receipt = result.code === 0 ? parseRunLifetimeFailure(result.stdout) : null;
   if (receipt && receipt.host === prepared.host.name && receipt.run === prepared.id) {
     const path = join(workspace, '.temp/remote-check/receipts', prepared.id);
     mkdirSync(path, { recursive: true });
@@ -8811,8 +8809,8 @@ print(json.dumps(value))`;
   const script = `# REMOTE_CHECK_PHYSICAL_RESOURCES\npython3 -c ${quote(reader)}`;
   try {
     const result = await boundedSsh(prepared.host, prepared.connectionId, script, 'physical resource receipt', 1000);
-    if (result.code !== 0 || !result.output.trim()) return null;
-    const resources = JSON.parse(result.output);
+    if (result.code !== 0 || !result.stdout.trim()) return null;
+    const resources = JSON.parse(result.stdout);
     const receipt = parseRemotePhysicalRunReceipt({
       schema: 1,
       host: prepared.host.name,

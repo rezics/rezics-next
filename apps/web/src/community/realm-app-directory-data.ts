@@ -1,5 +1,5 @@
 import { directorySelectionLimit, isDirectoryAppId, validDirectoryApp, type DirectoryApp } from '@rezics/auth-contract';
-import { boundedBytes, rawJson } from '../security/bounded-body';
+import { readBoundedJson } from '../security/bounded-body';
 import { trustedAuthUrl } from '../settings/account-safety-links';
 
 export type RealmAppQuery = { after?: string; appIds?: string[] };
@@ -60,7 +60,7 @@ export async function fetchRealmApps(
     await response.body?.cancel();
     unavailable();
   }
-  const body = rawJson(await boundedBytes(response, 48 * 1024));
+  const body = await readBoundedJson(response, 48 * 1024);
   if (
     signal.aborted ||
     !body ||

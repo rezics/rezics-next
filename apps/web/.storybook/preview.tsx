@@ -1,6 +1,6 @@
 import { catalogueLinks } from '../../../scripts/storybook/overview-links';
 import { toolbar, viewport } from '../../../scripts/storybook/toolbar';
-import { PERSONAL_QUESTION_OPERATION_MARKERS } from '@rezics/operations/protocol';
+import { defaultStoryAdmissions } from './admissions';
 import { LocaleProvider } from '@rezics/ui/locale';
 import type { Preview } from '@storybook/react-vite';
 import { useEffect, type ReactNode } from 'react';
@@ -64,20 +64,7 @@ const preview: Preview = {
     ...connectedStoryProviders.decorators,
     (Story, context) => {
       setStoryReportPreview(context.parameters.reportPreview === true);
-      setFakeAdmitted(
-        context.parameters.admitted ?? [
-          'selling',
-          'purchases',
-          'agent_verification',
-          'personal_library',
-          ...PERSONAL_QUESTION_OPERATION_MARKERS,
-          'library_entry.restore',
-          'reading_progress',
-          'library_continue.list',
-          'library_record.followed',
-          'collections',
-        ],
-      );
+      setFakeAdmitted(context.parameters.admitted ?? defaultStoryAdmissions);
       const theme = context.globals.theme === 'dark' ? 'dark' : 'light';
       const locale = setPreviewLocale(context.globals.locale);
       document.documentElement.classList.remove('light', 'dark');

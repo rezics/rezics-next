@@ -90,7 +90,7 @@ Success is closed `200` JSON:
 
 Omitted `view` and `view=BASIC` preserve the original closed rows exactly, with no `subject` property. `FULL`
 adds the optional nullable native
-[`SubjectSummarySchema`](../../services/kernel/src/semantic/http/summaries.ts): `id`, `type`, `types`, nullable
+[`SubjectSummarySchema`](../../services/kernel/src/semantic/contract/summaries.ts): `id`, `type`, `types`, nullable
 `label: { value, language }`, `creativeWork` and nullable native `cover`. A cover retains only that schema's media,
 dimensions, placeholder, variants, focal point and credit fields. A missing or withheld summary is null; it neither
 removes a qualifying canonical ID nor grants access to its header. Summary failure retains the actual failure.
