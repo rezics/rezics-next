@@ -4,6 +4,7 @@ import { useRegisterHeaderSearchPreset } from './preset';
 
 type PageFind = {
   label: string;
+  compactPlaceholder?: string;
   query: string;
   onSubmit: (text: string) => void;
   maxLength?: number;
@@ -12,7 +13,15 @@ type PageFind = {
 };
 
 /** Find in one admitted page of rows. Leave the inline field in place until the shell takes ownership. */
-export function usePageFind({ label, query, maxLength, enabled = true, isCurrent, onSubmit }: PageFind) {
+export function usePageFind({
+  label,
+  compactPlaceholder,
+  query,
+  maxLength,
+  enabled = true,
+  isCurrent,
+  onSubmit,
+}: PageFind) {
   const handlers = useRef({ isCurrent, onSubmit });
   useLayoutEffect(() => {
     handlers.current = { isCurrent, onSubmit };
@@ -27,6 +36,7 @@ export function usePageFind({ label, query, maxLength, enabled = true, isCurrent
         label,
         scopeLabel,
         placeholder: label,
+        ...(compactPlaceholder && { compactPlaceholder }),
         query,
         ...(maxLength !== undefined && { maxLength }),
         onSubmit(text: string) {
@@ -34,6 +44,6 @@ export function usePageFind({ label, query, maxLength, enabled = true, isCurrent
         },
       },
     };
-  }, [enabled, label, scopeLabel, query, maxLength]);
+  }, [enabled, label, scopeLabel, compactPlaceholder, query, maxLength]);
   return useRegisterHeaderSearchPreset(preset);
 }

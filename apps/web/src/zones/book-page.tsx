@@ -1,10 +1,13 @@
 import { ResourceDetails } from '../resource-details';
+import { isZoneLead } from './zone-prose';
+import { ZoneBookCharacters } from './book-characters';
 import { BooksZoneBar } from '../books/catalogue/zone-bar';
 import type { ZoneSlotProjection } from './slots';
 import { TermIdentity } from './term-identity';
 import {
   bookFeedFilter,
   type ListTab,
+  type PageFilter,
   MAX_BOOK_FILTERS,
   type BookFeedRead,
   type CompositionNode,
@@ -31,13 +34,16 @@ import { bookFilterShareHref, BookFilterShare } from './book-filter-share';
 import { FeaturedCarousel } from '../discovery/featured-carousel';
 import { bookFeedCaption } from './book-feed-caption';
 import { bookEditorialNames } from './book-editorial-names';
-import { ZoneListWindow, zoneReadingLayout } from './reading-sections';
+import { readingComponents, ZoneListWindow, zoneReadingLayout } from './reading-sections';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
 import {
   appliesBookFilters,
   bookCollectionRow,
+  canAddBookFilter,
   bookFilterHref,
+  hasBookSelection,
+  listBookSelection,
   matchesBookFilter,
   zoneListMemberHref,
   zoneVisitHref,
@@ -49,6 +55,7 @@ type BookContext = {
   page: ReceivedZonePage;
   nodes: Map<string, CompositionNode>;
   showNavigation: boolean;
+  leadHeading: string | undefined;
 };
 
 const Books = createContext<BookContext | undefined>(undefined);
@@ -58,6 +65,7 @@ export function bookPageContext(
   visit: ZoneVisit,
   home?: ZoneSlotProjection,
   layout = zoneReadingLayout(page.document),
+  embedded = false,
 ): BookContext | undefined {
   if (
     visit.target.kind !== 'route' ||
@@ -68,7 +76,7 @@ export function bookPageContext(
     return;
   const { nodes, activeLists } = layout;
   // A classification read with no eligible terms is still a scoped Books page.
-  let enabled = page.classifications !== undefined || !!visit.selection?.filters?.length;
+  let enabled = page.classifications !== undefined || hasBookSelection(visit.selection);
   for (const node of nodes.values()) {
     if (
       node.type === 'BookEditorial' ||
@@ -85,7 +93,7 @@ export function bookPageContext(
   // A site entrance alone says nothing about the subject of this page. Require a visible,
   // active Work list with a matching native read before mounting personal reading controls.
   let showNavigation = false;
-  if (home && visit.target.route === '' && !visit.cursor && !visit.selection?.filters?.length) {
+  if (home && visit.target.route === '' && !visit.cursor && !hasBookSelection(visit.selection)) {
     for (const { type, props } of nodes.values()) {
       if (type !== 'TypeList' || !supportsBookFilters(props)) continue;
       const key = home.plan.nodes[props.id];
@@ -97,7 +105,17 @@ export function bookPageContext(
       }
     }
   }
-  return enabled || showNavigation ? { visit, page, nodes, showNavigation } : undefined;
+  if (!enabled && !showNavigation) return;
+  // The Zone masthead already names the shelf Home. Preserve the authored H1 for navigation.
+  const lead = page.document.content.slice(0, 2);
+  const leadHeading =
+    !embedded &&
+    !visit.target.route &&
+    lead[0]?.type === 'Heading' &&
+    isZoneLead({ ...page.document, content: lead }, page.zone, visit.locale)
+      ? lead[0].props.id
+      : undefined;
+  return { visit, page, nodes, showNavigation, leadHeading };
 }
 
 export function BookPage({ context, children }: { context: BookContext; children: ReactNode }) {
@@ -109,14 +127,20 @@ export function BookPage({ context, children }: { context: BookContext; children
   );
 }
 
+function BookHeading(props: Record<string, unknown>) {
+  const context = useContext(Books);
+  const heading = <readingComponents.Heading {...props} />;
+  return context?.leadHeading && context.leadHeading === props.id ? <div className="sr-only">{heading}</div> : heading;
+}
+
 function choiceClass(active: boolean) {
   return cn(
     buttonVariants({
-      variant: active ? 'secondary' : 'ghost',
+      variant: active ? 'default' : 'secondary',
       size: 'sm',
     }),
     'ui-control-sm min-w-0 text-start',
-    active && 'font-semibold text-primary',
+    active && 'font-semibold',
   );
 }
 
@@ -169,15 +193,34 @@ function BookFilterLimit({ context, node, locale }: { context: BookContext; node
   );
 }
 
-function BookFilters({ context, node, title }: { context: BookContext; node: string; title: string }) {
+function BookFilters({
+  context,
+  node,
+  title,
+  filter,
+}: {
+  context: BookContext;
+  node: string;
+  title: string;
+  filter: PageFilter;
+}) {
   const { visit, page } = context;
-  const selected = visit.selection?.filters?.filter((term) => term.node === node) ?? [];
+  const selection = listBookSelection(visit.selection, node);
+  const selected = selection?.filters ?? [];
+  const bands = selection?.characterBands?.[node] ?? [];
   const locale: Locale = isLocale(visit.locale) ? visit.locale : 'en';
   const options = { locale };
   const terms = page.classifications?.filter((term) => term.node === node) ?? [];
-  if (!terms.length && !selected.length) return null;
+  const list = context.nodes.get(node);
+  // Keep unrelated previews compact. A paged list, its confirmed preview or the classification host supports narrowing.
+  if (!selection && !terms.length && !list?.props.paged && !list?.props.statisticLabel) return null;
   const atLimit = visit.selection?.filters?.length === MAX_BOOK_FILTERS;
-  const share = bookFilterShareHref(context, node);
+  const blocked = new Set(
+    terms.filter(
+      (term) => !selected.some((choice) => matchesBookFilter(choice, term)) && !canAddBookFilter(filter, term),
+    ),
+  );
+  const share = (!bands.length || appliesBookFilters(filter, selected, bands)) && bookFilterShareHref(context, node);
   return (
     <div
       id={'book-filters-' + node}
@@ -212,12 +255,13 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
         return (
           <div
             role="group"
+            data-zone-terms
             key={property}
             aria-label={label}
-            className="grid min-w-0 items-baseline gap-x-3 @min-[30rem]:grid-cols-[8rem_minmax(0,1fr)]"
+            className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 pb-1"
           >
-            <span className="py-1 text-sm font-medium wrap-anywhere text-muted-foreground">{label}</span>
-            <div className="flex min-w-0 flex-wrap gap-1">
+            <span className="py-1 text-sm font-medium wrap-anywhere">{label}</span>
+            <div className="contents">
               {unlisted.map((filter, index) => (
                 <a
                   key={filter.scheme + filter.concept}
@@ -239,7 +283,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
                   ? m.bd_names_choice({ label: term.label, position: peers.indexOf(term) + 1 }, options)
                   : term.label;
                 const choice =
-                  !active && atLimit ? (
+                  !active && (atLimit || blocked.has(term)) ? (
                     <span key={key} aria-disabled="true" className={cn(choiceClass(false), 'opacity-60')}>
                       {name}
                     </span>
@@ -269,13 +313,18 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
           </div>
         );
       })}
-      {selected.length > 0 && (
+      <ZoneBookCharacters
+        key={'bands-' + zoneVisitHref(visit)}
+        {...{ visit, node, title, filter, bands, locale }}
+        limited={!!blocked.size}
+      />
+      {selection && (
         <a className={buttonVariants({ variant: 'link', className: 'ui-control' })} href={bookFilterHref(visit, node)}>
           {m.collection_filter_clear({}, options)}
         </a>
       )}
       {share && <BookFilterShare key={share} href={share} locale={locale} />}
-      {!!selected.length && <ZoneBookInterests context={context} node={node} />}
+      {selection && <ZoneBookInterests context={context} node={node} />}
     </div>
   );
 }
@@ -298,10 +347,10 @@ function BookSection(props: Record<string, unknown>) {
   const node = child.props.id;
   if (typeof node !== 'string') return content;
   const { visit } = context;
-  const filters = visit.selection?.filters?.filter((term) => term.node === node);
+  const selection = listBookSelection(visit.selection, node);
   const title = pageText(props.title, visit.locale).text;
   const combined = title && title === pageText(child.props.title, visit.locale).text;
-  if (!filters?.length && !combined) return content;
+  if (!selection && !combined) return content;
   const slot = overview?.sections.get(node);
   const hint = slot?.ok && nativeTypeListPage(slot.read, slot.body, child.props) ? slot.body.bookContinuation : null;
   const destination = resolve(route);
@@ -311,10 +360,10 @@ function BookSection(props: Record<string, unknown>) {
           locale: visit.locale,
           zoneId: visit.zoneId,
           target: { kind: 'route', route },
-          ...(filters?.length ? { selection: { filters } } : {}),
+          ...(selection ? { selection } : {}),
           focus: node,
         })
-      : !filters?.length && slot?.ok
+      : !selection && slot?.ok
         ? destination
         : undefined;
   // Matching titles share a link. Carry filters only for a confirmed continuation.
@@ -330,7 +379,7 @@ function BookSection(props: Record<string, unknown>) {
         <layoutComponents.Stack gap="sm">{props.children as ReactNode}</layoutComponents.Stack>
       </TypeListContext.Provider>
     );
-  if (!filters?.length) return content;
+  if (!selection) return content;
   return (
     <PageSectionLinkContext.Provider value={(target) => (target === route ? href : resolve(target))}>
       {content}
@@ -362,7 +411,9 @@ function BookList(props: Record<string, unknown>) {
       aria-label={heading.text}
       className="min-w-0 scroll-mt-24 space-y-4"
     >
-      {admitted && <BookFilters context={context} node={node} title={heading.text} />}
+      {admitted && current.ok && current.read.kind === 'search' && (
+        <BookFilters context={context} node={node} title={heading.text} filter={current.read.body.filter} />
+      )}
       <ZoneListWindow
         list={props}
         inSection
@@ -371,7 +422,7 @@ function BookList(props: Record<string, unknown>) {
           props.types.every((type) => type === 'bf:Instance' || type === 'schema:Book')
         }
       />
-      {admitted && !visit.selection?.filters?.length && <ZoneBookInterests context={context} node={node} />}
+      {admitted && !hasBookSelection(visit.selection) && <ZoneBookInterests context={context} node={node} />}
     </div>
   );
 }
@@ -580,8 +631,8 @@ function serialOpening(row: Record<string, unknown>, workId: string, locale: Loc
 function BookFeedScope({ context, node, read }: { context: BookContext; node: string; read: BookFeedRead }) {
   const overview = useContext(OverviewContext);
   const { page, visit, nodes } = context;
-  const selected = visit.selection?.filters?.filter((term) => term.node === read.source);
-  if (!selected?.length) return null;
+  const selection = listBookSelection(visit.selection, read.source);
+  if (!selection) return null;
   const source = nodes.get(read.source);
   const slot = overview?.sections.get(read.source);
   if (
@@ -599,7 +650,10 @@ function BookFeedScope({ context, node, read }: { context: BookContext; node: st
   } catch {
     return null;
   }
-  if (!appliesBookFilters(filter, selected) || JSON.stringify(filter) !== JSON.stringify(slot.read.body.filter))
+  if (
+    !appliesBookFilters(filter, selection.filters ?? [], selection.characterBands?.[read.source]) ||
+    JSON.stringify(filter) !== JSON.stringify(slot.read.body.filter)
+  )
     return null;
 
   const locale = visit.locale as Locale;
@@ -764,4 +818,10 @@ function BookFeed(props: Record<string, unknown>) {
   );
 }
 
-export const bookPageComponents = { Section: BookSection, BookEditorial, BookFeed, TypeList: BookList };
+export const bookPageComponents = {
+  Heading: BookHeading,
+  Section: BookSection,
+  BookEditorial,
+  BookFeed,
+  TypeList: BookList,
+};

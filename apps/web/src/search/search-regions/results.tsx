@@ -1,4 +1,7 @@
 import { ClientOnly } from '@tanstack/react-router';
+import { hasPublicationRange } from '../release-search-date';
+import { removeSearchResourceScope } from '../advanced-scope';
+import { appliedFilterExpression } from '../search-context/predicate';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetailsDialog } from '../../resource-details';
 import { useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
@@ -19,7 +22,8 @@ import { SearchRecovery } from '../search-recovery-view';
 import { EmptySearchRecovery, SearchSpellingAlternatives } from '../empty-recovery';
 import { OriginalOpeningDialog } from '../original-opening-dialog';
 import {
-  BookFamilyAction,
+  BookRecoveryAction,
+  bookWithoutCharactersHref,
   originalOpeningTitle,
   bookClosedSearchHref,
   bookIsbnLookupHref,
@@ -85,6 +89,7 @@ export type SearchResultsRegionProps = {
   criteriaToolbar?:
     | {
         filters: ReactNode;
+        quick?: ReactNode;
         edit: (dismiss?: (then: () => void) => void) => ReactNode;
         feed: ReactNode;
         bookTagNames?: Labels | undefined;
@@ -157,6 +162,13 @@ const linkClass = cn(
 function messageOptions(locale: string) {
   return { locale: locales.find((value) => value === locale) ?? 'en' };
 }
+
+function comparesPublication(state: SearchLoaderDeps | undefined) {
+  if (state?.ranges?.['schema:datePublished'] || hasPublicationRange(state?.condition)) return true;
+  const filter = state?.resourceScope ? removeSearchResourceScope(state.filter) : state?.filter;
+  return !!filter && hasPublicationRange(appliedFilterExpression(filter));
+}
+
 /** Presentation consumes the host's executed page and retired reader-owned actions. */
 export function SearchResultsRegion({
   query,
@@ -224,9 +236,13 @@ export function SearchResultsRegion({
       {m.books_catalogue_isbn({}, options)}
     </a>
   );
+  const withoutCharacters =
+    standalone && !fixedSearch && missed && executedState && !pendingWindow
+      ? bookWithoutCharactersHref(executedState, hrefFor)
+      : undefined;
   const bookRecoveryHref =
     missed && executedState
-      ? bookZeroResultsHref(executedState, hrefFor)
+      ? (withoutCharacters ?? bookZeroResultsHref(executedState, hrefFor))
       : standalone && !subjectRestricted && !invalid && executedState && data?.recovery?.status === 'closed'
         ? bookClosedSearchHref(executedState, hrefFor)
         : undefined;
@@ -259,7 +275,12 @@ export function SearchResultsRegion({
               {m.search_recover_spelling({}, options)}
             </Button>
           )}
-          <BookFamilyAction href={bookRecoveryHref} locale={locale} onNavigate={onNavigate} />
+          <BookRecoveryAction
+            href={bookRecoveryHref}
+            locale={locale}
+            onNavigate={onNavigate}
+            removeCharacters={!!withoutCharacters}
+          />
         </div>
       </div>
     ) : undefined);
@@ -301,6 +322,7 @@ export function SearchResultsRegion({
       ? observation?.emptyRecovery
       : undefined;
   const sort = data?.sort ?? 'relevance';
+  const publicationRange = comparesPublication((pendingWindow ?? data)?.queryState);
   const analysis = standalone && !invalid && !recovery && !unavailableOrder && !pendingWindow;
   const analyzeInOptions = Boolean(criteriaToolbar && coverage);
   const sortLabel = searchSortLabel(sort, options, retryState);
@@ -406,6 +428,7 @@ export function SearchResultsRegion({
           }
         />
       )}
+      {criteriaToolbar?.quick}
       {!fixedSearch && !unavailableOrder && retryState?.ratingPopulation && data?.ratingReadiness && (
         <RatingReadinessMessage
           readiness={data.ratingReadiness}
@@ -462,7 +485,11 @@ export function SearchResultsRegion({
         data-search-results
         className={
           standalone
-            ? 'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-md focus-visible:outline-offset-6 [[data-search-windows]+&]:scroll-mt-[min(45dvh,22rem)] [&_.list-row-overlay:focus]:before:opacity-100'
+            ? cn(
+                'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-md focus-visible:outline-offset-6 [[data-search-windows]+&]:scroll-mt-[min(45dvh,22rem)] [&_.list-row-overlay:focus]:before:opacity-100',
+                // Allow for the sticky page controls above and the first identifying line below the title.
+                '[&_a]:scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)] [&_a]:scroll-mb-[calc(var(--bottom-nav-height,0px)+3rem)]',
+              )
             : undefined
         }
         onClick={onResultLink}
@@ -475,6 +502,7 @@ export function SearchResultsRegion({
                 headingLevel={standalone ? 2 : 3}
                 state={pendingWindow.discovery}
                 locale={locale}
+                publicationRange={publicationRange}
                 yearProperties={pendingWindow.yearProperties}
                 factDefinitions={pendingWindow.conditionMetadata?.properties}
               />
@@ -482,6 +510,7 @@ export function SearchResultsRegion({
               <ResultList
                 hits={pendingWindow.result?.subjects ?? []}
                 locale={locale}
+                publicationRange={publicationRange}
                 hitTypes={pendingWindow.hitTypes}
                 yearProperties={pendingWindow.yearProperties}
                 factDefinitions={pendingWindow.conditionMetadata?.properties}
@@ -534,6 +563,7 @@ export function SearchResultsRegion({
                   yearProperties={data.yearProperties}
                   factDefinitions={data.conditionMetadata?.properties}
                   librarySignedIn={librarySignedIn}
+                  publicationRange={publicationRange}
                   scopeType={scopeType}
                   subjectHrefFor={subjectHrefFor}
                   restartHref={data.queryState ? hrefFor({ ...data.queryState, cursor: undefined }) : undefined}
@@ -550,6 +580,7 @@ export function SearchResultsRegion({
                   yearProperties={data?.yearProperties ?? []}
                   factDefinitions={data?.conditionMetadata?.properties}
                   librarySignedIn={librarySignedIn}
+                  publicationRange={publicationRange}
                   scopeType={scopeType}
                   subjectHrefFor={subjectHrefFor}
                 />

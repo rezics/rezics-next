@@ -1,9 +1,10 @@
 import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { Button } from '@rezics/ui/shadcn/button';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useRouter } from '@tanstack/react-router';
-import { ArrowLeft, ChevronLeft, ChevronRight, ListOrdered, RefreshCw, X } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Info, ListOrdered, RefreshCw, X } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { AccountSync, useAccountSync } from '../account-sync';
 import { m } from '../paraglide/messages.js';
@@ -300,6 +301,18 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
     router,
   ]);
 
+  const filterRail = useRef<HTMLDivElement>(null);
+  // Back and leaving Up next restore the filter as well as the post. Keep focus on that post.
+  useLayoutEffect(() => {
+    const rail = filterRail.current;
+    const applied = rail?.querySelector('[aria-pressed="true"]');
+    if (!rail || !applied || rail.scrollWidth <= rail.clientWidth) return;
+    const bounds = rail.getBoundingClientRect();
+    const item = applied.getBoundingClientRect();
+    if (item.left < bounds.left || item.right > bounds.right)
+      rail.scrollLeft += item.left - bounds.left - (bounds.width - item.width) / 2;
+  }, [filter, active]);
+
   const filters: Record<QueueFilter, string> = {
     all: m.feeds_queue_all(),
     unread: m.feeds_queue_unread(),
@@ -383,23 +396,29 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           </Button>
         </div>
       )}
-      <ToggleGroup
-        aria-label={m.feeds_queue_title()}
-        variant="outline"
-        spacing={0}
-        className={choiceGroupClass}
-        value={[filter]}
-        onValueChange={([value]) => {
-          if (value === 'all' || value === 'read' || value === 'changed' || value === 'unread' || value === 'starred')
-            move({ ...queue, filter: value, position: firstPosition() });
-        }}
-      >
-        {Object.entries(filters).map(([value, label]) => (
-          <ToggleGroupItem key={value} value={value} className={choiceItemClass}>
-            {label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+      <div ref={filterRail} className="-m-1 overflow-x-auto p-1">
+        <ToggleGroup
+          aria-label={m.feeds_queue_title()}
+          variant="outline"
+          spacing={0}
+          className={choiceGroupClass + ' max-sm:w-full'}
+          value={[filter]}
+          onValueChange={([value]) => {
+            if (value === 'all' || value === 'read' || value === 'changed' || value === 'unread' || value === 'starred')
+              move({ ...queue, filter: value, position: firstPosition() });
+          }}
+        >
+          {Object.entries(filters).map(([value, label]) => (
+            <ToggleGroupItem
+              key={value}
+              value={value}
+              className={choiceItemClass + ' shrink-0 max-sm:grow max-sm:px-1!'}
+            >
+              {label}
+            </ToggleGroupItem>
+          ))}
+        </ToggleGroup>
+      </div>
       <IssueFind
         ids={ids}
         authorName={authorName}
@@ -422,10 +441,23 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           if (search) move(search.from);
         }}
       />
-      <div className="my-2 flex items-center gap-2">
-        <p className="text-sm text-muted-foreground">
-          {filter === 'changed' ? hints.changed : saved ? hints.saved : hints.order}
-        </p>
+      {(filter === 'changed' || saved) && (
+        <p className="mt-2 text-sm text-muted-foreground">{saved ? hints.saved : hints.changed}</p>
+      )}
+      <div className="my-1 flex items-center gap-2">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3">
+          {filter !== 'changed' && !saved && (
+            <Popover>
+              <PopoverTrigger className="ui-control inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring">
+                {m.library_sort_oldest()} <Info aria-hidden className="size-4" />
+              </PopoverTrigger>
+              <PopoverContent aria-label={m.library_sort_oldest()} className="max-w-[calc(100vw-2rem)] text-sm">
+                {hints.order}
+              </PopoverContent>
+            </Popover>
+          )}
+          {sync}
+        </div>
         <Button
           className="ui-touch-target ms-auto"
           variant="ghost"
@@ -437,7 +469,6 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initial, r
           <RefreshCw aria-hidden />
         </Button>
       </div>
-      {sync}
       {data?.outside && !running && (
         <section className="mb-4">
           <h2 className="mb-1 text-sm font-semibold">{m.feeds_lettersdesk_outside()}</h2>

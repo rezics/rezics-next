@@ -188,3 +188,49 @@ to compare the same 128 slots anonymously and as an owner. Collect direct and pr
 [page](../../../services/kernel/test/presentation/growth-pages.test.ts) evidence where each plan
 is admitted. Library measures personal sources. Semantic measures the composed Zone consumer.
 One owner’s helper counts cannot certify the whole request.
+
+## Native Search and page checks
+
+Use the [real-worker harness](../../../services/kernel/test/search/README.md). Each wrapper must
+run every current declaration in its linked specification with zero skips, todos or failures.
+The specification owns the exact titles. The checks below identify their observable outcomes.
+Record a demonstrated failure, registration, exposed implementation, native result at a named
+revision and promotion separately. The [verification rules](../../development/verification.md)
+and [runtime checks](#installed-analyzer-acceptance) apply alongside the served visits.
+
+### Search
+
+[Search outcomes](../../../specs/search-outcomes.test.ts) ·
+[Wrapper](../../../services/kernel/test/search/outcomes.test.ts) ·
+[Driver](../../../services/kernel/test/search/outcome-driver.ts)
+
+`bun run --cwd services/kernel check test/search/outcomes.test.ts`
+
+Check Chinese, Kana and Latin normalization, alias and description boundaries, editor and
+guest parity, suspension, new-Subject freshness, adopted Global filters, paused reductions,
+name ties and confidential cursors, rebuild, prefix suggestions, text and filter admission,
+and outage recovery. Public responses omit totals.
+
+### Relation facets
+
+[Relation outcomes](../../../specs/search-relation-facets.test.ts) ·
+[Wrapper](../../../services/kernel/test/search/relation-facet-outcomes.test.ts) ·
+[Driver](../../../services/kernel/test/search/outcome-driver.ts)
+
+`bun run --cwd services/kernel check test/search/relation-facet-outcomes.test.ts`
+
+Check positive and negative membership beyond the preview, disclosed overflow identities
+and labels, source loss while paused, updates, hidden targets and a refused qualified
+control that preserves unqualified author matching.
+
+### Public pages
+
+[Page outcomes](../../../specs/pages-outcomes.test.ts) ·
+[Wrapper](../../../services/kernel/test/presentation/outcomes.test.ts) ·
+[Driver](../../../services/kernel/test/presentation/outcome-driver.ts)
+
+`bun run --cwd services/kernel check test/presentation/outcomes.test.ts`
+
+Check one aggregate public read, identical concealment for missing, hidden and taken-down
+Subjects, publication grant, activation, executable-input rejection and route fallback.
+A dispatch helper or recorded upstream renderer alone cannot establish the native page.

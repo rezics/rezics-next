@@ -148,6 +148,7 @@ export {
   MAX_BOOK_FILTERS,
   MAX_LIST_GROUPS,
   ListSelectionError,
+  bookRefinements,
   isBookList,
   isListTab,
   parseListSelection,

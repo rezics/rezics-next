@@ -23,8 +23,8 @@ On Windows, reverse tabbing from the title could otherwise leave WebView2 focuse
 selection. Leave modified shortcuts, composition and focus outside the panel alone.
 
 [Launcher](../../packages/launcher-core/src/index.ts) can remove an Atlas link or refresh extension panels
-within one opening. Keep focus on an unchanged choice. A [different Atlas revision](../../docs/research/product-visits/changedatlas.md)
-replaces the focused choice even though the host still accepts the same destination ID. An extension button
+within one opening. Keep focus on an unchanged choice. A [different Atlas selection](../../docs/capabilities/launcher/atlas.md#when-the-selected-revision-changes)
+replaces the focused choice even when both maps show the same revision. An extension button
 that switches destinations also loses its old identity. If the focused choice disappears or changes,
 return to the title and explain how to choose again in the existing hint area. Moving straight to another
 button could make Enter open an unintended link.
@@ -161,7 +161,8 @@ and the 32 KiB limit. The host holds a Windows process handle and checks
 its creation time against the reported start time before replying with `session-status` containing the session ID
 and an `attached` boolean. Only confirmation for the current session makes the shortcut available. The WebView
 receives the session title, permitted destinations and declarative panels. The host validates actions against the
-active session and writes destination IDs to Launcher. Launcher resolves approved browser URLs.
+active session and writes destination IDs to Launcher. Atlas requests also include the session's current
+selection number. Launcher resolves approved browser URLs.
 [Process creation time](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getprocesstimes)
 
 The host registers the selected shortcut before starting WebView2. It reports a registration failure on the

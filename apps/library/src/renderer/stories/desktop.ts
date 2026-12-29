@@ -1,4 +1,4 @@
-import type { MinecraftAccounts, VisualNovelCatalogEntry } from '@rezics/launcher-contract';
+import { hasGameDestination, type MinecraftAccounts, type VisualNovelCatalogEntry } from '@rezics/launcher-contract';
 import { serverFixture } from './servers';
 import { steamShortcuts } from './steam';
 import { modProfiles } from './thunderstore';
@@ -107,7 +107,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
       { id: 'info', label: 'Game info' },
       { id: 'guide', label: 'Find guides' },
       { id: 'community', label: 'Community' },
-      { id: 'atlas', label: 'Open Atlas · r8' },
+      { id: 'atlas', label: 'Open Atlas · r8', selection: 1 },
     ];
     failedLink = { sessionId: session.sessionId, destination: 'atlas' };
   }
@@ -257,8 +257,8 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     listWorkbenchExtensions: async () => ({ extensions: [], favorites: [], issues: [], safeMode: false }),
     listOverlayExtensions: async () => [],
     listPackages: async () => ({ items: [], nextCursor: null }),
-    async openDestination(sessionId, destination) {
-      if (session?.sessionId !== sessionId || !session.destinations.some((link) => link.id === destination)) {
+    async openDestination(sessionId, destination, selection) {
+      if (session?.sessionId !== sessionId || !hasGameDestination(session, destination, selection)) {
         throw new Error('Could not open this game link.');
       }
       if (destination === 'atlas') {

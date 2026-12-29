@@ -57,7 +57,7 @@ import type { BookRankDisclosureRefusal } from './book-rank-window-reader.ts';
 import { openPreparedBookCardPage, type PreparedBookCardOpening } from './book-card-opening.ts';
 import type { BookCardPublicationReader } from './native-ports.ts';
 import { prepareConceptDiscoveryFilter } from './concept-discovery.ts';
-import { bookRangeProperties, isBookViewRequest, ownDiscoveryRequest } from './discovery-request.ts';
+import { bookCardOptions, isBookViewRequest, ownDiscoveryRequest } from './discovery-request.ts';
 import { defaultHomeDiscoveryPlan } from './discovery-candidate-coverage.ts';
 import { compileDiscoveryCapture, compileDiscoveryConsumerCapture } from './discovery-filter.ts';
 import {
@@ -257,7 +257,7 @@ async function enrichDiscoveryPage(
   principal: string,
   page: DiscoveryPage,
   context: DiscoveryReadContext,
-  bookCounts: readonly string[] | undefined,
+  bookCards: ReturnType<typeof bookCardOptions>,
   installBookPresentation?: DiscoveryReadWithBookPresentation['installBookPresentation'],
   bookListOpening?: BookListOpening,
 ): Promise<EnrichedDiscoveryPage> {
@@ -284,7 +284,7 @@ async function enrichDiscoveryPage(
           deadline: context.deadline,
         },
         originals,
-        { languages, workContext: true, ...(bookCounts && { bookCounts }) },
+        { languages, workContext: true, ...bookCards },
       ));
   const observeFigures = () => observePublicFigureViews(config.pool, figureIds, context.deadline);
   let guestFigures: Awaited<ReturnType<typeof observeFigures>> | undefined;
@@ -900,15 +900,15 @@ export function createDefaultDiscoverySearch(
                 actor: summaryContext.actor,
                 deadline,
               };
-              const bookCounts = bookRangeProperties(request);
-              const options = { languages, workContext: true, ...(bookCounts && { bookCounts }) };
+              const bookCards = bookCardOptions(request);
+              const options = { languages, workContext: true, ...bookCards };
               const nativeDeps = { ...deps, coLocatedHomes: true as const };
               const readStock = (
                 options: Pick<Parameters<typeof readBookPageSummaries>[2], 'observeBookSummaries' | 'retainClose'>,
               ) => readBookPageSummaries(deps, ids, { limit, languages, ...options });
               if (config.bookCardPublications) {
                 const prepared = await openPreparedBookCardPage({
-                  showBookCounts: bookCounts !== undefined,
+                  showBookCounts: bookCards !== undefined,
                   deps: nativeDeps,
                   originals: ids,
                   limit,
@@ -1295,7 +1295,7 @@ export function createDefaultDiscoverySearch(
                 principal,
                 page,
                 { ...context, descriptions: request.descriptions === true },
-                bookRangeProperties(request),
+                bookCardOptions(request, opening ? undefined : context),
                 read.installBookPresentation,
                 stock,
               );

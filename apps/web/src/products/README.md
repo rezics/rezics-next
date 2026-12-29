@@ -6,10 +6,15 @@ adding a stop to Back. A lock marks a choice that requires sign-in.
 
 ## Choose shortcuts
 
-Open **Shortcuts** on the unfiltered page. Search by product or task, add up
-to six links, move the most useful one to the top and choose **Save**. Open
-Dialogue, then use the grid next to its name to start **New private note**.
-To restore the usual menu, remove your shortcuts and save.
+Open **Shortcuts** on Products or beside a product or task result. The
+picker starts with your search. Check the action under the name, add up to
+six links, move the one you want first to the top and choose **Save**.
+A pin marks it in the results. A lock means opening it requires sign-in.
+
+[Try the sample menu](https://storybook.rezics.com/?path=/story/discover-products--writing-shortcuts).
+Add **Dialogue** and **New private note**, open Dialogue and use the grid
+next to its name to start a private note. To restore the usual menu, remove
+your shortcuts and save.
 
 Guest [shortcuts](shortcuts.tsx) stay in this browser on this site. Signing
 in opens a separate menu for that account. Its saved order syncs by
@@ -40,16 +45,27 @@ updates other tabs. The writing tab refreshes its own links immediately.
 
 Choose the search field at the top or press **Ctrl+K** (**Command+K** on Mac).
 With **This page** selected, enter a product, task, source or format and press
-Enter. Try **study cards**, **research table** or **CSV**. To look up published
-content, switch to the wider search.
+Enter. This searches the directory. Choose **Search REZICS** to look up
+published content.
+
+[Try a reading plan in Storybook](https://storybook.rezics.com/?path=/story/discover-products--reading-plan)
+as a sample guest. Search for **choose chapters** or **reading order**.
+With the site in Simplified or Traditional Chinese, try **读书计划**, **讀書計畫** or **閱讀計劃**.
+
+- To start from a title, open **Reading plan** under **Reading**. Choose
+  a work, then [choose chapters](../library/collections/README.md#chapter-plans)
+  in your edition. You can download the plan. Sign in to save a private list.
+- Already have a file? Search for **reading plan JSON**. Follow **Open an export**
+  to open the file in Lists. Back returns to the file result, even when another
+  link opens the same tool.
+
+The section links also take you straight to related tools.
 
 - **Writing** includes New private note, Journal, Templates, notebooks, tables and drafts.
 - **Reading** takes you to books, saved passages and loans. For study cards,
   open **Account bookmarks**, then choose **Study cards**. **Review log**
   finds this same entry. To keep a **fanfiction tracker** on your own,
   choose **Fic → My shelf**. **Find fic** searches your earlier notes.
-  Start a
-  [Reading plan](../library/collections/README.md#chapter-plans) from a work or a file.
   **Find a story for me** and **Routes and endings** share
   [Compare](../features/catalogue/subject-comparison/endings/README.md).
 - **Community** includes discussions, Realms and personal feeds. Open
@@ -125,7 +141,10 @@ memos, needs its own sign-in decision. See the [source comparison](../../../../d
 ## Choose an address
 
 The product name opens its start on the main REZICS site. For a link to that start, open
-**Help & direct links**, select a product or task and choose **Copy link**.
+**Help & direct links**. Check the product or task and choose **Copy link**.
+The first matching tool is selected for you. A single matching export can
+also suggest its tool when the same start appears in the picker. You can
+choose another product or task before copying.
 
 Some products also have their own websites. Choose an address under the product to open
 that site, or use **Copy link** beside it. When several addresses are listed, each opens
@@ -143,7 +162,8 @@ feature availability and recovery. To share an item, use that product’s sharin
 
 A reading club can write chapter notes in a Zone. A games group can use the same tools
 for its house rules. **Discover Zones** opens the current public directory or its
-configured guide. **Create Zone** opens the starter choices. Books uses the same
+configured guide. The examples below these actions come from public Zones.
+Sign in to open the starter choices in **Create Zone**. Books uses the same
 [Zone configuration](../../../../docs/capabilities/zones/README.md) and public access rules.
 
 ## Maintaining the directory
@@ -152,6 +172,9 @@ Use the [shell’s product names and start paths](../shell/product-navigation.ts
 [icons](../shell/product-icons.ts). Keep one concrete task per product in each language
 in [copy.ts](copy.ts). When people know a feature by its name inside the
 product, reuse the destination’s translated label in [Find](find.tsx).
+Share [task names](story-terms.ts) and [result order](tasks.tsx) with the
+shortcut picker. Prefer an action over a passing mention in a description.
+Keep named product matches first. Leave examples out of the search terms.
 Each label describes one action. Keep private titles and saved searches out
 of the directory. [Task shortcuts](tasks.tsx) reuse the destination headings,
 access rules and localized paths for both the link and the address picker. A shortcut

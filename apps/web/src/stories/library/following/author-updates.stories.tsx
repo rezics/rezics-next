@@ -1,5 +1,7 @@
 import { fromPlainText, type DocumentNode } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { waitFor } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
@@ -375,108 +377,59 @@ export const IslandLetters: StoryObj<typeof meta> = {
   ),
 };
 export const FirstSubscription: StoryObj<typeof meta> = {
-  render: () => <PageStory visitor="Signed In" accountId={owner} path="/feeds" prepareFixture={() => prepare(true)} />,
+  render: () => (
+    <PageStory visitor="Signed In" accountId={owner} path="/feeds/updates" prepareFixture={() => prepare(true)} />
+  ),
 };
 
 export const HarbourInbox: StoryObj<typeof meta> = {
   render: () => (
-    <PageStory visitor="Signed In" accountId={owner} path="/feeds" prepareFixture={() => prepare(false, true)} />
-  ),
-};
-
-export const ReadingQueue: StoryObj<typeof meta> = {
-  render: () => (
-    <PageStory visitor="Signed In" accountId={owner} path="/feeds" prepareFixture={() => prepare(false, false, true)} />
-  ),
-};
-
-export const WinterBacklog: StoryObj<typeof meta> = {
-  render: () => (
     <PageStory
       visitor="Signed In"
       accountId={owner}
-      path="/feeds"
-      prepareFixture={() => prepare(false, false, true, true)}
+      path="/feeds/updates"
+      prepareFixture={() => prepare(false, true)}
     />
   ),
 };
 
-export const SearchSubscriptions: StoryObj<typeof meta> = {
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId={owner}
-      path="/feeds"
-      prepareFixture={() => prepare(false, false, true, false, true)}
-    />
-  ),
-};
+function queueStory(search: Parameters<typeof prepare>[4] = false, long = false): StoryObj<typeof meta> {
+  return {
+    render: () => (
+      <PageStory
+        visitor="Signed In"
+        accountId={owner}
+        path="/feeds/updates"
+        prepareFixture={() => prepare(false, false, true, long, search)}
+      />
+    ),
+    play: async ({ canvas, canvasElement, userEvent }) => {
+      await userEvent.click(await canvas.findByRole('button', { name: m.feeds_queue_title() }));
+      // Marks can persist across visits. A reader may have finished this whole page.
+      await waitFor(
+        () => {
+          if (
+            !canvasElement.querySelector('main ol a[data-history-return-key]') &&
+            !canvas.queryByText(m.feeds_queue_no_unread()) &&
+            !canvas.queryByText(m.feeds_queue_continue())
+          )
+            throw new Error('Waiting for the reading queue');
+        },
+        { timeout: 15_000 },
+      );
+    },
+  };
+}
 
-export const RememberedHeadline: StoryObj<typeof meta> = {
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId={owner}
-      path="/feeds"
-      prepareFixture={() => prepare(false, false, true, false, 'headlines')}
-    />
-  ),
-};
-
-export const BridgeReports: StoryObj<typeof meta> = {
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId={owner}
-      path="/feeds"
-      prepareFixture={() => prepare(false, false, true, false, 'passages')}
-    />
-  ),
-};
-
-export const LandingCorrection: StoryObj<typeof meta> = {
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId={owner}
-      path="/feeds"
-      prepareFixture={() => prepare(false, false, true, false, 'correction')}
-    />
-  ),
-};
-
-export const MorningFerry: StoryObj<typeof meta> = {
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId={owner}
-      path="/feeds"
-      prepareFixture={() => prepare(false, false, true, false, 'morning')}
-    />
-  ),
-};
-
-export const MovedFerry: StoryObj<typeof meta> = {
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId={owner}
-      path="/feeds"
-      prepareFixture={() => prepare(false, false, true, false, 'moved')}
-    />
-  ),
-};
-
-export const RiverGazette: StoryObj<typeof meta> = {
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId={owner}
-      path="/feeds"
-      prepareFixture={() => prepare(false, false, true, false, 'gazette')}
-    />
-  ),
-};
+export const ReadingQueue = queueStory();
+export const WinterBacklog = queueStory(false, true);
+export const SearchSubscriptions = queueStory(true);
+export const RememberedHeadline = queueStory('headlines');
+export const BridgeReports = queueStory('passages');
+export const LandingCorrection = queueStory('correction');
+export const MorningFerry = queueStory('morning');
+export const MovedFerry = queueStory('moved');
+export const RiverGazette = queueStory('gazette');
 
 export const LettersDesk: StoryObj<typeof meta> = {
   render: () => (

@@ -10,9 +10,13 @@ export function pinnedBookPlans(settings: SidebarSettings, host?: TopicHost) {
     const saved = settings.topicFeeds?.find((item) => item.id === id);
     if (saved) {
       const terms = visibleInterests(matchingInterests(saved.terms, host?.available), hidden);
-      const topic = { terms, ...(host ? { zone: host.zone } : {}) };
+      const topic = {
+        terms,
+        ...(host ? { zone: host.zone } : {}),
+        ...(saved.characterBands ? { characterBands: saved.characterBands } : {}),
+      };
       const key = topicKey(topic);
-      // Both terms, the source, route, node and active tab must still match.
+      // Keep the entire predicate, source, route, node and active tab.
       if (key !== topicKey(saved)) continue;
       plans.push({ key, kind: 'interest', topic, pin: { id, title: saved.title } });
       continue;

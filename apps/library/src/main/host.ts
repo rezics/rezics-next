@@ -86,13 +86,10 @@ export async function createLibraryHost({
         // Closing the desktop window cannot interrupt a handoff or a session change.
       }
     }
-    const links = new SessionLinks(
-      (sessionId, destination) => core.openDestination(sessionId, destination),
-      notifyOverlay,
-    );
+    const links = new SessionLinks((...args) => core.openDestination(...args), notifyOverlay);
     const overlay = new OverlayBridge(
       overlayExecutable,
-      (sessionId, destination) => links.open(sessionId, destination),
+      (...args) => links.open(...args),
       notifyOverlay,
       preferences,
       onOverlayPreferences,

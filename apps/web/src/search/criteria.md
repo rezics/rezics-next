@@ -55,6 +55,12 @@ Preserve text, syntax, ordered languages and the native cursor. Request 20 Subje
 selectors, scope, Geo, explicit kind, rating basis, range or sort disqualify that shortcut.
 An ordinary title remains literal even if the browser enables operators. Kernel evaluates expressions.
 
+The separate [public length request](../../../../docs/capabilities/search/conditions.md#book-character-bands)
+uses one Book type and one exact character group in default order. Require the complete predicate,
+including when an agent submits a portable filter. Keep preview, explicit order, collection scope,
+Series, Edition and authored ranges out of this path. A manual maximum of 200,000 includes that
+value. The 100K–200K choice ends at 199,999.
+
 After a successful Subject-only page, offer released fields if all requested types are available.
 Edit this Type group in a single released picker without fetching facet values. The header removes
 the group. Results can remove one alternative. Mixed results need their own applicability metadata
@@ -68,8 +74,23 @@ when both are available. Otherwise the button reads **Filters**. To edit text an
 together, choose **Edit search** in **Search options**. A title is ordinary search text.
 Keep the explicit ISBN lookup and Edition choice in Catalogue.
 
-[Book criteria](book-criteria.tsx) use the released facets of the selected Book or Edition.
-Keep the minimum and maximum above separate rows for characters (`rezics:characterCount`),
+[Book criteria](book-criteria.tsx) start with [lengths](https://storybook.rezics.com/?path=/story/discover-search-book-results--character-bands).
+Selecting two lengths means either range, even when a gap separates them. Keep one draft. A
+custom count stays editable until the reader replaces it. A disjoint selection needs explicit
+replacement before entering one range. Applying a selection starts at the first page. Removing
+the last band includes books missing the amount, subject to the remaining criteria.
+
+When available, show [type-specific options](book-criteria-model.ts) beside the draft. Books can
+offer genre. Series can offer genre and publisher. [Editions](https://storybook.rezics.com/?path=/story/discover-search-book-results--edition-filters)
+can offer the edition language, translator and publisher. Show at most six current examples per
+field and load the admitted options on request. Every selected row applies. Values within one row
+are alternatives. Keep display languages independent. When a finished public search has no
+label for an applied genre, translator or publisher, use at most one [batch](../books/book-subjects-read.ts)
+of four current anonymous references. Keep this separate from result hydration. Reset the names
+on a changed reader, request, locale or release. Never fall back to a previous visit's names or
+use this lookup for scoped or private filters.
+
+Under **Enter exact counts**, keep the minimum and maximum above separate rows for characters (`rezics:characterCount`),
 words (`schema:wordCount`) and published chapters (`rezics:chapterCount`). A chapter may be
 unavailable for reading here. Each total can be an estimate. Never borrow a translation's
 count, sum Editions or convert between characters, words, chapters and pages.
@@ -121,8 +142,10 @@ clauses and nested expressions. Cancel tag drops only the pending choice. Revert
 the submitted search. The [Concept works editor](../features/catalogue/concept-works/conditions.tsx)
 shares the picker and keeps its fixed source Concept separate.
 
-Released fields describe the request. Adding a range or Concept requires advanced search
-access. If the service reports closed and only these additions separate the request from a
+Released fields describe the request. Outside the public bands, a custom range or Concept
+needs advanced search access. Keep those controls together under **Custom counts & tags** when
+the ordinary reader has no advanced search signal. A pending choice must remain reachable.
+If the service reports closed and only these additions separate the request from a
 plain Book search, offer an explicit link that removes them, preserving text, exact Type and
 ordered display languages. Keep individual removal available without metadata. Leave scopes,
 operators, saved conditions and other refinements to their existing controls.
@@ -253,6 +276,10 @@ still checks the executed reference.
 [Range drafts](refinement/range-draft.ts) keep both raw bounds and the unit across surface changes.
 An untouched empty control contributes nothing. **Remove range** stages explicit removal.
 Apply validates every edited property, including a range outside the visible picker window.
+
+Name a single unqualified range by its field and bounds, including when opened from a link.
+For a pair of numeric years, show the inclusive interval. Keep the exact expression in the
+details. A group or qualified statement must not take the name of just one of its parts.
 
 Use [shared unit symbols](condition-quantity.ts). Keep exact IDs inspectable. Label `1` as a
 count, retain `*` as a marker and show an unlabeled unit's exact ID. Confirm before changing units

@@ -74,6 +74,32 @@ and four qualifiers per statement. Reject excess work before candidate enumerati
 - Keep original typed values, units and qualifiers on the same statement. Follow
   [source rules](sources.md) for private membership, saved filters and geographic windows.
 
+### Book character bands
+
+Guests and ordinary accounts can filter Books by their own recorded character count.
+Use the Subject response of `POST /v1/subjects:search`. Send a two-child `filter.and`
+with `{"type":{"in":["schema:Book"]}}` and one [band](../../../packages/filter/src/book-character-bands.ts)
+or a flat `or` of two to five distinct bands. Each is a `rezics:characterCount` statement with
+a `quantity` range, unit `"1"` and inclusive decimal strings. Omit the unbounded endpoint.
+
+| Characters | `gte` | `lte` |
+| --- | --- | --- |
+| Under 100,000 | — | `"99999"` |
+| 100,000 to under 200,000 | `"100000"` | `"199999"` |
+| 200,000 to under 500,000 | `"200000"` | `"499999"` |
+| 500,000 to under 1 million | `"500000"` | `"999999"` |
+| 1 million or more | `"1000000"` | — |
+
+All five require a recorded count. Remove the band group and keep the Type alone to include
+Books with unknown length. A Book cannot borrow a count from an Edition. Basic text is optional.
+Omit `sort` for default relevance with text or name order without it. Keep `languages`,
+`descriptions`, `limit` and all conditions unchanged when passing `next` as `cursor`.
+See the [agent example](../../../apps/web/public/agents/skills/rezics-subjects/SKILL.md#choose-exact-book-character-bands).
+
+Custom endpoints, extra predicates, explicit ordering with a band, scopes, facet previews and
+property selections remain subject to the existing Search and Advanced Search grants.
+Editing counts and saving filters keep their own permissions.
+
 ### Concept-valued statements
 
 Use one Concept per leaf so each choice can independently include descendants.

@@ -45,13 +45,16 @@ function prepareStudio(
     | 'complete'
     | 'library'
     | 'series'
+    | 'same-minute'
     | 'empty'
     | 'partial'
     | 'unavailable'
     | 'drafts-unavailable',
 ) {
   return () => {
-    const releaseDrafts = prepareOwnDrafts(scenario === 'empty' ? 'empty' : 'inventory')();
+    const releaseDrafts = prepareOwnDrafts(
+      scenario === 'empty' || scenario === 'same-minute' ? scenario : 'inventory',
+    )();
     const releaseManuscript = prepareManuscript(
       scenario === 'empty' || scenario === 'correction' ? scenario : 'returning-author',
       {
@@ -226,6 +229,7 @@ const empty = prepareStudio('empty');
 const partial = prepareStudio('partial');
 const library = prepareStudio('library');
 const series = prepareStudio('series');
+const sameMinute = prepareStudio('same-minute');
 const unavailable = prepareStudio('unavailable');
 const draftsUnavailable = prepareStudio('drafts-unavailable');
 
@@ -395,7 +399,18 @@ export const FirstBook: Story = {
     await waitFor(() => expect(canvas.getByRole('button', { name: copy.newBook })).toHaveFocus());
   },
 };
-export const Drafts: Story = { name: 'Discussion drafts', render: () => <StudioPage path="/studio?section=drafts" /> };
+export const Drafts: Story = {
+  name: 'Discussion drafts',
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Compare three identically titled drafts saved in the same minute. Open the second one for Everyday Questions and check the question about a watercolour before reviewing publication.',
+      },
+    },
+  },
+  render: () => <StudioPage path="/studio?section=drafts" fixture={sameMinute} />,
+};
 export const Works: Story = { name: 'My books', render: () => <StudioPage path="/studio?books=1" /> };
 export const LargeLibrary: Story = {
   name: 'Find a book beyond an empty page',

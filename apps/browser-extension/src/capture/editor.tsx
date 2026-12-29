@@ -1,3 +1,4 @@
+import { clipTime } from './clip-time';
 import { Open, Reference } from './choice';
 import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import { AccountDestination, AccountTransfer } from './account-transfer';
@@ -506,7 +507,7 @@ export function Editor({
         <div className="clip-sections">
           <NativeDisclosure label="Edit citation" open={!initial.title.trim() || undefined}>
             <div className="stack">
-              <small>Clipped {new Date(value.captured).toLocaleDateString()}</small>
+              <small>Clipped {clipTime(value.captured)}</small>
               {(['title', 'author', 'site', 'published'] as const).map((field) => (
                 <label className="field" key={field}>
                   {{ title: 'Title', author: 'Author', site: 'Publication', published: 'Published' }[field]}

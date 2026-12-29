@@ -3,7 +3,7 @@ import { Value } from 'typebox/value';
 import { PAGE_GLOBAL_CONTEXT, pickText, publicRelatedWorkStatement } from '@rezics/composition';
 import { relationHasTargetSlot } from '@rezics/definitions/contract';
 import { checkSubjectStructure } from '@rezics/definitions/validate';
-import { searchFactKind } from '@rezics/filter';
+import { BOOK_CHARACTER_BANDS, bookCharacterFilter, searchFactKind } from '@rezics/filter';
 import { curie, reviewDigest, statementPreview } from './subject-preview.ts';
 import { subjectReaderTools } from './subject-readers.ts';
 import { subjectDistributionTools } from './subject-distribution.ts';
@@ -145,7 +145,7 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
     ),
     tool(
       'subject_describe',
-      'Read current Type properties, filter operators, relation and cardFact flags. Use propertyId for value rules or offset for the next 20 properties.',
+      'Read current Type properties, filter operators, relation and cardFact flags. Use propertyId for value rules or offset for the next 20 properties. For schema:Book, rezics:characterCount reports characterBands.',
       t.Object({ typeId: curie, propertyId: t.Optional(curie), offset }, closed),
       async ({ typeId, propertyId, offset = 0 }) => {
         const current = await descriptor(context.kernel(), typeId);
@@ -170,6 +170,19 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
             cardFact: !!fact,
             relation: relationHasTargetSlot(id, field.relation),
             ...(propertyId ? { targets, qualifiers, disclosure, value, units: field.units } : {}),
+            ...(typeId === 'schema:Book' &&
+            id === 'rezics:characterCount' &&
+            filterable &&
+            fact === 'quantity' &&
+            Array.isArray(field.units) &&
+            field.units.includes('1')
+              ? {
+                  characterBands: BOOK_CHARACTER_BANDS.map((band) => ({
+                    band,
+                    condition: bookCharacterFilter([band]),
+                  })),
+                }
+              : {}),
           };
         });
         return {
@@ -186,7 +199,9 @@ export function subjectTools(context: AgentContext, library: boolean, mode: Coll
     ),
     tool(
       'subject_search',
-      'Search by text, typeId or a native filter. Use subject_describe for filterable fields. Keep the same arguments and pass nextCursor as cursor even after empty pages. ' +
+      'Search by text, typeId or a native filter. Use subject_describe for filterable fields. ' +
+        'For public Book lengths use filter.and with {"type":{"in":["schema:Book"]}} and one characterBands condition or {"or":[...]} of distinct conditions. Omit sort, properties and spoilerThreshold. ' +
+        'Keep the same arguments and pass nextCursor as cursor even after empty pages. ' +
         (mode === 'direct'
           ? 'For ordered Collection visits use one MCP session or a persistent SDK host with a fixed reader.'
           : 'Keep Collection cursors in this session. While preparing, wait retryAfterSeconds and repeat with cursor. On a retryable failure use error.retryCursor as cursor. Omit cursor to restart.'),

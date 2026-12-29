@@ -1,6 +1,7 @@
 import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { childCatalogues } from '../.storybook/catalogues.ts';
+import { checkHandbookExamples } from './storybook-handbook.ts';
 import { checkStorybookMetadata, publishStorybookMetadata } from './storybook-metadata.ts';
 
 export const catalogues = ['', ...childCatalogues.map(({ id }) => id)];
@@ -97,10 +98,15 @@ function verifyCatalogue(root: string) {
       throw new Error(`Missing Storybook story documentation for ${entry.id} in ${root}`);
     }
   }
+  return index.entries;
 }
 
 /** Run on both newly staged and reused sites before packaging for Workers Static Assets. */
-export function checkStorybookSite(root: string, warn: (line: string) => void = console.warn): number {
+export function checkStorybookSite(
+  root: string,
+  repository: string,
+  warn: (line: string) => void = console.warn,
+): number {
   let bytes = 0;
   const oversized: string[] = [];
   for (const entry of readdirSync(root, { recursive: true, withFileTypes: true })) {
@@ -114,6 +120,7 @@ export function checkStorybookSite(root: string, warn: (line: string) => void = 
     else warn(`Storybook asset approaching the 25 MiB limit: ${detail}`);
   }
   if (oversized.length) throw new Error(`Storybook assets exceed the 25 MiB limit: ${oversized.join(', ')}`);
-  for (const id of catalogues) verifyCatalogue(join(root, id));
+  const indexes = new Map(catalogues.map((id) => [id || 'web', verifyCatalogue(join(root, id))]));
+  checkHandbookExamples(repository, indexes);
   return bytes;
 }

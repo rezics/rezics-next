@@ -4,7 +4,7 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Link } from '@tanstack/react-router';
 import { BookOpen, ChevronRight, Search, X } from 'lucide-react';
-import { useId, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { searchContentSubjects } from '../threads/content-subject-search';
@@ -12,7 +12,7 @@ import { DirectorySearch } from './directory-search';
 import { useKnowledgeNavigationOrientation } from './navigation-focus';
 import type { KnowledgeNavigationReading } from './navigation-model';
 import { knowledgeNavigationControl } from './navigation-return-link';
-import { notebookChoices } from './notebook-identity';
+import { NotebookClue, NotebookInformation, notebookChoices } from './notebook-identity';
 
 /** The flat owned-notebook directory deliberately keeps replacing native pages. */
 export function KnowledgeNavigationRows({
@@ -20,9 +20,9 @@ export function KnowledgeNavigationRows({
   locale,
   embedded,
   filterable,
-  search,
+  directory,
 }: {
-  search:
+  directory:
     | Pick<
         React.ComponentProps<typeof DirectorySearch>,
         'operations' | 'binding' | 'returning' | 'conceal' | 'restored'
@@ -35,13 +35,19 @@ export function KnowledgeNavigationRows({
 }) {
   const snapshot = useSyncExternalStore(reading.subscribe, reading.getSnapshot, reading.getSnapshot);
   const options = { locale: locale as never };
-  const { boundary, activate } = useKnowledgeNavigationOrientation(snapshot, reading.getSnapshot);
-  const rowPrefix = useId();
+  const search = directory?.operations.findAcross ? directory : undefined;
+  const restored = directory?.restored;
+  const { boundary, selected, activate } = useKnowledgeNavigationOrientation(snapshot, reading.getSnapshot, {
+    embedded,
+    restored: restored?.frontier?.directorySearch ? undefined : restored,
+  });
+  const visibleRequest = snapshot.retainedRequest ?? snapshot.frontier.request;
+  const selectedId = visibleRequest === restored?.frontier?.request ? restored?.notebookId : undefined;
   const [subjects, setSubjects] = useState<EntityPickerSubject[]>(() => {
     // Only restore the search field. No suggestion detail, cover or notebook rows travel with it.
-    const frontier = search?.restored?.frontier;
+    const frontier = restored?.frontier;
     const id = frontier?.request.kind === 'owned' && frontier.request.subjectId;
-    const title = frontier?.directorySearch?.filterText;
+    const title = frontier?.directorySearch?.filterText ?? restored?.filterText;
     return id && title ? [{ id, title, types: [], typeLabel: '', cover: null }] : [];
   });
 
@@ -126,40 +132,63 @@ export function KnowledgeNavigationRows({
             </p>
           )}
           <ul className="min-w-0 divide-y divide-border empty:hidden border-y border-border">
-            {notebookChoices(page.notebooks, locale).map(({ row, date: created, reference }) => (
-              <li key={row.notebookId}>
-                <Link
-                  to="/knowledge/notebooks/$notebookId"
-                  activeOptions={{ exact: true }}
-                  params={{ notebookId: row.notebookId }}
-                  aria-label={`${m.knowledge_navigation_open_notebook({}, options)}: ${row.title}`}
-                  aria-describedby={`${rowPrefix}-date-${row.notebookId}`}
-                  preload={false}
-                  className="group flex min-w-0 items-center gap-3 rounded-sm py-4 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:gap-5 sm:px-2"
+            {notebookChoices(page.notebooks, locale).map((choice) => {
+              const { row, detail } = choice;
+              const current = selectedId === row.notebookId;
+              return (
+                <li
+                  key={row.notebookId}
+                  className="flex min-w-0 items-center gap-2 aria-current:bg-muted/60"
+                  aria-current={current || undefined}
                 >
-                  <BookOpen aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-                  <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
-                    <RowHeading className="min-w-0 flex-1 font-semibold leading-snug group-hover:underline">
-                      <bdi>{row.title}</bdi>
-                    </RowHeading>
-                    <span
-                      id={`${rowPrefix}-date-${row.notebookId}`}
-                      className="text-sm tabular-nums text-muted-foreground"
-                    >
-                      {m.knowledge_organization_notebook_created({}, options)} ·{' '}
-                      <time dateTime={row.createdAt}>{created}</time>
-                      {reference ? (
-                        <>
-                          {' '}
-                          · <bdi className="whitespace-nowrap">{reference}</bdi>
-                        </>
-                      ) : null}
-                    </span>
-                  </div>
-                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-                </Link>
-              </li>
-            ))}
+                  <Link
+                    ref={current ? selected : undefined}
+                    to="/knowledge/notebooks/$notebookId"
+                    activeOptions={{ exact: true }}
+                    params={{ notebookId: row.notebookId }}
+                    aria-label={[`${m.knowledge_navigation_open_notebook({}, options)}: ${row.title}`, detail]
+                      .filter(Boolean)
+                      .join(' · ')}
+                    onClick={(event) => {
+                      if (
+                        !directory ||
+                        directory.operations.current?.() === false ||
+                        visibleRequest.kind !== 'owned' ||
+                        snapshot !== reading.getSnapshot() ||
+                        event.button !== 0 ||
+                        event.metaKey ||
+                        event.ctrlKey ||
+                        event.shiftKey ||
+                        event.altKey
+                      )
+                        return;
+                      directory.returning?.openNotebook(
+                        directory.binding,
+                        row.notebookId,
+                        visibleRequest,
+                        detail,
+                        subjects[0]?.title,
+                      );
+                    }}
+                    preload={false}
+                    className="group flex min-w-0 flex-1 items-center gap-3 rounded-sm py-4 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:gap-5 sm:px-2"
+                  >
+                    <BookOpen aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-center sm:gap-4">
+                      <RowHeading className="min-w-0 flex-1 font-semibold leading-snug group-hover:underline">
+                        <bdi>{row.title}</bdi>
+                      </RowHeading>
+                      <NotebookClue choice={choice} locale={locale} />
+                    </div>
+                    <ChevronRight
+                      aria-hidden
+                      className="hidden size-4 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 sm:block"
+                    />
+                  </Link>
+                  <NotebookInformation notebookId={row.notebookId} choice={choice} locale={locale} />
+                </li>
+              );
+            })}
           </ul>
           {page.next && (
             <Button

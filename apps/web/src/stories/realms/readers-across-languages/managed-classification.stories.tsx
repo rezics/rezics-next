@@ -620,7 +620,9 @@ export const UnreadAfterSparsePage: Story = {
     const origin = new URL(result.getAttribute('href')!, 'https://rezics.invalid').searchParams.get('placeReturn')!;
     await expect(origin).toContain('cursor=past_hidden_rows');
     const row = within(result.closest('li')!);
-    await userEvent.click(await row.findByRole('button', { name: (name) => name.includes(m.thread_unread_title()) }));
+    await userEvent.click(
+      await row.findByRole('button', { name: (name) => name.includes(m.discussion_check_unread()) }),
+    );
     const jump = await body.findByRole('button', { name: m.thread_unread_jump() });
     await expect(body.queryByRole('button', { name: m.thread_unread_clear() })).toBeNull();
     await userEvent.click(jump);
@@ -633,9 +635,14 @@ export const UnreadAfterSparsePage: Story = {
     );
     await expect(breadcrumb).toBeDefined();
     await userEvent.click(breadcrumb!);
-    await expect(await view.findByRole('link', { name: first.title! })).toHaveAttribute(
-      'href',
-      result.getAttribute('href')!,
+    const restored = await view.findByRole('link', { name: first.title! });
+    await expect(restored).toHaveAttribute('href', result.getAttribute('href')!);
+    await waitFor(() =>
+      expect(
+        within(restored.closest('li')!).getByRole('button', {
+          name: (name) => name.includes(m.discussion_check_unread()),
+        }),
+      ).toHaveFocus(),
     );
   },
 };

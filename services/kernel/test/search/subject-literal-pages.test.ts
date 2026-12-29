@@ -1,15 +1,16 @@
 import { expect, spyOn, test } from 'bun:test';
 import { Client } from 'pg';
+import { bookCharacterFilter } from '@rezics/filter';
 import { completeBookContinuationWindow, singlePageControls } from '../../src/search/book-page-controls.ts';
 import delivery from '../../src/search/subject-literal-delivery.sql';
 import seek from '../../src/search/public-filter-literal-read.sql';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { discoveryKey } from '../support/released-discovery.ts';
+import { discoveryKey, discoveryStatement } from '../support/released-discovery.ts';
 import { publishBookOriginals } from './support/book-composition.ts';
 
 test('a late exact Book title wins one sealed 51-page order and old cursors cannot advance it', async () => {
   const deadline = Date.now() + 600_000;
-  const { fixture, createSubject, waitForPublication } = await publishBookOriginals(deadline, 60_000, {
+  const { fixture, waitForPublication } = await publishBookOriginals(deadline, 60_000, {
     searchWorker: 'owned-child',
     writeRateOverrides: JSON.stringify({ 'new-account': { write: { maximum: 6000, seconds: 60 } } }),
   });
@@ -18,9 +19,13 @@ test('a late exact Book title wins one sealed 51-page order and old cursors cann
     await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
     const search = fixture.search!;
     const origin = await search.startDefaultSearchServer(() => {});
+    const count = (amount: string) => ({
+      'rezics:characterCount': [discoveryStatement('rezics:characterCount', { amount, unit: '1' })],
+    });
     const ties: string[] = [];
     for (let i = 0; i < 1000; i++) {
-      const book = await createSubject('schema:Book', 'Atlas 世界');
+      await fixture.renewCredential('editor', 30_000);
+      const book = await fixture.createSubject('schema:Book', 'Atlas 世界', count('+100000'));
       ties.push(book.id);
     }
     // Publish all lower-scoring titles before the final posting is even written.
@@ -30,20 +35,22 @@ test('a late exact Book title wins one sealed 51-page order and old cursors cann
       'editor',
       'POST',
       '/v1/subjects',
-      { type: 'schema:Book', labels: { en: '世界' }, statements: {} },
+      { type: 'schema:Book', labels: { en: '世界' }, statements: count('+1000000') },
       discoveryKey(),
     );
     expect(exact.status).toBe(201);
     const expected = [(exact.body.subject as { id: string }).id, ...ties.sort()];
     await waitForPublication(expected, deadline);
 
-    async function read(cursor?: string) {
+    const type = { type: { in: ['schema:Book'] } };
+    const bandFilter = { and: [type, bookCharacterFilter(['100k-200k', '1m-plus'])] };
+    async function read(cursor?: string, bands = false) {
       const response = await fetch(new URL('/v1/subjects:search', origin), {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           text: '世界',
-          filter: { type: { in: ['schema:Book'] } },
+          filter: bands ? bandFilter : type,
           languages: ['en'],
           descriptions: true,
           limit: 20,
@@ -109,10 +116,10 @@ test('a late exact Book title wins one sealed 51-page order and old cursors cann
         sql.mockRestore();
       }
     }
-    async function first() {
+    async function first(bands = false) {
       const until = Date.now() + 180_000;
       for (;;) {
-        const result = await observePage();
+        const result = bands ? await read(undefined, true) : await observePage();
         if (result.status === 200) return result;
         expect(result.status).toBe(503);
         expect(['index_not_ready', 'semantic_not_ready']).toContain(result.body.code);
@@ -157,6 +164,15 @@ test('a late exact Book title wins one sealed 51-page order and old cursors cann
         expect(await read(cursor)).toMatchObject({ status: 409, body: { code: 'search_restart_required' } });
       }
     }
+
+    // The last posting wins a different scored plan. All 1,001 Book counts qualify.
+    // A generic build would stop before sealing this result. Preserve both disjoint bands on Next.
+    const filtered = await first(true);
+    expect(filtered.body.subjects.map(({ id }) => id)).toEqual(expected.slice(0, 20));
+    if (!filtered.body.next) throw new Error('Missing band cursor');
+    const continued = await read(filtered.body.next, true);
+    expect(continued.status).toBe(200);
+    expect(continued.body.subjects.map(({ id }) => id)).toEqual(expected.slice(20, 40));
 
     // Withdraw the first unused lookahead while it still belongs to the reader's sealed order.
     const opening = await first();

@@ -35,7 +35,7 @@ export function readingTools(context: AgentContext, accountBound: boolean) {
   return [
     tool(
       'reading_plan',
-      'Get the supported criteria and empty plan. Interpret the request yourself. Keep unsupported wishes in unresolved and ask the reader before changing scope.',
+      'Get the supported criteria and empty plan. Interpret the request yourself. maxCharacters is one inclusive ceiling. For exact catalogue bands use subject_search when available. Keep unsupported wishes in unresolved and ask the reader before changing scope.',
       t.Object({}, closed),
       () => ({ criteria: readingPlanInstructions(), plan: emptyReadingPlan() }),
       'local',

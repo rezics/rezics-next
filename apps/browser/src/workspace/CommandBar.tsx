@@ -4,7 +4,7 @@ import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { ArrowUpRight, Globe2, Search, Sparkles, X, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { siteUrl, type Run } from './library';
-import { assignWorkspaceTab } from './tabMembership';
+import { assignWorkspaceTab, sameWorkspaceTab } from './tabMembership';
 
 export type Command = {
   title: string;
@@ -12,6 +12,7 @@ export type Command = {
   matchDetail?: (needle: string) => string | undefined;
   effect?: string;
   address?: string;
+  tab?: chrome.tabs.Tab;
   icon: LucideIcon | React.ComponentType<{ className?: string }>;
   action: () => void;
 };
@@ -39,7 +40,7 @@ export function CommandBar({
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const [index, setIndex] = useState<number | 'web' | null>(null);
+  const [index, setIndex] = useState<number | 'web' | chrome.tabs.Tab | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const value = query.trim();
   const commandOnly = value.startsWith('>');
@@ -78,8 +79,17 @@ export function CommandBar({
         }),
     });
   }
-  // A live tab disappearing must never move a local selection onto web search.
-  const selected = index === 'web' ? localCount : index !== null && index < localCount ? index : defaultIndex;
+  // Highlight the chosen tab through reordering. A disappearance must never select another destination.
+  const selected =
+    index === 'web'
+      ? localCount
+      : index === null
+        ? defaultIndex
+        : typeof index === 'number'
+          ? index < localCount
+            ? index
+            : -1
+          : choices.findIndex(({ tab }) => tab && sameWorkspaceTab(tab, index));
   const visible = !!value;
   useEffect(() => {
     function focus(event: KeyboardEvent) {
@@ -195,7 +205,7 @@ export function CommandBar({
               e.preventDefault();
               const next =
                 e.key === 'ArrowUp' ? (selected <= 0 ? choices.length : selected) - 1 : (selected + 1) % choices.length;
-              setIndex(next === localCount ? 'web' : next);
+              setIndex(next === localCount ? 'web' : (choices[next]?.tab ?? next));
               document.getElementById('result-' + next)?.scrollIntoView({ block: 'nearest' });
             }
           }}
@@ -209,6 +219,7 @@ export function CommandBar({
               onClick={() => {
                 input.current?.setCustomValidity('');
                 setQuery('');
+                setIndex(null);
                 input.current?.focus();
               }}
             >
@@ -234,9 +245,14 @@ export function CommandBar({
       </InputGroup>
       {visible && (
         <ul id="results" role="listbox">
+          {selected < 0 && index !== null && (
+            <li role="presentation">
+              <span role="status">The selection changed. Choose a result again.</span>
+            </li>
+          )}
           {choices.map((command, i) => (
             <li
-              key={i}
+              key={command.tab ? 'tab-' + command.tab.id : i}
               id={'result-' + i}
               aria-selected={i === selected}
               role="option"
@@ -245,7 +261,7 @@ export function CommandBar({
             >
               <command.icon className={command.effect ? 'max-sm:hidden' : undefined} />
               <span className="row-label">
-                <bdi>{command.title}</bdi>
+                <bdi className={command.tab ? 'local-name' : undefined}>{command.title}</bdi>
                 {command.detail && (
                   <small className={command.effect ? 'destination' : undefined}>{command.detail}</small>
                 )}

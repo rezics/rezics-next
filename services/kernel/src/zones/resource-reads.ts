@@ -69,7 +69,9 @@ function bookContinuation(
   if (
     duplicate ||
     preview?.type !== 'TypeList' ||
-    (!preview.props.statisticLabel && !selection?.filters?.some(({ node }) => node === 'works')) ||
+    (!preview.props.statisticLabel &&
+      !selection?.filters?.some(({ node }) => node === 'works') &&
+      !selection?.characterBands?.works) ||
     preview.props.paged === true ||
     preview.props.geo !== undefined ||
     !isDeepStrictEqual(preview.props.types, ['schema:Book'])

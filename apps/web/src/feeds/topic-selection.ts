@@ -22,10 +22,17 @@ export function zoneListSelection(zone: TopicZone): PageSelection | undefined {
   return zone.group ? { tabs: { [zone.group]: zone.node } } : undefined;
 }
 
-export function topicSelection(zone: TopicZone, terms: Predicate[]): PageSelection {
+export function topicSelection(
+  zone: TopicZone,
+  terms: Predicate[],
+  bands?: TopicFeed['characterBands'],
+): PageSelection {
   return {
     ...zoneListSelection(zone),
-    filters: terms.map(({ property, scheme, concept }) => ({ property, scheme, concept, node: zone.node })),
+    ...(terms.length
+      ? { filters: terms.map(({ property, scheme, concept }) => ({ property, scheme, concept, node: zone.node })) }
+      : {}),
+    ...(bands?.length ? { characterBands: { [zone.node]: bands } } : {}),
   };
 }
 

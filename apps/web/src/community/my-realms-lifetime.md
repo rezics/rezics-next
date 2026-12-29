@@ -113,8 +113,9 @@ Keyboard Next, Previous and First transfer focus to the newly admitted heading o
 the request and the reader has not focused or pointed elsewhere. Retirement clears the pending focus effect.
 
 Decision: current-entry rows lead with the supplied identity, description and independently admitted Open/Manage
-choices. My contributions follows admitted entry. A denied management action alone does not need
-a membership disclosure. If another membership decision needs explanation, keep its advice together. Optional media states remain visible as secondary information; a missing image never changes action advice.
+choices. My contributions follows admitted entry. Keep entry restrictions visible. Put the admitted join
+date under Membership with any advice needed to explain an unavailable action. A date alone does
+not require a management warning. Optional media never changes action advice.
 Leave is a separate row action that places one review immediately after its control in the same row footer,
 following the shared [local-detail pattern](../../../../packages/ui/src/components/list-presentation.mdx#member-reading).
 Opening preserves trigger focus and viewport; Tab reaches the local review actions. Only explicit Cancel or Discard

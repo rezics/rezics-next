@@ -52,6 +52,8 @@ export type PublicFilterConsumerCaptureInput = Readonly<
     catalogueProperties?: readonly string[];
     /** Exact public Book type/name page, without advanced Search projections. */
     bookTypeList?: true;
+    /** The physical Subject generation indexes the exact Book character bands. */
+    bookCharacterIndex?: true;
     /** Private statement-value observation. The Semantic owner supplies all contributors. */
     facetPopulation?: string;
     /** The unscoped Type facet owns this prepared Subject capture, including its hit window. */
@@ -100,8 +102,8 @@ export type PublicFilterConsumerRefill = Readonly<{
   execution: string;
   consumed: number;
   size: number;
-  /** Signed previous-page spend. Only a finished literal page can admit a new root. */
-  literalParent?: Readonly<{ candidates: number; rounds: number }>;
+  /** Signed spend from a finished page. Native custody verifies its kind, tail and consumption. */
+  finishedParent?: Readonly<{ kind: 'literal' | 'book-characters'; candidates: number; rounds: number }>;
 }>;
 
 /** Ordinals in THIS execution, including rejected/duplicate/lookahead raw candidates. */

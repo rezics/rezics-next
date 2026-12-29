@@ -71,6 +71,7 @@ import { ToolDetail, ToolDialogs, useCreativeTools } from '../plugins/creative-t
 import { ArchivedInstances } from './archived-instances';
 import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
+import { installationLabel } from './library/model/library-model';
 import { GameIcon, installationMetadata, instanceMetadata } from './library/shelf/installed-games';
 import { InstallationPicker } from './installation-picker';
 import { GameAtlasPanel } from './game-atlas';
@@ -300,6 +301,9 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
   const runningTasks = activePreparations.length + hub.count;
   const attention = hub.needsAttention;
   const [session, setSession] = useState<Session | null>(null);
+  const activeName = session
+    ? installationLabel(session.title, library.index.editionLabels.get(session.instanceId))
+    : '';
   const overlay = useOverlayStatus(api, session?.sessionId);
   const failedLink =
     session && overlay?.failedLink?.sessionId === session.sessionId ? overlay.failedLink.destination : undefined;
@@ -538,6 +542,10 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
       shelf.browse();
     });
   }
+  function showSession() {
+    flushSync(() => setRailOpen(true));
+    document.getElementById('active-game')?.focus();
+  }
   return (
     <div className="desktop" data-rail-open={railOpen}>
       <header className="launcher-top">
@@ -648,6 +656,14 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
             </Button>
           </div>
         )}
+        {home && session && !failedLink && !railOpen && (
+          <div className="show-session-links">
+            <Button variant="ghost" aria-controls="active-game" onClick={showSession}>
+              Show active game
+              <bdi className="max-w-full truncate">{activeName}</bdi>
+            </Button>
+          </div>
+        )}
       </header>
       <aside className="rail" id="library-rail">
         {!hasGames ? (
@@ -693,12 +709,14 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
           />
         )}
         {session && (
-          <section className="session" aria-label="Active game">
+          <section className="session" id="active-game" aria-label="Active game" tabIndex={-1}>
             <Badge variant="secondary">
               <Play aria-hidden="true" data-icon="inline-start" /> {activeGameLabel(session)}
             </Badge>
-            <strong>{session.title}</strong>
-            <LifetimeStatus key={`tracking-${session.sessionId}`} session={session} api={api} />
+            <strong>
+              <bdi>{activeName}</bdi>
+            </strong>
+            <LifetimeStatus key={`tracking-${session.sessionId}`} session={session} name={activeName} api={api} />
             {session.pid > 0 && !session.protection && (
               <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} status={overlay} />
             )}
@@ -1033,6 +1051,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
               origin ? openLibrary() : setView({ type: 'library', returnId: view.returnId ?? 'installed-' + game.id })
             }
             session={session}
+            showSession={showSession}
             refresh={reloadInstances}
             openInstance={created}
             openPanel={openPanel}
@@ -1074,7 +1093,7 @@ function LibraryDesktop({ account }: { account: ReactNode }) {
       </main>
       {game &&
         journal.prompt(
-          [game.name, library.index.editionLabels.get(game.id)].filter(Boolean).join(' · '),
+          installationLabel(game.name, library.index.editionLabels.get(game.id)),
           workspaces.dialog
             ? undefined
             : () => {
@@ -1169,6 +1188,7 @@ type GameProps = {
   instance: Instance;
   back: () => void;
   session: Session | null;
+  showSession: () => void;
   refresh: () => void;
   openInstance: (instance: Instance) => void;
   openArchive: () => void;
@@ -1217,6 +1237,7 @@ function GameWorkspace({
   instance,
   back,
   session,
+  showSession,
   refresh,
   openInstance,
   openArchive,
@@ -1250,6 +1271,7 @@ function GameWorkspace({
   const activeSession = session?.instanceId === instance.id ? session : null;
   const localGame = instance.kind === 'local' && !instance.openSource;
   const edition = library.index.editionLabels.get(instance.id);
+  const name = installationLabel(instance.name, edition);
   const checkingGame = localGame && (library.pending || !!library.error);
   const presentation = bundledInstancePresentation(instance);
   const LaunchRecovery = presentation?.LaunchRecovery;
@@ -1258,6 +1280,9 @@ function GameWorkspace({
     canLaunch && !setup?.checking && !session && !action.pending && !isActiveMinecraftPreparation(preparation)
       ? setup?.requiredChoice
       : undefined;
+  const trackingPending = activeSession && !activeSession.pid;
+  const showPlay =
+    !choice && !trackingPending && (canLaunch || activeSession || isActiveMinecraftPreparation(preparation));
   const panels = bundledGamePanels(instance);
   const overview = panels.find(({ placement }) => placement === 'overview');
   const extensions = useContributions(api, instance.id);
@@ -1419,7 +1444,7 @@ function GameWorkspace({
             instance.kind !== 'minecraft' && (
               <ConfirmAction
                 label="Archive instance"
-                title={`Archive ${[instance.name, edition].filter(Boolean).join(' · ')}?`}
+                title={`Archive ${name}?`}
                 description="This removes the instance from Installed and keeps its REZICS link and backup history. The game and its saves stay in their current folders."
                 disabled={archiveDisabled}
                 confirm={async () => {
@@ -1499,6 +1524,7 @@ function GameWorkspace({
               key={instance.id}
               api={api}
               instanceId={instance.id}
+              name={name}
               disabled={action.pending || backingUp || checkingGame}
             />
           )}
@@ -1510,7 +1536,7 @@ function GameWorkspace({
               {choice.label}
             </Button>
           )}
-          {!choice && (canLaunch || activeSession || isActiveMinecraftPreparation(preparation)) && (
+          {showPlay && (
             <Button
               className="launch-game h-auto min-h-10 max-w-full py-2 wrap-anywhere whitespace-normal"
               size="lg"
@@ -1545,8 +1571,19 @@ function GameWorkspace({
               {activeSession ? activeGameLabel(activeSession) : (setup?.playLabel ?? 'Play')}
             </Button>
           )}
-          {activeSession && !activeSession.lifetime && <StopGame sessionId={activeSession.sessionId} />}
-          {activeSession && !activeSession.pid && <span className="muted">Check Active game to finish tracking.</span>}
+          {activeSession && !activeSession.lifetime && (
+            <StopGame key={activeSession.sessionId} sessionId={activeSession.sessionId} name={name} />
+          )}
+          {session && (!activeSession || trackingPending) && (
+            <Button
+              variant={trackingPending ? 'default' : 'outline'}
+              size={trackingPending ? 'lg' : 'default'}
+              aria-controls="active-game"
+              onClick={showSession}
+            >
+              Show active game
+            </Button>
+          )}
         </div>
       </header>
       {!session && tracking !== 'direct' && (

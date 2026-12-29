@@ -3,7 +3,7 @@ import { collectionItemCount } from '../../../shell/collection-item-count';
 import type { ReactNode, Ref } from 'react';
 import { Cover } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
-import { RelativeTime } from '@rezics/ui/relative-time';
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { SubjectPageCover } from '../../../features/pages/subject-page-cover';
 import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
@@ -167,7 +167,7 @@ export function CollectionHeader({
                 visibility ? <span data-visibility={visibility}>{visibilityLabel(visibility)}</span> : null,
                 updatedAt ? (
                   <span>
-                    {m.library_collection_updated()} <RelativeTime value={updatedAt} locale={getLocale()} />
+                    {m.library_collection_updated()} <ActivityTime value={updatedAt} locale={getLocale()} inspect />
                   </span>
                 ) : null,
               ]}

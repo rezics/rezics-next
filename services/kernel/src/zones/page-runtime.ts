@@ -97,6 +97,7 @@ function configuredPage(saved: SelectedZonePage['document'], selection: ZonePage
     const works = lists.find(({ props }) => props.id === 'works');
     // A tab switch elsewhere on the page cannot turn a standalone Work preview into a catalogue.
     const discovery = new Set(selection?.filters?.map(({ node }) => node));
+    for (const node of Object.keys(selection?.characterBands ?? {})) discovery.add(node);
     for (const { type, props } of nodes) {
       if (type !== 'ListTabs') continue;
       for (const child of props.children as CompositionNode[])
@@ -959,7 +960,9 @@ async function composeZonePage(
       hint &&
       slot &&
       configured.works?.props.id === hint.node &&
-      (configured.statistic?.key === slot || selection?.filters?.some(({ node }) => node === hint.node)) &&
+      (configured.statistic?.key === slot ||
+        selection?.filters?.some(({ node }) => node === hint.node) ||
+        Object.hasOwn(selection?.characterBands ?? {}, hint.node)) &&
       Object.values(plan.nodes).filter((key) => key === slot).length === 1 &&
       isDeepStrictEqual(current.bookContinuation, hint)
     )

@@ -406,6 +406,7 @@ type RowActions = {
 
 function DiscussionRow({
   item,
+  activityOrder,
   rowActions,
   authors,
   now,
@@ -414,6 +415,7 @@ function DiscussionRow({
   rowAnchor,
 }: {
   item: DiscussionItem;
+  activityOrder: boolean;
   rowActions?: RowActions | undefined;
   authors: SubjectDiscussionRead['authors'];
   now: string;
@@ -549,6 +551,8 @@ function DiscussionRow({
           {source}
           <DiscussionActivity
             activity={item.activity}
+            question={kind === 'question'}
+            activityNow={activityOrder ? now : undefined}
             answerInPreview={!!thread.nativeCard?.acceptedAnswer}
             thread={thread}
             subjectReturn={replyReturn}
@@ -565,7 +569,8 @@ function DiscussionRow({
             author={author}
             peers={authors}
             licence={thread.licence}
-            createdAt={thread.createdAt}
+            createdAt={thread.publishedAt ?? thread.createdAt}
+            showTime={!activityOrder || !item.activity?.latestReply}
             now={now}
             locale={locale}
           />
@@ -746,8 +751,8 @@ export function SubjectDiscussionView({
         region,
         rowActions?.reader ?? undefined,
         (key) =>
-          Array.from(region.querySelectorAll<HTMLAnchorElement>('a[href]')).find(
-            (link) => link.getAttribute('href') === key,
+          Array.from(region.querySelectorAll<HTMLElement>('a[href], button[data-history-return-key^="unread-"]')).find(
+            (link) => (link.getAttribute('href') ?? link.dataset.historyReturnKey) === key,
           ) ?? region,
       );
     if (!returned) restore();
@@ -897,6 +902,7 @@ export function SubjectDiscussionView({
                   <DiscussionRow
                     key={item.kind === 'quotation' ? 'quotation:' + item.id : item.thread.id}
                     item={item}
+                    activityOrder={selection.sort === 'active'}
                     authors={read.authors}
                     rowActions={rowActions}
                     now={read.now}

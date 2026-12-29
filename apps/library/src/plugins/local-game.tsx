@@ -62,7 +62,7 @@ function Installation({ data, running }: { data: LocalGameSettings; running: boo
       : (issues.saveDirectory ?? 'Custom location');
   const blocked = issues.executable || issues.workingDirectory || issues.launchArguments;
   const status = running
-    ? 'Running'
+    ? 'Session active'
     : blocked
       ? openSource
         ? 'Repair needed'

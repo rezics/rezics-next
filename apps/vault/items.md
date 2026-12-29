@@ -24,6 +24,11 @@ Changing an account never redirects its existing credentials to another site. Se
 
 Open a result to check its vault and readers. Editing stays in that vault. Read-only items have no edit
 action. Use **Back to logins** to keep your search or **All items** to browse that vault.
+If the account, site and vault look alike, check the short item and vault references on the row.
+You can include a reference in the search and compare it again while editing.
+Try [two identical logins](https://storybook.rezics.com/vault/?path=/story/everyday--identical-logins)
+with the sample query `mina 000001f6`.
+
 **New item** starts with Login selected. Review where the new item will be stored and who can read it.
 Locking or restarting clears the search and any unsaved draft. Nothing from the list is sent to a site.
 Open **Sign-in methods** to review an account's passwords, passkeys, authenticator and other

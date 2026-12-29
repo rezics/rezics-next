@@ -14,7 +14,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useState } from 'react';
 import { Failure, useAction } from './actions';
 
-export function StopGame({ sessionId }: { sessionId: string }) {
+export function StopGame({ sessionId, name }: { sessionId: string; name: string }) {
   const [open, setOpen] = useState(false);
   const stop = useAction();
   useLoadingFeedback(open && stop.pending, 'cover');
@@ -29,7 +29,9 @@ export function StopGame({ sessionId }: { sessionId: string }) {
       <AlertDialogTrigger render={<Button size="sm" variant="outline" />}>Force stop</AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Force stop this game?</AlertDialogTitle>
+          <AlertDialogTitle className="wrap-anywhere">
+            Force stop <bdi>{name}</bdi>?
+          </AlertDialogTitle>
           <AlertDialogDescription>
             The game will close immediately. Unsaved progress may be lost.
           </AlertDialogDescription>

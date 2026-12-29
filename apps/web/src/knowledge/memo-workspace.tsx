@@ -2,7 +2,7 @@ import { ResourceDetailsDialog } from '../resource-details';
 import { firstPageCopy } from './first-page-copy';
 import { findSnapshotPassages, type EditorEditPosition, type EditorEditPositionRestorer } from '@rezics/editor';
 import type { MemoHit } from './memo-match';
-import { useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { documentChecklist, documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -10,6 +10,7 @@ import {
   Pause,
   Check,
   CopyPlus,
+  Ellipsis,
   History,
   Link2,
   LockKeyhole,
@@ -49,7 +50,7 @@ import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { searchSubjectChoices } from '../subject/choice-search';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
-import { knowledgeActionLink, knowledgeControl } from './workspace';
+import { knowledgeActionLink, knowledgeControl, memoShortcut } from './workspace';
 import { DraftAnswerSource } from '../conversations/draft-answer-return';
 import { MemoCaptureTimes, MemoHistory, MemoLinks, MemoRows, type MemoTopicVisit } from './memo-list';
 import { RelatedMemos, type LinkVisit } from './memo-relations';
@@ -203,6 +204,9 @@ export function MemoWorkspace({
   const [recovered, setRecovered] = useState(false);
   const listAvailable = operations.can('list');
   const workspace = listAvailable && !capture;
+  const compactTools = workspace && operations.can('create');
+  const toolsId = useId();
+  const [toolsOpen, setToolsOpen] = useState(false);
   const savedViews = useMemoViewList(workspace && operations.can('search'));
   const [head, setHead] = useState<MemoDetail>();
   const [topic, setTopic] = useState<MemoTopicVisit & { unavailable: () => void }>();
@@ -878,7 +882,23 @@ export function MemoWorkspace({
               insert={startClipMemo}
             />
           )}
-          <div className="flex flex-wrap items-center gap-x-1 @max-sm:[&>button]:px-1.5">
+          {compactTools && (
+            <Button
+              type="button"
+              variant="ghost"
+              className={`${memoShortcut} @4xl:hidden`}
+              aria-expanded={toolsOpen}
+              aria-controls={toolsId}
+              onClick={() => setToolsOpen(!toolsOpen)}
+            >
+              <Ellipsis aria-hidden />
+              {m.notes_workspace_tools()}
+            </Button>
+          )}
+          <div
+            id={toolsId}
+            className={`flex flex-wrap items-center gap-x-1 @max-sm:[&>button]:px-1.5 ${compactTools ? (toolsOpen ? '@max-4xl:basis-full' : '@max-4xl:hidden') : ''}`}
+          >
             {!capture && listAvailable && operations.can('read') && operations.can('revise') && (
               <MemoTagBatch
                 locale={locale}

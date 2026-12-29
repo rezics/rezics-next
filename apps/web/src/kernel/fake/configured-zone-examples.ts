@@ -11,6 +11,7 @@ import {
   type ZoneConfiguration,
 } from '@rezics/composition';
 import { copyStarter } from '../../features/zones/manage/starters';
+import { hasPublicationRange } from '../../search/release-search-date';
 import { assetShelfTypes } from '@rezics/client/distribution';
 import { assetZoneId, exampleAssets } from '../fixtures/asset-examples';
 import type { ZonePageRequest, ZonePublic } from '../../zones/appearance';
@@ -213,6 +214,22 @@ export function readExample(id: string, input: ZonePageRequest, request?: Reques
           cursor,
         ),
       };
+      continue;
+    }
+    if (id === novelZoneId) {
+      // Each fixture window is bound to the ordered result and predicate that produced it.
+      const binding = JSON.stringify([locale, filter, sort, limit]);
+      let digest = 0;
+      for (const character of binding) digest = (Math.imul(digest, 31) + character.charCodeAt(0)) >>> 0;
+      const position = (start: number) => 'novel-' + digest + '-' + start;
+      const start = cursor
+        ? entries.findIndex((_, index) => index > 0 && index % limit === 0 && position(index) === cursor)
+        : 0;
+      if (start === -1) return { status: 400, code: 'invalid_cursor' };
+      const showYear = hasPublicationRange(filter);
+      const subjects = entries.slice(start, start + limit).map((entry) => searchHit(entry, locale, showYear));
+      const next = entries.length > start + limit ? position(start + limit) : null;
+      reads[key] = { status: 200, body: { subjects, next } };
       continue;
     }
     // The sample has one continued window. Filtering starts a fresh, independently ordered list.

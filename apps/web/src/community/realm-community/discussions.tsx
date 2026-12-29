@@ -130,11 +130,8 @@ function RealmWindow({ realmId, search }: RealmList) {
             client.getQueryState(queryKey)?.dataUpdatedAt === query.dataUpdatedAt,
         }
       : undefined;
-  const navigation = useDiscoveryNavigation(
-    JSON.stringify([realmId, viewer?.subject, viewer?.id]),
-    resultCurrent,
-    page.state !== 'loading',
-  );
+  const realmOwner = JSON.stringify([realmId, viewer?.subject, viewer?.id]);
+  const navigation = useDiscoveryNavigation(realmOwner, resultCurrent, page.state !== 'loading');
   const { root } = navigation;
   useDiscussionRowReturn(root, page.state === 'ready');
   const heading = m.rw_discover_all();
@@ -338,7 +335,8 @@ function RealmWindow({ realmId, search }: RealmList) {
           {page.pinnedThreads.length || page.threads.length ? (
             <DiscussionRows
               key={returnHref}
-              realm
+              realmOwner={realmOwner}
+              activityOrder={sort === 'active'}
               answeredOnly={filters.replyStatus === 'answered'}
               page={page}
               returnHref={returnHref}

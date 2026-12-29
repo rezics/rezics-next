@@ -4,7 +4,9 @@ import { pickText } from '@rezics/composition';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
-import { resultDateFact, resultFactLabel, resultPreview } from './work-context/facts';
+import { releaseDateText } from './release-search-date';
+import { resultTitles } from './result-titles';
+import { resultFactLabel, resultPreview } from './work-context/facts';
 import type { ResultHit, ResultPresentation } from './results';
 
 type Entry = { id: string; title: string; lang?: string; href: string; detail: string };
@@ -23,43 +25,46 @@ function bySize(a: Group, b: Group) {
 
 /** Summarize the current result rows only. Never combine links by their translated names. */
 export function analyzeResults({ hits, ...presentation }: Presentation) {
-  const { hitTypes, locale, yearProperties, factDefinitions, subjectHrefFor } = presentation;
+  const { hitTypes, locale, factDefinitions, subjectHrefFor } = presentation;
   const options = { locale: locale as never };
   const types = new Map<string, Group>();
   const dates = new Map<string, Group>();
   const links = new Map<string, Group>();
   const dated = new Map<string, number>();
   const dateLabels = new Map<string, string>();
-  const entries = new Set<string>();
+  const entries = new Map<string, ResultHit>();
+  for (const hit of hits) if (!entries.has(hit.id)) entries.set(hit.id, hit);
+  const titles = resultTitles([...entries.values()], presentation);
   const years = new Intl.NumberFormat(locale, { useGrouping: false });
 
-  for (const hit of hits) {
-    if (entries.has(hit.id)) continue;
-    entries.add(hit.id);
+  for (const hit of entries.values()) {
     const label = pickText(hit.labels, locale);
     const title = label.text || m.subject_value_unlabelled({}, options);
     const type = pickText(Object.hasOwn(hitTypes, hit.type) ? (hitTypes[hit.type] ?? {}) : {}, locale);
-    const shown = resultDateFact(hit.facts, yearProperties);
-    const year = shown && years.format(shown.date.year);
+    const comparison = titles.works.get(hit.id) ?? titles.editions.get(hit.id);
+    const preview = comparison?.preview ?? resultPreview(hit, title, presentation);
+    const recorded = preview.dateFact;
+    const detail =
+      comparison && titles.repeated.has(title) ? comparison.cue : recorded && releaseDateText(recorded.date, locale);
     const target = { id: hit.id, label: title };
     const entry: Entry = {
       id: hit.id,
       title,
       ...(label.lang ? { lang: label.lang } : {}),
       href: subjectHrefFor?.(target) ?? subjectHref(target, locale).href,
-      detail: [type.text, year].filter(Boolean).join(' · '),
+      detail: [type.text || comparison?.target, detail].filter(Boolean).join(' · '),
     };
     add(types, type.text ? hit.type : '', type.text || m.search_analysis_no_type({}, options), entry);
-    if (shown) {
-      const key = JSON.stringify([shown.property, shown.date.year]);
-      const property = resultFactLabel(shown.property, factDefinitions, locale);
-      dateLabels.set(shown.property, property.text);
-      dated.set(key, shown.date.year);
-      add(dates, key, [property.text, year].filter(Boolean).join(' · '), entry);
+    if (recorded) {
+      const key = JSON.stringify([recorded.property, recorded.date.year]);
+      const property = resultFactLabel(recorded.property, factDefinitions, locale);
+      dateLabels.set(recorded.property, property.text);
+      dated.set(key, recorded.date.year);
+      add(dates, key, [property.text, years.format(recorded.date.year)].filter(Boolean).join(' · '), entry);
     } else {
       add(dates, 'missing', m.search_analysis_no_date({}, options), entry);
     }
-    for (const fact of resultPreview(hit, title, presentation).facts) {
+    for (const fact of preview.facts) {
       if (!fact.id || !fact.propertyLabel.text) continue;
       add(links, JSON.stringify([fact.property, fact.id]), fact.propertyLabel.text + ' · ' + fact.text, entry);
     }
@@ -120,7 +125,7 @@ function Breakdown({
             <a
               data-analysis-entry
               href={entry.href}
-              className="ui-touch-target flex flex-wrap items-center gap-x-2 rounded-sm py-1"
+              className="ui-touch-target flex flex-wrap items-center gap-x-2 rounded-sm py-1 wrap-anywhere"
             >
               <bdi lang={entry.lang} className="text-destination underline underline-offset-4">
                 {entry.title}
@@ -182,7 +187,8 @@ function Summary(props: Presentation) {
 
 export function ResultAnalysis(props: Presentation) {
   const [expanded, setExpanded] = useState(false);
-  if (props.hits.length < 2) return null;
+  const first = props.hits[0];
+  if (!first || !props.hits.some((hit) => hit.id !== first.id)) return null;
   const options = { locale: props.locale as never };
   return (
     <NativeDisclosure

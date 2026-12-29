@@ -356,7 +356,7 @@ export const ReviewExcerpt: Story = {
     const bar = menu.closest('[data-slot="feed-action-bar"]');
     const reactions = bar?.querySelector('[data-slot="feed-reaction-cluster"]');
     await expect(reactions!.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await expect(row.querySelector('[data-slot="subject-review-metadata"] time')).toBeVisible();
+    await expect(profile.querySelector('time')).toBeVisible();
   },
 };
 export const LibraryDestinations: Story = {

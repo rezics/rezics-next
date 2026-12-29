@@ -19,6 +19,9 @@ you have the same edition.
 4. Review the comparison and submit. [Check the decision](#check-a-proposal-after-review).
    If you submitted the wrong evidence, look for **Withdraw contribution** on the receipt.
 
+In the sample catalogue, [review the Cartographer proposal](https://storybook.rezics.com/?path=/story/pages-catalogue-character-classification-family--compare-keywords).
+Check which other keywords would stay on the character.
+
 An editor can accept a proposal before selecting it for display. **Global** is the shared
 selection. A community can use its own editorial **Context** to follow Global, choose another
 value or hide a field. Check which Context you are reading when two pages disagree.
@@ -29,6 +32,9 @@ In a discussion, choose **Propose a Wiki correction** beside the accepted answer
 in a reply’s **More actions** menu. You can also open an older reply version and start there.
 The accepted answer opens the version selected at the time. A later edit can describe
 a different printing.
+
+Try the [hardback correction](../../journeys/catalogue.md#try-correct-a-page-count-from-a-discussion). A reader counts
+356 pages including a map. Check whether the accepted count is already on display.
 
 Choose the entry the evidence describes. For books with the same title, expand
 **Edition details** and compare the format, publication date, language and ISBN

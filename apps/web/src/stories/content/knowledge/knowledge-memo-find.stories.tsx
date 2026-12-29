@@ -76,7 +76,7 @@ export const TaskMatches: StoryObj<typeof meta> = {
   play: async ({ canvas, canvasElement }) => {
     const screen = within(canvasElement.ownerDocument.body);
     await canvas.findByText(m.notes_transfer_title());
-    const more = canvas.queryByRole('button', { name: m.knowledge_navigation_more() });
+    const more = canvas.queryByRole('button', { name: m.notes_workspace_tools() });
     if (more) await userEvent.click(more);
     await userEvent.click(await canvas.findByRole('button', { name: m.notes_transfer_title() }));
     await userEvent.click(await screen.findByText(m.notes_transfer_import()));

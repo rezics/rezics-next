@@ -467,8 +467,7 @@ export function KnowledgeBacklinksPanel({
               {notebooks.state === 'ready' && (
                 <>
                   <ul className="divide-y divide-border">
-                    {notebookChoices(notebooks.page.notebooks, locale).map(({ row, date, reference, repeated }) => {
-                      const detail = repeated ? [date, reference].filter(Boolean).join(' · ') : '';
+                    {notebookChoices(notebooks.page.notebooks, locale).map(({ row, detail }) => {
                       return (
                         <li key={row.notebookId}>
                           <Button

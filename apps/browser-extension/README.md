@@ -140,6 +140,14 @@ background listener. Closing Connect leaves the file for manual removal.
 
 ## Local clip library
 
+Open the [device library](https://storybook.rezics.com/browser/?path=/story/connect-web-clipper--library-tab)
+and search for *limpets*. An article result shows the saved passage containing those words.
+A private annotation match is labelled without quoting the annotation. Return from the article,
+search for *Ferry times*, add **Tides** to Read later and check **Coast survey** beside Undo.
+Compare [the account copy](https://storybook.rezics.com/browser/?path=/story/connect-account-clips--reading-across-devices)
+under **Saved**. Its source address stays on the original device. All clips uses capture
+time. Read later uses the date added to the queue. Open the reader to compare both times.
+
 The side panel and `index.html?clips` use one [IndexedDB schema](src/capture/saved.ts).
 Create clips, sets, selections and the three clip indexes together. The tab opens only
 saved material. New captures compare the exact source address, mode and saved Markdown

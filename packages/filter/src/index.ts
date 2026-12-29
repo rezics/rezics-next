@@ -1,4 +1,5 @@
 export * from './filter.ts';
+export * from './book-character-bands.ts';
 export * from './calendar-date.ts';
 export * from './decimal.ts';
 export * from './release-search.ts';

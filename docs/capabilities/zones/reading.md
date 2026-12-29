@@ -40,7 +40,8 @@ the platform sidebar. The REZICS mark stays available.
 
 Keep a prose guide, its section index and its page links in one reading column. On a brief Home
 introduction the masthead can carry the visible heading when its name and language match the authored
-heading exactly. Keep the heading in the document. With just one other page, place the link after
+heading exactly. The same rule applies to a brief introduction before a Book catalogue. Keep the heading
+in the document. With just one other page, place the link after
 the introduction. On longer sites, the [page links](../../../apps/web/src/zones/zone-page-navigation.tsx)
 follow the disclosed page order, even across menu groups. A named Home link requires a disclosed
 Home. In a sidebar catalogue, the list owns pagination. Use the sidebar to change pages.

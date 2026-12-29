@@ -2,12 +2,11 @@ import { useRouter } from '@tanstack/react-router';
 import { LockKeyhole } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
-import { isSignedInPath } from '../session/guard';
 import { websiteSignInHref } from '../session/return-target';
 import { rememberHistoryReturnFocus } from '../shell/history-return-focus';
 import { ShellPathLink } from '../shell/path-link';
 import { directoryCopy } from './copy';
-import { resolveShortcuts } from './shortcut-targets';
+import { resolveShortcuts, shortcutNeedsSignIn } from './shortcut-targets';
 import { ShortcutMenuSync } from './shortcut-sync';
 
 export default function ShortcutLinks({
@@ -28,8 +27,9 @@ export default function ShortcutLinks({
   return (
     <>
       {owner && <ShortcutMenuSync key={owner} owner={owner} locale={locale} />}
-      {targets.map(({ address, path, label, Icon, search, privateAction }) => {
-        const signIn = guest && (privateAction ?? isSignedInPath(path));
+      {targets.map((target) => {
+        const { address, path, label, Icon, search } = target;
+        const signIn = guest && shortcutNeedsSignIn(target);
         const href = localizeHref(address, { locale });
         return (
           <ShellPathLink

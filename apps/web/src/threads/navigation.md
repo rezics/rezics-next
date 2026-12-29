@@ -61,9 +61,15 @@ Both changes restart the native cursor. A sparse page can still have a next page
 The first window waits for the current browser session. Global keeps the committed rows and selection together
 while loading a different window. Content can return up to five first-page pins and twenty ordinary results
 with one batched identity read. Only Hot displays the rank refresh time. On these pages, `sort=active`
-requests Content's `sort=recent`, ordered by the latest contribution visible to this reader. Follow the latest
-reply link to its exact post and return to the same window. A private unread lookup starts only on request.
-A repeated title adds no excerpt.
+requests Content's `sort=recent`, ordered by the latest contribution visible to this reader. Put the age
+beside that reply, falling back to the byline when the opening sets the order. The link opens the exact
+post. Its adjacent time control exposes the full UTC instant. Other orders keep the opening age and
+a separate reply link. An accepted answer still points to its selected revision.
+
+Check unread starts one private lookup for the selected discussion. Confirm the marker again before
+jumping. Store the opener only for that navigation. A same-tab return through the place breadcrumb
+restores the originating list entry and its link or unread button when still admitted. Keep the portable
+row link for a fresh visit. A repeated title adds no excerpt.
 Thread activity gives the public reply count once, including zero and lower bounds. The count links to the
 first readable reply in the current order and restores focus on return. When activity is withheld, keep
 the jump without a count. The reply bar starts or resumes the single discussion draft.

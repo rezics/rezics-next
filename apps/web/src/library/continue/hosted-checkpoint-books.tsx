@@ -462,7 +462,7 @@ export function HostedCheckpointBooksView({
       label && item.work?.value.endsWith(' — ' + label) ? edition.value.slice(label.length + 1).trim() : edition.value;
     return detail ? <bdi lang={edition.language}>{detail}</bdi> : null;
   }
-  function saveTime(item: AvailableChapter) {
+  function saveTime(item: AvailableChapter, inspect = false) {
     const value = item.activityAt;
     const className = 'text-xs text-muted-foreground';
     // Two saves on different days can otherwise both say "1mo" beside the same chapter title.
@@ -474,7 +474,7 @@ export function HostedCheckpointBooksView({
         </time>
       );
     }
-    return <ActivityTime value={value} locale={locale} className={className} />;
+    return <ActivityTime value={value} locale={locale} className={className} inspect={inspect} />;
   }
   // A narrow shelf leads with one readable save. A live return can point at another row
   // after a save, reordering, or a change from a wide to a narrow window.
@@ -525,6 +525,9 @@ export function HostedCheckpointBooksView({
     const item = featured?.availability === 'available' ? featured : undefined;
     const language = item?.bodyLanguage ?? item?.resolvedLanguage;
     const clue = item && subjectClue(item);
+    const action = item?.hasSavedPosition
+      ? m.book_reader_checkpoint_resume({}, options)
+      : m.library_hosted_chapter_start({}, options);
     const copy = readingNowCopy[locale];
     if (!reading?.open && result.state === 'loading' && !requested) return null;
     return (
@@ -568,7 +571,7 @@ export function HostedCheckpointBooksView({
                     </bdi>
                     <span className="block wrap-anywhere text-muted-foreground">
                       <span className="font-medium text-destination @sm/checkpoints:hidden">
-                        {m.library_continue({}, options)}
+                        {action}
                         {(item.work || clue || language) && ' · '}
                       </span>
                       {clue}
@@ -582,8 +585,8 @@ export function HostedCheckpointBooksView({
                       )}
                     </span>
                   </span>
-                  <span className="hidden shrink-0 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground @sm/checkpoints:inline-block">
-                    {m.library_continue({}, options)}
+                  <span className="hidden max-w-[48%] shrink-0 rounded-full bg-primary px-3 py-1.5 text-center text-xs font-medium wrap-anywhere text-primary-foreground @sm/checkpoints:inline-block">
+                    {action}
                   </span>
                 </a>
               </li>
@@ -606,7 +609,7 @@ export function HostedCheckpointBooksView({
                 openChapter={openChapter}
                 listRef={listRef}
                 clue={subjectClue}
-                saveTime={saveTime}
+                saveTime={(chapter) => saveTime(chapter, true)}
               />
             </>
           )}
@@ -774,7 +777,7 @@ export function HostedCheckpointBooksView({
                               ? m.book_reader_checkpoint_resume({}, options)
                               : m.library_hosted_chapter_start({}, options)}
                           </span>
-                          {(!preview || !item.work) && saveTime(item)}
+                          {(!item.work || (!preview && !(checkChapter && actions))) && saveTime(item)}
                         </span>
                       </span>
                     </a>
@@ -827,6 +830,12 @@ export function HostedCheckpointBooksView({
                             <DialogDescription>
                               <bdi>{item.work?.value ?? item.title}</bdi>
                               {clue && <> · {clue}</>}
+                              {Number.isFinite(Date.parse(item.activityAt)) && (
+                                <span className="mt-1 block">
+                                  {m.book_reader_checkpoint_place({}, options)} ·{' '}
+                                  <time dateTime={item.activityAt}>{fullDateTime(item.activityAt, locale)}</time>
+                                </span>
+                              )}
                             </DialogDescription>
                             <div
                               aria-live="polite"

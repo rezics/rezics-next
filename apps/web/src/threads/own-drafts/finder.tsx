@@ -67,12 +67,7 @@ export function DraftFinder({
       [label, locale, clearLabel, query],
     ),
   );
-  if (inHeader)
-    return (
-      <p className="text-sm text-muted-foreground">
-        {label} · {m.rwdraftfind_scope({}, { locale })}
-      </p>
-    );
+  if (inHeader) return <p className="text-sm text-muted-foreground">{m.rwdraftfind_scope({}, { locale })}</p>;
   const clear = () => {
     onChange('');
     input.current?.focus();

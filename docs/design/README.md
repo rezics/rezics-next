@@ -99,6 +99,12 @@ Start with the audience and the decision each region supports. A reader scans a 
 A hero identifies the destination and offers the main next action. In Library, the same reader compares progress
 and organizes works. A fact worth a column in Library may distract from the title in a feed.
 
+Offer the common decision in the visitor's own words. Vary the choices with the selected type,
+the current reader and the host. Keep precise controls within reach. A [length choice](../journeys/discovery.md#try-choose-book-lengths)
+and its exact bounds edit the same selection. Show what is applied, let the reader remove just one
+choice and preserve the rest on return. An agent should be able to describe and repeat that same
+authorized request, including any fixed scope.
+
 Before adding an element, name the decision, its owner component, when it matters and what a
 reader would miss without it. Keep what helps people understand, choose, act or avoid a serious
 mistake. Weigh repetition across a full list and the space it takes on a phone. Review the
@@ -112,6 +118,10 @@ the view, explain what changed without resetting the reader's filters.
 Keep a date with the event it describes. A reply belongs to its parent even in a time-ordered list.
 For elapsed activity use a compact age and make the exact time available. Preserve precise dates
 where the time determines a decision, such as a deadline or a publication schedule.
+Compare [a list of books](https://storybook.rezics.com/?path=/story/discover-search-book-results--complete-book-list)
+with [activity across a clock change](https://storybook.rezics.com/account/?path=/story/pages-account-security-activity--clock-change).
+On the first, prefer the premise and a recognizable author. On the second, a missing offset can
+make distinct visits look identical.
 
 Compare the resting and active views. Keep editing tools behind the writing entry and expand
 the editor in the same interaction. Put occasional commands in the resource menu. Even a feature
@@ -201,6 +211,11 @@ Start with the question a visitor brings to the page. Follow a real entry, the d
 return visit. Compare the first phone screen with the desktop view. Identify what the visitor can recognize
 or do before scrolling. A search should show a match, a chapter should show prose and a returning reader
 should see what they can resume. Move occasional setup and bulk tools to the place people need them.
+
+Link the decisive public example beside the choice in its owner guide. For a visit across several
+states, use [Reader journeys](../journeys/README.md). Keep the task in one place so a person can
+follow a link and an agent can find the same outcome from the title or the example. Distinguish a
+fixture, an interaction observed there and evidence from a live installation.
 
 Read the [action labels](../../packages/ui/README.md#control-sizes) in context. Check what someone expects to
 change against the actual command, including its scope after filtering or pagination. Keep a useful next action

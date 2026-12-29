@@ -255,6 +255,11 @@ export interface SubjectSource {
     ids: readonly string[],
     deadline?: number,
   ): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
+  /** Current intrinsic text and character count on the Book itself. Null requests full Source hydration. */
+  readBookCharacterCandidates?(
+    ids: readonly string[],
+    deadline: number,
+  ): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;
   /** Current text and presentation of a catalogue candidate. Null requests full hydration. */
   readCatalogueTextCandidate?(id: string): Promise<SubjectSnapshot | null>;
   /** Exact current name projection for installed Book TypeLists. Null requests full Source hydration. */

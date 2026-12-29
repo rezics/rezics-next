@@ -164,6 +164,13 @@ to `select-thunderstore-profile`. After interrupted play, close the game and its
 
 ## Start and stop a game
 
+In [Same title](http://127.0.0.1:6008/?path=/story/library-installed-games--same-title), open
+**Harbor Pilot · Steam · 54321**. Check that edition, its read-only folder and its writable saves
+in **Protected play**. Cancel, choose **Confirm manually**, then play. **Show active game**
+returns to the session even from a narrow Library shelf. Close the game and its starting program
+before choosing **Game is closed**. With direct play, **Force stop** instead closes the named
+game immediately after confirmation and may discard unsaved progress.
+
 For a [Steam shortcut](../../docs/capabilities/launcher/steam-shortcuts.md), `steam-play <instance-id>` uses the
 running host when available. With a free profile it owns one direct session through shutdown and
 after-exit work. Keep a signed-in host open for Minecraft.

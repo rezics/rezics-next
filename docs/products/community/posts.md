@@ -7,6 +7,18 @@ A thread is one conversation. Its opening Post and replies share a permanent hom
 the general forum (**Global**) or one [Realm](realms.md). Finding the thread through
 several books still leads to the same conversation and the same community rules.
 
+## Catch up on a discussion
+
+In **Discussions**, choose **Latest visible activity** to find an older thread with a new reply.
+**Latest reply** opens that post. The age beside the link belongs to the reply. With no visible
+replies, the age belongs to the opening post. Choose the age for the exact time.
+To compare when threads started, choose **New** or **Oldest**.
+
+If you marked a post as the place to continue, choose **Check unread** on the discussion.
+**Go to first unread post** uses your private marker. Reading a post leaves that marker and
+your [Inbox](notifications.md) unchanged. Use **Global** or the Realm name above the thread
+to return to the list.
+
 ## Start a thread
 
 1. Open **Discussions** for Global or [the discussion list in a Realm](realms.md#find-discussions-in-a-realm).
@@ -41,6 +53,9 @@ Open a reply and follow its parent for context. Check whether replies are open t
 Joining a Realm alone doesn't guarantee you can reply. Choose the Post you want to answer.
 Select a passage and choose **Quote in reply** to include it with a link to the version
 you read. If you already chose a reply target, adding a quote leaves that target in place.
+
+Try the [guest reply](https://storybook.rezics.com/?path=/story/pages-community-thread-conversation--reply-from-guest).
+After signing in, [check the parent](../../journeys/writing.md#try-reply-to-a-specific-post-after-sign-in) before writing.
 
 To return later, open **More** on a Post and choose **Post details** to save your place.
 **Resume reading** returns to that Post. You can also mark a different Post as the next

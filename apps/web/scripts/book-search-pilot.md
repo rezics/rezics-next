@@ -69,7 +69,8 @@ as the title.
 | `edition` | Edition, same count minima | Eric's French pocket edition has its own 1,250,000 characters and 105 chapters. It links to Eric's Work. Its counts cannot fill the missing Work fact. |
 | `titles` | Book | Mira Vale and Eric Lin each have a Work named *The Glass Almanac*. *Glass Almanac of the Siege* and *Glass Almanac of Orchards* also appear. |
 
-Use exact concepts, without descendants. The Edition controls offer counts only. A new filter can need
+Use exact concepts, without descendants. For Edition, open **Enter exact counts**. Keep
+the edition's language, translator and publisher separate from tags on its Work. A new filter can need
 background preparation on its first visit. If search is unavailable, save the URL and retry after
 preparation advances. Keep invalid or unavailable visits unresolved. Removing the scheme changes
 the classification request. A plain title lookup cannot establish a mixed match.

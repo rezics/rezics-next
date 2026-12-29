@@ -58,10 +58,12 @@ records. Each record has its own revision and uses dedicated application permiss
     is trimmed, nonempty plain text up to 120 characters. Relabelling a term preserves its identity.
     Optional `hiddenBookInterests` holds up to 16 distinct terms. A hidden term can omit the scheme
     for an unqualified facet. Hiding takes precedence if the same term also appears in `interests`.
-  - Each entry in `topicFeeds` has a UUID, a title, a `pinned` flag and one or two distinct `terms`.
-    Queries cover all Books unless `zone` selects a list by Zone UUID (`id`), configured `route`
-    (empty for the root), list `node` and optional tab `group`. A source can have only one feed for
-    the same set of terms, in either order. A saved location grants no access to the list or its Books.
+  - Each entry in `topicFeeds` has a UUID, a title, a `pinned` flag and a `terms` array with up to
+    two distinct terms. Queries cover all Books unless `zone` selects a list by Zone UUID (`id`),
+    configured `route` (empty for the root), list `node` and optional tab `group`. Only Zone topics can
+    include `characterBands`, a nonempty array of distinct [Book ranges](../../../../packages/filter/src/book-character-bands.ts).
+    At least one term is required unless bands are present. A source can have only one feed for
+    the same sets of terms and bands in any order. A saved location grants no access to the list or its Books.
   - Each `zoneFeeds` entry stores a UUID, a title, a sidebar pin and one required `zone` locator
     with the same fields as a scoped topic. A locator identifies one complete live TypeList. It must
     be distinct among Zone feeds. The Zone owns the current list, order and access decisions. Saving

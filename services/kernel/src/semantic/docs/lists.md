@@ -24,10 +24,17 @@ For an original Book or Edition, read the same holder's released single-value ch
 and chapter counts in the existing slot batch, including its closing proof. Each count needs
 one disclosed, non-deprecated, exact nonnegative integer with unit `1` and no withheld candidate.
 Keep the four-property limit. Reserve room for authors, date and the Edition's Work first,
-then active count ranges, other counts and finally page count when applicable. The filter
+then active count ranges and finally other counts or page count when applicable. The filter
 supplies only property priority. Never display a bound or a related record's amount.
 Prepared cards bind their count profile to the private publication. A mismatch uses the
 ordinary current reader.
+
+Live Search cards with `bookChoices` may reserve one remaining property for a direct Book genre
+after its first length, or the Edition's own released language code before inactive counts. One
+genre locator can supply one current, labelled, unredirected Concept. Apply the same
+[qualifier and disclosure checks](../book-topics.ts) as the separate public preview. A withheld,
+stale or unlabelled first value never triggers a replacement seek. Keep the four-property limit
+after disclosure. Exclude this live profile from prepared cards and the sampled preview.
 
 Global Detail display uses the same addressed batches. For each expanded slot it also reads the latest rejected candidates up to the remaining display limit, excludes selected IDs after the limit, and applies the current visibility witness to the selected and rejected facts together.
 

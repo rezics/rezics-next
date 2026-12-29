@@ -1,5 +1,5 @@
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
-import { FilterError, parseSubjectFilter } from '@rezics/filter';
+import { FilterError, parseSubjectFilter, readBookCharacterSearch } from '@rezics/filter';
 import { parseGeoSearchCriteria } from '@rezics/geo-contract';
 import { SEARCH_GLOBAL_CONTEXT as GLOBAL_CONTEXT } from './global-context.ts';
 import { ProblemError, type FieldErrorCode } from '../http/problem-error.ts';
@@ -32,7 +32,7 @@ const publicBookSearchFields = new Set([
   'bookPreviewDay',
 ]);
 
-/** The public slice accepts one positive predicate over exact released bibliographic Types. */
+/** Strict type-only shape. TypeLists, previews and literal ranking depend on the absence of statements. */
 export function hasPublicBookSearchShape(request: { filter?: unknown; sort?: unknown }): boolean {
   if (Object.entries(request).some(([key, value]) => value !== undefined && !publicBookSearchFields.has(key)))
     return false;
@@ -48,6 +48,24 @@ export function hasPublicBookSearchShape(request: { filter?: unknown; sort?: unk
     types.every((type) => BOOK_CATALOGUE_TYPES.some((catalogueType) => catalogueType === type)) &&
     new Set(types).size === types.length
   );
+}
+
+const characterSearchFields = new Set(['filter', 'text', 'limit', 'cursor', 'languages', 'descriptions']);
+
+/** Unscoped Subject hits in default order. Text syntax still goes through the ordinary parser. */
+export function hasBookCharacterSearchShape(request: { filter?: unknown }): boolean {
+  return (
+    isRecord(request.filter) &&
+    Array.isArray(request.filter.and) &&
+    request.filter.and.length === 2 &&
+    Object.entries(request).every(([key, value]) => value === undefined || characterSearchFields.has(key)) &&
+    readBookCharacterSearch(request.filter) !== undefined
+  );
+}
+
+/** Admission and current viewer checks only. Never use this union for type-only execution. */
+export function hasPublicCatalogueShape(request: SearchRequest): boolean {
+  return hasPublicBookSearchShape(request) || hasBookCharacterSearchShape(request);
 }
 
 // After hasPublicBookSearchShape has checked the complete predicate.
@@ -241,7 +259,7 @@ export function requiresAdvancedSearch(request: SearchRequest): boolean {
     sort === 'rating' ||
     sort === 'collections' ||
     (text !== undefined && !isBasicSearchText(text)) ||
-    (filter !== undefined && !basicFilter(filter))
+    (filter !== undefined && !basicFilter(filter) && !hasBookCharacterSearchShape(request))
   );
 }
 
