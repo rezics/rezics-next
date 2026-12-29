@@ -2,7 +2,7 @@ import type { KernelClient } from '@rezics/client';
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import type { DocumentMentions } from '@rezics/editor/reader';
 import type { MentionAccount } from '@rezics/editor';
-import { firstIdentityRows, isMentionHandle } from './mention-handles';
+import { firstIdentityRows, isMentionHandle, matchesActiveHandle } from './mention-handles';
 
 type MentionMatch = MentionAccount & { organization?: boolean; automated?: boolean };
 
@@ -15,19 +15,7 @@ export async function lookupAccountMention(
   if (!isMentionHandle(handle) || signal.aborted) return null;
   const result = await client.accounts.get({ query: { handle }, fetch: { signal } });
   if (signal.aborted || result.error || !result.data) return null;
-  return selectExactAccount(result.data.accounts, handle);
-}
-
-type PublicAccounts = NonNullable<Awaited<ReturnType<KernelClient['accounts']['get']>>['data']>['accounts'];
-
-export function selectExactAccount(accounts: PublicAccounts, handle: string): MentionMatch | null {
-  const account = accounts.find(
-    (account) =>
-      'handle' in account &&
-      account.state === 'active' &&
-      account.handle !== null &&
-      account.handle.toLowerCase() === handle.toLowerCase(),
-  );
+  const account = result.data.accounts.find(matchesActiveHandle(handle));
   if (!account || !('handle' in account) || !account.handle) return null;
   return {
     accountId: account.id,
