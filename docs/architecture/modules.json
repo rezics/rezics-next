@@ -4543,7 +4543,10 @@
         "apps/web/src/favorites/saved-source.ts",
         "apps/web/src/features/feed/home-work-library/action.tsx",
         "apps/web/src/features/feed/home-work-library/catalogue.ts",
-        "apps/web/src/features/achievement-live/profile-badges.tsx"
+        "apps/web/src/features/achievement-live/profile-badges.tsx",
+        "apps/web/src/features/engagement/progression-settings.tsx",
+        "apps/web/src/features/feed/browsing-choice.ts",
+        "apps/web/src/kernel/direct-fetch.ts"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",

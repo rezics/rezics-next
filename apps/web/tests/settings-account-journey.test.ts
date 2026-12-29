@@ -53,6 +53,7 @@ test('Phone and desktop users can navigate directly to every available settings 
     const target = `/fr/settings#${section.id}`;
     expect(websiteEntryReturn(target)).toBe(target);
   }
+  expect(selectedSettingsSection(sections, 'contribution-progress', false).id).toBe('account');
   expect(selectedSettingsSection(sections, 'muted-discussions', false).id).toBe('watches');
   expect(selectedSettingsSection(sections, '', true).id).toBe('account');
   expect(selectedSettingsSection(sections, 'unknown', false).id).toBe('reading');

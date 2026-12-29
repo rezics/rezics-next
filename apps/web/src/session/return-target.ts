@@ -1,6 +1,16 @@
 import { returnTarget } from '../reader/lifetime/contract';
 import { safeRecoveryReturn } from './recovery-return';
 
+// These fixed shortcuts carry no account, cursor or private handoff data.
+const settingsShortcuts = [
+  { hash: 'contribution-progress', section: 'account' },
+  { hash: 'muted-discussions', section: 'watches' },
+] as const;
+
+export function settingsSectionForHash(hash: string) {
+  return settingsShortcuts.find((shortcut) => shortcut.hash === hash)?.section ?? hash;
+}
+
 export const settingsReturnSections: readonly string[] = [
   '#account',
   '#display',
@@ -14,6 +24,7 @@ export const settingsReturnSections: readonly string[] = [
   '#shelf',
   '#verification',
   '#watches',
+  ...settingsShortcuts.map(({ hash }) => '#' + hash),
 ];
 
 export const websiteRecoverySignInPath = '/auth/sign-in?resume_recovery=1';
