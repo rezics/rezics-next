@@ -412,15 +412,60 @@ type TransitionRows = {
 
 async function insertTransitionHistory(database: GrowthDatabase, scale: number, previous: number): Promise<void> {
   const count = ROWS_PER_SCALE * (scale - previous);
-  const hotAccounts = Array.from({ length: Math.ceil(count / 2) }, () => newId(HOT_ACCOUNT_ROUTE));
-  const otherAccounts = Array.from({ length: Math.floor(count / 2) }, () => newId(OTHER_ACCOUNT_ROUTE));
-  const accounts = [...hotAccounts, ...otherAccounts];
+  const hotCount = Math.ceil(count / 2);
+  const batches = Array.from({ length: Math.ceil(count / SEED_BATCH_ROW_LIMIT) }, (_, batch) => {
+    const offset = batch * SEED_BATCH_ROW_LIMIT;
+    const accounts = Array.from({ length: Math.min(SEED_BATCH_ROW_LIMIT, count - offset) }, (_, index) =>
+      newId(offset + index < hotCount ? HOT_ACCOUNT_ROUTE : OTHER_ACCOUNT_ROUTE),
+    );
+    return { offset, accounts };
+  });
+
+  // The discovery triggers repeatedly update the same two homes. Commit bounded batches
+  // and keep the original account order across the whole scale.
+  for (const { offset, accounts } of batches) await insertTransitionBatch(database, accounts, offset);
+
+  // Keep receipts in command order without materializing all six histories together.
+  for (const kind of lifecycleKinds()) {
+    const byAccount = kind === 'access.handle-transition-completed' || kind === 'access.handle-transition-cancelled';
+    for (const { offset, accounts } of batches) {
+      await insertReceiptHistory(
+        database,
+        accounts.map((accountId, index) => {
+          const hot = offset + index < hotCount;
+          const accountRoute = hot ? HOT_ACCOUNT_ROUTE : OTHER_ACCOUNT_ROUTE;
+          const handleRoute = hot ? HOT_HANDLE_ROUTE : OTHER_HANDLE_ROUTE;
+          return {
+            route: byAccount ? accountRoute : handleRoute,
+            principalId: SERVICE_ID,
+            kind,
+            key: `history:${kind}:${accountId}`,
+          };
+        }),
+      );
+    }
+  }
+
+  for (const { offset, accounts } of batches) {
+    await insertHandleClaims(
+      database,
+      accounts.map((accountId, index) => ({
+        handle: `history_claim_${scale}_${previous}_${offset + index}`,
+        accountId,
+        reservationId: newId(routeOf(accountId)!),
+        state: 'active' as const,
+      })),
+    );
+  }
+}
+
+async function insertTransitionBatch(database: GrowthDatabase, accounts: readonly string[], offset: number) {
   await insertAccounts(
     database,
     accounts.map((accountId) => ({ accountId })),
   );
 
-  const operations = accounts.map((accountId, index) => ({
+  const operations = accounts.map((accountId) => ({
     route: routeOf(accountId)!,
     accountId,
     operationId: `history-operation-${accountId}`,
@@ -461,7 +506,7 @@ async function insertTransitionHistory(database: GrowthDatabase, scale: number, 
       accountId,
       reservationId: newId(routeOf(accountId)!),
       operationId: `history-effect-${accountId}`,
-      effect: index % 2 === 0 ? ('active' as const) : ('reserved' as const),
+      effect: (offset + index) % 2 === 0 ? ('active' as const) : ('reserved' as const),
     };
   });
   await database.admin.query(
@@ -501,32 +546,6 @@ async function insertTransitionHistory(database: GrowthDatabase, scale: number, 
       expiryRows.map(({ route }) => newId(route)),
     ],
   );
-
-  const receipts = lifecycleKinds().flatMap((kind) =>
-    accounts.map((principalId, index) => {
-      const accountRoute = index < hotAccounts.length ? HOT_ACCOUNT_ROUTE : OTHER_ACCOUNT_ROUTE;
-      const handleRoute = index < hotAccounts.length ? HOT_HANDLE_ROUTE : OTHER_HANDLE_ROUTE;
-      return {
-        route:
-          kind === 'access.handle-transition-completed' || kind === 'access.handle-transition-cancelled'
-            ? accountRoute
-            : handleRoute,
-        principalId: SERVICE_ID,
-        kind,
-        key: `history:${kind}:${principalId}`,
-      };
-    }),
-  );
-  await insertReceiptHistory(database, receipts);
-
-  const unrelatedHandles = Array.from({ length: count }, (_, index) => `history_claim_${scale}_${previous}_${index}`);
-  const unrelatedClaims = unrelatedHandles.map((handle, index) => ({
-    handle,
-    accountId: accounts[index]!,
-    reservationId: newId(routeOf(accounts[index]!)!),
-    state: 'active' as const,
-  }));
-  await insertHandleClaims(database, unrelatedClaims);
 }
 
 type TransitionInput = HandleTransition & { readonly currentHandle: string | null };
