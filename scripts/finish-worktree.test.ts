@@ -329,29 +329,34 @@ test('publication reports new private imports, external code and omitted data un
   expect(f.refs()).toEqual({ dev: tip, live: tip, local: '', remote: '' });
 });
 
-test('tracked recordings and WebP moves reach unchanged production and story imports', () => {
+test('tracked JSON, WebP and CSS moves reach unchanged production and story imports', () => {
   const f = fixture();
   for (const dir of ['docs/architecture', 'src', 'stories', 'fixtures'])
     mkdirSync(join(f.work, dir), { recursive: true });
   const art = 'fixtures/harbour.webp';
   const data = 'fixtures/shelf.json';
+  const style = 'src/styles.css';
   const generated = 'src/generated.json';
   for (const file of [art, data, generated, 'stories/harbour.webp', 'fixtures/kept.json'])
     writeFileSync(join(f.work, file), '{}');
+  writeFileSync(join(f.work, style), 'body { color: inherit }');
   writeFileSync(
     join(f.work, 'src/page.ts'),
     `import cover from '../fixtures/harbour.webp?url';
 import shelf from '../fixtures/shelf.json';
 import './generated.json';
 import './already-missing.json';
-import '../fixtures/kept.json';`,
+import '../fixtures/kept.json';
+const stylesheet = () => import('./styles.css?url');
+import '@rezics/ui/styles.css';`,
   );
   writeFileSync(
     join(f.work, 'stories/page.ts'),
     `import cover from '../fixtures/harbour.webp#preview';
 const load = () => import('../fixtures/shelf.json');
 import './harbour.webp?url';
-// import '../fixtures/shelf.json';`,
+// import '../fixtures/shelf.json';
+import '../src/styles.css';`,
   );
   for (let i = 0; i < 129; i++) writeFileSync(join(f.work, 'stories', i + '.ts'), "import '../fixtures/kept.json';");
   git(f.work, 'add', 'src', 'stories', 'fixtures');
@@ -360,15 +365,17 @@ import './harbour.webp?url';
     'docs/architecture/modules.json',
     JSON.stringify({
       version: 1,
-      sourceRoots: [{ path: 'src', extensions: ['.ts'], generatedEntries: [generated] }],
+      sourceRoots: [{ path: 'src', extensions: ['.ts', '.css'], generatedEntries: [generated] }],
       modules: [{ id: 'web', kind: 'adapter', paths: ['src/**'], publicEntries: [], allowedDependencies: [] }],
     }),
   );
   git(f.work, 'push', 'origin', 'HEAD:dev');
   const manifest = loadManifest(f.work);
   const callers = sourceCallers(f.work, manifest, art);
+  const styles = sourceCallers(f.work, manifest, style);
   const popular = sourceCallers(f.work, manifest, 'fixtures/kept.json', true);
   git(f.work, 'mv', art, 'fixtures/port.webp');
+  git(f.work, 'mv', style, 'src/site.css');
   git(f.work, 'rm', data, generated);
   f.commit(f.work, 'fixtures/kept.json', '{"updated":true}');
   const result = f.finish();
@@ -376,11 +383,15 @@ import './harbour.webp?url';
   expect(result.message.split('\n').filter((line) => line.includes('still points to deleted'))).toEqual([
     `Review src/page.ts:1 — ../fixtures/harbour.webp?url still points to deleted ${art}`,
     `Review src/page.ts:2 — ../fixtures/shelf.json still points to deleted ${data}`,
+    `Review src/page.ts:6 — ./styles.css?url still points to deleted ${style}`,
     `Review stories/page.ts:1 — ../fixtures/harbour.webp#preview still points to deleted ${art}`,
     `Review stories/page.ts:2 — ../fixtures/shelf.json still points to deleted ${data}`,
+    `Review stories/page.ts:5 — ../src/styles.css still points to deleted ${style}`,
   ]);
   expect(callers?.callersInProduction).toEqual(['src/page.ts:1 — ../fixtures/harbour.webp?url']);
   expect(callers?.callersOutsideProduction).toEqual(['stories/page.ts:1 — ../fixtures/harbour.webp#preview']);
+  expect(styles?.callersInProduction).toEqual(['src/page.ts:6 — ./styles.css?url']);
+  expect(styles?.callersOutsideProduction).toEqual(['stories/page.ts:5 — ../src/styles.css']);
   expect(popular?.callersInProduction).toEqual(['src/page.ts:5 — ../fixtures/kept.json']);
   expect(popular?.callersOutsideProduction).toContain('Over 128 candidate files');
 });
