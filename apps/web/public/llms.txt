@@ -13,7 +13,7 @@
 - [Publish an approved discussion under a shared account](/agents/skills/rezics-publishing/SKILL.md)
 - [Curate a digest, preview ranking rules or edit private feeds and sidebar groups](/agents/skills/rezics-feeds/SKILL.md)
 - [Resume reading or recover a private Library export](/agents/skills/rezics-library/SKILL.md)
-- [Find or create a Subject and propose a sourced Wiki statement](/agents/skills/rezics-subjects/SKILL.md)
+- [Search Subjects by tag and relation, read About, check files and packages or propose a fact](/agents/skills/rezics-subjects/SKILL.md)
 - [Compare releases and publish a benchmark or result](/agents/skills/rezics-benchmarks/SKILL.md)
 - [Find openings and review private requests and proposals with a direct account grant](/agents/skills/rezics-openings/SKILL.md)
 - [Select Conversation turns locally, link models to replies and review an excerpt](/agents/skills/rezics-conversations/SKILL.md)

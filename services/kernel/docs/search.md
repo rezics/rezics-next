@@ -18,8 +18,11 @@ The [Search CLI](../scripts/search.ts) reads `KERNEL_SEARCH_CONTAINER`, `KERNEL_
 and `KERNEL_SEARCH_PORT`. Local database setup generates a stable `local-…-` namespace in
 `KERNEL_SEARCH_PREFIX`. The [runtime](../src/search/config.ts) defaults to `rezics-` when no prefix
 is set. Keep the prefix identical across API, worker and rebuild. `KERNEL_SEARCH_PRIMARY_SHARDS`
-accepts a positive integer. `KERNEL_SEARCH_CATALOGUE_PROPERTIES` is a comma-separated
-[validated list](../src/search/catalogue-properties.ts).
+accepts a positive integer. The optional `KERNEL_SEARCH_CATALOGUE_PROPERTIES` takes one to eight
+comma-separated [property IDs](../src/search/catalogue-properties.ts) for common filter combinations.
+For example, a catalogue can cover model lookups by `rezics:assetKind,schema:encodingFormat,rezics:hasFile,wdt:P4092`.
+This applies at publication. Uncovered fields can require independent preparation. Review the
+[serving trade-offs](../src/semantic/docs/baseline-serving.md) before widening the set.
 
 Use the workspace command's pinned image, built from
 [`db/search/opensearch/Dockerfile`](../db/search/opensearch/Dockerfile), for the released Search analyzer.

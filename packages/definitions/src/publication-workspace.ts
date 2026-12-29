@@ -89,7 +89,8 @@ function typeShape(definition: unknown) {
   return {
     properties: listed(definition.properties),
     bases: listed(definition.bases),
-    facets: listed(definition.facets),
+    facets: Array.isArray(definition.facets) ? definition.facets : [],
+    cardFacetCount: definition.cardFacetCount,
     memberProperty: collection.property,
     memberDirection: collection.direction,
     capabilities: listed(collection.capabilities),
@@ -158,6 +159,7 @@ export function compareReleases(
       strings(a.properties, b.properties) &&
       strings(a.bases, b.bases) &&
       strings(a.facets, b.facets) &&
+      a.cardFacetCount === b.cardFacetCount &&
       a.memberProperty === b.memberProperty &&
       a.memberDirection === b.memberDirection &&
       strings(a.capabilities, b.capabilities),

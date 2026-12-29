@@ -42,6 +42,10 @@ evidence. The separate `@rezics/client/inference` client requires a host-reviewe
 [quote and exact approval](../../services/kernel/src/ai/README.md#calling-sequence).
 There is no model-callable spending tool.
 
+Use [the shared Catalogue adapter](src/distribution.ts) through `@rezics/client/distribution`
+for file and package reads. Web, CLI and the Subjects tools use one typed transport with the
+[portable distribution library](../distribution/README.md). Only the Kernel receives requests.
+
 Use [the agent dispatcher](../../examples/agents/README.md) through `@rezics/client/agent` to offer
 a host-selected set of tools. It uses one viewer's typed Kernel client. The MCP host reads guides
 from the public site sources and exposes the same schemas as the CLI. Select `topics: ['feeds']`

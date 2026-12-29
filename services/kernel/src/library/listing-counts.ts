@@ -61,6 +61,11 @@ export function subjectListingSource(pool: Pool): SubjectListingSource {
 
 type ListingCount = { subjectId: string; publicCollectionCount: number };
 
+/** Price the source SQL dispatched by readNativeSearchCollectionCount for one subject. */
+export function nativeSearchCollectionCountCost() {
+  return [readCounts.sql, [1, 1, 1, 1024, 1]] as const;
+}
+
 /** Read one public count in the caller's existing identity preparation or dispatch transaction. */
 export async function readNativeSearchCollectionCount(tx: CommandTransaction, partition: number, id: string) {
   const [listing] = (await nativeSourceQuery(tx, readCounts, {

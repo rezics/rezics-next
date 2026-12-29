@@ -11,7 +11,7 @@ on the edition that carries it. The same source does not establish who translate
 | Existing property on another Type | Add the named slot to the class after checking inherited slots and range. | Changing a shared base unintentionally admits it on every descendant. |
 | Additional detail about one fact | Define or reuse a qualifier and admit it on the exact property. | A standalone field loses which assertion the detail qualified. |
 | Different fact or reusable identity | Add a slot or class with a distinct CURIE and a documented meaning. | Reusing an identifier reinterprets historical statements. |
-| Additional way to find or display an admitted value | Add a facet or [list hint](presentation.md#type-list-presentation) to the appropriate class. | A display hint cannot make a value searchable or authorize a read. |
+| Additional way to find or display an admitted value | Choose a [filter field](#choose-filter-fields) or [list hint](presentation.md#type-list-presentation). | A display hint cannot make a value searchable or authorize a read. |
 | Relation used only by one community | Check [Context extensions](#term-extensions). | A private convention need not change the global vocabulary. |
 
 A CURIE combines a known prefix and a local name, as in `schema:translator`. Check the
@@ -78,7 +78,7 @@ Only `linkml:types` and supplied files may be imported. Use LinkML relative path
 | Class | `class_uri`, `description`, `is_a`, `abstract`, `slots`, `slot_usage`, `exact_mappings`, `close_mappings`, `annotations` |
 | Class annotations | `facets`, `cover_ratio`, `schema_org_type`, `library`, `list_presentation`, `collection` |
 | Global slot | `slot_uri`, `description`, `range`, `any_of`, `multivalued`, `pattern`, `minimum_value`, `maximum_value`, `exact_mappings`, `close_mappings`, `annotations` |
-| Slot annotations | `datatype`, `units`, `exact`, `minimum_exclusive`, `qualifiers`, `disclosure`, `relation_group`, `inverse`, `symmetric`, `acyclic`, `relation_order`, `relation_filter`, `relation_slot_key` |
+| Slot annotations | `datatype`, `units`, `exact`, `minimum_exclusive`, `qualifiers`, `disclosure`, `relation_group`, `inverse`, `symmetric`, `acyclic`, `relation_order`, `relation_filter`, `relation_slot_key`, `relation_facet` (global only) |
 
 The root’s `id` and `version` identify the release catalogue. A concrete class must supply
 `class_uri`. Each global slot, including a qualifier, must supply `slot_uri`. Classes and slots
@@ -96,12 +96,36 @@ The [portable limits](../src/portable.ts) are 4 MiB, 1,024 Types and 4,096 prope
 with up to 104 effective properties and 96 facets per Type. [Publication construction](../src/publication-construction-contract.md)
 has its own admission and compatibility rules.
 
+### Choose filter fields
+
 Put space-separated slot names in `annotations.facets`. Facets accumulate from root to leaf in display
 order. A slot may occur only once in that chain and must be an effective property. Eligible datatypes
 are item, time, quantity and a patterned string such as a language code. A free-form string fails
 the same unfilterable-facet check as other unsupported datatypes. Type itself is always a facet and
 does not appear in this list. [Cover frames, descriptions and JSON-LD](presentation.md) each have
 their own inheritance rules.
+
+For a reviewed public relationship that readers should be able to filter on **every holder**,
+set `annotations.relation_facet: true` on the global slot. The compiler requires a declared
+item relation used by a concrete Type. It rejects this option on a qualifier-only slot or a
+field with a disclosure rule such as `rezics:penNameOf`. Leave it absent for a holder-specific
+decision. A plain item reference such as `rezics:currentSoftwareRelease` stays outside this path.
+
+For example, a [software component](../catalogue/parts.yaml) can carry both a
+[keyword](../catalogue/classification.yaml) and a versioned `rezics:softwarePart` statement.
+Filter by Type and both properties. Keep the version constraint on the part statement.
+An application holding that part needs its own statements to satisfy any further conditions.
+The same rule applies to an edition and its work. A shared facet transfers no values between
+Subjects and leaves [current disclosure](../../../docs/search/conditions.md#conditions-and-resource-meaning)
+and spoiler checks with Search.
+
+The compiler keeps each class facet in place, then appends missing shared facets once.
+Classifications come first among the additions, followed by membership and other relationships,
+in CURIE order within each group. The combined list must fit the [Type limit](#inheritance-and-limits).
+When it appends fields, the compiler records the original length as `cardFacetCount`. Only that
+prefix can seed [default Search card facts](../../filter/src/search-card-properties.ts). Zero
+contributes no default facts. An omitted count leaves the full list eligible. Year lookup is independent.
+[Holder and card cases](../test/work-facets.test.ts) exercise both paths.
 
 ### Choose a collection stream
 

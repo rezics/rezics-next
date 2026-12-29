@@ -97,6 +97,8 @@ const bookType = release.types['schema:Book']!;
 const bookProperties = ['ex:credit', 'ex:related', 'schema:author', 'schema:inLanguage'];
 bookType.properties = bookProperties;
 bookType.facets = ['schema:author', 'ex:credit', 'schema:inLanguage'];
+delete bookType.cardFacetCount;
+delete bookType.collection;
 bookType.listPresentation!.keyFacts = bookType.listPresentation!.keyFacts.filter((property) =>
   bookProperties.includes(property),
 );

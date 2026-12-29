@@ -1,8 +1,8 @@
-import type { CalendarDate, FilterRelease } from '@rezics/filter';
+import { searchFactKind, type CalendarDate, type FilterRelease } from '@rezics/filter';
 import { ProblemError, type FieldErrorCode } from '../http/problem-error.ts';
 import { chooseTexts } from './disclosure/admission.ts';
 export { chooseTexts } from './disclosure/admission.ts';
-import { codeFacet, discloseFacetValues } from './facets.ts';
+import { discloseFacetValues } from './facets.ts';
 import type { IndexedSubject, SubjectSource } from './source.ts';
 import type { MatchEvidence } from './match-evidence.ts';
 
@@ -85,13 +85,11 @@ export function validateHitOptions(request: {
   return options;
 }
 
-const FACT_DATATYPES = new Set(['wikibase-item', 'time', 'quantity']);
-
 /** Every requested property must be an item, time, quantity or code property of the active release. */
 export function admitProperties(properties: readonly string[], release: FilterRelease): void {
   properties.forEach((key, index) => {
     const definition = Object.hasOwn(release.properties, key) ? release.properties[key] : undefined;
-    if (definition && (FACT_DATATYPES.has(definition.datatype) || codeFacet(release, key))) return;
+    if (searchFactKind(definition)) return;
     throw new ProblemError('unsupported_query', { errors: [{ pointer: `/properties/${index}`, code: 'unsupported' }] });
   });
 }

@@ -3,6 +3,7 @@ import {
   FILTER_LIMITS,
   FilterError,
   walkFilter,
+  searchFactKind,
   type FilterDocument,
   type FilterRelease,
 } from '@rezics/filter';
@@ -45,12 +46,7 @@ export function codeFacet(release: FilterRelease, property: string): boolean {
   if (!isRecord(release)) return false;
   const properties = ownField(release, 'properties');
   if (!isRecord(properties)) return false;
-  const definition = ownField(properties, property);
-  if (!isRecord(definition) || ownField(definition, 'datatype') !== 'string') return false;
-  const value = ownField(definition, 'value');
-  if (!isRecord(value)) return false;
-  const pattern = ownField(value, 'pattern');
-  return typeof pattern === 'string' && pattern.length > 0;
+  return searchFactKind(ownField(properties, property)) === 'code';
 }
 
 /** Type definitions are public; their labels need no subject disclosure. */

@@ -475,6 +475,7 @@
         "@rezics/composition": "workspace:*",
         "@rezics/conversation-export": "workspace:*",
         "@rezics/definitions": "workspace:*",
+        "@rezics/distribution": "workspace:*",
         "@rezics/document": "workspace:*",
         "@rezics/editor": "workspace:*",
         "@rezics/filter": "workspace:*",
@@ -556,7 +557,6 @@
         "semver": "7.8.6",
       },
       "devDependencies": {
-        "@rezics/client": "workspace:*",
         "@types/node": "26.6.12",
         "@types/semver": "7.8.0",
       },

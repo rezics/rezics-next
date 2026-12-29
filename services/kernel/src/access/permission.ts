@@ -75,6 +75,7 @@ import {
   type Actor,
   type Resource,
 } from './check.ts';
+import { accessRoot } from './derived-access.ts';
 import { resolveResourceRoles, installResourceRoleCatalogue, type ResourceRoleCatalogue } from './resource-roles.ts';
 import {
   permissionReadClient,
@@ -123,6 +124,7 @@ import {
   directViewerPolicy,
   decideNativePermission,
   hasNativePolicyProfile,
+  nativePolicyCatalogueForAccess,
   uniqueNativePolicyResourceType,
 } from './policy-core.ts';
 import type { PolicyCatalogue } from '@rezics/access';
@@ -147,6 +149,12 @@ export function withCompiledPermissionChecks<T>(body: () => T, plan?: 'subject-d
 /** The caller budgets the exact empty-inverse point and the ordinary nonempty fallback. */
 export function withExactReadInverse<T>(body: () => T): T {
   return exactReadInverse.run('detail', body);
+}
+
+/** Derived adapters can override checks while sharing the root's catalogue.
+ * Grouping still requires the Subject read and its separate closing authorization. */
+export function canGroupPublicInverseReads(access: Access): boolean {
+  return accessRoot(access) === access && Boolean(nativePolicyCatalogueForAccess(access));
 }
 
 /** Select a query shape only. Each check still observes its own actor, clock and inverse. */

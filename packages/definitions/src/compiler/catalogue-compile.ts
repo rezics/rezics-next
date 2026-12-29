@@ -95,6 +95,7 @@ const relationAnnotationKeys = [
   'relation_filter',
   'relation_slot_key',
 ] as const;
+const slotAnnotations = `datatype units exact qualifiers disclosure minimum_exclusive ${relationAnnotationKeys.join(' ')}`;
 const schemaOrgType = /^https:\/\/schema\.org\/[A-Za-z0-9_-]+$(?![\s\S])/u;
 const coverRatio = /^(?:[1-9]|[1-5][0-9]|6[0-4]):(?:[1-9]|[1-5][0-9]|6[0-4])$(?![\s\S])/u;
 
@@ -164,14 +165,10 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
     allowed(slot, usage ? slotKeys : `slot_uri ${slotKeys}`, location);
     if (!record(slot)) return;
     if (slot.annotations !== undefined)
-      allowed(
-        slot.annotations,
-        `datatype units exact qualifiers disclosure minimum_exclusive ${relationAnnotationKeys.join(' ')}`,
-        {
-          ...location,
-          pointer: at(location.pointer, 'annotations'),
-        },
-      );
+      allowed(slot.annotations, usage ? slotAnnotations : `${slotAnnotations} relation_facet`, {
+        ...location,
+        pointer: at(location.pointer, 'annotations'),
+      });
     const annotations = object(slot.annotations);
     if (Object.hasOwn(annotations, 'exact') && annotations.exact !== true)
       add({ ...location, pointer: at(at(location.pointer, 'annotations'), 'exact') }, 'invalid', 'Exact must be true');
@@ -648,6 +645,7 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
       collectionLocations.set(term.key, profile.location);
     }
   }
+  const relationFacets = new Map<string, number>();
   for (const term of slots) {
     const { value: slot, location } = term;
     const field = (key: string) => ({ ...location, pointer: at(location.pointer, key) });
@@ -781,6 +779,16 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
         };
       }
     }
+    if (Object.hasOwn(annotations, 'relation_facet')) {
+      const group = property.relation?.group;
+      if (annotations.relation_facet !== true || !group || property.disclosure || !effective.has(term.name))
+        add(
+          annotation('relation_facet'),
+          'invalid',
+          'Only an unrestricted relation on a concrete Type can opt in with true',
+        );
+      else relationFacets.set(term.key, group === 'classification' ? 0 : group === 'membership' ? 1 : 2);
+    }
     if (datatype === 'wikibase-item') {
       const targets: string[] = [];
       for (const name of declaredClasses) {
@@ -878,11 +886,21 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
         'Relation slot keys must name an admitted item qualifier',
       );
   }
-  for (const [key, type] of Object.entries(release.types))
+  for (const { key, location } of classes) {
+    const type = release.types[key]!;
+    const curated = facetOrigins.get(key)!;
+    // Give classifications and membership the first available preview slots after the authored facets.
+    const extra = type.properties.filter((id) => relationFacets.has(id) && !curated.has(id));
+    if (type.facets.length + extra.length > RELEASE_LIMITS.facetsPerType) {
+      add(location, 'limit', `Shared relations exceed the limit of ${RELEASE_LIMITS.facetsPerType} facets on ${key}`);
+    } else if (extra.length) {
+      type.cardFacetCount = type.facets.length;
+      type.facets.push(...extra.sort((a, b) => relationFacets.get(a)! - relationFacets.get(b)!));
+    }
     for (const facet of type.facets) {
       const property = release.properties[facet];
       if (property && !facetable(property)) {
-        const origin = facetOrigins.get(key)?.get(facet);
+        const origin = curated.get(facet);
         add(
           origin?.location ?? { file: input.root, pointer: at(at('/types', key), 'facets') },
           'invalid',
@@ -890,6 +908,7 @@ export async function compileCatalogue(input: CatalogueSourceInput, host: Compil
         );
       }
     }
+  }
   // Check every authored declaration, including unused abstract bases. Retain
   // its actual source pointer when an inherited selection is invalid.
   for (const [name, declaration] of listDeclarations) {

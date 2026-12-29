@@ -62,6 +62,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: rezics:softwareReleases
       relation_order: date
       acyclic: true

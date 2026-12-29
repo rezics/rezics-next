@@ -13,11 +13,12 @@ import {
 } from './command.ts';
 import type { CatalogueMechanicalInput, CatalogueMechanicalResult } from '../semantic/definition-catalogue-types.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
+import type { PublisherActivationSelection } from './publisher-activation-result.ts';
 
 // Only the Publisher enters these codecs. Ordinary commands inspect the
 // association without initializing the Definitions compiler or its validators.
 function mechanical() {
-  return require('../semantic/definition-catalogue-mechanical.ts') as typeof import('../semantic/definition-catalogue-mechanical.ts');
+  return require('../semantic/definition-catalogue-mechanical.ts') as PublisherActivationSelection;
 }
 function activationCodec() {
   return require('./publisher-activation-result.ts') as typeof import('./publisher-activation-result.ts');

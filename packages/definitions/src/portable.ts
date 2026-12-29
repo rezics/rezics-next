@@ -81,6 +81,8 @@ export type TypeDefinition = {
   bases: string[];
   properties: string[];
   facets: string[];
+  /** Number of leading facets eligible for Search card defaults. Omit to allow all. */
+  cardFacetCount?: number;
   collection?: CollectionProfile;
   coverRatio?: string;
   /** Effective inert card frame and ordered Search Fact property hints. */

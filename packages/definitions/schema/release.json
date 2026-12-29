@@ -558,6 +558,7 @@
             "$ref": "#/$defs/curie"
           }
         },
+        "cardFacetCount": { "type": "integer", "minimum": 0, "maximum": 96 },
         "coverRatio": {
           "type": "string",
           "pattern": "^(?:[1-9]|[1-5][0-9]|6[0-4]):(?:[1-9]|[1-5][0-9]|6[0-4])$(?![\\s\\S])"

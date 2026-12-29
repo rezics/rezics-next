@@ -120,6 +120,7 @@ async function prepareFixture(db: GrowthDatabase, bookSearchFacets: boolean) {
   };
   release.types['schema:Book']!.properties = [...release.types['schema:Book']!.properties, 'ex:credit'].sort();
   release.types['schema:Organization']!.facets = ['rezics:penNameOf'];
+  delete release.types['schema:Book']!.cardFacetCount;
   release.types['schema:Book']!.facets = [
     'schema:author',
     'schema:inLanguage',

@@ -65,7 +65,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: genre keywords character contributor author director illustrator musicBy translator voiceActor partOfSeries inLanguage
+      facets: genre keywords character contributor author director illustrator musicBy translator voiceActor partOfSeries inLanguage datePublished
       schema_org_type: https://schema.org/VideoGame
 slots:
   partOfWork:
@@ -78,6 +78,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: membership
+      relation_facet: true
       inverse: wdt:P527
       relation_order: name
       acyclic: true
@@ -91,6 +92,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: world
+      relation_facet: true
       symmetric: true
       relation_order: name
   basedOnWork:
@@ -103,6 +105,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: wdt:P4969
       relation_order: name
       acyclic: true
@@ -114,6 +117,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: wdt:P2512
       relation_order: name
       acyclic: true

@@ -120,7 +120,8 @@ test('a fictional character is a catalogue profile that works reference by quali
   expect(properties['schema:character']!.qualifiers).toContain('wdt:P3629');
   expect(properties['wdt:P26']!.relation).toMatchObject({ group: 'association', symmetric: true });
   expect(properties['rezics:characterRival']!.relation).toMatchObject({ group: 'association', symmetric: true });
-  expect(types[character]!.facets).toEqual([
+  const profile = types[character]!;
+  expect(profile.facets.slice(0, profile.cardFacetCount)).toEqual([
     'schema:keywords',
     'schema:gender',
     'wdt:P1853',

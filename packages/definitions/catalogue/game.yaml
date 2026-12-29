@@ -276,6 +276,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: schema:gameServer
       relation_order: name
   serverAddress:
@@ -330,6 +331,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: rezics:gameOnPlatform
       relation_order: name
       qualifiers: inLanguage
@@ -343,6 +345,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: none
       relation_order: name
       qualifiers: gameRequirementOperatingSystem gameRequirementArchitecture gameRequirementProcessor gameRequirementGraphics gameRequirementMemory gameRequirementStorage
@@ -356,6 +359,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: none
       relation_order: name
       qualifiers: gameRequirementOperatingSystem gameRequirementArchitecture gameRequirementProcessor gameRequirementGraphics gameRequirementMemory gameRequirementStorage
@@ -430,6 +434,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: rezics:releaseOfType
       relation_order: name
   distributionFormat:
@@ -442,6 +447,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: rezics:releaseInFormat
       relation_order: name
   follows:
@@ -456,6 +462,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: order
+      relation_facet: true
       inverse: wdt:P156
       relation_order: date
       acyclic: true
@@ -471,6 +478,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: order
+      relation_facet: true
       inverse: rezics:releaseSupersededBy
       relation_order: date
       acyclic: true
@@ -487,6 +495,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: rezics:gameUsingEngine
       relation_order: name
   numberOfPlayers:
@@ -529,5 +538,6 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: rezics:expansion
       relation_order: name

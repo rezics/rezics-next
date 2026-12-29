@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { CatalogueError, compileCatalogue, type CatalogueViolation } from '../src/compile.ts';
+import { RELEASE_LIMITS } from '../src/portable.ts';
 
 const prefixes = {
   linkml: 'https://w3id.org/linkml/',
@@ -18,7 +19,14 @@ type SlotDefinition = {
   slot_uri: string;
   range?: string;
   exact_mappings?: string[];
-  annotations: { datatype: string; units?: string };
+  annotations: {
+    datatype: string;
+    units?: string;
+    relation_group?: string;
+    inverse?: string;
+    relation_facet?: boolean;
+    disclosure?: string;
+  };
 };
 
 async function compileFixture(classes: Record<string, ClassDefinition>, slots: Record<string, SlotDefinition>) {
@@ -121,6 +129,48 @@ test("a type registers its facets in display order, inheriting its ancestors' fa
   expect(release.types['ex:Person']!.facets).toEqual([]);
 });
 
+const relation = (name: string, options: Partial<SlotDefinition['annotations']> = {}) =>
+  slot(name, 'wikibase-item', 'Person', {
+    annotations: { datatype: 'wikibase-item', relation_group: 'credit', inverse: 'none', ...options },
+  });
+
+test('a shared facet follows its actual holders and keeps explicit card order without duplicates', async () => {
+  const release = await compileFixture(
+    {
+      Work: { abstract: true, slots: ['author', 'editor', 'date'] },
+      Book: { class_uri: 'ex:Book', is_a: 'Work', annotations: { facets: 'date' } },
+      Movie: { class_uri: 'ex:Movie', is_a: 'Work', annotations: { facets: 'author date' } },
+      Person: { class_uri: 'ex:Person' },
+    },
+    {
+      author: relation('author', { relation_facet: true }),
+      editor: relation('editor'),
+      date: slot('date', 'time', 'date'),
+    },
+  );
+  expect(release.types['ex:Book']).toMatchObject({ facets: ['ex:date', 'ex:author'], cardFacetCount: 1 });
+  expect(release.types['ex:Movie']!.facets).toEqual(['ex:author', 'ex:date']);
+  expect(release.types['ex:Movie']!.cardFacetCount).toBeUndefined();
+  expect(release.types['ex:Person']!.facets).toEqual([]);
+});
+
+test('a shared facet requires an explicit public relation on a holder', async () => {
+  const errors = await facetViolations(
+    { Person: { class_uri: 'ex:Person', slots: ['privateName', 'reference', 'optOut'] } },
+    {
+      privateName: relation('privateName', { disclosure: 'sourceOrConsent', relation_facet: true }),
+      reference: slot('reference', 'wikibase-item', 'Person', {
+        annotations: { datatype: 'wikibase-item', relation_facet: true },
+      }),
+      optOut: relation('optOut', { relation_facet: false }),
+      unused: relation('unused', { relation_facet: true }),
+    },
+  );
+  expect(errors.map(({ pointer }) => pointer)).toEqual(
+    ['optOut', 'privateName', 'reference', 'unused'].map((name) => `/slots/${name}/annotations/relation_facet`),
+  );
+});
+
 test('facets outside the type, of an unfilterable datatype, repeated or over the limit are refused', async () => {
   const outside = await facetViolations(
     {
@@ -158,15 +208,25 @@ test('facets outside the type, of an unfilterable datatype, repeated or over the
     true,
   );
 
-  const names = Array.from({ length: 19 }, (_, index) => `facet${index}`);
-  const overLimit = await facetViolations(
-    { Bad: { class_uri: 'ex:Bad', slots: names, annotations: { facets: names.join(' ') } } },
-    Object.fromEntries(
-      names.map((name) => [
-        name,
-        slot(name, 'quantity', 'decimal', { annotations: { datatype: 'quantity', units: '1' } }),
-      ]),
-    ),
+  const names = Array.from({ length: RELEASE_LIMITS.facetsPerType }, (_, index) => `facet${index}`);
+  const quantities = Object.fromEntries(
+    names.map((name) => [
+      name,
+      slot(name, 'quantity', 'decimal', { annotations: { datatype: 'quantity', units: '1' } }),
+    ]),
   );
-  expect(overLimit.some((violation) => violation.code === 'limit' && violation.message.includes('facet18'))).toBe(true);
+  const slots = [...names, 'author'];
+  const properties = { ...quantities, author: relation('author', { relation_facet: true }) };
+  const overLimit = await facetViolations(
+    {
+      Explicit: { class_uri: 'ex:Explicit', slots, annotations: { facets: slots.join(' ') } },
+      Shared: { class_uri: 'ex:Shared', slots, annotations: { facets: names.join(' ') } },
+      Person: { class_uri: 'ex:Person' },
+    },
+    properties,
+  );
+  expect(overLimit.map(({ pointer, code }) => [pointer, code])).toEqual([
+    ['/classes/Explicit/annotations/facets', 'limit'],
+    ['/classes/Shared', 'limit'],
+  ]);
 });

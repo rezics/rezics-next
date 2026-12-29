@@ -82,6 +82,7 @@ slots:
       datatype: wikibase-item
       qualifiers: spoilerLevel
       relation_group: classification
+      relation_facet: true
       inverse: rezics:subjectWithGender
       relation_order: name
   height:
@@ -119,6 +120,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: classification
+      relation_facet: true
       inverse: rezics:subjectWithBloodType
       relation_order: name
   bangumiCharacterId:
@@ -144,6 +146,7 @@ slots:
       datatype: wikibase-item
       qualifiers: spoilerLevel
       relation_group: association
+      relation_facet: true
       inverse: rezics:relatedCharacterIdentityOf
       relation_order: name
   spouse:
@@ -160,6 +163,7 @@ slots:
       qualifiers: spoilerLevel
       symmetric: true
       relation_group: association
+      relation_facet: true
       relation_order: name
   sibling:
     slot_uri: wdt:P3373
@@ -175,6 +179,7 @@ slots:
       qualifiers: spoilerLevel
       symmetric: true
       relation_group: association
+      relation_facet: true
       relation_order: name
   father:
     slot_uri: wdt:P22
@@ -188,6 +193,7 @@ slots:
       datatype: wikibase-item
       qualifiers: spoilerLevel
       relation_group: association
+      relation_facet: true
       inverse: rezics:fatherOf
       relation_order: name
   mother:
@@ -202,6 +208,7 @@ slots:
       datatype: wikibase-item
       qualifiers: spoilerLevel
       relation_group: association
+      relation_facet: true
       inverse: rezics:motherOf
       relation_order: name
   partner:
@@ -218,6 +225,7 @@ slots:
       qualifiers: spoilerLevel
       symmetric: true
       relation_group: association
+      relation_facet: true
       relation_order: name
   characterRival:
     slot_uri: rezics:characterRival
@@ -233,4 +241,5 @@ slots:
       qualifiers: spoilerLevel
       symmetric: true
       relation_group: association
+      relation_facet: true
       relation_order: name

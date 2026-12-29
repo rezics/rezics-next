@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.42"
+    "version": "1.0.43"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -67,7 +67,11 @@
         "schema:datePublished",
         "schema:keywords",
         "rezics:distributedOn",
-        "rezics:softwareLicense"
+        "rezics:softwareLicense",
+        "rezics:documentation",
+        "rezics:softwarePart",
+        "rezics:featuresWork",
+        "rezics:furtherReading"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -87,6 +91,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 6,
       "descriptions": {
         "de": "Ein Modell, das mehrere Anwendungen nutzen können. Zu einem Modell kann es mehrere Versionen geben.",
         "en": "A model identified independently of the apps that use it. Several releases can share this identity.",
@@ -135,7 +140,9 @@
       ],
       "facets": [
         "wdt:P178",
-        "schema:keywords"
+        "schema:keywords",
+        "rezics:documentation",
+        "rezics:furtherReading"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -145,6 +152,7 @@
         ]
       },
       "schemaOrgType": "https://schema.org/Thing",
+      "cardFacetCount": 2,
       "descriptions": {
         "de": "Gruppe verwandter Modelle mit einem gemeinsamen Namen. Für einzelne Antworten das verwendete Modell oder die genaue Version auswählen.",
         "en": "A named group of related models. Use a model or release for a specific response.",
@@ -207,7 +215,12 @@
         "wdt:P178",
         "rezics:distributedOn",
         "rezics:softwareLicense",
-        "rezics:hasFile"
+        "rezics:hasFile",
+        "rezics:documentation",
+        "rezics:releaseNotes",
+        "rezics:softwarePart",
+        "rezics:featuresWork",
+        "rezics:furtherReading"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -227,6 +240,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 7,
       "descriptions": {
         "de": "Stand eines Modells, den der Anbieter durch Datum, Versionsnummer oder eine andere feste Kennung ausweist.",
         "en": "A specific snapshot that the provider identifies by date, version or another stable identifier.",
@@ -335,7 +349,37 @@
         "schema:productionCompany",
         "wdt:P58",
         "wdt:P725",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "schema:creativeWorkStatus",
+        "schema:genre",
+        "schema:keywords",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:associatedMedia",
+        "schema:citation",
+        "schema:contributor",
+        "schema:editor",
+        "wdt:P155",
+        "wdt:P161",
+        "wdt:P6942"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -349,6 +393,7 @@
       "library": {
         "profileId": "catalogue.copies"
       },
+      "cardFacetCount": 17,
       "descriptions": {
         "de": "Eine eigenständig identifizierte Veröffentlichung oder Vertriebsversion von Anime-Inhalten. Getrennt von Werk, Folge, Wiedergabedatei und persönlichem Exemplar; Sprachen und Formate allein erzeugen keine weiteren Veröffentlichungen.",
         "en": "An independently identified publication or distributed version of anime content. Distinct from the work, episode, playback file or personal copy; languages and formats alone do not create separate releases.",
@@ -461,7 +506,39 @@
         "schema:illustrator",
         "wdt:P58",
         "schema:producer",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:scene",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "schema:editor",
+        "schema:productionCompany",
+        "schema:publisher",
+        "schema:translator",
+        "wdt:P155",
+        "wdt:P161",
+        "wdt:P178",
+        "wdt:P6942"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -481,6 +558,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 17,
       "descriptions": {
         "de": "Eine eigenständig identifizierte Folge eines Anime-Werks, etwa Folge 3 oder ein Special; weder Wiedergabedatei noch ganze Staffel.",
         "en": "An independently identified installment of an anime work, such as episode 3 or a special; not a playback file or a whole season.",
@@ -560,7 +638,35 @@
       "facets": [
         "schema:encodingFormat",
         "wdt:P3575",
-        "wdt:P4092"
+        "wdt:P4092",
+        "schema:genre",
+        "schema:keywords",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:releaseGroup",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:citation",
+        "schema:contributor",
+        "schema:encodesCreativeWork",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -568,6 +674,7 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/MediaObject",
+      "cardFacetCount": 3,
       "descriptions": {
         "de": "Eine unabhängig identifizierte Katalogdatei. Ihre Metadaten belegen weder Besitz noch Downloadberechtigung, Wiedergabe oder gesehenen Fortschritt.",
         "en": "An independently identified catalogue file. Its metadata does not establish possession, permission to download, playback availability or watched progress.",
@@ -682,7 +789,37 @@
         "schema:contributor",
         "schema:character",
         "wdt:P179",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:scene",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "schema:editor",
+        "wdt:P155",
+        "wdt:P161",
+        "wdt:P166",
+        "wdt:P6942",
+        "wdt:P840"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -702,6 +839,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 17,
       "descriptions": {
         "de": "Ein animierter Lang- oder Kurzfilm als Werk, unabhängig von seinen veröffentlichten Ausgaben.",
         "en": "An animated feature or short film as a work, independent of its distributed editions.",
@@ -814,7 +952,36 @@
         "wdt:P725",
         "schema:character",
         "wdt:P179",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:storyArc",
+        "schema:isPartOf",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "schema:contributor",
+        "schema:editor",
+        "wdt:P155",
+        "wdt:P161",
+        "wdt:P6942"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -836,6 +1003,7 @@
           "series"
         ]
       },
+      "cardFacetCount": 17,
       "descriptions": {
         "de": "Eine gesondert identifizierte Staffel einer animierten Fernsehserie, getrennt von Gesamtserie und einzelner Folge.",
         "en": "A separately identified season of an animated television series, rather than the whole series or a single episode.",
@@ -952,7 +1120,37 @@
         "wdt:P725",
         "schema:character",
         "wdt:P179",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "schema:contributor",
+        "schema:editor",
+        "schema:lyricist",
+        "wdt:P155",
+        "wdt:P161",
+        "wdt:P449",
+        "wdt:P6942"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -974,6 +1172,7 @@
           "series"
         ]
       },
+      "cardFacetCount": 17,
       "descriptions": {
         "de": "Eine animierte Fernsehserie als Werk mit ihren Staffeln und Folgen, unabhängig von einer bestimmten Veröffentlichung.",
         "en": "An animated television series as a work spanning its seasons and episodes, distinct from a particular publication release.",
@@ -1169,7 +1368,30 @@
         "rezics:usesShader",
         "rezics:animatedBy",
         "rezics:replacesAsset",
-        "rezics:hasFile"
+        "rezics:hasFile",
+        "schema:genre",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1185,6 +1407,7 @@
       "library": {
         "profileId": "catalogue.copies"
       },
+      "cardFacetCount": 65,
       "descriptions": {
         "de": "Eine konkrete Überarbeitung mit eigenen Dateien, Lizenzbedingungen und Angaben zur Kompatibilität.",
         "en": "A distinct revision of an asset. Its files, rights and compatibility can differ from other revisions.",
@@ -1380,7 +1603,29 @@
         "rezics:usesShader",
         "rezics:animatedBy",
         "rezics:replacesAsset",
-        "rezics:hasFile"
+        "rezics:hasFile",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1396,6 +1641,7 @@
       "library": {
         "profileId": "catalogue.copies"
       },
+      "cardFacetCount": 65,
       "descriptions": {
         "de": "Ein eigenständig verwendbares Modell, ein Effekt, eine Oberfläche oder anderes Material. Dateien und Pakete haben eigene Einträge.",
         "en": "A reusable creation with its own identity, independent of the works using it, its files and distribution.",
@@ -1456,7 +1702,10 @@
         "rezics:elementCharacter",
         "rezics:partOfElement",
         "rezics:elementVariantOf",
-        "rezics:usesElement"
+        "rezics:usesElement",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:furtherReading"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1467,6 +1716,7 @@
         ]
       },
       "schemaOrgType": "https://schema.org/Thing",
+      "cardFacetCount": 7,
       "descriptions": {
         "de": "Ein Gegenstand, eine Fähigkeit oder eine Mechanik im Spiel mit möglichen Bild- und Tondarstellungen.",
         "en": "A named in-game object, ability or feature that can have several visual and audio representations.",
@@ -1583,7 +1833,30 @@
         "rezics:hasFile",
         "rezics:recommends",
         "rezics:suggests",
-        "rezics:replacesPackage"
+        "rezics:replacesPackage",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1598,6 +1871,7 @@
       "library": {
         "profileId": "catalogue.copies"
       },
+      "cardFacetCount": 23,
       "descriptions": {
         "de": "Eine Einheit zur Verteilung, etwa eine Mod, ein Plug-in, ein DLC oder ein Ressourcenpaket.",
         "en": "A distributable unit such as a mod, plug-in, DLC or resource pack, across releases.",
@@ -1716,7 +1990,32 @@
         "rezics:hasFile",
         "rezics:recommends",
         "rezics:suggests",
-        "rezics:replacesPackage"
+        "rezics:replacesPackage",
+        "schema:genre",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1731,6 +2030,7 @@
       "library": {
         "profileId": "catalogue.copies"
       },
+      "cardFacetCount": 23,
       "descriptions": {
         "de": "Eine veröffentlichte Paketversion mit eigenen Inhalten und Abhängigkeiten.",
         "en": "One published version of a package with its own contents and dependency declarations.",
@@ -1798,7 +2098,10 @@
         "rezics:versionLabel",
         "rezics:versionOfBenchmark",
         "rezics:includesBenchmark",
-        "rezics:licenseName"
+        "rezics:licenseName",
+        "rezics:furtherReading",
+        "schema:citation",
+        "schema:contributor"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1815,6 +2118,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 9,
       "descriptions": {
         "de": "Ein benanntes Verfahren oder eine Testsammlung für wiederholbare Messungen. Einzelne Durchläufe und Ergebnisse werden separat erfasst.",
         "en": "A named method or suite for repeatable evaluation. Record individual runs and scores separately.",
@@ -1890,7 +2194,28 @@
         "schema:keywords",
         "wdt:P179",
         "schema:inLanguage",
-        "schema:character"
+        "schema:character",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155",
+        "wdt:P840"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -1901,6 +2226,7 @@
         ]
       },
       "schemaOrgType": "https://schema.org/Chapter",
+      "cardFacetCount": 7,
       "descriptions": {
         "de": "Ein Kapitel, das sich auch ohne digitalen Text besprechen und zitieren lässt.",
         "en": "A chapter that readers can discuss and cite even without a digital text.",
@@ -2014,7 +2340,35 @@
         "wdt:P58",
         "wdt:P178",
         "wdt:P725",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "schema:creativeWorkStatus",
+        "schema:genre",
+        "schema:keywords",
+        "wdt:P437",
+        "rezics:chapter",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "schema:editor",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -2037,6 +2391,7 @@
           "reading"
         ]
       },
+      "cardFacetCount": 20,
       "descriptions": {
         "de": "Eine identifizierte veröffentlichte Buchausgabe, etwa eine bestimmte Übersetzung; getrennt vom persönlichen Exemplar.",
         "en": "An identified published edition of a book work, such as a particular translation; separate from a personal copy.",
@@ -2143,7 +2498,33 @@
         "rezics:chapterCount",
         "wdt:P7937",
         "rezics:stylisticallyComparableTo",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "schema:creativeWorkStatus",
+        "rezics:chapter",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155",
+        "wdt:P166",
+        "wdt:P840"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -2165,6 +2546,7 @@
           "reading"
         ]
       },
+      "cardFacetCount": 17,
       "descriptions": {
         "de": "Ein Buch als Werk, unabhängig von einer bestimmten Ausgabe, Übersetzung oder einem persönlichen Exemplar.",
         "en": "A book work independent of any particular edition, translation or physical copy.",
@@ -2233,7 +2615,15 @@
         "wdt:P1853",
         "schema:birthDate",
         "schema:height",
-        "schema:weight"
+        "schema:weight",
+        "rezics:characterRival",
+        "rezics:furtherReading",
+        "rezics:relatedCharacterIdentity",
+        "wdt:P22",
+        "wdt:P25",
+        "wdt:P26",
+        "wdt:P3373",
+        "wdt:P451"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -2241,6 +2631,7 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/Thing",
+      "cardFacetCount": 6,
       "descriptions": {
         "de": "Eine eigenständig identifizierbare fiktive Figur, auch Maschine, Schiff oder Organisation; Auftritte und Sprechrollen werden am Werk erfasst.",
         "en": "An independently identifiable fictional character, including a fictional machine, ship or organization; appearances and voice credits belong on works.",
@@ -2289,7 +2680,10 @@
       ],
       "facets": [
         "skos:inScheme",
-        "skos:broader"
+        "skos:broader",
+        "foaf:focus",
+        "skos:closeMatch",
+        "rezics:furtherReading"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -2297,6 +2691,7 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/DefinedTerm",
+      "cardFacetCount": 2,
       "descriptions": {
         "de": "Ein Klassifikationskonzept für Genre, Schlagwort, Rolle oder andere benannte Kategorien; sein Fokus kann auf ein Subjekt verweisen.",
         "en": "A classification concept used for a genre, tag, role or other named category; it may point to a subject through its focus.",
@@ -2338,13 +2733,16 @@
         "schema:url",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/DefinedTermSet",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein benanntes System zur Ordnung von Klassifikationskonzepten; System und Konzepte sind getrennte Katalogsubjekte.",
         "en": "A named scheme organizing classification concepts; a scheme and its concepts are separate catalogue subjects.",
@@ -2388,13 +2786,17 @@
         "schema:url",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading",
+        "schema:containedInPlace"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/AdministrativeArea",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein benanntes Verwaltungsgebiet als Ort, getrennt von einem Veranstaltungsort darin.",
         "en": "A named administrative region represented as a place, distinct from a venue within it.",
@@ -2439,13 +2841,17 @@
         "schema:url",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading",
+        "schema:containedInPlace"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/City",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Eine Stadt mit eigenem Namen und eigener Identität im geografischen Katalog.",
         "en": "A city with a distinct name and identity in the geographic catalogue.",
@@ -2509,7 +2915,26 @@
         "schema:contributor",
         "schema:genre",
         "schema:keywords",
-        "wdt:P179"
+        "wdt:P179",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -2528,6 +2953,7 @@
           "gallery"
         ]
       },
+      "cardFacetCount": 4,
       "descriptions": {
         "de": "Eine Liste von Werken, Beiträgen oder anderen Einträgen, die jemand zusammenstellt oder nach einer Regel auswählt.",
         "en": "A list of works, posts or other items that someone arranges or selects with a rule.",
@@ -2572,13 +2998,17 @@
         "schema:url",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading",
+        "schema:containedInPlace"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/Country",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein benanntes Land, das als Verwaltungsgebiet dargestellt wird.",
         "en": "A named country represented as an administrative place.",
@@ -2620,13 +3050,16 @@
         "schema:url",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
-      "schemaOrgType": "https://schema.org/ProductModel"
+      "schemaOrgType": "https://schema.org/ProductModel",
+      "cardFacetCount": 0
     },
     "schema:Event": {
       "iri": "http://schema.org/Event",
@@ -2661,13 +3094,17 @@
         "schema:url",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading",
+        "schema:location"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/Event",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein zeitlich bestimmtes Ereignis mit eigener Identität, getrennt von Ort und Beteiligten.",
         "en": "A bounded occurrence with its own identity, distinct from its venue and participants.",
@@ -2709,13 +3146,16 @@
         "schema:url",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/Thing",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein Lebensmittel oder essbarer Stoff, etwa Mehl; ein Rezept beschreibt dessen Zubereitung.",
         "en": "A food or edible substance, such as flour; a recipe describes how to prepare it.",
@@ -2765,13 +3205,19 @@
         "wdt:P749",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading",
+        "wdt:P1365",
+        "wdt:P1366",
+        "wdt:P749"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/Organization",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Eine Organisation oder als Mitwirkende genannte Gruppe, etwa ein Verlag oder Studio.",
         "en": "An organization or credited group, such as a publisher or studio.",
@@ -2824,7 +3270,11 @@
         "wdt:P648",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "schema:knowsLanguage",
+        "wdt:P106",
+        "rezics:furtherReading"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -2833,6 +3283,7 @@
         ]
       },
       "schemaOrgType": "https://schema.org/Person",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Eine reale Person im Katalog, etwa ein Autor; fiktive Figuren haben einen eigenen Typ.",
         "en": "A real person identified in the catalogue, for example an author; distinct from a fictional character.",
@@ -2875,13 +3326,17 @@
         "schema:url",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading",
+        "schema:containedInPlace"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/Place",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein bestimmter geografischer oder baulicher Ort, getrennt von den dort stattfindenden Ereignissen.",
         "en": "A specific geographic or constructed place, distinct from events held there.",
@@ -2927,7 +3382,8 @@
         "wdt:P973"
       ],
       "facets": [
-        "rezics:operatedBy"
+        "rezics:operatedBy",
+        "rezics:furtherReading"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -2935,6 +3391,7 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/Service",
+      "cardFacetCount": 1,
       "descriptions": {
         "de": "Ein Dienst, über den Werke oder Software erhältlich sind. Betreiber und Client-Apps haben eigene Einträge.",
         "en": "A service where people can obtain works or software. Its operator and client apps have separate entries.",
@@ -2983,13 +3440,19 @@
         "wdt:P749",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading",
+        "wdt:P1365",
+        "wdt:P1366",
+        "wdt:P749"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/Organization",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Eine von AniDB identifizierte Quellgruppe, die mit den von ihr veröffentlichten Dateien verknüpft ist. Ihre Identität bleibt von jeder Datei und Veröffentlichung getrennt.",
         "en": "An AniDB source group linked to the files it releases. Its identity remains separate from each file and publication release.",
@@ -3061,7 +3524,29 @@
         "schema:contributor",
         "schema:genre",
         "schema:keywords",
-        "wdt:P179"
+        "wdt:P179",
+        "rezics:arcPart",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -3076,6 +3561,7 @@
           "series"
         ]
       },
+      "cardFacetCount": 4,
       "descriptions": {
         "de": "Ein benannter, geordneter Abschnitt aus Folgen oder Kapiteln eines Werks mit erster und letzter Teilnummer.",
         "en": "A named, ordered span of episodes or chapters within a work, with first and last part numbers.",
@@ -3193,7 +3679,37 @@
         "wdt:P725",
         "schema:publisher",
         "schema:character",
-        "wdt:P179"
+        "wdt:P179",
+        "schema:creativeWorkStatus",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:gamePart",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "schema:contributor",
+        "schema:illustrator",
+        "schema:lyricist",
+        "wdt:P155",
+        "wdt:P58"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -3209,6 +3725,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 18,
       "descriptions": {
         "de": "Ein Videospiel als Werk mit zusammengefassten Plattformangaben; getrennt von einer bestimmten Softwareveröffentlichung und einem persönlichen Exemplar.",
         "en": "A video game work with its aggregate platform information; distinct from a specific software release or personal copy.",
@@ -3320,7 +3837,36 @@
         "schema:publisher",
         "schema:character",
         "wdt:P179",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:gamePart",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "schema:contributor",
+        "schema:illustrator",
+        "wdt:P155",
+        "wdt:P58",
+        "wdt:P725"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -3336,6 +3882,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 17,
       "descriptions": {
         "de": "Ein eigenständig benennbares Zusatzwerk zu einem Spiel, einschließlich Erweiterungen und DLC; Patch, Download oder gebündelte Datei allein begründen kein Werk.",
         "en": "An independently referable game add-on work, including expansions and DLC; a patch, download file or bundled asset without work identity is not enough.",
@@ -3481,7 +4028,16 @@
         "wdt:P58",
         "wdt:P725",
         "schema:contributor",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:gameMinimumSystemRequirements",
+        "rezics:gameRecommendedSystemRequirements",
+        "schema:creativeWorkStatus",
+        "rezics:furtherReading",
+        "rezics:releaseSupersedes",
+        "schema:producer",
+        "schema:productionCompany",
+        "schema:translator",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -3492,6 +4048,7 @@
       "library": {
         "profileId": "game.release"
       },
+      "cardFacetCount": 17,
       "descriptions": {
         "de": "Eine eigenständig identifizierte Softwareveröffentlichung für ein oder mehrere Werke; Plattform- und Sprachlisten allein erzeugen keine weiteren Veröffentlichungen.",
         "en": "An independently identified software release representing one or more works; platform and language lists alone do not create separate releases.",
@@ -3585,7 +4142,29 @@
         "schema:character",
         "wdt:P179",
         "schema:inLanguage",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:chapter",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -3607,6 +4186,7 @@
           "reading"
         ]
       },
+      "cardFacetCount": 12,
       "descriptions": {
         "de": "Ein eigenständig benennbarer veröffentlichter Band eines Manga-Werks; Reihe verknüpfen und Bandnummer als Position angeben.",
         "en": "An independently referable published volume of a manga work; link its series and record its ordinal with position.",
@@ -3702,7 +4282,31 @@
         "schema:character",
         "wdt:P179",
         "schema:inLanguage",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:chapter",
+        "rezics:storyArc",
+        "wdt:P1433",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -3725,6 +4329,7 @@
           "reading"
         ]
       },
+      "cardFacetCount": 12,
       "descriptions": {
         "de": "Ein Manga- oder Comicserienwerk unabhängig von seinen veröffentlichten Bänden; nicht auf japanische Herkunft beschränkt.",
         "en": "A manga or comic-series work independent of its published volumes; not restricted to works of Japanese origin.",
@@ -3768,12 +4373,15 @@
         "schema:url",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Die Identität eines Musikinstruments, nicht eines einzelnen Instruments oder der Person, die es verwendet.",
         "en": "A musical instrument identity, not a particular instrument instance or the person who uses it.",
@@ -3821,7 +4429,12 @@
         "schema:url",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:programme",
+        "rezics:furtherReading",
+        "schema:location",
+        "schema:performer"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -3833,6 +4446,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Eine bestimmte Musikveranstaltung mit eigener Zeit und eigenem Ort, getrennt von Aufführung und Veranstaltungsort.",
         "en": "An identified music event with its own time and place, distinct from a performance or venue.",
@@ -3876,13 +4490,17 @@
         "schema:url",
         "wdt:P973"
       ],
-      "facets": [],
+      "facets": [
+        "rezics:furtherReading",
+        "schema:containedInPlace"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/MusicVenue",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein bestimmter Ort für Musikaufführungen, getrennt von der dort stattfindenden Musikveranstaltung.",
         "en": "A specific place used for music performances, separate from the music event held there.",
@@ -3949,7 +4567,35 @@
         "wdt:P179",
         "wdt:P361"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:chapter",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:hasFile",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:citation",
+        "schema:contributor",
+        "wdt:P155"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -3963,6 +4609,7 @@
           "reading"
         ]
       },
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Eine separat zitierbare Anleitung, ein Handbuch oder ein Dokument mit Versionshinweisen.",
         "en": "A guide, manual or release note that can be cited independently.",
@@ -4029,7 +4676,35 @@
         "wdt:P179",
         "wdt:P361"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:bundleOfGame",
+        "rezics:includedWork",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:citation",
+        "schema:contributor",
+        "wdt:P155"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -4041,6 +4716,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Eine benannte Zusammenstellung von Spielen oder Erweiterungen.",
         "en": "A named collection of games or add-ons.",
@@ -4107,7 +4783,35 @@
         "wdt:P179",
         "wdt:P361"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:includedWork",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:editionOfGame",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:citation",
+        "schema:contributor",
+        "wdt:P155"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -4119,6 +4823,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Eine nach ihrem Inhalt benannte Ausgabe, etwa eine Sonderedition mit einem zusätzlichen Kapitel.",
         "en": "A named edition of a game with its own contents.",
@@ -4185,13 +4890,42 @@
         "wdt:P361",
         "wdt:P725"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:character",
+        "schema:citation",
+        "schema:contributor",
+        "wdt:P155",
+        "wdt:P725"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein bestimmtes Ende eines Spiels oder einer Visual Novel.",
         "en": "An identifiable ending in a game or visual novel.",
@@ -4260,7 +4994,37 @@
         "wdt:P361",
         "wdt:P725"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:gamePart",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:gameChoice",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:character",
+        "schema:citation",
+        "schema:contributor",
+        "wdt:P155",
+        "wdt:P725"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -4272,6 +5036,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein einzelner spielbarer Abschnitt eines Spiels.",
         "en": "An identifiable level in a game or visual novel.",
@@ -4340,7 +5105,37 @@
         "wdt:P361",
         "wdt:P725"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:gamePart",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:gameChoice",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:character",
+        "schema:citation",
+        "schema:contributor",
+        "wdt:P155",
+        "wdt:P725"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -4352,6 +5147,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Eine Aufgabe mit einem eigenen Ziel in einem Spiel.",
         "en": "An identifiable quest in a game or visual novel.",
@@ -4420,7 +5216,37 @@
         "wdt:P361",
         "wdt:P725"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:gamePart",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:gameChoice",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:character",
+        "schema:citation",
+        "schema:contributor",
+        "wdt:P155",
+        "wdt:P725"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -4432,6 +5258,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein eigener Handlungsweg in einem Spiel oder einer Visual Novel.",
         "en": "An identifiable route in a game or visual novel.",
@@ -4500,7 +5327,36 @@
         "wdt:P179",
         "wdt:P361"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:performedWork",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:performanceRecording",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:citation",
+        "schema:contributor",
+        "schema:performer",
+        "wdt:P155"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -4514,6 +5370,7 @@
           "playlist"
         ]
       },
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Eine einzelne Darbietung bei einer Veranstaltung, zu der mehrere Aufnahmen gehören können.",
         "en": "One performance at a particular event, independent of any recording.",
@@ -4579,13 +5436,41 @@
         "wdt:P179",
         "wdt:P361"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:relatedRecipe",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:citation",
+        "schema:contributor",
+        "wdt:P155"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein einzeln diskutierbarer und zitierbarer Arbeitsschritt in einem Rezept.",
         "en": "A named cooking step that can be discussed independently.",
@@ -4653,13 +5538,42 @@
         "wdt:P361",
         "wdt:P725"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:character",
+        "schema:citation",
+        "schema:contributor",
+        "wdt:P155",
+        "wdt:P725"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/CreativeWork",
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Eine einzeln zitierbare Szene oder Sequenz eines Films oder Videos.",
         "en": "An independently cited sequence or segment of a screen work.",
@@ -4727,7 +5641,36 @@
         "wdt:P179",
         "wdt:P361"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:documentation",
+        "rezics:softwarePart",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:hasFile",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:author",
+        "schema:citation",
+        "schema:contributor",
+        "wdt:P155"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -4739,6 +5682,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein eigenständig benanntes Modul oder Plug-in.",
         "en": "An independently named module or plug-in.",
@@ -4809,7 +5753,37 @@
         "wdt:P361",
         "wdt:P725"
       ],
-      "facets": [],
+      "facets": [
+        "schema:genre",
+        "schema:keywords",
+        "rezics:scene",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:associatedMedia",
+        "schema:author",
+        "schema:character",
+        "schema:citation",
+        "schema:contributor",
+        "wdt:P155",
+        "wdt:P725"
+      ],
       "coverRatio": "5:7",
       "listPresentation": {
         "imageAspect": "portrait",
@@ -4821,6 +5795,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 0,
       "descriptions": {
         "de": "Ein eigenständiges Video wie ein Trailer oder Musikvideo, auch ohne verfügbare Wiedergabe.",
         "en": "An identified video such as a trailer or music video, with optional access links.",
@@ -4885,7 +5860,12 @@
         "schema:cookTime",
         "schema:recipeYield",
         "schema:suitableForDiet",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:recipeStep",
+        "rezics:furtherReading",
+        "rezics:relatedRecipe",
+        "schema:citation",
+        "wdt:P186"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -4906,6 +5886,7 @@
           "reading"
         ]
       },
+      "cardFacetCount": 7,
       "descriptions": {
         "de": "Anleitung und Zutaten zur Zubereitung von Speisen; getrennt vom Lebensmittel selbst und vom persönlichen Kochvorgang.",
         "en": "Instructions and ingredients for preparing food; distinct from the food itself or a personal cooking session.",
@@ -4993,7 +5974,30 @@
         "schema:publisher",
         "schema:contributor",
         "wdt:P179",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:storyArc",
+        "wdt:P1433",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -5012,6 +6016,7 @@
           "reading"
         ]
       },
+      "cardFacetCount": 7,
       "descriptions": {
         "de": "Eine Buchreihe; jedes Mitglied verweist mit der Serienzugehörigkeit auf sie und kann seine Position angeben.",
         "en": "A group of related books. Each book can have a number indicating its place in the series.",
@@ -5086,7 +6091,29 @@
         "schema:keywords",
         "schema:contributor",
         "wdt:P179",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -5104,6 +6131,7 @@
           "series"
         ]
       },
+      "cardFacetCount": 5,
       "descriptions": {
         "de": "Eine benannte Werkreihe, die mehrere Medien umfassen kann. Jedes Werk kann eine Position in der Reihe haben.",
         "en": "A named series of works that can span several media. Each member can have a place in the series.",
@@ -5169,7 +6197,13 @@
         "schema:maintainer",
         "schema:author",
         "schema:publisher",
-        "schema:contributor"
+        "schema:contributor",
+        "rezics:documentation",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:softwarePart",
+        "rezics:featuresWork",
+        "rezics:furtherReading"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -5185,6 +6219,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 7,
       "descriptions": {
         "de": "Eine identifizierbare Anwendung, etwa ein Leseprogramm; Spiele und ihre Veröffentlichungen haben eigene Typen.",
         "en": "An identified software application, such as a reading tool; game works and their releases have separate Types.",
@@ -5249,7 +6284,14 @@
         "schema:author",
         "schema:publisher",
         "schema:contributor",
-        "schema:translator"
+        "schema:translator",
+        "rezics:documentation",
+        "rezics:releaseNotes",
+        "rezics:softwarePart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:hasFile",
+        "rezics:releaseOfSoftware"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -5264,7 +6306,8 @@
         "property": "rezics:softwarePart",
         "direction": "forward",
         "capabilities": []
-      }
+      },
+      "cardFacetCount": 7
     },
     "wd:Q689445": {
       "iri": "http://www.wikidata.org/entity/Q689445",
@@ -5361,7 +6404,36 @@
         "schema:translator",
         "wdt:P725",
         "wdt:P179",
-        "schema:inLanguage"
+        "schema:inLanguage",
+        "schema:datePublished",
+        "schema:creativeWorkStatus",
+        "rezics:galleryArtwork",
+        "rezics:galleryVideo",
+        "rezics:gamePart",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P144",
+        "wdt:P155",
+        "wdt:P1889"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -5381,6 +6453,7 @@
         "direction": "forward",
         "capabilities": []
       },
+      "cardFacetCount": 15,
       "descriptions": {
         "de": "Eine Visual Novel als Werk, unabhängig von Sprach- oder Plattformveröffentlichungen; Figuren und Mitwirkende sind über Aussagen am Werk verknüpft.",
         "en": "A visual novel work, independent of its language or platform releases; its characters and staff are linked through work statements.",
@@ -5464,7 +6537,30 @@
         "schema:genre",
         "schema:keywords",
         "schema:inLanguage",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "rezics:storyArc",
+        "schema:track",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:representativeEdition",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -5486,6 +6582,7 @@
           "album"
         ]
       },
+      "cardFacetCount": 7,
       "descriptions": {
         "de": "Ein Musikalbum als Werk mit zusammengehörigen Titeln, unabhängig von einem bestimmten Exemplar oder einer vertriebenen Ausgabe.",
         "en": "A music album work grouping tracks, independent of a particular physical copy or distributed edition.",
@@ -5559,7 +6656,27 @@
         "schema:genre",
         "schema:keywords",
         "wdt:P179",
-        "schema:inLanguage"
+        "schema:inLanguage",
+        "rezics:storyArc",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -5570,6 +6687,7 @@
         ]
       },
       "schemaOrgType": "https://schema.org/MusicComposition",
+      "cardFacetCount": 7,
       "descriptions": {
         "de": "Ein musikalisches Werk mit möglichen Aufführungen und Aufnahmen.",
         "en": "A musical work shared by its performances and recordings.",
@@ -5652,7 +6770,33 @@
         "schema:datePublished",
         "schema:duration",
         "schema:inLanguage",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "schema:genre",
+        "schema:keywords",
+        "rezics:storyArc",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "schema:contributor",
+        "schema:musicBy",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -5666,6 +6810,7 @@
       "library": {
         "profileId": "catalogue.copies"
       },
+      "cardFacetCount": 6,
       "descriptions": {
         "de": "Eine identifizierte aufgenommene Darbietung eines Musikwerks, etwa ein Song-Take. Getrennt von Albumgruppierung, veröffentlichter Ausgabe, Wiedergabedatei und persönlichem Exemplar.",
         "en": "An identified recorded performance of a musical work, such as one song take. Distinct from the album grouping, a published edition, a playback file or a personal copy.",
@@ -5754,7 +6899,34 @@
         "wdt:P437",
         "schema:recordLabel",
         "schema:inLanguage",
-        "rezics:distributedOn"
+        "rezics:distributedOn",
+        "schema:genre",
+        "schema:keywords",
+        "rezics:storyArc",
+        "schema:track",
+        "wdt:P179",
+        "wdt:P361",
+        "rezics:alternativeSetting",
+        "rezics:alternativeVersion",
+        "rezics:artbookCounterpart",
+        "rezics:bangumiLegacyVersion",
+        "rezics:bangumiRelatedTo",
+        "rezics:collaborationWith",
+        "rezics:crossMediaCounterpart",
+        "rezics:editionCounterpart",
+        "rezics:expansionCounterpart",
+        "rezics:featuresWork",
+        "rezics:furtherReading",
+        "rezics:sameCharacters",
+        "rezics:sameSetting",
+        "rezics:sideStoryOf",
+        "rezics:spinOffOf",
+        "rezics:summaryOf",
+        "rezics:usesMusic",
+        "schema:citation",
+        "schema:contributor",
+        "schema:musicBy",
+        "wdt:P155"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -5776,6 +6948,7 @@
           "album"
         ]
       },
+      "cardFacetCount": 7,
       "descriptions": {
         "de": "Eine bestimmte veröffentlichte Ausgabe eines Musikalbums mit Katalognummer, Format, Datum und Titelliste. Getrennt vom Albumwerk, persönlichem Exemplar, Wiedergabedatei und einzelner Aufnahme.",
         "en": "A specific published edition of a music album, with its catalogue number, format, date and track list. Distinct from the album work, a personal copy, a playback file or a recording.",
@@ -5827,7 +7000,12 @@
         "wdt:P973"
       ],
       "facets": [
-        "schema:inLanguage"
+        "schema:inLanguage",
+        "schema:about",
+        "rezics:furtherReading",
+        "schema:actor",
+        "schema:creator",
+        "schema:spokenByCharacter"
       ],
       "coverRatio": "5:7",
       "listPresentation": {
@@ -5835,6 +7013,7 @@
         "keyFacts": []
       },
       "schemaOrgType": "https://schema.org/Quotation",
+      "cardFacetCount": 1,
       "descriptions": {
         "de": "Ein verfasstes Zitat aus einem Werk, mit getrenntem Sprecher, genannter Urheberschaft und belegter Quelle.",
         "en": "An authored quotation of a work, with its speaker, credited creator and cited source kept distinct.",

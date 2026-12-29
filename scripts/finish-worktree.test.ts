@@ -12,7 +12,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { loadManifest } from './architecture-map.ts';
 import { sourceCallers, sourceImportReview } from './architecture.ts';
 import { acquireDirectoryLease } from './directory-lease.ts';
@@ -139,13 +139,16 @@ test('a patch-only publication follows the selected DBOS installer without claim
   expect(result.message).not.toContain('Auth migration');
 });
 
-test('an Auth startup trigger alone requires fresh workflow evidence', () => {
+test.each([
+  ['services/auth/scripts/production.ts', 'Account installation entry', 'dispatch Platform before Auth'],
+  ['services/auth/src/adapters/request-retention.ts', 'Auth DBOS startup', 'install the request trigger'],
+])('publishing %s alone flags %s for review', (file, review, change) => {
   const f = fixture();
-  mkdirSync(join(f.work, 'services/auth/src/adapters'), { recursive: true });
-  const tip = f.commit(f.work, 'services/auth/src/adapters/request-retention.ts', 'install the request trigger');
+  mkdirSync(dirname(join(f.work, file)), { recursive: true });
+  const tip = f.commit(f.work, file, change);
   const result = f.finish();
   expect(result.status, result.message).toBe(0);
-  expect(result.message).toContain(`Review Auth DBOS startup at ${tip}`);
+  expect(result.message).toContain(`Review ${review} at ${tip}`);
   expect(result.message).not.toContain('Auth migration');
 });
 

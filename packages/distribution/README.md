@@ -15,7 +15,8 @@ reviews license and file evidence and compares revisions. These entry points als
 ## Read a plan from Catalogue
 
 ```ts
-import { kernelCatalogue, readPackagePlan, distributionManifest } from '@rezics/distribution';
+import { kernelCatalogue } from '@rezics/client/distribution';
+import { readPackagePlan, distributionManifest } from '@rezics/distribution';
 
 const optional = 'recommended';
 const reader = kernelCatalogue(client, { context, language: 'en', optional, signal });
@@ -30,7 +31,7 @@ if (plan.result.lock) {
 }
 ```
 
-The [adapter](src/kernel.ts) uses the normal Subject, links and relations operations under the
+The [typed adapter](../client/src/distribution.ts) uses the normal Subject, links and relations operations under the
 caller's access. Use a fresh reader for each visit. A client with already disclosed records can
 use `catalogueSnapshot(records, true)` for a closed set or omit the second argument for a partial set.
 To solve from a different registry, supply its own candidates directly to [solvePackages](src/solver.ts).
@@ -66,7 +67,9 @@ record. Treat all labels, URLs, licence claims and publisher version expressions
 ## Work with a file
 
 Use [readCatalogueFiles](src/catalogue.ts) to inspect a record and its direct files independently
-of the solver. [File evidence](src/catalogue-files.ts) keeps alternative encodings separate and
+of the solver. A MediaObject inside a bundle can carry an `identity` with its own SHA-256 and
+size even without a download location. Recheck both against the actual member bytes.
+[File evidence](src/catalogue-files.ts) keeps alternative encodings separate and
 marks contradictory evidence ambiguous. A [GitHub Release reader](GITHUB.md) prepares cited native
 file drafts from public metadata. Other hosts can supply ordinary HTTPS locations.
 Only group complete observations with identical SHA-256 and length for [verified delivery](ARTIFACTS.md).

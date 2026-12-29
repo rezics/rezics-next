@@ -1,7 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import { factValues, readCatalogueFiles } from '@rezics/distribution/catalogue';
 import { maxCatalogueLocations } from '@rezics/distribution/catalogue-files';
-import { kernelCatalogue, subjectIdPattern } from '@rezics/distribution/kernel';
+import { kernelCatalogue, subjectIdPattern } from '@rezics/client/distribution';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 
 export const scriptReleasePath = '/api/connect/script-release';

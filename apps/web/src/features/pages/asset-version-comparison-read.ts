@@ -1,6 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { visibleStatement } from '@rezics/distribution/catalogue';
-import { subjectIdPattern } from '@rezics/distribution/kernel';
+import { subjectIdPattern } from '@rezics/client/distribution';
 import { quantityDecimalFromInput } from '@rezics/filter';
 import { defaultReader } from '../../subject/reader';
 import { assetCodeLabel } from '../catalogue/asset-codes';

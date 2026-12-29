@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { bookIndexRatingAbsenceSql } from '../rating/public-rating-source.ts';
+import { bookIndexRatingAbsenceSql } from '../rating/search-index-figures.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { BOOK_INDEX_COHORT_WIDTH } from '../search/contract/indexing.ts';
 import { routeZeroReleasePointer, verifiedBaseRelease } from './definition-release-read.ts';
@@ -78,7 +78,7 @@ function statement() {
       AND h."securityRevision"='0' AND h.current_revision=1 AND h.selection_ready
       AND r.kind='create' AND nullif(r.source,'null'::jsonb) IS NULL
       AND EXISTS (SELECT FROM semantic.definition_release WHERE (route,digest)=(0,runtime.digest))
-      AND ${bookIndexRatingAbsenceSql('h.route', 'h.id::uuid')}`;
+      AND ${bookIndexRatingAbsenceSql()}`;
 }
 
 let text: string | undefined;

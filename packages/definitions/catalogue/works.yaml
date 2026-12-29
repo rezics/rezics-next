@@ -180,6 +180,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: schema:albumRelease
       relation_order: date
       acyclic: true
@@ -200,6 +201,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: association
+      relation_facet: true
       inverse: rezics:labelOf
       relation_order: name
   track:
@@ -215,6 +217,7 @@ slots:
       datatype: wikibase-item
       qualifiers: position creditedAs detailedRole datePublished listingPart
       relation_group: membership
+      relation_facet: true
       inverse: rezics:recordingOn
       relation_order: position
       relation_slot_key: wdt:P642
@@ -227,6 +230,7 @@ slots:
     annotations:
       datatype: wikibase-item
       relation_group: derivation
+      relation_facet: true
       inverse: schema:recordedAs
       relation_order: name
       acyclic: true
@@ -243,6 +247,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs position detailedRole appliesToPart inLanguage creditAffiliation startDate endDate spoilerLevel
       relation_group: credit
+      relation_facet: true
       inverse: rezics:artistOf
       relation_order: position
       relation_filter: [wdt:P3831, wdt:P518]
@@ -271,6 +276,7 @@ slots:
       datatype: wikibase-item
       qualifiers: spoilerLevel
       relation_group: appearance
+      relation_facet: true
       inverse: rezics:spokenQuotations
       relation_order: name
   about:
@@ -292,6 +298,7 @@ slots:
       datatype: wikibase-item
       qualifiers: spoilerLevel appliesToPart
       relation_group: membership
+      relation_facet: true
       inverse: schema:subjectOf
       relation_order: name
       acyclic: true
@@ -306,6 +313,7 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs
       relation_group: association
+      relation_facet: true
       inverse: rezics:quotationsCreated
       relation_order: name
   actor:
@@ -317,5 +325,6 @@ slots:
       datatype: wikibase-item
       qualifiers: creditedAs
       relation_group: association
+      relation_facet: true
       inverse: rezics:quotationsVoiced
       relation_order: name

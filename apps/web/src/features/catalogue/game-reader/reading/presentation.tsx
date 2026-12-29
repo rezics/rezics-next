@@ -16,7 +16,7 @@ import type { Locale } from '../../../../paraglide/runtime.js';
 import { OverviewTitle } from '../../../pages/overview-section';
 import { FactRow, FactValue } from '../../../pages/fact-rows';
 import type { WorkReadingLink } from '../../work-reading-port';
-import { WorkPublication } from '../../../pages/work-publication';
+import { WorkPublication } from '../../../pages/work-publication-line';
 import { spoilerLevel } from '../../../pages/shared';
 import type { GameReaderField, GameReaderReady } from '../model';
 import { GameFactValue } from './evidence';

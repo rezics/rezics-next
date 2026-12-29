@@ -19,6 +19,10 @@ owns attendance, XP grants and correction disclosure. The routed synthetic stori
 | Read and attendance request recovery | Member with Global XP grant | apps/web/src/stories/account/check-in/check-in.stories.tsx#Retry | `pages-account-check-in--retry` |
 | Start on a sparse Realm page and keep a Global draft | Member with both XP grants | apps/web/src/stories/account/check-in/check-in.stories.tsx#PagedRealmHistory | `pages-account-check-in--paged-realm-history` |
 
+Review the [catalogue picker](../../../../apps/web/src/features/check-in/current.tsx) in `Eligible`, `SiteAndSpace` and the [native visit](../../../../apps/web/tests/native/check-in.host.test.ts).
+On the native stack, select a result and claim Global XP. Verify that the Realm refuses the same entry
+before publication there. After publication, select it again and confirm the Realm award.
+
 In `PagedRealmHistory`, paging keeps the confirmed Realm and the Global draft. A claim refreshes the selected scope before an
 expanded history reads its own evidence. History retry reads only that activity. Return closes the disclosure
 and focuses the same scope heading. The story is untested.
