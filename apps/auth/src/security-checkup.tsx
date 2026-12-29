@@ -17,7 +17,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { linkSection } from './social';
 import { AccountTaskLink } from './account-task-link';
 import { m } from './paraglide/messages.js';
-import type { SecurityPageEnvelope } from './security-inventory';
+import type { SecurityPageEnvelope } from '@rezics/auth-contract';
 
 /** The target is absent from the initial loading document. Do not replay the jump on refresh or return. */
 export function useSecurityEntry(ready: boolean) {

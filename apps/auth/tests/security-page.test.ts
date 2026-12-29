@@ -1,7 +1,8 @@
 import { afterAll, expect, spyOn, test } from 'bun:test';
 import { createElement } from 'react';
 import { creationFixture, open, flush, button } from './creation-page-fixture';
-import { parseSecurityPage, type SecurityPageEnvelope } from '../src/security-inventory';
+import type { SecurityPageEnvelope } from '@rezics/auth-contract';
+import { parseSecurityPage } from '../src/security-inventory';
 import { SecurityPage } from '../src/routes/security';
 import { initial } from '../src/stories/account/security/fixtures';
 import { emptyInventory } from '../src/stories/support/auth-story';

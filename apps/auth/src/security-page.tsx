@@ -24,12 +24,8 @@ import { ErrorAlert } from './alert';
 import { SecurityInventory, type InventorySource } from './security-inventory-view';
 import { ConnectedApplicationHistory } from './connected-application-review-view';
 import { loadSecurityPage, parseSecurityPage } from './security-inventory';
-import type {
-  SecurityPageEnvelope,
-  SecurityAdvice,
-  ConsentReviewHistory,
-  ConsentReviewOperation,
-} from './security-inventory';
+import type { SecurityPageEnvelope, SecurityAdvice } from '@rezics/auth-contract';
+import type { ConsentReviewHistory, ConsentReviewOperation } from './security-inventory';
 import { privateAuthRead } from './private-auth-read';
 import { waitForSecurityAction } from './security-target-operation';
 import {

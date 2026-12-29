@@ -1,22 +1,6 @@
 {
   "version": 1,
   "modules": {
-    "auth-pages": {
-      "owner": "web",
-      "reason": "pre-boundary code",
-      "violations": [
-        {
-          "rule": "rule 2",
-          "file": "apps/auth/src/security-inventory.ts",
-          "edge": "type import \"../../../services/auth/src/security-page\" #1 => services/auth/src/security-page.ts"
-        },
-        {
-          "rule": "rule 2",
-          "file": "apps/auth/src/security-inventory.ts",
-          "edge": "type import \"../../../services/auth/src/security-page\" #2 => services/auth/src/security-page.ts"
-        }
-      ]
-    },
     "kernel-access": {
       "owner": "accounts",
       "reason": "pre-boundary code",
