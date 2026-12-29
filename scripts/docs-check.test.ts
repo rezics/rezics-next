@@ -237,13 +237,20 @@ describe('documentation links and owner rules', () => {
     expect(examples.exitCode, output(examples)).toBe(0);
     write(
       'docs/development/owner.md',
-      'Read `.temp/goal/private.json`.\n[authority](../../.temp/current.md)\nTask TASK-ABCD\n',
+      [
+        '## 2026-11-05 Notes',
+        'Task TASK-ABCD',
+        'See .temp/continuation/next.md',
+        'Read `.temp/goal/private.json`.',
+        '[authority](../../.temp/current.md)',
+      ].join('\n'),
     );
     write('apps/web/public/agents/README.md', '[missing](/agents/unknown.json)');
     const live = output(await runDocsCheck(root));
     expect(live).toContain('link-target | apps/web/public/agents/README.md | target /agents/unknown.json');
-    expect(live).toContain('owner-temp-path | docs/development/owner.md');
+    expect(live).toContain('owner-dated-heading | docs/development/owner.md');
     expect(live).toContain('owner-task-id | docs/development/owner.md');
+    for (const line of [3, 4, 5]) expect(live).toContain(`owner-temp-path | docs/development/owner.md | line ${line} `);
   });
 
   test('ignores generated marker examples but retains malformed and stale standalone blocks', async () => {
@@ -318,14 +325,6 @@ describe('documentation links and owner rules', () => {
     rmSync(path.join(root, '.temp/continuation/kept.md'));
     const result = await runDocsCheck(root, ['--changed', 'HEAD~1']);
     expect(result.exitCode).toBe(0);
-  });
-
-  test('finds dated headings, task IDs and temporary paths in owner documents', async () => {
-    write('docs/development/owner.md', '## 2026-11-05 Notes\nTask TASK-ABCD\nSee .temp/continuation/next.md\n');
-    const result = await runDocsCheck(root);
-    expect(output(result)).toContain('owner-dated-heading | docs/development/owner.md');
-    expect(output(result)).toContain('owner-task-id | docs/development/owner.md');
-    expect(output(result)).toContain('owner-temp-path | docs/development/owner.md');
   });
 
   test('checks generated blocks against their source bytes', async () => {
