@@ -15,6 +15,7 @@ import { admitFilter, type FilterDocument } from '@rezics/filter';
 import { parseText } from '../../src/search/text.ts';
 import { compileFilter } from '../../src/search/filter.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
+import { encodePublicFilterNativeState } from '../../src/search/public-filter-custody.ts';
 import type {
   PublicFilterConsumerCaptureInput,
   PublicFilterConsumerJob,
@@ -1224,7 +1225,7 @@ test('ordinary capture enrolls one bounded group per repair and retains one PIT 
        FROM search.public_filter_observation o
        JOIN search.public_filter_pit p USING (partition_no, observation)
        WHERE o.partition_no=0 AND o.covered=$1 AND o.state='open' AND p.state='owned'`,
-      [JSON.stringify(adopted.bootstrap.covered)],
+      [encodePublicFilterNativeState(adopted.bootstrap.covered)],
     );
     expect(retained.rows).toEqual([
       { observation: adopted.queried.snapshot.observation, locator: adopted.queried.snapshot.pit },
