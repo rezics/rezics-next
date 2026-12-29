@@ -1,5 +1,5 @@
 import { describe, expect, mock, spyOn, test } from 'bun:test';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { Window } from 'happy-dom';
 import { createElement } from 'react';
@@ -19,6 +19,7 @@ import type { useSession } from '../src/session/query';
 // Keep the actual frame, shared Library renderer, query keys and reader responses; only substitute the Worker boundary.
 mock.module('@tanstack/react-start', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const { LibraryQueryProvider } = await import('./helpers/library-query');
 const {
   loadViewPages,
   subjectFrame,
@@ -110,7 +111,7 @@ async function readerMarkup(
     },
   });
   await router.load();
-  const tree = createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }));
+  const tree = createElement(LibraryQueryProvider, { client }, createElement(RouterProvider, { router }));
   const html = visitorOperations !== undefined
     ? await visitorLibraryMarkup(tree, client, path, visitorOperations)
     : renderToStaticMarkup(tree);
