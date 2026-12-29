@@ -13,9 +13,7 @@ import { subjectHref } from '../../subject/subject-href';
 import { subjectQuotationEntry } from '../catalogue/quotation/entry';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
 import { CharacterRelationshipsEntry } from '../catalogue/character-relationships/entry';
-import { CharacterRelationshipsGroups } from './character-relationships';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
-import type { CharacterRelationshipsRead } from '../catalogue/character-relationships/reading';
 import { ClassificationReaderContext, useWorkTagAssessment } from './subject-classification-assessment-view';
 import { renderWorkTagReading } from './subject-page-composition';
 import type { WorkTagReadingProps } from './semantic-render-port';
@@ -354,23 +352,13 @@ export type CharacterRelationshipsSlotContext = Readonly<{
   subjectType: string;
   locale: string;
   label: string;
-  reading?: Extract<CharacterRelationshipsRead, { ok: true }>;
 }>;
 
-/** Discoverable Character appearance/relationship entry; optional grouped reading when the owner already loaded it. */
 export function CharacterRelationshipsSlot({ context }: { context: CharacterRelationshipsSlotContext }) {
   if (context.subjectType !== characterType) return null;
   return (
     <div data-slot="character-relationships-entry" className="min-w-0 space-y-3">
       <CharacterRelationshipsEntry id={context.subjectId} label={context.label} locale={context.locale} />
-      {context.reading && (
-        <CharacterRelationshipsGroups
-          id={context.subjectId}
-          locale={context.locale}
-          read={context.reading}
-          streamId={`${context.subjectId}-appearances`}
-        />
-      )}
     </div>
   );
 }
