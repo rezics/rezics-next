@@ -74,6 +74,9 @@ const firstTitle = 'The promise at the end of the scene';
 const secondTitle = 'The promise and its cost';
 const revisionTitle = (id: string) => (id === revisionA ? firstTitle : secondTitle);
 const olderCursor = 'illustrative +/= exact older request';
+const earlierRevision = '0192f3a0-6c1e-7b2a-9d4e-000000000074';
+const backlinkCursor = 'another source window';
+const revisedSource = 'The cost of keeping a promise';
 function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations {
   const original: KnowledgePrivateHead = {
     accountId: viewer,
@@ -110,11 +113,12 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
     title: scenario === 'MatchingRevisions' ? firstTitle : secondTitle,
     body: revisedBody,
   };
+  const opening = { ...original, revisionId: earlierRevision, title: 'The opening question' };
   const saved = (id: string): KnowledgeHistoryRevision => {
-    const head = id === revisionA ? original : { ...current, revisionId: id };
+    const head = id === revisionA ? original : id === earlierRevision ? opening : { ...current, revisionId: id };
     return {
       ...head,
-      sha256: id === revisionA ? 'a'.repeat(64) : 'b'.repeat(64),
+      sha256: id === revisionA || id === earlierRevision ? 'a'.repeat(64) : 'b'.repeat(64),
       source: serializeDocument(head.body),
       provenance: null,
       references: [{ id: 'character', role: 'about', target: { kind: 'subject', subjectId: knowledgeSubjectId } }],
@@ -175,8 +179,19 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
                           copiedFromTarget: false,
                         },
                       ]
-                    : [],
-                next: null,
+                    : request.revisionId === revisionB && request.cursor === backlinkCursor
+                      ? [
+                          {
+                            documentId: '0192f3a0-6c1e-7b2a-9d4e-000000000082',
+                            revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000083',
+                            title: revisedSource,
+                            sha256: 'f'.repeat(64),
+                            references: [{ referenceId: 'final-promise', role: 'cites' }],
+                            copiedFromTarget: false,
+                          },
+                        ]
+                      : [],
+                next: request.revisionId === revisionB && request.cursor === null ? backlinkCursor : null,
               },
             }),
             readNotebooks: async () => ({ state: 'ready', page: { kind: 'owned', notebooks: [], next: null } }),
@@ -193,6 +208,10 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
         }
         let heads = [current, original];
         let next: string | null = null;
+        if (scenario === 'Backlinks') {
+          heads = cursor === null ? [current, original] : [opening];
+          next = cursor === null ? olderCursor : null;
+        }
         if (scenario === 'Sparse' && cursor === null) {
           heads = [];
           next = olderCursor;
@@ -224,9 +243,11 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
               sha256: saved(head.revisionId).sha256,
               savedBy: 'owner' as const,
               createdAt:
-                scenario !== 'MatchingRevisions' && head.revisionId === revisionA
-                  ? '2026-11-01T09:00:00.000Z'
-                  : '2026-11-02T12:30:00.000Z',
+                head.revisionId === earlierRevision
+                  ? '2026-10-30T10:00:00.000Z'
+                  : scenario !== 'MatchingRevisions' && head.revisionId === revisionA
+                    ? '2026-11-01T09:00:00.000Z'
+                    : '2026-11-02T12:30:00.000Z',
             })),
             next,
           },
@@ -238,12 +259,31 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
       }),
     },
   };
-  if (scenario === 'ParallelEdits' || scenario === 'ParallelInterval' || scenario === 'ParallelRace' || scenario === 'ParallelLoss' || scenario === 'ParallelRetry' ||
-    scenario === 'ParallelEnd' || scenario === 'ParallelTail' || scenario === 'ParallelCompeting' || scenario === 'OwnerTabs')
+  if (
+    scenario === 'ParallelEdits' ||
+    scenario === 'ParallelInterval' ||
+    scenario === 'ParallelRace' ||
+    scenario === 'ParallelLoss' ||
+    scenario === 'ParallelRetry' ||
+    scenario === 'ParallelEnd' ||
+    scenario === 'ParallelTail' ||
+    scenario === 'ParallelCompeting' ||
+    scenario === 'OwnerTabs'
+  )
     return parallelFixture(fixture, original, scenario);
-  if (scenario === 'MarkedWriting' || scenario === 'MarkedLater' || scenario === 'MarkedRace' || scenario === 'MarkedDrift')
+  if (
+    scenario === 'MarkedWriting' ||
+    scenario === 'MarkedLater' ||
+    scenario === 'MarkedRace' ||
+    scenario === 'MarkedDrift'
+  )
     return paragraphFixture(fixture, original, scenario);
-  return scenario === 'DraftFile' || scenario === 'LaterDraft' || scenario === 'DraftRace' || scenario === 'ParagraphRecovery' || scenario === 'ChangedHead' || scenario === 'InterruptedRecovery'
+  return scenario === 'DraftFile' ||
+    scenario === 'LaterDraft' ||
+    scenario === 'DraftRace' ||
+    scenario === 'ParagraphRecovery' ||
+    scenario === 'ChangedHead' ||
+    scenario === 'InterruptedRecovery'
     ? paragraphFixture(fixture, original, scenario)
     : fixture;
 }
@@ -275,10 +315,20 @@ function HistoryVisit({ scenario, operations }: { scenario: Scenario; operations
       return (
         <KnowledgePrivateAccessEntry
           address={{ kind: 'resume', notebookId, documentId }}
-          access={scenario.startsWith('Parallel') ? {
-            ...access, collaborationRole: 'editor', createDocument: 'denied', createNotebook: 'denied',
-            listNotebooks: 'denied', publication: 'denied', history: 'unavailable', backlinks: 'denied',
-          } : access}
+          access={
+            scenario.startsWith('Parallel')
+              ? {
+                  ...access,
+                  collaborationRole: 'editor',
+                  createDocument: 'denied',
+                  createNotebook: 'denied',
+                  listNotebooks: 'denied',
+                  publication: 'denied',
+                  history: 'unavailable',
+                  backlinks: 'denied',
+                }
+              : access
+          }
           locale={locale}
           operations={operations}
         />
@@ -575,6 +625,7 @@ export const ExactBacklinks: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_backlinks_search() }));
     await expect(await canvas.findByRole('link', { name: 'The promise in the next scene' })).toBeVisible();
     await expect(canvas.getByText(m.knowledge_backlinks_source_current())).toBeVisible();
+    const filter = canvas.getByRole('searchbox', { name: m.knowledge_backlinks_titles() });
     const chooser = canvas.getByRole('combobox', { name: m.rwkbsource_filter() });
     const repeated = 'Workshop notes on promises, consequences and the closing scene';
     const duplicates = canvas.getAllByRole('link', { name: repeated });
@@ -595,15 +646,54 @@ export const ExactBacklinks: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.rwkbsource_first() }));
     await expect(selected).toHaveFocus();
     await userEvent.keyboard('{Escape}');
+    await expect(filter).toHaveFocus();
+    await userEvent.tab();
     await expect(chooser).toHaveFocus();
     await expect(chooser).toHaveTextContent(m.knowledge_reference_role_uses());
     await userEvent.tab();
     await userEvent.keyboard('{Enter}');
     await expect(selected).toHaveFocus();
     await userEvent.click(canvas.getByRole('button', { name: m.rwkbsource_return() }));
-    await expect(chooser).toHaveFocus();
+    await expect(filter).toHaveFocus();
     await chooseSelectOptionByName(chooser, m.rwkbsource_all());
     await expect(contexts()).toHaveLength(3);
+  },
+};
+
+export const IndependentBacklinks: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { scenario: 'Backlinks' },
+  play: async ({ canvasElement }) => {
+    const canvas = await open(canvasElement);
+    const control = (title: string) =>
+      canvas.findByRole('button', { name: m.knowledge_backlinks_heading(), description: new RegExp(title) });
+    const sources = (title: string) =>
+      within(canvas.getByRole('region', { name: m.knowledge_backlinks_heading(), description: new RegExp(title) }));
+    const first = await control(firstTitle);
+    await userEvent.click(first);
+    const original = sources(firstTitle);
+    await userEvent.click(original.getByRole('button', { name: m.knowledge_backlinks_search() }));
+    const filter = await original.findByRole('searchbox', { name: m.knowledge_backlinks_titles() });
+    await userEvent.type(filter, 'Workshop');
+
+    await userEvent.click(await control(secondTitle));
+    const revised = sources(secondTitle);
+    await userEvent.click(revised.getByRole('button', { name: m.knowledge_backlinks_search() }));
+    await userEvent.click(await revised.findByRole('button', { name: m.knowledge_navigation_more() }));
+    const result = await revised.findByRole('link', { name: revisedSource });
+    await expect(result).toBeVisible();
+    await expect(filter).toHaveValue('Workshop');
+    await expect(filter).toBeVisible();
+    first.focus();
+    await userEvent.keyboard('[Space]');
+    await expect(first).toHaveFocus();
+    await expect(first).toHaveAttribute('aria-expanded', 'false');
+    await expect(result).toBeVisible();
+
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_more() }));
+    await canvas.findByRole('heading', { name: 'The opening question' });
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_history_previous() }));
+    await expect(await control(secondTitle)).toHaveAttribute('aria-expanded', 'false');
   },
 };
 
