@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test';
+import { DBOS } from '@dbos-inc/dbos-sdk';
 import { randomUUID } from 'node:crypto';
 import type { NativeCreationContext, NativeCreationPort } from '../src/creation-party-context.ts';
 import { createNativeWorkflowProofPorts } from '../src/native-workflow-proofs.ts';
@@ -43,6 +44,19 @@ async function parties(accountId: string) {
   expect(stage.creation_scope_digest).toBeInstanceOf(Buffer);
   return { stage, receipt };
 }
+
+// The recorder retains committed notification locators even after consumption.
+// An absent or retired copy must not look like a workflow with no messages.
+async function notificationCount(workflowId: string) {
+  const result = await f.pool.query<{ messages: number }>(
+    `SELECT (SELECT count(*)::integer FROM auth_copy_artifact
+             WHERE workflow_id=w.workflow_id AND kind='notifications') AS messages
+       FROM auth_copy_work w WHERE workflow_id=$1 AND ready AND NOT retired`,
+    [workflowId],
+  );
+  return result.rows[0]?.messages;
+}
+
 async function automated(operatorAccountId: string) {
   const key = randomUUID();
   const operation = {
@@ -62,6 +76,7 @@ describe('Native stage and provisioning complete creation parties', () => {
     const input = { key, handle: `public_${key.replaceAll('-', '')}`, email: `${key}@creation.test`, password };
     const result = await f.host.workflows.register(input);
     const { stage } = await parties(result.accountId);
+    expect(await notificationCount(stage.consumer_workflow_id)).toBe(2);
     expect(stage.account_id).toBe(f.bindings.workflowPorts.registrationTarget(key));
     expect(stage.creation_context).toBeNull();
     for (const column of columns.filter((c) => c.endsWith('_id'))) expect(stage[column]).toBeNull();
@@ -150,12 +165,18 @@ describe('Native stage and provisioning complete creation parties', () => {
       handle: operation.handle,
       credential: { email: `${key}@creation.test`, password },
     };
-    const restore = failNativeQueries(f.pool, (sql) => sql.includes('INSERT INTO auth_provisioning_receipt'));
+    let interrupted = false;
+    const restore = failNativeQueries(f.pool, (sql) => {
+      if (!sql.includes('INSERT INTO auth_provisioning_receipt')) return false;
+      interrupted = true;
+      return true;
+    });
     try {
       await expect(f.host.workflows.createAutomated(input)).rejects.toThrow();
     } finally {
       restore();
     }
+    expect(interrupted).toBe(true);
     const held = (await f.pool.query('SELECT * FROM auth_registration_stage WHERE handle=$1', [operation.handle]))
       .rows[0]!;
     expect(held.ciphertext).toBeInstanceOf(Buffer);
@@ -170,9 +191,32 @@ describe('Native stage and provisioning complete creation parties', () => {
     await expect(
       f.host.workflows.createAutomated({ ...input, handle: `changed_${key.replaceAll('-', '')}` }),
     ).rejects.toThrow();
-    const result = await f.host.workflows.resumeOperation(key);
+    // Rewind while the original approval is live. An expired approval cannot
+    // authorize replay. Native erasure owns the later source release.
+    const workflowId = held.consumer_workflow_id;
+    const request = await f.pool.query(
+      `SELECT workflow_id FROM auth_workflow_request
+       WHERE workflow_id=$1 AND request->>'kind'='automated'
+         AND request->>'registrationId'=$2 AND erasure_stage_id=$2`,
+      [workflowId, held.registration_id],
+    );
+    expect(request.rows).toEqual([{ workflow_id: workflowId }]);
+    const failed = (await DBOS.listWorkflowSteps(workflowId))?.find((step) => step.error !== null);
+    expect(failed?.name).toBe('accounts.install-credential');
+    const rewind = spyOn(DBOS, 'rewindWorkflow');
+    let result;
+    try {
+      result = await f.host.workflows.resumeOperation(key);
+      expect(rewind.mock.calls.filter(([id]) => id === workflowId)).toEqual([
+        [workflowId, { startStep: failed!.functionID }],
+      ]);
+    } finally {
+      rewind.mockRestore();
+    }
+    expect(await notificationCount(workflowId)).toBe(0);
     if (!result || typeof result !== 'object' || !('accountId' in result) || typeof result.accountId !== 'string')
       throw new Error('Resumed creation did not return its account');
+    expect(result.accountId).toBe(held.account_id);
     expect(result).toEqual(await f.host.workflows.createAutomated(input));
     const { stage } = await parties(result.accountId);
     assertSource(stage, source.context);
