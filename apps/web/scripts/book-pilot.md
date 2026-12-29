@@ -92,6 +92,33 @@ In the prepared instance expect three Editions and five readable bodies in `all.
 the control. The ISBN list promises four bodies across two Editions. Keep a failed observation
 if either number is smaller. Record the stage and retry only if its condition changes.
 
+## Verify a private save and withdraw the control
+
+**This command withdraws the Bell contents and revokes its disclosure.** Use it once on a fresh
+export prepared above, in place of the two manual author actions below. Wait for complete anonymous
+coverage first. The command requires the export's own development stores and Web bindings. It creates
+one ordinary synthetic reader in that stack. It does not change grants or open gates.
+
+```sh
+bun run --cwd apps/web books:pilot verify-withdraw-revoke
+```
+
+The command reads the original six Subjects and five chapters through the coverage client. It checks
+the Bell and French controls and binds the Bell release to the writer's recovered receipts. It saves
+the first visible Bell paragraph at offset zero only after confirming an empty checkpoint. A second
+sign-in starts with the Subject alone and must restore the same revision, position and chapter bytes.
+
+After withdrawal, only the Bell association may disappear. Its old public address and the private
+resume must still work. The new release must have empty contents. After revocation the old address
+must withhold the body. A third sign-in must recover the same saved position with unavailable resume
+and no document. The original second French chapter must remain readable.
+
+Exit zero confirms these API observations. Check browser navigation and scrolling separately.
+Keep the stage messages only. A failure stops the sequence and leaves any completed changes in the
+disposable stack. Use a fresh export for another complete run.
+
+## Withdraw and revoke manually
+
 Run these actions in order on your own copy. Use an empty guest profile for each saved link.
 
 - `bun run --cwd apps/web books:pilot withdraw` publishes empty contents on *The Sounding Bell*.
