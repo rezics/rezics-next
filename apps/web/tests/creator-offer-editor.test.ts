@@ -158,7 +158,7 @@ describe('Creator offer publication consumes exact native terms and existing own
     expect(calls[0]).toEqual(calls[1]);
     expect(calls[0]).toEqual({
       path: '/v1/offers',
-      key: create.idempotencyKey,
+      key: `"${create.idempotencyKey}"`,
       body: {
         contentEditionId: metadata.editionId,
         title: create.title,

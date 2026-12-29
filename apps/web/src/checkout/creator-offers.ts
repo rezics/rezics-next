@@ -343,7 +343,7 @@ export async function submitCreatorOffer(
     const stale = await prepareSession(request, sessionEnv);
     const authorization = viewerCredential(request);
     if (stale || !authorization) return { kind: 'denied' };
-    const headers = { authorization, 'idempotency-key': input.idempotencyKey };
+    const headers = { authorization, 'idempotency-key': JSON.stringify(input.idempotencyKey) };
     // Keep the complete wire body while controller generation updates the client declaration.
     const repriceBody =
       input.operation === 'reprice'
