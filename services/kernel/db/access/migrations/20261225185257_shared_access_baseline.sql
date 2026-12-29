@@ -1759,6 +1759,13 @@ BEGIN
   RETURN NULL;
 END; $$;
 
+CREATE FUNCTION access.registration_retirement_immutable() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+  RAISE EXCEPTION 'Registration retirement is permanent' USING ERRCODE = '23514';
+END $$;
+
 CREATE FUNCTION access.replace_resource_denial_source() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
@@ -2741,6 +2748,15 @@ CREATE TABLE access.lifecycle_registration_expiry (
     transaction_id uuid NOT NULL,
     CONSTRAINT lifecycle_registration_expiry_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT lifecycle_registration_expiry_pkey PRIMARY KEY (route, account_id, reservation_id)
+);
+
+-- Spend an expired registration once at its handle home, even after the name changes hands.
+CREATE TABLE access.lifecycle_registration_retirement (
+    route integer NOT NULL,
+    reservation_id uuid NOT NULL,
+    CONSTRAINT lifecycle_registration_retirement_route CHECK ((route = ((get_byte(uuid_send(reservation_id), 10) * 256) + get_byte(uuid_send(reservation_id), 11)))),
+    CONSTRAINT lifecycle_registration_retirement_version CHECK (uuid_extract_version(reservation_id) IS NOT DISTINCT FROM 8),
+    CONSTRAINT lifecycle_registration_retirement_pkey PRIMARY KEY (route, reservation_id)
 );
 
 CREATE TABLE access.live_copy_bootstrap (
@@ -3923,6 +3939,9 @@ CREATE TRIGGER realm_erasure_succession_custody BEFORE DELETE OR UPDATE ON acces
 
 CREATE TRIGGER realm_membership_transition_guard BEFORE DELETE OR UPDATE ON access.realm_membership_transition
     FOR EACH ROW EXECUTE FUNCTION access.guard_realm_membership_transition();
+
+CREATE TRIGGER registration_retirement_immutable BEFORE DELETE OR UPDATE OR TRUNCATE ON access.lifecycle_registration_retirement
+    FOR EACH STATEMENT EXECUTE FUNCTION access.registration_retirement_immutable();
 
 CREATE TRIGGER resource_denial_publication_authority AFTER INSERT OR DELETE OR UPDATE ON access.resource_denial
     FOR EACH ROW EXECUTE FUNCTION core.bump_publication_authority_route_row();
