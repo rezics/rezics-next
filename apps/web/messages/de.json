@@ -4704,6 +4704,7 @@
   "discovery_work_context_kind_release": "Veröffentlichung",
   "discovery_work_context_kind_work": "Werk",
   "discussion_activity_unknown": "Antwortstatus nicht verfügbar",
+  "discussion_check_unread": "Ungelesene Beiträge prüfen",
   "discussion_latest_reply": "Neueste Antwort",
   "discussion_no_replies": "Keine sichtbaren Antworten",
   "discussion_provenance_details_current_vote": "Details zur aktuellen privaten Stimmabgabe",

@@ -11,7 +11,8 @@ to return to an older notice. Use **Reply**, **Watched replies**, **Mention**, [
 
 Choose **Unread** and **Reply** to work through replies to your posts. Expand a
 discussion to see who replied and when. Use the current publication place to tell
-discussions apart. If two replies still look alike, compare their times and short references.
+discussions apart. For similar replies from the same person, compare the dates or the
+UTC times. Two replies in the same second have different short post references.
 
 Open the row to read that exact reply in the discussion. **Preview here** shows a
 parent post on another page when available. Choose **Back to inbox** on the reply

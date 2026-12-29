@@ -16,6 +16,7 @@ export function CommunityByline({
   peers,
   licence,
   createdAt,
+  showTime = true,
   now,
   locale,
 }: {
@@ -23,12 +24,21 @@ export function CommunityByline({
   peers: PageAuthors;
   licence: string;
   createdAt: string;
+  showTime?: boolean;
   now: string;
   locale: string;
 }) {
   return (
     <div data-slot="community-native-author" className="min-w-0 [overflow-wrap:anywhere]">
-      <Byline locale={locale} author={author} peers={peers} createdAt={createdAt} now={now} size="sm">
+      <Byline
+        locale={locale}
+        author={author}
+        peers={peers}
+        createdAt={createdAt}
+        showTime={showTime}
+        now={now}
+        size="sm"
+      >
         <span data-slot="community-licence">
           {m.thread_history_licence({}, { locale: locale as never })} <bdi>{licence}</bdi>
         </span>

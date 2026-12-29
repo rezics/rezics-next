@@ -22,21 +22,24 @@ export function DiscussionRows({
   page,
   returnHref,
   verification,
-  realm = false,
+  realmOwner,
   answeredOnly,
+  activityOrder,
   actions,
 }: {
   page: Pick<ReadyPage, 'pinnedThreads' | 'threads' | 'authors' | 'now' | 'next'> & {
     questions?: ReadyPage['questions'];
     answersEnabled?: boolean;
   };
-  realm?: boolean;
+  realmOwner?: string;
   answeredOnly: boolean;
+  activityOrder: boolean;
   returnHref: string;
   verification?: VerificationConfig;
   actions?: { reader: string | null; origin: { key: string; isCurrent: () => boolean } } | null;
 }) {
-  const rememberOpening = useDiscussionOpening(returnHref);
+  const realm = !!realmOwner;
+  const opening = useDiscussionOpening(returnHref);
   const locale = getLocale();
   const questions = new Map(page.questions?.map((question) => [question.threadId, question]));
   function row(thread: ReadyPage['threads'][number], pinned: boolean) {
@@ -52,7 +55,7 @@ export function DiscussionRows({
       <ContentItem
         key={thread.id}
         id={`discussion-${thread.id}`}
-        onClick={rememberOpening}
+        onClick={opening.onClick}
         density="compact"
         railPlacement="beside"
         primaryLinkDataSlot={realm ? thread.id : 'discussion'}
@@ -76,6 +79,7 @@ export function DiscussionRows({
               locale={locale}
               author={page.authors?.[thread.authorId]}
               createdAt={thread.publishedAt ?? thread.createdAt}
+              showTime={!activityOrder || !thread.activity?.latestReply}
               now={page.now}
               className="gap-1.5 text-[13px]"
               size="sm"
@@ -84,6 +88,8 @@ export function DiscussionRows({
             {activity ? (
               <DiscussionActivity
                 activity={activity}
+                activityNow={activityOrder ? page.now : undefined}
+                question={!!thread.question}
                 answersEnabled={page.answersEnabled ?? page.questions !== undefined}
                 acceptedAnswer={answer}
                 thread={thread}
@@ -92,7 +98,15 @@ export function DiscussionRows({
             ) : question ? (
               <QuestionStatus status={question.status} />
             ) : null}
-            {actions ? <DiscussionUnread thread={thread} {...actions} placeReturn={returnHref} /> : null}
+            {actions ? (
+              <DiscussionUnread
+                thread={thread}
+                {...actions}
+                placeReturn={returnHref}
+                realmOwner={realmOwner}
+                onUnread={opening.onUnread}
+              />
+            ) : null}
           </>
         }
         preview={

@@ -1,3 +1,4 @@
+import { storyAccountId } from '../../../kernel/fake/identities';
 import { newestPublication } from '../../../kernel/fake/discussion-selection';
 import { answerPolicyFixture, globalAnswerModerator, globalAnswersEnabled } from '../../../kernel/fake/answer-policy';
 import { chooseSelectOptionByName } from '../../support/select-option';
@@ -48,6 +49,21 @@ const authors = [
 type Scenario = 'normal' | 'off' | 'activity' | 'empty' | 'sparse' | 'unavailable' | 'delayed' | 'withdrawn';
 let releaseHot: (() => void) | undefined;
 
+function readingFrontier(thread: typeof questionThread) {
+  const question = thread.id === questionThread.id;
+  const next = question
+    ? questionReplies[1]!
+    : thread.id === conversationDiscussion.id
+      ? conversationDiscussionReplies[0]!
+      : undefined;
+  return {
+    state: 'marked',
+    version: thread.id,
+    mark: { postId: question ? questionReplies[0]!.id : thread.firstPost.id, edge: 'through' },
+    next: next ? { state: 'unread', postId: next.id } : { state: 'caught_up' },
+  };
+}
+
 function directory(scenario: Scenario) {
   return () => {
     const releasePolicy = answerPolicyFixture(false, scenario === 'off' ? 'off' : 'questions');
@@ -61,6 +77,19 @@ function directory(scenario: Scenario) {
       const request = new Request(input, init);
       const { origin, pathname, searchParams } = new URL(request.url);
       if (origin !== storyKernelOrigin || request.method !== 'GET') return previous(input, init);
+      const reader =
+        request.headers.get('authorization') === 'Bearer recorded-story-token' &&
+        storyAccountId() === discussionReaderId;
+      const frontier = /^\/v1\/threads\/([^/]+)\/read-frontier$/.exec(pathname);
+      if (frontier) {
+        if (request.headers.get('authorization') !== 'Bearer recorded-story-token')
+          return Response.json({}, { status: 401 });
+        const thread = [conversationDiscussion, conversationUntitled, conversationLong, questionThread].find(
+          (item) => item.id === frontier[1],
+        );
+        if (!reader || !thread) return Response.json({ state: 'none' });
+        return Response.json(readingFrontier(thread));
+      }
       if (pathname === '/v1/accounts' && searchParams.has('ids')) {
         const ids = searchParams.get('ids')!.split(',');
         return Response.json({
@@ -71,8 +100,8 @@ function directory(scenario: Scenario) {
       if (pathname !== `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/threads`) return previous(input, init);
       const rank = searchParams.get('sort') === 'hot';
       const active = searchParams.get('sort') === 'recent';
-      if (scenario === 'activity' && memberReplyVisible !== request.headers.has('authorization')) {
-        memberReplyVisible = request.headers.has('authorization');
+      if (scenario === 'activity' && memberReplyVisible !== reader) {
+        memberReplyVisible = reader;
         resetQuestionExamples();
         seedAcceptedQuestionAnswer(1, { concealed: !memberReplyVisible });
       }
@@ -113,7 +142,7 @@ function directory(scenario: Scenario) {
       const found = scenario === 'empty' ? [] : select(ordinary);
       if (active) {
         const at = (row: (typeof found)[number]) => row.activity.latestReply?.at ?? row.publishedAt ?? row.createdAt;
-        found.sort((a, b) => at(b).localeCompare(at(a)));
+        found.sort((a, b) => at(b).localeCompare(at(a)) || b.id.localeCompare(a.id));
       }
       // Preserve a final short window so the story can revisit two prior cursors.
       const boundary = newest.length + second.length;
@@ -217,7 +246,11 @@ function readingPlaces(interrupted: boolean) {
         (!saved && pathname !== '/v1/me/thread-read-frontiers')
       )
         return previous(input, init);
-      if (!request.headers.has('authorization')) return Response.json({}, { status: 401 });
+      if (
+        request.headers.get('authorization') !== 'Bearer recorded-story-token' ||
+        storyAccountId() !== discussionReaderId
+      )
+        return Response.json({}, { status: 401 });
       const cursors = [null, 'quiet', 'winter', 'lines'];
       const page = cursors.indexOf(searchParams.get('cursor'));
       if (page < 0) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
@@ -232,22 +265,10 @@ function readingPlaces(interrupted: boolean) {
         next: cursors[page + 1] ?? null,
         items: threads.map((thread) => {
           const heading = { threadId: thread.id, title: thread.title, kind: 'discussion' };
-          const postId =
-            thread.id === questionThread.id
-              ? questionReplies[1]!.id
-              : thread.id === conversationDiscussion.id
-                ? conversationDiscussionReplies[0]!.id
-                : undefined;
+          const frontier = readingFrontier(thread);
+          const postId = frontier.next.postId;
           if (saved) return { ...heading, position: postId ? { state: 'saved', postId } : { state: 'restart' } };
-          return {
-            ...heading,
-            frontier: {
-              state: 'marked',
-              version: thread.id,
-              mark: { postId: thread.firstPost.id, edge: 'through' },
-              next: postId ? { state: 'unread', postId } : { state: 'caught_up' },
-            },
-          };
+          return { ...heading, frontier };
         }),
       });
     }) as typeof fetch;
@@ -277,7 +298,12 @@ export const InterruptedPlaces: Story = {
 
 export const HotDiscussions: Story = {
   name: 'Popular discussions as a member',
-  args: { visitor: 'Signed In', credentialMode: 'session', path: '/discussions?sort=hot' },
+  args: {
+    visitor: 'Signed In',
+    credentialMode: 'session',
+    accountId: discussionReaderId,
+    path: '/discussions?sort=hot',
+  },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const start = await canvas.findByRole('link', { name: m.board_start_thread() });
@@ -291,6 +317,7 @@ export const VisibleActivity: Story = {
   args: {
     visitor: 'Signed In',
     credentialMode: 'session',
+    accountId: discussionReaderId,
     path: '/discussions?sort=active',
     prepareFixture: directory('activity'),
   },
@@ -299,6 +326,9 @@ export const VisibleActivity: Story = {
     const row = canvasElement.querySelector('ol [data-content-item-link="discussion"]')!;
     await expect(row).toHaveAccessibleName(questionThread.title!);
     const origin = discussionWindowHref(getLocale(), { sort: 'active' });
+    const times = row.closest('li')!.querySelectorAll('time');
+    await expect(times).toHaveLength(1);
+    await expect(times[0]).toHaveAttribute('datetime', questionReplies[1]!.createdAt);
     await expect(row.closest('li')!.querySelector('[data-discussion-activity]')).toHaveAttribute(
       'href',
       threadLocation(getLocale(), questionThread, undefined, questionReplies[1]!.id, undefined, origin),
@@ -333,7 +363,18 @@ export const ActivityReturnInteraction: Story = {
     await userEvent.keyboard('{Enter}');
     const activity = () => canvasElement.querySelector(`a[data-discussion-activity="${questionThread.id}"]`);
     await waitFor(() => expect(activity()).toHaveFocus());
-    await expect(view.getAllByText(m.thread_unread_title()).length).toBeGreaterThan(0);
+    const unread = () =>
+      canvasElement.querySelector<HTMLButtonElement>(`button[data-history-return-key="unread-${questionThread.id}"]`)!;
+    unread().focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await screen.findByRole('button', { name: m.thread_unread_jump() }));
+    await waitFor(() => expect(canvasElement.querySelector('#post-' + questionReplies[1]!.id)).toBeVisible());
+    await userEvent.click(
+      within(canvasElement.querySelector<HTMLElement>('[data-slot="conversation-navigation"]')!).getByRole('link', {
+        name: m.board_directory_global(),
+      }),
+    );
+    await waitFor(() => expect(unread()).toHaveFocus());
 
     // An account change in a second tab replaces the reader without remounting this route.
     const { queryClient, router } = activityVisit!;
@@ -341,7 +382,7 @@ export const ActivityReturnInteraction: Story = {
     queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
     await waitFor(() => expect(view.queryByRole('link', { name: questionThread.title! })).toBeNull());
     await view.findByRole('link', { name: largeConversationThread.title! });
-    await expect(view.queryAllByText(m.thread_unread_title())).toHaveLength(0);
+    await expect(view.queryAllByText(m.discussion_check_unread())).toHaveLength(0);
     await expect(activity()).toBeNull();
   },
 };

@@ -7,6 +7,18 @@ A thread is one conversation. Its opening Post and replies share a permanent hom
 the general forum (**Global**) or one [Realm](realms.md). Finding the thread through
 several books still leads to the same conversation and the same community rules.
 
+## Catch up on a discussion
+
+In **Discussions**, choose **Latest visible activity** to find an older thread with a new reply.
+**Latest reply** opens that post. The age beside the link belongs to the reply. With no visible
+replies, the age belongs to the opening post. Choose the age for the exact time.
+To compare when threads started, choose **New** or **Oldest**.
+
+If you marked a post as the place to continue, choose **Check unread** on the discussion.
+**Go to first unread post** uses your private marker. Reading a post leaves that marker and
+your [Inbox](notifications.md) unchanged. Use **Global** or the Realm name above the thread
+to return to the list.
+
 ## Start a thread
 
 1. Open **Discussions** for Global or [the discussion list in a Realm](realms.md#find-discussions-in-a-realm).

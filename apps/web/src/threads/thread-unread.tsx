@@ -15,7 +15,11 @@ type Status =
   | { kind: 'ready'; value: Frontier; notice?: 'changed' | 'saved' | 'cleared' };
 type Visit = { key: string; reviewing?: string };
 type Destination = { postId?: string; cursor?: string };
-type Jump = { expected: Frontier; visit: Visit; navigate: (target: Destination) => void };
+type Jump = {
+  expected: Frontier;
+  visit: Visit;
+  navigate: (target: Destination, trigger: HTMLElement | undefined) => void;
+};
 type Controls = {
   readOnly: boolean;
   opened: Visit | null;
@@ -129,7 +133,7 @@ export function ThreadUnreadProvider({
           visible.current = null;
           setPanel(undefined);
           if (readOnly) setResult(undefined);
-          jump.navigate(target);
+          jump.navigate(target, triggers.current.get(jump.visit.key));
         }
       } else if (intent) {
         if (!canRetry(visible.current, intent)) return show({ kind: 'ready', value });
@@ -202,6 +206,7 @@ type ThreadTarget = {
   placeReturn: string | undefined;
   pollReturn: string | undefined;
   subjectReturn: string | undefined;
+  onJump?: (href: string, trigger: HTMLElement) => void;
 };
 const action = 'ui-control w-full';
 
@@ -218,11 +223,13 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
   const pending = status.kind === 'uncertain' ? status.intent : null;
   const elsewhere = pending && (!open || !canRetry(control.opened, pending));
 
-  function navigate({ postId: post, cursor }: Destination) {
+  function navigate({ postId: post, cursor }: Destination, trigger: HTMLElement | undefined) {
     if (!target || !router || !control?.current()) return;
     const { thread, placeReturn, pollReturn, subjectReturn } = target;
     const href = threadLocation(getLocale(), thread, cursor, post, undefined, placeReturn, pollReturn, subjectReturn);
-    void router.navigate({ href: cursor ? threadCommentsHref(href) : href });
+    const destination = cursor ? threadCommentsHref(href) : href;
+    if (trigger?.isConnected) target.onJump?.(destination, trigger);
+    void router.navigate({ href: destination });
   }
 
   return (
@@ -250,13 +257,14 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
               type="button"
               variant="ghost"
               size="sm"
-              className={readOnly ? 'ui-touch-target gap-1 px-1 text-xs' : 'ui-control-sm'}
+              data-history-return-key={readOnly && target ? 'unread-' + target.thread.id : undefined}
+              className={readOnly ? 'ui-touch-target scroll-my-24 gap-1 px-1 text-xs' : 'ui-control-sm'}
             />
           )
         }
       >
         <BookOpenCheckIcon aria-hidden="true" className="size-4" />
-        {!postId && m.thread_unread_title()}
+        {!postId && (readOnly ? m.discussion_check_unread() : m.thread_unread_title())}
         {readOnly && <span className="sr-only"> · {target?.thread.title || m.threads_untitled()}</span>}
       </PopoverTrigger>
       <PopoverContent className="max-h-[var(--available-height)] max-w-[calc(100vw-2rem)] gap-2 overflow-y-auto wrap-anywhere">

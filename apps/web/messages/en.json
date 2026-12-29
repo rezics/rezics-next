@@ -4704,6 +4704,7 @@
   "discovery_work_context_kind_release": "Release",
   "discovery_work_context_kind_work": "Work",
   "discussion_activity_unknown": "Reply status unavailable",
+  "discussion_check_unread": "Check unread",
   "discussion_latest_reply": "Latest reply",
   "discussion_no_replies": "No visible replies",
   "discussion_provenance_details_current_vote": "Current private vote details",

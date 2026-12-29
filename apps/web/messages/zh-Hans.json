@@ -4704,6 +4704,7 @@
   "discovery_work_context_kind_release": "发行版本",
   "discovery_work_context_kind_work": "作品",
   "discussion_activity_unknown": "无法获取回复状态",
+  "discussion_check_unread": "查看未读",
   "discussion_latest_reply": "最新回复",
   "discussion_no_replies": "暂无可见回复",
   "discussion_provenance_details_current_vote": "当前私人投票详情",
