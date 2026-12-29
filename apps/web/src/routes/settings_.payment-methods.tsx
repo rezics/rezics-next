@@ -1,5 +1,5 @@
-import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
-import { readPaymentMethods } from '../checkout/payment-methods/actions';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { loadInitialPaymentMethods } from '../checkout/payment-methods/initial';
 import { PaymentMethodsCurrent } from '../checkout/payment-methods/page';
 import { m } from '../paraglide/messages.js';
 import { requirePrivatePageAccess } from '../session/guard';
@@ -14,13 +14,7 @@ export const Route = createFileRoute('/settings_/payment-methods')({
     if (url.search) throw redirect({ href: url.pathname, statusCode: 302, reloadDocument: true });
     return { sessionAccess: await requirePrivatePageAccess(context) };
   },
-  loader: ({ context }) =>
-    loadPrivatePage(context.sessionAccess, async () => {
-      const initial = await readPaymentMethods();
-      if (initial.kind === 'denied') throw notFound();
-      if (initial.kind !== 'ready') throw new Error('Payment methods are unavailable');
-      return initial;
-    }),
+  loader: ({ context }) => loadPrivatePage(context.sessionAccess, loadInitialPaymentMethods),
   staleTime: 0,
   gcTime: 0,
   head: ({ match }) =>
