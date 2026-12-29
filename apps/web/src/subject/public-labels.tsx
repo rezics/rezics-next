@@ -6,6 +6,12 @@ import { m } from '../paraglide/messages.js';
 import { subjectHref } from './subject-href';
 
 export type Labels = ReadonlyMap<string, string>;
+
+/** A search with missing applied labels may read one public page, even with many conditions. */
+export function useSubjectLabelPage(ids: readonly string[], owner: string): Labels {
+  return useSubjectLabels([...new Set(ids)].slice(0, bookSubjectPageSize), owner);
+}
+
 export function useSubjectLabels(ids: string[], owner?: string): Labels {
   const locale = getLocale();
   const signature = ids.join(',');

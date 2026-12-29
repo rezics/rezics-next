@@ -41,7 +41,8 @@ the chosen order, source numbers and original positions. Its highlights
 are editable. If a passage would span two reading parts, change the order
 or copy the original article.
 
-**What travels.** Account copies include the capture time and omit source
+**What travels.** [Open an account copy](https://storybook.rezics.com/browser/?path=/story/connect-account-clips--reading-across-devices)
+in **Saved**. Account copies include the capture time and omit source
 addresses, link destinations, surrounding text, citation fields beyond the
 title and Subject links. If removing links would disturb saved positions,
 transfer selected highlights instead. Check for private details yourself.
@@ -108,6 +109,13 @@ library tab. **To read** lists unfinished copies, newest additions first.
 Choose **Unread** for a fresh article or **In progress** to pick up where
 you stopped. For a quick read, check **Single part**. Use **Filters** to
 limit the list to a tag, clip type or copies with an annotation.
+
+Try the [device library](https://storybook.rezics.com/browser/?path=/story/connect-web-clipper--library-tab).
+Search for *limpets* and open the article showing the matching passage. A match in a
+private annotation shows where to look without quoting your note. Return to the list
+and search for *Ferry times*. Add **Tides** to Read later and check **Coast survey**
+beside **Undo**. **All clips** shows when you saved the article. **Read later** shows
+when you added it to the queue. Open the article to compare both times.
 
 Select the words where you stopped and choose **Save place**. With a
 keyboard, choose **Save place** first and pick a line by character number.
