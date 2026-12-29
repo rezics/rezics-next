@@ -29,6 +29,7 @@ type Deletion = { item: SavedEdition; key: string; error?: ReaderFailure['kind']
 type Props = {
   locale: Locale;
   preview: boolean;
+  linked?: boolean;
   source: SavesTransport;
   current(): boolean;
   onRetire(retire: () => void): () => void;
@@ -163,11 +164,12 @@ function savedTime(item: SavedEdition, locale: Locale) {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.updatedAt));
 }
 
-export function SavedStories({ locale, preview, source, current, onRetire }: Props) {
+export function SavedStories({ locale, preview, linked, source, current, onRetire }: Props) {
   const copy = savesCopy(locale);
   const account = storyAccountCopy(locale);
   const story = narrataReaderCopy(locale);
   const [state, set] = useState<State>({ position: newest, busy: true });
+  const [requested, setRequested] = useState(false);
   const [deletion, confirm] = useState<Deletion>();
   const [manage, setManage] = useState<boolean>();
   const section = useRef<HTMLElement>(null);
@@ -203,12 +205,13 @@ export function SavedStories({ locale, preview, source, current, onRetire }: Pro
 
   const { page, busy, failure, position } = state;
   useEffect(() => {
-    if (preview || followedLink.current || busy || !section.current || location.hash !== '#interactive-reading') return;
+    if (!linked || preview || followedLink.current || busy || !section.current) return;
     followedLink.current = true;
     section.current.focus({ preventScroll: true });
     section.current.scrollIntoView({ block: 'start' });
-  }, [preview, busy]);
+  }, [preview, linked, busy]);
   function move(to: Position) {
+    setRequested(true);
     section.current?.focus({ preventScroll: true });
     void load(to);
   }
@@ -237,6 +240,9 @@ export function SavedStories({ locale, preview, source, current, onRetire }: Pro
     }
   }
   if (preview && (failure === 'denied' || busy || page?.items.length === 0)) return null;
+  // Only the initial empty section yields to active progress. A direct visit, retry or deletion needs a result.
+  if (!linked && !requested && !state.erased && page && !page.before && !page.items.length && !page.usedRecords)
+    return null;
   const label = narrataPlayLabel(locale);
   const showManagement = !preview && (manage ?? (!!page && usage(page) >= 0.9));
   // The current edition may have its own save or be shared by several older saves.
