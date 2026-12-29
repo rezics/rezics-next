@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import type { PageMessages } from './page-context';
 import { PlainLink, type LinkProps } from './shared';
+import { viewNames } from './view-labels';
 import type { ViewTabLabels } from './view-tabs';
 import { subjectHref } from '../../subject/subject-href';
 
@@ -54,24 +55,6 @@ export function subjectPageMessages(locale?: string): PageMessages {
 export function viewTabLabels(): ViewTabLabels {
   return {
     views: m.subject_views(),
-    names: {
-      overview: m.subject_overview(),
-      gallery: m.subject_gallery(),
-      requirements: m.subject_requirements(),
-      releases: m.subject_releases(),
-      editions: m.subject_editions(),
-      contents: m.subject_contents(),
-      characters: m.subject_characters(),
-      appearances: m.subject_appearances(),
-      credits: m.subject_credits(),
-      works: m.subject_works(),
-      relations: m.subject_relations(),
-      posts: m.subject_posts(),
-      reviews: m.subject_reviews(),
-      discussion: m.subject_discussion(),
-      lists: m.subject_lists(),
-      collections: m.subject_collections(),
-      details: m.subject_details(),
-    },
+    names: viewNames(),
   };
 }
