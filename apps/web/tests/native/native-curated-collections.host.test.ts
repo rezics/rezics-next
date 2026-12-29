@@ -1,8 +1,14 @@
+import { shortenIdentifier } from '@rezics/ui/identifier-text';
 import { expect } from 'bun:test';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { expect as browserExpect } from 'playwright/test';
 import type { Page } from 'playwright';
+import type { DiscoveryHttpPage } from '../../../../services/kernel/src/search/http/discovery/page.ts';
+import { requestLanguages } from '../../src/kernel/languages.ts';
 import { LIBRARY_PAGE_LIMIT } from '../../src/library/read-query.ts';
+import { searchLoaderDeps } from '../../src/search/search-params.ts';
+import { discoveryRequest } from '../../src/search/search-request.ts';
+import { prepareNativeWebSearch } from './search-fixture.ts';
 import {
   startNativeCuratedCollectionsFixture,
   type NativeCuratedCollectionsFixture,
@@ -15,7 +21,8 @@ let fixture: NativeCuratedCollectionsFixture;
 const pageFailures: { path: string; method: string; status: number }[] = [];
 
 nativeBeforeAll(lifecycle, 900_000, async () => {
-  fixture = await startNativeCuratedCollectionsFixture();
+  await prepareNativeWebSearch('curated-collections');
+  fixture = await startNativeCuratedCollectionsFixture({ mixedDiscovery: true });
   lifecycle.register({ label: 'curated Collections fixture', close: () => fixture.close() });
 });
 
@@ -386,7 +393,142 @@ async function collectionRequestsSince(start: number) {
     .filter(({ path }) => path === '/v1/collections');
 }
 
-async function editAndPublishCollections() {
+async function openCollectionFromSearch(page: Page, collection: NativeCollection, q: string, signal: AbortSignal) {
+  // Wait for this public hit in the guest's first window before the one browser visit.
+  const body = JSON.stringify(discoveryRequest(searchLoaderDeps({ q }), requestLanguages('en')));
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted();
+    const response = await fixture.stack.kernel(
+      '/v1/subjects:search',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+        signal,
+      },
+      'anonymous',
+    );
+    if (response.status === 503) await response.body?.cancel();
+    else {
+      const { hits } = await json<DiscoveryHttpPage>(response, 200, 'Find the public Collection in Search');
+      if (hits.some(({ key }) => key.owner === 'library' && key.kind === 'collection' && key.id === collection.id))
+        break;
+    }
+    if (attempt === 12) throw new Error(`Public Collection missing from guest Search (HTTP ${response.status})`);
+    await Bun.sleep(Math.min(500 * 2 ** attempt, 5000));
+  }
+
+  await page.goto(new URL(`/en/search?q=${q}`, fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
+  await pageReady(page);
+  const result = page
+    .locator(`[data-discovery-collection="${collection.id}"]`)
+    .getByRole('link', { name: collection.title });
+  const path = `/en/collections/${collection.id}`;
+  await browserExpect(result).toHaveAttribute('href', path);
+  await browserExpect(result).toBeVisible();
+  await result.press('Enter');
+  await browserExpect(page).toHaveURL(new URL(path, fixture.stack.web).href);
+  await pageReady(page);
+}
+
+async function comparePublishedEditions(
+  page: Page,
+  members: NativeMember[],
+  left: NativeCuratedSubject,
+  right: NativeCuratedSubject,
+) {
+  const [first, other, repeated] = members;
+  if (!first?.note || !other || !repeated?.note) throw new Error('Expected both annotations in the public reading');
+  const collection = new URL(page.url());
+  const origin = collection.origin;
+  const compare = await fixture.page('anonymous');
+  observePage(compare);
+  const chooser = compare.getByRole('main');
+  const submit = chooser.getByRole('button', { name: 'Compare entries', exact: true });
+  const row = (member: NativeMember) => page.locator(`#collection-member-${member.id}`);
+  async function pick(member: NativeMember, edition: NativeCuratedSubject, field: 'First entry' | 'Second entry') {
+    await page.bringToFront();
+    const item = row(member);
+    await item.getByRole('button', { name: /^Details:/ }).click();
+    const detail = item.getByRole('region', { name: edition.label });
+    if (member.note) await browserExpect(detail.getByText(member.note, { exact: true })).toBeVisible();
+    await detail
+      .getByRole('button', { name: `Copy reference link: ${edition.label} (${edition.id})`, exact: true })
+      .click();
+    await browserExpect(detail.getByText('Link copied.', { exact: true })).toBeVisible();
+
+    // Paste the real clipboard. A local browse link, via return or occurrence share must fail here.
+    await compare.bringToFront();
+    const input = chooser.getByRole('combobox', { name: field, exact: true });
+    await input.click();
+    await input.press('ControlOrMeta+v');
+    await browserExpect(input).toHaveValue(new URL(edition.href, publicOrigin).href);
+    await chooser.getByRole('option', { name: edition.label }).click();
+  }
+
+  await page.context().grantPermissions(['clipboard-write'], { origin });
+  try {
+    await compare.goto(new URL('/en/catalogue/compare', origin).href, { waitUntil: 'domcontentloaded' });
+    await pageReady(compare);
+    await pick(repeated, left, 'First entry');
+    await browserExpect(chooser.locator('dl dd')).toHaveText(['248']);
+    await browserExpect(submit).toBeDisabled();
+    // Both annotated occurrences select the same edition. Correct just the refused side.
+    await pick(first, left, 'Second entry');
+    await browserExpect(chooser.getByRole('alert')).toContainText('Choose two different entries');
+    await browserExpect(submit).toBeDisabled();
+    await chooser.getByRole('button', { name: 'Change second entry' }).click();
+    await pick(other, right, 'Second entry');
+
+    const ids = [left.id, right.id];
+    await browserExpect(chooser.getByRole('button', { name: /Copy full ID · Subject ID/ })).toHaveText(
+      ids.map((id) => shortenIdentifier(id, ids)),
+    );
+    const pages = ['248', '384'];
+    await browserExpect(chooser.locator('dl dd')).toHaveText(pages);
+    const view = chooser.getByRole('combobox', { name: 'Facts to show' });
+    await view.click();
+    await compare.getByRole('option', { name: 'Different values', exact: true }).click();
+    await browserExpect(view).toContainText('Different values');
+    await submit.click();
+    const table = chooser.getByRole('table', { name: 'Compare entries' });
+    await browserExpect(table.getByRole('cell')).toHaveText(pages);
+    const columns = table.getByRole('columnheader');
+    for (const [index, edition] of [left, right].entries()) {
+      const links = columns.nth(index).getByRole('link', { name: edition.label });
+      await browserExpect(links.and(compare.locator(`a[href="${edition.href}"]`))).toBeVisible();
+    }
+    const address = new URL(compare.url());
+    expect(address.pathname).toBe('/en/catalogue/compare');
+    expect(address.searchParams.size).toBe(3);
+    expect(Object.fromEntries(address.searchParams)).toEqual({ left: left.id, right: right.id, view: 'different' });
+  } finally {
+    await compare.close();
+    await page.context().clearPermissions();
+  }
+
+  // The local navigation link still returns to the second annotation after the comparison.
+  await page.bringToFront();
+  const chosen = row(repeated);
+  const back = collection.pathname + `#collection-member-${repeated.id}`;
+  await chosen.getByRole('button', { name: /^Details:/ }).click();
+  await chosen.getByRole('region', { name: left.label }).getByRole('link', { name: left.label, exact: true }).click();
+  await browserExpect(page).toHaveURL(
+    (url) => url.origin === origin && url.pathname === left.href && url.searchParams.get('via') === back,
+  );
+  await pageReady(page);
+  await browserExpect(page.getByRole('heading', { level: 1, name: left.label, exact: true })).toBeVisible();
+  await page
+    .getByRole('link', { name: 'Back to collection', exact: true })
+    .and(page.locator(`a[href=${JSON.stringify(back)}]`))
+    .click();
+  await browserExpect(page).toHaveURL(origin + back);
+  await pageReady(page);
+  await browserExpect(chosen).toBeFocused();
+  await browserExpect(chosen.locator('[data-collection-note-available]')).toContainText(repeated.note);
+}
+
+async function editAndPublishCollections(signal: AbortSignal) {
   const alicePage = await fixture.page('alice');
   const bobPage = await fixture.page('bob');
   const anonymousPage = await fixture.page('anonymous');
@@ -394,10 +536,23 @@ async function editAndPublishCollections() {
   observePage(bobPage);
   observePage(anonymousPage);
 
-  const collectionTitle = `Lantern shelf ${crypto.randomUUID().slice(0, 8)}`;
+  const token = `lantern${crypto.randomUUID().slice(0, 8)}`;
+  const collectionTitle = `Lantern shelf ${token}`;
+  const edition = (pages: number) =>
+    fixture.createSubject('The Lantern Atlas', {
+      type: 'bf:Instance',
+      statements: {
+        'schema:numberOfPages': [
+          {
+            property: { id: 'schema:numberOfPages' },
+            value: { type: 'value', content: { amount: `+${pages}`, unit: '1' } },
+          },
+        ],
+      },
+    });
   const [firstSubject, secondSubject, hiddenSubject] = await Promise.all([
-    fixture.createSubject(`Native curated first ${crypto.randomUUID().slice(0, 6)}`),
-    fixture.createSubject(`Native curated second ${crypto.randomUUID().slice(0, 6)}`),
+    edition(248),
+    edition(384),
     fixture.createSubject(`Native curated hidden ${crypto.randomUUID().slice(0, 6)}`),
   ]);
 
@@ -602,12 +757,10 @@ async function editAndPublishCollections() {
   );
   expect(publicCatalogue.collections.map(({ id }) => id)).toContain(collectionId);
 
-  await anonymousPage.goto(new URL(`/en/collections/${collectionId}`, fixture.stack.web).href, {
-    waitUntil: 'domcontentloaded',
-  });
-  await pageReady(anonymousPage);
+  await openCollectionFromSearch(anonymousPage, publicCollection, token, signal);
   const publicSubjects = [firstSubject, secondSubject];
   await expectPublicCollection(anonymousPage, publicCollection, anonymousMembers, publicSubjects, hiddenSubject);
+  await comparePublishedEditions(anonymousPage, anonymousMembers, firstSubject, secondSubject);
 
   const bobBefore = await nativeMembers(collectionId, 'bob', 20);
   const bobCollectionBefore = await nativeCollection(collectionId, 'bob');
