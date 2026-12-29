@@ -1,3 +1,4 @@
+import { passageKey } from './passage';
 import { maxCitations, type Row } from './project';
 import { passageMarkers, type Chapter } from './chapters';
 
@@ -15,7 +16,7 @@ export function planMerge(
   const rows = [...current];
   const markers = passageMarkers(incoming, fileChapters);
   const passages = incoming.map((row, index) => {
-    const match = current.findIndex((other) => other.id === row.id && other.location === row.location);
+    const match = current.findIndex((other) => passageKey(other) === passageKey(row));
     const target = match >= 0 ? match : skipped.has(index) ? undefined : rows.push(row) - 1;
     return { row, index, duplicate: match >= 0, target, marker: markers[index] };
   });

@@ -11,7 +11,7 @@ import type { ResourceEligibility } from '../access/index.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessCheck, AccessClient, Actor, Resource } from '../request/access.ts';
-import type { AuthoritativeTime } from '../command/command.ts';
+import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
 import { systemCommunityAmbient, type CommunityAmbient } from './ambient.ts';
 import {
@@ -27,6 +27,7 @@ import readIdentity from './realm-read-identity.sql';
 import discussionPolicy from './realm-discussion-policy.sql';
 import bindingRead from './container-lifecycle-binding.sql';
 import currentReadBan from './read-ban-current.sql';
+import currentMembership from './membership-current.sql';
 
 /** Exact current source for a composed management read. The caller owns disclosure,
  * management, partition and lifecycle checks on this same snapshot. */
@@ -352,12 +353,33 @@ export async function prepareRealmHeadRead(
   actor: Actor,
   resource: { route: number; id: string },
   deadline: number,
+  time?: AuthoritativeTime,
 ) {
-  const readPoint = await prepareObservedRealm(deps, actor, resource, deadline);
-  return async (client: AccessClient, at?: AuthoritativeTime): Promise<ActiveRealmHead | null> => {
+  const readPoint = await prepareObservedRealm(deps, actor, resource, deadline, undefined, time);
+  return async (client: AccessClient, at = time): Promise<ActiveRealmHead | null> => {
     const point = await readPoint(client, at);
     return point && fullHead(point).row;
   };
+}
+
+/** A members-only audience additionally requires current membership of the viewer and
+ * any represented principal, even when the Realm itself is public or readable by grant. */
+export async function currentRealmMembers(
+  client: AccessClient,
+  actor: Actor,
+  realmId: string,
+  time: AuthoritativeTime,
+): Promise<boolean> {
+  const route = routeOf(realmId);
+  if (route === null || actor.kind !== 'account') return false;
+  const accounts = realmReadBanAccounts(actor);
+  if (accounts.some((id) => routeOf(id) === null)) return false;
+  const point = { route, realm_id: realmId, at: authoritativeTimeValue(time) };
+  if (await currentReadBan.run(client, { ...point, account_ids: accounts })) return false;
+  for (const account_id of accounts) {
+    if (!(await currentMembership.run(client, { ...point, account_id }))) return false;
+  }
+  return true;
 }
 
 async function prepareObservedRealm(
@@ -366,6 +388,7 @@ async function prepareObservedRealm(
   resource: { route: number; id: string },
   deadline: number,
   projection?: Projection,
+  time?: AuthoritativeTime,
 ) {
   let current: Observation | null = null;
   const eligibility = readEligibility(
@@ -383,6 +406,7 @@ async function prepareObservedRealm(
     {
       pool: deps.pool,
       deadline,
+      ...(time ? { time } : {}),
     },
   );
   return async (client: AccessClient, at?: AuthoritativeTime): Promise<Observation | null> => {

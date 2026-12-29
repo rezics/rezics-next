@@ -80,20 +80,27 @@ function resources(properties: string[], { fields, related, locale, link: Link, 
       rows.set(
         key,
         <>
-          <a className={linkStyle} href={url.href} rel="noopener noreferrer nofollow">
-            {title.text ? (
-              <bdi lang={title.lang}>{title.text}</bdi>
-            ) : (
-              <bdi dir="ltr">
-                {url.host}
-                {url.pathname === '/' ? '' : url.pathname}
-                {url.search}
-                {url.hash}
-              </bdi>
-            )}
-            <ExternalLink aria-hidden="true" className="ms-1 inline size-3 align-baseline" />
-          </a>
-          {title.text && (
+          {fact.snak.watchDestination ? (
+            <>
+              {title.text && <bdi lang={title.lang}>{title.text} </bdi>}
+              <bdi dir="ltr">{url.href}</bdi>
+            </>
+          ) : (
+            <a className={linkStyle} href={url.href} rel="noopener noreferrer nofollow">
+              {title.text ? (
+                <bdi lang={title.lang}>{title.text}</bdi>
+              ) : (
+                <bdi dir="ltr">
+                  {url.host}
+                  {url.pathname === '/' ? '' : url.pathname}
+                  {url.search}
+                  {url.hash}
+                </bdi>
+              )}
+              <ExternalLink aria-hidden="true" className="ms-1 inline size-3 align-baseline" />
+            </a>
+          )}
+          {title.text && !fact.snak.watchDestination && (
             <bdi className="ms-2 text-muted-foreground" dir="ltr">
               {url.host}
             </bdi>

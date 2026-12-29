@@ -36,6 +36,10 @@ The CLI and MCP expose this projection under `error`. Private details and extens
 Each client keeps its own session token. It sends the initial `session` token, then stores and sends back any updated
 token returned by the kernel. Use `onSession` to observe token changes, for example to persist the latest token.
 
+For Studio, agents and desktop producers, the [video client](video.md) uses the Web media origin.
+It supports private submission status, deliberate commands, confirmed part transfers and hosted playback selection.
+The [status example](examples/video-status.ts) reads one submission under the selected account.
+
 [Pick a book](../../docs/capabilities/library/reading-choice.md) uses `@rezics/client/reading-choice`. Use
 `topics: ['reading']` to let a personal model interpret the request and inspect authorized
 evidence. The separate `@rezics/client/inference` client requires a host-reviewed

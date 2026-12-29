@@ -6,6 +6,7 @@ const reviewedTypes = {
   'schema:Book': 'https://schema.org/Book',
   'bf:Instance': 'https://schema.org/Book',
   'schema:VideoGame': 'https://schema.org/VideoGame',
+  'rezics:VideoWork': 'https://schema.org/VideoObject',
   'wd:Q689445': 'https://schema.org/VideoGame',
   'wd:Q20631656': 'https://schema.org/CreativeWork',
   'wd:Q209163': 'https://schema.org/CreativeWork',
@@ -39,6 +40,7 @@ type NativeIdentity = readonly [iri: string, bases: readonly string[], mappings:
 
 const nativeIdentities: Record<string, NativeIdentity> = {
   'rezics:AnimeRelease': ['https://rezics.com/vocab/AnimeRelease', ['schema:CreativeWork', 'schema:Thing'], []],
+  'rezics:VideoWork': ['https://rezics.com/vocab/VideoWork', ['schema:CreativeWork', 'schema:Thing'], []],
   'schema:Episode': ['http://schema.org/Episode', ['schema:CreativeWork', 'schema:Thing'], ['wd:Q1983062']],
   'schema:Movie': ['http://schema.org/Movie', ['schema:CreativeWork', 'schema:Thing'], ['wd:Q11424']],
   'schema:TVSeason': ['http://schema.org/TVSeason', ['schema:CreativeWork', 'schema:Thing'], ['wd:Q3464665']],

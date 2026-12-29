@@ -12,6 +12,8 @@ export { Prose } from './components/prose.tsx';
 export type { DocumentImageOccurrence, DocumentMentions } from './reader-input.ts';
 export type {
   DocumentMediaOccurrence,
+  DocumentVideoOccurrence,
+  DocumentVideoRenderer,
   DocumentImageRenderer,
   DocumentMediaRenderer,
 } from './components/document-media.tsx';

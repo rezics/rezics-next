@@ -102,6 +102,17 @@ appears only while at least one reference is visible, including in detached note
 reference closes the note. Replace `visitKey` or `ReadingDisclosureScope` when changing readers or sources even
 if the document content is identical.
 
+## Video in Blocks
+
+Capture `prepareInsertion()` before opening a picker. Insert a Blocks snapshot containing
+a [video reference](../document/README.md#video-references). Provide `renderVideo` to
+`RichTextEditor` to edit the occurrence. Its controls preserve the block ID and refuse a
+stale document or editing visit. The clipboard carries inert reference fields.
+
+In `DocumentBody`, the optional `renderVideo` receives the occurrence only after disclosure.
+Bind the current reader and work before opening playback. With no host the caption and time
+remain readable after disclosure. Rotate `visitKey` when the reader changes.
+
 ## Host edits in Blocks
 
 An extension host can use `selectedProse()` to offer plain text conversion. It returns an empty

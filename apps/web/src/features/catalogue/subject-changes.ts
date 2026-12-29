@@ -12,6 +12,7 @@ import { subjectHref } from '../../subject/subject-href';
 import type { SubjectSummary } from '../../media/summary';
 import type { Related } from '../../subject/read-contract';
 import type { SourceDefinitions } from './source-explanation';
+import { watchDestinations } from './watch-evidence';
 import { sourceFact, type SourceFact } from './source-fields';
 import { publicSourceStatements } from './source-statements';
 import { matchesValueRevision } from './value-explanation';
@@ -313,8 +314,11 @@ function currentField(
     originalLanguage(read.subject),
   );
   const related: Related = {};
+  const watches = watchDestinations(read.subject.statements['rezics:watchUrl']);
   const values = rows
-    .flatMap((row) => sourceFact(row, read.related, (id) => pageText(definitions?.properties[id]?.labels, locale)))
+    .flatMap((row) =>
+      sourceFact(row, read.related, (id) => pageText(definitions?.properties[id]?.labels, locale), false, watches),
+    )
     .flatMap(({ snak, display, statement }) => {
       if (display || snak.property.id !== property) return [];
       if (snak.property.data_type === 'wikibase-item' && snak.value.type === 'value') {

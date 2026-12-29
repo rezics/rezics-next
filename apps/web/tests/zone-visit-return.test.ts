@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
 import { join } from 'node:path';
-import { subjectVisitReturn, withSubjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
+import {
+  subjectReadingOrigin,
+  subjectVisitReturn,
+  withSubjectVisitReturn,
+} from '../src/features/pages/subject-visit-navigation';
 import { composedZoneMembersFake } from '../src/kernel/fixtures/static-zones';
 import {
   parseZoneVisit,
@@ -42,6 +46,35 @@ test('canonical Subject readers keep a bounded same-tab Zone return', () => {
   expect(subjectVisitReturn(new URL(left, 'https://rezics.invalid').searchParams.get('via'), 'en')).toBe(visit);
   expect(withSubjectVisitReturn(`/en/zones/${zoneId}/subjects/${subjectId}`, visit, 'en')).toBe(
     `/en/zones/${zoneId}/subjects/${subjectId}`,
+  );
+});
+
+test('a work returns to the exact Zone appearance and only accepts a list in the same Zone', () => {
+  const statement = '01a17a3b-0884-721b-91ef-d7ffd7bb58e7';
+  const work = '01a17a3b-0884-721b-91ef-d7ffd7bb58e8';
+  const list = zoneRouteHref('en', zoneId, 'guide', 'next_members-2', undefined, 'films.' + subjectId);
+  const visit = '?' + new URLSearchParams({ via: list }) + '#media-' + statement;
+  for (const view of [undefined, 'gallery'] as const) {
+    const surface = zoneSubjectHref('en', zoneId, subjectId, view);
+    const link = withSubjectVisitReturn(`/en/subjects/${work}/work`, surface + visit, 'en');
+    const via = new URL(link, 'https://rezics.invalid').searchParams.get('via');
+    expect(subjectVisitReturn(via, 'en')).toBe(surface + visit);
+    expect(subjectVisitReturn(surface + visit.replace(zoneId, statement), 'en')).toBeUndefined();
+  }
+  expect(subjectVisitReturn(zoneSubjectHref('en', zoneId, subjectId, 'details') + visit, 'en')).toBeUndefined();
+});
+
+test('credit links can return to a public video passage on the same Subject, including a Zone overview', () => {
+  const work = `/en/subjects/${subjectId}/work`;
+  const zone = zoneSubjectHref('en', zoneId, subjectId);
+  const pin = '#video?timelineId=0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e99&startMs=42000&endMs=49000';
+  for (const origin of [work, zone]) {
+    expect(subjectReadingOrigin(origin + pin, work, 'en')).toBe(origin + pin);
+    expect(subjectVisitReturn(origin + pin + '&positionMs=80000', 'en')).toBeUndefined();
+    expect(subjectVisitReturn(origin + '/gallery' + pin, 'en')).toBeUndefined();
+  }
+  expect(subjectReadingOrigin(zone + pin, work + '?realm=' + zoneId, 'en')).toBe(
+    work + '?realm=' + zoneId + '#subject-heading',
   );
 });
 

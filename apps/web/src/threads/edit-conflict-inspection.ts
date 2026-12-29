@@ -56,6 +56,7 @@ const kinds: Readonly<Record<string, ConflictSectionKind>> = {
   table: 'table',
   image: 'image',
   media: 'media',
+  video: 'media',
   extensionBlock: 'component',
   horizontalRule: 'divider',
 };
@@ -92,7 +93,10 @@ export function projectConflictDocument(body: DocumentSnapshot): ConflictProject
       const entry = stack.pop()!;
       const node = entry.node;
       nodes++;
-      const hidden = entry.concealed || (node.marks?.some((mark) => mark.type === 'spoiler') ?? false);
+      const hidden =
+        entry.concealed ||
+        node.attrs?.conceal === true ||
+        (node.marks?.some((mark) => mark.type === 'spoiler') ?? false);
       concealed ||= hidden;
       // No spoiler text, image alt, component payload or guessed mention identity in the index.
       if (!hidden && node.type === 'text' && typeof node.text === 'string') {

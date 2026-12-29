@@ -1731,6 +1731,7 @@ function PostComposerContent<T, Context = undefined>({
           ) : null}
           <RichTextEditor
             groupInserts={!!opening}
+            allowVideo={!publishing.author.publishingAs}
             accountPreferencesActive={accountPreferencesActive}
             key={editorGeneration}
             appendBlocksRef={appendBlocks}

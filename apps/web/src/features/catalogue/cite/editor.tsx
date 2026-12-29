@@ -1,3 +1,8 @@
+import type { VideoReference } from '@rezics/document/snapshot';
+import { PassageFields } from '../../../video/passage-fields';
+import { passageReference, type Passage } from '../../../video/passage';
+import { hasVideoFragment, pastedVideoLink, videoLinkChoice, type VideoChoice } from '../../../video/pasted-link';
+import { passageKey, passagePath, videoSource } from './passage';
 import { useId, useState, type ReactNode } from 'react';
 import { EntityPicker } from '@rezics/ui/entity-picker';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -25,7 +30,7 @@ export function FinderField({
   locale: Locale;
   action?: ReactNode;
   find: Finder;
-  choose: (id: string, isbn?: string) => void;
+  choose: (id: string, isbn?: string, video?: VideoReference) => void;
 }) {
   const o = { locale };
   const id = useId();
@@ -40,7 +45,7 @@ export function FinderField({
         {action}
       </div>
       <div className="flex flex-wrap gap-1">
-        {(['all', 'bf:Instance', 'schema:MusicRecording'] as const).map((kind) => (
+        {(['all', 'bf:Instance', 'schema:MusicRecording', 'video'] as const).map((kind) => (
           <Button
             key={kind}
             variant={kind === filter ? 'secondary' : 'ghost'}
@@ -58,7 +63,9 @@ export function FinderField({
               ? m.library_state_all({}, o)
               : kind === 'bf:Instance'
                 ? m.bd_list_edition({}, o)
-                : m.discovery_work_context_kind_recording({}, o)}
+                : kind === 'video'
+                  ? m.subject_gallery_video({}, o)
+                  : m.discovery_work_context_kind_recording({}, o)}
           </Button>
         ))}
       </div>
@@ -69,24 +76,38 @@ export function FinderField({
           inputId={id}
           validationMessage={feedback?.validation}
           label={m.cite_find({}, o)}
-          placeholder={m.cite_hint({}, o)}
+          placeholder={filter === 'video' ? m.document_video_find({}, o) : m.cite_hint({}, o)}
           value={[]}
           src={coverSrc}
           className="[&_[role=option]_.line-clamp-2]:line-clamp-none"
-          canSearchAll={(text) => entryInput(text).kind === 'name'}
+          canSearchAll={(text) => !hasVideoFragment(text) && entryInput(text).kind === 'name'}
           searchPage={find.page && ((text, signal, cursor) => find.page!(text, signal, cursor, filter))}
           search={async (text, signal) => {
-            const result = await find(text, filter, signal);
+            const link = hasVideoFragment(text) ? pastedVideoLink(text) : undefined;
+            if (link === null) {
+              setFeedback({ validation: m.document_video_link_invalid({}, o) });
+              return [];
+            }
+            const result = await find(link?.subjectId ?? text, filter, signal);
             signal.throwIfAborted();
             const editions = result.kind === 'ready' && result.items.length > 1 && result.items[0]?.isbn;
             const message = entryFeedback(result, locale);
             setFeedback(message ?? (editions ? { notice: m.literary_edition_choose({}, o) } : undefined));
             if (message?.validation) return [];
             if (result.kind !== 'ready') throw new Error('Citation lookup unavailable');
+            if (link) {
+              const choice = videoLinkChoice(result.items[0], link);
+              if (choice) return [choice];
+              setFeedback({ validation: m.document_video_unavailable({}, o) });
+              return [];
+            }
             return result.items;
           }}
-          onValueChange={([choice]: EntryChoice[]) => {
-            if (choice) choose(choice.id, choice.isbn);
+          onValueChange={([choice]: (EntryChoice & VideoChoice)[]) => {
+            if (!choice) return;
+            // Explicitly choosing the whole work also replaces a previous pin on that same work.
+            const video = choice.video ?? (choice.types.some(videoSource) ? { subjectId: choice.id } : undefined);
+            choose(choice.id, choice.isbn, video);
           }}
         />
       </div>
@@ -95,7 +116,11 @@ export function FinderField({
           {feedback.notice}
         </p>
       )}
-      {!feedback && <p className="text-sm text-muted-foreground">{m.cite_search_help({}, o)}</p>}
+      {!feedback && (
+        <p className="text-sm text-muted-foreground">
+          {filter === 'video' ? m.cite_video_search_help({}, o) : m.cite_search_help({}, o)}
+        </p>
+      )}
     </div>
   );
 }
@@ -164,6 +189,7 @@ export type Draft = {
   source?: Source | null;
   location: string;
   locationSource: string;
+  passage?: Passage | undefined;
   position: number | null;
   authors: Author[];
   returnTo?: ExportReturn | undefined;
@@ -176,6 +202,7 @@ export function Editor({
   rows,
   change,
   changeAuthors,
+  changePassage,
   save,
   replace,
   cancel,
@@ -187,13 +214,16 @@ export function Editor({
   rows: Row[];
   change: (location: string) => void;
   changeAuthors: (authors: Author[]) => void;
-  save: (source: Source, location: string, authors: Author[]) => void;
+  changePassage?: (passage?: Passage) => void;
+  save: (source: Source, location: string, authors: Author[], video?: VideoReference) => void;
   replace?: () => void;
   cancel: () => void;
   retry: () => void;
 }) {
   const o = { locale };
-  const { source, location, position } = draft;
+  const { source, location, position, passage } = draft;
+  const playable = !!source && videoSource(source.subjectType);
+  const video = passage ? (playable ? passageReference(draft.id, passage) : null) : undefined;
   const transferred = draft.locationSource !== draft.id && !!line(location);
   const authors = prepareAuthors(draft.authors);
   const changed =
@@ -201,12 +231,19 @@ export function Editor({
   const conflict = !!source && !!draft.authors.length && !needsAuthors(source);
   const incomplete = draft.authors.some((a) => ('literal' in a ? !line(a.literal) : !line(a.family) || !line(a.given)));
   const preview =
-    source && !transferred && !conflict && authors && formatCitation(source, location, locale, origin, authors);
+    source &&
+    !transferred &&
+    !conflict &&
+    authors &&
+    video !== null &&
+    formatCitation(source, location, locale, origin, authors, video);
   const duplicate = rows.some(
-    (row, index) => index !== position && row.id === draft.id && row.location === line(location),
+    (row, index) =>
+      index !== position &&
+      passageKey(row) === passageKey({ id: draft.id, location: line(location), video: video ?? undefined }),
   );
   const submit = () => {
-    if (source && preview && authors && !duplicate) save(source, line(location), authors);
+    if (source && preview && authors && video !== null && !duplicate) save(source, line(location), authors, video);
   };
   const previous = position === null ? undefined : rows[position];
   return (
@@ -235,7 +272,11 @@ export function Editor({
               {m.cite_changed({}, o)}
             </p>
           )}
-          <Evidence source={source} locale={locale} />
+          <Evidence source={video ? { ...source, path: passagePath(source.path, video) } : source} locale={locale} />
+          {playable && changePassage && (
+            <PassageFields key={draft.id} subjectId={draft.id} use="watch" value={passage} change={changePassage} />
+          )}
+          {passage && !playable && <p role="alert">{m.document_video_unavailable({}, o)}</p>}
         </>
       ) : (
         <div className="space-y-2">
@@ -267,7 +308,7 @@ export function Editor({
           )}
         </div>
       )}
-      {source && !transferred && !conflict && authors && !preview && validLocation(location) && (
+      {source && video !== null && !transferred && !conflict && authors && !preview && validLocation(location) && (
         <p role="alert">{m.subject_citation_unavailable({}, o)}</p>
       )}
       {duplicate && (

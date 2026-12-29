@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { LocalMediaStorage, LOCAL_MEDIA_ROOT, LOCAL_MEDIA_MAX_OBJECT_BYTES } from './local-media.ts';
+import { localVideoRequest } from './video/storage/local-http.ts';
 
 const path = '/_local/media/';
 const keyPattern =
@@ -15,6 +16,7 @@ export function developmentMediaHandler(token: string) {
     if (url.hostname !== '127.0.0.1' || supplied.length !== expected.length || !timingSafeEqual(supplied, expected))
       return new Response(null, { status: 404 });
     const key = url.pathname.slice(path.length);
+    if (url.pathname.startsWith(path) && key.startsWith('v/')) return localVideoRequest(request, key);
     if (!url.pathname.startsWith(path) || !keyPattern.test(key)) return new Response(null, { status: 404 });
     const original = key.endsWith('/original');
     if (request.method === 'PUT' && original) {

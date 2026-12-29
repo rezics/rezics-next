@@ -21,9 +21,10 @@ export function outline(
   authors: boolean,
 ) {
   const uses = sections.flatMap((section) => section.rows);
-  const rows = uses.map(({ authors: names, ...row }) => ({
+  const rows = uses.map(({ authors: names, video, ...row }) => ({
     ...row,
     location: locations ? row.location : '',
+    ...(locations && video && { video }),
     ...(authors && names && { authors: names }),
   }));
   const checked = formatBibliography(rows, locale, origin, false);

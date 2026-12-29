@@ -1,7 +1,12 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { fromPlainText } from '@rezics/document';
-import { readErasureStatus, recordLateErasureItem, resolveRetention } from '../../src/access/erasure.ts';
+import {
+  acknowledgeErasure,
+  readErasureStatus,
+  recordLateErasureItem,
+  resolveRetention,
+} from '../../src/access/erasure.ts';
 import { noEffect, runCommand } from '../../src/command/command.ts';
 import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { createAccountErasureEffect } from '../../src/content/account-erasure.ts';
@@ -298,6 +303,47 @@ test('deleting an account with content in every role leaves only its retained pu
 test('deleting an account with no content acknowledges content none', async () => {
   const person = await f.createPerson();
   await erase(person);
+  await f.waitParticipant(person, 'content', 'none');
+  await f.waitParticipant(person, 'delivery', 'none');
+});
+
+test('lost delivery progress survives a video coverage gap without reopening retirement', async () => {
+  const person = await f.createPerson();
+  const { pool } = system.database;
+  const { accountId, at } = await deletePersona(
+    { version: 1, pool, auth: accountDeletionRuntime(system).auth },
+    person,
+  );
+  const route = routeOf(accountId)!;
+  const cursor = { phase: 'fields', after: null };
+
+  // Simulate a crash between the Access acknowledgement and the Content progress commit.
+  await pool.query(
+    `INSERT INTO content.erasure_fence(route,account_id,closed_at) VALUES ($1,$2,now())
+     ON CONFLICT (route,account_id) DO UPDATE SET closed_at=now()`,
+    [route, accountId],
+  );
+  await pool.query(
+    `INSERT INTO content.account_erasure_progress(route,account_id,phase,step,cursor,erased_at)
+     VALUES ($1,$2,'uploads',12,$3,$4)`,
+    [route, accountId, cursor, at],
+  );
+  await acknowledgeErasure({ pool }, { accountId, participant: 'delivery', outcome: 'none' });
+
+  await pool.query('UPDATE core.partition_coverage SET ready=false WHERE singleton');
+  try {
+    await resumeParticipant(person);
+    const resumed = () =>
+      pool.query(
+        'SELECT phase,cursor FROM content.account_erasure_progress WHERE route=$1 AND account_id=$2 AND step>12',
+        [route, accountId],
+      );
+    await f.waitUntil(async () => (await resumed()).rowCount === 1, 'the interrupted delivery step to retry');
+    expect((await resumed()).rows).toEqual([{ phase: 'uploads', cursor }]);
+  } finally {
+    await pool.query('SELECT core.refresh_partition_coverage()');
+  }
+  await resumeParticipant(person);
   await f.waitParticipant(person, 'content', 'none');
   await f.waitParticipant(person, 'delivery', 'none');
 });

@@ -10,6 +10,7 @@ import { fieldLabel, pageText, spoilerLevel, type Stmt } from '../pages/reading-
 import { webUrl, type Sources } from '../pages/shared';
 import type { actionState, ConceptViewerActions } from './source-concept-explorer';
 import { sourceFact, type SourceField } from './source-fields';
+import { isWatchDestination, watchDestinations } from './watch-evidence';
 import { publicSourceStatements } from './source-statements';
 
 export type SourceDefinitions = {
@@ -105,6 +106,7 @@ export function explainSourcePage(
       ),
       locale,
     );
+  const watches = watchDestinations(read.subject.statements['rezics:watchUrl']);
   const fields: SourceField[] = [];
   for (const [property, statements] of Object.entries(subject.statements)) {
     const selected = publicSourceStatements(
@@ -116,7 +118,7 @@ export function explainSourcePage(
       exact?.kind === 'matched',
     );
     const facts = selected.flatMap((statement) => {
-      const shown = sourceFact(statement, related, labelFor);
+      const shown = sourceFact(statement, related, labelFor, false, watches);
       if (
         !exact &&
         subject.context === PAGE_GLOBAL_CONTEXT &&
@@ -195,11 +197,16 @@ export function explainSourcePage(
         .filter((record) => record.name.trim() && webUrl(record.url))
         .map((record) => ({
           ...record,
+          ...(isWatchDestination(watches, record.url) ? { watchDestination: true } : {}),
           ...(record.licence
             ? {
                 licence: {
                   id: record.licence.id,
-                  ...(record.licence.url && webUrl(record.licence.url) ? { url: record.licence.url } : {}),
+                  ...(record.licence.url &&
+                  webUrl(record.licence.url) &&
+                  !isWatchDestination(watches, record.licence.url)
+                    ? { url: record.licence.url }
+                    : {}),
                 },
               }
             : {}),

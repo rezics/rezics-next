@@ -5,6 +5,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../../paraglide/messages.js';
 import { pageText } from '../pages/reading-values';
+import { watchDestinations } from './watch-evidence';
 import { PartValue } from './statement-editor-view';
 import type { StatementFieldsRead } from './statement-editor-view';
 import type { Release } from '@rezics/definitions';
@@ -74,6 +75,7 @@ export function ReferenceReusePanel({
 }) {
   const o = { locale: locale as never };
   const titleId = useId();
+  const watches = watchDestinations(drafts.map((draft) => draft.statement));
   const origin = drafts.find((draft) => factHolder(draft) === source.holder);
   const live = origin?.statement.references[source.groupIndex];
   const present = completeReferenceGroup(live) && completeReferenceGroup(source.snapshot);
@@ -105,7 +107,7 @@ export function ReferenceReusePanel({
     const details = (
       <div className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
         <div id={valueId} className="min-w-0">
-          <PartValue part={draft.statement} read={read} locale={locale} />
+          <PartValue part={draft.statement} read={read} locale={locale} watches={watches} />
         </div>
         {qualifiers.length > 0 && (
           <ul className="min-w-0 space-y-1">
@@ -121,7 +123,7 @@ export function ReferenceReusePanel({
                   :
                 </span>
                 <div className="min-w-0">
-                  <PartValue part={part} read={read} locale={locale} />
+                  <PartValue part={part} read={read} locale={locale} watches={watches} />
                 </div>
               </li>
             ))}
@@ -173,7 +175,7 @@ export function ReferenceReusePanel({
         <ol className="min-w-0 space-y-2 border-s-2 border-border ps-3 text-sm">
           {source.snapshot.parts.map((part, index) => (
             <li key={index} className="min-w-0">
-              <PartValue part={part} read={read} locale={locale} />
+              <PartValue part={part} read={read} locale={locale} watches={watches} />
             </li>
           ))}
         </ol>

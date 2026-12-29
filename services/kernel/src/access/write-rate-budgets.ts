@@ -25,6 +25,7 @@ export const RATE_LIMIT_V1: Budgets = Object.freeze({
   anonymous: freezeClass({
     write: minute(10),
     upload: day(1),
+    video_part: minute(1),
     report: day(10),
     correspondence: day(20),
     provider: minute(1000),
@@ -34,6 +35,7 @@ export const RATE_LIMIT_V1: Budgets = Object.freeze({
   'new-account': freezeClass({
     write: minute(30),
     upload: day(5),
+    video_part: minute(480),
     report: day(20),
     correspondence: day(40),
     provider: minute(1000),
@@ -43,6 +45,7 @@ export const RATE_LIMIT_V1: Budgets = Object.freeze({
   member: freezeClass({
     write: minute(120),
     upload: day(30),
+    video_part: minute(1200),
     report: day(50),
     correspondence: day(100),
     provider: minute(1000),
@@ -52,6 +55,7 @@ export const RATE_LIMIT_V1: Budgets = Object.freeze({
   trusted: freezeClass({
     write: minute(600),
     upload: day(100),
+    video_part: minute(3600),
     report: day(100),
     correspondence: day(300),
     provider: minute(1000),
@@ -61,6 +65,7 @@ export const RATE_LIMIT_V1: Budgets = Object.freeze({
   service: freezeClass({
     write: minute(6000),
     upload: day(10000),
+    video_part: minute(12000),
     report: day(100),
     correspondence: day(300),
     provider: minute(1000),

@@ -24,7 +24,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { uploadDraftImage } from '../threads/studio-image-upload';
 import { UploadRefusal } from '../threads/upload-vocabulary';
-import { atlasEditor } from './atlas-editor';
+import { studioBlocksEditor } from './blocks-editor';
 import { sameExact, type BookOrganizerPort, type StudioInput, type StudioPort, type StudioPresentation } from './contract';
 import { StudioController, type WorkingDocument } from './controller';
 import { NativeDraftComposer, type DraftPresentation, type DraftChoices } from './native-draft-composer';
@@ -428,7 +428,7 @@ function StudioWorkbenchVisit({
       outline.catalogueId !== input.projectId ||
       (chapterLanguageOwner?.item.threadId && chapterLanguageOwner.item.catalogueId === postId)
     )
-      return atlasEditor;
+      return studioBlocksEditor;
     return chapterEditor({
       outline,
       language,

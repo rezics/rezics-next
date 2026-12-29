@@ -21,6 +21,16 @@ const labels = {
   trailer: m.work_role_trailer,
   mv: m.work_role_mv,
   clip: m.work_role_clip,
+  teaser: m.work_role_teaser,
+  gameplay: m.work_role_gameplay,
+  demo: m.work_role_demo,
+  tutorial: m.work_role_tutorial,
+  showcase: m.work_role_showcase,
+  interview: m.work_role_interview,
+  behind_the_scenes: m.work_role_behind_the_scenes,
+  performance: m.work_role_performance,
+  official: m.work_role_official,
+  unofficial: m.work_role_unofficial,
 };
 
 export function workRoles(id: string, locale: string) {

@@ -4,7 +4,7 @@ import { authoritativeTimeValue, currentCommand } from '../command/command.ts';
 import type { Access, Resource } from '../request/access.ts';
 import { accessRoot } from './derived-access.ts';
 import { grantSubject, type GrantSubject, type PublicGrantSubject } from './grant-subject.ts';
-import { isGeoExposureGroup } from './gates/catalogue.ts';
+import { requiresIndividualExposureGrants } from './gates/catalogue.ts';
 import { isPlatformResource } from './governance-reach.ts';
 import { resourceRoleCatalogue } from './resource-roles.ts';
 import roleStatement from './role-grant-mutate.sql';
@@ -86,7 +86,7 @@ export function createGrantCommands(config: {
     return (
       productGateActions.has(action) ||
       action === 'gate:knowledge_collaboration' ||
-      (action.startsWith('gate:') && isGeoExposureGroup(action.slice(5)))
+      (action.startsWith('gate:') && requiresIndividualExposureGrants(action.slice(5)))
     );
   }
 

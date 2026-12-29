@@ -7,6 +7,24 @@ Studio is your writing workspace. You can write an original book before making a
 encyclopedia entry or opening a discussion about it. Hosted books and novels are part
 of the first public release plan.
 
+## Submit a video
+
+To [use an external video or show it on a game](../../capabilities/creation/video.md), start with
+the catalogue work. Hosting is optional.
+
+If your account has access, choose **Videos** → **New video**. Search for the catalogue work
+or save a private draft and link it later. Use **Find existing cuts** to compare a version
+already available on REZICS or from an external provider. Confirm that the edit and timing
+match exactly, or choose **New cut**. Add rights evidence and credit. Check which tracks
+will be included before you start transfer. Keep the original until verification finishes.
+[Video submissions](../../../apps/web/src/studio/video/README.md) explains how to resume a
+transfer, request review, appeal a decision or manage a release.
+
+Moderators can use **Videos** → **Work restrictions** to select a work by title, link or ID.
+Check the work ID and revision, give a reason and confirm. A
+[work restriction](../../../apps/web/src/studio/video/README.md#restrict-a-work-or-a-package)
+also covers external viewing links. You can restore the work here after the last upload is erased.
+
 ## Start a manuscript
 
 1. Choose **Create** → **New book**, or select **New book** on the Studio overview

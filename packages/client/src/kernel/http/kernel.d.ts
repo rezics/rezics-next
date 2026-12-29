@@ -332,7 +332,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               params: { accountId: string; };
               query: object;
               response: {
-                200: { writable: boolean; items: { area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study'; generation: number; sequence: string; }[]; };
+                200: { writable: boolean; items: { area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study' | 'video-positions'; generation: number; sequence: string; }[]; };
                 400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
                 401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
                 403: ProblemDocument<'platform_closed'> | ProblemDocument<'forbidden'> | ProblemDocument<'account_suspended'>;
@@ -348,7 +348,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               "get": { // application_data.sync_read
                 body: unknown;
                 headers: unknown;
-                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'connect-library' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study' | 'workspace-library'; };
+                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'connect-library' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study' | 'video-positions' | 'workspace-library'; };
                 query: { cursor?: string; };
                 response: {
                   200: { items: { id: string; revision: number; value: string | null; }[]; cursor: string; hasMore: boolean; generation: number; writable: boolean; };
@@ -364,7 +364,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
               "put": { // application_data.sync_write
                 body: { operation: 'save'; generation: number; changes: { id: string; expectedRevision: number; value: string | null; }[]; } | { operation: 'clear'; cursor: string; };
                 headers: { "idempotency-key": string; };
-                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'connect-library' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study' | 'workspace-library'; };
+                params: { accountId: string; area: 'benchmarks' | 'chapter-marks' | 'comparison-notes' | 'connect-library' | 'ending-guides' | 'issue-marks' | 'issue-stars' | 'opening-scenarios' | 'passage-bookmarks' | 'passage-notes' | 'rank-boards' | 'reader-display' | 'reading-orders' | 'reading-plans' | 'research-projects' | 'shortcuts' | 'study' | 'video-positions' | 'workspace-library'; };
                 query: unknown;
                 response: {
                   200: { generation: number; };
@@ -20008,6 +20008,604 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             };
             error: never;
           };
+        };
+      };
+    };
+    "videos": {
+      "appeal": {
+        "post": { // video.appeal
+          body: { id: string; revision: number; reason: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "appearances": {
+        "post": { // video.appearances
+          body: { subjectId: string; cursor?: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { items: { post: { threadId: string; postId: string; revisionId: string; nodeId: string; }; reference: { subjectId: string; sourceId?: string; } | { subjectId: string; sourceId?: string; timelineId: string; packageRevisionId?: string; } | { subjectId: string; sourceId?: string; timelineId: string; packageRevisionId?: string; startMs: number; endMs?: number; }; title: string | null; createdAt: string; documentKind: 'opening' | 'reply'; }[]; nextCursor: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "begin": {
+        "post": { // video.begin
+          body: { reference: { subjectId: string; sourceId?: string; } | { subjectId: string; sourceId?: string; timelineId: string; packageRevisionId?: string; } | { subjectId: string; sourceId?: string; timelineId: string; packageRevisionId?: string; startMs: number; endMs?: number; }; context: string; realmId?: string; occurrence?: { subjectId: string; statementId: string; }; post?: { threadId: string; postId: string; revisionId: string; nodeId: string; }; use: 'embed' | 'watch'; publicationId: string; revision: number; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { subjectId: string; timelineId: string; packageRevisionId: string; durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; manifestUrl: string; chapters?: { title: string; startMs: number; }[]; credit?: string; expiresAt: string; posterUrl?: string; subtitles: { url: string; language: string; label: string; captions: boolean; }[]; previews: { baseUrl: string; trackId: number; intervalMs: number; count: number; }[]; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "cancel": {
+        "post": { // video.cancel
+          body: { id: string; revision: number; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "capabilities": {
+        "post": { // video.capabilities
+          body: Record<string, never>;
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { accountId: string; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; queues: ('managed' | 'mine' | 'review')[]; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "confirm": {
+        "post": { // video.confirm
+          body: { packageRevisionId: string; name: string; etag: string; byteCount: number; sha256: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { confirmed: true; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "create": {
+        "post": { // video.create
+          body: { title: string; context: string; subjectId?: string; timelineId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "edit": {
+        "post": { // video.edit
+          body: { id: string; revision: number; draft: { title: string; context: string; subjectId?: string; timelineId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; }; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "erase": {
+        "post": { // video.erase
+          body: { id: string; revision: number; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { id: string; revision: number; state: 'erased'; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "inventory": {
+        "post": { // video.inventory
+          body: { id: string; cursor?: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { items: { trackId: number; index: number; byteCount: number; sha256: string; confirmed: boolean; }[]; nextCursor: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "list": {
+        "post": { // video.list
+          body: { queue: 'managed' | 'mine' | 'review'; subjectId?: string; cursor?: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { items: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; }[]; nextCursor: string | null; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "master": {
+        "post": { // video.master
+          body: { id: string; digest: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { baseUrl: string; trackId: number; count: number; expiresAt: string; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "moderate": {
+        "post": { // video.moderate
+          body: { id: string; revision: number; reason: string; suspended: boolean; subjectId: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "playback-admission": {
+        "post": { // video.playback_admission
+          body: { handle: string; name: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { key: string; byteCount: number; sha256: string; mediaType: string; etag: string; territories: string[]; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "policy": {
+        "post": { // video.policy
+          body: { subjectId: string; context: string; realmId?: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { subjectId: string; workRevision: number; workSuspended: boolean; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "preview": {
+        "post": { // video.preview
+          body: { id: string; digest: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { subjectId: string; timelineId: string; packageRevisionId: string; durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; manifestUrl: string; chapters?: { title: string; startMs: number; }[]; credit?: string; expiresAt: string; posterUrl?: string; subtitles: { url: string; language: string; label: string; captions: boolean; }[]; previews: { baseUrl: string; trackId: number; intervalMs: number; count: number; }[]; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "publish": {
+        "post": { // video.publish
+          body: { startsAt?: string; endsAt?: string; id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; digest: string; featured: boolean; replace?: { id: string; revision: number; }; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "read": {
+        "post": { // video.read
+          body: { id: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "reserve": {
+        "post": { // video.reserve
+          body: { id: string; parts: { trackId: number; index: number; byteCount: number; sha256: string; }[]; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { slots: { part: { trackId: number; index: number; byteCount: number; sha256: string; }; url: string; mediaType: string; confirmed: boolean; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "resolve": {
+        "post": { // video.resolve
+          body: { context: string; realmId?: string; occurrence?: { subjectId: string; statementId: string; }; post?: { threadId: string; postId: string; revisionId: string; nodeId: string; }; use: 'embed' | 'watch'; reference: { subjectId: string; sourceId?: string; } | { subjectId: string; sourceId?: string; timelineId: string; packageRevisionId?: string; } | { subjectId: string; sourceId?: string; timelineId: string; packageRevisionId?: string; startMs: number; endMs?: number; }; spoilerLevel?: 0 | 1 | 2; cursor?: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { sources: { publicationId: string; revision: number; subjectId: string; timelineId: string; packageRevisionId: string; durationMs: number; posterUrl?: string; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; featured: boolean; label: string; }[]; watch: { statementId: string; url: string; preferred?: boolean; official?: boolean; edition?: string; timelineId?: string; audio?: string[]; subtitles?: string[]; }[]; nextCursor: string | null; blocked: boolean; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "restrict": {
+        "post": { // video.restrict
+          body: { subjectId: string; context: string; realmId?: string; reason: string; suspended: boolean; workRevision: number; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { subjectId: string; workRevision: number; workSuspended: boolean; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "review": {
+        "post": { // video.review
+          body: { id: string; revision: number; digest: string; decision: 'approved' | 'rejected'; reason: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "seal": {
+        "post": { // video.seal
+          body: { id: string; revision: number; counts: { trackId: number; count: number; }[]; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "start": {
+        "post": { // video.start
+          body: { id: string; revision: number; plan: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
+        };
+      };
+      "summaries": {
+        "post": { // video.summaries
+          body: { targets: { reference: { subjectId: string; sourceId?: string; } | { subjectId: string; sourceId?: string; timelineId: string; packageRevisionId?: string; } | { subjectId: string; sourceId?: string; timelineId: string; packageRevisionId?: string; startMs: number; endMs?: number; }; context: string; realmId?: string; occurrence?: { subjectId: string; statementId: string; }; post?: { threadId: string; postId: string; revisionId: string; nodeId: string; }; use: 'embed' | 'watch'; }[]; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { items: { summary: { publicationId: string; revision: number; subjectId: string; timelineId: string; packageRevisionId: string; durationMs: number; posterUrl?: string; } | null; nextCursor: string | null; }[]; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "upload-admission": {
+        "post": { // video.upload_admission
+          body: { packageRevisionId: string; name: string; };
+          headers: unknown;
+          params: {};
+          query: unknown;
+          response: {
+            200: { key: string; byteCount: number; sha256: string; mediaType: string; };
+            400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+            413: ProblemDocument<'content_too_large'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'>;
+          };
+          error: never;
+        };
+      };
+      "withdraw": {
+        "post": { // video.withdraw
+          body: { id: string; revision: number; subjectId: string; publicationId: string; publicationRevision: number; reason: string; };
+          headers: { "idempotency-key": string; };
+          params: {};
+          query: unknown;
+          response: {
+            200: { title: string; context: string; subjectId?: string; rights: { startsAt?: string; endsAt?: string; evidence: string; credit?: string; territories: string[]; languages: string[]; allowEmbed: boolean; retainMaster: boolean; }; id: string; revision: number; packageRevisionId: string; timelineId: string; state: import('@rezics/definitions/video').VideoSubmissionState; review: 'appealed' | 'approved' | 'pending' | 'rejected'; plan?: { durationMs: number; tracks: { id: number; language?: string; label?: string; width?: number; height?: number; captions?: boolean; intervalMs?: number; kind: 'audio' | 'master' | 'muxed' | 'poster' | 'preview' | 'subtitle' | 'video'; }[]; chapters?: { title: string; startMs: number; }[]; }; counts?: { trackId: number; count: number; }[]; createdAt: string; updatedAt: string; expiresAt?: string; reservedParts: number; confirmedParts: number; confirmedBytes: number; verifiedParts: number; digest?: string; failure?: string; reason?: string; appeal?: string; reviewedBy?: string; reviewedAt?: string; suspended: boolean; workSuspended: boolean; workRevision: number; actions: ('appeal' | 'cancel' | 'create' | 'edit' | 'erase' | 'master' | 'moderate' | 'preview' | 'publish' | 'review' | 'seal' | 'start' | 'upload' | 'withdraw')[]; publications: { id: string; revision: number; subjectId: string; context: string; realmId?: string; audience: 'members' | 'public'; packageRevisionId: string; timelineId: string; state: 'active' | 'expired' | 'scheduled' | 'withdrawn'; featured: boolean; startsAt: string; endsAt?: string; }[]; };
+            400: ProblemDocument<'invalid_request'>;
+            401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+            403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'> | ProblemDocument<'account_suspended'>;
+            404: ProblemDocument<'not_found'>;
+            409: ProblemDocument<'conflict'> | ProblemDocument<'media_unavailable'>;
+            410: ProblemDocument<'command_result_erased'>;
+            412: ProblemDocument<'precondition_failed'>;
+            413: ProblemDocument<'content_too_large'>;
+            422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+            429: ProblemDocument<'rate_limited'>;
+            500: ProblemDocument<'internal_error'>;
+            503: ProblemDocument<'overloaded'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'rate_limit_unavailable'>;
+          };
+          error: never;
         };
       };
     };

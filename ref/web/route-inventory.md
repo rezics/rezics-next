@@ -242,6 +242,14 @@ chapter. In Insights compare complete intervals for the selected work, including
 
 `/studio` `/insights/studio`
 
+### [Submit and review a video](../../apps/web/src/routes/studio_.video.tsx)
+
+Start from a catalogue work or link one before verification. Inspect output tracks and resume an
+interrupted transfer. Review the exact package, recover a lost decision reply, then schedule, replace or
+withdraw a scoped release. Check that a second account sees only its own queues and allowed actions.
+
+`/studio/video` `/studio/video?queue=review` `/studio/video?queue=managed`
+
 ### [Read replies to my writing](../../apps/web/src/routes/insights/conversations.tsx)
 
 From Studio, filter discussions with public replies, open one and return to its row. Continue to the

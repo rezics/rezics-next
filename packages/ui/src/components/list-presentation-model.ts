@@ -49,6 +49,7 @@ const typeFallbacks = new Map<string, ListImageAspect>([
   ['wd:Q21198342', 'portrait'],
   ['schema:PublicationVolume', 'portrait'],
   ['wd:Q1238720', 'portrait'],
+  ['rezics:VideoWork', 'landscape'],
   ['schema:Movie', 'portrait'],
   ['wd:Q11424', 'portrait'],
   ['schema:TVSeries', 'portrait'],
@@ -65,6 +66,7 @@ const typeFallbacks = new Map<string, ListImageAspect>([
 ]);
 
 const factualFallbacks = new Map<string, readonly string[]>([
+  ['rezics:VideoWork', ['schema:duration']],
   ['schema:Movie', ['schema:duration']],
   ['wd:Q11424', ['schema:duration']],
   ['schema:TVSeries', ['schema:numberOfEpisodes']],
@@ -94,7 +96,7 @@ export function fallbackListFactProperties(types: readonly string[]): readonly s
   return firstTypeValue(types, factualFallbacks);
 }
 
-/** Explicit released configuration wins; current Type fallbacks share Cover's portrait default. */
+/** Explicit released configuration takes precedence over Type fallbacks. */
 export function listPresentationForCover(
   subject: Pick<CoverSubject, 'types'>,
   optionalPresentation?: unknown,

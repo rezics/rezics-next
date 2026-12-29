@@ -17,6 +17,23 @@ Publishers can [add Save to REZICS](../save-to-rezics.md) using the public link 
   at most 100 entries. No per-entry reads.
 - **Growth check:** `tests/library-entries-cost.test.ts`: `personal library view and state change stay within their bounds as entries grow`
 
+## Continue watching
+
+The [player](../src/library/video-positions.tsx) reads one IndexedDB key for the
+current account, video and timeline. **Save position** samples the clock once.
+A seek, time update or preview adds no Library writes. The [directory](../src/library/continue/continue-videos.tsx)
+opens on demand. It searches the complete account selection locally, sorts by
+save time and renders six rows per page. Paging and filtering add no requests.
+Only opening a title asks the destination to resolve current availability.
+
+The [adapter](../src/library/continue/video-position-sync.ts) reads at most 4,096
+positions plus one overflow sentinel per account and validates 32 keys at a time.
+A partial or invalid read cannot represent a deletion. The [native sync window](../../../services/kernel/src/application-data/README.md#private-video-positions)
+reads up to 32 physical rows and writes up to 16 revisions per request.
+The [saved cuts story](../src/stories/library/continue/video-positions.stories.tsx)
+puts a second cut of the first title in row seven. Search must find both cuts
+and clearing one must leave the other reachable.
+
 ## Resources
 
 [Web Resources](../src/library/README.md#resources) use the current human account for personal

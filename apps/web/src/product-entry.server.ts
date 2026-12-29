@@ -38,7 +38,7 @@ function siteService(request: Request, path: string, site: ProductEntry, session
   if (path === '/auth/sign-out') return method === 'POST';
   if (path === '/auth/privacy-contact') return method === 'GET' || method === 'HEAD';
   if (/^\/_serverFn\/[^/]+$/.test(path)) return method === 'GET' || method === 'POST';
-  if (path === '/media') return method === 'POST';
+  if (path === '/media' || path.startsWith('/media/video/api/')) return method === 'POST';
   if (path.startsWith('/media/')) return method === 'GET' || method === 'HEAD' || method === 'PUT';
   if (path === '/library/entry') return 'product' in site && site.product === 'library' && method === 'POST';
   return method === 'GET' && Boolean(sessionApi(path));

@@ -10,6 +10,7 @@ import { chapterLimit, chapterMarkers, titleLimit, useLimit, type Chapter } from
 import { line, validLocation } from './format';
 import { OrderActions } from './order-actions';
 import { LocationField } from './preview';
+import { passageKey, passageLocation } from './passage';
 import { maxCitations, type Row } from './project';
 
 function moved<T>(items: T[], from: number, to: number) {
@@ -89,7 +90,7 @@ export function ChapterOrder({
   function passageEditor(draft: Placement) {
     const { chapter, target, at, index, location } = draft;
     const selected = pool[index]!;
-    const existing = pool.findIndex((row) => row.id === selected.id && row.location === line(location));
+    const existing = pool.findIndex((row) => passageKey(row) === passageKey({ ...selected, location: line(location) }));
     const full = existing < 0 && pool.length >= maxCitations;
     function save() {
       if (!validLocation(location) || full) return;
@@ -132,7 +133,8 @@ export function ChapterOrder({
             value: String(i),
             label: (
               <span className="wrap-anywhere">
-                #{i + 1} · <bdi>{row.location || m.cite_inline_whole({}, o)}</bdi> · <bdi>{sourceName(row)}</bdi>
+                #{i + 1} · <bdi>{passageLocation(row) || m.cite_inline_whole({}, o)}</bdi> ·{' '}
+                <bdi>{sourceName(row)}</bdi>
               </span>
             ),
           }))}

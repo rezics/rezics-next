@@ -180,10 +180,17 @@ async function setVisibility(page: Page, collectionId: string, visibility: Nativ
   expect((await nativeCollection(collectionId)).visibility).toBe(visibility);
 }
 
-async function draftNote(page: Page, member: NativeMember, subject: NativeCuratedSubject, note: string) {
+async function draftNote(
+  page: Page,
+  member: NativeMember,
+  subject: NativeCuratedSubject,
+  position: number,
+  note: string,
+) {
   const row = occurrenceRow(page, member.id);
   await row.locator('[data-collection-note-editor] > summary').click();
-  await row.getByRole('textbox', { name: `Note: ${subject.label}`, exact: true }).fill(note);
+  const name = `Note: ${subject.label} (item ${position} on this page)`;
+  await row.getByRole('textbox', { name, exact: true }).fill(note);
   await browserExpect(
     page.locator(`[data-collection-edit-review] [data-operation-kind="note"][data-member-id="${member.id}"]`),
   ).toContainText(note);
@@ -224,7 +231,7 @@ async function expectCollectionHeader(page: Page, title: string, count: number) 
   const heading = page.getByRole('heading', { name: title, level: 1, exact: true });
   await browserExpect(heading).toBeVisible();
   const header = page.locator('header').filter({ has: heading });
-  await browserExpect(header.getByText(`${count} members`, { exact: true })).toBeVisible();
+  await browserExpect(header.getByText(`· ${count} ${count === 1 ? 'item' : 'items'}`, { exact: true })).toBeVisible();
 }
 
 async function expectPublicCollection(
@@ -598,8 +605,8 @@ async function editAndPublishCollections(signal: AbortSignal) {
   for (let step = 0; step < 2; step++) await hidden.getByRole('button', { name: /^Move up:/ }).click();
   const review = alicePage.locator('[data-collection-edit-review]');
   await browserExpect(review.locator('[data-operation-kind="move"]').first()).toBeVisible();
-  await draftNote(alicePage, firstOccurrence, firstSubject, 'First occurrence note');
-  await draftNote(alicePage, duplicateOccurrence, firstSubject, 'Duplicate occurrence note');
+  await draftNote(alicePage, firstOccurrence, firstSubject, 2, 'First occurrence note');
+  await draftNote(alicePage, duplicateOccurrence, firstSubject, 4, 'Duplicate occurrence note');
   expect(await nativeMembers(collectionId)).toEqual(initialMembers);
   await saveCollectionDraft(alicePage);
   const ordered = await nativeMembers(collectionId, 'alice', 2);
@@ -636,7 +643,7 @@ async function editAndPublishCollections(signal: AbortSignal) {
     200,
     'Create a stale editor revision through the native API',
   );
-  await alicePage.getByRole('button', { name: 'Save collection', exact: true }).click();
+  await submitCollectionDraft(alicePage);
   await browserExpect(review.locator('[data-save-outcome="conflict"]')).toBeVisible();
   await browserExpect(titleField).toHaveValue(`${collectionTitle} stale`);
   await browserExpect(review.locator(`[data-collection-basis="${outside.collection.revision}"]`)).toContainText(
@@ -847,9 +854,13 @@ async function editAndPublishCollections(signal: AbortSignal) {
   const removal = review.locator(`[data-operation-kind="remove"][data-member-id="${duplicateOccurrence.id}"]`);
   await browserExpect(removal).toContainText(firstSubject.label);
   await browserExpect(removal).toContainText('Duplicate occurrence note');
-  await alicePage.getByRole('button', { name: 'Save collection', exact: true }).click();
-  const confirmation = alicePage.getByRole('alertdialog', { name: 'Remove selected', exact: true });
-  await browserExpect(confirmation).toContainText('1 selected');
+  await submitCollectionDraft(alicePage);
+  const confirmation = alicePage.getByRole('alertdialog', { name: 'Remove selected · 1', exact: true });
+  const removed = confirmation.getByRole('listitem');
+  await browserExpect(removed).toHaveCount(1);
+  // The curator's original positions include the hidden first item.
+  await browserExpect(removed.getByText(`${firstSubject.label} · Was #4 on this page`, { exact: true })).toBeVisible();
+  await browserExpect(removed.getByText('Duplicate occurrence note', { exact: true })).toBeVisible();
   expect((await nativeCollection(collectionId)).revision).toBe(collectionBeforeRemoval.revision);
   await confirmation.getByRole('button', { name: 'Save collection', exact: true }).click();
   await expectEditorClosed(alicePage);
@@ -903,11 +914,19 @@ async function editAndPublishCollections(signal: AbortSignal) {
 
 async function openCollectionEditor(page: Page) {
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await browserExpect(page.getByRole('button', { name: 'Save collection', exact: true })).toBeEnabled();
+  const save = page.getByRole('button', { name: 'Save collection', exact: true });
+  await browserExpect(save).toBeVisible();
+  await browserExpect(save).toBeDisabled();
+}
+
+async function submitCollectionDraft(page: Page) {
+  const save = page.getByRole('button', { name: 'Save collection', exact: true });
+  await browserExpect(save).toBeEnabled();
+  await save.click();
 }
 
 async function saveCollectionDraft(page: Page) {
-  await page.getByRole('button', { name: 'Save collection', exact: true }).click();
+  await submitCollectionDraft(page);
   await expectEditorClosed(page);
 }
 
@@ -978,8 +997,8 @@ async function sharePublishedBookOccurrence() {
   await owner.goto(listUrl.href, { waitUntil: 'domcontentloaded' });
   await pageReady(owner);
   await openCollectionEditor(owner);
-  await draftNote(owner, first, book, firstNote);
-  await draftNote(owner, shared, book, sharedNote);
+  await draftNote(owner, first, book, 1, firstNote);
+  await draftNote(owner, shared, book, 2, sharedNote);
   expect((await nativeMembers(collectionId)).map(({ note }) => note)).toEqual([null, null]);
   await saveCollectionDraft(owner);
   expect((await nativeMembers(collectionId)).map(({ id, note }) => [id, note])).toEqual([

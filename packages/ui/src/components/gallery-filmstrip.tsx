@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Film, Image, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Image, Play } from 'lucide-react';
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { MediaButton } from './media-viewer';
 import { ScrollArea, ScrollBar } from '../shadcn/scroll-area';
@@ -35,12 +35,14 @@ export function GalleryFilmstrip({
   onSelect,
   activeRef,
   renderThumbnail,
+  renderWorkThumbnail,
 }: {
   entries: readonly GalleryEntry[];
   index: number;
   messages: GalleryMessages;
   onSelect: (index: number) => void;
   activeRef: Ref<HTMLButtonElement>;
+  renderWorkThumbnail: ((entry: Extract<GalleryEntry, { kind: 'work' }>) => ReactNode) | undefined;
   renderThumbnail: ((entry: Extract<GalleryEntry, { kind: 'image' }>) => ReactNode) | undefined;
 }) {
   const entry = entries[index]!;
@@ -90,7 +92,7 @@ export function GalleryFilmstrip({
               key={item.id}
               type="button"
               aria-pressed={item === entry}
-              aria-label={item.kind === 'image' ? `${number + 1}. ${item.title}` : item.title}
+              aria-label={item.kind === 'image' || item.repeated ? `${number + 1}. ${item.title}` : item.title}
               lang={item.lang}
               title={item.title}
               tabIndex={item === entry ? 0 : -1}
@@ -101,14 +103,24 @@ export function GalleryFilmstrip({
               {item.kind === 'work' ? (
                 <span className="grid size-full place-items-center text-foreground">
                   {item.medium === 'video' ? (
-                    <Film aria-hidden className="size-5" />
+                    <>
+                      {renderWorkThumbnail?.(item)}
+                      {item.repeated && (
+                        <span
+                          aria-hidden
+                          className="absolute start-1 bottom-1 rounded-sm bg-black/80 px-1 text-xs text-white tabular-nums"
+                        >
+                          {number + 1}
+                        </span>
+                      )}
+                      <Play
+                        aria-hidden
+                        className="relative size-5 fill-current group-has-[img:not([hidden])]/thumbnail:text-white group-has-[img:not([hidden])]/thumbnail:drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]"
+                      />
+                    </>
                   ) : (
                     <Image aria-hidden className="size-5" />
                   )}
-                </span>
-              ) : item.kind === 'video' ? (
-                <span className="grid size-full place-items-center text-foreground">
-                  <Play aria-hidden="true" className="size-5 fill-current" />
                 </span>
               ) : (
                 <>
@@ -117,6 +129,12 @@ export function GalleryFilmstrip({
                     {number + 1}
                   </span>
                 </>
+              )}
+              {item === entry && (
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-px rounded-[inherit] border-2 border-primary ring-1 ring-background ring-inset"
+                />
               )}
             </MediaButton>
           ))}

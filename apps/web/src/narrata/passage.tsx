@@ -74,7 +74,9 @@ export function GamebookDecision({ locale, passage, disabled, onChoose, showRetu
         const labelId = prior ? descriptionId + '-label' : undefined;
         const label = (
           <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-            <bdi id={labelId} className="min-w-0 wrap-anywhere">{option.label}</bdi>
+            <bdi id={labelId} className="min-w-0 wrap-anywhere">
+              {option.label}
+            </bdi>
             {prior && (
               <span id={descriptionId} className="ms-auto text-xs text-muted-foreground">
                 {copy.priorAnswer}
@@ -189,6 +191,7 @@ export function GamebookText({
           lang={language ?? undefined}
         >
           <DocumentBody
+            linkedVideos
             className="post-reading-document"
             locale={locale}
             renderExtension={(occurrence) => {

@@ -94,10 +94,6 @@ test('bundled item properties declare relation metadata except qualifier-only an
   });
 });
 
-test('every bundled type uses the published portrait cover frame', () => {
-  for (const type of Object.values(types)) expect(type.coverRatio).toBe('5:7');
-});
-
 test('a work names its representative edition for each language', () => {
   const representative = properties['rezics:representativeEdition'];
   expect(representative).toMatchObject({

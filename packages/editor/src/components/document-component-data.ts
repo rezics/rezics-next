@@ -1,3 +1,5 @@
+import { isVideoReference } from '@rezics/document/snapshot';
+
 /** Clipboard metadata is existing node data in inert DOM attributes, never executable component code. */
 function json(value: string | null): unknown {
   if (value === null) return undefined;
@@ -95,7 +97,7 @@ export function parseMediaAttributes(element: HTMLElement): Record<string, unkno
     common(value) &&
     Object.keys(value).every((name) => allowed.has(name)) &&
     nonempty(value.src) &&
-    ['audio', 'video', 'file'].includes(String(value.kind)) &&
+    (value.kind === 'audio' || value.kind === 'file') &&
     typeof value.caption === 'string'
     ? value
     : false;
@@ -126,4 +128,21 @@ export function normalizeMediaClipboardDOM(root: ParentNode): void {
     replacement.textContent = attrs.alt || 'Image';
     image.replaceWith(replacement);
   }
+}
+
+const videoFields = [...commonNames, 'reference', 'caption', 'conceal'];
+export function videoDOMAttributes(attrs: Record<string, unknown>): Record<string, string> {
+  return { 'data-document-video': JSON.stringify(fields(attrs, videoFields)) };
+}
+
+export function parseVideoAttributes(element: HTMLElement): Record<string, unknown> | false {
+  const value = json(element.getAttribute('data-document-video'));
+  return record(value) &&
+    common(value) &&
+    Object.keys(value).every((name) => videoFields.includes(name)) &&
+    isVideoReference(value.reference) &&
+    typeof value.caption === 'string' &&
+    typeof value.conceal === 'boolean'
+    ? value
+    : false;
 }

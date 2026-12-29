@@ -26,7 +26,7 @@ import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
-import { atlasEditor } from './atlas-editor';
+import { studioBlocksEditor } from './blocks-editor';
 import { chapterEditor } from './chapter-editor';
 import type { chapterDestinations } from './narrata-choice';
 import { readDraftPointLocation } from './hosted-draft-point-location';
@@ -334,7 +334,7 @@ function Editor({
   const language = placement?.language ?? locale;
   const outlineRevision = placement?.revisionId ?? owner?.item.headRevisionId;
   const extensions = useMemo(() => {
-    if (selection.kind !== 'chapter' || !outlineRevision) return atlasEditor;
+    if (selection.kind !== 'chapter' || !outlineRevision) return studioBlocksEditor;
     return chapterEditor({
       destinations,
       outline: { catalogueId: selection.catalogueId, revision: outlineRevision, native: hostedOutlineWindowNative },

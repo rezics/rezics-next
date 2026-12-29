@@ -394,17 +394,26 @@ const shortcuts = ['[[', '/subject'];
 // Template definitions also mount this editor, but only Posts support Atlas blocks.
 const postShortcuts = [...shortcuts, '/atlas'];
 const templateShortcuts = [...postShortcuts, '/template'];
+const videoShortcuts = [...postShortcuts, '/video'];
+const allShortcuts = [...templateShortcuts, '/video'];
 export function BoardEditor({
   Launch,
   groupInserts = false,
   ...props
 }: ComponentProps<typeof PreferredRichTextEditor> & { Launch?: typeof TemplateLaunch; groupInserts?: boolean }) {
   const mode = useTemplateMode();
+  const enabledShortcuts = props.renderVideo
+    ? mode === 'active'
+      ? allShortcuts
+      : videoShortcuts
+    : mode === 'active'
+      ? templateShortcuts
+      : postShortcuts;
   return (
     <PreviewScope>
       <PreferredRichTextEditor
         {...props}
-        extensionShortcuts={Launch ? (mode === 'active' ? templateShortcuts : postShortcuts) : shortcuts}
+        extensionShortcuts={Launch ? enabledShortcuts : shortcuts}
         resolveExtensionPaste={pastedSubject}
         renderExtensionTools={(tools) => {
           const inserts = (

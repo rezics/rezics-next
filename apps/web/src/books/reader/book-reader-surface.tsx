@@ -1070,6 +1070,7 @@ function BookReaderView({
               <AtlasDisclosureProvider value={{ chapter: hostedChapterNumber(page) }}>
                 <PostReadingBody
                   {...page.body}
+                  linkedVideos={!!online && !offline && state.state === 'ready'}
                   {...(online && !offline && state.state === 'ready'
                     ? {
                         renderExtension: story

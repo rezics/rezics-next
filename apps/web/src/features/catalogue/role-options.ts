@@ -12,7 +12,23 @@ const choices = {
     'sample',
   ],
   'rezics:workUse': ['depiction', 'excerpt', 'sample', 'quotation', 'reference', 'adaptation', 'tribute'],
-  'rezics:galleryVideoPurpose': ['trailer', 'mv', 'opening', 'ending', 'promo', 'clip'],
+  'rezics:galleryVideoPurpose': [
+    'trailer',
+    'mv',
+    'opening',
+    'ending',
+    'promo',
+    'clip',
+    'teaser',
+    'gameplay',
+    'demo',
+    'tutorial',
+    'showcase',
+    'interview',
+    'behind_the_scenes',
+    'performance',
+  ],
+  'rezics:watchStatus': ['official', 'unofficial'],
 } as const;
 
 export function roleOptions(id: string) {

@@ -54,7 +54,7 @@ export function CreateSubjectSession({ search }: { search: ReturnType<typeof cre
       onNavigate={(href) => window.location.assign(href)}
       reader={editorWork.reader}
       readerLive={editorWork.live}
-      {...(relatedWorkHandoff ? { token: relatedWorkHandoff } : {})}
+      {...(relatedWorkHandoff ? { token: relatedWorkHandoff } : { initialType: search.type })}
       identityIntake={identityIntake}
       transport={transport}
     />

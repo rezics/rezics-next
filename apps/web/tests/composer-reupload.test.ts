@@ -77,6 +77,7 @@ test('a copied image binds to the new discussion or edited post without reclaimi
               ...text.doc,
               content: [
                 { type: 'image', attrs: { id: 'owned-image', src: ownId, alt: 'Existing chart' } },
+                { type: 'video', attrs: { id: 'clip', reference: { subjectId: id(10) }, conceal: true } },
                 ...text.doc.content!,
               ],
             },
@@ -149,6 +150,12 @@ test('a copied image binds to the new discussion or edited post without reclaimi
       else expect(command).toMatchObject({ revisionId: id(8) });
       expect(command.mediaIds.toSorted()).toEqual(opening ? [copiedId] : [ownId, copiedId]);
       expect(upload.imageSources(command.body).toSorted()).toEqual(command.mediaIds.toSorted());
+      if (!opening) {
+        expect(command.body.doc.content?.find((node) => node.type === 'video')?.attrs?.reference).toEqual({
+          subjectId: id(10),
+        });
+        expect(command.mediaIds).not.toContain(id(10));
+      }
       const serialized = JSON.stringify(command.body);
       expect(serialized).toContain('引用図');
       expect(serialized).toContain('Keep this paragraph.');

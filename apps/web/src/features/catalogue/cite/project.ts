@@ -1,4 +1,6 @@
+import type { VideoReference } from '@rezics/document/snapshot';
 import * as v from 'valibot';
+import { passageKey, validPin, videoSource } from './passage';
 import { chaptersSchema, orderOf, type Chapter } from './chapters';
 import { citationId, validOrigin } from './address';
 import { authorsSchema, type Author } from './authors';
@@ -24,6 +26,7 @@ const entry = v.strictObject({
   id,
   revision: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
   review: v.exactOptional(v.boolean()),
+  video: v.exactOptional(v.custom<VideoReference>(validPin)),
   location: v.pipe(
     v.string(),
     v.check((value) => validLocation(value) && value === line(value)),
@@ -42,6 +45,8 @@ export type Row = Coordinate & { source?: Source; authors?: Author[] };
 export type ReadSource = (id: string, signal: AbortSignal) => Promise<Source | null>;
 
 export function projectFile(rows: readonly Row[], numbered: boolean, chapters?: Chapter[]) {
+  if (rows.some(({ id, video }) => video !== undefined && (!validPin(video) || video.subjectId !== id)))
+    throw new Error('Invalid video citation');
   const byId = new Map(rows.flatMap(({ id, authors }) => (authors ? [[id, authors] as const] : [])));
   return (
     JSON.stringify({
@@ -50,10 +55,11 @@ export function projectFile(rows: readonly Row[], numbered: boolean, chapters?: 
       numbered,
       ...(chapters && { chapters }),
       ...(byId.size && { authors: Array.from(byId, ([id, names]) => ({ id, names })) }),
-      citations: rows.map(({ id, revision, location, review }) => ({
+      citations: rows.map(({ id, revision, location, video, review }) => ({
         id,
         revision,
         location,
+        ...(video && { video }),
         ...(review ? { review: true } : {}),
       })),
     }) + '\n'
@@ -61,7 +67,8 @@ export function projectFile(rows: readonly Row[], numbered: boolean, chapters?: 
 }
 
 function distinctLocations(rows: readonly Coordinate[]) {
-  const distinct = new Set(rows.map((row) => JSON.stringify([row.id, row.location])));
+  if (rows.some(({ id, video }) => video && video.subjectId !== id)) throw new Error('Mismatched video citation');
+  const distinct = new Set(rows.map(passageKey));
   if (distinct.size !== rows.length) throw new Error('Duplicate citation');
 }
 
@@ -89,7 +96,8 @@ export async function openProject(file: Uint8Array | { size: number; arrayBuffer
 
 export function refreshRow(row: Row, source: Source | null): Row {
   const { source: previous, ...coordinate } = row;
-  if (!source || source.id !== row.id) return { ...coordinate, review: true };
+  if (!source || source.id !== row.id || (row.video && !videoSource(source.subjectType)))
+    return { ...coordinate, review: true };
   const review =
     !!row.review ||
     source.revision !== row.revision ||

@@ -360,6 +360,7 @@ export function RevisionArticle({
           <PreviewImages.Provider value={(id) => revisionDocumentImage(page.documentMedia, page.revision, id)}>
             <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
               <PostReadingBody
+                linkedVideos
                 inlineOutline={inlineOutline}
                 renderExtension={(occurrence) =>
                   renderSubjectExtension(occurrence, { ...identity, threadId: page.thread.id, immutable: true })

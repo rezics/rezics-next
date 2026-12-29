@@ -12,6 +12,7 @@ import {
   type ApplicationDataValues,
   type KernelClient,
 } from '@rezics/client';
+import { encodeVideoPosition, videoPositionId } from '@rezics/operations/account-sync';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { createLifecycleCommands, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
@@ -79,7 +80,7 @@ const createSettings = () => ({ ...settings, generation: 0, expectedRevision: 0,
 
 async function expectPrivateChanges(
   accountId: string,
-  app: 'launcher' | 'game_saves',
+  app: 'launcher' | 'game_saves' | 'sync_video_positions',
   committedKeys: string[],
   privateValues: string[],
 ) {
@@ -447,6 +448,71 @@ test('slots share a revision and replay never restores an erased save or affects
   await expect(writeGameSave(web, id, { ...other, expectedRevision: 1, key: uuid() })).rejects.toMatchObject({
     status: 503,
   });
+});
+
+test('a saved millisecond belongs to one account and cut, and a stale save cannot undo a clear', async () => {
+  const accountId = await person();
+  const client = await website(accountId, 'app_data:read app_data:write');
+  const data = client.accounts({ accountId })['application-data'];
+  const positions = data.sync({ area: 'video-positions' });
+  const read = () => positions.get({ query: {} });
+  const first = {
+    subjectId: uuid(),
+    timelineId: uuid(),
+    title: 'Harbour Lights',
+    positionMs: 42137,
+    durationMs: 70000,
+    savedAt: 1,
+  };
+  const recut = { ...first, timelineId: uuid(), positionMs: 123 };
+  const id = await videoPositionId(accountId, first);
+  const other = await videoPositionId(accountId, recut);
+  const key = uuid();
+  const save = (value: string | null, expectedRevision = 0, requestKey = uuid()) =>
+    positions.put(
+      { operation: 'save', generation: 0, changes: [{ id, expectedRevision, value }] },
+      { headers: { 'idempotency-key': JSON.stringify(requestKey) } },
+    );
+  expect((await save(encodeVideoPosition(recut))).status).toBe(400);
+  expect((await save(encodeVideoPosition({ ...first, positionMs: first.durationMs }))).status).toBe(400);
+  expect((await save(JSON.stringify({ ...first, manifestUrl: 'private-handle' }))).status).toBe(400);
+  const initial = encodeVideoPosition(first);
+  expect((await save(initial, 0, key)).status).toBe(200);
+  const secondKey = uuid();
+  expect(
+    (
+      await positions.put(
+        {
+          operation: 'save',
+          generation: 0,
+          changes: [{ id: other, expectedRevision: 0, value: encodeVideoPosition(recut) }],
+        },
+        { headers: { 'idempotency-key': JSON.stringify(secondKey) } },
+      )
+    ).status,
+  ).toBe(200);
+  const foreign = await person();
+  expect(
+    (
+      await client
+        .accounts({ accountId: foreign })
+        ['application-data'].sync({ area: 'video-positions' })
+        .get({ query: {} })
+    ).status,
+  ).toBe(403);
+  expect((await read()).data?.items).toEqual([
+    { id, revision: 1, value: initial },
+    { id: other, revision: 1, value: encodeVideoPosition(recut) },
+  ]);
+  const clearKey = uuid();
+  expect((await save(null, 1, clearKey)).status).toBe(200);
+  expect((await save(initial, 1)).status).toBe(409);
+  expect((await save(initial, 0, key)).status).toBe(200);
+  expect((await read()).data?.items).toEqual([
+    { id: other, revision: 1, value: encodeVideoPosition(recut) },
+    { id, revision: 2, value: null },
+  ]);
+  await expectPrivateChanges(accountId, 'sync_video_positions', [key, secondKey, clearKey], [first.title, id, other]);
 });
 
 test('a private Atlas journal is isolated from the Launcher and clearing fences stale playthroughs', async () => {

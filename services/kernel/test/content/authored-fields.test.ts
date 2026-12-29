@@ -231,7 +231,7 @@ test('append refuses a non-account acting principal even when the subject comman
 test('append requires a live command and rejects invalid documents, licences, languages and media nodes', async () => {
   const value = input();
   await expect(appendAuthoredField({} as CommandTransaction, value)).rejects.toBeInstanceOf(TypeError);
-  const mediaDocument = (type: 'image' | 'media') => ({
+  const mediaDocument = (type: 'image' | 'media' | 'video') => ({
     version: 'rezics-document-v1',
     profile: 'blocks',
     doc: {
@@ -239,7 +239,10 @@ test('append requires a live command and rejects invalid documents, licences, la
       content: [
         {
           type,
-          attrs: { id: 'hotlink', src: 'https://example.com/asset', ...(type === 'media' ? { kind: 'video' } : {}) },
+          attrs:
+            type === 'video'
+              ? { id: 'video', reference: { subjectId: '0193b000-0000-7000-8000-000000000102' } }
+              : { id: 'hotlink', src: 'https://example.com/asset', ...(type === 'media' ? { kind: 'audio' } : {}) },
         },
       ],
     },
@@ -253,6 +256,7 @@ test('append requires a live command and rejects invalid documents, licences, la
     { ...value, document: fromPlainText('x'.repeat(2 * 1024 * 1024)) },
     { ...value, document: mediaDocument('image') },
     { ...value, document: mediaDocument('media') },
+    { ...value, document: mediaDocument('video') },
   ];
   await command(async (tx) => {
     for (const bad of invalid) await expect(appendAuthoredField(tx, bad)).rejects.toThrow();

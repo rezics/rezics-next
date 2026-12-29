@@ -135,9 +135,20 @@ function hostedRoute(id: string): string {
 
 /** Accept the Web reader's complete frozen chapter selection without normalizing the incoming query. */
 export function parseBookChapterLink(input: unknown, webOrigin: string): BookChapterRoute | undefined {
+  return bookChapterLink(input, webOrigin, 'document');
+}
+
+function bookChapterLink(
+  input: unknown,
+  webOrigin: string,
+  purpose: 'document' | 'launch',
+): BookChapterRoute | undefined {
   if (typeof input !== 'string') return;
   const address = launchAddress(input, webOrigin);
-  if (!address || address.hash || address.search.length > maxSearchAndHashLength) return;
+  if (!address || address.search.length + address.hash.length > maxSearchAndHashLength) return;
+  // A Website redirect appends an empty fragment to prevent inheriting a private one.
+  const websiteExit = purpose === 'launch' && address.scheme === 'https' && address.hash === '#';
+  if (address.hash && !websiteExit) return;
   const { pathname, search } = address;
   const book = bookReaderPath(pathname);
   if (!book) return;
@@ -237,7 +248,7 @@ export function isBookChapterCheckpoint(input: unknown): input is string {
 }
 
 export function parseLaunchLink(input: unknown, webOrigin: string): LaunchRoute | undefined {
-  return parseSubjectLink(input, webOrigin) ?? parseBookChapterLink(input, webOrigin);
+  return parseSubjectLink(input, webOrigin) ?? bookChapterLink(input, webOrigin, 'launch');
 }
 
 /** A launch contains at most one link, including links that fail route validation. */

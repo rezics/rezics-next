@@ -31,6 +31,7 @@ const activities = new Map([
   ['game.addon', playing],
   ['anime.series', watching],
   ['anime.film', watching],
+  ['video.work', watching],
   ['anime.season', watching],
   ['anime.episode', watching],
   ['recipe.cooking', cooking],

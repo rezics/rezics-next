@@ -24,6 +24,7 @@
     "./source-classification": "./src/source-classification.ts",
     "./source-statistic-observation": "./src/source-statistic-observation.ts",
     "./vndb-work-tag-snapshot": "./src/vndb-work-tag-snapshot.ts",
+    "./video": "./src/video.ts",
     "./media-import": "./src/media-import.ts",
     "./knowledge-media": "./src/knowledge-media.ts",
     "./research-table": "./src/research-table.ts",

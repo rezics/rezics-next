@@ -105,6 +105,45 @@ test('selected values remain useful without citations or optional metadata, with
   expect(partialHtml).not.toContain('CC0-1.0');
 });
 
+test('a video can cite its watch address without offering a second provider action', async () => {
+  const { gameDefinitions, gameId, gameSnak, gameStatement, gameSubjectRead } =
+    await import('../src/kernel/fixtures/game-showcase');
+  const { SelectedFacts } = await import('../src/features/catalogue/subject-facts-view');
+  const read = gameSubjectRead(gameId(930));
+  const property = 'rezics:watchUrl';
+  const watch = 'https://www.youtube.com/watch?v=M7lc1UVf-VE';
+  const short = 'https://youtu.be/M7lc1UVf-VE?t=9';
+  const interview = 'https://www.youtube.com/watch?v=abc12345678';
+  const press = 'https://north-quay.example/press/launch';
+  const trailer = 'https://north-quay.example/watch/launch';
+  const citation = (url: string) => ({ hash: url, parts: [gameSnak('schema:url', url)] });
+  const title = gameStatement('schema:inLanguage', 'en');
+  title.references = [citation(short)];
+  const statement = gameStatement(property, watch);
+  statement.references = [citation(watch), citation(short), citation(trailer), citation(interview), citation(press)];
+  read.subject.statements = {
+    'schema:inLanguage': [title],
+    [property]: [statement, gameStatement(property, trailer)],
+    'schema:sameAs': [gameStatement('schema:sameAs', 'https://www.youtube.com/shorts/M7lc1UVf-VE')],
+  };
+  const page = explainSubjectSources(read, 'en', gameDefinitions);
+  const selected = renderToString(
+    createElement(SelectedFacts, {
+      property,
+      read: { ok: true, release: gameDefinitions, public: read, source: null },
+      locale: 'en',
+    }),
+  );
+  for (const html of [render({ kind: 'ready', page }, 'references'), selected]) {
+    expect(html).toContain(short);
+    expect(html).toContain(trailer);
+    expect(html).not.toMatch(/href="[^"]*(?:M7lc1UVf-VE|north-quay\.example\/watch\/launch)/);
+    expect(html).toContain(`href="${interview}"`);
+    expect(html).toContain(`href="${press}"`);
+  }
+  expect(statement.references[1]).toEqual(citation(short));
+});
+
 test('only selected disclosed values and their reference parts are explained; hidden targets and locators stay concealed', () => {
   const fixture = catalogueSourcesFixture();
   const statements = fixture.read.subject.statements;

@@ -73,12 +73,12 @@ export default {
       WEBSITE_SCOPES: stagedRelease ? { type: 'secret' } : { type: 'text', value: websiteWorkerScopes(process.env) },
       WEBSITE_CLIENT_ID: fixtureBinding(process.env.WEBSITE_CLIENT_ID ?? ''),
       NATIVE_MEDIA_STORAGE_TOKEN: fixtureBinding(
-        process.env.WEB_TEST_STATE_DIR ? (process.env.NATIVE_MEDIA_STORAGE_TOKEN ?? '') : '',
+        !hostedBuild && process.env.WEB_TEST_STATE_DIR ? (process.env.NATIVE_MEDIA_STORAGE_TOKEN ?? '') : '',
       ),
       WEBSITE_CLIENT_KEY: { type: 'secret' },
       READS_10S: { type: 'rate-limit', namespace: '1001', simple: { limit: 100, period: 10 } },
       READS_60S: { type: 'rate-limit', namespace: '1002', simple: { limit: 300, period: 60 } },
-      ...(process.env.LOCAL_MEDIA_ORIGIN && process.env.LOCAL_MEDIA_TOKEN
+      ...(!hostedBuild && process.env.LOCAL_MEDIA_ORIGIN && process.env.LOCAL_MEDIA_TOKEN
         ? {
             LOCAL_MEDIA_ORIGIN: { type: 'text', value: process.env.LOCAL_MEDIA_ORIGIN },
             LOCAL_MEDIA_TOKEN: { type: 'secret' },

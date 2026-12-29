@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Cover, usableCoverVariants } from '@rezics/ui/cover';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { coverSrc } from '../../media/cover-src';
+import { VideoListPoster } from '../../video/summary';
 import { coverOf, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -86,12 +87,14 @@ export function feedCardVisual(item: FeedItem, title: string): ReactNode {
   const summary = item.summary;
   if ('label' in summary) {
     const cover = coverOf(summary);
-    if (!cover || !usableCoverVariants(cover.variants).length) return;
+    const video = item.destination.kind === 'subject' && summary.type === 'rezics:VideoWork' && !cover;
+    if (!video && (!cover || !usableCoverVariants(cover.variants).length)) return;
     return (
       <div className="pointer-events-none w-6 shrink-0 [&_button]:pointer-events-auto">
         <Cover
           subject={coverSubject(summary.id, title, summary)}
           cover={cover}
+          emptyVisual={video ? <VideoListPoster compact subjectId={summary.id} /> : undefined}
           size="fill"
           src={coverSrc}
           frameClassName="rounded-sm"

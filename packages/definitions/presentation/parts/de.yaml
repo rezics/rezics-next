@@ -12,6 +12,9 @@ types:
   rezics:SoftwareComponent: "Softwarekomponente"
   rezics:RecipeStep: "Zubereitungsschritt"
 properties:
+  schema:subtitleLanguage: "Untertitelsprache"
+  rezics:watchStatus: "Status des Uploads"
+  rezics:watchTimeline: "Passende Zeitleiste"
   rezics:watchUrl: "Wiedergabe-URL"
   rezics:musicUse: "Musikfunktion"
   rezics:workUse: "Verwendung"
@@ -66,3 +69,31 @@ typeDescriptions:
   rezics:DocumentWork: "Eine separat zitierbare Anleitung, ein Handbuch oder ein Dokument mit Versionshinweisen."
   rezics:SoftwareComponent: "Ein eigenständig benanntes Modul oder Plug-in."
   rezics:RecipeStep: "Ein einzeln diskutierbarer und zitierbarer Arbeitsschritt in einem Rezept."
+propertyDescriptions:
+  schema:subtitleLanguage: "Eine für diese Wiedergabe belegte Untertitelsprache."
+  rezics:watchStatus: "Gibt an, ob der Upload aus offizieller Quelle stammt. Bei Unklarheit weglassen."
+  rezics:watchTimeline: "Öffentliche UUID der Zeitleiste, die nachweislich dieser Schnittfassung entspricht. Erteilt keine Wiedergaberechte."
+libraryProfiles:
+  video.work:
+    states:
+      planned: 'Möchte ansehen'
+      in_progress: 'Sehe gerade'
+      completed: 'Gesehen'
+      paused: 'Pausiert'
+      dropped: 'Abgebrochen'
+    units:
+      scalar_amount:
+        minute:
+          label: 'Minute'
+          countForms:
+            one: 'Minute'
+            other: 'Minuten'
+    copyKinds:
+      physical: 'Physisch'
+      digital: 'Digital'
+    copyStatuses:
+      physical:
+        owned: 'Im Besitz'
+        disposed: 'Abgegeben'
+      digital:
+        owned: 'Im Besitz'

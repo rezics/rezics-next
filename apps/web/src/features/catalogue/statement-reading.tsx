@@ -9,6 +9,7 @@ import type {
   StatementRelated,
   StatementScalarRead,
 } from './statement-editor-contract';
+import { isWatchDestination, type WatchDestinations } from './watch-evidence';
 import { isolatedWorkReading, type WorkReadingValueProps } from './work-reading-port';
 
 export type { StatementFieldsRead, StatementRelated, StatementScalarRead };
@@ -78,16 +79,34 @@ export function PartValue({
   read,
   locale,
   reading,
+  watches,
 }: {
   part: SnakInput;
   read: StatementScalarRead;
   locale: string;
   reading?: StatementReadingPort;
+  watches?: WatchDestinations;
 }) {
   const port = useStatementReading(reading);
   const definition = read.release.properties[part.property.id];
   if (!definition) return <span>{m.candidate_value_unavailable({}, { locale: locale as never })}</span>;
-  if (part.property.id === LANGUAGE_PROPERTY && part.value.type === 'value' && typeof part.value.content === 'string') {
+  if (
+    definition.datatype === 'url' &&
+    part.property.id !== 'rezics:watchUrl' &&
+    part.value.type === 'value' &&
+    typeof part.value.content === 'string' &&
+    isWatchDestination(watches, part.value.content)
+  )
+    return (
+      <bdi dir="ltr" className="break-all">
+        {part.value.content}
+      </bdi>
+    );
+  if (
+    (part.property.id === LANGUAGE_PROPERTY || part.property.id === 'schema:subtitleLanguage') &&
+    part.value.type === 'value' &&
+    typeof part.value.content === 'string'
+  ) {
     const code = part.value.content;
     const name = languageName(code, locale);
     if (name && name !== code)

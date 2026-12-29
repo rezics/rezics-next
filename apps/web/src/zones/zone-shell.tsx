@@ -54,11 +54,13 @@ import { advanceZoneCallback, type ZoneCallbackIdentity } from './callback';
 import {
   disclosedZoneListReturn,
   parseZoneVisit,
+  zoneSubjectHref,
   zoneVisitFromRequest,
   zoneVisitHref,
   zoneVisitReturn,
   zoneVisitWithoutCursor,
   type ZoneVisit,
+  withZoneListReturn,
 } from './visit';
 import type { ReceivedZonePage } from './receive';
 import { useZoneWithdrawal } from './use-zone-withdrawal';
@@ -1117,7 +1119,10 @@ function ZoneSubjectPage({
   const tabs = common.tabs ?? [];
   const relations = common.relations ?? {};
   const tabLabels = viewTabLabels();
-  const base = `/${encodeURIComponent(locale)}/zones/${encodeURIComponent(zone.id)}/subjects/${encodeURIComponent(subjectId)}`;
+  const base = zoneSubjectHref(locale, zone.id, subjectId);
+  const mediaVisit =
+    withZoneListReturn(zoneSubjectHref(locale, zone.id, subjectId, view), locale, listReturn?.href) +
+    (location.hash.startsWith('video?') || location.hash.startsWith('media-') ? '#' + location.hash : '');
   const actions = (subject: SubjectActionsInput) => {
     const canonicalHref = subjectHref(
       { id: subject.id, label: subjectPageTitle(page, subject.locale) },
@@ -1180,6 +1185,7 @@ function ZoneSubjectPage({
             return (
               <SubjectPage
                 page={zonePage}
+                currentHref={mediaVisit}
                 locale={locale}
                 messages={subjectPageMessages()}
                 reader={personal?.reader ?? defaultReader}
@@ -1211,6 +1217,7 @@ function ZoneSubjectPage({
           return (
             <SubjectViewPage
               page={zonePage}
+              currentHref={view === 'gallery' ? mediaVisit : undefined}
               detailNavigation={
                 view === 'details' || view === 'characters'
                   ? { base, locale, tabs, labels: tabLabels, zoneListReturn: listReturn?.href }

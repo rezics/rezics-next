@@ -51,6 +51,7 @@ import { KnowledgeWorkspaceNavigation } from './workspace-navigation';
 import { KnowledgeSubjectPicker } from './subject-picker';
 import type { ReferenceSearch } from './reference-finder';
 import type { LocalReferenceSource } from './reference-local';
+import { videoDraftEditor } from '../video/document-editor';
 import { useQuickReferences } from './reference-quick';
 import { KnowledgeReferenceAuthoring } from './reference-authoring';
 import { PrivateSourceComparison } from './public-comparison';
@@ -4490,6 +4491,7 @@ function DocumentDraftFields({
           {...(passage ? {passageRef: passage} : {})}
           {...(replaceBlock ? { replaceBlockRef: replaceBlock } : {})}
           {...quick.editor}
+          {...(draft.body.profile === 'blocks' && !preview ? videoDraftEditor : {})}
           {...(preview === undefined
             ? {}
             : {

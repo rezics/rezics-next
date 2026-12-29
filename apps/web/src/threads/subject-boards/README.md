@@ -300,7 +300,7 @@ is never updated in the background.
 board. Review the copy and add fields in a separate editor before saving a private draft. Closing the template
 editor returns to the Post. The portable blank board below remains available independently.
 
-In a new Post on a phone, expand Subjects and more beside the image control to find the Subject, board, map and Atlas tools. Keyboard shortcuts also work while the group is closed.
+In a new Post on a phone, expand Subjects and more beside the image control to find the Subject, board, map, Atlas and Video tools. Keyboard shortcuts also work while the group is closed.
 
 In a Blocks Post or reply, use Subject, type `[[` or `/subject`, or paste a plain REZICS Subject address.
 Choosing a search result inserts it immediately. Account mentions retain `@`. Text beside an occurrence gives
@@ -311,6 +311,31 @@ Moving or typing beside the reference can change automatic presentation. An expl
 color. Rankings count placed items in order. Matrices combine row and column labels. Grids let each cell ask its own
 question. Default grids and matrices are three by three. Editing a label keeps placements. Moving a row or column
 moves its entries, and deleting one returns its contents to the pool. Unplaced candidates remain visible to readers.
+
+### Cite a video
+
+In your own Post or reply, choose **Video** or type `/video`. Search for a video, film or episode
+by title or paste its REZICS address. **Add a missing video to the catalogue** opens creation in
+a separate tab. Return and select the new record. Leave the current selection in place for the
+work as a whole. To cite a particular edit, [choose a cut and range](../../../../../docs/products/knowledge/cite.md#cite-a-video-passage).
+Add your own caption and optionally hide the video and caption together. Insert the block.
+Use **Edit video citation** to change the range, caption or spoiler setting, or remove it.
+
+In a published reading, reveal the spoiler if needed, then choose **Open video**. The work
+and its playback options are checked for this reader. **Back to citation** returns to the
+button in the text. For a missing cut the timing and your caption remain readable. A hidden
+work supplies no title or destination. Draft previews without linked reading show the caption
+and time after disclosure.
+
+On a video’s Global page, **Posts citing this video** lists each visible occurrence separately.
+**Next page** can continue past a page with no visible matches. Open a row to load the discussion
+under current access. A matching revision focuses the exact visible button. A changed revision
+or concealed block leaves the reader at the Post. Following a link never reveals a spoiler.
+
+Current discussion Posts and full live reviews supply the thread, Post, revision and block IDs
+to the player. The host and the work must both remain available. An exact historical reading
+or a translation cites the work independently. The player receives only the selected reference
+and host IDs. It does not receive the Post body or caption.
 
 ### Choosing entries for a board
 

@@ -142,6 +142,7 @@ const topics = {
   identifiers: ['schema:isbn', 'schema:gtin', 'schema:catalogNumber', 'schema:identifier', 'schema:sameAs'],
   links: [
     'schema:url',
+    'rezics:watchUrl',
     'wdt:P973',
     'schema:citation',
     'rezics:furtherReading',
@@ -155,7 +156,14 @@ const order = Object.keys(topics) as DetailTopic[];
 const fields = new Map<string, DetailTopic>();
 for (const topic of order) for (const property of topics[topic]) fields.set(property, topic);
 
-const media = ['schema:Movie', 'schema:TVSeries', 'schema:TVSeason', 'schema:Episode', 'rezics:AnimeRelease'];
+const media = [
+  'schema:Movie',
+  'rezics:VideoWork',
+  'schema:TVSeries',
+  'schema:TVSeason',
+  'schema:Episode',
+  'rezics:AnimeRelease',
+];
 const literary = [
   'schema:Book',
   'schema:Chapter',
@@ -166,6 +174,8 @@ const literary = [
 ];
 const interactive = [
   'schema:VideoGame',
+  'rezics:GameEdition',
+  'rezics:GameBundle',
   'schema:SoftwareApplication',
   'rezics:SoftwareRelease',
   'wd:Q20631656',

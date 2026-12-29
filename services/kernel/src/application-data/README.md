@@ -57,6 +57,23 @@ all changes in one transaction. A competing write rolls the batch back. A clear
 requires a fully read, still-current cursor and advances the generation, so a
 returning browser cannot silently restore a cleared set.
 
+### Private video positions
+
+The Website uses `application_data.sync_read` and `application_data.sync_write`
+with area `video-positions`. Use [videoPositionId and encodeVideoPosition](../../../../packages/operations/src/video-position.ts)
+from `@rezics/operations/account-sync`. The entry key binds the authenticated
+account, video Subject and timeline. A re-encode keeps the timeline. Moving to
+a different edit requires a separate entry. The value holds a private title,
+optional Realm, saved time and duration in integer milliseconds, and device
+save time in Unix milliseconds. The position starts at zero and excludes the end.
+
+Both directions validate the exact encoding and key. The title and device clock
+help find a save. They grant no playback access and cannot settle competing edits.
+Use the observed revision for a replacement or a null deletion. A deletion keeps
+only the opaque key and revision metadata. The account [erasure path](../access/lifecycle-fence.sql)
+covers the namespace. [Continue watching](../../../../docs/products/personal/progress.md#continue-watching-a-video)
+describes the separate decisions to seek, save or clear.
+
 ## Gamebook progress
 
 The [native Book reader](../../../../apps/web/src/narrata/README.md) uses an isolated `gamebook`

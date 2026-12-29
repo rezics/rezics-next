@@ -42,6 +42,7 @@ export function RelatedWorkCreate({
   transport,
   onNavigate,
   token,
+  initialType,
   reader,
   readerLive,
   identityIntake,
@@ -51,6 +52,7 @@ export function RelatedWorkCreate({
   transport: CreateTransport;
   onNavigate: (href: string) => void;
   token?: string;
+  initialType?: string | undefined;
   reader: string;
   readerLive: () => boolean;
   identityIntake?: { viewerKey: string; viewerState: Session };
@@ -288,6 +290,7 @@ export function RelatedWorkCreate({
       {(!token || visibleHandoff) && (
         <div ref={createRoot}>
           <CreateSubjectForm
+            initialType={token ? undefined : initialType}
             {...(returnedIdentity && !restoredId
               ? {
                   readyReceipt: {

@@ -16,6 +16,7 @@ export const syncAreas = [
   'ending-guides',
   'reader-display',
   'opening-scenarios',
+  'video-positions',
 ] as const;
 export type SyncArea = (typeof syncAreas)[number];
 export const companionAreas = ['workspace-library', 'connect-library'] as const;
@@ -67,3 +68,5 @@ export function syncDocumentBytes(value: unknown): number {
     return 0;
   }
 }
+
+export * from './video-position.ts';

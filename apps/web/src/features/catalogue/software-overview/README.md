@@ -5,9 +5,10 @@ public `schema:url` supplies the project website. Multiple website assertions re
 overview groups screenshots with the current release, cited licence, release history and other links. A release
 shows its own facts, sources and application link. Missing or withheld designations never imply a current version.
 
-The shared Gallery supplies ordered, credited screenshots with artwork admission, retry and native inspection.
-A screenshot or cover is shown only once. Independent asserted images keep their own spoiler disclosures. The
-Gallery view presents the selected video and handles an empty gallery.
+The [shared Gallery](../subject-gallery/README.md) combines ordered screenshots, video and artwork on the
+overview and Gallery tab. A screenshot or cover is shown once. Independent images keep their own spoiler
+disclosures. A selected walkthrough opens its work or offers the currently authorized playback choices.
+The Gallery tab supports adding the first video even when the gallery is empty.
 
 ## Routed examples
 
@@ -20,7 +21,7 @@ list. See [software releases](../software-releases/README.md) for the selection 
 [Details and return](https://storybook.rezics.com/?path=/story/pages-catalogue-software--canonical-details-tab)
 opens Details by keyboard and follows the title back. Sparse opens Paper Clock without a website or credits.
 Empty gallery and return follows the gallery link from the same page and comes back via its title.
-Signed Out Short Description, Artwork Retry, Release history with a withheld release and Gallery Video Selection
+Signed Out Short Description, Artwork Retry, Release history with a withheld release and the Overview Video and Gallery Video Selection stories
 cover alternate access.
 
 The [synthetic fixture](../../../kernel/fake/software-showcase.ts) supplies fictional Fieldnotes releases,

@@ -1,0 +1,370 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition/display';
+import type { VideoCapabilities, VideoQueue, VideoSubmission } from '@rezics/definitions/video';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, ChevronRight, Film, Plus, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ResourceIdentifier } from '../../resource-identifier';
+import { PageHeading } from '../../shell/page-heading';
+import { videoCopy } from './copy';
+import { DraftForm, Rights, WorkLink, WorkPicker } from './draft';
+import { SelectedWork } from './restriction';
+import { elapsed } from './format';
+import { first, Pages } from './pages';
+import { Management } from './management';
+import { Reading, Session, useCommand, useRead, useStudio, type Studio, type VideoAddress } from './session';
+import { Source, Tracks } from './source';
+import { SaveMaster, Transfer, useTransfer } from './transfer';
+import './studio.css';
+
+export type VideoVisitProps = Pick<Studio, 'accountId' | 'locale' | 'current' | 'go'> & { address: VideoAddress };
+export function VideoStudio({ address, ...studio }: VideoVisitProps & Omit<Studio, 'copy'>) {
+  return (
+    <Session.Provider value={{ ...studio, copy: videoCopy(studio.locale) }}>
+      <div className="video-studio">
+        <Workspace address={address} />
+      </div>
+    </Session.Provider>
+  );
+}
+
+function Workspace({ address }: { address: VideoAddress }) {
+  const { client, accountId, copy, go } = useStudio();
+  const access = useRead(accountId, async (signal) => {
+    const result = await client.capabilities({}, { signal });
+    if (result.accountId !== accountId) throw new Error('Video Studio account changed');
+    return result;
+  });
+  const [last, remember] = useState({ queue: address.queue, position: first() });
+  const grants = access.value;
+  const queue = address.queue ?? grants?.queues[0];
+  const back = () => go(queue ? { queue } : {});
+  const detail = address.submissionId;
+
+  if (!grants)
+    return (
+      <>
+        <PageHeading>{copy.title}</PageHeading>
+        <Reading read={access} />
+      </>
+    );
+  const canCreate = grants.actions.includes('create');
+  const canModerate = grants.actions.includes('moderate');
+  if (detail || address.create || address.subjectId)
+    return (
+      <div key={detail ?? address.subjectId ?? 'new'} className="video-stack">
+        <Button type="button" className="ui-control w-fit" variant="ghost" onClick={back}>
+          <ArrowLeft aria-hidden />
+          {queue ? copy.queues[queue] : copy.title}
+        </Button>
+        {detail ? (
+          <Submission id={detail} grants={grants} />
+        ) : canModerate && address.subjectId && !address.create ? (
+          <SelectedWork subjectId={address.subjectId} queue={queue} canCreate={canCreate} back={back} />
+        ) : canCreate ? (
+          <NewDraft address={address} master={grants.actions.includes('master')} back={back} />
+        ) : (
+          <p role="alert">{copy.noAccess}</p>
+        )}
+      </div>
+    );
+  return (
+    <div className="video-stack">
+      <header className="video-row justify-between">
+        <PageHeading>{copy.title}</PageHeading>
+        {canCreate && (
+          <Button type="button" className="ui-control" onClick={() => go({ create: '1', ...(queue ? { queue } : {}) })}>
+            <Plus aria-hidden />
+            {copy.new}
+          </Button>
+        )}
+      </header>
+      {canModerate && (
+        <details>
+          <summary>{copy.workRestrictions}</summary>
+          <WorkPicker choose={({ id }) => go({ subjectId: id, ...(queue ? { queue } : {}) })} />
+        </details>
+      )}
+      {grants.queues.length > 1 && (
+        <nav aria-label={copy.title} className="video-queues">
+          {grants.queues.map((key) => (
+            <Button
+              key={key}
+              type="button"
+              variant="ghost"
+              aria-current={queue === key ? 'page' : undefined}
+              onClick={() => {
+                remember({ queue: key, position: first() });
+                go({ queue: key });
+              }}
+            >
+              {copy.queues[key]}
+            </Button>
+          ))}
+        </nav>
+      )}
+      {queue && grants.queues.includes(queue) ? (
+        <Pages
+          key={queue}
+          id={queue}
+          label={copy.queues[queue]}
+          position={last.queue === queue ? last.position : first()}
+          move={(position) => remember({ queue, position })}
+          read={(cursor, signal) => client.list({ queue, ...(cursor ? { cursor } : {}) }, { signal })}
+        >
+          {(page) => <Queue queue={queue} items={page.items} />}
+        </Pages>
+      ) : (!canCreate && !canModerate) || queue ? (
+        <p role="alert">{copy.noAccess}</p>
+      ) : null}
+    </div>
+  );
+}
+
+function Status({ record }: { record: VideoSubmission }) {
+  const { copy } = useStudio();
+  const state =
+    record.workSuspended || record.suspended
+      ? copy.suspended
+      : record.state === 'uploading'
+        ? copy.transferOpen
+        : record.state === 'ready'
+          ? copy[record.review]
+          : copy[record.state];
+  return (
+    <span className="video-state">
+      <span>{state}</span>
+      {record.workSuspended && <> · {copy.work}</>}
+      {record.suspended && <> · {copy.package}</>}
+    </span>
+  );
+}
+
+function Queue({ items, queue }: { items: VideoSubmission[]; queue: VideoQueue }) {
+  const { copy, go, locale } = useStudio();
+  if (!items.length) return <p className="video-muted py-6">{copy.noItems}</p>;
+  return (
+    <ol className="divide-y">
+      {items.map((record) => (
+        <li className="video-row-entry" key={record.id}>
+          <Film className="size-5 text-muted-foreground" aria-hidden />
+          <div className="min-w-0">
+            <button type="button" className="video-open" onClick={() => go({ submissionId: record.id, queue })}>
+              <bdi>{record.title}</bdi>
+              <ChevronRight className="size-4 shrink-0" aria-hidden />
+            </button>
+            <div className="video-row video-muted">
+              {record.plan && <time>{elapsed(record.plan.durationMs)}</time>}
+              <time dateTime={record.updatedAt}>
+                {new Date(record.updatedAt).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' })}
+              </time>
+              <ResourceIdentifier
+                label={copy.package}
+                value={record.packageRevisionId}
+                peers={items.map((row) => row.packageRevisionId)}
+                locale={locale}
+              />
+            </div>
+          </div>
+          <div className="video-row">
+            <Status record={record} />
+            {record.publications.some((release) => release.state === 'active') && (
+              <span className="video-muted">· {copy.active}</span>
+            )}
+            {record.publications.some((release) => release.state === 'scheduled') && (
+              <span className="video-muted">· {copy.scheduled}</span>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function NewDraft({ address, master, back }: { address: VideoAddress; master: boolean; back: () => void }) {
+  const { go, copy } = useStudio();
+  const command = useCommand(back, (record) =>
+    go({ submissionId: record.id, ...(address.queue ? { queue: address.queue } : {}) }, true),
+  );
+  return (
+    <>
+      <PageHeading>{copy.new}</PageHeading>
+      {command.notice}
+      <DraftForm command={command} subjectId={address.subjectId} master={master} close={back} />
+    </>
+  );
+}
+
+function Submission({ id, grants }: { id: string; grants: VideoCapabilities }) {
+  const { client, copy, locale, dirty, go } = useStudio();
+  const [editing, edit] = useState(false);
+  const read = useRead(id, async (signal) => {
+    const record = await client.read({ id }, { signal });
+    if (record.id !== id || record.packageRevisionId !== id) throw new Error('Unexpected package');
+    return record;
+  });
+  const record = read.value;
+  function apply(next: VideoSubmission) {
+    edit(false);
+    if (next.id !== id || next.packageRevisionId !== id) read.refresh();
+    else read.replace(next);
+  }
+  const command = useCommand(() => {
+    edit(false);
+    read.refresh();
+  }, apply);
+  const transfer = useTransfer(id, record, command, apply);
+  useEffect(() => {
+    if (record?.state !== 'verifying' || command.locked || editing) return;
+    // Only observe this submission. A page in the background can refresh on return.
+    const timer = window.setTimeout(() => {
+      if (document.visibilityState === 'visible') read.refresh();
+    }, 10000);
+    return () => window.clearTimeout(timer);
+  }, [record, command.locked, editing]);
+  if (!record)
+    return (
+      <>
+        <PageHeading>{copy.title}</PageHeading>
+        <Reading read={read} />
+      </>
+    );
+  if (command.needsRead)
+    return (
+      <>
+        <PageHeading>
+          <bdi>{record.title}</bdi>
+        </PageHeading>
+        <div className="video-row">
+          {copy.package}
+          <ResourceIdentifier value={record.packageRevisionId} label={copy.package} locale={locale} />
+        </div>
+        {command.notice}
+      </>
+    );
+  const locked = command.locked || transfer.active;
+  function leaveEditor() {
+    if (dirty.current && !window.confirm(copy.leave)) return false;
+    dirty.current = false;
+    command.clear();
+    return true;
+  }
+  const retry = grants.actions.includes('create') && ['uploading', 'failed', 'cancelled'].includes(record.state);
+  return (
+    <>
+      <header className="video-group">
+        <div className="video-row justify-between">
+          <PageHeading>
+            <bdi>{record.title}</bdi>
+          </PageHeading>
+          <Status record={record} />
+        </div>
+        <div className="video-row">
+          {!editing &&
+            record.subjectId &&
+            (record.context === PAGE_GLOBAL_CONTEXT && !record.publications.some((item) => item.realmId) ? (
+              <WorkLink id={record.subjectId} />
+            ) : (
+              <span className="video-pair">
+                {copy.subject}
+                <ResourceIdentifier value={record.subjectId} label={copy.subjectId} />
+              </span>
+            ))}
+          <span className="video-muted">{copy.package}</span>
+          <ResourceIdentifier value={record.packageRevisionId} label={copy.package} locale={locale} />
+          {!editing && record.state !== 'ready' && record.subjectId && (
+            <span className="video-pair">
+              {copy.timeline} <ResourceIdentifier value={record.timelineId} label={copy.timeline} locale={locale} />
+            </span>
+          )}
+          {!editing && record.actions.includes('edit') && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={locked}
+              onClick={() => {
+                if (leaveEditor()) edit(true);
+              }}
+            >
+              {copy.edit}
+            </Button>
+          )}
+          {!editing && (
+            <Button
+              variant="ghost"
+              type="button"
+              className="ms-auto"
+              disabled={locked}
+              onClick={() => {
+                if (leaveEditor()) {
+                  transfer.clearIssue();
+                  read.refresh();
+                }
+              }}
+            >
+              <RefreshCw aria-hidden />
+              {copy.refresh}
+            </Button>
+          )}
+        </div>
+      </header>
+      {command.notice}
+      {!record.subjectId && !editing && <p className="video-warning">{copy.linkFirst}</p>}
+      {editing ? (
+        <DraftForm
+          key={record.revision}
+          command={command}
+          master={grants.actions.includes('master')}
+          record={record}
+          subjectId={record.subjectId}
+          close={() => {
+            dirty.current = false;
+            edit(false);
+            command.clear();
+          }}
+        />
+      ) : (
+        <>
+          {record.state === 'draft' && record.actions.includes('start') && (
+            <Source record={record} command={command} start={transfer.start} />
+          )}
+          {['uploading', 'verifying', 'failed'].includes(record.state) && (
+            <Transfer record={record} transfer={transfer} locked={locked} />
+          )}
+          {retry && !transfer.active && (!transfer.complete || record.state !== 'uploading') && (
+            <Button
+              type="button"
+              className="ui-control w-fit"
+              variant="outline"
+              disabled={locked}
+              onClick={() => go({ create: '1', ...(record.subjectId ? { subjectId: record.subjectId } : {}) })}
+            >
+              {copy.restart}
+            </Button>
+          )}
+          <details open={record.state === 'ready' && record.actions.includes('review')}>
+            <summary>{copy.rights}</summary>
+            <Rights draft={record} />
+          </details>
+          {record.plan && (
+            <details>
+              <summary>
+                {copy.package} · {elapsed(record.plan.durationMs)}
+              </summary>
+              <Tracks plan={record.plan} />
+            </details>
+          )}
+          {record.state === 'ready' && <SaveMaster key={record.revision} record={record} />}
+          {!transfer.active && (
+            <Management
+              key={record.revision + '-' + record.workRevision}
+              record={record}
+              command={command}
+              managed={grants.queues.includes('managed')}
+              canModerate={grants.actions.includes('moderate')}
+            />
+          )}
+        </>
+      )}
+    </>
+  );
+}
