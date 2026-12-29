@@ -4,11 +4,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { accountHref } from '../subject/subject-href';
 import { useOperation } from '../kernel/exposure';
 import { SubjectIdentity, SubjectCover, rowRatio } from './subject-row';
 import { displayLibraryTitle } from './title';
 import { RecordNavigation, useRecordPages } from './record-pages';
-import { loadRecordEntries, type RecordRow } from './record-entries-server';
+import { loadRecordEntries, loadRecordOwner, type RecordRow } from './record-entries-server';
 import { RecordFilters, RecordFilter, ChangedRecordLink, type RecordSelection } from './record-links';
 import { RecordVisibility, useRecordReturn } from './record-visibility';
 import { audienceLabel, type RecordAudience } from './record-audience';
@@ -16,6 +17,25 @@ import { mutateSubjectLibrarySlot } from './subject-slot-actions';
 import type { SubjectLibraryMutation } from './subject-slot-contract';
 
 type StatusChange = SubjectLibraryMutation & { audience: RecordAudience };
+
+export function RecordOwnerLink({ accountId }: { accountId: string }) {
+  const handle = useQuery({
+    queryKey: ['library-record-owner', accountId],
+    queryFn: ({ signal }) => loadRecordOwner({ data: { accountId }, signal }),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: 'always',
+  });
+  if (!handle.isSuccess || handle.isFetching || !handle.data) return null;
+  return (
+    <a
+      className="ui-control inline-flex max-w-full items-center wrap-anywhere text-sm font-medium text-primary hover:underline"
+      href={accountHref(getLocale(), handle.data)}
+    >
+      @{handle.data}
+    </a>
+  );
+}
 
 export function RecordEntries({
   selection,
