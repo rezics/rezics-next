@@ -1,9 +1,10 @@
-/** Library implementation of the Zone-owned Collection work and mounted-read port. */
+/** Library implementation of the Zone port for Collection work, surface admission and reads. */
 
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from './contract/work-dimensions.ts';
 import { CollectionSourceLedger, NativeCollectionWork } from './collection-native-work.ts';
 import { collectionReadView, createCollectionReads, type CollectionResourceView } from './collection-reads.ts';
 import { collectionResourceSchema } from './collection-routes.ts';
+import { readCollectionGate } from './collection-source-native.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -102,6 +103,7 @@ function reads(dependencies: { pool: Pool; access: Access; tokens: KeyRing }) {
 export function createZoneCollectionAdapter() {
   return {
     createWork,
+    readGate: readCollectionGate,
     reads,
     resourceSchema: () => collectionResourceSchema(),
   };

@@ -1,13 +1,12 @@
 import { selectBookEditorial, type BookEditorialRead } from '@rezics/composition';
 import { authoritativeTimeValue } from '../command/command.ts';
-import { readCollectionGate } from '../library/collection-source-native.ts';
 import type { HostedCurrentChapter } from '../library/contract/hosted-reading.ts';
 import { requireHostedReadingPort } from '../library/hosted-reading-bind.ts';
 import { routeOf } from '../route/route.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { readSubjectSummaryObservation, type SubjectSummary } from '../semantic/summaries.ts';
 import type { KeyRing } from '../tokens/seal.ts';
-import { zoneCollectionReads, type ZoneCollectionReads } from './collection-port.ts';
+import { requireZoneCollectionPort, type ZoneCollectionReads } from './collection-port.ts';
 import { createZoneMembership, zoneUnavailable, type ZoneSourceDependencies } from './membership.ts';
 
 type EditorialInput = Pick<
@@ -58,14 +57,15 @@ export async function readBookEditorial(
   if (!selected.length) return { entries: [] };
 
   // An editorial link may name a different Collection from the Zone's membership witness.
+  const port = requireZoneCollectionPort();
   const collectionsAdmitted = async () =>
     (
       await base.work.run((allowance) =>
-        readCollectionGate(dependencies.pool, { actor, at: base.at, access: dependencies.access, deadline, allowance }),
+        port.readGate(dependencies.pool, { actor, at: base.at, access: dependencies.access, deadline, allowance }),
       )
     ).admitted;
   const canReadCollections = selected.some((entry) => entry.collectionId) && (await collectionsAdmitted());
-  const reads = zoneCollectionReads(dependencies);
+  const reads = port.reads(dependencies);
   const collections = new Map<string, NonNullable<Awaited<ReturnType<typeof readCollection>>>>();
   const originals = new Set<string>();
   for (const entry of selected) {

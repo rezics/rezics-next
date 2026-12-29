@@ -37,9 +37,9 @@ export {
   workReleaseCardResponseBytes,
 } from './copy-work-reader-port.ts';
 export type { BookCardPublication } from './book-card-publication.ts';
-export type { BookLifecycle, FirstBookListing } from './book-lifecycle.ts';
+export type { BookLifecycle, BookPublicationScheme, FirstBookListing } from './book-lifecycle.ts';
 export { resolveBookPublicationScheme } from './book-lifecycle.ts';
-export { readBookLifecycle } from './book-lifecycle-reader.ts';
+export { readBookLifecycle, readFirstBookListing } from './book-lifecycle-reader.ts';
 export { subjectOriginalLanguage } from '@rezics/composition';
 export type { WorkReleaseCard, WorkReleaseCardField, WorkReleaseCards } from './work-release-cards.ts';
 export {
