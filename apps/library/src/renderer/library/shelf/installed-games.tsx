@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
 } from '@rezics/ui/shadcn/dropdown-menu';
 import { GameArt } from './library-covers';
-import { readingMetadata } from '../model/library-model';
+import { installationLabel, readingMetadata } from '../model/library-model';
 import type { LibraryState } from '../model/library-state';
 import { ShelfCard, type CardPosition } from './shelf-card';
 import { bundledInstancePresentation } from '../../../plugins/builtin-plugins';
@@ -55,7 +55,7 @@ export function GameTile({
   const edition = library.index.editionLabels.get(instance.id);
   const timestamp = library.index.lastPlayed[instance.id];
   const played = edition && instance.kind === 'local' && timestamp ? new Date(timestamp) : undefined;
-  const label = edition ? instance.name + ' · ' + edition : instance.name;
+  const label = installationLabel(instance.name, edition);
   const collection = library.current;
   return (
     <ShelfCard

@@ -12,6 +12,7 @@ import type { DesktopApi } from '../../../shared/desktop';
 import { Failure, Pending, useAction } from '../../actions';
 import { useAutomaticBackup } from '../../saves';
 import type { LibraryState } from '../model/library-state';
+import { installationLabel } from '../model/library-model';
 import { activeGameLabel, launchGame } from './game-launch';
 
 type QuickPlayOptions = {
@@ -123,7 +124,7 @@ export function useQuickPlay({
       key={selected.id}
       api={api}
       instance={selected}
-      name={[selected.name, library.index.editionLabels.get(selected.id)].filter(Boolean).join(' · ')}
+      name={installationLabel(selected.name, library.index.editionLabels.get(selected.id))}
       openPanel={openPanel}
       check={attempt.checking ? decide : undefined}
       launch={launch}
