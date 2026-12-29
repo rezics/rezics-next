@@ -25,6 +25,7 @@ export function BrowseSource({
   clear,
   create,
   multiple,
+  unavailable,
 }: {
   api: LibraryDesktopApi;
   scope: LibraryScope;
@@ -36,7 +37,9 @@ export function BrowseSource({
   clear: () => void;
   create: () => void;
   multiple: boolean;
+  unavailable: (scope: LibraryScope) => void;
 }) {
+  const failed = useCallback(() => unavailable(scope), [unavailable, scope]);
   const read = useCallback(
     async (cursor?: string) => {
       if (identify) {
@@ -61,6 +64,7 @@ export function BrowseSource({
       </h2>
       <PageList
         read={read}
+        onFailure={failed}
         name={scopeName(scope)}
         empty={
           <div className="resource-empty">

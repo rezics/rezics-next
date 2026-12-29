@@ -14,7 +14,7 @@ import {
   DropdownMenuTrigger,
 } from '@rezics/ui/shadcn/dropdown-menu';
 import { CheckCircle2, CircleAlert, Ellipsis, ExternalLink, FolderSearch, Link2, Star, Unlink } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Failure, Pending, useAction, useCatalogueRead } from '../actions';
 import { Checkout, DiscoverLocations, InstalledChoices, ReviewBinding, locationText, type Review } from './link';
 import { PageList, targetLabel, useCurrentVisit } from './shared';
@@ -64,6 +64,8 @@ export function DeviceTarget({
   const [version, setVersion] = useState(0);
   const [copies, setCopies] = useState(false);
   const visit = useCurrentVisit();
+  const resolution = useRef<HTMLDivElement>(null);
+  const focusChoice = useRef(false);
   const action = useAction();
   const localKind = target.kind === 'repository' ? 'folder' : target.kind;
   const web = localKind === 'link' || localKind === 'roblox';
@@ -79,6 +81,12 @@ export function DeviceTarget({
   const showCopies = !web && (copies || (result && !ready && result.status !== 'unbound'));
   const chosen = ready?.binding?.id ?? selected;
   const inspect = !direct && !web;
+  useLayoutEffect(() => {
+    if (!focusChoice.current || resolved.pending) return;
+    focusChoice.current = false;
+    const box = resolution.current;
+    if (box) (box.querySelector('button') ?? box).focus();
+  }, [resolved.pending, selected, version]);
   const canLink =
     offer &&
     offer.kind === localKind &&
@@ -150,7 +158,7 @@ export function DeviceTarget({
   }
   return (
     <section className="resource-device stack" aria-label={web ? 'Web destination' : 'On this device'}>
-      <div className="resource-resolution">
+      <div className="resource-resolution" ref={resolution} tabIndex={-1}>
         {resolved.pending ? (
           <Pending>Checking destination…</Pending>
         ) : resolved.error ? (
@@ -205,16 +213,7 @@ export function DeviceTarget({
                       <bdi>{locationText(item.location)}</bdi>
                     </p>
                     <p className="muted">
-                      {
-                        {
-                          ready: 'Ready',
-                          missing: 'Missing',
-                          replaced: 'Replaced',
-                          changed: 'Changed',
-                          incompatible: 'Incompatible',
-                          unavailable: 'Unavailable',
-                        }[item.status]
-                      }
+                      {item.status[0]!.toUpperCase() + item.status.slice(1)}
                       {item.preferred && ' · Preferred'}
                       {derived && ' · From repository'}
                     </p>
@@ -226,6 +225,7 @@ export function DeviceTarget({
                       size="sm"
                       disabled={action.pending || item.id === chosen}
                       onClick={() => {
+                        focusChoice.current = true;
                         setSelected(item.id);
                         setFeedback('');
                       }}
@@ -346,6 +346,7 @@ export function DeviceTarget({
           }}
           done={(id) => {
             setReview(undefined);
+            focusChoice.current = true;
             const edit = review.edit;
             if (edit.action === 'bind' && edit.location === offer) linked();
             if (edit.action !== 'remove' || edit.id === selected) setSelected(id);

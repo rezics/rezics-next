@@ -8,6 +8,7 @@ import {
   type LibraryResourceKind,
   type LibraryScope,
   type LibraryTargetKind,
+  type LibraryTeam,
 } from '@rezics/library-contract';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -35,8 +36,18 @@ import {
   Users,
   Wrench,
 } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Failure, Pending, useCatalogueRead } from '../actions';
+import { Identifier } from '../identifier';
 
 export type ResourceLibraryProps = {
   api: LibraryDesktopApi;
@@ -114,45 +125,122 @@ export function scopeName(scope: LibraryScope) {
       : 'Team ' + scope.slice('organization:'.length);
 }
 
-export function Source({ scope }: { scope: LibraryScope }) {
-  const Icon = scope === 'local' ? Monitor : scope === 'personal' ? UserRound : Users;
+export type TeamChoice = Pick<LibraryTeam, 'id'> & Partial<LibraryTeam>;
+export const ChosenTeam = createContext<TeamChoice>({ id: '' });
+
+function teamName(team: TeamChoice) {
+  return team.displayName || (team.handle ? '@' + team.handle : 'Team ' + team.id);
+}
+
+function TeamLabel({ team }: { team: TeamChoice }) {
   return (
-    <span className="resource-source">
-      <Icon aria-hidden="true" />
-      {scopeName(scope)}
+    <span className="resource-team">
+      <strong>
+        <bdi>{teamName(team)}</bdi>
+      </strong>
+      {team.handle && team.displayName && <bdi>@{team.handle}</bdi>}
+      {team.owner !== undefined && <span>{team.owner ? 'Owner' : 'Member · Read only'}</span>}
     </span>
   );
 }
 
-export function TeamField({ team, onChange }: { team: string; onChange: (value: string) => void }) {
-  const invalid = !!team && !isLibraryScope('organization:' + team);
+export function Source({ scope, choice }: { scope: LibraryScope; choice?: TeamChoice | undefined }) {
+  const current = useContext(ChosenTeam);
+  const team = choice ?? current;
+  const Icon = scope === 'local' ? Monitor : scope === 'personal' ? UserRound : Users;
   return (
-    <label className="resource-field">
-      Organization ID
-      <Input
-        value={team}
-        aria-invalid={invalid}
-        autoComplete="off"
-        placeholder="Paste the team UUID"
-        onChange={(event) => onChange(event.currentTarget.value.trim())}
-      />
-      {invalid && <span className="muted">Enter the full organization UUID.</span>}
-    </label>
+    <span className="resource-source" title={scopeName(scope)}>
+      <Icon aria-hidden="true" />
+      {scope === 'organization:' + team.id && team.owner !== undefined ? <TeamLabel team={team} /> : scopeName(scope)}
+    </span>
+  );
+}
+
+export function TeamField({
+  api,
+  team,
+  onChange,
+  writing = false,
+}: {
+  api: LibraryDesktopApi;
+  team: TeamChoice;
+  onChange: (value: TeamChoice) => void;
+  writing?: boolean;
+}) {
+  const [browse, setBrowse] = useState(false);
+  const invalid = !!team.id && !isLibraryScope('organization:' + team.id);
+  const read = useCallback((cursor?: string) => api.teams(cursor), [api]);
+  return (
+    <>
+      <div>
+        <Button variant="outline" size="sm" aria-expanded={browse} onClick={() => setBrowse(!browse)}>
+          <Users />
+          {browse ? 'Hide teams' : 'Browse my teams'}
+        </Button>
+        {browse && (
+          <PageList
+            read={read}
+            name="teams"
+            empty={<p className="muted">No memberships found. You can still enter an organization ID.</p>}
+          >
+            {(items) =>
+              items.map((item) => (
+                <div className="resource-option" key={item.id}>
+                  <div>
+                    <TeamLabel team={item} />
+                    <Identifier label="Organization" value={item.id} peers={items.map((peer) => peer.id)} />
+                  </div>
+                  <Button
+                    disabled={writing && !item.owner}
+                    variant="outline"
+                    size="sm"
+                    aria-label={'Choose ' + teamName(item)}
+                    onClick={() => {
+                      onChange(item);
+                      setBrowse(false);
+                    }}
+                  >
+                    Choose
+                  </Button>
+                </div>
+              ))
+            }
+          </PageList>
+        )}
+      </div>
+      {team.owner !== undefined && <TeamLabel team={team} />}
+      <label className="resource-field">
+        Organization ID
+        <Input
+          value={team.id}
+          aria-invalid={invalid}
+          autoComplete="off"
+          placeholder="Paste the team UUID"
+          onChange={(event) => onChange({ id: event.currentTarget.value.trim() })}
+        />
+        {invalid && <span className="muted">Enter the full organization UUID.</span>}
+      </label>
+      <p className="muted">
+        {writing ? 'Only owners can save to a team. ' : ''}Enter the ID directly without sharing your membership list.
+      </p>
+    </>
   );
 }
 
 export function Destination({
+  api,
   connected,
   from,
   onChoose,
 }: {
+  api: LibraryDesktopApi;
   connected: boolean;
   from?: LibraryScope | undefined;
-  onChoose: (scope: LibraryScope) => void;
+  onChoose: (scope: LibraryScope, team?: TeamChoice) => void;
 }) {
   const [where, setWhere] = useState(from ? '' : 'local');
-  const [team, setTeam] = useState('');
-  const scope = where === 'team' ? 'organization:' + team : where;
+  const [team, setTeam] = useState<TeamChoice>({ id: '' });
+  const scope = where === 'team' ? 'organization:' + team.id : where;
   return (
     <div className="stack">
       <ChoiceField
@@ -168,14 +256,14 @@ export function Destination({
           { value: 'team', label: 'Team · Organization members', disabled: !connected },
         ]}
       />
-      {where === 'team' && <TeamField team={team} onChange={setTeam} />}
+      {where === 'team' && <TeamField api={api} writing team={team} onChange={setTeam} />}
       {scope === from && <p role="alert">Choose a different destination.</p>}
       {!connected && <p className="muted">Sign in to use your personal library or a team.</p>}
       <div className="actions">
         <Button
           disabled={!isLibraryScope(scope) || scope === from}
           onClick={() => {
-            if (isLibraryScope(scope)) onChoose(scope);
+            if (isLibraryScope(scope)) onChoose(scope, where === 'team' ? team : undefined);
           }}
         >
           Continue
@@ -274,11 +362,13 @@ export function PageList<T>({
   read,
   name,
   empty,
+  onFailure,
   children,
 }: {
   read: (cursor?: string) => Promise<BindingPage<T>>;
   name: string;
   empty: ReactNode;
+  onFailure?: () => void;
   children: (items: T[]) => ReactNode;
 }) {
   // Keep recent positions and a way to restart, even over a long or sparse search.
@@ -292,6 +382,9 @@ export function PageList<T>({
   const load = useCallback(() => read(cursor), [read, cursor]);
   const [scope] = useState({});
   const { data, error, pending, reload } = useCatalogueRead(load, scope);
+  useEffect(() => {
+    if (error && !pending) onFailure?.();
+  }, [onFailure, error, pending]);
   const heading = useRef<HTMLDivElement>(null);
   function go(trail: string[], page: number) {
     setState({ read, trail: trail.slice(-24), page });
