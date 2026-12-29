@@ -12,7 +12,8 @@ import type { RoutePageData } from '../src/features/pages/route';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { RoutePage } = await import('../src/features/pages/route');
 const { readZonePageForRoute } = await import('../src/zones/zone-read');
-const { ZoneShell, ZonePageSurface, ZoneReadBoundary } = await import('../src/zones/zone-shell');
+const { ZoneShell, ZoneReadBoundary } = await import('../src/zones/zone-shell');
+const { ZonePageSurface } = await import('../src/zones/zone-page-surface');
 
 const messages = {
   unknown: 'Unknown',

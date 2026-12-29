@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { readExampleWorkerVars } from '../scripts/dev-vars.ts';
 import { startDevServer } from './support/dev-server.ts';
 import { loadAgentPage } from '../src/features/pages/agent.tsx';
-import { loadRoutePage } from '../src/features/pages/route.tsx';
+import { loadRoutePage } from '../src/features/pages/route-page-load.ts';
 import { loadSubjectPage } from '../src/features/pages/subject-page-load';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
 import { chosenLabels, languageList } from '../src/kernel/fake/languages';
