@@ -7,6 +7,14 @@ Studio is your writing workspace. You can write an original book before making a
 encyclopedia entry or opening a discussion about it. Hosted books and novels are part
 of the first public release plan.
 
+## Submit a video
+
+If your account has access, choose **Videos** → **New video**. Search for the catalogue work
+or save a private draft and link it later. Add rights evidence and credit. Check which tracks
+will be included before you start transfer. Keep the original until verification finishes.
+[Video submissions](../../../apps/web/src/studio/video/README.md) explains how to resume a
+transfer, request review, appeal a decision or manage a release.
+
 ## Start a manuscript
 
 1. Choose **Create** → **New book**, or select **New book** on the Studio overview
