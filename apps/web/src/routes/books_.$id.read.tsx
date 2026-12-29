@@ -108,10 +108,11 @@ function BookReaderRoute() {
         responseVersion={responseVersion}
         navigation={navigation}
         savedExit={
-          viewer && client
-            ? subjectId
-              ? savedChapterExit(router, client, locale, viewer, subjectId)
-              : passageExit(router, locale, viewer)
+          viewer && client && subjectId ? savedChapterExit(router, client, locale, viewer, subjectId) : undefined
+        }
+        resolvePassageExit={
+          client && !subjectId && search.view === 'chapter'
+            ? (account) => passageExit(router, locale, account)
             : undefined
         }
         location={{ catalogueId: id, search }}
