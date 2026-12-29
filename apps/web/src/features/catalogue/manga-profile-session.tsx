@@ -19,7 +19,7 @@ import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './c
 import { useCatalogueTargetSearch } from './relation-editor-search';
 import { RelationEditorSession } from './relation-editor-session';
 import { submitFactCorrection } from './subject-facts-actions';
-import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/curate-actions';
+import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/subject-candidate-actions';
 import { AuthoredField } from './authored-field-view';
 import {
   loadAuthoredField,
