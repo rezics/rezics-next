@@ -1,64 +1,10 @@
 import type { Pool } from 'pg';
 import {
-  accessCheck,
   readDiscoveryOperation,
   readDiscoveryOutcome,
   readDiscoverySource,
   prepareDiscoverySourceApply,
 } from './domain-ports.ts';
-import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
-import { classifyUnavailability, CommandUnavailableError } from '../access/unavailable.ts';
-import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../database/pool.ts';
-import { readPartition } from '../partition/partition.ts';
-import type { Access, AccessClient } from '../request/access.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
-import { realmReadEligibility } from './realm-read.ts';
-import read from './discovery-source-read.sql';
-
-/** Original qualification evidence only. This is not a current disclosure/fence decision. */
-export type RealmDiscoveryBinding = Readonly<{
-  realmId: string;
-  realmEpoch: string;
-}>;
-
-/** Released exact Realm reads at the originating command's T. Anonymous
- * Access checks are independent of the initiating account's grants/membership.
- * Never call while holding a source command transaction or another home.
- */
-export async function prepareRealmDiscoverySource(
-  deps: Readonly<{ pool: Pool; access: Access }>,
-  realmId: string,
-  time: AuthoritativeTime,
-  deadline: number,
-): Promise<RealmDiscoveryBinding | null> {
-  const route = routeOf(realmId);
-  if (route === null) return null;
-  const realm = { route, id: realmId };
-  const context = { pool: deps.pool, deadline };
-  const realmCheck = await accessCheck(
-    deps.access,
-    { kind: 'anonymous' },
-    'realm:read',
-    { ...realm, eligibility: realmReadEligibility(realm) },
-    context,
-  );
-  const realmPartition = partitionOf(route);
-  const current = await withBoundedReadConnection(
-    deps.pool,
-    deadline,
-    async (client) => {
-      const partition = await readPartition(client, realmPartition);
-      if (!partition || partition.writeState === 'moved') return null;
-      const row = await read.run(client, { route, realm_id: realmId, at: authoritativeTimeValue(time) });
-      return row && (await realmCheck(client, time)) ? row : null;
-    },
-    discoveryReadLifetimeOptions(realmPartition),
-  );
-  return current ? Object.freeze({ realmId, realmEpoch: current.realm_epoch }) : null;
-}
-
-// These operations consume committed Content evidence. They never authorize a
-// content mutation and never hold a source connection while entering Realm home.
 import {
   currentCommand,
   noEffect,
@@ -66,9 +12,14 @@ import {
   runCommand,
   type CommandTransaction,
 } from '../command/command.ts';
+import { CommandUnavailableError } from '../access/unavailable.ts';
+import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
+import { readPartition } from '../partition/partition.ts';
+import type { AccessClient } from '../request/access.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
+import { discoveryReadLifetimeOptions } from './discovery-read-options.ts';
 import type { DiscoveryOperationReference } from '../content/discovery-mutation.ts';
 import type { DiscoverySourceFact } from '../content/discovery.ts';
-import type { DiscoveryDelta } from '../content/discovery-events.ts';
 import epoch from './discovery-source-epoch.sql';
 import gate from './discovery-source-gate.sql';
 import fence from './discovery-source-fence.sql';
@@ -76,21 +27,6 @@ import changes from './discovery-source-changes.sql';
 import bindTransaction from './discovery-source-transaction.sql';
 import project from './discovery-source-project.sql';
 import projectBoard from './discovery-source-board.sql';
-
-function discoveryReadLifetimeOptions(partitionNo: number) {
-  return {
-    deadlineError: () => new CommandUnavailableError('deadline', partitionNo),
-    mapError: (error: unknown) => {
-      if (error instanceof CommandUnavailableError) return error;
-      const reason = classifyUnavailability(error);
-      return reason === undefined ? error : new CommandUnavailableError(reason, partitionNo);
-    },
-    isUncertainError: (error: unknown) => {
-      const reason = classifyUnavailability(error);
-      return reason === 'deadline' || reason === 'overloaded';
-    },
-  };
-}
 
 /** Same-home container writers can read this exact binding in their own command.
  * The Realm lifecycle owner must advance the epoch/generation atomically with
@@ -210,6 +146,9 @@ function sourceEvent(realmId: string, realmEpoch: string) {
   return { type: 'com.rezics.community.realm-discovery.changed.v1', subject: realmId, data: { realmId, realmEpoch } };
 }
 
+// These operations consume committed Content evidence. They never authorize a
+// content mutation and never hold a source connection while entering Realm home.
+
 /** Commits precisely one fence, using only a committed source preparation.
  * A terminal tombstone wins over any delayed installation of the same fence.
  */
@@ -309,7 +248,11 @@ export async function projectDiscoveryOutcome(
  * stale positive state or clear an operation fence. Later aggregate maintenance
  * consumes these native facts and advances its own generation after bucket work.
  */
-export async function projectDiscoveryStart(pool: Pool, delta: DiscoveryDelta, deadline: number): Promise<void> {
+export async function projectDiscoveryStart(
+  pool: Pool,
+  delta: Parameters<typeof prepareDiscoverySourceApply>[0],
+  deadline: number,
+): Promise<void> {
   const prepared = prepareDiscoverySourceApply(delta, await readDiscoverySource(pool, delta.threadId), null);
   if (!prepared) throw new Error('Discovery source delta unavailable');
   const source = prepared.source;

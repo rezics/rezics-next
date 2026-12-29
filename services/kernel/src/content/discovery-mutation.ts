@@ -21,11 +21,11 @@ import { withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { Access } from '../request/access.ts';
+import { prepareRealmDiscoverySource } from '../community/discovery-qualification.ts';
 import {
   commitDiscoveryFence,
   projectDiscoveryOutcome,
   projectDiscoveryStart,
-  prepareRealmDiscoverySource,
   readRealmDiscoveryEpoch,
 } from '../community/discovery-source.ts';
 import {

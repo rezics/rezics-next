@@ -5,7 +5,7 @@ import {
   RevisionPreconditionError,
   ReviewConflictError,
 } from './command-errors.ts';
-import { prepareRealmDiscoverySource, type RealmDiscoveryBinding } from '../community/discovery-source.ts';
+import { prepareRealmDiscoverySource, type RealmDiscoveryBinding } from '../community/discovery-qualification.ts';
 import { appendDiscoveryStart } from './discovery.ts';
 import { ficTitle, type FicAttachment } from '@rezics/operations/fic-post';
 import { admitFicPost, ficSourceAvailable } from './fic-post.ts';
