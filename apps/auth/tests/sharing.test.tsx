@@ -47,6 +47,12 @@ test('stopping one-book access keeps both identity fields and each subsequent ch
     await click(m.auth_inventory_cancel());
     expect(text()).toContain(t.reading_status);
     await click(t.stopReading);
+    const expiry = host.querySelector('time');
+    const offset = new Intl.DateTimeFormat('en', { timeZoneName: 'shortOffset' })
+      .formatToParts(new Date(initial.expires_at))
+      .find((part) => part.type === 'timeZoneName')!.value;
+    expect(expiry?.getAttribute('datetime')).toBe(initial.expires_at);
+    expect(expiry?.textContent).toContain(offset);
     expect(requests).toHaveLength(1);
     await click(t.confirm);
     expect(text()).not.toContain(t.reading_status);
