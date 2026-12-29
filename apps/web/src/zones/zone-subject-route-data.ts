@@ -1,7 +1,7 @@
 import type { View } from '@rezics/composition';
 import { metaText } from '@rezics/ui/meta-line';
 import { subjectPageTitle } from '../features/pages/subject-page-summary';
-import { viewTabLabels } from '../features/pages/route-support';
+import { viewLabel } from '../features/pages/view-labels';
 import { m } from '../paraglide/messages.js';
 import { getLocale, locales } from '../paraglide/runtime.js';
 import type { ReadCredentialMode } from '../session/reader';
@@ -63,6 +63,6 @@ export function zoneSubjectHead(data: ZoneSubjectRouteData | undefined, view: Vi
   const locale = getLocale();
   const page = data?.outcome.kind === 'page' ? data.outcome.common?.overview : undefined;
   const title = page ? subjectPageTitle(page, locale) : m.not_found_heading();
-  const label = view === 'overview' ? '' : viewTabLabels().names[view];
+  const label = view === 'overview' ? '' : viewLabel(view);
   return { meta: [{ title: metaText([title, label]) }] };
 }

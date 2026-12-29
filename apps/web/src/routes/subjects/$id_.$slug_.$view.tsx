@@ -18,6 +18,7 @@ import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@ta
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/pages/route-support';
+import { viewLabel } from '../../features/pages/view-labels';
 import { pageRelationProperties, subjectPageType } from '../../features/pages/subject-page-summary';
 import { WorkFranchiseReading } from '../../features/pages/showcase-work';
 import { SubjectFrame, SubjectViewPage } from '../../features/pages/subject-frame';
@@ -62,29 +63,9 @@ import { SubjectCandidateCuration } from '../../features/pages/subject-candidate
 import { SubjectViewError } from '../../subject/view-error';
 import { awaitSubjectRoute, readSubjectCanonicalQuery } from '../../features/pages/subject-canonical-lifetime';
 
-const viewLabel = {
-  overview: () => m.subject_overview(),
-  gallery: () => m.subject_gallery(),
-  requirements: () => m.subject_requirements(),
-  releases: () => m.subject_releases(),
-  editions: () => m.subject_editions(),
-  contents: () => m.subject_contents(),
-  characters: () => m.subject_characters(),
-  appearances: () => m.subject_appearances(),
-  credits: () => m.subject_credits(),
-  works: () => m.subject_works(),
-  relations: () => m.subject_relations(),
-  posts: () => m.subject_posts(),
-  reviews: () => m.subject_reviews(),
-  discussion: () => m.subject_discussion(),
-  questions: () => m.subject_questions(),
-  lists: () => m.subject_lists(),
-  collections: () => m.subject_collections(),
-  details: () => m.subject_details(),
-} satisfies Record<View | 'questions', () => string>;
-
 function subjectViewLabel(view: unknown): string {
-  return view === 'questions' || isView(view) ? viewLabel[view]() : '';
+  if (view === 'questions') return m.subject_questions();
+  return isView(view) ? viewLabel(view) : '';
 }
 
 const readView = createServerFn({ method: 'GET', strict: false })

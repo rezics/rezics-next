@@ -8,7 +8,6 @@ import {
   validateProfile,
   type CompositionNode,
   type PresentationProfile,
-  type View,
 } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
@@ -17,6 +16,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { languageName } from '../../subject/language';
 import { useRetryWait } from '@rezics/ui/hooks/use-retry-wait';
 import { presentationMessageOptions } from './curate-view-editor-messages';
+import { viewLabel } from './view-labels';
 import { useCurationPublicationFocus } from './curation-publication-focus';
 import {
   CurationPublication,
@@ -141,25 +141,6 @@ function reviewFields(profile: PresentationProfile, locale?: string): Map<string
   const options = presentationMessageOptions(locale);
   const namesLocale = options?.locale ?? getLocale();
   const fields = new Map<string, ReviewField>();
-  const viewLabels: Record<View, () => string> = {
-    overview: () => m.subject_overview({}, options),
-    gallery: () => m.subject_gallery({}, options),
-    requirements: () => m.subject_requirements({}, options),
-    releases: () => m.subject_releases({}, options),
-    editions: () => m.subject_editions({}, options),
-    contents: () => m.subject_contents({}, options),
-    characters: () => m.subject_characters({}, options),
-    appearances: () => m.subject_appearances({}, options),
-    credits: () => m.subject_credits({}, options),
-    works: () => m.subject_works({}, options),
-    relations: () => m.subject_relations({}, options),
-    posts: () => m.subject_posts({}, options),
-    reviews: () => m.subject_reviews({}, options),
-    discussion: () => m.subject_discussion({}, options),
-    lists: () => m.subject_lists({}, options),
-    collections: () => m.subject_collections({}, options),
-    details: () => m.subject_details({}, options),
-  };
   const scopes = {
     generic: () => m.curation_generic({}, options),
     base: () => m.curation_base({}, options),
@@ -213,7 +194,7 @@ function reviewFields(profile: PresentationProfile, locale?: string): Map<string
     const documents = templateViews(body);
     const templateName = template.key === null ? scopes.generic() : `${scopes[template.scope]()} · ${template.key}`;
     for (const [view, document] of Object.entries(documents)) {
-      const section = `${templateName} · ${isView(view) ? viewLabels[view]() : m.curation_review_unknown_field({ field: bounded(view) }, options)}`;
+      const section = `${templateName} · ${isView(view) ? viewLabel(view, options) : m.curation_review_unknown_field({ field: bounded(view) }, options)}`;
       // Template keys and view names, not array positions, identify corresponding documents.
       const prefix = [template.scope, template.key ?? '', view];
       add(section, [...prefix, '$document'], [m.curation_view({}, options)], m.curation_review_present({}, options));
