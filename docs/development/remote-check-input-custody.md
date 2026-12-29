@@ -1,95 +1,67 @@
 # Remote check input custody
 
-Generic remote source evidence has two separate inventories:
+To diagnose an input mismatch, identify which inventory failed. A caller requesting generic source
+evidence must supply both the frozen source fingerprint and the per-file manifest.
 
-- **Frozen candidate source** is the caller's manifest of regular files and symlinks. Its fingerprint binds each
-  root-relative path, file mode, bytes or link target, deleted paths, `HEAD`, and the index tree.
-- **Prepared inputs** are the files and symlinks present after frozen install and every declared preparation command.
-  The prepared receipt fingerprints their paths, modes, kinds, sizes, and content digests.
-- **Producer controls** are exact run-local state owned by remote-check. They are checked at their lifecycle boundary
-  and omitted from both semantic inventories.
+- **Frozen candidate source.** Before `bun install`, the verifier checks manifest shape and bounds,
+  compares uploaded paths to the manifest and recomputes the fingerprint. It covers root-relative paths,
+  modes, file contents, symlink targets, empty directories, deletions, `HEAD` and the index tree.
+- **Prepared inputs.** After frozen install and all declared preparation commands, the verifier records
+  every eligible file and symlink, including generated inputs, by path, mode, kind, size and digest.
+  The 50,000-entry upload limit is separate from the
+  [prepared limits](../../scripts/check-prepared-input-bounds.ts) of 98,304 entries and 1 GiB.
+  File reads must preserve identity and size without following links.
 
-These categories are not interchangeable. A name alone never grants control ownership, and a caller cannot add a
-control path to its candidate manifest.
+Both inventories exclude validated run controls and skip `.git`, `.temp` and `node_modules`.
+Source traversal also skips build outputs. Never skip a file solely because it is hidden or shares a control's basename.
 
 ## Exact producer namespace
 
-The reserved root-relative producer files are:
+Use `REMOTE_CHECK_PRODUCER_CONTROL_FILES` and `REMOTE_CHECK_PRODUCER_CONTROL_DIRECTORIES` in
+[remote-check.ts](../../scripts/remote-check.ts) for the exact run-root paths shared by manifest
+preflight, both verifiers, installer cache inventory and base refresh. Run scratch is separate
+(`.temp/check-host` and `.temp/node-compile-cache`).
 
-| Path                               | Producer and lifecycle                                                                                                                                              |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.alive`                           | Upload, admission heartbeat, and run wrapper; empty liveness file before source verification.                                                                       |
-| `.remote-check-slot-count`         | Slot admission; bounded positive slot count before source verification.                                                                                             |
-| `.remote-check-supervisor`         | Host lifetime monitor; durable host, run, UID, PID, start tick, and process-group identity before source verification.                                              |
-| `.remote-check-supervisor.pending` | Temporary durable-write sibling; must be absent at source verification and prepared receipt.                                                                        |
-| `bun-runtime-transpiler-cache`     | Pinned Bun runtime cache; may be created by runtime verification before source verification and grows during preparation. This is the sole reserved root directory. |
-| `.preparation-started`             | Preparation supervisor; host, run, deadline, and bounded timeout after preparation begins.                                                                          |
-| `preparation-install.json`         | Frozen installer; cache classification and package receipt after successful install.                                                                                |
-| `.bun-install-complete`            | Installer; empty completion marker after a successful frozen install.                                                                                               |
-| `preparation-status.json`          | Preparation or lifetime failure reporting; forbidden at a successful prepared-input boundary.                                                                       |
-| `run-lifetime-status.json`         | Host lifetime monitor; terminal timeout report, after preparation evidence.                                                                                         |
-| `run-lifetime-status.json.pending` | Temporary durable-write sibling.                                                                                                                                    |
-| `command-started`                  | Run wrapper; written after prepared-input evidence.                                                                                                                 |
-| `.command-result`                  | Run wrapper terminal result.                                                                                                                                        |
-| `.command-result.pending`          | Temporary durable-write sibling.                                                                                                                                    |
-| `exit-status`                      | Host lifetime monitor terminal result.                                                                                                                              |
-| `exit-status.pending`              | Temporary durable-write sibling.                                                                                                                                    |
-| `command-phases.tsv`               | Command phase recorder; command output after prepared-input evidence.                                                                                               |
-| `physical-resources.json`          | Host lifetime monitor; terminal resource receipt after the command.                                                                                                 |
-| `physical-resources.json.pending`  | Temporary durable-write sibling.                                                                                                                                    |
-| `.resource-terminal-ready`         | Lifetime monitor terminal sampling handoff.                                                                                                                         |
-| `.resource-terminal-sampled`       | Lifetime monitor terminal sampling acknowledgement.                                                                                                                 |
-
-The implementation owns this list once in `scripts/remote-check.ts`; the source verifier, prepared-input evidence,
-installer cache inventory, local manifest preflight, and refreshed-base cleanup derive their exact root paths from it.
-Run-local scratch is a separate, explicit set: `.temp/check-host` and `.temp/node-compile-cache`. Existing source and
-prepared-input traversal exclusions for `.git`, `.temp`, and `node_modules`, and the source verifier's established
-build-output exclusions remain separate from producer ownership. There is no hidden-file or arbitrary basename exception.
+Reject upload paths equal to, above or below any reserved control or scratch path before transfer,
+even without generic evidence. Check manifest entries and deletions before staging and again remotely.
+Before pinned Bun and source verification, `refreshBaseScript` strips those exact paths from the staged
+copy of the upload and atomically publishes the reusable base.
 
 ## Lifecycle and ownership checks
 
-Admission writes `.remote-check-slot-count`; transport and the run wrapper touch `.alive`. The Python lifetime monitor
-then durably writes `.remote-check-supervisor` before it starts the command shell. `refreshBaseScript` runs before
-pinned Bun verification and source verification. It copies the uploaded tree to a staging base, removes every exact
-producer-control path and the two exact scratch paths from that staging tree, then atomically publishes the base.
-Controls therefore remain owned by their run directory and never become reusable candidate content.
+Both verifiers reject malformed, foreign or out-of-stage controls. The current UID must own the run
+directory, controls and cache contents. Group and other write bits must be clear. Control files must be
+regular, singly linked and within their individual byte limits.
 
-Source verification runs before `bun install`. It validates the staged manifest's exact shape and bounds, binds source
-paths, modes, bytes or link targets, deleted paths, `HEAD`, and the index tree to the supplied fingerprint, and compares
-the actual uploaded file set. It subtracts only the exact producer namespace after validating current `.alive`,
-`.remote-check-slot-count`, and `.remote-check-supervisor` ownership and identity. The supervisor identity must match
-the current host and run, have the current UID, a positive PID and matching process group, and a numeric start tick.
-Control files must be regular, singly linked, current-UID owned, non-writable by group or other, and within their
-individual byte bounds. The runtime cache must be an owned, non-writable directory containing only bounded regular
-files and directories; links and special files fail closed.
+1. **Frozen source.** Transport, admission and the wrapper maintain an empty `.alive`. Admission writes
+   `.remote-check-slot-count` (1–50,000). The lifetime monitor durably writes the
+   [supervisor identity](check-host-recognition.md#producer-handoff) to `.remote-check-supervisor`
+   before starting the shell. Both verifiers check host, run, UID, positive PID, matching process group
+   and numeric start tick. The sole reserved directory, `bun-runtime-transpiler-cache`, may appear during
+   runtime verification and grow during preparation. It permits only bounded regular files and directories.
+2. **Prepared inputs.** Require the same markers plus the preparation supervisor's `.preparation-started`
+   (host, run, deadline and bounded timeout). Source verification also checks it if present. Require
+   the installer's `preparation-install.json` cache and package receipt and empty `.bun-install-complete`.
+3. **Command and cleanup.** Once prepared inputs are recorded, the wrapper writes `command-started`
+   and later `.command-result`. The command can record phases in `command-phases.tsv`.
+   `.resource-terminal-ready` and `.resource-terminal-sampled` coordinate final sampling. The monitor
+   keeps live `physical-resources.json` in the receipt directory, writes the terminal copy in the run
+   root and publishes `exit-status` after cleanup.
 
-The installer writes `.preparation-started`, `preparation-install.json`, and `.bun-install-complete`. Prepared-input
-evidence runs after successful installation and all declared preparation commands, immediately before
-`command-started`. At that point it requires the valid supervisor, liveness, slot, preparation, and install controls;
-terminal and failure controls are rejected. It excludes the exact producer namespace from the generated-input digest.
-All other eligible generated files and symlinks remain in the digest, with a maximum of 50,000 entries and 1 GiB of
-content. File reads are no-follow and must retain their observed file identity and size.
-
-Candidate upload paths are validated before workspace transfer, even for legacy calls without generic source evidence.
-When a generic source manifest is supplied, it is also validated locally before manifest staging. A source path equal
-to, inside, or above a reserved control path fails closed. This prevents candidate bytes from being overwritten by
-producer state.
-Remote verification repeats path and collision checks as defense in depth. Malformed, foreign, or out-of-stage controls
-fail closed; there is no basename-wide control ignore.
-
-Calls that do not request generic source evidence keep their supported native command outcome, declared returns, and
-cleanup behavior. When generic evidence is requested, both the fingerprint and per-file manifest are required. The
-prepared-input receipt remains physical evidence forwarded by the existing intermediate path; it becomes final only
-when the caller settles the complete run.
+Both verifiers reject terminal controls, reserved temporary `.pending` siblings and failure reports
+(`preparation-status.json`, `run-lifetime-status.json`, `.owned-cleanup-incomplete.json` and
+`.owned-resources-incomplete.json`).
 
 ## Evidence and limits
 
-`scripts/remote-check-inputs.test.ts` executes the actual generated Python source-verification and prepared-input
-programs against small private temporary trees. It runs the verifier with the former control subtraction removed to
-demonstrate the pre-repair source-set mismatch, then proves that valid controls are accepted while frozen source changes,
-control collisions, malformed identity, and generated-input mutations are rejected or reflected in the digest. It also checks production shell order:
-source verification, frozen install, declared preparation, prepared-input evidence, then command start.
+The caller receives the [prepared-input receipt](check-host-recognition.md#prepared-input-transport)
+as physical evidence and finalizes it only when settling the whole run. Calls without generic evidence
+retain native outcomes, declared returns and cleanup.
 
-This fixture does not run systemd, SSH, Docker, a compiler, a real preparation command, process scanning, or signals.
-It verifies the generated source logic and its ordering, not physical-host behavior or the cause of any historical
-no-check-host 75 result.
+The [input fixtures](../../scripts/remote-check-inputs.test.ts) run both generated Python verifiers on
+private trees and check shell order. Counting the liveness, slot and supervisor markers as source
+reproduces the original mismatch. Source changes and collisions fail. Updating valid controls leaves
+the prepared digest intact. Editing `generated/prepared.json` changes it.
+
+The verifier fixture uses no systemd, SSH, Docker, compiler, real preparation, process scan or signals.
+It cannot establish physical host behavior or explain a historical no-check-host 75 result.
