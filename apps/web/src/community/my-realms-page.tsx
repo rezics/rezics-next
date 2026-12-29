@@ -13,7 +13,7 @@ import type { MyRealmsPage } from './realm-page-model';
 import type { MyRealmsMovement, MyRealmsNavigation } from './my-realms-caller';
 import './realm-discovery/memberships.css';
 
-function MembershipDate({ row, format }: { row: MyRealmsCurrentRow; format: Intl.DateTimeFormat }) {
+function membershipDate(row: MyRealmsCurrentRow, format: Intl.DateTimeFormat) {
   const membership = row.current.viewer.membership;
   if (membership.state !== 'member') return null;
   const date = new Date(membership.since);
@@ -76,12 +76,9 @@ export function MyRealmsPageView({
         {page.realms.length ? (
           <ul aria-labelledby={headingId} className="divide-y divide-border border-t border-border">
             {page.realms.map((realm) => (
-              <li
-                key={realm.realmId}
-                className="min-w-0 py-5"
-              >
+              <li key={realm.realmId} className="min-w-0 py-5">
                 <MyRealmsCurrentRowView
-                  date={<MembershipDate row={realm} format={format} />}
+                  date={membershipDate(realm, format)}
                   row={realm}
                   onOpen={onOpen}
                   controller={currentController}

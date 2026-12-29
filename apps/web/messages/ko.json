@@ -4704,6 +4704,7 @@
   "discovery_work_context_kind_release": "발매",
   "discovery_work_context_kind_work": "작품",
   "discussion_activity_unknown": "답글 상태를 확인할 수 없음",
+  "discussion_check_unread": "읽지 않은 글 확인",
   "discussion_latest_reply": "최신 답글",
   "discussion_no_replies": "표시할 답글 없음",
   "discussion_provenance_details_current_vote": "현재 비공개 투표 세부 정보",

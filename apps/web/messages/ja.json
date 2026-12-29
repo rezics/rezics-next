@@ -4704,6 +4704,7 @@
   "discovery_work_context_kind_release": "リリース",
   "discovery_work_context_kind_work": "作品",
   "discussion_activity_unknown": "返信状況を取得できません",
+  "discussion_check_unread": "未読を確認",
   "discussion_latest_reply": "最新の返信",
   "discussion_no_replies": "表示できる返信なし",
   "discussion_provenance_details_current_vote": "現在の非公開投票の詳細",

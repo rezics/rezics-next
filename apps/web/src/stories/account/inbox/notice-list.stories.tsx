@@ -510,17 +510,19 @@ export const UnavailableRowAnnouncement: Story = {
   },
 };
 
-// These adjacent actors deliberately share both initials and a display name.
+// Different handles separate the namesakes. Two deliveries from the same sender need a date.
 const similarSenders = [
-  ['01a17a3a-20f5-72aa-9f14-f4cc56678188', 'Rae Reader', 'rae_east'],
-  ['01a17a3a-20f5-72aa-9f14-f4cc56678189', 'Rae Reader', 'rae_west'],
-  ['01a17a3a-20f5-72aa-9f14-f4cc56678190', '', 'library_mail'],
+  ['01a17a3a-20f5-72aa-9f14-f4cc56678188', 'Rae Reader', 'rae_east', '2026-10-29'],
+  ['01a17a3a-20f5-72aa-9f14-f4cc56678189', 'Rae Reader', 'rae_west', '2026-10-29'],
+  ['01a17a3a-20f5-72aa-9f14-f4cc56678190', '', 'library_mail', '2026-10-28'],
+  ['01a17a3a-20f5-72aa-9f14-f4cc56678190', '', 'library_mail', '2026-10-27'],
 ] as const;
 
 export const SimilarSenders: Story = {
   render: () => {
-    const items = similarSenders.map(([accountId, displayName, handle], index) => ({
+    const items = similarSenders.map(([accountId, displayName, handle, date], index) => ({
       ...reply,
+      createdAt: date + 'T09:45:00.000Z',
       id: `library-reply-${index}`,
       actorId: accountId,
       actor: {
@@ -547,11 +549,15 @@ export const SimilarSenders: Story = {
   },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
+    const rows = view.getAllByRole('listitem');
     for (const [index, [, , handle]] of similarSenders.entries()) {
-      const link = view.getByRole('link', { name: (name) => name.includes(`@${handle}`) });
+      const row = within(rows[index]!);
+      const link = row.getByRole('link', { name: (name) => name.includes(`@${handle}`) });
       await expect(link).toHaveAttribute('href', `/threads/reading-group#reply-${index}`);
-      await expect(view.getByText(`@${handle}`)).toBeVisible();
+      await expect(row.getByText(`@${handle}`)).toBeVisible();
     }
+    const dates = rows.slice(2).map((row) => row.querySelector('time')!.textContent);
+    await expect(dates[0]).not.toBe(dates[1]);
     await expect(view.queryByText(reply.actorName)).toBeNull();
   },
 };

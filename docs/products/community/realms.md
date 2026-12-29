@@ -15,9 +15,13 @@ This checks your status without sending another request. If you can participate 
 **Getting started** suggests a discussion or offers to start one. Open a thread to see whether you can reply.
 Use the Realm name above the conversation to return.
 
-Find your memberships under **Your Realms**. Joining can also add a [follow](follows.md).
-After leaving, check **Library** under **Following** if you also want to stop updates.
-Your follow can remain active. Following alone gives no access to members-only discussions.
+In **Your Realms**, choose the group name to open it. Expand **Membership** to check when you
+joined. If you choose **Leave**, check the group name before selecting **Confirm leave**.
+**Cancel** keeps your membership.
+
+Joining can also add a [follow](follows.md). After leaving, check **Library** under **Following**
+if you also want to stop updates. Your follow can remain active. Following alone gives no access
+to members-only discussions.
 
 ### If a shared link opens Page not found
 
@@ -125,8 +129,8 @@ Follow a linked label under a result to change just that field. An approval besi
 label means a manager confirmed the link on this version of the opening.
 
 Order the results by newest or oldest opening, or by recent activity to see an older
-report with a new reply. For a conversation you have already started reading, follow
-**Resume reading** where available. The list can flag unread activity without marking it read.
+report with a new reply. Choose **Latest reply** to read it or **Check unread** to
+[continue from your private marker](posts.md#catch-up-on-a-discussion).
 
 ### Work through questions
 

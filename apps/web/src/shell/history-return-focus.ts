@@ -136,13 +136,13 @@ export function rememberHistoryReturnFocus(
   return rememberHistoryReturnTarget(router, scope, opener?.key ?? link.dataset.historyReturnKey, owner, link);
 }
 
-/** An active combobox option can open a result by keyboard without a pointer event. */
+/** Programmatic navigation can start from a combobox option or a confirmed unread jump. */
 export function rememberHistoryReturnTarget(
   router: AnyRouter,
   scope: ReturnScope,
   linkKey: string | undefined,
   owner?: string,
-  link?: HTMLAnchorElement,
+  link?: HTMLElement,
 ) {
   const current = router.state.resolvedLocation;
   if (!current || !linkKey) return false;
