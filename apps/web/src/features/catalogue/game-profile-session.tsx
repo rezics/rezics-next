@@ -13,7 +13,7 @@ import {
   loadGameClassificationReview,
 } from './game-profile-actions';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
-import { confirmSubjectCandidate, readSubjectCandidates } from '../pages/curate-actions';
+import { confirmSubjectCandidate, readSubjectCandidates } from '../pages/subject-candidate-actions';
 import { readCorrectionReview, confirmCorrection, readCorrection } from './statement-editor-actions';
 import { submitFactCorrection } from './subject-facts-actions';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';

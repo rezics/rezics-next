@@ -10,7 +10,7 @@ import {
 import { editorRequest } from '../../features/catalogue/editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession, useCandidateWork } from '../../subject/candidate-lifetime';
-import { readSubjectCandidates, confirmSubjectCandidate } from '../../features/pages/curate-actions';
+import { readSubjectCandidates, confirmSubjectCandidate } from '../../features/pages/subject-candidate-actions';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useSyncExternalStore, type ReactElement } from 'react';
 import { createFileRoute, Link, notFound, redirect, useLocation } from '@tanstack/react-router';

@@ -13,7 +13,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../session/browser-state';
-import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/curate-actions';
+import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/subject-candidate-actions';
 import { readCorrection } from './statement-editor-actions';
 import { submitFactCorrection } from './subject-facts-actions';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';
