@@ -6,6 +6,10 @@ import { tools, toolHref, type Settings, type Tool } from './catalogue';
 import type { PreviewReference } from './selection';
 import { ToolWorkspace } from './workspace';
 
+// Catalogue previews can host a built-in sample without opening the file workspace.
+export { tools, type Tool } from './catalogue';
+export { ToolSample } from './workspace';
+
 /** The canvas needs the full phone width and its own drag gestures, including vertical orbit. */
 export function AssetToolEntry({
   locale,

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { isAssetShelf } from '../../library/asset-shelf';
 import { ZoneColumns } from '../../shell/zone-panels';
 import type { SubjectPageData } from './page-model';
-import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/model';
+import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
 import { subjectBody } from './subject-read';
 
 /** The public overview may supply vocabulary only. Keep the Zone's own admitted record and actions. */

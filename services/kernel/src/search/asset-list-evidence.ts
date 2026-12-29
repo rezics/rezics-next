@@ -17,8 +17,7 @@ import {
 } from '../semantic/current-relations.ts';
 import { activeRelease } from '../semantic/definitions.ts';
 import { withReadTransaction } from '../semantic/read.ts';
-import { normalizeSourceStatement } from '../semantic/scope-leaf-selection.ts';
-import { readSearchCanonicalGeneration } from '../semantic/search-source.ts';
+import { normalizeSourceStatement, readSearchCanonicalGeneration } from '../semantic/search-source.ts';
 import { withPublicStatementReader } from '../semantic/statement-disclosure.ts';
 import {
   readSubjectSummaryObservation,
