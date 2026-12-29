@@ -3,9 +3,12 @@ import { readErasureStatus } from '../../src/access/erasure.ts';
 import { eraseVideoAccountPage } from '../../src/content/video/erasure.ts';
 import { videoKey, type VideoStorage } from '../../src/content/video/storage/index.ts';
 import { runVideoWorkPage } from '../../src/content/video/worker.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, PARTITIONS, routeOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT as context } from '../../src/semantic/definitions.ts';
 import { accountDeletionRuntime, deletePersona } from '../support/account-deletion.ts';
-import { createNativeContentSystem } from './support/native-system.ts';
+import { grantAccountActions } from './support/native-board-host.ts';
+import { nativeOperator } from './support/native-system.ts';
+import { postPublicationFixture } from './support/post-publication-fixture.ts';
 
 /** Force the worker across a storage page boundary, even for two objects. */
 function custody(objects: Set<string>): VideoStorage {
@@ -33,9 +36,9 @@ function custody(objects: Set<string>): VideoStorage {
 }
 
 test('video erasure removes work parties across partitions, preserves a newer review and waits for a late writer', async () => {
-  const system = await createNativeContentSystem({ databaseUrl: process.env.DATABASE_URL! });
+  const native = await postPublicationFixture();
   try {
-    const { pool } = system.database;
+    const { system, pool } = native;
     const runtime = accountDeletionRuntime(system);
     const person = await runtime.person();
     const account = person.accountId;
@@ -64,8 +67,9 @@ test('video erasure removes work parties across partitions, preserves a newer re
       `INSERT INTO content.video_submission(id,route,owner_id,subject_id,timeline_id,draft,state,review,
          revision,reviewed_by,reviewed_at,reason,digest,reserved_parts,confirmed_parts,verified_parts,
          reserved_bytes,confirmed_bytes,created_at,updated_at)
-       SELECT id,home,uploader,$1,id,'{"title":"Stored title"}','ready','approved',20,reviewer,$2,
-         'Review text',repeat('a',64),1,1,1,1,1,$2,$2
+       SELECT id,home,uploader,$1,id,$7,'ready','approved',20,reviewer,$2,
+         CASE WHEN reviewer=$8 THEN 'Private' WHEN id=$9 THEN 'Delegated' ELSE 'Review text' END,
+         repeat('a',64),1,1,1,1,1,$2,$2
        FROM unnest($3::uuid[],$4::integer[],$5::uuid[],$6::uuid[]) AS v(id,home,uploader,reviewer)`,
       [
         subject,
@@ -74,6 +78,20 @@ test('video erasure removes work parties across partitions, preserves a newer re
         [route, ...reviews.map(() => foreign), foreign, foreign],
         [account, ...reviews.map(() => other), other, other],
         [staff, ...reviews.map(() => account), staff, staff],
+        {
+          context,
+          subjectId: subject,
+          title: 'Stored title',
+          rights: {
+            evidence: 'Studio agreement',
+            territories: [],
+            languages: [],
+            allowEmbed: true,
+            retainMaster: false,
+          },
+        },
+        account,
+        delegated,
       ],
     );
     await pool.query(
@@ -87,12 +105,12 @@ test('video erasure removes work parties across partitions, preserves a newer re
     await pool.query('INSERT INTO content.video_quota(owner_id,reserved_bytes) VALUES ($1,2)', [account]);
     await pool.query(
       `INSERT INTO content.video_publication(id,package_id,subject_id,timeline_id,context_id,audience,featured,starts_at)
-       VALUES ($1,$2,$3,$2,$4,'public',true,now())`,
-      [newId(workRoute), released, subject, '00000000-0000-0000-0000-000000000000'],
+       VALUES ($1,$2,$3,$2,$4,'public',true,now()), ($5,$6,$3,$6,$4,'public',false,now())`,
+      [newId(workRoute), released, subject, context, newId(workRoute), reviewed],
     );
     await pool.query(
       `INSERT INTO content.video_directory(subject_id,package_id,changes,suspended,updated_at)
-       VALUES ($1,$2,1,false,now()),($1,$3,1,true,now())`,
+       VALUES ($1,$2,1,false,now()),($1,$3,1,false,now())`,
       [subject, released, reviewed],
     );
     // The work lives outside the uploader partition. A restriction may have
@@ -131,7 +149,36 @@ test('video erasure removes work parties across partitions, preserves a newer re
     ]);
 
     await expect(eraseVideoAccountPage(pool, account, 1)).rejects.toThrow('current terminal account step');
+    await grantAccountActions(system.kernel, nativeOperator(system), { id: context, route: 0 }, other, [
+      'gate:video_upload',
+      'video:upload',
+    ]);
+    const detail = (id: string) => native.command('/v1/videos/read', { id }, 200);
+    expect(await detail(reviewed)).toMatchObject({
+      reviewedBy: account,
+      reason: 'Private',
+      publications: [{ packageRevisionId: reviewed, state: 'active' }],
+    });
+    expect(await detail(delegated)).toMatchObject({ reviewedBy: staff, reason: 'Delegated' });
+    expect(await detail(replaced)).toMatchObject({
+      reviewedBy: staff,
+      reason: 'Review text',
+      appeal: 'Delegated appeal',
+    });
+
     const obligation = await deletePersona({ version: 1, pool, auth: runtime.auth }, person);
+    // Nothing has been scrubbed yet. Preserve the release decision without
+    // exposing the erased reviewer or the text of a delegated decision.
+    for (const id of [reviewed, delegated]) {
+      const current = await detail(id);
+      expect(current.review).toBe('approved');
+      expect(current).not.toHaveProperty('reviewedBy');
+      expect(current).not.toHaveProperty('reason');
+    }
+    const replacement = await detail(replaced);
+    expect(replacement).toMatchObject({ reviewedBy: staff, reason: 'Review text' });
+    expect(replacement).not.toHaveProperty('appeal');
+
     await pool.query(
       `INSERT INTO content.erasure_fence(route,account_id,closed_at) VALUES ($1,$2,now())
        ON CONFLICT (route,account_id) DO UPDATE SET closed_at=now()`,
@@ -228,6 +275,33 @@ test('video erasure removes work parties across partitions, preserves a newer re
       throw new Error('Video erasure did not settle within the fixture bound');
     }
     const now = Date.now() + 60_000;
+    // An entire older due page belongs to a fenced home. Start the rotation
+    // outside the uploader's half so an empty window must keep work alive.
+    const older = Array.from({ length: 8 }, () => newId(restrictionRoute));
+    await pool.query(
+      `INSERT INTO content.video_submission(id,route,timeline_id,draft,state,created_at,updated_at)
+       SELECT id,$2,id,'{}','erased',now()-interval '1 day',now()-interval '1 day' FROM unnest($1::uuid[]) AS v(id)`,
+      [older, restrictionRoute],
+    );
+    await pool.query(
+      `INSERT INTO content.video_job(package_id,route,phase,available_at,progress)
+       SELECT id,$2,'purge',now()-interval '1 day',$3 FROM unnest($1::uuid[]) AS v(id)`,
+      [older, restrictionRoute, { retiredAt: new Date(now - 86_400_000).toISOString() }],
+    );
+    const frozen = partitionOf(restrictionRoute);
+    await pool.query("UPDATE core.partition SET write_state='fenced' WHERE partition_no=$1", [frozen]);
+    try {
+      const first = partitionOf(route) < PARTITIONS / 2 ? 16 : 0;
+      const manifest = videoKey(released, 'master.m3u8');
+      for (let turn = 0; turn < 32 && objects.has(manifest); turn++) {
+        const examined = await runVideoWorkPage(pool, storage, () => new Date(now), first + turn);
+        expect(examined).toBeGreaterThan(0);
+        if (!turn) expect(objects.has(manifest)).toBe(true);
+      }
+      expect(objects.has(manifest)).toBe(false);
+    } finally {
+      await pool.query("UPDATE core.partition SET write_state='active' WHERE partition_no=$1", [frozen]);
+    }
     await drain(now);
     expect(
       (
@@ -241,6 +315,7 @@ test('video erasure removes work parties across partitions, preserves a newer re
       (await pool.query('SELECT package_id FROM content.video_directory WHERE subject_id=$1', [subject])).rows,
     ).toEqual([{ package_id: reviewed }]);
     expect([...objects]).toEqual([survivor]);
+    expect((await detail(reviewed)).publications).toMatchObject([{ packageRevisionId: reviewed, state: 'active' }]);
     objects.add(videoKey(writing, 't1-1.bin'));
     expect(await advance()).toEqual({ more: true, pending: true });
     expect((await readErasureStatus(pool, account))?.participants.delivery?.outcome).toBe('pending');
@@ -248,6 +323,6 @@ test('video erasure removes work parties across partitions, preserves a newer re
     expect([...objects]).toEqual([survivor]);
     expect(await advance()).toEqual({ more: false, pending: false });
   } finally {
-    await system.close();
+    await native.close();
   }
 }, 180_000);
