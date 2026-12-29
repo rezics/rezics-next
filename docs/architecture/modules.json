@@ -2272,7 +2272,8 @@
         "services/kernel/src/resource/content-access.ts",
         "services/kernel/src/http/listeners.ts",
         "services/kernel/src/database/http-startup.ts",
-        "services/kernel/src/launcher/published-release.ts"
+        "services/kernel/src/launcher/published-release.ts",
+        "services/kernel/src/http/book-detail-admission.ts"
       ]
     },
     {
