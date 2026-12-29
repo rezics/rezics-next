@@ -1,27 +1,60 @@
 # Subject gallery and video delivery
 
-A gallery appearance belongs to the parent. Its caption, position, spoiler level, video purpose and
-credit describe that occurrence. The selected statement ID identifies it on return, even when the
-same video appears twice. A related Video work or Creative asset owns its own title, discussion and
-collections. An ordinary attached image stays on the parent.
+A gallery appearance belongs to its parent. Its statement ID identifies the occurrence even when a
+work appears twice. Position controls rail order. Preferred rank identifies the initial selection,
+unless the reader chose a different entry or opened a specific appearance. Only released properties,
+visible statements and disclosed typed targets contribute to the rail. See [projection](model.ts)
+and [the shared Gallery](../../../../../../packages/ui/docs/media.md#gallery).
 
-Only the current released property, a disclosed typed target and an admitted statement can supply a
-destination. The gallery reads delivery for the selected target in the same Context and reader session.
-It retires that request when selection changes. A missing source, a failed preview or a withdrawn
-target read cannot redirect the reader to another work. Open the title to read the work independently.
-The return link goes to the exact appearance on the overview or Gallery page.
+## Place a video
 
-On a Video work, cite each external viewing option as a separate `rezics:watchUrl` statement. The
-player uses HTTPS links without credentials or a custom port. YouTube opens inline on request. Other
-hosts open through explicit links. A homepage, a linked catalogue file and a gallery membership
-provide no playback permission.
+Choose **Add a video** in the Global gallery, including an empty gallery. The relation editor checks the
+holder and released target type again. Select an existing Video work, enter the role, caption, credit
+and position, then review the proposal. **Edit placement** reopens the exact target and optional
+part key for comparison. A selected candidate can have normal or preferred rank. Keep a repeated
+appearance distinct with its own part key. Follow the title to read the Video work independently.
+A return from the work or editing keeps the appearance in `#media-<statement>`.
 
-For video cleared for public delivery by REZICS, deploy the MP4 or WebM at
-`apps/web/public/videos/<id>.<format>`. Map its lowercase Video work UUID to `mp4` or `webm` in
-[`public-videos.json`](../public-videos.json) in the same build. An empty map publishes nothing.
-Remove the file and map entry together when withdrawing it. Use a private delivery service for
-restricted material. No catalogue access setting can protect a public static file.
+**Open in Studio** opens separate intake and review for the selected work. Studio checks each
+operation independently. Releasing media and adding a placement are separate editorial choices.
+A cover comes from the catalogue. After reveal the selected stream can show its own authorized
+poster. A provider choice or local file never borrows another source’s image.
 
-A reader can choose a playable local file on the Video work. The browser plays it directly, using a
-temporary object URL. It is never uploaded or saved in the catalogue. Removing the file restores the
-public player if available. Leaving the visit stops playback and releases the object URL.
+## Choose a source
+
+The [shared player](../../../video/view.tsx) serves Video works, Movie and Episode main features,
+gallery appearances and document references. A linked Post sends its thread, post, revision
+and node identity with each access check. Studio uses its exact review entry. The
+[resolver](../../../video/resolve.ts) checks the requested cut, package, interval, source and languages
+before ranking choices. One explicitly preferred external destination can lead. Otherwise an
+eligible stream leads, followed by an official embed and other cited destinations.
+
+Each external choice comes from a disclosed `rezics:watchUrl` statement with a cited public URL.
+Language, status, edition and timeline claims stay with that statement. Conflicting edits on one
+provider ID disable time transfer. Check a destination to obtain its current outbound link, then
+open it explicitly. Loading the YouTube player checks the same choice again. No provider request
+precedes that action. An embedding failure leaves the separately checked destination available.
+
+A selected local file uses a temporary browser object URL. Changing source or leaving the visit
+stops the player and releases that URL. File bytes and device paths stay on the device. A
+work-wide or placement-wide block retires every option. A failed read offers retry. A successful
+empty read keeps the work and its return path available.
+
+## Play and share
+
+After an explicit Play action, the server authorizes the current publication revision. The
+[media engine](../../../video/engine.ts) attaches the authorized HLS presentation and retires it on
+expiry, selection, session or Context change. The delivery owner rechecks each resource request.
+After a bounded decoder or transport repair, an automatic selection can try one untried hosted
+equivalent with the same cut, duration and tracks. A provider change always needs a new action.
+
+[Moment links](../../../video/links.ts) normally keep the timeline and integer millisecond position.
+They survive a verified re-encode of the same cut. An explicit package pin retains that revision.
+An interval has an exclusive end. A missing pin leaves a separate choice to see current versions.
+A source link also selects the publication or cited statement. Scope returns use the selected Realm.
+Only Global visits offer public Cite. Standalone hosted visits outside excerpts can deliberately
+save or resume through Library. Gallery, local, review and provider playback create no Library entry.
+
+Use [the gallery stories](../../../stories/catalogue/presentation/subject-gallery.stories.tsx) for
+external-only, mixed, unavailable, withdrawn and empty visits. The game, screen and software
+showcases exercise the same reader with their own presentation and return links.

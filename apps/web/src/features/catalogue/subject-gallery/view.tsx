@@ -4,7 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useRouter, useLocation } from '@tanstack/react-router';
 import { galleryItemHref, useGallerySelection } from './return';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StatementCorrectionLink } from '../statement-editor-link';
 import { CopyLink } from '../../../media/copy-link';
 import { canonicalMediaId } from '../subject-artwork/read';
@@ -15,7 +15,10 @@ import { DocumentImageGallery } from '../../../threads/document-image-gallery';
 import { pageText } from '../../pages/shared';
 import { SubjectArtworkSession } from '../subject-artwork/session';
 import { SubjectArtwork, SubjectArtworkBoundary, useArtworkVisit } from '../subject-artwork/view';
-import { projectSubjectGallery, type GalleryPurpose, type SubjectGalleryEntry } from './model';
+import { admitsVideoPlacement, projectSubjectGallery, type GalleryPurpose, type SubjectGalleryEntry } from './model';
+import { AddGalleryVideo, StudioVideoLink } from './contribute';
+import { candidateContext } from '../candidate-context';
+import { OverviewContext } from '../../pages/overview-context';
 import { GalleryMember } from './member';
 import { GalleryThumbnail } from './thumbnail';
 import style from './gallery.module.css';
@@ -35,7 +38,6 @@ type SubjectGalleryProps = {
   locale: string;
   reader: Reader;
   messages: SubjectGalleryMessages;
-  imagesOnly?: boolean;
   previewSelectedImage?: boolean;
   carousel?: boolean;
   browse?: boolean;
@@ -59,7 +61,7 @@ export function SubjectGalleryTab(props: SubjectGalleryProps) {
 
 /** The surrounding lead can render its cover when no media is admitted for this reader. */
 export function subjectGalleryFilmstrip(
-  props: Omit<SubjectGalleryProps, 'imagesOnly' | 'carousel' | 'previewSelectedImage'>,
+  props: Omit<SubjectGalleryProps, 'carousel' | 'previewSelectedImage'>,
   captionAction: (id: string) => ReactNode,
 ) {
   const admitted = projectSubjectGallery(props);
@@ -72,9 +74,7 @@ export function subjectGalleryFilmstrip(
 }
 
 export function SubjectGallery(props: SubjectGalleryProps) {
-  const admitted = projectSubjectGallery(props).filter(
-    (entry) => !props.imagesOnly || entry.kind === 'image' || entry.medium === 'artwork',
-  );
+  const admitted = projectSubjectGallery(props);
   return <GalleryBoundary {...props} admitted={admitted} />;
 }
 
@@ -85,7 +85,7 @@ type AdmittedGallery = SubjectGalleryProps & {
 
 export function GalleryBoundary(props: AdmittedGallery) {
   const router = useRouter({ warn: false });
-  return router && (props.section || props.filmstrip || props.carousel) ? (
+  return router && (props.section || props.filmstrip || props.carousel || props.browse !== undefined) ? (
     <OverviewArrival {...props} />
   ) : (
     <GallerySurface {...props} />
@@ -98,29 +98,38 @@ function OverviewArrival(props: AdmittedGallery) {
   const admitted = (id: string) => canonicalMediaId(id) && props.admitted.some((entry) => entry.id === id);
   const anchor = hash.startsWith('media-') && admitted(hash.slice(6)) ? hash.slice(6) : undefined;
   const root = useRef<HTMLDivElement>(null);
-  const [back, setBack] = useState<string>();
-  const target = back && admitted(back) ? back : anchor;
+  const [back, setBack] = useState<{ id: string; title: boolean }>();
+  const target = back && admitted(back.id) ? back.id : (anchor ?? props.target);
   const owner = props.subject.id;
   useLayoutEffect(() => {
     const node = root.current;
     if (!node) return;
-    const restored = restoreHistoryReturnFocus(router, 'subject-gallery', node, owner, (id) => {
+    const element = (id: string, title: boolean) =>
+      node.querySelector<HTMLAnchorElement>(
+        title ? 'a[data-gallery-title="' + id + '"]' : 'a[href*="#media-' + id + '"]',
+      ) ?? undefined;
+    const restored = restoreHistoryReturnFocus(router, 'subject-gallery', node, owner, (key) => {
+      const title = key.startsWith('title:');
+      const id = title ? key.slice(6) : key;
       if (!admitted(id)) return;
-      setBack(id);
-      return node.querySelector<HTMLAnchorElement>('a[href*="#media-"]') ?? undefined;
+      setBack({ id, title });
+      return element(id, title);
     });
-    if (restored || !anchor) return;
+    if (restored || !target || !admitted(target)) return;
+    // On Back the initial selection may be a different entry. Wait for the requested work portal.
     const frame = requestAnimationFrame(() => {
       const active = document.activeElement;
-      if (active === document.body || active?.id === 'main-content') {
-        node.scrollIntoView({ block: 'start' });
-        node
-          .querySelector<HTMLElement>('a[href*="#media-"],[role=combobox],button[aria-pressed=true]')
-          ?.focus({ preventScroll: true });
-      }
+      if (active !== document.body && active?.id !== 'main-content') return;
+      const destination =
+        element(target, back?.title ?? true) ??
+        node.querySelector<HTMLElement>('a[href*="#media-"],[role=combobox],button[aria-pressed=true]');
+      if (destination) {
+        destination.scrollIntoView({ block: 'nearest' });
+        destination.focus({ preventScroll: true });
+      } else node.scrollIntoView({ block: 'start' });
     });
     return () => cancelAnimationFrame(frame);
-  }, [router, owner, anchor]);
+  }, [router, owner, target, back]);
   return (
     <div
       ref={root}
@@ -128,10 +137,16 @@ function OverviewArrival(props: AdmittedGallery) {
       className="scroll-mt-32"
       onClickCapture={(event) => {
         const link =
-          event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href*="#media-"]') : null;
+          event.target instanceof Element
+            ? event.target.closest<HTMLAnchorElement>('a[data-gallery-title],a[href*="#media-"]')
+            : null;
         if (!link) return;
-        const key = link.hash.slice(7);
-        if (admitted(key)) rememberHistoryReturnFocus(router, 'subject-gallery', event, owner, { link, key });
+        const id = link.dataset.galleryTitle ?? link.hash.slice(7);
+        if (admitted(id))
+          rememberHistoryReturnFocus(router, 'subject-gallery', event, owner, {
+            link,
+            key: link.dataset.galleryTitle ? 'title:' + id : id,
+          });
       }}
     >
       <GallerySurface {...props} target={target} />
@@ -154,7 +169,7 @@ function GallerySurface(props: AdmittedGallery) {
 
 function GalleryPlayer(props: AdmittedGallery) {
   const { incarnation, canRead } = useArtworkVisit();
-  const { subject, locale, imagesOnly } = props;
+  const { subject, locale } = props;
   const scope = JSON.stringify([
     incarnation,
     subject.id,
@@ -162,7 +177,6 @@ function GalleryPlayer(props: AdmittedGallery) {
     subject.release,
     subject.revision,
     locale,
-    imagesOnly,
     props.realm,
     props.reader,
   ]);
@@ -171,13 +185,13 @@ function GalleryPlayer(props: AdmittedGallery) {
 
 function GalleryVisit({
   subject,
+  definitions,
   locale,
   reader,
   messages,
   galleryHref,
   realm,
   browse,
-  imagesOnly = false,
   previewSelectedImage = false,
   carousel = false,
   admitted,
@@ -210,8 +224,20 @@ function GalleryVisit({
         : messages.entryTitle(entry.purpose ?? entry.kind, index + 1)),
   }));
   const title = pageText(subject.labels, locale).text;
-  const selected = picked ?? target;
+  const overview = useContext(OverviewContext);
+  const canPlaceVideo =
+    canRead &&
+    !realm &&
+    !overview?.realm &&
+    overview?.context?.population.kind !== 'realm' &&
+    subject.context === candidateContext &&
+    admitsVideoPlacement(definitions, subject.type) &&
+    (!overview?.viewer ||
+      overview.viewer.state === 'anonymous' ||
+      overview.viewer.actions.statementPropose === 'allowed');
+  const selected = picked ?? target ?? admitted.find((entry) => entry.featured)?.id;
   const current = selected === undefined ? entries[0] : byId.get(selected);
+  const mixed = admitted.some((entry) => entry.kind === 'work' && entry.medium === 'video');
   const remember = useGallerySelection();
   const activeId = current?.id;
   useLayoutEffect(() => {
@@ -254,14 +280,20 @@ function GalleryVisit({
       entries={entries}
       messages={messages}
       navigation={
-        browse ? 'browse' : filmstrip ? 'filmstrip' : carousel ? 'carousel' : imagesOnly ? 'numbered' : 'select'
+        browse
+          ? 'browse'
+          : filmstrip || (mixed && (carousel || section))
+            ? 'filmstrip'
+            : carousel
+              ? 'carousel'
+              : 'select'
       }
       captionAction={current && filmstrip?.captionAction(current.id)}
       closeInspector={m.subject_gallery_close({}, { locale: locale as never })}
       {...(activeId && activeId === expandable
         ? { expandVideo: m.subject_gallery_expand({}, { locale: locale as never }) }
         : {})}
-      renderWork={(entry, stage, cue) => {
+      renderWork={(entry, stage) => {
         const exact = byId.get(entry.id);
         return exact?.kind === 'work' ? (
           <GalleryMember
@@ -273,8 +305,8 @@ function GalleryVisit({
             realm={realm}
             galleryPage={browse !== undefined}
             canRead={canRead}
+            canPlaceVideo={canPlaceVideo}
             stage={stage}
-            cue={cue}
             expandable={setExpandable}
           />
         ) : null;
@@ -298,12 +330,26 @@ function GalleryVisit({
               suitability={reader.suitability}
               preview={previewSelectedImage}
               galleryPage={browse !== undefined}
-              stage={carousel || !!filmstrip}
+              stage={carousel || !!filmstrip || (mixed && !!section)}
             />
           </DocumentImageGallery.Provider>
         ) : null;
       }}
     />
   );
+  if (canPlaceVideo && galleryHref)
+    return (
+      <div className="min-w-0 space-y-2">
+        {gallery}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+          <AddGalleryVideo
+            holder={{ id: subject.id, label: title }}
+            locale={locale}
+            via={current ? galleryItemHref(galleryHref, current.id) : galleryHref}
+          />
+          {!mixed && <StudioVideoLink locale={locale} />}
+        </div>
+      </div>
+    );
   return section && current ? section(current.id, gallery) : gallery;
 }

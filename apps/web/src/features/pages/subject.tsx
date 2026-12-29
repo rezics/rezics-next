@@ -6,6 +6,7 @@ import { literaryReaderType, relatedWorkDirectory, relatedWorkProperties } from 
 import { relationDefinitions } from '../../subject/relations';
 import { SubjectStreamDirectory, selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
+import { videoSource } from '../../video/passage';
 import { VideoOverview } from '../catalogue/subject-gallery/reading';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
 import { isAssetShelf } from '../../library/asset-shelf';
@@ -2934,9 +2935,8 @@ export function SubjectPage({
         read &&
         !page.account &&
         !read.account &&
-        read.subject.type === 'rezics:VideoWork' &&
-        read.subject.context === factsContext &&
-        vocabulary?.types[read.subject.type]?.properties.includes('rezics:watchUrl') ? (
+        videoSource(read.subject.type) &&
+        read.subject.context === factsContext ? (
           <VideoOverview
             subject={read.subject}
             locale={locale}

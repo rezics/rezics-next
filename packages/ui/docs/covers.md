@@ -30,10 +30,12 @@ Other types start with the normal cover geometry. These choices do not change th
 
 ### Frame ratios
 
-The default portrait frame is **5:7** for every Type, including unknown Types. Both
+The base portrait frame is **5:7**, including for unknown Types. Both
 `coverRatio(types)` and `sharedRatio(subjects)` return this default for empty input too.
-For a list, use the parsed `listPresentation` first, then an explicit valid composition `ratio`,
-then the shared default. A Collection member keeps its own Type and facts.
+For a list, use the parsed `listPresentation` first, then the Type fallback, an explicit valid
+composition `ratio` and finally the shared default. A Video work uses a 16:9 catalogue frame.
+Only a reader with an active playback grant can request a playback poster. Keep it out of covers,
+placeholders and lists.
 
 The Subject page resolves the release's `coverRatio` through structural bases. Preserve valid
 alternate ratios supplied by a release or reader configuration. File dimensions alone cannot

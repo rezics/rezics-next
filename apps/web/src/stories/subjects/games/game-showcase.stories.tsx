@@ -961,14 +961,14 @@ export const GalleryNavigation: Story = {
     await gallery.findByRole('button', { name: m.document_image_inspect() }, { timeout: 15_000 });
     const strip = within(gallery.getByRole('group', { name: m.subject_gallery_choose() }));
     await waitFor(() => expect(region.querySelector('[data-slot="scroll-area-thumb"]')).toBeVisible());
-    const first = strip.getByRole('button', { name: gameGallery[0]!.title });
+    const first = strip.getByRole('button', { name: '1. ' + gameGallery[0]!.title });
     first.focus();
     await userEvent.keyboard('{ArrowRight}');
     const expectTrailer = async (container: HTMLElement) => {
       const player = within(container);
       await expect(await player.findByRole('link', { name: 'Harbour Lights · Launch trailer' })).toBeVisible();
       await expect(container.querySelector('iframe')).toBeNull();
-      await userEvent.click(await player.findByRole('button', { name: /YouTube/ }));
+      await userEvent.click(await player.findByRole('button', { name: m.video_player_youtube() }));
       await waitFor(async () => {
         const src = container.querySelector('iframe')?.src;
         await expect(src).toContain('https://www.youtube-nocookie.com/embed/');
@@ -976,13 +976,15 @@ export const GalleryNavigation: Story = {
       });
     };
     await expectTrailer(region);
+    const frame = region.querySelector('iframe');
     const expand = gallery.getByRole('button', { name: m.subject_gallery_expand() });
     await userEvent.click(expand);
     const viewer = await within(canvasElement.ownerDocument.body).findByRole('dialog');
-    await expectTrailer(viewer);
+    await waitFor(() => expect(viewer.querySelector('iframe')).toBe(frame));
     await expect(region.querySelector('iframe')).toBeNull();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(expand).toHaveFocus());
+    await expect(region.querySelector('iframe')).toBe(frame);
     strip.getAllByRole('button')[1]!.focus();
     await userEvent.keyboard('{ArrowLeft}');
     await waitFor(() => expect(region.querySelector('iframe')).toBeNull());
@@ -1007,7 +1009,7 @@ export const GalleryNavigation: Story = {
     ).toBeVisible();
     await expect(within(dialog).getByText('REZICS Harbour Lights fixture')).toBeVisible();
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(strip.getByRole('button', { name: second })).toHaveFocus());
+    await waitFor(() => expect(strip.getByRole('button', { name: '3. ' + second })).toHaveFocus());
   },
 };
 export const Requirements: Story = { args: { view: 'requirements' } };

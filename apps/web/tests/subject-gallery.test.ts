@@ -29,7 +29,10 @@ const stmt = (
   rank: 'normal',
   ...snak(property, datatype, content),
   qualifiers,
-  references: [],
+  references:
+    property === 'rezics:watchUrl'
+      ? [{ parts: [snak('schema:url', 'url', 'https://production.example/credits')] }]
+      : [],
 });
 function subject(type: string, statements: Record<string, Stmt[]>) {
   return { type, statements } as unknown as Subject;
@@ -46,8 +49,9 @@ const trailer = stmt('trailer', video, 'wikibase-item', id, [
   snak('rezics:galleryCredit', 'string', 'Example credit'),
 ]);
 
-test('admitted Game, Screen and Software profiles share the same explicit Gallery projection', () => {
-  for (const type of [game, 'schema:Movie', 'schema:SoftwareApplication', 'schema:Book']) {
+test('every released gallery video holder shares the explicit projection while unrelated subjects stay empty', () => {
+  const holders = Object.keys(definitions.types).filter((type) => definitions.types[type]?.properties.includes(video));
+  for (const type of new Set([game, 'schema:Movie', 'schema:SoftwareApplication', 'schema:Book', ...holders])) {
     const entries = projectSubjectGallery({
       subject: subject(type, {
         [image]: [screenshot],
@@ -128,9 +132,11 @@ test('repeated membership keeps both statement positions and an independent artw
     related: { ...related, [mediaId]: { type: 'rezics:CreativeAsset', labels: { en: 'Artwork' } } },
   });
   expect(result.map((row) => row.id)).toEqual(['trailer', 'repeat', 'art']);
+  expect(result[0]).toMatchObject({ placement: { target: id } });
+  expect(result[1]).toMatchObject({ placement: { target: id, key: id } });
 });
 
-test('only a matching video and Context can supply safe distinct watch choices', () => {
+test('only a matching video and Context can supply cited watch statements', () => {
   const property = 'rezics:watchUrl';
   const url = 'https://vimeo.com/123456';
   const context = '00000000-0000-8000-8000-000000000000';
@@ -141,6 +147,7 @@ test('only a matching video and Context can supply safe distinct watch choices',
         stmt('youtube', property, 'url', watch),
         stmt('same', property, 'url', 'https://youtu.be/M7lc1UVf-VE?tracking=1'),
         stmt('provider', property, 'url', url),
+        { ...stmt('uncited', property, 'url', 'https://example.com/unverified'), references: [] },
         stmt('invalid', property, 'url', 'https://user:password@bad.example/v'),
         stmt('unsafe', property, 'url', 'javascript:alert(1)'),
       ],
@@ -151,9 +158,29 @@ test('only a matching video and Context can supply safe distinct watch choices',
   const member = { id, type: 'rezics:VideoWork', context, spoilerLevel: 0 } as const;
   expect(watchChoices(item, 0)).toEqual([
     { statement: 'youtube', source: { provider: 'youtube', id: 'M7lc1UVf-VE' } },
+    { statement: 'same', source: { provider: 'youtube', id: 'M7lc1UVf-VE' } },
     { statement: 'provider', source: { provider: 'external', href: url } },
   ]);
   expect(memberDelivery(item, { ...member, context: mediaId })).toBeNull();
   expect(memberDelivery(item, { ...member, id: mediaId })).toBeNull();
   expect(memberDelivery({ ...item, statements: {} }, member)).toEqual({ kind: 'video', choices: [] });
+});
+
+test('an explicitly featured demo keeps its own position alongside an earlier use of the same video', () => {
+  const demo = {
+    ...stmt('demo', video, 'wikibase-item', id, [
+      snak('schema:position', 'string', '3'),
+      snak('rezics:galleryVideoPurpose', 'string', 'demo'),
+    ]),
+    rank: 'preferred',
+  };
+  const entries = projectSubjectGallery({
+    subject: subject('rezics:SoftwareRelease', { [video]: [demo, trailer] }),
+    definitions,
+    related,
+    locale: 'en',
+    reader,
+  });
+  expect(entries.map((entry) => entry.id)).toEqual(['trailer', 'demo']);
+  expect(entries.find((entry) => entry.featured)).toMatchObject({ id: 'demo', purpose: 'demo' });
 });

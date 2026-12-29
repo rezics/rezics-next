@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Film, Image, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Image, Play } from 'lucide-react';
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { MediaButton } from './media-viewer';
 import { ScrollArea, ScrollBar } from '../shadcn/scroll-area';
@@ -101,14 +101,10 @@ export function GalleryFilmstrip({
               {item.kind === 'work' ? (
                 <span className="grid size-full place-items-center text-foreground">
                   {item.medium === 'video' ? (
-                    <Film aria-hidden className="size-5" />
+                    <Play aria-hidden className="size-5 fill-current" />
                   ) : (
                     <Image aria-hidden className="size-5" />
                   )}
-                </span>
-              ) : item.kind === 'video' ? (
-                <span className="grid size-full place-items-center text-foreground">
-                  <Play aria-hidden="true" className="size-5 fill-current" />
                 </span>
               ) : (
                 <>

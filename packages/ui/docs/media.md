@@ -53,14 +53,11 @@ The content-owned `NativeDocumentImage` keeps its wrapper where derivative failu
 
 ## Gallery
 
-Use `Gallery` from `@rezics/ui/gallery` for explicitly selected images and external videos. The caller provides the
-permitted entries, localized labels, image renderer and credit. A labeled [ChoiceField](controls.md#fixed-choices) and Previous/Next buttons
-move within the admitted entries. Each selection mounts one image or video. The image renderer keeps its owning
-media disclosure and retry. Selecting a supported YouTube video loads the privacy-enhanced player without autoplay,
-including when the video is the initial selection. The player reports provider errors and startup timeouts, offers
-retry and retains the source link. A safe HTTPS source without inline playback uses a labeled outbound action.
-The layout stacks the media and controls on phones and places the controls beside the media on wider screens.
-Review `Media/Gallery` in Storybook.
+Use `Gallery` from `@rezics/ui/gallery` for explicitly selected images and independently identified works.
+The caller provides the permitted entries, localized labels, image renderer and `renderWork`. A labeled
+[ChoiceField](controls.md#fixed-choices) and Previous/Next buttons move within the permitted entries.
+Only the current entry mounts its reader. The layout stacks media and controls on phones and places
+the controls beside the media on wider screens. Review `Media/Gallery` in Storybook.
 
 For a mixed preview, set `navigation="filmstrip"` and supply `renderThumbnail`. Numbered tiles stand in for withheld
 or failed images. Video tiles use a play symbol and make no provider request. The strip keeps a draggable horizontal
@@ -79,12 +76,15 @@ images use a black canvas, edge arrows and an upper toolbar. Keep image informat
 Set `finite` on the stage and dialog to stop at the first and last item, as in
 [post photo previews](../../../apps/web/src/threads/reading.md#post-photo-previews).
 
-The [YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference) binds to the selected
-privacy-enhanced frame. Its custom controls follow the separate control bar pattern in
-[Media Chrome](https://www.media-chrome.org/docs/en/get-started). Place playback, timeline, mute and volume
-below the iframe and keep gallery navigation outside its bounds. The browser can supply native controls if the
-API script is blocked. Switching between inline and expanded playback passes the last available whole second as
-a start cue. Choosing a different entry discards the cue. Playback always requires user action.
+The caller owns [source selection and consent](../../../apps/web/src/features/catalogue/subject-gallery/README.md#choose-a-source).
+Supply `expandVideo` only for an active video. The gallery moves the existing reader into the expanded
+panel so the same element and track selection follow the reader. Browsers with state-preserving DOM moves
+also keep an embedded browsing context connected. Selection changes retire the previous reader.
+
+Mount `YouTubePlayer` only after the user explicitly selects the verified provider action. The
+[YouTube IFrame Player API](https://developers.google.com/youtube/iframe_api_reference) binds to
+the privacy-enhanced frame without autoplay. Keep the provider's controls, including captions,
+available if the optional API cannot load. A refusal or startup timeout returns control to the caller.
 
 ## Check changed behavior
 

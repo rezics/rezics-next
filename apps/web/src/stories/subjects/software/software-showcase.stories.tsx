@@ -169,7 +169,7 @@ export const Rich: Story = {
     await expect(image).toHaveAttribute('src', `/media/${first.id}/webp-960`);
     await expect(
       within(gallery()).getByRole('group', { name: m.subject_gallery_choose() }).querySelectorAll('button'),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
     await expect(canvas.getByRole('link', { name: m.software_project_website() })).toHaveAttribute(
       'href',
       fieldnotesWebsite,
@@ -624,7 +624,7 @@ export const GalleryAndAbout: Story = {
     await expect(await media.findByRole('img')).toBeVisible();
     await userEvent.click(media.getByRole('button', { name: m.subject_gallery_next() }));
     const second = fieldnotesScreenshots[1]!;
-    const selector = media.getByRole('button', { name: second.caption });
+    const selector = media.getByRole('button', { name: '2. ' + second.caption });
     await expect(selector).toHaveAttribute('aria-pressed', 'true');
     const inspect = await media.findByRole('button', { name: m.document_image_inspect() });
     const sources = within(await scope(context).findByRole('region', { name: m.subject_sources() }));
@@ -639,7 +639,7 @@ export const GalleryAndAbout: Story = {
     await expect(within(dialog).getByRole('link', { name: second.caption })).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(inspect).toHaveFocus());
-    await userEvent.click(media.getByRole('button', { name: fieldnotesScreenshots[2]!.caption }));
+    await userEvent.click(media.getByRole('button', { name: '3. ' + fieldnotesScreenshots[2]!.caption }));
     const archive = await media.findByRole('img', { name: /Notebook archive/ });
     await expect(archive).toBeVisible();
     await userEvent.click(archive);
@@ -790,6 +790,20 @@ export const WithheldCurrentRelease: Story = {
   },
 };
 
+export const OverviewVideo: Story = {
+  tags: ['!dev', 'interaction'],
+  globals: english,
+  play: async (context) => {
+    await pageReady(context);
+    const stage = await softwareGallery(context);
+    const media = within(stage);
+    await userEvent.click(media.getByRole('button', { name: 'Fieldnotes desktop walkthrough' }));
+    await userEvent.click(await media.findByRole('button', { name: m.video_player_check({ host: 'YouTube' }) }));
+    await expect(await media.findByRole('link', { name: m.subject_gallery_watch_youtube() })).toBeVisible();
+    await expect(stage.querySelector('iframe')).toBeNull();
+  },
+};
+
 export const GalleryVideoSelection: Story = {
   args: { view: 'gallery', member: false },
   globals: english,
@@ -802,6 +816,8 @@ export const GalleryVideoSelection: Story = {
       'Fieldnotes desktop walkthrough',
     );
     await expect(gallery.getByText('Fieldnotes story fixture')).toBeVisible();
+    await userEvent.click(await gallery.findByRole('button', { name: m.video_player_show() }));
+    await userEvent.click(await gallery.findByRole('button', { name: m.video_player_check({ host: 'YouTube' }) }));
     await expect(await gallery.findByRole('link', { name: m.subject_gallery_watch_youtube() })).toHaveAttribute(
       'href',
       'https://www.youtube.com/watch?v=FNPreview24',
