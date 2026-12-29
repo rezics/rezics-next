@@ -169,15 +169,17 @@ independent. See [Web reading and citation](../../../../apps/web/src/threads/rea
 ## Author items
 
 `content.author_item` keeps candidate threads and replies on the author's route for profile reads. The
-`content_author_item` effect handles thread creation, reply creation and ID-only post erasure and restoration with one
-guarded command in the author's partition per event. `actorId` supplies the author and the creation event's `activityAt`
-supplies its original creation time, including microseconds. Thread creation emits only `thread.created.v1`, whose
-`itemId` is the opening post. The index records both the thread and opening post identities. Public reply
+`content_author_item` effect consults the current Post before entering the author's partition. The current
+author takes precedence over the original event actor. The creation event's `activityAt` supplies the
+original creation time, including microseconds. The `itemId` of `thread.created.v1` is the opening post.
+The index records both the thread and opening post identities. Public reply
 lists exclude the opening post using the current thread. Both discussion and review threads retain
 their kind, and replies retain their containing thread. Erasure and
 restoration read the retained post's author by primary key in the thread's partition and release that connection before
 the author command. Missing posts and unchanged rows do nothing; receipts make committed replay inert and the source epoch
-and position guard rejects stale writes. No backfill is needed.
+and position guard rejects stale writes. A [pre-registration claim](composition-contract.md#claim-a-pre-registration-discussion-post)
+retires the private source and original publisher locators before projecting the current author. Each
+step has its own receipt. Profile reads always check the native author even during partial delivery.
 
 `GET /v1/accounts/{accountId}/threads?kind=discussion|review&limit=&cursor=` returns `{ threads, next }` in
 board-list summary shapes. Kind defaults to `discussion`; reviews use their own section. Threads are ordered by

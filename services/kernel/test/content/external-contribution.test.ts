@@ -3,6 +3,7 @@ import { expect, setDefaultTimeout, test } from 'bun:test';
 import { createHash, randomBytes } from 'node:crypto';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { fromPlainText } from '@rezics/document';
+import { createAuthorItemEffect } from '../../src/content/author-item-index.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { deliverAuthorItems } from './support/deliver-author-items.ts';
 import { slowModeFixture } from './support/slow-mode-fixture.ts';
@@ -67,7 +68,7 @@ test('a verified Telegram sender can take exactly the enrolled public revision a
     const anonymous = await publish();
     const changed = await publish(String(sender));
     expect((await f.revise(changed, {}, { other: true })).status).toBe(200);
-    await deliverAuthorItems(thread.id, f.pool);
+    const originals = await deliverAuthorItems(thread.id, f.pool);
 
     const root = '/v1/accounts/' + account + '/external-identities';
     const start = await f.call('GET', root);
@@ -132,8 +133,21 @@ test('a verified Telegram sender can take exactly the enrolled public revision a
       const key = crypto.randomUUID();
       expect((await claim(post, key)).status).toBe(200);
       expect((await claim(post, key)).value).toEqual({ threadId: thread.id, postId: post.id });
+      expect((await claim(post)).status).toBe(404);
     }
     await deliverAuthorItems(thread.id, f.pool);
+    // Redelivery of the bot's real creation envelopes must never recreate its
+    // private locators, even if the prior command is now routed to the human.
+    const projection = createAuthorItemEffect(f.pool);
+    for (const event of originals.toReversed()) await projection.run(event);
+    for (const [id, count] of [[publisher, 0], [account, 3]] as const) {
+      const locators = await f.pool.query(
+        `SELECT item_id FROM content.author_item
+         WHERE route=$1 AND author_account_id=$2 AND item_id=ANY($3::uuid[])`,
+        [routeOf(id), id, [thread.id, first.id, reply.id]],
+      );
+      expect(locators.rows).toHaveLength(count);
+    }
     expect((await f.call('GET', page)).value.items).toEqual([]);
     expect((await f.call('DELETE', connection)).value).toEqual({ linked: false });
     expect((await f.call('GET', page)).status).toBe(403);

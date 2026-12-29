@@ -36,9 +36,11 @@ export const externalIdentities = createServerFn({ method: 'POST' })
     return readWithin(
       async (signal): Promise<Response> => {
         const identities = kernelClient().accounts({ accountId: viewer })['external-identities'];
-        const headers =
-          'key' in input ? { authorization, 'idempotency-key': JSON.stringify(input.key) } : { authorization };
-        const options = { headers, fetch: { cache: 'no-store' as const, signal } };
+        const options = { headers: { authorization }, fetch: { cache: 'no-store' as const, signal } };
+        const command = (key: string) => ({
+          ...options,
+          headers: { authorization, 'idempotency-key': JSON.stringify(key) },
+        });
         switch (input.op) {
           case 'list': {
             const { data: status } = await identities.get(options);
@@ -49,11 +51,11 @@ export const externalIdentities = createServerFn({ method: 'POST' })
             const proof = telegramCode(request, input.state);
             if (!proof) return { kind: 'failed' };
             setResponseHeader('set-cookie', proof.clear);
-            const result = await identities.telegram.post({ state: input.state, code: proof.code }, options);
+            const result = await identities.telegram.post({ state: input.state, code: proof.code }, command(input.key));
             return result.data?.linked === true ? { kind: 'changed' } : { kind: 'failed' };
           }
           case 'unlink': {
-            const result = await identities({ linkId: input.linkId }).delete(undefined, options);
+            const result = await identities({ linkId: input.linkId }).delete(undefined, command(input.key));
             return result.data?.linked === false ? { kind: 'changed' } : { kind: 'failed' };
           }
           case 'page': {
@@ -75,7 +77,7 @@ export const externalIdentities = createServerFn({ method: 'POST' })
           case 'claim': {
             const { data: result } = await identities({ linkId: input.linkId })
               .contributions({ postId: input.postId })
-              .claim.post({ threadId: input.threadId, revisionId: input.revisionId }, options);
+              .claim.post({ threadId: input.threadId, revisionId: input.revisionId }, command(input.key));
             return result?.postId === input.postId && result.threadId === input.threadId
               ? { kind: 'changed' }
               : { kind: 'failed' };
