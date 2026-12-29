@@ -1,7 +1,7 @@
 import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
-import { subjectReactionKinds } from '../../threads/reaction-request';
+import { subjectReactionKinds } from './reaction-page-admission';
 
 export type SubjectReactionKind = (typeof subjectReactionKinds)[number];
 

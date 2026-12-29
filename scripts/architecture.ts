@@ -2140,6 +2140,53 @@ function workingFiles(root: string): KnownFiles {
   };
 }
 
+// Surface a new or retargeted literal claim even when the imported component exists.
+// Only the built catalogue can identify the actual React API and decide ownership.
+function storyOwnerAdvice(file: string, text: string, changes: NonNullable<ReturnType<typeof changedImports>>) {
+  if (!file.endsWith('.stories.tsx') || !text.includes('api-owner')) return;
+  function claim(parsed: typeof changes.after) {
+    const { body } = parsed.program;
+    const exported = body.find((node) => node.type === 'ExportDefaultDeclaration');
+    if (!exported) return;
+    let meta = runtimeExpression(exported.declaration);
+    if (meta.type === 'Identifier') {
+      const name = meta.name;
+      for (const node of body) {
+        if (node.type !== 'VariableDeclaration' || node.kind !== 'const') continue;
+        const value = node.declarations.find(({ id }) => id.type === 'Identifier' && id.name === name);
+        if (value?.init) meta = runtimeExpression(value.init);
+      }
+    }
+    if (meta.type !== 'ObjectExpression') return;
+    let tag: number | undefined;
+    let component: string | undefined;
+    for (const property of meta.properties) {
+      if (property.type !== 'Property' || property.computed) return;
+      const { key, value } = property;
+      if (key.type !== 'Identifier') continue;
+      if (key.name === 'component' && value.type === 'Identifier') component = value.name;
+      if (key.name === 'tags' && value.type === 'ArrayExpression')
+        tag = value.elements.find((item) => item?.type === 'Literal' && item.value === 'api-owner')?.start;
+    }
+    if (tag === undefined || !component) return;
+    for (const { entries, moduleRequest } of parsed.module.staticImports) {
+      const binding = entries.find(({ localName, isType }) => !isType && localName.value === component);
+      if (!binding || binding.importName.kind === 'NamespaceObject') continue;
+      const path = moduleRequest.value;
+      const source = /^\.\.?\//.test(path) ? slash(join(dirname(file), path)) : path;
+      return { tag, target: `${binding.importName.name ?? 'default'} from ${source}` };
+    }
+    return { tag, target: component };
+  }
+  const current = claim(changes.after);
+  if (!current || (changes.before && claim(changes.before)?.target === current.target)) return;
+  const line = text.slice(0, current.tag).split('\n').length;
+  return (
+    `Review ${file}:${line} — api-owner for ${current.target}. Check which other groups tag this API in the catalogue. ` +
+    'docs/development/storybook/publication.md#component-api-ownership'
+  );
+}
+
 /** Read one working file and resolve just its direct imports, including uncommitted neighbors. */
 export function sourceImportReview(root: string, manifest: ArchitectureManifest, file: string, all = false) {
   if (!CODE_EXTENSIONS.has(extname(file))) return;
@@ -2158,15 +2205,17 @@ export function sourceImportReview(root: string, manifest: ArchitectureManifest,
     : { issues: [], retained: [], outsideRoots: [], initializers: [] };
   let missing: string[] = [];
   let bindingReview: string | undefined;
+  let storyApiOwner: string | undefined;
   try {
-    const changes = named ? changedImports(file, undefined, text) : { added: [] };
-    if (!changes) throw new Error('Incomplete binding list.');
+    const changes = named ? changedImports(file, undefined, text) : undefined;
+    if (named && !changes) throw new Error('Incomplete binding list.');
+    if (changes) storyApiOwner = storyOwnerAdvice(file, text, changes);
     const incomplete = new Set<string>();
     missing = addedBindingAdvice(
       root,
       process.env,
       undefined,
-      new Map([[file, changes.added]]),
+      new Map([[file, changes?.added ?? []]]),
       files,
       128,
       incomplete,
@@ -2176,11 +2225,12 @@ export function sourceImportReview(root: string, manifest: ArchitectureManifest,
     bindingReview = 'Named import review unavailable. Check the relative providers directly.';
   }
   const count = Math.max(issues.length, retained.length, outsideRoots.length, initializers.length, missing.length);
-  if (!count && !bindingReview) return;
+  if (!count && !bindingReview && !storyApiOwner) return;
   const limit = all ? Infinity : 4;
   return {
     missingExports: missing.length ? missing.slice(0, limit) : undefined,
     bindingReview,
+    storyApiOwner,
     review: issues.length ? issues.slice(0, limit) : undefined,
     recordedExceptions: retained.length ? retained.slice(0, limit) : undefined,
     kernelInitializers: initializers.length ? initializers.slice(0, limit) : undefined,
@@ -2777,8 +2827,13 @@ export function reviewPublishedImports(
           if (source === undefined) throw new Error('Missing published support source.');
           if (!source.includes('import') && !source.includes('export')) continue;
           const changes = changedImports(file, blobs.get(base + ':' + file), source);
-          if (!changes) incomplete.add(file);
-          else if (changes.added.length) supportBindings.set(file, changes.added);
+          if (!changes) {
+            incomplete.add(file);
+            continue;
+          }
+          if (changes.added.length) supportBindings.set(file, changes.added);
+          const advice = storyOwnerAdvice(file, source, changes);
+          if (advice) exceptions.push(advice);
         }
       }
     } catch {

@@ -8,7 +8,7 @@ import { PublicReactionRecovery } from './public-reaction-recovery';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { ResourceMoreActions, type ReportEntry } from '../../report/content-actions';
-import type { VerificationConfig } from '../../report/turnstile';
+import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import { ThreadReactions } from '../../threads/thread-reactions';
 import type { SubjectReactions } from './subject-reactions';
 import type { FollowActionPresentation } from '../../library/follow-control';

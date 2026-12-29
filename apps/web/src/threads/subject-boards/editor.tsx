@@ -1,13 +1,8 @@
-import { useContext, useId, useRef, useState, type ReactNode } from 'react';
+import { useContext, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { BookOpen, ChevronDown, LayoutGrid, Map as MapIcon, FolderOpen } from 'lucide-react';
-import type {
-  DocumentExtensionOccurrence,
-  EditorExtensionControls,
-  EditorExtensionTools,
-  RichTextEditorProps,
-} from '@rezics/editor';
+import type { DocumentExtensionOccurrence, EditorExtensionControls, EditorExtensionTools } from '@rezics/editor';
 import type { SubjectBoard, SubjectMap, SubjectPreview } from '@rezics/document';
 import { AtlasEdit, AtlasInsert } from '../../atlas/embed-editor';
 import { PreferredRichTextEditor } from '../../editor/preferred-rich-text-editor';
@@ -403,7 +398,7 @@ export function BoardEditor({
   Launch,
   groupInserts = false,
   ...props
-}: RichTextEditorProps & { Launch?: typeof TemplateLaunch; groupInserts?: boolean }) {
+}: ComponentProps<typeof PreferredRichTextEditor> & { Launch?: typeof TemplateLaunch; groupInserts?: boolean }) {
   const mode = useTemplateMode();
   return (
     <PreviewScope>

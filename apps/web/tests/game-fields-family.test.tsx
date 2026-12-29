@@ -479,7 +479,7 @@ test('Game fields preserve independent labels, native drafts, bounded controls, 
         method: 'POST',
         path: `/v1/subjects/${gameId}/candidates`,
         body: { statement: expected },
-        key: commands[0]!.key,
+        key: JSON.stringify(commands[0]!.key),
         authorization: 'Bearer fixture',
       },
     ]);
@@ -640,7 +640,7 @@ test('Game fields preserve independent labels, native drafts, bounded controls, 
         for (const call of failure.calls.filter((call) => call.method === 'POST')) {
           expect(call.path).toBe(`/v1/subjects/${gameId}/candidates`);
           expect(call.body).toEqual({ statement: attempts[0]!.statement });
-          expect(call.key).toBe(attempts[0]!.key);
+          expect(call.key).toBe(JSON.stringify(attempts[0]!.key));
           expect(call.authorization).toBe('Bearer fixture');
         }
         if (scenario === 'uncertain') {
