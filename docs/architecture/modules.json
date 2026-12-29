@@ -4584,7 +4584,8 @@
         "apps/web/src/kernel/direct-fetch.ts",
         "apps/web/src/books/book-id-label.ts",
         "apps/web/src/economy/subject-shop-entry.tsx",
-        "apps/web/src/report/rule-ref.ts"
+        "apps/web/src/report/rule-ref.ts",
+        "apps/web/src/books/book-card.tsx"
       ],
       "compositionEntries": [
         "apps/web/src/atlas/bad-address.tsx",
