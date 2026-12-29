@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { PublicAccountState } from '../accounts/public-profile/view';
+import { PublicAccountState } from '../accounts/public-profile/state';
 import { usePublicProfileReturn } from '../accounts/public-profile/collection-windows/return';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';

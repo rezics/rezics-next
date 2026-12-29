@@ -1,6 +1,6 @@
 import { readAgentPage } from '../features/pages/agent-actions';
 import { PublicRealmsRoute } from '../accounts/public-profile/realm-windows/route';
-import { PublicAccountState } from '../accounts/public-profile/view';
+import { PublicAccountState } from '../accounts/public-profile/state';
 import { usePublicProfileReturn } from '../accounts/public-profile/collection-windows/return';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { createFileRoute, notFound, redirect, useLocation, useRouter } from '@tanstack/react-router';

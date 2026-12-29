@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { PublicProfilePage } from '../../../accounts/public-profile/page';
 import { storyAccountProfileBinding } from './public-profile-binding';
-import { PublicAccountState } from '../../../accounts/public-profile/view';
+import { PublicAccountState } from '../../../accounts/public-profile/state';
 import { subjectPageMessages, viewTabLabels } from '../../../features/pages/route-support';
 import { subjectTabs } from '../../../features/pages/views';
 import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
