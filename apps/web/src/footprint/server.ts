@@ -4,18 +4,33 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
-import { readSubjectSlotSession } from '../library/subject-slot';
-import type { SessionEnv } from '../session/client';
+import { configured, type SessionEnv } from '../session/client';
+import { selectSiteSession } from '../session/cookies';
 import { footprintAddress, footprintScope, type FootprintAddress } from './model';
 
-function currentSession() {
+async function currentSession() {
   setResponseHeader('cache-control', 'private, no-store');
-  return readSubjectSlotSession(getRequest(), env as Partial<SessionEnv>);
+  const request = getRequest();
+  const sessionEnv = env as Partial<SessionEnv>;
+  if (!configured(sessionEnv)) return { status: 'unconfigured' } as const;
+  const site = selectSiteSession(request, sessionEnv);
+  if (site.status !== 'selected') return site;
+  try {
+    const credential = await sessionEnv.SESSIONS.get(sessionEnv.SESSIONS.idFromName(site.name)).credential();
+    if (credential.status === 'active' || credential.status === 'absent') return credential;
+  } catch {
+    // A failed lookup leaves the same uncertainty as a store reporting an outage.
+  }
+  return { status: 'unavailable' } as const;
 }
 
 async function currentIdentity() {
   const identity = await currentSession();
-  return identity.state === 'signed-in' ? identity : undefined;
+  return identity.status === 'active' ? identity : undefined;
+}
+
+function footprintClient(reader: { status: 'active'; accessToken: string }) {
+  return kernelClient(undefined, `Bearer ${reader.accessToken}`);
 }
 
 function footprintRead(value: Record<string, unknown>): FootprintAddress & { runTimeline?: true } {
@@ -36,8 +51,9 @@ export const readFootprints = createServerFn({ method: 'GET' })
   .validator(footprintRead)
   .handler(async ({ data }) => {
     const identity = await currentSession();
-    if (identity.state !== 'signed-in') return { kind: identity.state };
-    const client = kernelClient(undefined, identity.authorization);
+    if (identity.status === 'absent') return { kind: 'signed-out' as const };
+    if (identity.status !== 'active') return { kind: 'unavailable' as const };
+    const client = footprintClient(identity);
     try {
       const scope = {
         ...footprintScope(data),
@@ -75,7 +91,7 @@ export const readFootprints = createServerFn({ method: 'GET' })
       return {
         kind: 'ready' as const,
         viewer: identity.subject,
-        csrfToken: identity.csrfToken,
+        csrfToken: identity.csrfToken as string | null,
         page: page.data,
         totals: !totals || totals.error ? null : (totals.data ?? null),
         providers: providers && !providers.error ? providers.data : null,
@@ -114,7 +130,7 @@ export const changeFootprint = createServerFn({ method: 'POST' })
     const identity = await currentIdentity();
     if (!identity?.csrfToken || identity.subject !== data.viewer || identity.csrfToken !== data.csrfToken)
       return { saved: false, retryable: false };
-    const client = kernelClient(undefined, identity.authorization);
+    const client = footprintClient(identity);
     const headers = { 'idempotency-key': JSON.stringify(data.key) };
     const command = data.mutation;
     try {
@@ -159,7 +175,7 @@ export const previewSteamTotal = createServerFn({ method: 'POST' })
     if (!identity?.csrfToken || identity.subject !== data.viewer || identity.csrfToken !== data.csrfToken) return null;
     const { targetId, steamId, appId } = data;
     try {
-      const result = await kernelClient(undefined, identity.authorization).footprintSteamPreview.post(
+      const result = await footprintClient(identity).footprintSteamPreview.post(
         {
           targetId,
           steamId,
@@ -187,7 +203,7 @@ export const launcherTitles = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     const identity = await currentIdentity();
     if (!identity?.csrfToken || identity.subject !== data.viewer || identity.csrfToken !== data.csrfToken) return null;
-    const client = kernelClient(undefined, identity.authorization);
+    const client = footprintClient(identity);
     const signal = getRequest().signal;
     return Promise.all(
       data.ids.map(async (id) => {
@@ -233,7 +249,7 @@ export const readLauncherRecord = createServerFn({ method: 'GET' })
       identity.csrfToken !== request.headers.get('x-csrf-token')
     )
       return null;
-    return readAcknowledged(kernelClient(undefined, identity.authorization), data.id, request.signal);
+    return readAcknowledged(footprintClient(identity), data.id, request.signal);
   });
 
 export const importLauncherRun = createServerFn({ method: 'POST' })
@@ -251,15 +267,15 @@ export const importLauncherRun = createServerFn({ method: 'POST' })
   .handler(async ({ data }): Promise<ImportResult> => {
     const identity = await currentSession();
     // A failed credential read cannot settle an earlier attempt or invalidate its acknowledgement.
-    if (identity.state === 'unavailable' && identity.sessionUnavailable) return { state: 'retry' };
+    if (identity.status === 'unavailable') return { state: 'retry' };
     if (
-      identity.state !== 'signed-in' ||
+      identity.status !== 'active' ||
       !identity.csrfToken ||
       identity.subject !== data.viewer ||
       identity.csrfToken !== data.csrfToken
     )
       return { state: 'refused' };
-    const client = kernelClient(undefined, identity.authorization);
+    const client = footprintClient(identity);
     const { run, deviceId, softwareId } = data;
     const signal = getRequest().signal;
     try {

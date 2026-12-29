@@ -25,6 +25,21 @@ export function cookie(request: Request, name: string): string | undefined {
   return entries.find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1);
 }
 
+/** Use the name only for the immediate store lookup. On Main it is the session cookie itself. */
+export function selectSiteSession(
+  request: Request,
+  env: Pick<SessionEnv, 'PUBLIC_ORIGIN' | 'SITE_ORIGINS'>,
+): { status: 'selected'; name: string } | { status: 'absent' } | { status: 'unavailable' } {
+  // A public render attempting a cookie read must still fail the render.
+  const id = cookie(request, SESSION_COOKIE);
+  if (!validId(id)) return { status: 'absent' };
+  try {
+    return { status: 'selected', name: sessionStoreName(request, id, env) };
+  } catch {
+    return { status: 'unavailable' };
+  }
+}
+
 export function setCookie(name: string, value: string, seconds: number): string {
   return `${name}=${value}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${seconds}`;
 }
