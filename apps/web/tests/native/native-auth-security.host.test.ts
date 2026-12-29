@@ -1,7 +1,7 @@
 import { expect } from 'bun:test';
 import type { Page, Response as PlaywrightResponse } from 'playwright';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
-import { prepareNativeAuthMessages, startAuthStack } from './auth-stack.ts';
+import { fillNativePasswordSignup, prepareNativeAuthMessages, startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 import { exactShelfRow } from './book-catalogue-browser.ts';
 import {
@@ -66,15 +66,14 @@ async function manageAccountSecurity() {
     true,
   );
   await newcomerPage.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-  const fields = newcomerPage.locator('#signup-form input');
   const newcomerHandle = `native-auth-${crypto.randomUUID().slice(0, 8)}`;
   const newcomerEmail = `native-auth-${crypto.randomUUID()}@example.test`;
   const newcomerPassword = `Newcomer-${crypto.randomUUID()}-Secure`;
-  await fields.and(newcomerPage.getByLabel('Handle', { exact: true })).fill(newcomerHandle);
-  await fields.and(newcomerPage.getByLabel('Email', { exact: true })).fill(newcomerEmail);
-  await fields.and(newcomerPage.getByLabel('Password', { exact: true })).fill(newcomerPassword);
-  await fields.and(newcomerPage.getByLabel('Confirm password', { exact: true })).fill(newcomerPassword);
-  await newcomerPage.getByText('Loading the security check…', { exact: true }).waitFor({ state: 'hidden' });
+  await fillNativePasswordSignup(newcomerPage, {
+    handle: newcomerHandle,
+    email: newcomerEmail,
+    password: newcomerPassword,
+  });
   const [, callback] = await Promise.all([
     newcomerPage
       .waitForResponse(

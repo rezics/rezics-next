@@ -33,7 +33,7 @@ WITH RECURSIVE input AS NOT MATERIALIZED (
   ) t
 ), ancestry AS (
   SELECT r.route, r.id, r.thread_id, p.post_id, p.reply_to_post_id AS parent_id,
-         p.author_account_id, p.visibility, p.availability, h.availability AS head_availability,
+         p.author_account_id, p.visibility, p.availability, p.head_revision_id, h.availability AS head_availability,
          1 AS depth, ARRAY[p.post_id] AS path
   FROM roots r CROSS JOIN LATERAL (
     SELECT post_id, reply_to_post_id, author_account_id, visibility, availability, head_revision_id
@@ -44,7 +44,7 @@ WITH RECURSIVE input AS NOT MATERIALIZED (
   ) h
   UNION ALL
   SELECT a.route, a.id, a.thread_id, p.post_id, p.reply_to_post_id, p.author_account_id,
-         p.visibility, p.availability, h.availability, a.depth+1, a.path || p.post_id
+         p.visibility, p.availability, p.head_revision_id, h.availability, a.depth+1, a.path || p.post_id
   FROM ancestry a CROSS JOIN LATERAL (
     SELECT post_id, reply_to_post_id, author_account_id, visibility, availability, head_revision_id
     FROM content.post WHERE route=a.route AND thread_id=a.thread_id AND post_id=a.parent_id LIMIT 1
@@ -56,12 +56,20 @@ WITH RECURSIVE input AS NOT MATERIALIZED (
 )
 SELECT r.id, r.publication_place_id, r.thread_id, r.thread_visibility,
        r.creator_id, r.subject_id, r.state,
+       -- Signed Realm readers need an unrestricted head at every step of this path.
+       bool_and(CASE WHEN :actor_id::nullable(uuid) IS NOT NULL AND r.state IS NULL
+                           AND r.publication_place_id<>:global_id::uuid
+                           AND r.thread_visibility='published' AND a.visibility='published'
+                     THEN (SELECT rr.revision_id FROM content.post_revision_restriction rr
+                           WHERE rr.route=a.route AND rr.revision_id=a.head_revision_id
+                             AND rr.lifted_at IS NULL LIMIT 1) IS NULL
+                     ELSE false END) AS unrestricted,
        jsonb_agg(jsonb_build_object('id',a.post_id,'public',a.visibility='published',
          'selected',a.depth=1) ORDER BY a.depth) AS posts
 FROM roots r JOIN ancestry a ON a.route=r.route AND a.id=r.id
 WHERE r.thread_visibility IN ('published','protected')
   AND (r.state IS NULL OR (
-    (r.state='published' OR r.creator_id=:actor_id::uuid)
+    (r.state='published' OR r.creator_id=:actor_id::nullable(uuid))
     AND EXISTS (
       SELECT 1 FROM content.revision v WHERE v.route=r.route AND v.thread_id=r.thread_id
         AND v.post_id=r.post_id AND v.revision_id=r.revision_id AND v.availability='available'

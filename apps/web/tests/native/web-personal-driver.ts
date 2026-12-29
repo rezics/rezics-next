@@ -11,7 +11,7 @@ import type {
   WebPersonalDriver,
 } from '../../../../specs/web-personal-driver.ts';
 import { startNativeWebStack } from './stack.ts';
-import { startAuthStack } from './auth-stack.ts';
+import { fillNativePasswordSignup, startAuthStack } from './auth-stack.ts';
 import { currentNativeLifecycle, NativeTestLifecycle } from './lifecycle.ts';
 import { nativeAuthPassword, startNativeAuthIssuerProxy } from './native-auth-security-fixture.ts';
 import { startFakeStripe } from '../../../../services/kernel/test/commerce/support/fake-stripe.ts';
@@ -356,15 +356,13 @@ export async function createWebPersonalDriver(): Promise<WebPersonalDriver> {
               .getByRole('link', { name: /create an account|sign up/i })
               .first()
               .click();
+            await page.waitForURL((url) => url.origin === auth.origin && url.pathname === '/signup');
             await hydrated(page);
-            await page
-              .locator('#signup-form input')
-              .and(page.getByLabel('Handle', { exact: true }))
-              .fill(`personal-${crypto.randomUUID().slice(0, 8)}`);
-            await page.getByLabel('Email', { exact: true }).fill(`personal-${crypto.randomUUID()}@example.test`);
-            const password = `Personal-${crypto.randomUUID()}-Secure`;
-            await page.getByLabel('Password', { exact: true }).fill(password);
-            await page.getByLabel('Confirm password', { exact: true }).fill(password);
+            await fillNativePasswordSignup(page, {
+              handle: `personal-${crypto.randomUUID().slice(0, 8)}`,
+              email: `personal-${crypto.randomUUID()}@example.test`,
+              password: `Personal-${crypto.randomUUID()}-Secure`,
+            });
             const created = page.waitForResponse(
               (r) => new URL(r.url()).pathname === '/signup' && r.request().method() === 'POST',
             );

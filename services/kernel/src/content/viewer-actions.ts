@@ -1,6 +1,7 @@
 import type { ViewerActionResource, ViewerActionResources } from '../access/viewer-actions.ts';
 import { prepareReadDecisions } from './access-port.ts';
 import type { AccessClient, ReadDecisions } from '../request/access.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
 import { routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
@@ -32,6 +33,7 @@ type Source = {
   creator_id: string | null;
   subject_id: string | null;
   state: string | null;
+  unrestricted?: boolean | null;
   posts: { id: string; public: boolean; selected: boolean }[];
 };
 type Container = {
@@ -148,18 +150,18 @@ function resource(kind: Kind, discussion?: Discussion): ViewerActionResource {
             current && kind === 'thread'
               ? await discussionActionWindow(client, current.threadId, current.posts)
               : undefined;
-          const sourceInput = {
-            keys: JSON.stringify(ids.map((id) => ({ route: routeOf(id)!, id }))),
-            kind,
-            max_posts: CONTENT_VIEWER_CHAIN_LIMIT,
-            actor_id: actor.kind === 'account' ? actor.accountId : null,
-          };
           const rows: Source[] =
             window ??
             (
               await client.query<Source>(
                 sources.sql,
-                sources.params.map((name) => sourceInput[name as keyof typeof sourceInput]),
+                nativeQueryValues(sources, {
+                  keys: ids.map((id) => ({ route: routeOf(id)!, id })),
+                  global_id: GLOBAL_CONTEXT,
+                  kind,
+                  max_posts: CONTENT_VIEWER_CHAIN_LIMIT,
+                  actor_id: actor.kind === 'account' ? actor.accountId : null,
+                }),
               )
             ).rows;
           const containerKeys = (window ? [window[0]!] : rows).map(({ id, publication_place_id: place }) => ({
@@ -246,16 +248,21 @@ function resource(kind: Kind, discussion?: Discussion): ViewerActionResource {
               const parent = parentMap.get(window ? row.thread_id : row.id);
               if (
                 !parent ||
+                (parent.realm_id ?? GLOBAL_CONTEXT) !== row.publication_place_id ||
                 !threadAccess.has(row.thread_id) ||
                 row.posts.some((post) => !(row.state === 'published' && post.selected) && !postAccess.has(post.id))
               )
                 return [];
               if (kind === 'edition' && (!creators.has(row.creator_id!) || !subjects.has(row.subject_id!))) return [];
-              // Editions have authenticated read authority; draft metadata is available
-              // only to its creator under the ordinary source checks above.
+              // This actor already passed the live Realm read and ban checks at T.
+              // The full discussion window reopens unrestricted heads itself.
+              const protectedReader =
+                actor.kind === 'account' &&
+                parent.realm_public === false &&
+                (window !== undefined || row.unrestricted === true);
               const floor =
                 kind !== 'edition' &&
-                (!parent.realm_id || parent.realm_public === true) &&
+                (!parent.realm_id || parent.realm_public === true || protectedReader) &&
                 row.thread_visibility === 'published' &&
                 row.posts.every((post) => post.public);
               return [[row.id, floor]];
